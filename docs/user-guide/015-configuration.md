@@ -34,7 +34,7 @@ In depth: UGD-15 (every key and rule); detection is UGD-2's.
 3. Commit it and land it on your Default branch, through a pull request when the branch is protected. Then run `git
    fetch`.
 4. Run `tessr setup converge`. It creates what each new Registry needs, its folder and its Ledger, and never deletes
-   anything.
+   anything. It asks you, at a terminal, before it starts a Registry's numbers (UG-1.2).
 
 An edit takes effect once it lands. Until then nothing is created from it.
 

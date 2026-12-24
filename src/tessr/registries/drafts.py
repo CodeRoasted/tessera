@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..config.config import DesiredState, Registry
+from ..config.template import after_lead
 from ..documents import rows as rowform
 from ..documents.rows import FileRow, RowTable
 from .ledger import LedgerHead
@@ -32,19 +33,68 @@ def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
     return text if match is not None and match.group("prefix") in prefixes else None
 
 
+def given(head: LedgerHead | None, provisional: str, member: str | None, declared: Callable[[str], str]) -> str | None:
+    """The final id that `head`'s `map` gives the draft of the judged tree that states `provisional`, by its `draft` line
+    where it names `member`; None where it gives none, or gives that id's numbers to other documents (ADR-2.2). `declared`
+    reads an id of a former prefix in the declared one, on both sides of a line."""
+    if head is None:
+        return None
+    stated = next((draft for draft in head.stated if (draft.draft, draft.member) == (provisional, member)), None)
+    if stated is not None:
+        return stated.final
+    return next((declared(final) for draft, final in head.giving if declared(draft) == provisional), None)
+
+
+def settled(data: bytes, finals: dict[str, str], declared: Callable[[str], str]) -> bytes:
+    """`data` with every Provisional id `finals` gives a final id replaced by it, wherever it stands, one written in a
+    former prefix read by `declared`: what a draft file and the final file a stopped sync wrote of it are compared as."""
+    return re.sub(rb"(?<![A-Za-z0-9_-])" + _PROVISIONAL.pattern.encode("ascii") + rb"(?![A-Za-z0-9_-])",
+                  lambda found: finals.get(declared(found[0].decode("ascii")), found[0].decode("ascii")).encode("ascii"),
+                  data)
+
+
 def granted(registry: Registry, head: LedgerHead | None) -> dict[str, str]:
-    """The grants the `map` file of `registry`'s ledger head records, Provisional id -> final id, each side read with a
-    former prefix of the registry as its declared one (ADR-1.2, ADR-2.2), so a prefix change orphans no recorded
-    draft; of two lines for one id (histories a reset joined), the first in byte order."""
+    """The final id a Citation of each Provisional id of `head`'s `map` means in the judged tree, each side read with a former
+    prefix of the registry as its declared one (ADR-1.2, ADR-2.2), so a prefix change orphans no recorded draft: the number
+    given to the draft the tree states under it, or, where the tree states none, the only number of that id."""
     if head is None:
         return {}
-    return {registry.declared_form(draft): registry.declared_form(final) for draft, final in reversed(head.drafts)}
+    finals = _finals(registry, head)
+    stated: dict[str, set[str | None]] = {}
+    for draft in head.stated:
+        stated.setdefault(draft.draft, set()).add(draft.final)
+    meant = {draft: stated.get(draft, set(numbers)) for draft, numbers in finals.items()}
+    return {draft: final for draft, one in meant.items() if len(one) == 1 for final in one if final is not None}
+
+
+def choices(registry: Registry, head: LedgerHead | None) -> dict[str, tuple[str, ...]]:
+    """The final ids of each Provisional id that two documents had and that the judged tree states no draft of, by number: a
+    Citation of it may mean either (ADR-2.2)."""
+    if head is None:
+        return {}
+    stated = {draft.draft for draft in head.stated}
+    return {draft: tuple(sorted(numbers, key=lambda final: int(final.rpartition("-")[2])))
+            for draft, numbers in _finals(registry, head).items() if len(numbers) > 1 and draft not in stated}
+
+
+def _finals(registry: Registry, head: LedgerHead) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for draft, final in head.giving:
+        found = out.setdefault(registry.declared_form(draft), [])
+        found += [declared] if (declared := registry.declared_form(final)) not in found else []
+    return out
 
 
 def granted_all(state: DesiredState, heads: dict[str, LedgerHead | None]) -> dict[str, str]:
-    """Every declared registry's grants (`granted`), each Provisional id in its registry's declared prefix."""
+    """What a Citation of each Provisional id of every declared registry's `map` means (`granted`)."""
     return {draft: final for key, registry in state.registries.items()
             for draft, final in granted(registry, heads.get(key)).items()}
+
+
+def file_title(written: str, data: bytes) -> str | None:
+    """The title the first line of a file's `data` gives after the id `written`, None when that line does not carry it."""
+    first, lead = data.split(b"\n", 1)[0].decode("utf-8", "replace").rstrip("\r"), f"# {written}"
+    return after_lead(first[len(lead):], True) if first.startswith(lead) else None
 
 
 @dataclass(frozen=True)

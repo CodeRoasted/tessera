@@ -154,5 +154,5 @@ def test_ac519_once_landed_a_further_declaration_ends_on_its_adoption(world, tmp
     repo = declared_and_landed(world, tmp_path, {**SPECS, "docs/rfcs/0001-one.md": "# One\n"}, "further")
     assert world.tessr(repo, "init").code == 0
     further = world.tessr(repo, "setup", "declare", "docs/rfcs", "--prefix", "RFC")
-    assert last_line(further) == f"next: {COMMIT} && git push origin main && tessr adopt docs/rfcs --plan", \
+    assert last_line(further) == f"next: {COMMIT} && git push origin main && tessr setup converge && tessr adopt docs/rfcs --plan", \
         shown(further)

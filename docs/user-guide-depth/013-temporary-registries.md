@@ -35,6 +35,7 @@ printf '# Tasks\n\nDelete a task once it is done.\n' > docs/tasks.md
 git add . && git commit -q -m "Declare Tessera registries"
 git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
 tessr setup hooks > /dev/null
+tessr setup converge > /dev/null
 tessr mint tasks "Cache reads" > /dev/null
 printf '\nReads go through a cache.\n' >> docs/tasks.md
 git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main

@@ -37,7 +37,10 @@ _GIT_ENV_OVERRIDES = {
     "GIT_TERMINAL_PROMPT": "0",
     "GIT_ASKPASS": "",
     "SSH_ASKPASS": "",
+    "GIT_NO_REPLACE_OBJECTS": "1",
 }
+"""What every git that Tessera starts finds in its environment. No replace ref is read (ADR-5.2): one that hides a commit
+of the Default branch or of a Ledger would have a number given again, or a live Ledger deleted."""
 SETTINGS_ENV = "GIT_CONFIG_PARAMETERS"
 """What `git -c` hands the processes it starts, a commit hook among them: git reads it after every file and after
 `GIT_CONFIG_COUNT`, and its last value wins."""
@@ -252,6 +255,15 @@ def scope_repository(url: str) -> Repository:
         raise fail("E-ENGINE-INTERNAL", "git fetch", "a scope's URL reached its fetch unchecked",
                    "an https or ssh URL, or an absolute local path", literal(url), "report this defect with the engine log")
     return Repository(url)
+
+
+_CREDENTIALS = re.compile(r"(?<=://)[^/@\s'\"]+@")
+
+
+def stripped(line: str) -> str:
+    """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8, ADR-2.2): nothing
+    Tessera prints holds a credential the configuration or git wrote."""
+    return _CREDENTIALS.sub("", line)
 
 
 def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
@@ -877,7 +889,8 @@ class Git:
         if read is None:
             return found
         for name, oid in read.items():
-            if name.startswith(prefix) or name in more:
+            if any(name == asked or name.startswith(asked if asked.endswith("/") else f"{asked}/")
+                   for asked in (prefix, *more)):
                 if oid is None:
                     found.pop(name, None)
                 else:
@@ -1329,14 +1342,14 @@ no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in 
 class overlaid:
     """A context within which `Git.resolve` and `Git.refs` answer `read`, the refs a plan read from the remote
     (ADR-26.2.24.3), in place of the clone's, in this thread or task alone: a plan computes against the heads it read,
-    and the clone's refs stay where they were."""
+    and the clone's refs stay where they were. Within another one, its refs are read over that one's."""
 
     def __init__(self, read: dict[str, str | None]):
         self.read = read
         self._token: contextvars.Token | None = None
 
     def __enter__(self) -> "overlaid":
-        self._token = _OVERLAY.set(self.read)
+        self._token = _OVERLAY.set({**outer, **self.read} if (outer := _OVERLAY.get()) else self.read)
         return self
 
     def __exit__(self, *_: object) -> None:

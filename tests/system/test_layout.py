@@ -441,7 +441,7 @@ def test_ac139_the_wheel_carries_the_schema_and_presets_and_works_installed(worl
         initialised = run("init", "--defaults", "--preset", "decisions")
         assert initialised.returncode == 0, f"tessr init exited {initialised.returncode}: {initialised.stderr}"
         world.commit_all(repo, "configuration")
-        for argv in (("setup", "validate",), ("setup", "converge",)):
+        for argv in (("setup", "validate"), ("setup", "converge", "--new-ledger", "adr", "--new-ledger", "design-notes")):
             result = run(*argv)
             assert result.returncode == 0, f"tessr {' '.join(argv)} exited {result.returncode}: {result.stderr}"
         minted = run("mint", "adr", "From the wheel")

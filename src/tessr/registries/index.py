@@ -317,6 +317,7 @@ class DerivedIndex:
     def put(self, kind: str, key: dict[str, Any], value: Any, decoded: Any = None) -> None:
         """Write the record, and cache `decoded` (an immutable object of `value`), or `value` frozen; neither once the
         request's reader has failed (ADR-29.2.2), so no later request reads a record a failed one computed. A record
+        that cannot be written, for any reason, is left out, and the read answers as it would have (ADR-3.2). A record
         the index did not hold is then told to what `deriving` set (ADR-3.4)."""
         if not self.persist or failed():
             return
@@ -325,10 +326,13 @@ class DerivedIndex:
         data = canonical_json({"key": key, "value": value}) + b"\n"
         held = os.path.lexists(path)
         try:
-            _write(path, data)
-        except FileNotFoundError:
-            self._kind_directory(path.parent)
-            _write(path, data)
+            try:
+                _write(path, data)
+            except FileNotFoundError:
+                self._kind_directory(path.parent)
+                _write(path, data)
+        except OSError:
+            pass
         self.cache.put((kind, encoded), freeze(value) if decoded is None else decoded, len(data))
         if not held and (told := _DERIVED.get()) is not None:
             told()
@@ -585,10 +589,10 @@ def _write(path: Path, data: bytes) -> None:
 
 def _touch(path: Path) -> None:
     """`path`'s modification time set to now (ADR-6.2, a read refreshes its record); a record deleted since its read,
-    by a prune racing the request, is no failure: the read already holds its value."""
+    by a prune racing the request, or a disk that refuses the write, is no failure: the read already holds its value."""
     try:
         os.utime(path)
-    except FileNotFoundError:
+    except OSError:
         pass
 
 

@@ -233,6 +233,17 @@ def write_new(path: Path, data: bytes) -> bool:
     return True
 
 
+def nameless(path: Path) -> int:
+    """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
+    deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
+    the file is open is left to the caller."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
+    if os.name != "nt":
+        with suppress(OSError):
+            os.unlink(path)
+    return fd
+
+
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
 _WINDOWS_NO_ROOM = {39: "ERROR_HANDLE_DISK_FULL", 112: "ERROR_DISK_FULL"}
 
@@ -411,6 +422,14 @@ HIGH_WATER_FILE = "high-water.json"
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
+def held_clone_id(git_dir: Path) -> str | None:
+    """The clone id the clone at `git_dir` holds (`Runtime.clone_id`), None when it holds none of its own yet: read, never
+    drawn."""
+    recorded = _recorded_clone_id(_read_or_none(git_dir / "tessera" / CLONE_ID_FILE))
+    stat = os.stat(git_dir)
+    return recorded[0] if recorded is not None and recorded[1] == f"{stat.st_dev} {stat.st_ino}" else None
+
+
 class Runtime:
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
@@ -482,6 +501,20 @@ class Runtime:
         text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
         write_atomic(self.dir / name, text.encode("utf-8", "backslashreplace"))
 
+    def _write_marks(self, marks: dict[str, dict[str, Any]]) -> None:
+        """Write the High-water file, on the disk when this returns: its rename too, which `write_atomic` leaves to the
+        system (ADR-2.2). Windows opens no directory to flush one."""
+        self._write_json(HIGH_WATER_FILE, marks)
+        if os.name != "nt":
+            try:
+                fd = os.open(self.dir, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+            except OSError as refusal:
+                raise unwritten(self.high_water_path, refusal) from refusal
+
     # High-water marks: registry -> {"ledger": sha, "counter": n}.
     @property
     def high_water_path(self) -> Path:
@@ -532,19 +565,29 @@ class Runtime:
 
     def rebuild_high_water(self, marks: dict[str, dict[str, Any]]) -> None:
         """Write `marks` in place of a High-water file that does not read (ADR-34.2.7), never one that reads."""
-        self._write_json(HIGH_WATER_FILE, marks)
+        self._write_marks(marks)
 
     def set_high_water(self, registry: str, ledger: str, counter: int) -> None:
         marks = self.high_water()
         if marks.get(registry) == {"ledger": ledger, "counter": counter}:
             return
         marks[registry] = {"ledger": ledger, "counter": counter}
-        self._write_json(HIGH_WATER_FILE, marks)
+        self._write_marks(marks)
+
+    def record_fetch(self) -> None:
+        """Leave the High-water file after a fetch of the ledgers, holding no mark where the remote holds no Ledger: that
+        it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
+        if not self.high_water_path.exists():
+            self._write_marks({})
+
+    def has_fetched(self) -> bool:
+        """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
+        return self.high_water_path.exists()
 
     def drop_high_water(self, registry: str) -> None:
         marks = self.high_water()
         if marks.pop(registry, None) is not None:
-            self._write_json(HIGH_WATER_FILE, marks)
+            self._write_marks(marks)
 
     # The provisional sequence (UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
     # provisional mints across all its registries. It records no draft: the tree and the ledgers' maps are a draft's

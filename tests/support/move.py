@@ -1,10 +1,11 @@
-"""The relocation and user-guide repositories that `tessr registry move` reshapes: the move, check and dogfood tests share
-them."""
+"""The relocation, user-guide and criteria repositories that `tessr registry move` and `migrate` reshape: the move, check
+and dogfood tests share them."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from support.world import index_root, local_repo_with, write_lf
@@ -232,3 +233,67 @@ def plant_previous_walks(world, repo: Path) -> int:
         (previous / f"{hashlib.sha256(canonical_json(key)).hexdigest()}.json").write_bytes(canonical_json(payload) + b"\n")
         planted += 1
     return planted
+
+
+AC_REGISTRIES = """\
+schema = 15
+
+[project]
+name = "criteria"
+
+[registries.acceptance]
+prefix = "CRIT"
+title = "Acceptance criteria"
+counter_start = 1
+
+[registries.acceptance.storage]
+kind = "directory"
+path = "docs/acceptance"
+"""
+AC_ROWS = '\n[registries.acceptance.rows]\non = "heading"\nlevel = 2\nsyntax = "{id} — {title}"\n'
+AC_DIRECTORY = 'kind = "directory"\npath = "docs/acceptance"\n'
+AC_FILE = 'kind = "file"\npath = "docs/acceptance-criteria.md"\n'
+AC_14 = """# CRIT-14 — Criterion 14
+
+Body of 14.
+
+## Alpha {#a}
+
+Alpha body.
+
+## Beta
+
+Beta body.
+
+### Beta detail
+
+Detail body.
+"""
+CITING = "# Notes\n\nSee CRIT-14.a, CRIT-14.beta and CRIT-3.\n"
+
+
+def criterion(number: int) -> str:
+    return AC_14 if number == 14 else f"# CRIT-{number} — Criterion {number}\n\nBody of {number}.\n"
+
+
+def criteria_repo(world, name: str = "criteria", files: dict[str, str] | None = None) -> Path:
+    documents = {f"docs/acceptance/CRIT-{number}.md": criterion(number) for number in range(1, 31)}
+    documents.update(files or {})
+    repo = local_repo_with(world, documents, AC_REGISTRIES, name)
+    write(repo, {"notes.md": CITING})
+    world.commit_all(repo, "notes cite three criteria")
+    return repo
+
+
+def declare_file(repo: Path) -> None:
+    registries = repo / ".tessera/registries.toml"
+    text = registries.read_text("utf-8")
+    assert text.count(AC_DIRECTORY) == 1, text
+    write_lf(registries, text.replace(AC_DIRECTORY, AC_FILE) + AC_ROWS)
+
+
+SHAPE = re.compile(r"^tessr: error\[(E-[A-Z-]+)\]: (\S+?): .+; expected .+, found .+\.$")
+
+
+def errors(result) -> list[tuple[str, str]]:
+    return [(match.group(1), match.group(2)) for match in map(SHAPE.match, result.err.splitlines()) if match]
