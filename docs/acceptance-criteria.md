@@ -498,7 +498,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   another Entry's document. Each of the three acts runs with each file edited in turn, and with all of them.
 - **An Entry that `main` does not hold.** A page adopted on the branch as `ADR-7`, then exchanged with `old.md`, gets
   the two lines, and so do two pages adopted there and exchanged. Landed by a squash, each id resolves to its own
-  document.
+  document. A page that another clone minted, whose first text no commit of this one holds, changes no other finding:
+  `check` and `sync` read the Ledger that records it, and neither is refused `E-GIT`.
 - **One line alone.** With `ADR-5`'s line alone, `check` gives no finding of `ADR-5` and no `E-MOVES-LINE`, and still
   refuses `ADR-6` with its own line. `tessr resolve ADR-5` answers `docs/adr/old.md` in the exchange. In the shift it
   exits 1 with `next: tessr relink ADR-6 docs/adr/third.md`.
@@ -551,6 +552,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   this rule, byte for byte:
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
     in, and that text is written at `third.md`: `next: tessr adopt docs/adr/third.md --plan`;
+  - a template adopted as `ADR-7`, filled in on `main` under a new title, then copied again on a branch: that same line
+    at the copy;
   - `old.md` copied to `third.md`, neither edited, or the copy alone edited;
   - `old.md` moved into the folder of another declared Registry;
   - two pages with no title or with one title, exchanged and both edited: `check` finds nothing.
@@ -609,6 +612,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - that exchange with a retired Entry, landed on `main` with no check: the active one gets `next: git mv
     docs/adr/old.md <a new name>`, then the `git mv` that brings its document home. `check` then names no relink of
     another Entry's document;
+  - `ADR-5` retired, its file moved to `third.md` and adopted there as `ADR-7`, then exchanged with `other.md`: the two
+    relinks of `ADR-6` and `ADR-7`;
   - `ADR-5` retired and recorded, then the shift landed on `main` with no check: `ADR-6` gets `next: git mv
     docs/adr/other.md docs/adr/old.md`. Once that is run, `ADR-6` is offered `third.md`, its own document;
   - the shift in one commit, then `other.md` moved to `last.md` in a second: the two lines are `tessr relink ADR-5
@@ -638,6 +643,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
     as `{"registry": "adr", "path": "docs/adr/old.md", "behind": "main"}`. A new page written at `docs/adr/old.md` on a
     branch that holds the shift, and lacks a later commit of `main`, gets its adoption.
+  - `main` moved `other.md` to `third.md` and recorded it, and a branch that forked before holds the whole shift:
+    `docs/adr/other.md` gets `next: git merge main`, and the `next:` of `ADR-5` offers `<its file>`, never that path.
   - `main` edited `other.md` alone, its title kept, and the branch makes the shift: the two relink lines of the shift,
     and no `git merge`.
 - **With a remote,** each `main` in the lines above is `origin/main`: `git merge origin/main`, `git checkout origin/main

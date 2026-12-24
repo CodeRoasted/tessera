@@ -574,8 +574,9 @@ guessing which file a vanished one became.
   - **Whose each document is, the Ledger says.** For each number it holds the text of the document at the place it
     records, and each title the number was given under. For a number whose title no `op` line holds, that title is read
     in the recorded text. A document is an Entry's by the record when it has a text recorded for that Entry, else a
-    title recorded for it. A text or a title recorded for two entries says nothing. No commit is asked whose a document
-    is: a name in a commit says where a document stood, and names change hands.
+    title recorded for it. A text or a title recorded for two entries says nothing. This clone may not hold a recorded
+    text, as that of a page minted elsewhere: it is then compared by its blob's id alone, and is never `E-GIT`. No
+    commit is asked whose a document is: a name in a commit says where a document stood, and names change hands.
   - **An Entry's home and its document** are the path where the default branch's commit binds it, and the text there. By
     the record, that text may be another Entry's document, while that other's own home does not hold its own. The commit
     then holds a change of names that no line told, and the Ledger is read in its place: the home is the path it
@@ -595,7 +596,7 @@ guessing which file a vanished one became.
   - **Where it is silent.** Where one document alone moved, and the name it left holds nobody's document, a text its
     author filled in or rewrote, the Entry stays, and no finding names its home.
   - **A text left beside its home** is told by a choice. An unregistered file holds, under the move rule's two forms,
-    the document of one active Entry, or a text recorded for it, while the file the tree binds that Entry to holds
+    the document of one active Entry, while the file the tree binds that Entry to holds
     another document. Two acts leave that tree: a document renamed, with a stub or a new document written at its old
     path; or a page rewritten, its old text kept under another name. Its `next:` is `if it is <id>, moved: rename or
     delete <its file>, then: tessr relink <id> <path>; if it is a new document: tessr adopt <path> --plan`. The hook,
@@ -605,7 +606,9 @@ guessing which file a vanished one became.
     writes no line for that Entry, and no `notice[move]` names it.
   - **A blank gets no such question.** An empty file, a text that the default branch holds at two paths, as a template
     and the page copied from it are, or a text that two entries hold, says nothing of who it is. Its copy gets the
-    answer of any new file.
+    answer of any new file. So does a branch's copy of a text recorded for an Entry whose file the default branch has
+    since rewritten: a template filled in, then copied again. Where the default branch itself holds that file, beside
+    the Entry's file under a new text, the question stands.
   - **The finding.** Each active Entry whose document moved in a change of names, and that the tree binds elsewhere or
     nowhere, is `E-ENTRY-UNBOUND`. It is located at its home, or, where its home still holds its document, at the path
     the tree binds it to. Its message says where its document stands, and its `next:` is `tessr relink <id> <that
@@ -668,7 +671,8 @@ guessing which file a vanished one became.
     at an unregistered path, and the default branch has changed, moved or deleted it since, the `next:` is `git merge
     <default branch>`, whatever the file's text, and the hook and the adoption of a folder withhold it. The default
     branch may have edited the document after moving it, so no text says whose it is; that the branch inherited the file
-    does. A pending Entry's earlier file keeps its relink.
+    does. No finding offers that file to an Entry: the clause of its relink reads
+    `<its file>`. A pending Entry's earlier file keeps its relink.
   - **A change of names that landed with no check,** a shift, an exchange or a turn of three, is read from the record.
     The default branch's own check is refused, with the lines that a branch would have got, and they clear it from the
     default branch or from a branch of it. It is the same where one of its two lines landed: the finding gives the other
@@ -691,6 +695,8 @@ guessing which file a vanished one became.
     - a document with no title, edited too. Where the default branch edited it, then moved it with no check, the choice
       of an unbound Entry can offer the file under `if it is that entry`;
     - two documents with one title, both edited;
+    - one document that two branches each give a new name of its own, no name changing hands: the second branch, behind,
+      is offered the adoption of its file until it merges the default branch;
     - two moved documents whose texts are equal there, as two empty files or two copies of a template are: neither is
       told from the other. A document that stands at two paths has not moved either;
     - a document that the default branch also holds at another path, as an archived copy, renamed under a new text: it
