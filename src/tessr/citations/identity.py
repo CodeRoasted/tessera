@@ -891,6 +891,37 @@ class PathLog:
         return positions[where] if where < len(positions) else None
 
 
+def _changed_hands(records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], forms: BlobForms
+                   ) -> str | None:
+    """Where the document that stands at `path` after a step stood before it, where names changed hands there
+    (ADR-6.2): it took the name of a document that moved too, or it is that one, and another took its own. None at any
+    other step."""
+    before = {name: old for name, (kind, mode, _, old, _) in records.items()
+              if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
+    after = {name: new for name, (kind, _, mode, _, new) in records.items()
+             if kind in ("M", "A") and mode in _REGULAR and is_candidate(name)}
+    if path not in after or len(before) < 2 or before.keys().isdisjoint(after):
+        return None
+    outlines = forms.outlines([*before.values(), *after.values()])
+
+    def pairs(blob: str) -> dict[str, str | None]:
+        """The move rule among the files whose text can be that of `blob`."""
+        alike = {name: (name, old) for name, old in before.items() if outlines[old] == outlines[blob]}
+        return follow_targets(alike, {name: new for name, new in after.items() if outlines[new] == outlines[blob]},
+                              forms)
+
+    def source(name: str) -> str | None:
+        sources = [came for came, target in pairs(after[name]).items() if target == name]
+        return sources[0] if len(sources) == 1 and sources[0] != name else None
+
+    came = source(path)
+    if came is None:
+        return None
+    gone = pairs(before[path])[path] if path in before else None
+    left = gone is not None and source(gone) == path
+    return came if left or came in after and source(came) is not None else None
+
+
 def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_candidate: Callable[[str], bool],
               forms: BlobForms) -> tuple[str, str] | None | bool:
     """The move rule read backwards on one step's records: the entry's (path, blob) before the step, None when
@@ -898,11 +929,14 @@ def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_c
     entry's own recorded locator, where `tessr sync` recorded a move, is followed back like any path (ADR-6.2). The
     entry's state after the step is `path`'s record, its new blob, never a blob of the walk's own. The step's one deleted regular file that
     the forward rule (`history.follow_targets`, both forms) follows to `path` is where the entry was; none, or
-    several, start the chain here."""
+    several, start the chain here. Where names changed hands, it was where its own document was (`_changed_hands`)."""
     record = records.get(path)
     if record is None:
         return False
     status, old_mode, new_mode, old_blob, new_blob = record
+    held = _changed_hands(records, path, is_candidate, forms)
+    if held is not None:
+        return held, records[held][3]
     if status == "M":
         return path, old_blob
     if status not in ("A", "T") or path in locators:
@@ -2294,7 +2328,7 @@ class CitationJudge:
             older = self._row_key(found[0], owner, key, entry.registry.id_number(entry.entry_id))
             return None if older is None else (state[0], row_id(found[0], older))
         if found is not None:
-            return state[0], found[0]
+            return self._held_before(entry, origin, owner) or (state[0], found[0])
         out = self.git.check(*diff[:1], "-r", "--raw", "--no-renames", "--no-abbrev", "-z", *diff[1:], "--",
                              owner.path).stdout
         records = {record.path: (record.status, record.old_mode, record.new_mode, record.old_blob, record.new_blob)
@@ -2302,6 +2336,24 @@ class CitationJudge:
         before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
                            owner.follows, self.history.forms)
         return before if before else None
+
+    def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
+        """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
+        (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not."""
+        path, blob = origin.state
+        earlier = CommitTree(self.git, "introduced", origin.introduced).listed(owner.path)
+        if earlier.get(path) == blob:
+            return None
+        if origin.diff[0] == "diff-tree":
+            later = CommitTree(self.git, "entered", origin.diff[2]).listed(owner.path)
+        else:
+            later = self._beneath_tree(IndexTree, entry.timeline.tip).files(owner.path)
+        none = "0" * len(blob)
+        records = {name: ("M" if name in earlier and name in later else "D" if name in earlier else "A",
+                          _REGULAR[0], _REGULAR[0], earlier.get(name, none), later.get(name, none))
+                   for name in earlier.keys() | later.keys() if earlier.get(name) != later.get(name)}
+        held = _changed_hands(records, path, owner.follows, self.history.forms)
+        return None if held is None else (held, earlier[held])
 
     def _verdict(self, citation: Citation, attribution: str, entry: _Entry, origin: _Origin | None,
                  sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:

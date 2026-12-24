@@ -19,8 +19,10 @@ restarts the chain from it: the rule starts at the last first-parent commit hold
 
 from __future__ import annotations
 
+import hashlib
+import re
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Iterable
 
 from ..documents.markdown import canonical_body, masked_form
 from ..foundation.errors import fail
@@ -47,6 +49,10 @@ class Step:
     added: dict[str, str]
 
 
+_DESTINATION = re.compile(rb"\](?=[(:])")
+"""Where the first link destination of a blob can start (`masked_form`)."""
+
+
 class BlobForms:
     """Each blob's ids under the two forms a move is proven under, memoised by blob id: its canonical id, the
     blob id of its bytes under `canonical_body`, and its masked id, the blob id of `masked_form` (None for a blob
@@ -62,6 +68,7 @@ class BlobForms:
         self._masked: dict[str, str | None] = {} if masked is None else masked
         self._unstored = unstored
         self._held: dict[str, bytes] = {}
+        self._outlines: dict[str, tuple[bytes, int]] = {}
 
     def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
         """The same memos, reading the blobs the object store does not hold through `unstored`."""
@@ -92,6 +99,15 @@ class BlobForms:
                 elif blob in keep:
                     self._held[blob] = data
         return {blob: self._canonical[blob] for blob in blobs}
+
+    def outlines(self, blobs: Iterable[str]) -> dict[str, tuple[bytes, int]]:
+        """What two blobs that are the same under either form have in common, told with no parse: the text before the
+        first link destination, and how many lines there are."""
+        missing = sorted({blob for blob in blobs if blob not in self._outlines})
+        for blob, item in (self.git.read_objects(missing) if missing else {}).items():
+            text = canonical_body(item[1]) if item is not None else b""
+            self._outlines[blob] = (hashlib.sha256(_DESTINATION.split(text, maxsplit=1)[0]).digest(), text.count(b"\n"))
+        return {blob: self._outlines[blob] for blob in blobs}
 
     def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
         """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
