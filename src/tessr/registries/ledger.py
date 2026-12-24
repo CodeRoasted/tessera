@@ -156,12 +156,12 @@ def identity_refspec(remote: str) -> str:
 
 
 def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
-    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `remote`, the default branch
-    `branch` into its remote-tracking ref, the refspecs `tessr mint` fetches (`fetch_refspecs`), then the
+    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `--no-auto-maintenance`, `remote`,
+    the default branch `branch` into its remote-tracking ref, the refspecs `tessr mint` fetches (`fetch_refspecs`), then the
     fingerprint's (`identity_refspec`, ADR-30.2.1), in that order. `branch` empty, a clone that cannot locate the
     default branch (ADR-1.2, as amended on 2026-12-17): no branch is fetched, the ledgers are."""
     branches = (f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}",) if branch else ()
-    return ("fetch", "--prune", remote, *branches, *fetch_refspecs(remote), identity_refspec(remote))
+    return ("fetch", "--prune", "--no-auto-maintenance", remote, *branches, *fetch_refspecs(remote), identity_refspec(remote))
 
 
 def build_identity(git: Git, random: bytes) -> BuiltCommit:
@@ -190,11 +190,11 @@ def read_identity(git: Git, ref: str) -> str | None:
 
 
 def fetch_command(remote: str, branch: str) -> str:
-    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch --prune`, `--end-of-options` as the
-    run writes it before its repository operand (ADR-29.2.4), the remote as an operand, and each refspec between single
-    quotes, a shell reading back every argument as written."""
-    _, prune, named, *specs = fetch_argv(remote, branch)
-    return " ".join(["git fetch", prune, END_OF_OPTIONS, operand(named),
+    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch --prune --no-auto-maintenance`,
+    `--end-of-options` as the run writes it before its repository operand (ADR-29.2.4), the remote as an operand, and each
+    refspec between single quotes, a shell reading back every argument as written."""
+    _, prune, unkept, named, *specs = fetch_argv(remote, branch)
+    return " ".join(["git fetch", prune, unkept, END_OF_OPTIONS, operand(named),
                      *("'" + spec.replace("'", "'\"'\"'") + "'" for spec in specs)])
 
 
