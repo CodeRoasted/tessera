@@ -35,8 +35,9 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, chec
 from ..foundation import clonefiles, objectview
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation import ownfiles
 from ..foundation.opened import beyond
-from ..foundation.runtime import remove, remove_folder, rewrite_text
+from ..foundation.runtime import remove, remove_folder
 from ..foundation.wire import HOOK_CHECKS, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
@@ -228,9 +229,8 @@ class Clear:
         takes as the clear of a clone left with refs does (AC-462)."""
         if self.state is not None and self.phase == TREE:
             return self.state.project
-        path = self.worktree / REGISTRIES_FILE
         try:
-            name = tomllib.loads(clonefiles.text(path)).get("project", {}).get("name") if clonefiles.is_file(path) else None
+            name = tomllib.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
         except (UnicodeDecodeError, tomllib.TOMLDecodeError):
             name = None
         return name if isinstance(name, str) and name else self.worktree.name
@@ -254,12 +254,13 @@ class Clear:
         return {name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name}
 
     def _read(self, relative: str) -> str | None:
-        path = self.worktree / relative
-        return clonefiles.text(path) if clonefiles.is_file(path) else None
+        return ownfiles.text(self.worktree, relative)
 
     def _tessera_files(self) -> list[str]:
         listed = self.git.check("ls-files", "-z", "--", TESSERA_DIR).stdout
-        return sorted(name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name)
+        files = sorted(name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name)
+        ownfiles.allow(self.worktree, *files)
+        return files
 
     def _attributes(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[tuple[str, str, str | None]]]:
         """The block of `.gitattributes`, removed when every line inside it is a `merge=union` line, the form `tessr
@@ -296,7 +297,10 @@ class Clear:
             for name in agents.INSTRUCTION_FILES:
                 expected.setdefault(name, set()).add(agents.block(state))
             expected.setdefault(agents.LLMS_PATH, set()).add(agents.llms_block(state))
+        linked = agents.linked(self.worktree)
         for name in (*agents.INSTRUCTION_FILES, agents.LLMS_PATH):
+            if name in linked:
+                continue
             text = self._read(name)
             span = agents._block_span(text) if text is not None else None
             if text is None or span is None:
@@ -346,7 +350,10 @@ class Clear:
         removed = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            if beyond(path) or not clonefiles.is_file(path):
+            if beyond(path):
+                continue
+            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), path))
+            if not clonefiles.is_file(path):
                 continue
             text = clonefiles.content(path).decode("utf-8", "replace")
             if hook_script(hook).fullmatch(text):
@@ -794,13 +801,12 @@ class Clear:
             self.git.check("rm", "-q", "--cached", "--ignore-unmatch", "--", *removed)
         staged = []
         for edit in plan.edits:
-            path = self.worktree / edit.path
             if edit.after is None:
-                if clonefiles.is_file(path):
-                    remove(path)
-                self._prune(path.parent)
+                if ownfiles.is_file(self.worktree, edit.path):
+                    ownfiles.remove(self.worktree, edit.path)
+                self._prune((self.worktree / edit.path).parent)
             else:
-                rewrite_text(path, edit.before or "", edit.after)
+                ownfiles.write_text(self.worktree, edit.path, edit.before, edit.after)
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:

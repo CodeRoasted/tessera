@@ -19,7 +19,7 @@ from ..foundation import clonefiles
 from ..foundation.environment import Remembered
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.clonefiles import leads_to_file
+from ..foundation import ownfiles
 from ..foundation.runtime import read_bytes
 
 if TYPE_CHECKING:
@@ -427,6 +427,7 @@ class WorktreeTree(Tree):
         """`read_many`'s bytes of each path, and the blob id git computed for each path it read whose bytes it
         converted or no index entry names; both kept unless the request's reader has failed (ADR-29.2.2)."""
         missing = sorted({path for path in paths if path not in self._committed})
+        ownfiles.allow(self.git.worktree, *(path for path in missing if path.startswith(ownfiles.FOLDER)))
         committed: dict[str, bytes | None] = {}
         hashed: dict[str, str] = {}
         unchanged: dict[str, str] = {}
@@ -475,13 +476,12 @@ class WorktreeTree(Tree):
         second judgement of the tree reads the bytes the first read (ADR-26.2.8). A regular file of the tree is read
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:
-            full = Path(self.git.worktree) / path
-            if not leads_to_file(full):
+            if not ownfiles.is_file(self.git.worktree, path):
                 data = None
             elif path in self.overlay:
                 data = self.overlay[path]
             else:
-                data = self._disk(path) if self.regular(path) else clonefiles.content(full)
+                data = self._disk(path) if self.regular(path) else ownfiles.held(self.git.worktree, path)
             return self._followed.setdefault(path, data)
         return self._followed[path]
 

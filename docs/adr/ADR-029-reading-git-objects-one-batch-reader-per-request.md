@@ -521,9 +521,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   a folder of refs, the request is `E-GIT`. `found` names the path and its owner, and `next:` is that of ADR-3.2.2: a
   copy of the folder where that is enough, else a copy of the whole clone, whose missing objects the next rule brings.
   What lies under `tessera/`, a Scope's store included, has a rule of its own there.
-- **No fetch that Tessera starts or prints lets git maintain the clone** (`--no-auto-maintenance`), that of
-  `tessr system fetch` included. In a partial clone that holds a damaged pack and more than 50 packs, the
-  `git gc --auto` of 2.34.1 starts the chain of fetches that section 3 tells of.
+- **Git's upkeep is stopped where a fetch could make it delete what is needed, or run on a damaged store**
+  (`--no-auto-maintenance`). So it is on each fetch that the engine starts, that of `tessr system fetch` and of its
+  `--plan` included, and on the lines below that fetch one object. In a partial clone that holds a damaged pack and more
+  than 50 packs, the `git gc --auto` of 2.34.1 starts the chain of fetches that section 3 tells of. Every other printed
+  fetch is git's ordinary command, with no such option: `git fetch <remote>` and `git fetch --unshallow` run in the
+  clone, where upkeep finds all of its refs, and the pack's repair fetches into a folder whose refs name all that came.
 - **A command that runs in the clone and reads a commit's trees is started once they are proved.** These are
   `diff-index`, `diff`, `status` and `rm`. For each commit that one of them reads, `HEAD` included, the engine first
   runs `git ls-tree -r` in the view, once per request. What it lacks is fetched as above, and a damaged pack makes the
@@ -718,6 +721,12 @@ no part of the index and stays.
   proved. The proof took 0.01 s on this repository, at 1,412 files. A git command that is the clone's to run keeps the
   fault: a `git fetch` or a `git push` of refs reads the commits of the clone's refs, and beside a damaged one it takes
   those 5 to 22 s, then fails and names the pack.
+- **Upkeep is left to the ordinary lines.** Each printed form ran in clones whose packs were ten years old and too many,
+  on both gits (2026-12-24). The clones held a branch that was never pushed, a stash, a Ledger, a staged file and a
+  linked worktree, with and without reflogs, some with a broken ref. Upkeep deleted one object that a user needs: the
+  commit of a merge in progress that `MERGE_HEAD` alone names. The user's own next fetch or pull deletes it too, so an
+  option on our line would only put it off. With 2.34.1, a linked worktree whose `HEAD` file is empty lost its commit in
+  the same way. The pack's repair lost nothing, with upkeep forced during it or after its repack.
 - **By ids, not by the command.** 28 forms of the seven other commands ran on a history of 42 objects, with each object
   lacking alone, with half of them, all blobs, all trees and all objects lacking, and with one damaged beside the half
   that lacked, on both gits (2026-12-24). Each answer was the whole clone's, or the refusal of the damaged pack, in 7
@@ -780,6 +789,8 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
   because the subcommand has forms that do. A refused `resolve` fetches once before it refuses, which adds a `fetch`
   and a second `git remote`. The counts are lower than the first table's: this repository's history after its
   identity baseline is short, and the build is not that of 2026-11-14.
+- **To prove the trees takes one git more** (section 2.5), once per request, where a command that runs in the clone
+  reads a commit. The counts above are older than this rule. The bounds of AC-309 hold with it.
 - **What is left is refs, history work and the working tree.** A full `check` keeps 18 reads of refs and repository
   facts, 22 `rev-list`, 9 `merge-base`, 8 `diff-tree` and its index and working-tree reads.
 - **A cold first request still blames every file.** The cold full `check` on this repository started 925 processes,

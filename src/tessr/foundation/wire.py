@@ -20,6 +20,8 @@ from .. import Uninstalled, quantity, stated_version, version_witness
 from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
+POLICY_FILE = "views.toml"
+"""The view policy file that `tessr kb export` reads when the command names none (ADR-30.2.4)."""
 """The configuration's file, which the engine reads and a door names: the configuration line of a working tree
 whose copy differs from the default branch's says where it is read (ADR-26.2.20)."""
 STOPPING_MESSAGE = "the engine is stopping"

@@ -27,7 +27,7 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.clonefiles import leads_to_file
 from ..foundation.opened import is_root, open_private, read
-from ..foundation import denied, trust
+from ..foundation import clonefiles, denied, trust
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
                                   remove, said, unwritten, write_whole)
 from ..foundation.settings import RETRY_ENV, answer_seconds, engine_settings, mint_retry_seconds
@@ -404,12 +404,14 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     The folder `kb`, the command's `--kb`, names is read first, wherever `cwd` lies, inside a clone too, whose engine
     is then neither started nor read (ADR-30.2.7). Outside a clone a knowledge folder is read in the clone's place,
     in this order: the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/` in `cwd` or its
-    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read."""
+    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. `.tessera/kb/` is a name that Tessera
+    gives, so in a git working tree it is refused where a link leads it, or its trust file, out of that tree; a folder that a
+    person names is not."""
     if kb:
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
-    if top is not None and (_declares(top) or _committed(top)):
+    if top is not None and (declares(top) or _committed(top)):
         return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
@@ -419,6 +421,11 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
         return Located(Path(os.path.realpath(cwd / below[0])), below[0])
     folder = None if below else folders.held(cwd)
     if folder is not None:
+        if top is not None and folder.is_relative_to(top):
+            from ..foundation import ownfiles
+
+            held = folder.relative_to(top).as_posix()
+            ownfiles.allow(top, held, f"{held}/{folders.TRUST_FILE}")
         return _knowledge(folder)
     return Below(below, top, git_dir)
 
@@ -486,9 +493,15 @@ def _no_repository(cwd: Path) -> TesseraError:
                 "git init")
 
 
-def _declares(worktree: Path) -> bool:
-    """Whether `worktree`'s root holds the configuration file."""
-    return leads_to_file(worktree / REGISTRIES_FILE)
+def declares(worktree: Path) -> bool:
+    """Whether `worktree`'s root holds the configuration file, or a link in its place, which the engine refuses where it leads
+    out of the clone. It opens nothing; a clone whose file stands, as almost every one does, loads no more code for it."""
+    path = worktree / REGISTRIES_FILE
+    if clonefiles.is_file(path) if is_root() else leads_to_file(path):
+        return True
+    from ..foundation import ownfiles
+
+    return ownfiles.leads_out(worktree, REGISTRIES_FILE)
 
 
 def _committed(worktree: Path) -> bool:

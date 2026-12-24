@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from . import clonefiles
+from . import clonefiles, ownfiles
 from .errors import TesseraError, operand
 from .gitio import read_private
 from .objectview import alternate
@@ -280,7 +280,7 @@ def _allocator_remote(git: Git) -> str | None:
     import tomllib
 
     try:
-        allocator = tomllib.loads(read_bytes(Path(git.worktree) / REGISTRIES_FILE).decode("utf-8")).get("allocator")
+        allocator = tomllib.loads(ownfiles.text(git.worktree, REGISTRIES_FILE) or "").get("allocator")
     except (OSError, ValueError, TesseraError):
         return None
     return allocator.get("remote") if isinstance(allocator, dict) else None

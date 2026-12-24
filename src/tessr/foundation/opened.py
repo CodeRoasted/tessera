@@ -112,13 +112,6 @@ def linked(path: str, kind: str) -> Misplaced:
     return Misplaced(refused.diagnostics[0])
 
 
-def leads_out(path: str) -> Misplaced:
-    refused = fail(UNREACHABLE, path, "a link leads out of the clone from the place of one of its files", "a file of the clone",
-                   f"{path} leads to a file outside the clone through a symbolic link",
-                   f"make {operand(path)} a file of the clone, not a link, then run the command again")
-    return Misplaced(refused.diagnostics[0])
-
-
 def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
     who = account(reader)
     refused = fail(UNREACHABLE, path, f"root's command reads no file that {who}, whose clone it is, may not read",

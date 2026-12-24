@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import clonefiles
+from . import clonefiles, ownfiles
 from .environment import may
 from .errors import TesseraError, fail, operand
 from .opened import UNREACHABLE, account, is_root, make_folder
@@ -415,9 +415,9 @@ def _local(git: Git) -> bool:
     if not git.remotes():
         return True
     try:
-        held = tomllib.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8"))
+        held = tomllib.loads(ownfiles.text(git.worktree, REGISTRIES_FILE) or "")
         return not held["allocator"]["remote"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, TesseraError):
         return True
 
 
