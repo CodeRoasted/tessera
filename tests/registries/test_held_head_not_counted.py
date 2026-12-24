@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.held import Held, given, mint, number, said, three, withdraw
+from support.held import Held, claimed, given, mint, notice, number, said, three, withdraw
 from support.installed import installed, land, ok
 from support.stale import RESET, applied, cloned
 from support.world import write_lf
@@ -70,3 +70,27 @@ def test_a_reset_asks_about_a_head_that_the_mark_alone_leads_to(world):
     asked = world.tessr(b, *RESET, "--plan")
     assert asked.code == 1 and "error[E-RESET-HISTORY]" in asked.err, asked.out + asked.err
     assert f"DEC-2 in {s}" in asked.err, "S descends from B's mark, the Ledger's first commit, and shares no grant with C's"
+
+
+def test_two_heads_that_gave_consecutive_numbers_are_each_named(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=True)
+    first = held.lost()
+    held.a = cloned(world, held.remote, "c")
+    second = held.lost(claimed(5))
+    done = mint(held)
+    assert (number(done), said(done)) == ("DEC-6", [notice(first, "DEC-4"), notice(second, "DEC-5")]), done.err
+
+
+def test_a_head_whose_history_is_broken_hides_no_other(world):
+    # refs: AC-draft-592518-1, ADR-2.2
+    held = three(world, granted=True)
+    held.lost(claimed(5))
+    held.a = cloned(world, held.remote, "c")
+    broken = held.lost(given("DEC-4", "DEC-5"))
+    before = world.git(held.b, "rev-parse", f"{broken}^")
+    lost = held.b / ".git/objects" / before[:2] / before[2:]
+    lost.chmod(0o644)
+    lost.unlink()
+    assert [number(mint(held, title=title)) for title in ("One more", "Another")] == ["DEC-4", "DEC-6"], \
+        "the whole head still records DEC-5"
