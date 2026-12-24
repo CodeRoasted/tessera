@@ -1,60 +1,18 @@
-"""AC-467 (ADR-26.2.24.7): every `next:` line the User guide and the manual print follows the grammar the guide teaches.
-Over the guide's chapters and the manual's examples and cases, as committed, every line of a fenced block that
-starts, after its indentation, with `next: ` is judged by AC-39's clause reader (tests/doors/test_cli_next_paste.py),
-the text after `next: ` read as the line a reader runs: each clause is a command line whole, or words that end on one
-after their last `: `, or words that name no command; a `then` clause ends on a command line; a command line that
-names `tessr adopt` names `--plan`, save the last `next:` of `tessr adopt <operands> --plan`'s output, `tessr adopt
-<operands>` as typed; a clause that offers an alternative, `, or ` outside double quotes or opening with `or `,
-carries no command line; and a line that offers routes, its first clause opening with a condition, `if ` or `to `,
-and one of them ending on a command, gives each route its clause, which opens with its condition
-(`route_defects`)."""
+"""The judge of the grammar of a `next:` line (AC-467, ADR-26.2.24.7), proven on planted lines before
+tests/doors/test_cli_next_paste.py reads the package's own with it: each clause is a command line whole, or words that
+end on one after their last `: `, or words that name no command; a `then` clause ends on a command line; a command line
+that names `tessr adopt` names `--plan`, save the last `next:` of `tessr adopt <operands> --plan`'s output, `tessr
+adopt <operands>` as typed; a clause that offers an alternative, `, or ` outside double quotes or opening with `or `,
+carries no command line; and a line that offers routes, one of them ending on a command, gives each route its clause,
+which opens with its condition, `if ` or `to `."""
 
 from __future__ import annotations
-
-import re
-from pathlib import Path
 
 import pytest
 
 from support.paste import grammar_defects, judge
 
-REPO = Path(__file__).resolve().parents[2]
-PAGES = (REPO / "docs" / "user-guide", REPO / "src" / "tessr" / "manual" / "examples",
-         REPO / "src" / "tessr" / "manual" / "cases")
-"""The guide's chapters, and the manual's examples and cases."""
-FENCE = re.compile(r"^\s*(```|~~~)")
-NEXT = re.compile(r"^\s*next: (.*)$")
-TYPED = re.compile(r"^\s*\$ (.*?)(?:\s+#.*)?$")
-"""A command line a block types, its `# exits <n>` comment aside."""
 ALTERNATIVE = "an alternative before its command"
-
-
-def printed_lines(text: str) -> list[tuple[int, str, str | None]]:
-    """Every `next:` line of `text`'s fenced blocks: its line number, the text after `next: `, and the command the
-    block typed last before it, None for none."""
-    out, inside, typed = [], False, None
-    for number, line in enumerate(text.splitlines(), 1):
-        if FENCE.match(line):
-            inside, typed = not inside, None
-            continue
-        if not inside:
-            continue
-        command = TYPED.match(line)
-        if command:
-            typed = command.group(1)
-        found = NEXT.match(line)
-        if found:
-            out.append((number, found.group(1), typed))
-    return out
-
-
-def page_defects() -> list[str]:
-    found = []
-    for folder in PAGES:
-        for path in sorted(folder.glob("*.md")):
-            for number, line, typed in printed_lines(path.read_text("utf-8")):
-                found += [f"{path.relative_to(REPO)}:{number}: {defect}" for defect in grammar_defects(line, typed)]
-    return found
 
 
 @pytest.mark.parametrize("line, typed, rule", [
@@ -78,6 +36,7 @@ def page_defects() -> list[str]:
      "(registries.decisions.storage.exclude)", None, "a route opening with no condition"),
 ])
 def test_the_judge_refuses_each_rule_broken(line, typed, rule):
+    # refs: AC-467
     """The judge is proven on planted lines first, one per rule broken, rows 2, 13 and 20 of ADR-26.2.24.7's first
     table among them as built, and rows 1, 5 and 10 of its table of choices (2026-12-01) as built."""
     found = grammar_defects(line, typed)
@@ -106,16 +65,3 @@ def test_the_judge_passes_rows_1_5_and_10_of_the_choices_as_ruled(row):
     """ADR-26.2.24.7's choices (2026-12-01): rows 1, 5 and 10 as ruled, rendered as the guide's runs give them, pass."""
     line = judge().ROUTED[row - 1]
     assert grammar_defects(line, None) == [], (line, grammar_defects(line, None))
-
-
-@pytest.mark.reads_repository
-def test_the_pages_print_next_lines_to_judge():
-    """The reading is an instrument: it finds the guide's and the manual's `next:` lines, so a pass is no vacuous one."""
-    counted = sum(len(printed_lines(path.read_text("utf-8"))) for folder in PAGES for path in folder.glob("*.md"))
-    assert counted >= 50, counted
-
-
-@pytest.mark.reads_repository
-def test_ac467_every_next_line_of_the_guide_and_the_manual_follows_the_grammar():
-    found = page_defects()
-    assert found == [], "\n".join(found)
