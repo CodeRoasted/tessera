@@ -571,3 +571,85 @@ def test_an_approval_of_the_second_in_which_the_base_was_changed_by_hand_counts_
     stage.settle()
     assert two.reviews[0]["submitted_at"] == two.events[-1]["created_at"], "the premise: one second"
     assert stage.verdict(two) != "success" and "before the base changed" in stage.said(two), stage.said(two)
+
+
+
+# -- counterexamples, each red until ci/validator.py is repaired --------------------------------------------------------
+
+@pytest.mark.parametrize("run", ["verdict", "validator"])
+def test_a_remote_lost_while_the_plan_is_read_is_no_mistake_of_the_pull_request(stage, run):
+    """The repository answers no git while one `tessr draft stop --plan` runs, in the words `tessr` really prints."""
+    bare, away, armed = (str(stage.bare), str(stage.bare) + ".away", stage.world.root / "armed")
+    pin(stage, f"import os, sys\nif '--plan' in sys.argv and os.path.exists({str(armed)!r}):\n"
+               f"    os.remove({str(armed)!r})\n    os.rename({bare!r}, {away!r})\n"
+               f"if sys.argv[1:] == ['system', 'engine', 'stop'] and os.path.exists({away!r}):\n"
+               f"    os.rename({away!r}, {bare!r})\n")
+    [one] = stage.stack("one", read=run == "validator")
+    if run == "validator":
+        stage.settle()
+        stage.approve(one)
+    else:
+        stage.actions.queue = [ring for ring in stage.actions.queue if ring[0] == "tessera"]
+    armed.touch()
+    stage.settle()
+    assert not armed.exists() and "error[E-ALLOC-REMOTE]" in stage.log(), "the premise: the plan met a dead remote"
+    assert "finds a mistake" not in told(one), told(one)
+
+
+def test_the_comment_names_the_layer_that_changes_the_workflow(stage):
+    one, two, _ = workflow_below(stage)
+    assert f"#{one.number}" in told(two) and "this pull request drafts, and changes a file of" not in told(two), told(two)
+
+
+@pytest.mark.parametrize("what", ["adoption", "name"])
+def test_a_number_given_by_a_run_that_died_is_told_whatever_it_numbers(stage, what):
+    lexicon(stage)
+    if what == "name":
+        named(stage, "topic", DEFAULT, "Portal")
+        registry = "lexicon"
+    else:
+        lane = stage.on(DEFAULT)
+        stage.world.git(lane, "switch", "-q", "-C", "topic")
+        write_lf(lane / "docs/decisions/adopted.md", "# An old decision\n\nBody.\n")
+        done = stage.world.tessr(lane, "adopt", "docs/decisions/adopted.md")
+        assert done.code == 0, done.out + done.err
+        stage.commit("An adoption")
+        stage.push("topic")
+        registry = "decisions"
+    pull = stage.open("topic")
+    stage.settle()
+    ref = f"refs/tessera/alloc/{registry}"
+    ledger = stage.hosted.git("rev-parse", ref)
+
+    def killed(method, path, body):
+        if stage.actions.current == "validator":
+            stage.actions.stop()
+
+    stage.hosted.before_write = killed
+    stage.approve(pull)
+    stage.settle()
+    stage.hosted.before_write = lambda *each: None
+    assert stage.hosted.git("rev-parse", ref) != ledger, stage.log()
+    assert "stopped before its end" in told(pull) and "already granted" in told(pull), told(pull)
+    stage.edit("topic", 30, "pushed after the death")
+    stage.settle()
+    number = re.search(r"\b(?:DEC|LEX)-2\b", told(pull))
+    assert number, f"the number given is told no more: {told(pull)}"
+    stage.approve(pull)
+    stage.settle()
+    assert told(pull).startswith("**Validated"), told(pull)
+    assert "no number granted" not in told(pull), told(pull)
+
+
+def test_a_refusal_that_is_gone_leaves_the_comment_though_verdict_read_the_head_first(stage):
+    armed = refusing(stage)
+    one = stage.open("plain-one")
+    stage.approve(one)
+    stage.settle()
+    assert told(one).startswith("**Not validated: tessr finds a mistake"), told(one)
+    armed.unlink()
+    stage.actions.verdict_first = True
+    stage.approve(one)
+    stage.settle()
+    stage.validate(one)
+    assert stage.verdict(one) == "success" and not told(one).startswith("**Not validated"), told(one)
