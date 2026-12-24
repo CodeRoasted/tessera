@@ -85,7 +85,8 @@ def test_ac23_zero_change_adoption(world):
     assert entries(world, remote) == [("1", "active", "0001-a.md"), ("3", "active", "0003-b.md"),
                                       ("4", "active", "alpha/notes.md"), ("5", "active", "intro.md"),
                                       ("6", "active", "zeta.md")]
-    assert world.ledger_file(remote, REF, "op") == "adopt 1 3 4 5 6\n"
+    assert world.ledger_file(remote, REF, "op") == "adopt 1 3 4 5 6\ntitle 1 a\ntitle 3 b\n", \
+        "the title of each document that has one (AC-draft-753603-3)"
     blob = world.git(clone, "hash-object", "docs/dec/intro.md")
     assert f"5\tactive\tintro.md\t{blob}\n" in world.ledger_file(remote, REF, "entries")
 

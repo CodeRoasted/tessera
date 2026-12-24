@@ -861,7 +861,7 @@ def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry
     # refs: AC-621, AC-30
     if act == "adoption":
         remote, _, _, ran = landed_between(world, act)
-        named = ""
+        named = ', "Loose"'
     else:
         remote, a = intact(world)
         late = by_hand(world, a)
@@ -873,8 +873,8 @@ def test_a_clone_that_did_not_give_the_number_gets_the_choice_of_a_pending_entry
     ok(world.tessr(other, "system", "fetch"), "fetch")
     checked = world.tessr(other, "check")
     text, first = checked.out + checked.err, f"tessr relink DOC-5 {BY_HAND}"
-    line = (f"if it is DOC-5{named}: {first}; if it is a new document: take DOC-5 out of its name and its first line, then "
-            "adopt it: tessr adopt <its path> --plan")
+    line = (f"if it is DOC-5{named}: {first}; if it is a new document: take DOC-5 out of its name and its first line, "
+            "adopt it with this, then change each citation of DOC-5 that means it: tessr adopt <its path> --plan")
     assert checked.code == 1 and "E-ENTRY-UNREGISTERED" in text and f"  next: {line}\n" in text, text
     assert "--now" not in text, text
     ok(world.tessr(other, *first.split()[1:]), "the first action, as printed")

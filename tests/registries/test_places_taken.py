@@ -302,8 +302,10 @@ def test_a_second_file_moved_with_its_bytes_unchanged_is_not_the_entrys(world):
     a.land()
     b.fetch()
     assert b.ends(3) == {3: ("E-RESOLVE-PENDING", "")}
-    stated = [error for error in b.errors() if error["location"].startswith("docs/coins/delta.md")]
-    assert [(error["code"], error["next"]) for error in stated] == [("E-ENTRY-UNREGISTERED", way_out("file", 3, "Delta"))]
+    stated = {error["code"]: error["next"] for error in b.errors()
+              if error["location"].startswith("docs/coins/delta.md")}
+    assert stated.pop("E-ENTRY-UNREGISTERED") == way_out("file", 3, "Delta")
+    assert set(stated) == {"E-CITE-PENDING"}, "its first line, in a file that is no entry, cites COIN-3"
     assert not [error for error in b.errors() if "relink COIN-3" in error["next"]], b.errors()
     b.merge("origin/main", "theirs")
     assert b.ends(3) == {3: (place("file", 3), "Gamma")}
@@ -470,3 +472,13 @@ def test_a_document_with_no_title_is_not_judged(world, kind):
         b.write(place(kind, 3), f"{HIS}\n")
     b.save("no title")
     assert b.verdict() == ([], [])
+
+
+def test_a_heading_that_states_the_number_with_no_title_is_no_row_of_it(world):
+    # refs: AC-draft-753603-1
+    _, b = two_numbers(world, "heading")
+    b.write(storage("heading"), b.text(storage("heading")).replace("## COIN-3 — Delta", "## COIN-3"))
+    b.save("no title")
+    found, notices = b.verdict()
+    assert [message for _, message, _ in found if "is another document" in message] == notices == []
+    assert b.ends(3) == {3: ("E-RESOLVE-PENDING", "")}

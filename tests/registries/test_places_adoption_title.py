@@ -10,7 +10,7 @@ import pytest
 
 from support.before import package_at, setting_commit
 from support.check import shim
-from support.coins import HERS, HIS, KINDS, LEDGER, Clone, Coins, place, refusal, storage
+from support.coins import HERS, HIS, KINDS, LEDGER, Clone, Coins, choice, place, refusal, storage
 from support.world import run_bounded
 
 every_kind = pytest.mark.parametrize("kind", KINDS)
@@ -151,6 +151,15 @@ def test_an_adopted_file_named_by_its_number_not_landed_takes_no_second_document
     b.branch("second")
     b.did(3, "Delta", HIS)
     assert b.found() == [refusal("file", 3, "given", "Gamma", "Delta")]
+
+
+def test_a_file_that_states_a_number_adopted_at_another_path_gets_the_choice_that_names_its_title(world):
+    # refs: AC-draft-753603-3, AC-30
+    b = adopting(world, "file").b
+    b.branch("second")
+    b.did(3, "Delta", HIS)
+    assert [(error["code"], error["location"].split(":")[0], error["next"]) for error in b.errors()] == [
+        ("E-ENTRY-UNREGISTERED", place("file", 3), choice("file", 3, "Gamma", "Delta"))]
 
 
 def untitled(coins: Coins) -> None:
