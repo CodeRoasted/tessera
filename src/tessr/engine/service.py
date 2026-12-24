@@ -2805,7 +2805,8 @@ class Service:
         document, _ = parse_toml(REGISTRIES_FILE, read_worktree_files(self.git)[REGISTRIES_FILE])
         return isinstance(document, dict) and document.get("schema") == SCHEMA_VERSION
 
-    def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
+    def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
+                        rewriting: Rewriting | None = None) -> identity.CitationJudge:
         """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
         (`checking.run`): the judge asks for a Registry's judgement of a tree (a `HEAD` commit's, the index beneath a
         judged working tree) once per cited entry it reads there."""
@@ -2817,13 +2818,13 @@ class Service:
                 judged[slot] = judge(self.history_git, registry, heads[registry.key], tree, self.index)
             return judged[slot]
 
-        return identity.CitationJudge(self.history_git, self.index, state, heads, judge_tree)
+        return identity.CitationJudge(self.history_git, self.index, state, heads, judge_tree, rewriting=rewriting)
 
     def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree,
                   rewriting: Rewriting | None = None) -> identity.Report:
         """The identity of cited sections in `tree`, with the old tips of `rewriting` where it is given; a citation that
         cannot be judged (a shallow boundary, grafts) refuses with exit 2, whatever else is found."""
-        report = self._citation_judge(state, heads).judge(tree, rewriting=rewriting)
+        report = self._citation_judge(state, heads, rewriting).judge(tree)
         cannot = report.errors + [verdict.diagnostic for verdict in report.verdicts if verdict.kind == identity.SHALLOW]
         if cannot:
             raise _single(sorted(cannot, key=identity.sort_key))
@@ -2996,7 +2997,7 @@ class Service:
                 "exit": max((error.exit_code for error in moved), default=EXIT_OK),
                 **({"rewritten": found.rewritten} if found.rewritten else {})}
 
-    def fix(self, plan_only: bool, paths: list[str] | None = None, was: Sequence[str] = ()) -> dict[str, Any]:
+    def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
         working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
         `check` asks (`first`, ADR-8.2), so that a `next: tessr fix` printed before the first landing does what it
@@ -3978,7 +3979,7 @@ class Service:
         script = path.read_bytes()
         return script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised
 
-    def renumber(self, plan_only: bool, pairs: list[tuple[str, str]], was: Sequence[str] = ()) -> dict[str, Any]:
+    def renumber(self, plan_only: bool, pairs: list[tuple[str, str]], *was: str) -> dict[str, Any]:
         """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
         refused E-CITE-IDENTITY to its `<to>` (none for `-`), and append each move to the working tree's moves file
         (`moves.SectionMove`), refused `E-MOVES-CONFLICT` before any write where a line it holds gives the same section

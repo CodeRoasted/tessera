@@ -4641,8 +4641,8 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
         return [], {}
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     keep = set(routed) | set(behind)
-    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located)
-    report = judge_.judge(tree, table.restricted(lambda citation: citation in keep), rewriting=rewriting)
+    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located, rewriting)
+    report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
     after: dict[Citation, list[Diagnostic]] = {}
     outside = set(behind)

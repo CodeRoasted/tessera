@@ -1076,13 +1076,13 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         str(body.get("registry", "")), _optional(body, "path"), _optional(body, "template"), body["plan"]),
     ("POST", "/v1/renumber"): lambda engine, body, door, build: lambda: engine.service.renumber(
         body["plan"], [(str(pair.get("from", "")), str(pair.get("to", ""))) for pair in body.get("pairs", [])],
-        _was("/v1/renumber", body)),
+        *_was("/v1/renumber", body)),
     ("POST", "/v1/readdress"): lambda engine, body, door, build: lambda: engine.service.readdress(
         body["plan"], *_pair(body)),
     ("POST", "/v1/confirm"): lambda engine, body, door, build: lambda: engine.service.confirm(
         [str(address) for address in body.get("addresses", [])], body["plan"]),
     ("POST", "/v1/fix"): lambda engine, body, door, build: lambda: engine.service.fix(body["plan"], body.get("paths"),
-                                                                                     _was("/v1/fix", body)),
+                                                                                     *_was("/v1/fix", body)),
     ("POST", "/v1/reset"): lambda engine, body, door, build: lambda: engine.service.reset(body, body["plan"]),
     ("POST", "/v1/purge"): lambda engine, body, door, build: lambda: engine.service.purge(body, body["plan"]),
     ("POST", "/v1/restore"): lambda engine, body, door, build: lambda: engine.service.restore(body, body["plan"]),

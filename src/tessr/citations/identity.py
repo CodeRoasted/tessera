@@ -1708,6 +1708,10 @@ def _is_position(node: NodeFacts) -> bool:
     return node.slot.startswith("i:") and node.slot.rsplit("/", 1)[-1] == node.address.rsplit(".", 1)[-1]
 
 
+def _in_bytes(paths: set[str]) -> list[str]:
+    return sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+
 def _quote(title: str | None) -> str:
     return f'"{title}"'
 
@@ -1717,9 +1721,12 @@ class CitationJudge:
 
     def __init__(self, git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
                  judge_tree: Callable[[Registry, Tree], Judgement],
-                 located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None):
+                 located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
+                 rewriting: Rewriting | None = None):
         """`located`: the identity baselines already located (`baseline.locate`), by the kind and commit of the tree
-        each was located for, so that a request locates each once."""
+        each was located for, so that a request locates each once. `rewriting`: the old tips of a work git rewrote,
+        each line of theirs then read where they wrote it (ADR-6.2, `rewritten`)."""
+        self.rewriting = rewriting
         self.git = git
         self.index = index
         self.state = state
@@ -1976,12 +1983,10 @@ class CitationJudge:
 
     # -- the judgement ---------------------------------------------------------------------------------
 
-    def judge(self, tree: Tree, table: CitationTable | None = None, merging: tuple[str, ...] | None = None,
-              rewriting: Rewriting | None = None) -> Report:
+    def judge(self, tree: Tree, table: CitationTable | None = None, merging: tuple[str, ...] | None = None) -> Report:
         """The verdict of every cited section of `tree`. `merging`: the commits of the branches a merge brings into the
         staged or working tree, read as entering it there (`_origin`); by default the `MERGE_HEAD` commits of a merge
-        in progress, and a branch's landing step names its own tip (`check.landing_lines`). `rewriting`: the old tips of
-        a work git rewrote, each line of theirs then read where they wrote it (ADR-6.2, `rewritten`)."""
+        in progress, and a branch's landing step names its own tip (`check.landing_lines`)."""
         table = table if table is not None else self.table(tree)
         cited, judgements = self.candidates(tree, table)
         if not cited:
@@ -2028,6 +2033,7 @@ class CitationJudge:
             meeting = (entry.entry_id, attribution)
             if _is_commit(attribution) and meeting not in origins:
                 origins[meeting] = self._origin(entry, introducing(attribution), merging)
+        rewriting = self.rewriting
         old = self._old_lines(tree, cited, rewriting) if rewriting is not None else OldLines()
         entered = {(entry.entry_id, line): self._entered_from(entry, line, rewriting.told.step(line.tip))
                    for citation, _, entry in attributed
@@ -2096,12 +2102,12 @@ class CitationJudge:
                     squash: bool) -> list[dict[str, Any]]:
         """Each citing file with lines alike that no order matches and of which one can be wrong (ADR-6.2): an Address
         they hold has another title in the judged tree, `entries`, than in an old tip, or none. `lines`,
-        those lines; `was`, the tips; `files`, the citing file and each document the lines cite, under every name;
+        those lines; `was`, the tips; `files`, the citing file then each document the lines cite, under every name;
         `squash`, what brought them."""
         granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
-        said: dict[tuple[str, tuple[str, ...]], tuple[set[int], set[str]]] = {}
+        said: dict[tuple[str, tuple[str, ...]], tuple[set[int], set[str], set[str]]] = {}
         for item in alike:
-            differs, documents = False, set(item.names)
+            differs, documents = False, set()
             for address in sorted({citation.address for citation in item.citations}):
                 parsed = grammar.parse(address)
                 registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
@@ -2116,12 +2122,13 @@ class CitationJudge:
                     documents.update({path} - {None})
                     differs = differs or was is not None and (now is None or granted(was) != granted(now))
             if differs:
-                lines, files = said.setdefault((item.path, item.tips), (set(), set()))
+                lines, names, cited = said.setdefault((item.path, item.tips), (set(), set(), set()))
                 lines.update(item.lines)
-                files.update(documents - {item.path})
+                names.update(set(item.names) - {item.path})
+                cited.update(documents)
         return [{"path": path, "lines": sorted(lines), "was": list(tips), "squash": squash,
-                 "files": [path, *sorted(files, key=lambda name: name.encode("utf-8", "surrogateescape"))]}
-                for (path, tips), (lines, files) in sorted(said.items())]
+                 "files": [path, *_in_bytes(names), *_in_bytes(cited - names - {path})]}
+                for (path, tips), (lines, names, cited) in sorted(said.items())]
 
     def _tip_tree(self, tip: str) -> Tree:
         """An old tip's tree, one per judge (`_beneath_tree`)."""

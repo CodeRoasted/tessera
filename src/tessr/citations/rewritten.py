@@ -35,6 +35,8 @@ KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse -
                  "&& git commit --no-edit")
 """What keeps the lines of a squash as written: git's text under the name of a prepared message."""
 KEEP_REWRITTEN = "nothing to do"
+NEW_ADDRESS = "<its new address>"
+"""What the reader fills in the command that moves the Citations of a section no rewrite is proven for."""
 REFLOG_NEXT = "find it in the branch's reflog: git reflog"
 CHOSEN = ("E-CITE-STALE", "E-CITE-IDENTITY")
 """The findings whose `next:` is the choice between the old section and the new one (ADR-26.2.24.7)."""
@@ -313,12 +315,13 @@ class Question:
 
     def next(self, told: Told, lines: int, rewritten: int, keep: str) -> str:
         """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite."""
-        was = "" if told.squash else f" --was {short(self.tip)}"
+        was = short(self.tip)
         if self.finding.code == "E-CITE-STALE":
-            repair = f"tessr fix{was}"
+            repair = "tessr fix" if told.squash else f"tessr fix --was {was}"
             each = f"to repair all {lines} lines" if rewritten == lines else "to repair each line that has a rewrite"
         else:
-            repair = f"tessr fix renumber{was} --plan {self.address}=<its new address>"
+            repair = (f"tessr fix renumber --plan {self.address}={NEW_ADDRESS}" if told.squash
+                      else f"tessr fix renumber --was {was} --plan {self.address}={NEW_ADDRESS}")
             each = f"to repair the citations of {self.address}"
         if self.now is None:
             return repair
@@ -397,8 +400,8 @@ class Rewriting:
             out["alike"] = self.alike
         if self.kept:
             out["kept"] = [{"was": tip, "lines": len(self.kept[tip])} for tip in sorted(self.kept)]
-        if self._told is not None and self._told.absent:
-            out["absent"] = list(self._told.absent)
+        if self.told.absent:
+            out["absent"] = list(self.told.absent)
         positions = sorted({question.position for question in asked if question.position is not None}, key=_in_number)
         if positions:
             out["positions"] = positions

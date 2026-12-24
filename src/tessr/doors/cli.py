@@ -1714,8 +1714,7 @@ def _index_file() -> str | None:
     return os.path.abspath(index_file) if index_file else None
 
 
-HOOK_NOTICES = {"tessr: notice[squash]: this squash lists": 1, "tessr: notice[squash]": 2,
-                f"tessr: notice[rewrite]: {EACH_CHOICE}": 1, "tessr: notice[rewrite]": 2,
+HOOK_NOTICES = {"tessr: notice[squash]": 2, "tessr: notice[rewrite]": 2,
                 "tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
@@ -1723,7 +1722,9 @@ HOOK_NOTICES = {"tessr: notice[squash]: this squash lists": 1, "tessr: notice[sq
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
 horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
-notice of a squash or of a rewritten work, two, but for the two forms that name nothing to run, first (ADR-6.2)."""
+notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES` (ADR-6.2)."""
+ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}")
+"""The first words of the forms of a notice of two lines that name nothing to run, so have one."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1770,7 +1771,9 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     shown: list[str] = []
     at = 0
     while at < len(lines):
-        count = next((size for head, size in HOOK_NOTICES.items() if SPAN.sub("", lines[at]).startswith(head)), 0)
+        line = SPAN.sub("", lines[at])
+        count = 1 if line.startswith(ONE_LINE_NOTICES) else next(
+            (size for head, size in HOOK_NOTICES.items() if line.startswith(head)), 0)
         shown.extend(lines[at:at + count])
         at += max(count, 1)
     if shown:
