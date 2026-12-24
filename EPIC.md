@@ -25,7 +25,7 @@ Status: running
 | 3a. Generated search over clones, git and faults | judged: a good finder, whose clean runs prove less than they say (three excuses too wide, one assertion never seen red). Its author repairs the oracle; the hours go on until 03:00 UTC. Its red tests are **closed**: `epic/proof--search-tests` `285b557a`, the judge's two last edits made and his two reruns shown, merged | `epic/proof--search-team` | `1e19689e` |
 | 3b. Generated search with the editor and agent doors open | to start | | |
 | 4a. Model: numbers with reset, purge, clear: 34 configurations; 11 red tests from 5 causes. The model's passing files hold with the gaps **closed by proposals**: the design as built does not pass, and each file says so | **closed**: its judge's two last edits made word for word, merged | `epic/proof--model-numbers` | `965437f1` |
-| 4b. Model: a draft validated by two people, 23 configurations; 7 red cases | judged, repaired on every point, back with its judge | `epic/proof--model-validation` | `dd5b00ec` |
+| 4b. Model: a draft validated by two people, 23 configurations; 7 red cases. The pass files say which three promises the tool as built breaks | **closed**: accepted by its judge, merged | `epic/proof--model-validation` | `dd5b00ec` |
 | 4c. Model: the engine that ends or is replaced, 32 configurations; the inputs tool, 72 inputs, 0 wrong (24 of them prove nothing of what the engine keeps, and the tool says which) | **closed**: accepted by its judge, merged | `epic/proof--model-kept` | `5ed876fd` |
 | 5. The suite itself: 5 tests repaired, 5 cheaper forms proposed and not applied (about 1,080 s, 1.6 % of the test time), no deletion proposed. Its two passes met a part of the suite only | **closed**: accepted by its judge, merged | `epic/proof--suite-audit` | `ab1a1de1` |
 | 6. Judges for each piece | the guide's map is being judged | | |
@@ -123,9 +123,9 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 
 11. **Three ways a validation by two people goes wrong.** (found by `model-validation`; each replayed with the real tool by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - **A colleague's late draft merged into a validated branch ends drafting without a word:** `status` says `drafting: off`, `mint` spends a number at once, and the advised `tessr sync` numbers the draft with no review. After an ordinary merge the hook does say that CI will refuse it, so it does not land unseen. The code does what ADR-34.2.11.3 says: the record has the gap. Ordinary where two people share a branch that drafts by its line; not where `policy.draft = "all"` (from the record, not run).
-   - **An interrupted validation does not resume with the same command** in its own clone (`src/tessr/citations/check.py:3827`), against ADR-34.2.9. `tessr check`, `tessr fix`, `tessr draft stop` get out of it, but the last `next:` leaves the renamed files out of the commit. Uncommon: a locked file, a full disk, a crash. **Said by the repairer, being judged:** stopped at the second draft, the printed `next:` lines go round, 12 commands and no commit.
+   - **An interrupted validation does not resume with the same command** in its own clone (`src/tessr/citations/check.py:3827`), against ADR-34.2.9. `tessr check`, `tessr fix`, `tessr draft stop` get out of it, but the last `next:` leaves the renamed files out of the commit. Uncommon: a locked file, a full disk, a crash. **Stopped at the second draft, the printed `next:` lines go round and never end in a commit** (replayed by the judge on both trees). Nothing is lost: put the last commit's files back and run `tessr draft stop` again, or run it in another clone; no message says so. The hook refuses a commit of the stuck tree, so no wrong citation gets in. The repair must cover the refusal and the last `next:` both.
    - **`draft stop --digest` reads the remote again after it judged its plan** (`src/tessr/engine/service.py:5807`), so an act that landed in that instant is applied too. Rare; this repository's validator runs that command.
-   - **Recommendation:** the second before or with the full-disk contract; the first to a designer, for ADR-34.2.11.3; the third after the release.
+   - Tests, merged: `tests/registries/test_drafted_two_people.py`. **Recommendation:** the second before or with the full-disk contract; the first to a designer, for ADR-34.2.11.3; the third after the release.
 
 12. **`tessr setup clear` can leave two engines on one clone.** (found by the repairer of `model-kept`; replayed by hand by its judge)
    - Steps: the clear stops the engine, then deletes `$GIT_DIR/tessera/` whole, the lock file with it. A command that starts an engine between the two holds a deleted lock file; the next command starts a second engine. `tessr system engine stop` ends the second alone; the first ends when idle, after 10 minutes. ADR-3.2: a second engine never serves. No wrong number was seen; whether two engines can harm numbers was not tried.
@@ -139,11 +139,6 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
    - Test: `tests/registries/test_agents_own_llms.py`, written by the lead, accepted by a judge. With `--leave`, a second run still writes none, and `tessr init` goes on naming `tessr setup agents`: a loop with no way out. **Recommendation:** count it only when it holds Tessera's block, and say so in ADR-26.2.21, whose letter allows what happens today. A new user meets it on the first day.
 
 14. **`tessr find --every-registry` counts wrong.** (found by `map-ac-5`; replayed by hand by its judge) It counts entries by their number alone, so `ADR-1` and `RUL-1` count as one: `total.entries` says 1 where the hits name 2. The hits are right. AC-499, ADR-36.2.1. Cause: `src/tessr/citations/find.py`, `_Run.content_row` and `_Run.row`. **Recommendation:** after the release.
-
-### Claimed by their authors, not judged yet
-
-
-Each has a strict expected failure on its branch. A fresh judge replays each before it moves to the list above.
 
 ### Sentences of the documents that are false of today's tool (judged)
 
