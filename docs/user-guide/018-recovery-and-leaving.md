@@ -117,7 +117,9 @@ Your files stay where they are, under the same names, as plain markdown. The ids
 nothing checks any more.
 
 What a clear leaves for you: lines you edited in the agents' files, each colleague's own hooks (they pull, then run
-the clear in their clone), the Claude Code plugin where it was loaded, your CI workflow, and the program.
+the clear in their clone), the Claude Code plugin where it was loaded, your CI workflow, and the program. On
+your remote: a ref that records what it removed, and the ref of the repository's fingerprint, if `tessr system identity`
+created it.
 
 To change your mind, run the line the clear printed before its `next:`, before you commit. If you come back later, a
 new setup rebuilds each Ledger from the files your Default branch ever held. Retirements, successors and declared
