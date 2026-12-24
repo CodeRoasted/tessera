@@ -1,4 +1,4 @@
-Status: running
+Status: done
 
 # Epic: the numbers
 
@@ -17,7 +17,7 @@ This file is the state on 2026-12-24. How it came to it, with every finding and 
 
 **What was proved**
 
-- Everything together, on the first batch of the other epics (`epic/numbers--train-disk`): run 51497547852, in progress.
+- Everything together, on the first batch of the other epics (`epic/numbers--train-disk`): run 51497547852 on `e27cb4a8`: **11574 passed, 1 failed, 26 skipped, 2 xfailed**; the one is the test of `AGENTS.md`, red until the Founder's yes.
 - Each piece was judged by someone who wrote none of it, and most were refused at least once. The ledger contract had two judges, who refused three builds; every defect that they found is repaired and held by a test, or stated as a limit in ADR-2.4.
 - A search ran the real `tessr` in hundreds of histories with several clones, lost ledgers and killed engines. On the last builds it found no way to give a number twice that the contract does not state.
 - The 80 older tests that the ledger contract turned red were read one by one against it, by testers who did not build it. For most of them, a fault put in the code was seen to turn the changed test red.
@@ -72,7 +72,7 @@ Each is a plain merge of the one before. After each merge, run `tessr check`: `s
 
 ## Ready
 
-**The third landing, piece 3 with everything before it.** Branch `epic/numbers--train-disk`, commit `e27cb4a8`. Whole suite: run 51497547852, in progress. `tessr check`: provisional ids only (628). Judge: accepted, on the pieces and on this join (`judges/piece-3.md`, five parts).
+**The third landing, piece 3 with everything before it.** Branch `epic/numbers--train-disk`, commit `e27cb4a8`. Whole suite: run 51497547852 on `e27cb4a8`: **11574 passed, 1 failed, 26 skipped, 2 xfailed**; the one is the test of `AGENTS.md`, red until the Founder's yes. `tessr check`: provisional ids only (628). Judge: accepted, on the pieces and on this join (`judges/piece-3.md`, five parts).
 
 For the pull request:
 
