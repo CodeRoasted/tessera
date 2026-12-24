@@ -108,9 +108,12 @@ fixed: 1 rewritten, 0 left
 next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md
 ```
 
-If you move the section again before you commit, `tessr check` compares the Citation with the last commit and asks which
-section you mean. Do what its `next:` line says. In a list of bare ids, `- DEC-1.1` and `- DEC-1.2`, it can ask the same
-about several rows: write the right Address and one more word on each of them, in one edit.
+Sometimes nothing tells which section a line means: a section moved twice before you commit, or, in a list of bare ids,
+a row added with a repair. `tessr check` then asks, and `tessr fix` leaves the line. Do what the `next:` line says, and
+answer all the rows it counts in one edit. To avoid the question, commit after each `tessr fix`, or anchor the items.
+
+Some changes leave the same text as another one, and Tessera says nothing. Look at the lines yourself when you take back
+a move after `tessr fix`, or when you take a row out of such a list and add another. UGD-8.3.2.8 lists every case.
 
 When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
 you say what happened. Here the heading is reworded and its first item rewritten in the same change:

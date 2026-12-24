@@ -1327,19 +1327,31 @@ they are read together. Take the rows of `HEAD` whose section moved:
 
 - When each is there as it was, and no other row has the same bytes, `tessr fix` repairs them.
 - When each is there as `tessr fix` writes it, they are repaired.
-- When both are true, the order of the rows decides, if one reading alone keeps the order of `HEAD`.
 - When no row reads as one of them did, and each row left reads as `tessr fix` writes one, you took some out and the
   others are repaired.
-- In any other case, `tessr check` asks about the rows together, and `tessr fix` leaves them.
+- In any other case, `tessr check` asks about the rows together, and `tessr fix` leaves them. So it is when both of the
+  first two are true, as when you add a row for the new item, or exchange two items.
 
-Any row beyond these is one you added. A commit is read by blame. Lines alike that blame refuses are read by this
-rule, each commit against its parent, and a line that no other is alike to is not asked about there.
+Any row beyond these is one you added.
 
-Three changes read as something else, and `tessr check` says nothing:
+To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
+In a data file, where a word changes a value, take the added row out, commit the repair, then add the row again.
+
+A commit is read by blame. Lines alike that blame refuses are read by this rule, each commit against its parent, and the
+message then names the commit. Answer in a new commit. A squash that folds a repair and an added row into one commit is
+asked about so. A line that no other is alike to is not asked about there.
+
+`tessr check` says nothing in these cases, since your files hold the bytes of another change. Compare the lines
+yourself:
 
 - You insert an item, run `tessr fix`, then take the item back before you commit. Take back the citing file too.
-- You take a row out of a list, and another row gets the same Address.
+- You take a row out of a list, and another row gets the Address it had. `tessr fix` then moves that row.
+- You take a row out, repair no other, and add a row with the last Address that the repair would write. The rows left
+  read as repaired.
+- You answer one of two rows that read the same. `tessr fix` can then move the other.
 - You write or reword a citing line, and an item moves before you commit it.
+- You commit past the hook a line that `tessr check` asks about, and no other line is alike to it.
+- Git merges a repaired row and an added row into one. Count the rows after a merge.
 
 ### 3.3. How a cited section is followed from commit to commit
 
@@ -1398,7 +1410,7 @@ Take a Citation of Address A with meaning m, in a Judged tree T whose node at A,
 | followed to the Entry | a section move ends the lineage at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends the lineage at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
 | broken | the lineage breaks at a step and no confirmation or section move covers it | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4 |
-| two histories | the line is one of `HEAD`'s in which Addresses alone changed, and two histories explain it (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
+| not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
 A confirmation covers a break at a step when the Moves file of T holds the line `confirm` (A, title before the
 step, title after it, body before the step) for the Address A that holds the node after the step. The lineage then

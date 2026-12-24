@@ -695,14 +695,14 @@ Decided, not built: a `next:` is one action. Over every `next:` text the collect
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
-`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
-(AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
-in another clone (AC-30), or the number of an Entry bound to another landed file (AC-621), which each hold
-exactly two actions, each after its condition, of `E-CITE-STALE` for a line of `HEAD` that two histories explain
-(AC-draft-e3d8c0-1), which holds exactly two too, and of `E-CITE-STALE` for a Provisional id with several numbers
-(AC-625), which holds one action per number, each with its condition; the judge is proven first on one
-planted text per pattern, each refused, and on a planted one-action text, passed. A `next:` whose action is a command
-that runs as printed is that command line alone.
+`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
+`E-ALLOC-REGRESSION` where the remote holds no Ledger (AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a
+pending Entry's id under another title or in another clone (AC-30), or the number of an Entry bound to another landed
+file (AC-621), which each hold exactly two actions, each after its condition, of `E-CITE-STALE` for a line of `HEAD`
+with no other alike that `check` cannot place (AC-draft-e3d8c0-1), which holds exactly two too, and of `E-CITE-STALE`
+for a Provisional id with several numbers (AC-625), which holds one action per number, each with its condition; the
+judge is proven first on one planted text per pattern, each refused, and on a planted one-action text, passed. A `next:`
+whose action is a command that runs as printed is that command line alone.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -16772,7 +16772,7 @@ then `EIO`, inside the engine, from the push on.
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
 
-## AC-draft-e3d8c0-1 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line that two histories explain is asked about
+## AC-draft-e3d8c0-1 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
 
 `DEC-1` lists the items `Alpha.`, `Beta.` and `Gamma.`. `notes.md` cites them; rows are written here by their last
 number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`, then `Two.` between the two.
@@ -16781,7 +16781,7 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   second `tessr fix` changes nothing and exits 1. `tessr check` exits 1 with one `E-CITE-STALE` that names `Alpha.`,
   `Two.` and `DEC-1.3`, and its `next:` holds the two actions of ADR-6.2. So it is with the first repair made by hand,
   on the staged tree with each step staged, and in the commit hook, which refuses the commit.
-- **Each answer settles it.** `DEC-1.3` in the sentence gives exit 0, and so does `DEC-1.2` with one more word. With a
+- **Each answer settles it.** `DEC-1.3` in the sentence gives exit 0, and so does `DEC-1.2` with a word added. With a
   commit after the first `tessr fix`, the second writes `DEC-1.3`, and nothing is asked.
 - **An author's choice.** With no item moved, `DEC-1.1` rewritten `DEC-1.2` by hand gives exit 0. With `Alpha.` moved by
   an insertion, `DEC-1.4` in its place is asked about, and a Citation of another Entry in its place is not.
@@ -16796,13 +16796,20 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   check` exits 0: both repaired by hand, 2, 3; the repair, then a row added, 2, 3, 4; no repair and the row 4 added, 2,
   3, 4; the repair committed, then the insertion taken back, 1, 2; the repair committed, then the row 1 added on top, 1,
   2, 3. From rows 1, 2, 3, two rows exchanged end 3, 2, 4, repaired before or not.
-- **Rows asked about together.** After one insertion, rows 1, 2, 3 are asked about at the first two, and row 2 alone is.
-  So are rows 2, 2, and rows 1, 1, 2. After two insertions with a `tessr fix` after each, rows 2, 3 are both asked
-  about. The exit is 1, `tessr fix` changes no file, and each `next:` is the one action of ADR-6.2 with the number of
-  lines.
-- **An answer in part.** From rows 1, 2, 3, one more word on the second alone leaves the first asked about, and `tessr
-  fix` changes no file. One more word on the first alone leaves two repaired rows, and one more word on both leaves the
-  added one: `tessr check` exits 0.
+- **Rows asked about together.** After one insertion, rows 1, 2, 3 are asked about at the first two, and so are rows 3,
+  1,
+  2. Row 2 alone is asked about, and so are rows 2, 2, and rows 1, 1, 2. With `Alpha.` and `Beta.` exchanged and nothing
+  inserted, rows 1, 2 are both asked about. After two insertions with a `tessr fix` after each, rows 2, 3 are too. The
+  exit is 1, `tessr fix` changes no file, and each `next:` is the one action of ADR-6.2 with the number of lines.
+- **An answer in part.** From rows 1, 2, 3, a word on the second alone leaves the first asked about, and `tessr fix`
+  changes no file. A word on the first alone leaves two repaired rows, and a word on both leaves the added one: `tessr
+  check` exits 0.
+- **A squash.** On a branch, one commit inserts `New.` and repairs rows 1, 2 to 2, 3, and the next adds the row 1 on
+  top. `tessr check --tree HEAD` exits 0 there. The two squashed into one commit on `main`, with the hook passed over,
+  `tessr check --tree HEAD` exits 1 with two `E-CITE-STALE`, each with the message of a commit in ADR-6.2, which names
+  that commit. It does the same from a later commit that changes another file. A new commit that adds a word to both
+  rows gives exit 0.
+- **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
   3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and
   `tessr check --tree HEAD` after it give the same verdicts.
