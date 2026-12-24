@@ -66,13 +66,13 @@ def test_ac320_setup_hooks_adds_the_four_lines_after_the_branches_value_then_lea
     before = world.git(clone, "config", "--local", "--list")
     assert fetch_values(world, clone) == [BRANCHES.format(r="origin")]
     written = ok(world.tessr(clone, "setup", "hooks"), "setup hooks")
-    assert written.out.splitlines()[3:] == [WROTE.format(r="origin", n="4 lines")], written.out
+    assert written.out.splitlines()[4:] == [WROTE.format(r="origin", n="4 lines")], written.out
     assert fetch_values(world, clone) == [BRANCHES.format(r="origin"), *four()]
     after = world.git(clone, "config", "--local", "--list").splitlines()
     assert [line for line in after if line not in before.splitlines()] == \
         [f"remote.origin.fetch={value}" for value in four()], after
     again = ok(world.tessr(clone, "setup", "hooks"), "setup hooks again")
-    assert again.out.splitlines()[3:] == ["unchanged remote.origin.fetch"], again.out
+    assert again.out.splitlines()[4:] == ["unchanged remote.origin.fetch"], again.out
     answer = ok(world.tessr(clone, "setup", "hooks", "--json"), "setup hooks --json").json()
     assert answer["fetch"] == {"remote": "origin", "wrote": [], "removed": [], "kept": False}, answer
 
@@ -84,7 +84,7 @@ def test_ac320_a_line_removed_by_hand_is_written_back_and_counted(world):
     assert written["fetch"] == {"remote": "origin", "wrote": [four()[2]], "removed": [], "kept": False}, written
     world.git(clone, "config", "--local", "--fixed-value", "--unset", "remote.origin.fetch", four()[0])
     text = ok(world.tessr(clone, "setup", "hooks"), "setup hooks").out.splitlines()
-    assert text[3:] == [WROTE.format(r="origin", n="1 line")], text
+    assert text[4:] == [WROTE.format(r="origin", n="1 line")], text
     assert sorted(fetch_values(world, clone)) == sorted([BRANCHES.format(r="origin"), *four()])
 
 
@@ -95,7 +95,7 @@ def test_ac320_a_renamed_remote_loses_its_lines_and_the_named_remote_gains_them(
     world.git(clone, "fetch", "-q", "origin")
     world.git(clone, "remote", "set-head", "origin", "--auto")
     result = ok(world.tessr(clone, "setup", "hooks"), "setup hooks")
-    assert result.out.splitlines()[3:] == [
+    assert result.out.splitlines()[4:] == [
         "removed remote.fork.fetch: 4 lines that fetched into another remote's ledger view",
         WROTE.format(r="origin", n="4 lines")], result.out
     assert fetch_values(world, clone, "fork") == [BRANCHES.format(r="fork")]
@@ -128,7 +128,7 @@ def test_ac320_no_line_in_local_mode_nor_for_a_remote_the_clone_lacks_and_none_o
     world.git(clone, "remote", "rename", "other", "origin")
     world.git(clone, "config", "--local", "--unset-all", "remote.origin.fetch")
     kept = ok(world.tessr(clone, "setup", "hooks"), "setup hooks over an empty key")
-    assert kept.out.splitlines()[3:] == [
+    assert kept.out.splitlines()[4:] == [
         "kept remote.origin.fetch: it holds no value, and a first one would stop git fetch from fetching origin's "
         "branches"], kept.out
     assert fetch_values(world, clone) == []

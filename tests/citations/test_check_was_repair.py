@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, DEC_2, NOTES, ROWS, ROWS_STALE, SCOPE, SHIFTED, STALE, alike, desk,
+from support.rewritten import (BEFORE, CITING, DEC_1, DEC_2, NOTES, ROWS, ROWS_STALE, SCOPE, SHIFTED, SOME, STALE, alike, desk,
                                either, forked, listing, rebased)
 
 UNHOOKED = ("-c", "core.hooksPath=/dev/null")
@@ -205,4 +205,4 @@ def test_with_several_lines_each_half_of_the_choice_says_what_it_takes(world):
         "now: nothing to do",
         f"  next: to repair the citations of DEC-1.2: tessr fix renumber {told} --plan DEC-1.2=<its new address>; to keep "
         'all 2 as written, DEC-1.2 being "Alpha." now: nothing to do'], lines
-    assert [line for line in lines if line.startswith("tessr: notice[rewrite]: each choice above takes all of these lines")]
+    assert SOME in lines, lines

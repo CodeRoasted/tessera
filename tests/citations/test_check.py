@@ -846,7 +846,7 @@ def test_ac75_the_hook_judges_what_the_commit_records(world, tmp_path):
     repo = local_repo_with(world, {"docs/dec/DEC-3.md": DEC_DOC, "docs/spec/SPEC-1.md": SPEC_DOC})
     env = {**world.env, **shim(tmp_path)}
     installed = world.tessr(repo, "setup", "hooks", "--json")
-    assert installed.code == 0 and [hook["changed"] for hook in installed.json()["hooks"]] == [True, True, True], \
+    assert installed.code == 0 and [hook["changed"] for hook in installed.json()["hooks"]] == [True] * 4, \
         installed.out
     hook = repo / ".git/hooks/pre-commit"
     script = hook.read_bytes()
@@ -854,7 +854,7 @@ def test_ac75_the_hook_judges_what_the_commit_records(world, tmp_path):
     assert script.splitlines()[2:] == HOOK_LINES, script
     assert b"\r" not in script, f"the hook holds a CR byte, which its own reinstall refuses: {script!r}"
     again = world.tessr(repo, "setup", "hooks", "--json")
-    assert again.code == 0 and [hook["changed"] for hook in again.json()["hooks"]] == [False, False, False] \
+    assert again.code == 0 and [hook["changed"] for hook in again.json()["hooks"]] == [False] * 4 \
         and hook.read_bytes() == script, again.out
 
     def commit(*argv: str) -> subprocess.CompletedProcess:
@@ -952,7 +952,7 @@ def test_ac75_adopt_on_commit_is_the_default_branch_policy(world, tmp_path):
     world.git(repo, "reset", "-q", "docs/dec/later.md")
     landed = commit()
     assert landed.returncode == 0, f"committing the policy alone: {landed.stderr}"
-    assert [hook["changed"] for hook in world.tessr(repo, "setup", "hooks", "--json").json()["hooks"]] == [False, False, False]
+    assert [hook["changed"] for hook in world.tessr(repo, "setup", "hooks", "--json").json()["hooks"]] == [False] * 4
     assert hook.read_bytes() == script, "the hook script depends on the policy"
     world.git(repo, "add", "docs/dec/later.md")
     adopted = commit()

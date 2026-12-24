@@ -94,7 +94,10 @@ def every(old: str | None, address: str, now: str, count: int = 2) -> str:
 
 
 SOME = ("tessr: notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first "
-        "write the expected address in each line to repair, and stage it")
+        "write the expected address in each line to repair, and commit it")
+"""Said of lines that a commit holds, and by any `--was`."""
+SOME_STAGED = SOME.removesuffix("commit it") + "stage it"
+"""Said of a squash not yet committed."""
 
 
 def kept(old: str, count: int = 1) -> list[str]:
