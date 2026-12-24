@@ -22,7 +22,7 @@ import pytest
 from support.actions import loaded
 from support.approvals import DECISIONS, DRAFT, LAYERS, PLAIN, TASK, TASKS, Stage, minted
 from support.expressions import condition, filled
-from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT, Lost
+from support.hosted import ACTIONS, ACTIONS_ID, APP, APP_BOT, APP_ID, DEFAULT, Denied, Lost
 from support.world import REPO, run_bounded, write_lf, write_sitecustomize
 
 pytestmark = [pytest.mark.reads_repository,
@@ -323,8 +323,6 @@ def test_a_drafting_pull_request_that_changes_the_gate_is_validated_and_nothing_
         (lane / path).parent.mkdir(parents=True, exist_ok=True)
         write_lf(lane / path, planted)
     write_sitecustomize(lane, planted)
-    review = lane / ".github/workflows/review.yml"
-    write_lf(review, review.read_text("utf-8") + "# changed\n")
     stage.commit("A change to the gate, and a draft")
     drafted = stage.push("one")
     assert run_bounded([sys.executable, str(lane / "json.py")]).returncode == 0 and marker.exists(), "the plant works"
@@ -334,7 +332,6 @@ def test_a_drafting_pull_request_that_changes_the_gate_is_validated_and_nothing_
     stage.settle()
     head = validated(stage, one, drafted, check=False)
     assert not marker.exists(), f"{marker.read_text('utf-8')} of the pull request ran"
-    assert stage.read(head, ".github/workflows/review.yml").endswith("# changed\n")
     assert stage.read(head, "ci/validator.py") == planted
     assert stage.verdict(one) == "success", stage.said(one)
 
@@ -1383,7 +1380,7 @@ def test_a_head_that_drafts_a_name_is_green_only_once_the_name_is_bound(stage):
     assert (True, "success") not in seen, "green while its name is bound to nothing"
 
 
-# -- counterexamples, each red until ci/validator.py is repaired --------------------------------------------------------
+# -- what each held against the first version of ci/validator.py -----------------------------------------------------
 
 @pytest.mark.parametrize("name, other", [("topic#1", "topic"), ("topic%231", "topic#1"), ("\u00e9tape", "")],
                          ids=["fragment", "escape", "accent"])
@@ -1506,3 +1503,302 @@ def test_a_file_that_is_not_utf8_is_validated_with_its_other_bytes_kept(stage):
     held = run_bounded(["git", "cat-file", "blob", f"{head}:latin.c"], cwd=stage.bare, env=stage.world.env,
                        capture_output=True).stdout
     assert held == b"// caf\xe9 DEC-2\n", held
+
+
+# -- what a person reads on the pull request when nothing was validated ---------------------------------------------
+
+def told(pull) -> str:
+    """The App's one comment on `pull`, without its hidden first line."""
+    [comment] = [comment for comment in pull.comments if comment["user"]["login"] == f"{APP}[bot]"]
+    mark, _, body = comment["body"].partition("\n")
+    assert mark.startswith("<!--") and mark.endswith("-->"), mark
+    return body
+
+
+def bare_of_code(text: str) -> str:
+    """`text` as Markdown renders it outside its code: fenced blocks first, by their own length of fence, then spans."""
+    kept, fence = [], ""
+    for line in text.splitlines():
+        if fence:
+            fence = "" if line == fence else fence
+        elif found := re.match(r"`{3,}$", line):
+            fence = found[0]
+        else:
+            kept.append(re.sub(r"`[^`]*`", "", line))
+    assert not fence, f"a code block nothing closes: {text}"
+    return "\n".join(kept)
+
+
+def refused(stage: Stage, pull, *words: str) -> str:
+    """The comment on `pull` says first that it is not validated, then why, then what to do, and holds `words`; the App's
+    `validation` on its head says the same."""
+    body = told(pull)
+    assert body.startswith("**Not validated"), body
+    why, _, steps = body.partition("\n\n**What to do**\n\n")
+    assert len(why.split("\n\n")) >= 2 and steps.startswith("1. "), body
+    for word in words:
+        assert word in body, f"{word!r} is not said: {body}"
+    said = stage.hosted.check("validation", stage.head(pull))
+    assert said["conclusion"] == "failure" and body == f"**{said['output']['title']}**\n\n{said['output']['summary']}", said
+    return body
+
+
+def test_a_refusal_is_told_in_the_one_comment_which_the_validation_then_replaces(stage):
+    [one] = stage.stack("one", read=False)
+    stage.settle()
+    assert told(one).startswith("**Not validated yet") and f"approval of #{one.number}" in told(one), told(one)
+
+    def meanwhile(name):
+        if name == "validator":
+            stage.actions.before_token = lambda name: None
+            close_the_task(stage)
+
+    stage.actions.before_token = meanwhile
+    stage.approve(one)
+    stage.settle()
+    refused(stage, one, "**Numbers:** none was granted", "E-ENTRY-UNREGISTERED: docs/tasks.md:", "approve its new head")
+    assert stage.verdict(one) == "failure" and "refused" in stage.said(one).splitlines()[0], stage.said(one)
+    identifier = one.comments[0]["id"]
+    updated = stage.merge("one", DEFAULT)
+    stage.settle()
+    validated(stage, one, updated)
+    assert told(one).startswith("**Validated**") and "DEC-2" in told(one), told(one)
+    assert [comment["id"] for comment in one.comments] == [identifier], "one comment, edited in place"
+
+
+def test_a_refused_pull_request_that_drops_its_draft_is_told_that_nothing_is_left_to_validate(stage):
+    lane = stage.on("one")
+    write_lf(lane / "note.md", "See DEC-900.\n")
+    [draft] = (lane / "docs/decisions").glob("*draft*")
+    write_lf(draft, draft.read_text("utf-8") + "\nSee DEC-900.\n")
+    stage.commit("A citation of nothing")
+    stage.push("one")
+    [one] = stage.stack("one", read=False)
+    stage.approve(one)
+    stage.settle()
+    refused(stage, one, "DEC-900", "none was granted")
+    draft = next((stage.on("one") / "docs/decisions").glob("*draft*"))
+    draft.unlink()
+    stage.commit("No draft")
+    stage.push("one")
+    stage.settle()
+    assert told(one).startswith("**Nothing to validate**"), told(one)
+
+
+@pytest.mark.parametrize("granted", [False, True], ids=["before-the-numbers", "after-the-numbers"])
+def test_a_run_that_died_is_told_with_the_numbers_given_and_a_new_run_finishes(stage, granted):
+    """GitHub answers nothing but 503 to the validator, or its machine is lost at its first write, the numbers granted:
+    the run can say nothing itself."""
+    [one] = stage.stack("one")
+    drafted, ledger = stage.head(one), stage.ledger()
+
+    def failing(path):
+        if stage.actions.current == "validator" and path.endswith("/timeline"):
+            raise Lost
+
+    def killed(method, path, body):
+        if stage.actions.current == "validator":
+            stage.actions.stop()
+
+    if granted:
+        stage.hosted.before_write = killed
+    else:
+        stage.hosted.before_read = failing
+    stage.approve(one)
+    stage.settle()
+    stage.hosted.before_read, stage.hosted.before_write = lambda path: None, lambda method, path, body: None
+    assert stage.head(one) == drafted and (stage.ledger() != ledger) == granted, stage.log()
+    [draft] = DRAFT.findall(stage.hosted.git("ls-tree", "-r", "--name-only", drafted, "docs/decisions"))
+    body = refused(stage, one, "stopped before its end", "safe", "Run workflow",
+                   f"already granted, and kept for this pull request: `{draft} \u2192 DEC-2`" if granted
+                   else "none was granted")
+    assert re.search(r"/actions/runs/\d+/attempts/1\)", body), body
+    stage.validate(one)
+    assert stage.numbers(validated(stage, one, drafted)) == [1, 2] and counted(stage) == 2
+    assert told(one).startswith("**Validated**"), told(one)
+
+
+@pytest.mark.parametrize("ends", ["cancelled", "timed_out"])
+def test_a_run_cancelled_or_out_of_time_is_told_too(stage, ends):
+    [one] = stage.stack("one")
+    stage.hosted.before_write = lambda method, path, body: stage.actions.stop() \
+        if stage.actions.current == "validator" else None
+    stage.actions.validator_ends = ends
+    stage.approve(one)
+    stage.settle()
+    refused(stage, one, ends)
+
+
+def test_an_error_of_github_that_passes_stops_no_run_and_doubles_no_comment(stage):
+    """Each request is refused once with a 503, and the answer of each write is lost once though it was carried out."""
+    [one] = stage.stack("one", read=False)
+    drafted, seen = stage.head(one), set()
+
+    def once(*request):
+        if (key := (stage.actions.current, *request)) not in seen:
+            seen.add(key)
+            raise Lost
+
+    stage.approve(one)
+    stage.hosted.before_read = lambda path: once("GET", path)
+    stage.hosted.after_write = lambda method, path, body: once(method, path)
+    stage.settle()
+    assert stage.numbers(validated(stage, one, drafted)) == [1, 2] and counted(stage) == 2
+    stage.hosted.before_read, stage.hosted.after_write = lambda path: None, lambda method, path, body: None
+    stage.finish(one, "linux", "success")
+    stage.settle()
+    assert told(one).startswith("**Validated**") and stage.verdict(one) == "success", stage.said(one)
+
+
+def test_a_branch_github_refuses_to_move_is_not_blamed_on_a_push(stage):
+    [one] = stage.stack("one")
+    drafted = stage.head(one)
+
+    def denied(method, path, body):
+        if "/git/refs/" in path:
+            raise Denied
+
+    stage.hosted.before_write = denied
+    stage.approve(one)
+    stage.settle()
+    body = refused(stage, one, "GitHub refused to move the branch", "already granted", "HTTP 403")
+    assert "approve its new head" not in body, body
+    stage.hosted.before_write = lambda method, path, body: None
+    stage.validate(one)
+    assert stage.numbers(validated(stage, one, drafted)) == [1, 2] and counted(stage) == 2
+
+
+def test_running_the_validator_on_a_layer_nobody_approved_ends_red_and_the_comment_says_what_it_waits_for(stage):
+    one, two = stage.stack(*LAYERS[:2])
+    stage.approve(two)
+    stage.settle()
+    ran = next(ran for ran in stage.validate(two) if ran.workflow == "validator")
+    assert ran.jobs == {"validate": "failure"}, ran.output
+    for pull in (one, two):
+        assert told(pull).startswith("**Not validated yet") and f"The owner reads #{one.number}" in told(pull), told(pull)
+        assert stage.hosted.check("validation", stage.head(pull)) is None, "nothing was refused"
+    assert stage.verdict(two) == "in_progress", stage.said(two)
+
+
+def test_every_layer_of_a_stack_says_which_one_was_refused(stage):
+    one, two = stage.stack(*LAYERS[:2])
+    lane = stage.on("two")
+    path = next(path for path in (lane / "docs/decisions").glob("*draft*") if "Decision two" in path.read_text("utf-8"))
+    write_lf(path, path.read_text("utf-8") + "\nSee DEC-900.\n")
+    stage.commit("A citation of nothing")
+    stage.push("two")
+    stage.approve(one, two)
+    stage.settle()
+    refused(stage, two, "DEC-900")
+    assert told(one).startswith(f"**Not validated: the validation of #{two.number}"), told(one)
+    assert f"#{two.number}" in stage.said(one).splitlines()[0] and stage.verdict(one) == "failure", stage.said(one)
+    assert "waiting for the validation" not in stage.said(one) + stage.said(two)
+
+
+def test_a_drafting_pull_request_that_changes_a_workflow_is_refused_before_any_number(stage):
+    review = stage.on("one") / ".github/workflows/review.yml"
+    write_lf(review, review.read_text("utf-8") + "# changed\n")
+    stage.commit("A change of a workflow, and a draft")
+    stage.push("one")
+    one, two = stage.stack("one", "two", linked=False)
+    ledger, head = stage.ledger(), stage.head(one)
+    stage.approve(one)
+    stage.settle()
+    assert (stage.ledger(), stage.head(one), stage.hosted.moves) == (ledger, head, []), stage.log()
+    refused(stage, one, ".github/workflows/", "none was granted", "pull request of its own")
+
+
+def test_a_draft_in_a_file_whose_name_is_not_utf8_is_refused_before_any_number(stage):
+    lane = stage.on("one")
+    [draft] = [DRAFT.search(path.name)[0] for path in (lane / "docs/decisions").glob("*draft*")]
+    blob = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=lane, env=stage.world.env, capture_output=True,
+                       input=f"// {draft}\n".encode()).stdout.decode().strip()
+    assert run_bounded(["git", "update-index", "-z", "--add", "--index-info"], cwd=lane, env=stage.world.env,
+                       input=f"100644 {blob}\tcaf".encode() + b"\xe9.c\0").returncode == 0
+    stage.commit_as("A draft in a file named in Latin-1")
+    stage.world.git(lane, "reset", "-q", "--hard")
+    stage.push("one")
+    [one] = stage.stack("one")
+    ledger = stage.ledger()
+    stage.approve(one)
+    stage.settle()
+    assert stage.ledger() == ledger and not stage.hosted.moves, stage.log()
+    refused(stage, one, "none was granted")
+
+
+def test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in(stage):
+    """A branch's name, a file's name and its text, each holding what would mention somebody, link, close a code block,
+    draw an image or command the runner."""
+    hostile = "x`@octocat`<img/src=//evil.example>![a](//evil.example)#1"
+    lane = stage.on("one")
+    evil = "````\n@octocat [a](//evil.example) ##[set-output name=next;]app \u202e"
+    (lane / "docs/decisions" / "`@octocat` ```.md").write_text(f"# DEC-77 \u2014 @octocat\n\n{evil}\n", "utf-8")
+    stage.commit("@octocat")
+    stage.world.git(lane, "push", "-q", "--no-verify", "origin", f"HEAD:refs/heads/{hostile}")
+    lane = stage.on("one")
+    stage.world.git(lane, "switch", "-q", "-C", "above", f"origin/{hostile}")
+    stage.commit("Above")
+    stage.push("above")
+    one, two = stage.stack(hostile, "above", read=False)
+    stage.settle()
+    stage.edit(hostile, 30, "a change #2 lacks")
+    stage.approve(one, two)
+    stage.settle()
+    bodies = [comment["body"] for pull in (one, two) for comment in pull.comments]
+    texts = bodies + [check["output"]["summary"] for check in stage.hosted.checks if check["app"]["slug"] == APP]
+    assert len(bodies) == 2 and any("octocat" in body for body in bodies), "the premise: it is quoted"
+    for text in texts:
+        left = bare_of_code(text)
+        assert "octocat" not in left and "evil.example" not in left and "\u202e" not in text, text
+    printed = stage.log()
+    assert "##[" not in printed and not [line for line in printed.splitlines() if line.startswith("::")], printed
+
+
+def test_a_head_whose_download_failed_is_read_again_and_never_said_refused(stage):
+    once = stage.world.root / "failed"
+    pin(stage, "import os, sys\n"
+               f"if sys.argv[1:] == ['system', 'fetch'] and not os.path.exists({str(once)!r}):\n"
+               f"    open({str(once)!r}, 'w').close()\n    print('no route to host')\n    sys.exit(2)\n")
+    [one] = stage.stack("one", read=False)
+    stage.settle()
+    head = stage.head(one)
+    assert once.exists() and stage.hosted.check("drafts", head) is None, stage.log()
+    assert told(one).startswith("**Not validated yet: what this pull request drafts could not be read"), told(one)
+    assert stage.verdict(one) == "in_progress", stage.said(one)
+    stage.finish(one, "linux", "skipped")
+    stage.settle()
+    assert stage.hosted.check("drafts", head)["conclusion"] == "neutral" and "1 act" in told(one), told(one)
+
+
+def test_a_pull_request_github_fails_to_serve_keeps_no_word_from_the_stack_it_stands_on(stage):
+    pulls = stage.stack(*PLAIN[:2])
+    stage.on("plain-one")
+    stage.commit("A stranger's")
+    stage.push("theirs")
+    theirs = stage.open("theirs", "plain-one", fork="stranger")
+
+    def failing(path):
+        if path.endswith(f"issues/{theirs.number}/timeline"):
+            raise Lost
+
+    stage.hosted.before_read = failing
+    stage.approve(*pulls)
+    stage.actions.queue[1:-1] = []
+    stage.settle()
+    assert [stage.verdict(pull) for pull in pulls] == ["success"] * 2, stage.log()
+    assert stage.verdict(theirs) == "failure" and "not judged" in stage.said(theirs), stage.said(theirs)
+
+
+@pytest.mark.parametrize("ended, job", [
+    ({"conclusion": "failure"}, True), ({"conclusion": "cancelled"}, True), ({"conclusion": "success"}, False),
+    ({"conclusion": "skipped"}, False), ({"conclusion": "success", "event": "workflow_dispatch"}, True),
+    ({"conclusion": "success", "run_attempt": 2}, True), ({"conclusion": "failure", "head_branch": "topic"}, False),
+    ({"conclusion": "failure", "path": ".github/workflows/other.yml"}, False)], ids=lambda value: str(value))
+def test_verdict_follows_the_validator_when_it_ended_without_success_or_somebody_ran_it(ended, job):
+    run = {"path": ".github/workflows/validator.yml", "event": "workflow_run", "head_branch": DEFAULT, "run_attempt": 1,
+           **ended}
+    github = {"ref": f"refs/heads/{DEFAULT}", "event": {"repository": {"default_branch": DEFAULT}, "workflow_run": run}}
+    always = {"cancelled": lambda: False, "success": lambda: True}
+    jobs = workflow("verdict")["jobs"]
+    assert condition(jobs["verdict"]["if"], {"github": github}, always) == job
+    assert not condition(jobs["drafts"]["if"], {"github": github}, always)

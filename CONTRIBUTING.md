@@ -39,10 +39,10 @@ Merge.
    has a standing approval that covers the present head, and the branch is of this repository. In a fresh clone of that
    head it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop --digest` of the plan and `tessr
    check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never the Default branch's `src/` nor
-   anything of the pull request, which may therefore change the gate too (`.github/`, `ci/`, `action.yml`). It commits
-   the result as the App, `Validate the draft`, signed by GitHub, attests it with the App's check `validation`, then
-   moves the branch to it, without force. A refusal is that check, failed, on the head, with its reason. A head that
-   drafts nothing has nothing to validate, and nothing is written.
+   anything of the pull request, which may therefore change the gate too (`ci/`, `action.yml`, `.github/` but its
+   workflows). It commits the result as the App, `Validate the draft`, signed by GitHub, attests it with the App's check
+   `validation`, then moves the branch to it, without force. Just before it grants the first number it reads the
+   approvals again. A head that drafts nothing has nothing to validate, and nothing is written.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
    the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that
@@ -51,6 +51,16 @@ Merge.
    approved commit itself, the App's attested validation of a covered commit, or a clean merge of `main` or of the
    layer below into one. So a push after the approval, a status a branch posts, and a head whose message skips CI all
    leave `verdict` short of success. Once it is green, the owner presses Merge.
+
+**When nothing is validated, the App's comment on the pull request says so:** what was refused in its first line, then
+why, then what to do. It is the one comment that also says what the head drafts, edited in place at each run, and it
+reads "Validated" once that is true. A refusal is also the App's check `validation`, failed, on the head, in the same
+words. When the validator's run itself died, a run of `verdict.yml` that its end starts says it, and whether numbers were
+already granted, as the Ledger holds them. On a stack, the layers beside the refused one name it.
+
+A pull request that drafts and changes a file of `.github/workflows/`, itself or in a layer below, is refused before any
+number: the App has no permission to write workflows, and whether GitHub lets it move such a branch is not known. Land
+the workflow's change in a pull request of its own, which drafts nothing, then update the branch from `main`.
 
 **A stack.** Pull requests may be stacked, each one's base the branch of the one below, and linked, which GitHub does on
 request: `gh api repos/CodeRoasted/tessera/stacks -F 'pull_requests[]=<bottom>' -F 'pull_requests[]=<next>'`. Link them
@@ -83,8 +93,7 @@ completes (`tessera`, within about a minute of the push), `verdict.yml` reads th
 a job that holds no credential, and the App posts it twice: its check `drafts` on the head, and one comment on the pull
 request, edited in place on each push, that names the acts the head drafts and the numbers approving it grants
 (`AC-draft-386625-1 → AC-494`) and the names it binds, each counted as one act (`"Portal" → TERM-42`), or says that
-it drafts none. A build of `tessr` before 0.1.0.dev7 does not list the names. A layer's count is its own, without the drafts of the
-layers below. On a head that holds drafts, the `tests` workflow runs no test: its job `drafting` reads the App's
+it drafts none. A layer's count is its own, without the drafts of the layers below. On a head that holds drafts, the `tests` workflow runs no test: its job `drafting` reads the App's
 `drafts` from the Default branch's `ci/validator.py`, and `linux` is skipped, with the notice "drafting head, tests run
 after validation". `verdict` reads such a head as waiting (`waiting for the owner's approval: 1 draft`), never as a
 success, and on any other head it reads a skipped `linux` as failed, so the tests that let a pull request land are

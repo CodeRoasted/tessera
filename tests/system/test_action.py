@@ -1081,8 +1081,9 @@ def test_verdict_runs_when_any_workflow_that_can_define_a_required_check_complet
     """`verdict` judges the jobs of a pull request's runs of the event `pull_request`, and any job of such a workflow
     is a check the ruleset may require; it runs on `workflow_run` alone, so a workflow its trigger list misses can
     complete last and leave `verdict` waiting for the required jobs, as `windows` did once it was required. The list
-    is exactly the workflows of the event `pull_request` and the review bell's: a new leg is refused until it is
-    named, and a name no workflow carries is refused as a typo, since GitHub ignores it silently."""
+    is exactly the workflows of the event `pull_request`, the review bell's and the validator, whose runs may die
+    without a word: a new leg is refused until it is named, and a name no workflow carries is refused as a typo, since
+    GitHub ignores it silently."""
     import yaml
     module = validator_module()
     events: dict[str, set[str]] = {}
@@ -1096,7 +1097,7 @@ def test_verdict_runs_when_any_workflow_that_can_define_a_required_check_complet
         events[loaded["name"]] = {on} if isinstance(on, str) else set(on)
         jobs[loaded["name"]] = module.job_names(text)
     triggers = workflow("verdict")["on"]["workflow_run"]["workflows"]
-    expected = sorted(name for name, on in events.items() if on & {"pull_request", "pull_request_review"})
+    expected = sorted(name for name, on in events.items() if on & {"pull_request", "pull_request_review"} or name == "validator")
     assert sorted(triggers) == expected, f"verdict.yml's workflow_run triggers {sorted(triggers)}, not {expected}"
     for check in ("tessera", "linux", "identity"):
         assert any(check in jobs[name] for name in triggers), f"no workflow verdict runs after defines {check}"
@@ -1456,14 +1457,15 @@ def test_a_drafted_ending_lands_with_the_branch_and_never_holds_its_validated_he
     assert module.sound_plan(json.loads(json.dumps(plan)), validated) == plan, "the plan crosses the job output whole"
     host = FakeApi(module)
     module.say_drafts(host, plan)
-    module.say_comment(host, 122, plan)
+    module.say_comment(host, 122, module.drafts_comment(plan), True)
     (check, comment) = host.writes
     assert check[2]["conclusion"] == "success" and check[2]["external_id"] == "0", check
     assert check[2]["output"]["summary"] == "- `retire ZZ-532`, lands with the branch", check
     assert module.drafted_count(a_drafts_check(1, check[2]["conclusion"], check[2]["external_id"])) == 0, \
         "`drafting` reads no drafted act, so the tests run, and `verdict` judges `tessera` and `linux` on this head"
     assert comment[2]["body"] == (
-        f"{module.MARK}\nThis pull request drafts no act at `098b37b70000`: the tests run in full.\n\nIt also drafts 1"
+        f"{module.MARK}\n**Nothing to validate**\n\nThis pull request drafts no act at `098b37b70000`: the tests run in"
+        " full.\n\nIt also drafts 1"
         " ending, which no validation writes: `retire ZZ-532`. Approving the head lets it land with the branch, and"
         " the first validation after the landing records it in the Ledger."), comment
     approved = "5e095b3e" + "0" * 32
@@ -1496,14 +1498,11 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
     head = "c0ffee" + "0" * 34
     plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"], "endings": [], "text": ""}
     body = module.drafts_comment(plan)
-    assert body == (module.MARK + "\nThis pull request drafts 1 act. Approving it validates it: "
-                    "`ZZ-draft-0a0a0a-1 → ZZ-4`. Until then, checks that refuse provisional ids are expected to"
-                    " fail, and the tests run after the validation.\n\nAt `c0ffee000000`. The numbers are the plan's as"
-                    " the Ledger stands now: if another pull request takes them first, the validation grants the next"
-                    " free ones."), body
+    assert body.startswith(module.MARK + "\n**Not validated yet: this pull request drafts 1 act**\n\n"), body
+    assert "Approving it validates it: `ZZ-draft-0a0a0a-1 → ZZ-4`." in body and "At `c0ffee000000`." in body, body
     first = FakeApi(module)
     module.say_drafts(first, plan)
-    module.say_comment(first, 7, plan)
+    module.say_comment(first, 7, body, True)
     (check, comment) = first.writes
     assert check[1] == "repos/o/r/check-runs" and check[2]["conclusion"] == "neutral" and check[2]["external_id"] == "1"
     assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242", "the run that posted it, not the homepage"
@@ -1511,11 +1510,11 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
     assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body}), "a drafting head starts the comment"
     standing = the_apps_comment(module, 5, body)
     again = FakeApi(module, comments=[PLANTED, standing])
-    module.say_comment(again, 7, plan)
+    module.say_comment(again, 7, body, True)
     assert again.writes == [], "the same words are not written again"
     redrafted = {**plan, "head": "e" * 40}
     moved = FakeApi(module, comments=[PLANTED, standing])
-    module.say_comment(moved, 7, redrafted)
+    module.say_comment(moved, 7, module.drafts_comment(redrafted), False)
     assert moved.writes == [("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(redrafted)})], \
         "one comment, the App's own, edited in place: the planted one is never touched"
 
@@ -1566,7 +1565,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     short = validation[:12]
     none = {"head": validation, "state": "none", "lines": [], "endings": [], "text": ""}
     assert module.drafts_comment(none, found) == (
-        f"{module.MARK}\nThis pull request was validated at `{short}`: `ZZ-draft-0a0a0a-1 → ZZ-512`,"
+        f"{module.MARK}\n**Validated**\n\nThis pull request was validated at `{short}`: `ZZ-draft-0a0a0a-1 → ZZ-512`,"
         " `adopt docs/x.md → ZZ-513`; the tests run in full.")
     later = module.validations(host, repo, 7, update)
     assert later == found, "a clean update of the branch keeps the validation on its first-parent line"
@@ -1574,13 +1573,13 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
         f"; the tests run in full at `{update[:12]}`, which drafts no act.")
     twice = [(approved, []), *found]
     assert module.drafts_comment(none, twice) == (
-        f"{module.MARK}\nThis pull request was validated at `{approved[:12]}`: no number granted; then at `{short}`:"
+        f"{module.MARK}\n**Validated**\n\nThis pull request was validated at `{approved[:12]}`: no number granted; then at `{short}`:"
         " `ZZ-draft-0a0a0a-1 → ZZ-512`, `adopt docs/x.md → ZZ-513`; the tests run in full.")
     drafting = module.drafts_comment({"head": approved, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"],
                                       "endings": [],
                                       "text": ""})
     edited = FakeApi(module, comments=[PLANTED, the_apps_comment(module, 5, drafting)])
-    module.say_comment(edited, 7, none, found)
+    module.say_comment(edited, 7, module.drafts_comment(none, found), True)
     assert edited.writes == [("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(none, found)})]
     module.git(repo, "switch", "-q", "-c", "again", validation)
     redrafted = commit("docs.md", "ZZ-512 ZZ-513 ZZ-draft-0a0a0a-3\n", "a draft after the validation")
@@ -1592,6 +1591,47 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     answer = {"sync": {"grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-512", "path": "docs/a.md"},
                                   {"adopt": "docs/x.md", "id": "ZZ-513", "path": "docs/x.md"}]}}
     assert module.grants(answer, "->") == chosen["grants"], "what `apply` records is what the comment reads back"
+
+
+@pytest.mark.reads_repository
+def test_what_a_run_says_of_a_head_is_read_back_whole_and_a_plan_too_long_for_a_step_is_cut_with_its_count():
+    module, head = validator_module(), "a" * 40
+    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a-1 \u2192 ZZ-4"], "endings": ["retire ZZ-3"], "text": "",
+            "below": ["ZZ-draft-0b-1 \u2192 ZZ-5"]}
+    posted = []
+    host = FakeApi(module)
+    module.post_check, kept = lambda *said, **more: posted.append((said, more)), module.post_check
+    module.say_drafts(host, plan)
+    module.post_check = kept
+    [((_, _, _, _, conclusion, title, summary), more)] = posted
+    check = {"conclusion": conclusion, "external_id": more["external_id"], "output": {"title": title, "summary": summary}}
+    assert module.plan_said(check, head) == {**plan, "count": 1}
+    module.say_drafts(host, plan, check)
+    assert host.writes == [], "the same words are not posted again"
+    long = {**plan, "lines": [f"ZZ-draft-0a-{number} \u2192 ZZ-{number}" for number in range(9000)]}
+    refused = {"head": head, "state": "refused", "lines": [], "endings": [], "text": "\u00e9" * 60000}
+    text = module.handed({"1": long, "2": refused, "3": plan})
+    assert len(text.encode("utf-8")) <= module.PLANS_LIMIT, len(text)
+    one, two = (module.sound_plan(json.loads(text)[number], head) for number in "12")
+    assert module.own_count(one) == 9000 and module.held_drafts(one, None) == "9000 drafts" and two["text"]
+    assert " more" in module.drafts_comment(one)
+    assert json.loads(module.handed({"3": plan})) == {"3": plan}
+
+
+@pytest.mark.reads_repository
+def test_only_the_default_branchs_validator_is_read_as_the_validator(tmp_path, monkeypatch):
+    module = validator_module()
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "event.json"))
+    own = {"id": 1, "path": ".github/workflows/validator.yml", "event": "workflow_run", "head_branch": "main",
+           "display_title": "validator for pull request 7"}
+
+    def read(**changed):
+        write_lf(tmp_path / "event.json", json.dumps({"workflow_run": {**own, **changed}}))
+        return module.validator_run() is not None
+
+    assert read() and read(event="workflow_dispatch") and module.pulls_of_event(None) == [7]
+    assert not read(event="pull_request") and not read(head_branch="topic") and not read(path=".github/workflows/x.yml")
 
 
 @pytest.mark.reads_repository

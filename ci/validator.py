@@ -43,7 +43,20 @@ success when all of these hold:
 - when the change touches a path the owners' file of the Default branch gives an owner, an approval by one of that
   path's owners covers the head;
 - the layer below, if any, is linked to it, is contained in the head and is a success itself.
-An approval a push left behind is dismissed as the App, unless the head moved again meanwhile.
+An approval a push left behind is dismissed as the App, unless the head moved again meanwhile. Reading one pull request
+may fail, by what it holds or by the host's fault: that one is then red, and the others of its stack are judged.
+
+What a person reads. The App writes one comment on a pull request, and `verdict` alone writes it, whole at each run, from
+what stands then: what its head drafts and what the validation waits for, or what was refused, why and what to do, or
+what was granted. `apply` posts a refusal as the App's `validation`, failed, on the head, and the comment copies it. A
+run of the validator that died says nothing: its end starts `verdict.yml`, which finds a stack that waits for nothing,
+no word of that run, and posts the `validation` in its place (`say_stopped`). Whether numbers were granted is read from
+the Ledger, never remembered. Every text of a pull request goes through `code` or `fenced`, and each printed line
+through `say`.
+
+What stays possible. An approval withdrawn after `moved_since` read it, in the seconds or minutes a run then takes to
+grant, still grants. When `verdict` itself dies, nobody says so: its check stays absent or as it was, and any later run
+posts it.
 
 What a head drafts. `drafts`, holding no credential, runs the pinned build's `tessr draft stop --plan` on each head
 whose plan is not read yet, and `verdict` posts what it found as the App's check run `drafts` on the head and as one
@@ -56,19 +69,23 @@ passing and `verdict` never does."""
 
 from __future__ import annotations
 
+import base64
 import functools
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 import tomllib
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 APP_SLUG = "coderoasted-tessera-validator"
 """The App's slug, its bot's login without `[bot]`. A check run is the App's when its `app.slug` is this."""
@@ -99,17 +116,61 @@ LISTED = 50
 """How many drafted acts the comment and the check run name; the count names them all."""
 
 
+DETAIL_LIMIT = 20000
+"""How many characters of a tool's own words a refusal quotes: a comment holds 65536 at most."""
+PLANS_LIMIT = 100_000
+"""How many bytes the plans `drafts` hands to `verdict` hold at most: they are one environment variable there, and Linux
+starts no process given one of 128 KiB."""
+DRAFTS_SECONDS = 360
+"""After how many seconds `drafts` leaves the heads not read yet to the next run: its job has ten minutes, and anybody may
+open a pull request onto a layer."""
+PAUSES = (2, 8, 20)
+"""The seconds waited before each new try of a request GitHub failed to answer."""
+PROVISIONAL = "[A-Za-z][A-Za-z0-9]*-draft-[0-9a-f]+-[0-9]+"
+"""A Provisional id, for `git grep -E` and for `re`."""
+
+
 class Refusal(Exception):
-    """A reason this run stops, in the words a pull request or the run shows."""
+    """A reason this run stops, for somebody who never read this code: `what` it refuses, in one line that quotes nothing
+    of a pull request; `why`, a sentence; `do`, the steps out, in order; `detail`, a tool's own words. `why` and `do` are
+    Markdown, and what they quote of a pull request goes through `code`."""
+
+    def __init__(self, what: str, why: str = "", do: Iterable[str] = (), detail: str = "") -> None:
+        super().__init__(what)
+        self.what, self.why, self.do, self.detail = what, why, list(do), detail
+
+    def __str__(self) -> str:
+        return self.what + (f"\n{self.detail}" if self.detail else "")
+
+    def told(self, *facts: str) -> str:
+        """What the pull request's comment and the check run say under `what`: why, the `facts`, what to do."""
+        parts = [self.why, *facts]
+        if self.do:
+            parts.append("**What to do**\n\n" + "\n".join(f"{at}. {step}" for at, step in enumerate(self.do, 1)))
+        if self.detail:
+            parts.append("<details><summary>What the tool printed</summary>\n\n" + fenced(self.detail) + "\n\n</details>")
+        return "\n\n".join(part for part in parts if part)
+
+
+class Unread(RuntimeError):
+    """What a head drafts could not be read, for a reason that is not the head's: the next run reads it again."""
+
+
+class Wait(NamedTuple):
+    """What a validation waits for: `short`, in the words of a title, and `step`, the act that brings it, in Markdown."""
+
+    short: str
+    step: str
 
 
 # -- what a run prints --------------------------------------------------------------------------------------------------
 
 def say(prefix: str, text: str) -> None:
     """Every line printed starts with `prefix`, so no text a pull request controls (a path, a branch, tessr's output
-    quoting either) begins a line and is read as a workflow command."""
-    for line in str(text).splitlines() or [""]:
-        print(f"{prefix}: {line}", flush=True)
+    quoting either) begins a line and is read as a workflow command. The runner reads its older form, `##[`, anywhere in
+    a line, so that one is broken."""
+    for line in plain(text).splitlines() or [""]:
+        print(f"{prefix}: {line}".replace("##[", "## ["), flush=True)
 
 
 def summary(text: str) -> None:
@@ -119,9 +180,26 @@ def summary(text: str) -> None:
             handle.write(text.rstrip("\n") + "\n")
 
 
-def code(text: str) -> str:
-    """`text` as one Markdown code span: a pull request's path cannot close it or break the line."""
-    return "`" + str(text).replace("`", "'").replace("\n", " ").replace("\r", " ") + "`"
+def plain(text: object) -> str:
+    """`text` with no control character, no character that shows nothing or turns the order of the others, and no byte
+    of a path that is not UTF-8, which nothing could send."""
+    return "".join(char if char in "\n\t" or unicodedata.category(char)[0] != "C" else "\ufffd"
+                   for char in str(text).replace("\r\n", "\n"))
+
+
+def code(text: object) -> str:
+    """`text` as one Markdown code span, where a name mentions nobody and links nothing: a pull request's path cannot
+    close it or break the line."""
+    return "`" + (re.sub(r"[\n\t\u2028\u2029]", " ", plain(text)).replace("`", "'") or " ") + "`"
+
+
+def fenced(text: str) -> str:
+    """The first `DETAIL_LIMIT` characters of `text` as a Markdown code block no line of it can close."""
+    shown = plain(text)
+    if len(shown) > DETAIL_LIMIT:
+        shown = shown[:DETAIL_LIMIT] + "\n(cut here: the run's log holds the rest)"
+    fence = "`" * max(3, 1 + max(map(len, re.findall("`+", shown)), default=0))
+    return f"{fence}\n{shown}\n{fence}"
 
 
 # -- the host's API -----------------------------------------------------------------------------------------------------
@@ -133,6 +211,23 @@ class Api:
         self.url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 
     def call(self, method: str, path: str, body: dict | None = None) -> tuple[int, object]:
+        """What the host answers. A request it failed to answer, by its own fault, is made again after each of `PAUSES`;
+        a new comment is not, since the first one may have been written."""
+        for pause in () if method == "POST" and path.endswith("/comments") else PAUSES:
+            try:
+                status, answer = self.once(method, path, body)
+            except OSError as error:
+                status, answer = 0, error
+            if status not in (0, 429, 500, 502, 503, 504):
+                return status, answer
+            say("github", f"{method} {path}: {status or answer}: asked again in {pause} s")
+            time.sleep(pause)
+        try:
+            return self.once(method, path, body)
+        except OSError as error:
+            raise RuntimeError(f"{method} {path}: no answer: {error}") from error
+
+    def once(self, method: str, path: str, body: dict | None) -> tuple[int, object]:
         url = path if path.startswith("https://") else f"{self.url}/{path.lstrip('/')}"
         data = None if body is None else json.dumps(body).encode("utf-8")
         request = urllib.request.Request(url, data=data, method=method, headers={
@@ -145,7 +240,10 @@ class Api:
         except urllib.error.HTTPError as error:
             raw = error.read()
             status = error.code
-        return status, (json.loads(raw) if raw.strip() else None)
+        try:
+            return status, (json.loads(raw) if raw.strip() else None)
+        except ValueError:  # a gateway's page
+            return status, raw[:200].decode("utf-8", "replace")
 
     def get(self, path: str) -> object:
         status, answer = self.call("GET", path)
@@ -182,8 +280,24 @@ def send(api: Api, method: str, path: str, body: dict) -> dict:
     """What the host answers a write, or a Refusal with its reason."""
     status, answer = api.call(method, api.repo(path), body)
     if status not in (200, 201):
-        raise Refusal(f"GitHub refused {method} {path}: HTTP {status}: {answer}")
+        raise Refusal("Not validated: GitHub refused a write of the validator",
+                      "The validator writes the final numbers on the branch through GitHub, and GitHub refused one of its"
+                      " requests, so the branch was left as it was.",
+                      [again(), "If it is refused again, give what GitHub answered, below, to whoever maintains the"
+                                " validator."], f"{method} {path}: HTTP {status}: {answer}")
     return answer
+
+
+def quoted(name: str) -> str:
+    """A branch's name in a URL: `#`, `%`, `?` and every letter outside ASCII would name another branch, or none."""
+    return urllib.parse.quote(name, safe="/", errors="surrogateescape")
+
+
+def again(number: int | None = None) -> str:
+    """The step that runs the validator again, on the stack up to `number`."""
+    named = f"the number {number}" if number else "the number of the highest pull request to validate"
+    return (f"Run the validator again, which is safe at any time: open [validator]({repository_url()}/actions/workflows/"
+            f"validator.yml), press **Run workflow** and give {named}.")
 
 
 # -- the owners' file ---------------------------------------------------------------------------------------------------
@@ -245,10 +359,11 @@ def read_owners(git_dir: str, commit: str) -> list[tuple[str, tuple[str, ...]]]:
 def standing_approvals(reviews: list[dict], since: str = "") -> dict[str, tuple[str, int]]:
     """Each account whose latest deciding review approves: its login, lowercased, the commit it approved and the
     review's id. A comment decides nothing; a request for changes or a dismissal withdraws an earlier approval. A
-    review submitted before `since` (`reset_at`) was given for another change and decides nothing."""
+    review submitted at `since` (`reset_at`) or before was given for another change and decides nothing: the host stamps
+    whole seconds, and which of two events of one second came first is not known."""
     latest: dict[str, tuple[str, str, int]] = {}
     for review in reviews:
-        if since and str(review.get("submitted_at") or "") < since:
+        if since and str(review.get("submitted_at") or "") <= since:
             continue
         state = review.get("state")
         login = str((review.get("user") or {}).get("login", "")).lower()
@@ -462,23 +577,72 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
 # -- git ----------------------------------------------------------------------------------------------------------------
 
 def git(git_dir: str, *args: str, check: bool = True, env: dict | None = None) -> subprocess.CompletedProcess[str]:
+    """`git` in `git_dir`. A path that is not UTF-8 is read with its bytes kept, and `git` given it back reads them."""
     done = subprocess.run(["git", "-C", git_dir, *args], capture_output=True, text=True, encoding="utf-8",
-                          env=env, check=False)
+                          errors="surrogateescape", env=env, check=False)
     if check and done.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)}: exit {done.returncode}: {done.stderr.strip()}")
     return done
 
 
+def fetch(git_dir: str, *refs: str) -> None:
+    """`refs` fetched from the repository, tried again after each of `PAUSES`."""
+    for pause in (*PAUSES, 0):
+        done = git(git_dir, "fetch", "--quiet", "--no-tags", "origin", *refs, check=not pause)
+        if done.returncode == 0:
+            return
+        say("git", f"fetch: {done.stderr.strip()}: asked again in {pause} s")
+        time.sleep(pause)
+
+
 def fetch_pull(git_dir: str, number: int) -> None:
-    git(git_dir, "fetch", "--quiet", "--no-tags", "origin", f"+refs/pull/{number}/head:refs/validator/pull/{number}",
-        f"+refs/heads/{os.environ['DEFAULT_BRANCH']}:{MAIN}")
+    fetch(git_dir, f"+refs/pull/{number}/head:refs/validator/pull/{number}",
+          f"+refs/heads/{os.environ['DEFAULT_BRANCH']}:{MAIN}")
 
 
 def changed_paths(git_dir: str, head: str, onto: str) -> list[str]:
-    """The paths the pull request's page shows: what `head` changes since it left `onto`."""
-    base = git(git_dir, "merge-base", onto, head).stdout.strip()
-    listed = git(git_dir, "diff", "--name-only", "--no-renames", "-z", base, head).stdout
-    return [path for path in listed.split("\0") if path]
+    """Every path landing `head` on `onto` may change: what differs from any of their merge bases. There are several once
+    `head` merged two commits of `onto` that neither holds the other: a head that kept one side alone differs in nothing
+    from that side, and landing it would undo the other."""
+    paths = set()
+    for base in git(git_dir, "merge-base", "--all", onto, head).stdout.split():
+        paths.update(git(git_dir, "diff", "--name-only", "--no-renames", "-z", base, head).stdout.split("\0"))
+    return sorted(paths - {""})
+
+
+def paths_holding(git_dir: str, commit: str, drafts: list[str]) -> list[str]:
+    """The files of `commit` that hold one of `drafts`, Provisional ids, which its validation rewrites."""
+    if not drafts:
+        return []
+    listed = git(git_dir, "grep", "-l", "-z", "-a", "-E", f"({'|'.join(drafts)})([^0-9]|$)", commit, "--", check=False)
+    if listed.returncode not in (0, 1):
+        raise RuntimeError(f"git grep: exit {listed.returncode}: {listed.stderr.strip()}")
+    return [path.split(":", 1)[1] for path in listed.stdout.split("\0") if path]
+
+
+def provisional_ids(git_dir: str, commit: str) -> set[str]:
+    return set(git(git_dir, "grep", "-h", "-o", "-a", "-E", PROVISIONAL, commit, "--", check=False).stdout.split())
+
+
+def granted_numbers(git_dir: str, head: str) -> str:
+    """Whether the Ledger granted a number to a draft of `head`, in the words a refusal quotes, read now: a run that
+    stopped may have granted them before. An id the Default branch holds too is a text's example, or landed."""
+    try:
+        fetch(git_dir, "--prune", "+refs/tessera/alloc/*:refs/validator/alloc/*")
+        held = provisional_ids(git_dir, head) - provisional_ids(git_dir, MAIN)
+        lines = [line.split("\t") for ref in git(git_dir, "for-each-ref", "--format=%(refname)",
+                                                 "refs/validator/alloc/").stdout.split()
+                 for line in git(git_dir, "show", f"{ref}:map", check=False).stdout.splitlines()]
+    except RuntimeError as error:
+        say("validator", f"the Ledger could not be read: {error}")
+        return ("**Numbers:** whether one was granted already could not be read. If one was, it stays this pull request's:"
+                " a new run writes it, and never grants a second one.")
+    found = [f"{words[1]} \u2192 {words[2]}" for words in lines if words[0] == "draft" and len(words) > 2
+             and words[1] in held]
+    if not found:
+        return "**Numbers:** none was granted."
+    return (f"**Numbers:** already granted, and kept for this pull request: {listed(found)}. A new run writes them on the"
+            " branch, and never grants a second one.")
 
 
 # -- the App's check runs -----------------------------------------------------------------------------------------------
@@ -539,13 +703,17 @@ def validations(api: Api, git_dir: str, number: int, head: str) -> list[tuple[st
 
 def run_url() -> str:
     """The workflow run that posts a check run, which its "details" link opens, whatever the App's homepage says."""
-    return f"{repository_url()}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    return attempt_url(os.environ["GITHUB_RUN_ID"], os.environ.get("GITHUB_RUN_ATTEMPT"))
+
+
+def attempt_url(run: object, attempt: object) -> str:
+    return f"{repository_url()}/actions/runs/{run}" + (f"/attempts/{attempt}" if attempt else "")
 
 
 def post_check(api: Api, name: str, head: str, status: str, conclusion: str | None, title: str, text: str,
                external_id: str = "") -> None:
     body: dict = {"name": name, "head_sha": head, "status": status, "details_url": run_url(),
-                  "output": {"title": title[:250], "summary": text[:TEXT_LIMIT] or title}}
+                  "output": {"title": plain(title)[:250], "summary": plain(text)[:TEXT_LIMIT] or plain(title)}}
     if conclusion:
         body["conclusion"] = conclusion
     if external_id:
@@ -554,9 +722,13 @@ def post_check(api: Api, name: str, head: str, status: str, conclusion: str | No
 
 
 def drafts_check(api: Api, head: str) -> dict | None:
-    """The App's latest completed `drafts` check run on `head`, or None. A check run of that name that anyone else
-    posts is not read."""
-    runs = api.pages(api.repo(f"commits/{head}/check-runs?check_name={DRAFTS}&filter=all"), "check_runs")
+    return latest_check(api, head, DRAFTS)
+
+
+def latest_check(api: Api, head: str, name: str) -> dict | None:
+    """The App's latest completed check run `name` on `head`, or None. A check run of that name that anyone else posts is
+    not read."""
+    runs = api.pages(api.repo(f"commits/{head}/check-runs?check_name={name}&filter=all"), "check_runs")
     mine = [run for run in runs if (run.get("app") or {}).get("slug") == APP_SLUG and run.get("status") == "completed"]
     return max(mine, key=lambda run: run["id"]) if mine else None
 
@@ -627,22 +799,66 @@ def plan_of(head: str, answer: dict, lower: Iterable[str] = ()) -> dict:
 def sound_plan(plan: object, head: str) -> dict | None:
     """The plan `drafts` wrote for `head`, or None. It was computed from the pull request's tree, so its shape is
     checked before anything is posted from it; whatever it says, it can only withhold `verdict`'s success."""
-    if not isinstance(plan, dict) or plan.get("head") != head or plan.get("state") not in ("drafts", "none", "refused"):
+    if not isinstance(plan, dict) or plan.get("head") != head or \
+            plan.get("state") not in ("drafts", "none", "refused", "unread"):
         return None
     lines, ends, below, text = plan.get("lines"), plan.get("endings"), plan.get("below", []), plan.get("text")
     if not all(isinstance(each, list) and all(isinstance(line, str) for line in each) for each in (lines, ends, below)) \
             or not isinstance(text, str):
         return None
-    if (plan["state"] == "drafts") != bool(lines or below) or (plan["state"] == "refused" and ends):
+    if (plan["state"] == "drafts") != bool(lines or below) or (plan["state"] in ("refused", "unread") and ends):
+        return None
+    count = plan.get("count", len(lines))
+    if not isinstance(count, int) or count < len(lines):
         return None
     return {"head": head, "state": plan["state"], "lines": [line[:200] for line in lines],
             "endings": [line[:200] for line in ends], "text": text[:TEXT_LIMIT],
-            **({"below": [line[:200] for line in below]} if below else {})}
+            **({"below": [line[:200] for line in below]} if below else {}),
+            **({"count": count} if count > len(lines) else {})}
 
 
-def listed(lines: list[str]) -> str:
-    shown = ", ".join(code(line) for line in lines[:LISTED])
-    return shown + (f" and {len(lines) - LISTED} more" if len(lines) > LISTED else "")
+def own_count(plan: dict) -> int:
+    """How many acts of its own a plan drafts; its `lines` may be fewer (`handed`)."""
+    return plan.get("count", len(plan["lines"]))
+
+
+def handed(plans: dict[str, dict]) -> str:
+    """`plans` as the job's output, within `PLANS_LIMIT`: the longest texts and lists are cut until they fit, `count`
+    then saying how many acts a list held."""
+    text, most = TEXT_LIMIT, 4096
+    while len(found := json.dumps(plans, separators=(",", ":"))) > PLANS_LIMIT and most > 1:
+        text, most = text // 2, most // 2
+        plans = {number: {**plan, "text": plan["text"][:text], "endings": plan["endings"][:most],
+                          "lines": plan["lines"][:most], "count": own_count(plan),
+                          **({"below": plan["below"][:most]} if plan.get("below") else {})}
+                 for number, plan in plans.items()}
+    return found
+
+
+NOT_READ = {"head": "", "state": "unread", "lines": [], "endings": [], "text": ""}
+"""The plan of a head that could not be read, for a reason that is not its own."""
+DRAFTED = re.compile(r"- `([^`]+)`(, of a layer below|, lands with the branch)?")
+"""One line of the App's `drafts`, as `say_drafts` writes it."""
+
+
+def plan_said(check: dict, head: str) -> dict:
+    """The plan the App's `drafts` on `head` says, for a run that did not read it again."""
+    parts: dict[str, list[str]] = {"": [], ", of a layer below": [], ", lands with the branch": []}
+    text = str((check.get("output") or {}).get("summary") or "")
+    if check.get("conclusion") == "failure":
+        return {"head": head, "state": "refused", "lines": [], "endings": [], "text": "", "said": text}
+    for found in map(DRAFTED.fullmatch, text.splitlines()):
+        if found:
+            parts[found[2] or ""].append(found[1])
+    own, below, ends = parts.values()
+    return {"head": head, "state": "drafts" if check.get("conclusion") == "neutral" else "none", "lines": own,
+            "endings": ends, "text": "", "count": max(drafted_count(check), len(own)), **({"below": below} if below else {})}
+
+
+def listed(lines: list[str], count: int = 0) -> str:
+    """The first `LISTED` of `lines`, and how many more there are of the `count` the plan held."""
+    shown, more = ", ".join(code(line) for line in lines[:LISTED]), max(count, len(lines)) - min(len(lines), LISTED)
+    return shown + (f" and {more} more" if more else "")
 
 
 def landing(ends: list[str]) -> str:
@@ -655,67 +871,99 @@ def landing(ends: list[str]) -> str:
             f" records {them} in the Ledger.")
 
 
-def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = ()) -> str:
-    """The App's comment on a pull request, in plain words: what its head drafts and what approving it does, or, on a
-    head that drafts nothing after the App validated the pull request, what each validation granted, as the App's
-    `validation` on it records; then the head's drafted endings, if any."""
-    head, lines, ends = plan["head"], plan["lines"], plan["endings"]
+def plan_refusal(text: str) -> Refusal:
+    """`tessr` refuses the plan of a head, by its own words `text`."""
+    main = code(os.environ.get("DEFAULT_BRANCH", "main"))
+    return Refusal("Not validated: tessr finds a mistake in what this pull request holds",
+                   "A final number is given for good, so none is given while `tessr`, the tool that keeps this repository's"
+                   " numbered documents, finds a mistake in the files. The mistake may be this branch's own, or come from a"
+                   f" change that {main} got meanwhile.",
+                   ["Read what `tessr` printed, below: each finding names a file and a line.",
+                    f"Correct it on the branch, or update the branch from {main} when the finding is about something that"
+                    " changed there, and push.",
+                    "The owner approves the pull request again if GitHub no longer shows the approval: approve its new head,"
+                    " and the validation starts by itself."], text)
+
+
+UNREAD = Refusal("Not validated yet: what this pull request drafts could not be read",
+                 "A download from GitHub failed while the pull request was being read. That says nothing about its content,"
+                 " and nothing was granted.",
+                 ["Wait for the next push or review, which reads it again, or open the run named in the check `verdict` and"
+                  " press **Re-run all jobs**."])
+
+
+def titled(what: str, text: str) -> str:
+    """The body of the App's comment: `what` as its first line, one of this module's own."""
+    return f"{MARK}\n**{what}**\n\n{text}".rstrip("\n")
+
+
+def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = (), waiting: Iterable[Wait] = ()) -> str:
+    """The App's comment on a pull request nothing was refused on, in plain words: what its head drafts, what approving
+    it does and what it waits for; or, on a head that drafts nothing after the App validated the pull request, what each
+    validation granted, as the App's `validation` on it records; then the head's drafted endings, if any."""
+    head, lines, ends, count = plan["head"], plan["lines"], plan["endings"], own_count(plan)
     lower = quantity(len(plan.get("below", [])), "draft", "drafts") + " of the layers below"
-    if plan["state"] == "drafts" and not lines:
-        return (f"{MARK}\nThis pull request drafts no act of its own at {code(head[:12])}, and holds {lower}: the tests run"
-                " once every layer is approved and validated." + landing(ends))
-    if plan["state"] == "drafts":
-        them = "it" if len(lines) == 1 else "them"
-        return (f"{MARK}\nThis pull request drafts {quantity(len(lines), 'act', 'acts')}. Approving it validates {them}:"
-                f" {listed(lines)}. Until then, checks that refuse provisional ids are expected to fail, and the tests"
-                f" run after the validation.\n\nAt {code(head[:12])}. The numbers are the plan's as the Ledger stands"
-                " now: if another pull request takes them first, the validation grants the next free ones."
-                + (f" It also holds {lower}, validated with them." if plan.get("below") else "")
-                + landing(ends))
     if plan["state"] == "refused":
-        first = (plan["text"].strip().splitlines() or ["refused"])[0]
-        return (f"{MARK}\nThe draft's plan is refused at {code(head[:12])}, so approving this head validates nothing:"
-                f" {code(first)}")
+        refusal = plan_refusal(plan["text"])
+        return titled(refusal.what, plan.get("said") or refusal.told())
+    if plan["state"] == "unread":
+        return titled(UNREAD.what, UNREAD.told())
+    if plan["state"] == "drafts":
+        them = "it" if count == 1 else "them"
+        waiting = list(waiting)
+        waits_for = "; ".join(wait.short for wait in waiting) or "the validator, which runs by itself once approved"
+        what = f"Not validated yet: this pull request drafts {quantity(count, 'act', 'acts')}" if count else \
+            "Not validated yet: this pull request drafts no act of its own, and holds those of the layers below"
+        why = (f"It waits for {waits_for}. A drafted number is provisional, and the final one is given for good,"
+               " so nobody gets one before the owner approves. Until then the tests do not run, and the checks that refuse"
+               " a provisional number stay red.")
+        steps = [wait.step for wait in waiting] or [
+            f"Nothing, if the approval is minutes old: this comment changes once it is validated. Otherwise: {again()}"]
+        gives = f"Approving it validates {them}: {listed(lines, count)}." if lines else ""
+        note = f"At {code(head[:12])}. If another pull request takes a number first, the validation grants the next free one."
+        if count and plan.get("below"):
+            note += f" It also holds {lower}, validated with them."
+        return titled(what, Refusal(what, why, steps).told(gives, note)) + landing(ends)
     if validated:
         said = "; then ".join(f"at {code(commit[:12])}: {listed(granted) if granted else 'no number granted'}"
                               for commit, granted in validated)
         where = "" if validated[-1][0] == head else f" at {code(head[:12])}, which drafts no act"
-        return f"{MARK}\nThis pull request was validated {said}; the tests run in full{where}." + landing(ends)
-    return f"{MARK}\nThis pull request drafts no act at {code(head[:12])}: the tests run in full." + landing(ends)
+        return titled("Validated", f"This pull request was validated {said}; the tests run in full{where}.") + landing(ends)
+    return titled("Nothing to validate",
+                  f"This pull request drafts no act at {code(head[:12])}: the tests run in full.") + landing(ends)
 
 
-def say_drafts(app: Api, plan: dict) -> None:
-    """Post what the head drafts as the App's check run `drafts` on it."""
-    head, lines = plan["head"], plan["lines"]
+def say_drafts(app: Api, plan: dict, check: dict | None = None) -> None:
+    """Post what the head drafts as the App's check run `drafts` on it, unless its latest one, `check`, says it already."""
+    head, lines, count = plan["head"], plan["lines"], own_count(plan)
     ends = "".join(f"\n- {code(line)}, lands with the branch" for line in plan["endings"])
     if plan["state"] == "drafts":
         ends = "".join(f"\n- {code(line)}, of a layer below" for line in plan.get("below", [])) + ends
-        post_check(app, DRAFTS, head, "completed", "neutral",
-                   f"{quantity(len(lines), 'drafted act', 'drafted acts')}: approving the head validates"
-                   f" {'it' if len(lines) == 1 else 'them'}" if lines else "no drafted act but those of the layers below",
-                   ("\n".join(f"- {code(line)}" for line in lines) + ends).lstrip("\n"), external_id=str(len(lines)))
+        said = ("neutral", f"{quantity(count, 'drafted act', 'drafted acts')}: approving the head validates"
+                f" {'it' if count == 1 else 'them'}" if count else "no drafted act but those of the layers below",
+                ("\n".join(f"- {code(line)}" for line in lines) + ends).lstrip("\n"))
     elif plan["state"] == "refused":
-        post_check(app, DRAFTS, head, "completed", "failure", "the draft's plan is refused",
-                   f"```\n{plan['text']}\n```", external_id="0")
+        refusal = plan_refusal(plan["text"])
+        said = ("failure", refusal.what, refusal.told())
     else:
-        post_check(app, DRAFTS, head, "completed", "success", "no drafted act: the tests run in full", ends.lstrip("\n"),
-                   external_id="0")
+        said = ("success", "no drafted act: the tests run in full", ends.lstrip("\n"))
+    output = (check or {}).get("output") or {}
+    if check and (check.get("conclusion"), output.get("title"), output.get("summary")) == said:
+        return
+    post_check(app, DRAFTS, head, "completed", *said, external_id=str(count))
 
 
-def say_comment(app: Api, number: int, plan: dict, validated: list[tuple[str, list[str]]] = ()) -> None:
-    """Write the App's one comment on the pull request, edited in place. Only a head that drafts acts, or one the App
-    validated, starts it: a pull request that never drafted gets none, and one whose plan is refused for a reason of
-    the host's own (a fetch that failed) gets no new one."""
-    body = drafts_comment(plan, validated)
+def say_comment(app: Api, number: int, body: str, starts: bool) -> None:
+    """Write `body` as the App's one comment on the pull request, edited in place. `starts`: whether it is worth a first
+    one; a pull request that never drafted and was refused nothing gets none."""
     mine = [comment for comment in app.pages(app.repo(f"issues/{number}/comments"))
             if (comment.get("user") or {}).get("login") == f"{APP_SLUG}[bot]"
             and str(comment.get("body", "")).startswith(MARK)]
     if mine:
         comment = min(mine, key=lambda found: found["id"])
-        if comment.get("body") == body:
-            return
-        send(app, "PATCH", f"issues/comments/{comment['id']}", {"body": body})
-    elif plan["state"] == "drafts" or plan["endings"] or validated:
+        if comment.get("body") != body:
+            send(app, "PATCH", f"issues/comments/{comment['id']}", {"body": body})
+    elif starts:
         send(app, "POST", f"issues/{number}/comments", {"body": body})
 
 
@@ -738,6 +986,13 @@ class Layer:
         self.approvals: dict[str, tuple[str, int]] = {}
         self.missing: list[str] = []
         self.approval: tuple[str, int] | None = None
+        self.broken = ""
+        """Why its review could not be read, or ""."""
+
+    @property
+    def fork(self) -> bool:
+        repo = self.pull["base"].get("repo") or {}
+        return (self.pull["head"].get("repo") or {}).get("full_name") != repo.get("full_name")
 
     @property
     def linked(self) -> bool:
@@ -750,7 +1005,7 @@ class Layer:
     def undone(self) -> str:
         """The commit of the layer below that a validation of this head would undo, or "": the head of the layer below,
         its last validations aside, which this layer's own validation brings."""
-        if not self.below:
+        if not self.below or self.broken or self.below.broken:
             return ""
         commit = self.below.head
         while validated := self.below.graph.validates(commit):
@@ -799,18 +1054,52 @@ def ready(line: list[Layer]) -> list[Layer]:
     return line[:next((at for at, layer in enumerate(line) if layer.pull.get("draft")), len(line))]
 
 
-def waits(line: list[Layer]) -> list[str]:
+def waits(line: list[Layer]) -> list[Wait]:
     """What must happen before `line`, read already, is validated in one run, each naming its pull request."""
     found = []
     for layer in line:
+        name = f"#{layer.number}"
+        if layer.broken:
+            found.append(Wait(f"a reading of {name}, which failed", f"Re-run the checks of {name}: GitHub or git failed"
+                              " while it was read."))
+            continue
         if layer.pull.get("draft"):
-            found.append(f"#{layer.number}, still a draft pull request")
+            found.append(Wait(f"{name}, still a draft pull request",
+                              f"Press **Ready for review** on {name} once its author is done, then approve it. {again()}"))
         elif not layer.approval:
-            found.append(f"the owner's approval of #{layer.number}")
+            found.append(Wait(f"the owner's approval of {name}", f"The owner reads {name} and approves it."))
         if undone := layer.undone:
-            found.append(f"an update of #{layer.number} from {layer.below.ref}, #{layer.below.number}, whose"
-                         f" {undone[:12]} it lacks")
+            below = f"#{layer.below.number}"
+            found.append(Wait(
+                f"an update of {name} from {below}, the layer below, whose {undone[:12]} it lacks",
+                f"Merge the branch {code(layer.below.ref)} of {below} into {code(layer.ref)}, the branch of {name}, and"
+                f" push: {name} lacks the commit {code(undone[:12])}, and validated without it, it would undo it."))
     return found
+
+
+def linking(layer: Layer, repository: str) -> str:
+    numbers = " ".join(f"-F 'pull_requests[]={each.number}'" for each in beneath(layer))
+    return f"gh api repos/{repository}/stacks {numbers}"
+
+
+def waiting_for(found: dict[int, Layer], layer: Layer, green: set[int], repository: str) -> list[Wait]:
+    """What the validation of `layer`, whose head drafts, waits for; nothing when the validator may run."""
+    if layer.fork:
+        return [Wait("a validation by hand, since its branch is in another repository",
+                     "A maintainer brings the change to a branch of this repository, and opens a pull request from it.")]
+    if layer.below and not layer.linked:
+        return [Wait("the link of its stack", f"Link the stack, then push: {code(linking(layer, repository))}")]
+    stack = linked_stack(found, layer)
+    if waiting := waits(taken_with(stack, layer)):
+        return waiting
+    if below := waits_below(layer, green):
+        return [below]
+    return []
+
+
+def taken_with(stack: list[Layer], layer: Layer) -> list[Layer]:
+    """The layers one run validates with `layer`: every one ready for review, else those up to it."""
+    return ready(stack) if layer in ready(stack) else stack[:stack.index(layer) + 1] if stack else []
 
 
 OLD_BASES = """query($owner: String!, $name: String!, $number: Int!) {
@@ -839,7 +1128,7 @@ def reset_at(api: Api, git_dir: str, layer: Layer) -> str:
         left = {node["createdAt"]: node["oldBase"]
                 for node in data["repository"]["pullRequest"]["timelineItems"]["nodes"]}
         for at in moved:
-            closed = api.pages(api.repo(f"pulls?state=closed&head={owner}:{urllib.parse.quote(left[at])}")) \
+            closed = api.pages(api.repo(f"pulls?state=closed&head={owner}:{quoted(left[at])}")) \
                 if at in left else []
             landed = next((pull["head"]["sha"] for pull in closed if pull.get("merged_at")), "")
             if not landed or not holds(git_dir, MAIN, landed):
@@ -867,11 +1156,33 @@ def read_layer(api: Api, git_dir: str, layer: Layer) -> None:
 
 # -- the verdict --------------------------------------------------------------------------------------------------------
 
+ASKED = re.compile(r"validator for (run|pull request) (\d+)")
+"""The title `validator.yml` gives its runs: the run whose completion started it, or the pull request it was asked for."""
+
+
+def event_read() -> dict:
+    return json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text("utf-8"))
+
+
+def validator_run() -> dict | None:
+    """The run of the Default branch's validator whose completion started this one, or None. A workflow of a pull request
+    may take its name, never its file on the Default branch."""
+    run = event_read().get("workflow_run") or {}
+    mine = str(run.get("path", "")).split("@", 1)[0] == f"{WORKFLOWS}validator.yml" and \
+        run.get("event") in ("workflow_run", "workflow_dispatch") and run.get("head_branch") == os.environ["DEFAULT_BRANCH"]
+    return run if mine else None
+
+
 def pulls_of_event(api: Api) -> list[int]:
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text("utf-8"))
-    if "pull_request" in event:
-        return [event["pull_request"]["number"]]
-    run = event.get("workflow_run") or {}
+    run = event_read().get("workflow_run") or {}
+    if validator_run():
+        asked = ASKED.fullmatch(str(run.get("display_title")))
+        if not asked:
+            say("verdict", "the validator's run does not say what it was asked for")
+            return []
+        if asked[1] == "pull request":
+            return [int(asked[2])]
+        run = api.get(api.repo(f"actions/runs/{asked[2]}"))
     numbers = [entry["number"] for entry in run.get("pull_requests") or []]
     if numbers or not run:
         return numbers
@@ -879,17 +1190,30 @@ def pulls_of_event(api: Api) -> list[int]:
     owner = (head.get("owner") or {}).get("login")
     if not owner or not run.get("head_branch"):
         return []
-    found = api.pages(api.repo(f"pulls?state=open&head={owner}:{run['head_branch']}"))
+    found = api.pages(api.repo(f"pulls?state=open&head={owner}:{quoted(run['head_branch'])}"))
     return [pull["number"] for pull in found if pull["head"]["sha"] == run.get("head_sha")]
 
 
 def asked_layers(api: Api) -> tuple[dict[int, Layer], list[Layer]]:
-    """Every open pull request, and the layers of each stack this event names one of, each after the one below it."""
+    """Every open pull request, and the layers of each stack this event names one of, each after the one below it: the
+    linked ones first, since anybody may open a pull request onto a layer, and as many as they like."""
     found, layers = open_layers(api), []
     for number in pulls_of_event(api):
         if number in found:
             layers += [layer for layer in joined(found, number) if layer not in layers]
-    return found, layers
+    return found, sorted(layers, key=lambda layer: not linked_stack(found, layer))
+
+
+FAILURES = (Refusal, RuntimeError, OSError, ValueError, LookupError, TypeError, subprocess.SubprocessError)
+"""What reading one pull request may raise, by its content or by the host's fault: the others are judged all the same."""
+
+
+def read_or_broken(api: Api, git_dir: str, layer: Layer) -> None:
+    try:
+        read_layer(api, git_dir, layer)
+    except FAILURES as error:
+        layer.broken = f"{type(error).__name__}: {error}"
+        say("verdict", f"#{layer.number} at {layer.head} could not be read: {layer.broken}")
 
 
 def dismiss_stale(reader: Api, poster: Api, layer: Layer) -> list[str]:
@@ -911,23 +1235,36 @@ def dismiss_stale(reader: Api, poster: Api, layer: Layer) -> list[str]:
     return lines
 
 
-def waits_below(layer: Layer, green: set[int]) -> str:
-    """Why the layer below keeps `layer` from landing, or ""; `green`, the layers whose `verdict` is a success."""
+def waits_below(layer: Layer, green: set[int]) -> Wait | None:
+    """Why the layer below keeps `layer` from landing, or None; `green`, the layers whose `verdict` is a success."""
     below = layer.below
     if not below:
-        return "" if layer.linked else f"an open pull request of {layer.base}, its base"
+        return None if layer.linked else Wait("an open pull request of its base branch",
+                                              "Open a pull request of the branch this one is based on, or make the Default"
+                                              " branch its base.")
+    name = f"#{below.number}, the layer below"
+    if below.broken:
+        return Wait(f"{name}, which could not be read", f"Re-run the checks of #{below.number}.")
     if undone := layer.undone:
-        return f"an update from {below.ref}, #{below.number}, whose {undone[:12]} this branch lacks"
+        return Wait(f"an update from {name}, whose {undone[:12]} this branch lacks",
+                    f"Merge the branch of #{below.number} into this one, and push.")
     if not holds(layer.graph.git_dir, layer.head, below.head):
-        return f"the validation of #{below.number} to be brought up: run workflow validator with {layer.number}"
-    return "" if below.number in green else f"#{below.number}, the layer below, which is not green"
+        return Wait(f"the validation of #{below.number} to be brought up: run workflow validator with {layer.number}",
+                    again(layer.number))
+    return None if below.number in green else Wait(f"{name}, which is not green",
+                                                   f"See the check `verdict` of #{below.number}.")
 
 
-def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: str,
-          green: set[int], required_now: Callable[[], list]) -> tuple[str, str | None, str, list[str]]:
+UNJUDGED = "not judged: GitHub or git failed while it was read; re-run this check's run"
+
+
+def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: str, green: set[int],
+          required_now: Callable[[], list], refused: dict[int, dict] | None = None) -> tuple[str, str | None, str, list[str]]:
     """The verdict on `layer`, its stack read already: its status, conclusion, title and lines. `held` says
     what the head drafts, "" when nothing: such a head runs no gate and no test, and waits. `required_now` reads the
-    required jobs (`required_jobs`)."""
+    required jobs (`required_jobs`); `refused`, the failed `validation` of each layer that has one."""
+    if layer.broken:
+        return "completed", "failure", UNJUDGED, [f"failed: {layer.broken[:500]}"]
     default = os.environ["DEFAULT_BRANCH"]
     lines: list[str] = []
     elsewhere = sorted({other.base for other in found.values() if other.pull["head"]["label"] ==
@@ -937,9 +1274,8 @@ def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: s
             f"the branch is also proposed into {', '.join(elsewhere)}, whose runs cannot be told from this one's;"
             " close that pull request"]
     if layer.below and not layer.linked:
-        numbers = " ".join(f"-F 'pull_requests[]={each.number}'" for each in beneath(layer))
         return "completed", "failure", f"link this stack: merged now, it would land in {layer.base}, not in {default}", [
-            f"link: gh api repos/{api.repository}/stacks {numbers}",
+            f"link: {linking(layer, api.repository)}",
             "linking starts no run: rerun the workflow tessera of this pull request, or push"]
     earlier = sorted(set(standing_approvals(layer.reviews)) - set(layer.approvals))
     if earlier:
@@ -949,9 +1285,11 @@ def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: s
         lines.append(f"review: {len(layer.missing)} owned paths need an owner's approval of {layer.head[:12]}, the first"
                      f" {layer.missing[0]}")
     if held:
-        stack = linked_stack(found, layer)
-        taken = ready(stack) if layer in ready(stack) else stack[:stack.index(layer) + 1] if stack else []
-        waiting = waits(taken) or [waits_below(layer, green) or "the validation"]
+        taken = taken_with(linked_stack(found, layer), layer)
+        if blamed := blame(layer, taken, refused or {}):
+            where = "the comment on this pull request says why" if blamed is layer else f"see #{blamed.number}"
+            return "completed", "failure", f"the validation of #{blamed.number} was refused, {where}: {held}", lines
+        waiting = [wait.short for wait in waiting_for(found, layer, green, api.repository)] or ["the validation"]
         lines += [f"waiting: {line}" for line in waiting]
         if len(taken) > 1:
             lines.append("to validate the layers up to this one alone: Actions, validator, Run workflow, with the number"
@@ -973,7 +1311,8 @@ def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: s
     lines += [f"waiting: {line}" for line in waiting] + [f"failed: {line}" for line in failed]
     if failed:
         return "completed", "failure", f"{len(failed)} required jobs failed or cannot run", lines
-    reasons = [reason for reason in (waits_below(layer, green), "the required jobs" if waiting else "",
+    below = waits_below(layer, green)
+    reasons = [reason for reason in (below.short if below else "", "the required jobs" if waiting else "",
                                      "the owner's review" if layer.missing else "") if reason]
     if reasons:
         return "in_progress", None, f"waiting for {', and '.join(reasons)}", lines
@@ -981,15 +1320,67 @@ def judge(api: Api, git_dir: str, layer: Layer, found: dict[int, Layer], held: s
     return "completed", "success", f"judged, and {covered_by}", lines
 
 
+def blame(layer: Layer, taken: list[Layer], refused: dict[int, dict]) -> Layer | None:
+    """The layer whose refused validation keeps `layer`, approved, from being validated: itself first, else one of those a
+    run takes with it, since a stack is validated whole."""
+    if not layer.approval:
+        return None
+    return next((each for each in (layer, *taken) if each.number in refused and each.approval), None)
+
+
 def held_drafts(plan: dict | None, check: dict | None) -> str:
     """What a head drafts, in the words of its `verdict`, by the plan read now or the App's `drafts` on it; "" when it
     holds no draft, or its plan is refused, which its required jobs then say."""
     if not plan and not check:
         return "what it drafts is not read yet"
+    if plan and plan["state"] == "unread":
+        return "what it drafts could not be read, re-run this check's run"
     if (plan["state"] != "drafts") if plan else (check.get("conclusion") != "neutral"):
         return ""
-    count = len(plan["lines"]) if plan else drafted_count(check)
+    count = own_count(plan) if plan else drafted_count(check)
     return quantity(count, "draft", "drafts") if count else "no draft but those of the layers below"
+
+
+def say_stopped(reader: Api, poster: Api, git_dir: str, found: dict[int, Layer], number: int, run: dict) -> None:
+    """The validator's run `run` ended without success. A refusal it posted says why, and so does what the stack waits
+    for; when neither does, it died, and each layer it was to validate is told so by the App's `validation`, failed."""
+    if number not in found or run.get("conclusion") in ("success", "skipped"):
+        return
+    layer = found[number]
+    stack = [] if layer.fork else linked_stack(found, layer)
+    line = stack[:stack.index(layer) + 1] if stack and run["event"] == "workflow_dispatch" else ready(stack)
+    if not line or any(not each.graph and not each.broken for each in line) or waits(line):
+        return
+    url = attempt_url(run["id"], run.get("run_attempt"))
+    if any((latest_check(reader, each.head, ATTESTATION) or {}).get("details_url") == url for each in line):
+        return
+    for each in line:
+        if each.graph.validates(each.head) or (drafts_check(reader, each.head) or {}).get("conclusion") == "success":
+            continue
+        refusal = Refusal(
+            f"Not validated: the validator's run stopped before its end ({run.get('conclusion') or 'no conclusion'})",
+            f"The run did not refuse this pull request: it was cut short, by an error of GitHub's, by a machine that was"
+            f" lost or by a fault of the validator. [Its log]({url}) says where it stopped.",
+            [again(number), "If it stops again at the same place, give the link of its log to whoever maintains the"
+                            " validator."])
+        post_check(poster, ATTESTATION, each.head, "completed", "failure", refusal.what,
+                   refusal.told(granted_numbers(git_dir, each.head)))
+
+
+def comment_for(layer: Layer, taken: list[Layer], refused: dict[int, dict], plan: dict,
+                validated: list[tuple[str, list[str]]], waiting: list[Wait]) -> tuple[str, bool]:
+    """The App's comment on `layer`, and whether it is worth a first one."""
+    blamed = blame(layer, taken, refused)
+    if blamed and (blamed is layer or plan["state"] == "drafts"):
+        output = refused[blamed.number].get("output") or {}
+        if blamed is layer:
+            return titled(str(output.get("title")), str(output.get("summary"))), True
+        refusal = Refusal(f"Not validated: the validation of #{blamed.number}, in the same stack, was refused",
+                          "The pull requests of a stack are validated together or not at all, because the final numbers of"
+                          " one change lines the next one changes too.",
+                          [f"Do what the comment on #{blamed.number} says. Nothing is wrong with this pull request."])
+        return titled(refusal.what, refusal.told()), True
+    return drafts_comment(plan, validated, waiting), bool(plan["state"] != "none" or plan["endings"] or validated)
 
 
 def verdict() -> int:
@@ -1005,38 +1396,64 @@ def verdict() -> int:
         plans = json.loads(os.environ.get("PLANS") or "{}")
     except json.JSONDecodeError:
         plans = {}
-    for layer in layers:
-        read_layer(reader, git_dir, layer)
+    linked = [layer for layer in layers if linked_stack(found, layer)]
+    for layer in linked:
+        read_or_broken(reader, git_dir, layer)
+    if run := validator_run():
+        try:
+            for number in pulls_of_event(reader):
+                say_stopped(reader, poster, git_dir, found, number, run)
+        except FAILURES as error:
+            say("verdict", f"the end of the validator's run {run['id']} is not told: {type(error).__name__}: {error}")
+    refused = {layer.number: check for layer in linked if layer.approval
+               and (check := latest_check(reader, layer.head, ATTESTATION)) and check["conclusion"] == "failure"}
     green: set[int] = set()
     required = functools.cache(lambda: required_jobs(reader, git_dir, os.environ["DEFAULT_BRANCH"], MAIN))
+    ended = 0
     for layer in layers:
-        number, head = layer.number, layer.head
-        plan = sound_plan(plans.get(str(number)) if isinstance(plans, dict) else None, head)
-        if plan:
-            say_drafts(poster, plan)
-        check = None if plan else drafts_check(reader, head)
-        dismissed = dismiss_stale(reader, poster, layer)
+        if layer not in linked:
+            read_or_broken(reader, git_dir, layer)
         try:
-            status, conclusion, title, lines = judge(
-                reader, git_dir, layer, found, held_drafts(plan, check), green, required)
-        except Refusal as refusal:
-            status, conclusion, title, lines = "completed", "failure", str(refusal), []
-        lines = dismissed + lines
-        if conclusion == "success":
-            green.add(number)
-        post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))
-        say("verdict", f"#{number} at {head}: {conclusion or status}: {title}")
-        for line in lines:
-            say("verdict", f"  {line}")
-        summary(f"**#{number}** at {code(head)}: **{conclusion or status}**: {code(title)}")
-        summary("\n".join(f"- {code(line)}" for line in lines))
-        # A head that drafts nothing says what the App's validations on it granted, read at each run.
-        nothing = plan["state"] == "none" if plan else (check or {}).get("conclusion") == "success"
-        validated = validations(reader, git_dir, number, head) if nothing else []
-        if plan or validated:
-            say_comment(poster, number, plan or {"head": head, "state": "none", "lines": [], "endings": [], "text": ""},
-                        validated)
-    return 0
+            plan = sound_plan(plans.get(str(layer.number)) if isinstance(plans, dict) else None, layer.head)
+            judge_and_say(reader, poster, git_dir, layer, found, plan, green, required, refused)
+        except FAILURES as error:
+            say("verdict", f"#{layer.number} at {layer.head}: nothing more is posted: {type(error).__name__}: {error}")
+            ended = 1 if layer in linked else ended
+    return ended
+
+
+def judge_and_say(reader: Api, poster: Api, git_dir: str, layer: Layer, found: dict[int, Layer], plan: dict | None,
+                  green: set[int], required: Callable[[], list], refused: dict[int, dict]) -> None:
+    """Post on `layer` what its head drafts, `verdict`, and the App's comment."""
+    number, head = layer.number, layer.head
+    check = drafts_check(reader, head)
+    if plan and plan["state"] != "unread":
+        say_drafts(poster, plan, check)
+    dismissed = [] if layer.broken else dismiss_stale(reader, poster, layer)
+    try:
+        status, conclusion, title, lines = judge(
+            reader, git_dir, layer, found, held_drafts(plan, check), green, required, refused)
+    except Refusal as refusal:
+        status, conclusion, title, lines = "completed", "failure", str(refusal), []
+    except FAILURES as error:
+        status, conclusion, title, lines = "completed", "failure", UNJUDGED, [f"failed: {str(error)[:500]}"]
+    lines = dismissed + lines
+    if conclusion == "success":
+        green.add(number)
+    post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))
+    say("verdict", f"#{number} at {head}: {conclusion or status}: {title}")
+    for line in lines:
+        say("verdict", f"  {line}")
+    summary(f"**#{number}** at {code(head)}: **{conclusion or status}**: {code(title)}")
+    summary("\n".join(f"- {code(line)}" for line in lines))
+    taken = taken_with(linked_stack(found, layer), layer)
+    if layer.broken or not (plan or check or blame(layer, taken, refused)):
+        return
+    # The comment is made whole at each run from what stands now, so none says what no longer holds.
+    plan = plan or (plan_said(check, head) if check else dict(NOT_READ, head=head))
+    validated = validations(reader, git_dir, number, head) if plan["state"] == "none" else []
+    waiting = waiting_for(found, layer, green, reader.repository) if plan["state"] == "drafts" else []
+    say_comment(poster, number, *comment_for(layer, taken, refused, plan, validated, waiting))
 
 
 # -- what a head drafts -------------------------------------------------------------------------------------------------
@@ -1047,15 +1464,27 @@ def output(name: str, value: str) -> None:
 
 
 def cloned(number: int, ref: str, head: str) -> str:
-    """A fresh clone of the pull request at `head`, on a branch of its name, the Ledger fetched."""
+    """A fresh clone of the pull request at `head`, on a branch of its name, the Ledger fetched. `Unread` when the
+    repository could not be read."""
     work = str(Path(os.environ["WORK"]) / str(number))
-    subprocess.run(["git", "clone", "--quiet", "--no-checkout", repository_url(), work], check=True)
-    fetch_pull(work, number)
-    git(work, "checkout", "--quiet", "-B", ref, head)
+    for pause in (*PAUSES, 0):
+        made = subprocess.run(["git", "clone", "--quiet", "--no-checkout", repository_url(), work], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", check=False)
+        if made.returncode == 0:
+            break
+        if not pause:
+            raise Unread(f"the clone of #{number}: {made.stderr.strip()}")
+        shutil.rmtree(work, ignore_errors=True)
+        time.sleep(pause)
+    try:
+        fetch_pull(work, number)
+        git(work, "checkout", "--quiet", "-B", ref, head)
+    except RuntimeError as error:
+        raise Unread(f"the clone of #{number}: {error}") from error
     fetched = tessr(["system", "fetch"], work)
     if fetched.returncode != 0:
         stop_engine(work)
-        raise RuntimeError("tessr system fetch:\n" + fetched.stdout + fetched.stderr)
+        raise Unread("tessr system fetch:\n" + fetched.stdout + fetched.stderr)
     return work
 
 
@@ -1073,32 +1502,45 @@ def read_drafts(trusted: str, number: int, pull: dict, below: str = "") -> dict:
                 lower = drafts_in(grants(plan_json(work)[0], "\u2192"), "\u2192")
             except Refusal as refused:
                 say("drafts", f"#{number}: the drafts of the layer below are not told apart: {refused}")
-    except (Refusal, RuntimeError) as refused:
-        return {"head": head, "state": "refused", "lines": [], "endings": [], "text": str(refused)}
+    except Refusal as refused:
+        return {"head": head, "state": "refused", "lines": [], "endings": [], "text": refused.detail or refused.what}
+    except FAILURES as error:
+        say("drafts", f"#{number} at {head}: {error}")
+        return dict(NOT_READ, head=head)
     finally:
         stop_engine(work)
     return plan_of(head, answer, lower)
 
 
 def drafts() -> int:
-    """The plan of each head that has no `drafts` of the App yet, of every layer of the stacks the event names. Holds no
-    credential, posts nothing, and hands what it read to `verdict` as the job's output `plans`."""
+    """The plan of each head that has no `drafts` of the App yet, or a refused one, since what it was refused for may be
+    gone; of every layer of the stacks the event names. Holds no credential, posts nothing, and hands what it read to
+    `verdict` as the job's output `plans`."""
     api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
     trusted = os.environ["TRUSTED"]
     found: dict[str, dict] = {}
+    deadline = time.monotonic() + DRAFTS_SECONDS
     for layer in asked_layers(api)[1]:
         number, head = layer.number, layer.head
-        fetch_pull(trusted, number)
-        if drafts_check(api, head):
-            say("drafts", f"#{number} at {head}: read already")
+        if time.monotonic() > deadline:
+            say("drafts", f"#{number} at {head}: left to the next run, this one having read for {DRAFTS_SECONDS} s")
             continue
-        if not found:
-            fetch_build(trusted)
-        plan = found[str(number)] = read_drafts(trusted, number, layer.pull, layer.below.head if layer.below else "")
+        try:
+            fetch_pull(trusted, number)
+            if (check := drafts_check(api, head)) and check.get("conclusion") != "failure":
+                say("drafts", f"#{number} at {head}: read already")
+                continue
+            if not found:
+                fetch_build(trusted)
+            plan = read_drafts(trusted, number, layer.pull, layer.below.head if layer.below else "")
+        except FAILURES as error:
+            say("drafts", f"#{number} at {head}: {type(error).__name__}: {error}")
+            plan = dict(NOT_READ, head=head)
+        found[str(number)] = plan
         say("drafts", f"#{number} at {head}: {plan['state']}: " + (", ".join(plan["lines"]) or plan["text"] or "none")
             + "".join(f"; {line}, of a layer below" for line in plan.get("below", []))
             + "".join(f"; {line}, lands with the branch" for line in plan["endings"]))
-    output("plans", json.dumps(found, separators=(",", ":")))
+    output("plans", handed(found))
     return 0
 
 
@@ -1157,32 +1599,31 @@ def stop_engine(work: str) -> None:
         tessr(["system", "engine", "stop"], work)
 
 
-WAY_OUT = ("Fix the branch until tessr check passes on it (a finding a change of the Default branch brought goes once"
-           " the branch is updated from it), then approve its new head: that validation grants what is left and"
-           " renames under its number every draft the Ledger grants already.")
-"""What the owner does after a validation refused for the tree's findings, whether or not it granted first: a draft
-the Ledger already grants is judged as the validation's own (ADR-34.2.11.1) and the next validation finishes it."""
+HOST_CODES = re.compile(r"^error\[E-(ALLOC-(REMOTE|CONTENTION)|GIT|ENGINE)\b", re.MULTILINE)
+"""The refusals of `tessr` that say the remote, git or the engine failed, and nothing of the tree."""
 
 
 def with_findings(work: str, text: str, extra: dict | None = None) -> str:
     """`text`, a refusal of `tessr draft stop`; refused for the tree's findings (`E-DRAFT-FINDINGS`, judged against
     the refs the validation read from the remote, before it granted anything), followed by each finding, read by `tessr
-    check` once the clone has fetched those refs, and the way out. `extra`, the step's credentials for git, if any."""
+    check` once the clone has fetched those refs. `extra`, the step's credentials for git, if any."""
     if "E-DRAFT-FINDINGS" not in text:
         return text
     fetched = tessr(["system", "fetch"], work, extra)
     checked = tessr(["check"], work) if fetched.returncode == 0 else fetched
-    return text + "\n\n" + (checked.stdout + checked.stderr).strip() + "\n\n" + WAY_OUT
+    return text + "\n\n" + (checked.stdout + checked.stderr).strip()
 
 
 def plan_json(work: str, extra: dict | None = None) -> tuple[dict, str]:
     """The validation's plan and its digest, read from the remote with `extra`, the step's credentials for git if any,
-    or a Refusal that says why (`with_findings`)."""
+    or a Refusal that says why (`with_findings`); `Unread` when it is the remote that failed."""
     done = tessr(["draft", "stop", "--plan", "--json"], work, extra)
     if done.returncode != 0:
         shown = tessr(["draft", "stop", "--plan"], work, extra)
-        raise Refusal("the draft's plan is refused:\n"
-                      + with_findings(work, (shown.stdout + shown.stderr).strip(), extra))
+        said = (shown.stdout + shown.stderr).strip()
+        if HOST_CODES.search(said) or shown.returncode == 0:
+            raise Unread(f"tessr draft stop --plan: exit {done.returncode}: {said}")
+        raise plan_refusal(with_findings(work, said, extra))
     answer = json.loads(done.stdout)
     return answer, answer["sync"]["digest"]
 
@@ -1194,7 +1635,7 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
     if number not in found:
         raise Refusal(f"#{number} is not open")
     layer = found[number]
-    if (layer.pull["head"].get("repo") or {}).get("full_name") != api.repository:
+    if layer.fork:
         raise Refusal(f"#{number} comes from another repository: a fork's change is validated at the desk")
     stack = linked_stack(found, layer)
     if not stack:
@@ -1202,7 +1643,7 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
     line = stack[:stack.index(layer) + 1] if alone else ready(stack)
     for each in line:
         read_layer(api, trusted, each)
-    waiting = waits(line) or ([] if line else [f"#{stack[0].number}, still a draft pull request"])
+    waiting = [wait.short for wait in waits(line)] or ([] if line else [f"#{stack[0].number}, still a draft pull request"])
     if waiting:
         raise Refusal(f"#{number} waits for {'; '.join(waiting)}")
     return line
@@ -1210,7 +1651,7 @@ def authorise(api: Api, trusted: str, number: int, alone: bool) -> list[Layer]:
 
 def may_bind_names(layer: Layer) -> bool:
     """Whether the change touches what a validation binds names from: `.tessera/`, or a file the Default branch declares
-    under `[global]`. A plan cannot say it: a build before 0.1.0.dev7 leaves out the names it would bind."""
+    under `[global]`. The App's `drafts` on a head read before the pin listed names says none of them."""
     text = git(layer.graph.git_dir, "show", f"{MAIN}:.tessera/registries.toml").stdout
     files = tomllib.loads(text).get("global", {}).get("files", [])
     return any(path.startswith(".tessera/") or path in files for path in layer.changed)
@@ -1241,13 +1682,39 @@ def repository_url() -> str:
     return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}"
 
 
+def unwritable(work: str, head: str, drafts: list[str], workflows: bool) -> None:
+    """A Refusal when the App could not write the validation of `head`, found before any number is granted. It asks for no
+    permission to write workflows, and GitHub's reference names that permission for a branch's move: whether it asks
+    for it when the branch changed one and the validation did not was never tried, so `workflows`, whether the change
+    or one below it touches one, refuses too. And a request names a path in UTF-8 alone. `drafts`, the Provisional ids
+    it writes a number for."""
+    written = paths_holding(work, head, drafts)
+    if workflows or any(path.startswith(WORKFLOWS) for path in written):
+        raise Refusal(f"Not validated: this pull request drafts, and changes a file of {WORKFLOWS}",
+                      "The validator has no permission to write GitHub's workflow files, which decide what runs with the"
+                      " repository's keys. GitHub may then refuse to move the branch, once the numbers are given: so none"
+                      " is given.",
+                      [f"Put the change of {code(WORKFLOWS)} in a pull request of its own, which drafts nothing, and land it.",
+                       f"Update this branch from {code(os.environ['DEFAULT_BRANCH'])}, so that it no longer changes these files, and push.",
+                       "The owner approves its new head: the validation starts by itself."])
+    named = [path for path in written if plain(path) != path]
+    if named:
+        raise Refusal("Not validated: a file that holds a draft has a name GitHub's API cannot take",
+                      f"The validator writes the final numbers through GitHub's API, which names a file in plain UTF-8"
+                      f" text, and {code(named[0])} is not.",
+                      ["Rename the file, or take the provisional number out of it, and push.",
+                       "The owner approves its new head: the validation starts by itself."])
+
+
 def plan() -> int:
     """Authorise, then compute the plan of each layer not validated yet in a fresh clone of its head, so that a refusal
     of one stops the run before any number is granted. Holds no credential and writes nothing shared. Something to
-    validate, or a refusal to post on a head, sends the next steps to `apply`."""
+    validate, or a refusal to post on a head, sends the next steps to `apply`. A stack that waits ends the run green when
+    a bell rang, `verdict` saying what it waits for, and red when somebody asked for it by number."""
     api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
     trusted, asked = os.environ["TRUSTED"], os.environ.get("DISPATCHED")
     line: list[Layer] = []
+    number, refused = 0, False
     for number in [int(asked)] if asked else pulls_of_event(api):
         try:
             line = authorise(api, trusted, number, bool(asked))
@@ -1255,6 +1722,7 @@ def plan() -> int:
         except Refusal as refusal:
             say("validator", str(refusal))
             summary(f"nothing validated: {code(str(refusal))}")
+            refused = True
     known: list[str] = []
     while line and validated_already(api, line[0]):
         done = line.pop(0)
@@ -1262,12 +1730,13 @@ def plan() -> int:
             known += drafts_in(granted, "\u2192")
     if not line:
         say("validator", "nothing to validate")
-        return 0
+        return 1 if asked and refused else 0
     fetch_build(trusted)
-    state = {"known": known, "refused": "", "layers": [
+    state = {"known": known, "refused": None, "asked": number, "alone": bool(asked), "layers": [
         {"number": layer.number, "ref": layer.ref, "approved": layer.head, "login": layer.approval[0],
          "review": layer.approval[1], "below": layer.below.head if layer.below else ""} for layer in line]}
-    for chosen in state["layers"]:
+    writes = False
+    for chosen, layer in zip(state["layers"], line):
         try:
             work = cloned(chosen["number"], chosen["ref"], chosen["approved"])
             try:
@@ -1276,19 +1745,42 @@ def plan() -> int:
                 stop_engine(work)
             say("validator", f"#{chosen['number']} at {chosen['approved']}, approved by {chosen['login']} (review"
                              f" {chosen['review']}): {', '.join(drafted(answer)) or 'drafts nothing'}")
+            writes = writes or bool(grants(answer, "")) or bool(chosen["below"]) and not holds(
+                trusted, chosen["approved"], chosen["below"])
+            if writes:
+                drafts = [grant["draft"] for grant in answer["sync"].get("grants", []) if "draft" in grant]
+                unwritable(work, chosen["approved"], drafts, any(path.startswith(WORKFLOWS) for each in beneath(layer)
+                                                         for path in each.changed))
         except Refusal as refusal:
-            state.update(refused=str(refusal), layers=[chosen])
+            state.update(refused=[refusal.what, refusal.why, refusal.do, refusal.detail], layers=[chosen])
             break
     state_path().write_text(json.dumps(state), "utf-8")
     output("next", "app")
     return 0
 
 
-def refusal_check(app: Api, chosen: dict, text: str) -> int:
-    """A refusal after authorisation is the owner's to read: the App's `validation` check, failed, on the head."""
-    say("validator", text)
-    summary(f"#{chosen['number']} not validated:\n\n```\n{text[:TEXT_LIMIT]}\n```")
-    post_check(app, ATTESTATION, chosen["approved"], "completed", "failure", "not validated", f"```\n{text}\n```")
+def moved_since(state: dict) -> tuple[str, int]:
+    """Why the layers `plan` chose may no longer be validated as it read them, or "", and how the run then ends. Read last
+    before the first number is granted, which nothing takes back: an approval withdrawn meanwhile grants none. A layer
+    that changed rang for a run of its own."""
+    api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
+    try:
+        line = authorise(api, os.environ["TRUSTED"], state["asked"], state["alone"])
+    except Refusal as refusal:
+        return str(refusal), 1
+    now = {(layer.number, layer.ref, layer.head, layer.below.head if layer.below else "") for layer in line}
+    changed = [each["number"] for each in state["layers"]
+               if (each["number"], each["ref"], each["approved"], each["below"]) not in now]
+    return (f"#{changed[0]} changed since this run read it: the next run takes it", 0) if changed else ("", 0)
+
+
+def refusal_check(app: Api, chosen: dict, refusal: Refusal) -> int:
+    """A refusal after authorisation is the owner's to read: the App's `validation` check, failed, on the head, which
+    `verdict` copies in the pull request's comment."""
+    text = refusal.told(granted_numbers(os.environ["TRUSTED"], chosen["approved"]))
+    say("validator", str(refusal))
+    summary(f"#{chosen['number']}: **{refusal.what}**\n\n{text}")
+    post_check(app, ATTESTATION, chosen["approved"], "completed", "failure", refusal.what, text)
     return 1
 
 
@@ -1304,11 +1796,11 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
         if done.returncode == 0:
             break
         if "E-DRAFT-FINDINGS" in said:
-            raise Refusal("the validation is refused before it granted anything:\n" + with_findings(work, said, push))
+            raise plan_refusal(with_findings(work, said, push))
         if "E-SYNC-MOVED" not in said:
-            raise Refusal(STOPPED + said)
+            raise stopped(chosen, said)
     else:
-        raise Refusal(STOPPED + said)
+        raise stopped(chosen, said)
     names = drafts_in(grants(answer, "->"), "->")
     chosen.update(grants=[line for name, line in zip(names, grants(answer, "->")) if name not in known],
                   recorded=recorded(answer))
@@ -1319,12 +1811,44 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
         return
     checked = tessr(["check"], work)
     if checked.returncode != 0:
-        raise Refusal("the validated tree fails tessr check, so it is not committed; its numbers are granted:\n"
-                      + checked.stdout + checked.stderr + "\n" + WAY_OUT)
+        refusal = plan_refusal(checked.stdout + checked.stderr)
+        refusal.what = "Not validated: once numbered, the files of this pull request fail tessr check"
+        raise refusal
 
 
-STOPPED = ("the validation is refused; its numbers may be granted already, and running the validator again finishes"
-           " it:\n")
+def stopped(chosen: dict, said: str) -> Refusal:
+    return Refusal("Not validated: tessr stopped while it was giving the numbers",
+                   "The numbers are recorded in a register that every branch shares. Another branch may have written there"
+                   " several times in a row, or GitHub refused the write.",
+                   [again(chosen["number"]), "If it stops again, give what `tessr` printed, below, to whoever maintains the"
+                                             " validator."], said)
+
+
+def unmoved(chosen: dict, now: str, refusal: Refusal) -> Refusal:
+    """The branch stands at `now`, not at its validation: pushed since, or GitHub refused the move for a reason of its
+    own, which a new approval would not change."""
+    if now and now != chosen["approved"]:
+        return Refusal("Not validated: the branch was pushed while the validator worked",
+                       "The final numbers were ready, but the branch holds a newer commit than the approved one, and the"
+                       " validator never overwrites a push.",
+                       ["The owner reads the new commits and approves the pull request again: approve its new head, and"
+                        " the validation starts by itself."], refusal.detail)
+    return Refusal("Not validated: GitHub refused to move the branch",
+                   "The final numbers were ready, and GitHub refused to put them on the branch, though nobody pushed"
+                   " there meanwhile. A new approval would change nothing: a permission or a rule of the repository"
+                   " stands in the way.",
+                   ["Read what GitHub answered, below. If it names a permission, an administrator checks the permissions of"
+                    " the App `" + APP_SLUG + "`; if it names a rule, the repository's rulesets.", again(chosen["number"])],
+                   refusal.detail)
+
+
+def content(app: Api, data: bytes) -> dict:
+    """A file's bytes in a tree's entry: as text, or, since a request is UTF-8, as a blob made first."""
+    try:
+        return {"content": data.decode("utf-8")}
+    except UnicodeDecodeError:
+        return {"sha": send(app, "POST", "git/blobs", {"content": base64.b64encode(data).decode("ascii"),
+                                                      "encoding": "base64"})["sha"]}
 
 
 def write(app: Api, chosen: dict, work: str, below: str) -> str:
@@ -1339,6 +1863,8 @@ def write(app: Api, chosen: dict, work: str, below: str) -> str:
     held = (drafts_check(app, approved) or {}).get("conclusion") == "neutral"
     if chosen["tree"] == before and not brought and not held:
         say("validator", f"#{chosen['number']}: nothing to validate at {approved}")
+        if (latest_check(app, approved, ATTESTATION) or {}).get("conclusion") == "failure":  # an earlier refusal
+            post_check(app, ATTESTATION, approved, "completed", "success", "nothing to validate", "")
         return approved
     listed = git(work, "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", approved).stdout.split("\0")
     entries = []
@@ -1347,22 +1873,28 @@ def write(app: Api, chosen: dict, work: str, below: str) -> str:
         if status == "D":
             entries.append({"path": path, "mode": "100644", "type": "blob", "sha": None})
         else:  # read from git, never through the working tree, where a link of the pull request could lead elsewhere
-            text = subprocess.run(["git", "-C", work, "cat-file", "blob", blob], capture_output=True, check=True).stdout
-            entries.append({"path": path, "mode": mode, "type": "blob", "content": text.decode("utf-8")})
+            data = subprocess.run(["git", "-C", work, "cat-file", "blob", blob], capture_output=True, check=True).stdout
+            entries.append({"path": path, "mode": mode, "type": "blob", **content(app, data)})
     tree = send(app, "POST", "git/trees", {"base_tree": before, "tree": entries})["sha"] if entries else before
     if tree != chosen["tree"]:
-        raise Refusal(f"GitHub holds tree {tree}, not the validation's {chosen['tree']}: nothing is committed")
+        raise Refusal("Not validated: GitHub did not store the files as the validator sent them",
+                      "The validator compares what GitHub stored with what it made, and the two differ, so it committed"
+                      " nothing.", [again(chosen["number"]), "If it happens again, tell whoever maintains the validator."],
+                      f"GitHub holds tree {tree}, not the validation's {chosen['tree']}")
     message = (f"{HEADLINE}\n\nValidated-by: {chosen['login']}, review {chosen['review']}, on {approved}\n"
                + "".join(f"Granted: {line}\n" for line in chosen["grants"])
                + "".join(f"Recorded: {line}\n" for line in chosen["recorded"]))
     made = send(app, "POST", "git/commits", {"message": message, "tree": tree, "parents": [approved, *brought]})["sha"]
     post_check(app, ATTESTATION, made, "completed", "success", f"validated {approved[:12]}",
                attestation_summary(chosen, tree), external_id=approved)
+    branch = quoted(chosen["ref"])
     try:
-        send(app, "PATCH", f"git/refs/heads/{chosen['ref']}", {"sha": made, "force": False})
+        send(app, "PATCH", f"git/refs/heads/{branch}", {"sha": made, "force": False})
     except Refusal as refusal:
-        raise Refusal(f"the branch {chosen['ref']} was not moved to its validation. If it was pushed after its approval,"
-                      f" approve the new head; its numbers are granted, and are written there. {refusal}") from refusal
+        status, found = app.call("GET", app.repo(f"git/ref/heads/{branch}"))
+        now = found["object"]["sha"] if status == 200 and isinstance(found, dict) else ""
+        if now != made:  # else the answer of a move that was made got lost
+            raise unmoved(chosen, now, refusal) from refusal
     say("validator", f"#{chosen['number']}: validated {approved} as {made}")
     summary(f"#{chosen['number']}: validated {code(approved)} as {code(made)}\n\n"
             + "\n".join(f"- {code(line)}" for line in chosen["grants"]))
@@ -1376,7 +1908,12 @@ def apply() -> int:
     state = json.loads(state_path().read_text("utf-8"))
     app = Api(os.environ["APP_TOKEN"], os.environ["GITHUB_REPOSITORY"])
     if state["refused"]:
-        return refusal_check(app, state["layers"][0], state["refused"])
+        return refusal_check(app, state["layers"][0], Refusal(*state["refused"]))
+    why, ended = moved_since(state)
+    if why:
+        say("validator", why)
+        summary(f"nothing validated: {code(why)}")
+        return ended
     url = repository_url()
     # The App's token reaches git through this process's environment alone, for this repository's URL alone.
     push = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.https://x-access-token:{os.environ['APP_TOKEN']}@"
@@ -1392,7 +1929,7 @@ def apply() -> int:
         for chosen in state["layers"]:
             below = write(app, chosen, str(Path(os.environ["WORK"]) / str(chosen["number"])), below)
     except Refusal as refusal:
-        return refusal_check(app, chosen, str(refusal))
+        return refusal_check(app, chosen, refusal)
     return 0
 
 

@@ -5,6 +5,8 @@
 # `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it, on
 # `workflow_run` alone: when a workflow of the event `pull_request` completes, since any of its jobs is a check the
 # ruleset may require, or when the review bell does; `tessera` runs on a change of a pull request's base too.
+# It runs too when `validator` completes without success, or once somebody ran it by hand: that run may have died without
+# a word, and the App's comment says then why nothing was validated. That start needs no job `drafts`: nothing was pushed.
 # tests/system/test_action.py refuses a list that misses one, or names a workflow that is not. Each run judges every
 # layer of the stack, since nothing on a layer starts a run on the ones above, so one queue holds every run, none
 # cancelled. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
@@ -34,7 +36,7 @@
 name: verdict
 on:
   workflow_run:
-    workflows: [identity, review, tessera, tests]
+    workflows: [identity, review, tessera, tests, validator]
     types: [completed]
 permissions:
   actions: read
@@ -59,7 +61,7 @@ jobs:
     outputs:
       plans: ${{ steps.drafts.outputs.plans }}
     env:
-      TESSR_COMMIT: 543b82039c22c4e482f750cad28462bfbbf86406
+      TESSR_COMMIT: 1b87bdc727f4056bc8e0138dd51d605f0e62fd1d
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +79,11 @@ jobs:
     needs: [drafts]
     if: >-
       ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
-      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review') }}
+      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review' ||
+      github.event.workflow_run.path == '.github/workflows/validator.yml' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch && (
+      github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.event == 'workflow_dispatch' ||
+      github.event.workflow_run.run_attempt != 1) && github.event.workflow_run.conclusion != 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: validation

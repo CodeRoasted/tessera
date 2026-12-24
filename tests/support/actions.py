@@ -90,6 +90,8 @@ class Actions:
         self.stopped = False
         self.current = ""
         """The workflow of the run in progress, or of the last one."""
+        self.validator_ends: str | None = None
+        """The conclusion GitHub gives the validator's next run instead of its own: `cancelled`, `timed_out`."""
         self.gh = command_shim(root / "gh-shim", "gh", GH).parent
         hosted.on_push = self.pushed
 
@@ -197,7 +199,26 @@ class Actions:
             printed.append(f"=== {workflow['name']}, job {key}: {ended[key]}\n{said}")
         ran = Ran(workflow["name"], number, ended, "\n".join(printed))
         self.history.append(ran)
+        self.completed(path, workflow, event_name, contexts, number, sha, list(ended.values()))
         return ran
+
+    def completed(self, path: str, workflow: dict, event_name: str, contexts: dict, number: int, sha: str,
+                  ended: list[str]) -> None:
+        """The run of the Default branch's workflow completed, which rings where one listens to it. GitHub names no pull
+        request on it, since its head is the Default branch's."""
+        whole = next((word for word in ended if word not in ("success", "skipped")),
+                     "success" if "success" in ended else "skipped")
+        if workflow["name"] == "validator" and self.validator_ends:
+            whole, self.validator_ends = self.validator_ends, None
+        made = {"id": number, "name": workflow["name"], "path": path, "event": event_name, "head_branch": DEFAULT,
+                "head_sha": sha, "status": "completed", "conclusion": whole, "created_at": self.hosted.stamp(),
+                "check_suite_id": self.hosted.next_id(),
+                "display_title": filled(workflow["run-name"], contexts) if "run-name" in workflow else workflow["name"]}
+        self.hosted.runs.append(made)
+        self.hosted.jobs[number] = []
+        if any(workflow["name"] in ((other["on"].get("workflow_run") or {}).get("workflows") or [])
+               for other in self.workflows(self.hosted.head(DEFAULT)).values()):
+            self.queue.append((workflow["name"], {**self.hosted.run_json(made), "pull_requests": []}))
 
     def job(self, workflow: dict, key: str, job: dict, contexts: dict, number: int) -> tuple[str, dict, str]:
         root = self.root / f"run-{number}-{key}"
@@ -219,7 +240,7 @@ class Actions:
                 "RUNNER_OS": "Linux", "RUNNER_TEMP": str(temp), "GITHUB_WORKSPACE": str(workspace),
                 "GITHUB_API_URL": self.hosted.url, "GITHUB_GRAPHQL_URL": self.hosted.url + "/graphql",
                 "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": NAME, "GITHUB_ACTOR": github["actor"],
-                "GITHUB_REPOSITORY_OWNER": github["repository_owner"], "GITHUB_RUN_ID": str(number),
+                "GITHUB_REPOSITORY_OWNER": github["repository_owner"], "GITHUB_RUN_ID": str(number), "GITHUB_RUN_ATTEMPT": "1",
                 "GITHUB_REF": github["ref"], "GITHUB_REF_NAME": DEFAULT, "GITHUB_SHA": github["sha"],
                 "GITHUB_EVENT_NAME": github["event_name"], "GITHUB_EVENT_PATH": str(temp / "event.json"),
                 "GITHUB_WORKFLOW": github["workflow"], "GITHUB_JOB": key}

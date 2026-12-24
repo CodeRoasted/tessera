@@ -100,6 +100,10 @@ class Lost(Exception):
     """The request never reached GitHub: a `before_write` that raises it carries out nothing."""
 
 
+class Denied(Exception):
+    """GitHub refuses the write for want of a permission: a `before_write` that raises it carries out nothing."""
+
+
 class Hosted:
     """The repository `NAME` as GitHub holds it, its refs those of the bare repository `bare`."""
 
@@ -316,6 +320,8 @@ class Hosted:
                 return status, found
             except Lost:
                 return 503, {"message": "the request was lost"}
+            except Denied:
+                return 403, {"message": "Resource not accessible by integration", "status": "403"}
             except Unknown as unknown:
                 self.unknown.append(f"{method} {target}: {unknown}" + (f" {json.dumps(body)[:400]}" if body else ""))
                 return 501, {"message": "the stand-in of GitHub does not know this request"}

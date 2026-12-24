@@ -13,10 +13,18 @@
 # and the branch moved to it without force. A run that stops anywhere is run again: a granted number stays granted, and
 # the next run finishes the validation. One queue holds every run, none cancelled: a run writes several branches.
 #
+# This file writes no pull request. A refusal is the App's check `validation`, failed; the completion of a run that did
+# not succeed starts `verdict.yml`, which copies the refusal into the App's comment, or says that the run died: a run
+# that was killed can say nothing itself. The run's title names what started it, the one thing `verdict.yml` cannot read
+# from GitHub: the completion of a run that `workflow_run` started names no pull request.
+#
 # `tessr` is the build of TESSR_COMMIT, never the Default branch's `src/`: a code-only change lands with no review,
 # and no unreviewed code runs beside the App's token. Moving the pin is a change to this owned file. The token asks for
 # no permission on pull requests, and none on workflows.
 name: validator
+run-name: >-
+  validator for ${{ github.event_name == 'workflow_dispatch' && format('pull request {0}', inputs.pull_request) ||
+  format('run {0}', github.event.workflow_run.id) }}
 on:
   workflow_run:
     workflows: [review, tessera]
@@ -45,7 +53,7 @@ jobs:
     timeout-minutes: 20
     environment: validation
     env:
-      TESSR_COMMIT: 543b82039c22c4e482f750cad28462bfbbf86406
+      TESSR_COMMIT: 1b87bdc727f4056bc8e0138dd51d605f0e62fd1d
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,5 +82,6 @@ jobs:
         shell: bash
         env:
           APP_TOKEN: ${{ steps.app.outputs.token }}
+          READ_TOKEN: ${{ github.token }}
         run: |
-          TESSR_BUILD="$RUNNER_TEMP/tessr-build" WORK="$RUNNER_TEMP/work" python3 -I ci/validator.py apply
+          TRUSTED="$GITHUB_WORKSPACE" TESSR_BUILD="$RUNNER_TEMP/tessr-build" WORK="$RUNNER_TEMP/work" python3 -I ci/validator.py apply
