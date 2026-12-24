@@ -209,13 +209,16 @@ def test_ac392_a_copy_is_no_move_and_an_excluded_entry_is_stale(world, tmp_path)
 
 
 def test_ac392_a_configuration_change_under_changed_judges_every_debt_file(world, tmp_path):
+    """Each keeps its entry, and `--json` lists the debt of the changed files alone (ADR-26.2.25.5)."""
     clone = stale_clone(world, tmp_path, "configured")
     text = (clone / CONFIG).read_text("utf-8")
     write_lf(clone / CONFIG, text.replace('name = "stale"', 'name = "renamed"'))
     world.git(clone, "add", CONFIG)
     changed = world.tessr(clone, "check", "--tree", "staged", "--changed", "--json").json()
     assert stale_items(changed) == [], changed["errors"]
-    assert sorted(debt_path(item) for item in changed["debt"]) == ["a.md", "b.md"], changed["debt"]
+    full = world.tessr(clone, "check", "--tree", "staged", "--json").json()
+    assert sorted(debt_path(item) for item in full["debt"]) == ["a.md", "b.md"], full["debt"]
+    assert changed["debt"] == [], changed["debt"]
 
 
 FOLDER_NEXT = ('replace "docs" in citations.debt in .tessera/registries.toml with the path of each of its files that '
