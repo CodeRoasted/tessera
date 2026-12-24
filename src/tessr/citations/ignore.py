@@ -2,7 +2,7 @@
 named by code, path and address, with a count and a reason. Two lists are read, the default branch's and the judged
 tree's: the entries that apply are their intersection (the lower count, the judged tree's reason), or the judged
 tree's own list when the tree differs from the default branch's commit only at that file. `check` ignores each
-matching finding up to the applying count in location order, and on a full check refuses an entry of the judged
+matching finding up to the applying count in location order, and refuses an entry of the judged
 tree's list whose finding the tree holds fewer times than its count (`E-IGNORE-STALE`). A list holding any defect
 ignores nothing."""
 
@@ -12,7 +12,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 from importlib import resources
-from typing import Any
+from typing import Any, Callable
 
 from .. import quantity
 from ..config.config import FormatContext, SchemaValidator, dotted, parse_toml
@@ -180,11 +180,12 @@ def ignores(findings: list[Finding], applies: dict[Finding, Applying]) -> list[b
 
 
 def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: dict[Finding, Applying],
-          judged: tuple[Entry, ...], full: bool) -> tuple[list[Diagnostic], list[Ignored]]:
+          judged: tuple[Entry, ...], judges: Callable[[Entry], bool]) -> tuple[list[Diagnostic], list[Ignored]]:
     """`errors` (in location order) less the findings `applies` ignores, each up to its count in that order, and the
     ignored findings. A finding left an error while the judged tree's list (`judged`) holds its entry beyond what
-    applies gets `next:` ENTRY_APPLIES. On a `full` check, each entry of `judged` whose finding the errors, counted
-    before any is ignored, hold fewer times than its count is `E-IGNORE-STALE` at its line. `tokens` maps a
+    applies gets `next:` ENTRY_APPLIES. Each entry of `judged` that `judges` admits, the run having judged every finding
+    it can name, whose finding the errors, counted before any is ignored, hold fewer times than its count is
+    `E-IGNORE-STALE` at its line. `tokens` maps a
     citation's (or a zero-padded lookalike's) location to that token, whose address as written an addressed finding
     names; a finding's path is the one it carries (`Diagnostic.path`), never cut from its location. An entry accepts
     one verdict, not the Citation (ADR-8.2): an ignored finding's `then`, the verdicts after it at its Citation, is
@@ -211,15 +212,14 @@ def apply(errors: list[Diagnostic], tokens: dict[str, Citation], applies: dict[F
             kept.append(replace(error, next=ENTRY_APPLIES))
         else:
             kept.append(error)
-    if full:
-        for entry in judged:
-            matched = found.get(entry.finding, 0)
-            if matched < entry.count:
-                kept.append(Diagnostic(
-                    "E-IGNORE-STALE", entry.location,
-                    f"the item ignoring {entry.code} in {entry.path}"
-                    + (f" at {entry.address}" if entry.address is not None else "")
-                    + f" matches {matched} of its {quantity(entry.count, 'finding', 'findings')}",
-                    quantity(entry.count, "matching finding", "matching findings"),
-                    f"{matched}", "remove the item or lower its count", path=IGNORE_FILE))
+    for entry in judged:
+        matched = found.get(entry.finding, 0)
+        if matched < entry.count and judges(entry):
+            kept.append(Diagnostic(
+                "E-IGNORE-STALE", entry.location,
+                f"the item ignoring {entry.code} in {entry.path}"
+                + (f" at {entry.address}" if entry.address is not None else "")
+                + f" matches {matched} of its {quantity(entry.count, 'finding', 'findings')}",
+                quantity(entry.count, "matching finding", "matching findings"),
+                f"{matched}", "remove the item or lower its count", path=IGNORE_FILE, excess=-matched))
     return kept, ignored
