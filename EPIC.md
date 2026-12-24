@@ -244,6 +244,7 @@ Trial merge at `6af0e69e` with `44e941ef`; seven files conflict. In `recovery/re
 
 ## Follow-ups
 
+- Full disk with the ledger contract: numbers that a purge had recorded, told "not yours" to a mint while the mark could not be written, are not released afterwards: they stay `active` and `status` lists them as pending. They are given to nobody else. After a validation they are released at the next run.
 - **`info/grafts` can still make a mint give a number again**, with the Ledger rewound (old; red test `cb53c957`, `epic/numbers--join-judge`; ADR-2.4 states it). The judge's line, `GIT_GRAFT_FILE` set to `os.devnull` in `foundation/gitio.py`, closes it but makes `git rev-parse --git-path info/grafts` answer `/dev/null`, so that three readers lose the file and the refusals with it, and git prints a hint that our refusals would quote. A way seen, not built: the path `/dev/null/none`, and the variable left out of the calls that ask `--git-path`.
 - An adoption refused for a full disk after its first push does not name the good numbers of the same commit (AC-draft-fd2ea1-5 promises each).
 - Where pieces 3 and 5 meet (seen by the joiner): two documents drafted under one Provisional id, a third draft that cites one of them, and a validation killed between the deletion of the two: the next run is refused `E-SYNC-CONFLICT` instead of finishing. No text is lost: the draft and its final file both stand.
