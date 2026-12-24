@@ -73,7 +73,8 @@ never built is handed off below.
 - **`row-number`, the four repairs**, `epic/adoption--row-number` at d8021e34, refused by its judge (`row-number-judge.md`). To change:
   (1) under `key = "text"`, a change of `rows.column` still swaps ids in green, as on main; (2) a deleted row whose id was split
   by markup is green, where main refuses it; (3) a row deleted in the commit that changes the key reads as pending. 8 of 14
-  planted faults survive the tests: a tester comes before the builder. `AC-66` and `RUL-32` must change first.
+  planted faults survive the tests: a tester comes before the builder. The contract is closed on
+  paper since (0f29b14a, section 11 of the design). `AC-66` and `RUL-32` must change first.
 - **`row-number`, the key `"number"`**, `epic/adoption--row-number`. Contract settled, tests red. It rests on `given-number`. Next: a
   builder, once `given-number` is accepted.
 
