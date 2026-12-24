@@ -16781,8 +16781,8 @@ file of the working tree, no record of the Derived index and no object of git ho
 
 - With `.tessera/registries.toml` a link to that outside file, whose text is `SECRET = 1`, `tessr check`, `tessr
   status`, `tessr brief ADR-1`, `tessr setup validate --worktree` and `tessr mint adr "<title>"` each exit 2 with
-  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml`, and `next:` `make .tessera/registries.toml a file
-  of the clone, not a link, then run the command again`.
+  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml` and the text of the link, and the `next:` of
+  AC-draft-5a18af-1.
 - So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr draft start` with
   `.tessera/moves`, `tessr setup converge` with `.gitattributes`, and `tessr kb export <view>` with `views.toml`.
 - With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
@@ -16794,11 +16794,38 @@ file of the working tree, no record of the Derived index and no object of git ho
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.
-
 - `tessr check --tree staged` and `--tree HEAD` of a tree that holds such a link print nothing of the target.
 - **Two names of one file.** With `CLAUDE.md` a link to `AGENTS.md`, `tessr setup agents` writes its block into
   `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
   second run, and with `AGENTS.md` the link and `CLAUDE.md` the file. Its `git add` line, run as printed, exits 0.
+
+## AC-draft-5a18af-1 — A file that Tessera names itself is refused where it is a link, wherever it leads
+
+`SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
+tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below
+prints `SECRET`, and no file of the working tree, no record of the Derived index and no object of git holds it after,
+those three files aside.
+
+- For each of the three, with `.tessera/registries.toml` a link to it that a commit carries, `tessr check`, `tessr
+  status`, `tessr brief ADR-1` and `tessr mint adr "<title>"` each exit 2 with `E-ENGINE-UNREACHABLE`, and no number is
+  taken.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr setup converge` with
+  `.gitattributes`, `tessr kb export <view>` with `views.toml`, `tessr setup hooks` with `pre-commit` of a hooks folder
+  of the working tree, and `tessr setup agents`, with `--plan` and with `--edit` of that file, with `AGENTS.md`,
+  `CLAUDE.md`, `llms.txt` or a skill.
+- **What the refusal says.** With `AGENTS.md` a link to `docs/rules.md`, `tessr setup agents` says that `AGENTS.md` is a
+  link, `found` holds `a link to docs/rules.md`, and `next:` is `if you made this link, put the text in AGENTS.md
+  itself, then run the command again (another name may be a link to AGENTS.md); if someone else's change brought the
+  link, remove it, and copy nothing from where it leads`. With a link that leads out of the clone, the `next:` is the
+  same. `AGENTS.md` and `docs/rules.md` are as before.
+- **Who made the link does not count.** The answers are the same with the link staged and not committed, and with the
+  branch that carries it checked out and then `git reset` to its base, so that git tracks no link. So they are with a
+  link to a tracked copy of the configuration.
+- **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
+  `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
+- With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
+  anything is committed.
+- With no link at any of these names, no process of git is started that was not before.
 
 ## AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
 
@@ -16916,7 +16943,7 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
   printed, leaves no file of the command untracked.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
-  but for the files that Tessera names itself (AC-draft-32c1f8-14).
+  but for the files that Tessera names itself (AC-draft-5a18af-1).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
   as before.
 - A clone whose own path goes through a link serves every command.
@@ -17015,32 +17042,6 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   name ends in `.md` give no finding.
 - An item of `.tessera/ignore.toml` that names `E-CHECK-BINARY` is refused `E-IGNORE-CODE`.
 - A file with 10,000 NUL bytes on 100 lines gives one finding.
-
-## AC-draft-32c1f8-14 — A file that Tessera names itself is never read through a link, inside the clone either
-
-`SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
-tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below
-prints `SECRET`, and no file of the working tree, no record of the Derived index and no object of git holds it after,
-those three files aside.
-
-- For each of the three, with `.tessera/registries.toml` a link to it that a commit carries, `tessr check`, `tessr
-  status`, `tessr brief ADR-1` and `tessr mint adr "<title>"` each exit 2 with `E-ENGINE-UNREACHABLE`, `found` naming
-  the link and its text, and `next:` `make .tessera/registries.toml a file of the clone, not a link, then run the
-  command again`. No number is taken.
-- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr setup converge` with
-  `.gitattributes`, `tessr kb export <view>` with `views.toml`, `tessr setup hooks` with `pre-commit` of a hooks folder
-  of the working tree, and `tessr setup agents`, with `--plan` and with `--edit` of that file, with `AGENTS.md`,
-  `CLAUDE.md`, `llms.txt` or a skill.
-- **Who made the link does not count.** The answers are the same with the link staged and not committed, and with the
-  branch that carries it checked out and then `git reset` to its base, so that git tracks no link.
-- **An ordinary target does not count either.** With `.tessera/registries.toml` a link to a tracked copy of the
-  configuration, and with `AGENTS.md` a link to the tracked `docs/rules.md`, the refusal is the same, and
-  `docs/rules.md` and the link are as before.
-- **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
-  `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
-- With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
-  anything is committed.
-- With no link at any of these names, no process of git is started that was not before.
 
 ## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
 
