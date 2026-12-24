@@ -483,6 +483,13 @@ its own refspec, as `git pull origin main` does, brings none of them.
   `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
   by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
+- **A head that your own `git fetch` brought counts as seen**, though no command read it and a later fetch replaced or
+  pruned it. Before Tessera gives a number, starts a Ledger, puts one back or resets one, it looks in your clone for the
+  newest head after the mark, and judges the remote by that one. It finds it in git's log of the view, `git reflog
+  refs/tessera/fetched/origin/<registry>`, which its own fetches and pushes keep, whatever `core.logAllRefUpdates` says.
+  Where there is no log, as before the first grant or after a prune, it reads every commit your clone holds, once, which
+  takes seconds in a large repository. A head that git has thrown away is not found: git expires such log entries after
+  30 days by default, and prunes an object nothing names after two weeks.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
   fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
