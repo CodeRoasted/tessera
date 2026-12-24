@@ -14,6 +14,7 @@ import secrets
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Callable, TypeVar
 
@@ -35,6 +36,8 @@ with no setting; it changes by a measurement (RUL-201)."""
 
 MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
+MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
+"""The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
 
 
 def nobody_told() -> None:
@@ -289,15 +292,13 @@ class Allocator:
                  retry_seconds: float = DEFAULT_RETRY_SECONDS, pace: dict[str, Pace] | None = None,
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
-                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told, mark_next: str = MARK_NEXT):
+                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
-        the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `mark_next`, the `next:` of
-        `mark_refusal`."""
+        the write goes on, so the engine tells the clients waiting on it (ADR-3.4)."""
         self.git = git
         self.lost = lost
         self.seen = seen
-        self.mark_next = mark_next
         self.unmarked: OSError | None = None
         """Why the read-back of a push could not write a High-water mark (`read_back`)."""
         self.runtime = runtime
@@ -461,7 +462,7 @@ class Allocator:
         """`E-ALLOC-MARK` of a push whose read-back could not write a mark (`unmarked`, ADR-2.2): `given`, what
         landed."""
         return fail("E-ALLOC-MARK", self.runtime.high_water_location(), f"{given}, and this clone's high-water mark is not "
-                    "written", "the mark of each ledger at the head this clone saw", said(self.unmarked), self.mark_next)
+                    "written", "the mark of each ledger at the head this clone saw", said(self.unmarked), MARK_AGAIN.get())
 
     def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
         """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming

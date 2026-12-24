@@ -70,7 +70,7 @@ from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day, committer_instant
-from ..registries.allocator import (MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
+from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
@@ -1871,7 +1871,7 @@ class Service:
         self._operation.coordinate = None
         self._operation.read = False
         self._operation.seen = {}
-        self._operation.mark_next = MARK_NEXT
+        MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
         """The coordinate of the desired state the current operation read last (UGD-21), never one located
@@ -1968,8 +1968,7 @@ class Service:
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
-                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost,
-                         mark_next=getattr(self._operation, "mark_next", MARK_NEXT))
+                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -5820,7 +5819,7 @@ class Service:
             if digest is not None:
                 raise movesfile.shared_refusal("--digest", drafting, movesfile.REVIEW_NEXT)
             return self._validation_plan(drafting, "tessr sync")
-        self._operation.mark_next = STOP_AGAIN if movesfile.VALIDATING.get() else SYNC_AGAIN
+        MARK_AGAIN.set(STOP_AGAIN if movesfile.VALIDATING.get() else SYNC_AGAIN)
         located = coordinate_state(self.git)
         if plan_only or digest is not None:
             found, read = (None, {}) if located.local_mode else self._read_remote(located, "tessr sync --plan")
