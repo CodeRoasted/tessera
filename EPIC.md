@@ -196,6 +196,8 @@ With the check epic's pull request `epic/check--ready-audits` (`849941db`), trie
 
 **A defect of the ledger contract's pull request, found by the join** (tried by its worker, a full clone, `977a3b90`): where a git replace ref hides a part of the history, `converge.absent_evidence` does not see the numbers that landed, and a lost Ledger is offered as a new one instead of `E-ALLOC-ABSENT`; a person's `y` would then start again at 1. Rare: replace refs are written by hand. Confirmed by a second worker with a test (`16a5424c`: 3 red on `977a3b90`, green on the join). `mint` is still refused there; it is `setup converge` that offers. The same through `ledger.behind`, after a purge or a clear, when the horizon itself is grafted: tests `65064276`. Both repaired in `epic/numbers--join-5-6`, `acfd2bed`: **that join must land soon after piece 5 and with piece 6.** Its whole suite: run 51482517453, since 01:27 UTC (an earlier run was stopped for this commit). Cost: one git process more where a Horizon is set.
 
+**A third reader, and this one gives a number twice** (run by the ledger contract's first judge, on `977a3b90` and on the join; red test on `epic/numbers--join-judge`): `converge.stated_at` reads main's tree through replace refs. With DEC-2 landed, the Ledger rewound to 1 and `git replace` put on main's tip in a clone, `tessr mint` gives DEC-2 again, exit 0. It takes both faults at once. Being repaired on `epic/numbers--join-5-6`, with a sweep of every such reader.
+
 ## Merging piece 3 with the ledger contract
 
 By its builder, who read their code and did not try it. Conflicts in `citations/scopes.py` (the helper's, not looked at), `engine/service.py`, `registries/allocator.py`, `registries/drafts.py`, the criteria, ADR-2 and UGD-20.
