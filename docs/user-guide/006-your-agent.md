@@ -58,9 +58,9 @@ next: git add AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .clau
 
 Run its `next:` line, which commits what it wrote and lands it on your Default branch. It writes:
 
-- an instruction block in `AGENTS.md`, and the registries in `llms.txt`. It asks before it adds its block to a file
-  your project already holds. When the repository holds neither `AGENTS.md` nor `CLAUDE.md`, it also creates
-  `CLAUDE.md`, whose one line, `@AGENTS.md`, makes Claude Code load the block;
+- an instruction block in `AGENTS.md`, or in `CLAUDE.md` when your project holds that file alone, and the registries in
+  `llms.txt`. It asks before it adds its block to a file your project already holds. When the repository holds no
+  `CLAUDE.md`, it also creates one, whose one line, `@AGENTS.md`, makes Claude Code load the block;
 - two skills in `.claude/skills/`: `tessera` (how to create, cite and check) and `tessera-map` (how to survey an
   existing repository, UG-2);
 - the Claude Code plugin in `.claude/plugins/tessera`;

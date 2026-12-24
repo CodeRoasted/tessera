@@ -4,7 +4,7 @@ For whoever took, ended or tied a number by mistake, or finds the numbers on the
 
 ## 1. I do not know what is wrong. Where do I start?
 
-Three reads, in this order, none of which writes anything: `tessr status` for your registries and their numbers, `tessr check` for everything broken in your files, and `tessr sync --plan`, the only one that reads the remote. Each problem they print ends with a `next:` line.
+Three reads, in this order, none of which changes your files or a number: `tessr status` for your registries and their numbers, `tessr check` for everything broken in your files, and `tessr sync --plan`, which always reads the remote. The other two fetch only what your clone lacks. Each problem they print ends with a `next:` line.
 
 ```sh
 tessr sync --plan
@@ -127,10 +127,10 @@ See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-gu
 
 ## 15. I cleared Tessera, and regret it
 
-Before you commit the clear, run the line it printed before its `next:`: git restores the files, one push puts every Ledger back at the head it held, and a fetch brings your clone's view back. Without it, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
+A clear runs twice, and each run prints a line that undoes it, beginning `if this clear was a mistake`. The first run deletes no Ledger: to undo it before you commit, run the line below, which restores the files and the hooks. To undo the second, run the line it printed, which puts every Ledger back at the head it held and reverts the clear on your Default branch. Without that line, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
 
 ```sh
-git restore --staged --worktree . && git push <remote> <head>:<ref> … && tessr system fetch
+git restore --staged --worktree . && tessr setup hooks
 ```
 
 See: [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).

@@ -114,7 +114,7 @@ declared name wins: `Global registry` never also cites `Registry`. Written as co
 - `tessr brief "Knowledge base"` prints the row that defines it and every line that writes it (UG-4).
 - Your editor shows the meaning when you point at the name, and completes it (UG-5).
 - The Prompt hint points your agent at the name when a prompt uses it, whatever the case (UG-6).
-- `tessr check` refuses a retired name wherever it is still written.
+- `tessr check` refuses a retired name wherever it is still written, once its row no longer declares it.
 
 Judge each name with the preview before you bind it. Every exact use of a declared name becomes an edge of the
 graph, and nothing measures a name's precision afterwards. For a common word, declare the unambiguous form ("Medium
@@ -136,8 +136,8 @@ tessr retire --name "<old>" --by "<new>"
 Both then belong to the same Entry. Correct the row, and let `tessr fix name` rewrite the lines that used the old
 spelling. The old spelling stays taken.
 
-A name retired by mistake comes back with `tessr ledger restore --name "<name>" --plan`, then the restore. A name
-given to the wrong Entry cannot move: the right one takes another spelling.
+To bring back a name retired by mistake, first put its row back in the file, then run `tessr ledger restore --name
+"<name>" --plan`, then the restore. A name given to the wrong Entry cannot move: the right one takes another spelling.
 
 ## 5. Other files of rows
 

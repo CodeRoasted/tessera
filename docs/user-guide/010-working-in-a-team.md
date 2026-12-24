@@ -53,8 +53,8 @@ A clone that holds no commit of the Default branch still reads: a single-branch 
 gets, a clone whose remote does not answer, or one whose record of the remote's HEAD names a branch it no longer
 holds. `tessr brief`, `tessr resolve`, `tessr find`, `tessr status <registry>`, the MCP door, the prompt hint and
 your editor answer from your checked-out tree, judged by its own configuration. Their stamp says so, and names the
-command that fetches the Default branch and records it. `tessr check`, the commit hook and every command that writes
-refuse until you run it.
+command that fetches the Default branch and records it. `tessr check`, the commit hook and every command that takes
+a number or ends a document refuse until you run it.
 
 ## 4. Pull requests
 
