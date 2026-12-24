@@ -39,7 +39,9 @@ If you moved the Horizon since an earlier purge or clear, that counter can be on
 numbers in use. Do not apply it: ask whoever still has the printed line.
 
 A purge, a clear and a reset first ask your remote which branch is its default. When your clone records another, as
-after the team renamed its default branch, they refuse, and their `next:` corrects your clone.
+after the team renamed its default branch, they refuse, and their `next:` corrects your clone. They
+then judge by that branch as it stands on the remote. If the team makes another branch the default while one of them
+runs, it is not seen.
 
 ## 2. Reset: an adoption gone wrong, or a Ledger with two histories
 
@@ -54,7 +56,7 @@ history or holds two.
 
 It starts the Registry's bindings over. Each number is either kept, bound to its document as before, or released: the
 number stays taken for good and resolves to nothing, and its document is free to be adopted under a new one. It keeps
-every number a file's name states and every retired number retired, and it never gives a number twice. The plan lists
+every number a file's path states and every retired number retired, and it never gives a number twice. The plan lists
 each number kept and each Released number, and the citations of released ids on your Default branch.
 
 A reset cannot be undone.

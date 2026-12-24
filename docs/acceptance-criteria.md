@@ -87,12 +87,18 @@ minter whose push exits 0 while the read-back remote head is neither its own com
 ## AC-11 — Regression refused
 
 Force-pushing the Ledger to an ancestor, or deleting it, makes the next `mint` exit 1 with `E-ALLOC-REGRESSION` naming
-the last-seen SHA. For the rewound one, its `next:` is the push `git push origin <last-seen>:refs/tessera/alloc/<key>`
-with no `--force`, which then succeeds; for the deleted one, it is the two actions of AC-628, and no line of
-the output holds `git push`. When another clone has minted on the rewound Ledger, so that the remote head carries a
-commit the last-seen head lacks, the refusal's `next:` is `tessr ledger reset <key> --plan`, it names no `git push` and
-no `--force`, and the plan it names lists the numbers both histories granted; no `next:` of any `E-ALLOC-REGRESSION`
-contains `--force`.
+the last-seen SHA. For the rewound one, its `next:` is `if the ledger lost this head, its owner restores it, and an
+agent stops and asks its user: git push origin <last-seen>:refs/tessera/alloc/<key>; if its owner took it back on
+purpose: run nothing, and take a fresh clone`, whose push holds no `--force` and then succeeds; for the deleted one, it
+is the two actions of AC-628, and no line of the output holds `git push`. When another clone has minted on the rewound
+Ledger, so that the remote head carries a commit the last-seen head lacks, the refusal's `next:` is `if the ledger lost
+these numbers, its owner joins them, and an agent stops and asks its user: tessr ledger reset <key> --plan; if its
+owner took them back on purpose: run nothing, and take a fresh clone`, it names no `git push` and no `--force`, and the
+plan it names lists the numbers both histories granted; no `next:` of any `E-ALLOC-REGRESSION` contains `--force`. A
+mark that git pruned, where the remote holds a Ledger, gets that second line. Each passes the judge of a choice of
+AC-39, and the head taken back stays off the remote where the second route is followed: a fresh clone mints the next
+number. In Local mode, each `next:` is its first command alone: `restore it with: git update-ref …`, or the reset's
+plan.
 
 The High-water mark follows what a command reads, and no command reads behind it. In a clone that
 holds the four `remote.origin.fetch` values of AC-320, its mark of `adr` at the head `A`:
@@ -105,8 +111,8 @@ holds the four `remote.origin.fetch` values of AC-320, its mark of `adr` at the 
   0, its stamp's `ledgers` digest the one printed at `B`, and the commit of that file passes the commit hook; the next
   `tessr mint adr "<title>"` exits 1 with `E-ALLOC-REGRESSION`, naming `B` and the push that puts it back, and grants
   no number;
-- the same sequence with no command of Tessera's run between the two fetches leaves the mark at `A`, and the mint grants
-  on `A`;
+- the same sequence with no command of Tessera's run between the two fetches leaves the mark at `A`, and the mint,
+  which exits 0, passes over the number that `B` gave and grants the next one (AC-draft-592518-1);
 - a `git fetch` that read the remote before a mint of this clone pushed, and wrote the view after it: the view's ref
   holds the head before the mint, and `tessr check` of a file citing the id minted exits 0;
 - with a `fetch` value under another remote whose destination starts with `refs/tessera/fetched/`, no command moves a
@@ -694,14 +700,14 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
-`E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
-`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` where the remote holds no Ledger
-(AC-628), and `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or
-in another clone (AC-30), or the number of an Entry bound to another landed file (AC-621), which each hold
-exactly two actions, each after its condition, and of `E-CITE-STALE` for a Provisional id with several numbers
-(AC-625), which holds one action per number, each with its condition; the judge is proven first on one
-planted text per pattern, each refused, and on a planted one-action text, passed. A `next:` whose action is a command
-that runs as printed is that command line alone.
+`E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
+in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
+`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-draft-592518-1), and
+`E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
+or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
+condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
+each with its condition; the judge is proven first on one planted text per pattern, each refused, and on a planted
+one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -1752,14 +1758,13 @@ numbered row.
 
 ## AC-104 — Previewed: `--plan` writes nothing
 
-After `ledger reset --plan` on every AC-103–AC-109 fixture, in
-remote and Local mode, the working tree, the git index, every ref (local and remote) and the files
-under `$GIT_DIR/tessera/` are byte-unchanged; the plan's text and JSON equal their goldens; two
-clones with the same refs and high-water marks print the same plan and digest. The plan's fetch
-passes `--no-auto-maintenance`, `--no-write-fetch-head` and `--refmap=`: in a clone with `gc.auto=1` and more
-loose objects than that, no file under `$GIT_DIR` outside `objects/` is added, removed or changed
-by `--plan`.
-With `remote.origin.fetch = +refs/tessera/*:refs/remotes/origin/tessera/*` configured, `--plan` moves no ref.
+After `ledger reset --plan` on every AC-103–AC-109 fixture, in remote and Local mode, the working tree, the git index,
+every ref (local and remote) and the files under `$GIT_DIR/tessera/` are byte-unchanged; the plan's text and JSON equal
+their goldens; two clones with the same refs and high-water marks, whose git holds the same Ledger heads in its logs
+and objects, print the same plan and digest. The plan's fetch passes `--no-auto-maintenance`, `--no-write-fetch-head`
+and `--refmap=`: in a clone with `gc.auto=1` and more loose objects than that, no file under `$GIT_DIR` outside
+`objects/` is added, removed or changed by `--plan`. With `remote.origin.fetch =
++refs/tessera/*:refs/remotes/origin/tessera/*` configured, `--plan` moves no ref.
 
 ## AC-105 — Never twice, with a concurrent writer
 
@@ -16341,6 +16346,53 @@ On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
   `plan it again: tessr ledger reset dec --plan`, and writes nothing. The plan of a purge refuses `E-PURGE-MOVED` the
   same way.
 
+## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+
+A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
+`old` fetched it then, and runs each command below without another fetch. "Kept" means that the plan prints the number
+under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
+
+- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
+  records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
+  `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
+  stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
+- **A start raised.** Another clone lands `counter_start = 100`. In `old`, the plan prints `floor 99 (set by
+  counter_start)`, and applied, the next mint gives `DEC-100`. After the apply, `refs/remotes/origin/main` of `old`
+  stands at the commit read.
+- **A move that no sync has recorded.** The prefix `REC` lands with the two files moved, and nobody runs `tessr sync`;
+  or `file_name = "R{n:03}.md"` under the same prefix, the files moved; or one file moved and edited, with its `relink`
+  line; or the storage becomes one file, whose rows are keyed `DEC-1` and `DEC-2`. Each time both numbers are kept. So
+  are they in a clone that never fetched the ledgers, in a clone of depth 1, and with `--floor 9` once the remote's
+  Ledger is deleted. With `--floor 10`, the apply lands, `tessr check --tree default` has no finding once all is
+  fetched, and the next `tessr sync` records the new places.
+- **The name alone says it.** `DEC-3` was given to `10-tips-3.md` under `{title}-{n}.md`, and `{n}-{title}.md` landed
+  since; or `DEC-3.md` was left under its name when the template changed, whether the Horizon has since moved past that
+  change or not, and whether the file has landed or waits on a branch. `DEC-3` is kept.
+- **Given once, two places.** Both histories hold the grant of `DEC-2`, and the reset joins them. `DEC-2` is kept:
+  - where one of them recorded its move, by `tessr sync` or from a `relink` line that the sync then deleted, and the
+    other did not: its row is at the new place, and `check` finds nothing;
+  - where neither did;
+  - where each recorded another place: at the one that `main` holds, and where `main` holds both or neither, at the
+    remote's.
+  With `DEC-1` retired in one of the two, before or after the move, it stays `retired`.
+- **Given twice.** Where no Ledger commit that both hold records `DEC-2`, and the second history gave it to another
+  file, which never landed, it is listed `granted twice before this reset`, with a landed `relink` line for `DEC-2` too.
+  Where the second is a Ledger started again from the files, moved to `R001.md` and `R002.md` by then, both numbers are
+  kept.
+- **What is released.** `loose.md`, adopted as `DEC-3`, is listed `unnumbered`, landed or not. Renamed to `DEC-3.md` in
+  an exact move, or with a landed `relink` line, it is kept, and in a clone of depth 1 that cannot tell the move, the
+  plan exits 2 with `E-RESOLVE-SHALLOW`. An Entry whose file `DEC-2.md` is deleted, or moved to `notes.md`, keeps its
+  number. A row of a File registry keyed by its text is released, whatever digits the text holds. `chapter-3.md`,
+  adopted as `DEC-3`, and `4/notes.md`, adopted as `DEC-4`, are kept, and the plan prints `kept DEC-3: its path holds 3
+  (docs/adr/chapter-3.md)` and the same for `DEC-4`. It prints no such line for a file that the template numbers.
+  `--json` lists both under `kept_by_path`.
+- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
+  `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
+  apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
+- **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
+  again: tessr ledger reset adr --plan`, and move nothing.
+- **In Local mode**, the plan reads the local default branch, and no remote is needed.
+
 ## AC-625 — Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
 
 A remote holds the Ledger of `dec` (directory `docs/dec`). Clones `a` and `b` have one clone part and one next `k`: `b`
@@ -16771,3 +16823,85 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-draft-592518-1 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
+
+A remote's Ledger of `adr` is at `DEC-3`, and so is the mark of clone B, which holds the four lines of AC-320. Clone A
+is then given `DEC-4`, which never lands, and `git fetch` in B brings that head, `S`. No command of Tessera's runs in B
+until the one each clause names. Each clause holds where B's last grant wrote its entry in git's log of
+`refs/tessera/fetched/origin/adr`, and where B holds no such log.
+
+- **Set back.** The remote's Ledger is forced back to `DEC-3`, and `git fetch` run in B again. `tessr mint adr "x"`,
+  `tessr adopt` of a file that states no number, and `tessr draft stop` on a branch that holds a draft of `adr` each
+  exit 0 and give `DEC-5`, and so say the plans of the last two. The run prints `notice[ledger]: adr: DEC-4 is passed
+  over: <12 hex of S>, a ledger head this clone holds, records it, and origin's ledger does not`, and `--json` holds
+  `passed_over`. The next mint gives `DEC-6`, with no notice. The line of the `next:` prints a plan that keeps `DEC-1`
+  to `DEC-5` and releases none.
+- **A wrong number taken back costs itself alone.** `S` is the adoption of `9000-x.md` in place of `DEC-4`, and the
+  Ledger is forced back: three mints in B give `DEC-4`, `DEC-5` and `DEC-6`, with no notice, and a mint in a fresh
+  clone then gives `DEC-7`. Where `S` is the adoption of `DEC-5`, they give `DEC-4`, `DEC-6` and `DEC-7`, and the
+  second alone prints the notice.
+- **Several numbers.** Where `S` records `DEC-4` to `DEC-6`, the mint in B gives `DEC-7`, and the notice reads `DEC-4
+  to DEC-6 are passed over`.
+- **A draft keeps its number.** `S` is the validation of a draft of `adr` in A, on a branch that B holds. The Ledger is
+  set back. The validation in B gives that draft `DEC-4`, and so it does once a mint in B has given `DEC-5`. Where
+  another clone was given `DEC-4` for another document since, the draft gets `DEC-5`.
+- **Nobody is stopped.** In B, before that mint, `tessr check`, `status`, `system fetch`, `sync --plan` and `setup
+  converge` exit 0. In A, whose mark is `S`, each act is refused `E-ALLOC-REGRESSION` as before, and the reset it names
+  joins both histories and releases none.
+- **The mark went past it.** After the Ledger is set back, `DEC-1` is retired with `--now`, in B or in another clone
+  whose head B then reads, or retired and restored in B: the next mint in B gives `DEC-5`. With the Ledger deleted
+  after that retirement, `tessr setup converge` and its plan, in B, exit 1 with `E-ALLOC-REGRESSION`, ask nothing and
+  write no Ledger, and their `next:` is `if the ledger lost them: tessr ledger reset adr --include <S> --floor <a
+  number above the last one given> --plan; if they were taken back on purpose: tessr ledger reset adr --unknown
+  released --floor <a number above the last one given> --plan`. That reset, applied with `--floor 5`, keeps `DEC-4`,
+  and the next mint of a fresh clone gives `DEC-6`.
+- **Put back by a clone that is behind.** The Ledger is deleted, and `git fetch --prune` run in B. Another clone puts
+  back the head of `DEC-3`. Whether `system fetch`, `sync`, `status` or `check` runs in B first, its mint gives
+  `DEC-5`.
+- **A log that proves nothing.** So it does with `core.logAllRefUpdates=always` set by the user, where git started the
+  log of the view after `S` had gone from it.
+- **Deleted.** The remote's Ledger is deleted, and `git fetch --prune` run in B. `tessr setup converge --plan` asks
+  about `adr`, `which this clone saw up to DEC-4`, and moves no mark. At a terminal, `y` to `tessr setup converge`
+  prints `put back ledger adr at <12 hex of S>`, and the next mint gives `DEC-5`. In a B that holds neither mark nor
+  view of `adr`, each is refused `E-ALLOC-ABSENT`, exit 1, and starts no Ledger.
+- **Two newer heads.** The Ledger set back after `S`, a clone C that does not hold `S` is given `DEC-4` and `DEC-5`, B
+  fetches with git, and the Ledger is deleted: the question in B says `up to DEC-5`. Where `S` recorded `DEC-7`
+  instead, no head records every number, and B is refused as above. Of two heads that gave the same greatest number,
+  the one put back is the one whose commit id sorts first.
+- **What the remote never held does not count.** B's own mint was refused by the remote after its commit was built: the
+  next mint gives `DEC-4`. A Ledger of `adr` that another clone wrote, that shares no grant with B's view and that lies
+  among B's objects, counts for nothing either.
+- **A number that a document states.** With `file_name = "{PREFIX}-{n}-{title}.md"` and the Ledger set back, `tessr
+  adopt docs/adr/DEC-4-another.md`, with `--plan` and without, exits 1 with `E-ADOPT-NUMBER-TAKEN`, naming the file
+  that `S` records. The document that `S` records is adopted as `DEC-4`.
+- **Set back to its start.** The Ledger is forced back to the commit that started it, after `DEC-1` was its first
+  grant: the mint in B gives `DEC-2`.
+- **Landed and lost.** With the file of `DEC-4` landed and the Ledger set back, the mint in B is refused
+  `E-ALLOC-LANDED`, as in a clone that holds no `S`.
+- **A reset asks which.** After the first clause's fetches, `tessr ledger reset adr --plan` in B exits 1 with
+  `E-RESET-HISTORY`, naming `DEC-4` and `S`. With `--include <S>` it prints two parents, `floor 4` and `DEC-4` kept.
+  With `--unknown released` it prints one parent and `floor 3`. None moves a mark. With `9000-x.md` for `S`, the two
+  floors are 9000 and 3.
+- **Left out, whatever the remote holds.** `S` is the adoption of `9000-x.md` on the mark's head. The Ledger is set
+  back, `DEC-4` and `DEC-5` are given by another clone, and git fetches each in B. With the Ledger then deleted, `tessr
+  setup converge` in B and `tessr ledger reset adr --floor 6 --plan` are refused. Each names `DEC-9000` with its head,
+  and `DEC-4, DEC-5` with theirs, and its `next:` holds one `--include` for each. `tessr ledger reset adr --unknown
+  released --floor 6 --plan` prints the mark's head as its one parent, and `floor 6`. With `--include` of the head that
+  gave `DEC-5` too, it prints two parents, keeps `DEC-4` and `DEC-5`, joins no `DEC-9000`, and prints `floor 6`.
+- **Ended.** `adr` is withdrawn and purged by A, then declared again. In B no command exits with `E-ALLOC-REGRESSION`,
+  and once one has read the floor, the plan of a reset prints `W2 high-water mark: none`. After a clear made while the
+  remote's Ledger was set back, the reset that the clear's own line names still joins its `--include` and applies.
+- **A file lost.** With `$GIT_DIR/tessera/held.json` deleted, or the file of marks, the mint of the first clause gives
+  `DEC-5`, and so it does in a B whose view git alone ever wrote. A number found by a mint that the remote then refused
+  stays passed over once git has thrown `S` away.
+- **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
+  gc --prune=now`, the mint of the first clause gives `DEC-4`: the limit that ADR-2.4 states.
+- **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
+  no draft, `setup converge`, `retire --now` and `ledger restore --now` start no git process that lists the clone's
+  objects or reads that log. The first mint in `adr` starts one that lists the objects; each later one starts none, and
+  one that reads the log. On a Ledger with no grant yet, the second mint lists them too. A validation starts one more
+  process for each Ledger. While a line of Tessera's stands under another remote, and in Local mode, none starts
+  either, and the mint of the first clause gives `DEC-4`. A plan leaves the log and every file under
+  `$GIT_DIR/tessera/` unchanged. No setting of B's git changes, and after a grant the view of B stands at the remote's
+  head.
