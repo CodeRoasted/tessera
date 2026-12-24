@@ -137,7 +137,7 @@ def test_ac400_one_character_changed_fails_naming_the_example(tmp_path: Path) ->
     assert len(found) == 1 and found[0].startswith(f"{entry.file}: {example.title}: exit 0"), found
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_ac400_the_write_mode_writes_every_block_from_the_run_and_the_check_then_passes(tmp_path: Path) -> None:
     folder = tmp_path / "examples"
     folder.mkdir()

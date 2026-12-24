@@ -51,12 +51,12 @@ def changed(stamp: dict, path: tuple[str, ...], value) -> dict:
 
 
 # -- the stamps and the counts, in this process ---------------------------------------------------------------------
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_pair_whose_citing_file_fetched_the_cited_commit_by_one_release_withholding_nothing_passes():
     assert kb_pair.pair_refusal(CITED, CITING, "1.0.0") is None
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 @pytest.mark.parametrize(("cited", "citing", "said"), [
     (CITED, changed(CITING, ("scopes", "public", "tip"), "d" * 40),
      f"the citing file's fetch of public recorded {'d' * 40}, not the cited file's commit {'a' * 40}"),
@@ -74,7 +74,7 @@ def test_a_pair_is_refused_naming_why(cited, citing, said):
     assert kb_pair.pair_refusal(cited, citing, "1.0.0") == said
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_bindings_pass_only_when_every_one_is_verified_and_their_number_is_the_citing_files():
     clean = {"absent": 0, "foreign-changed": 0, "unverified": 0, "verified": 3, "verified-identical": 0}
     assert kb_pair.bindings_refusal(clean, 3) is None
@@ -117,7 +117,7 @@ def paired(fx: MergeFixture, where: Path, cited: str, trust: str | None = None, 
     return done, out
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_the_citing_file_with_the_cited_tip_it_fetched_merges_every_binding_verified(fx, tmp_path):
     expected = kb_pair.expected_bindings(fx.files[CITING_FILE], "lib")
     assert expected > 0
@@ -127,7 +127,7 @@ def test_the_citing_file_with_the_cited_tip_it_fetched_merges_every_binding_veri
     assert out.is_file()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_later_commit_of_the_cited_repository_is_refused_before_the_merge_that_would_accept_it(fx, tmp_path):
     done, out = paired(fx, tmp_path / "pair", "lib-later")
     assert done.returncode == 1, done.stdout + done.stderr
@@ -144,7 +144,7 @@ def test_a_later_commit_of_the_cited_repository_is_refused_before_the_merge_that
     assert counts["verified"] == 0 and counts["verified-identical"] > 0, counts
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_another_release_is_refused_before_the_merge(fx, tmp_path):
     done, out = paired(fx, tmp_path, "lib", release="0.0.0")
     assert done.returncode == 1 and done.stdout.splitlines()[-1] == (
@@ -152,7 +152,7 @@ def test_another_release_is_refused_before_the_merge(fx, tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.reads_repository
+@pytest.mark.runs_scripts
 def test_a_merge_that_refuses_is_refused_and_leaves_no_file(fx, tmp_path):
     only_app = f'schema = 1\n[teams.app]\nkey = "{fx.keys["app"].line}"\n'
     done, out = paired(fx, tmp_path, "lib", trust=only_app)

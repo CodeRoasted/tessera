@@ -257,9 +257,9 @@ working tree), and each read must answer the same question the same way whicheve
     it, `git add -A` takes it, and it is deleted by hand.
   - **A symbolic link is replaced, never followed.** Where the file to write is one, the whole file takes the link's
     place, and the target, inside the repository or outside, keeps its bytes: nothing is lost, and git shows the change
-    of kind. Written through, a command could change a file that no repository holds. A command is refused where the
-    link of a file that Tessera names itself ends outside the clone or in its git directory, and it leaves a link between
-    two files that `setup agents` manages (ADR-draft-32c1f8-1.2.1).
+    of kind. Written through, a command could change a file that no repository holds. A command is refused where a file
+    that Tessera names itself is a link, and it leaves the link of `AGENTS.md` and `CLAUDE.md` to each other
+    (ADR-draft-32c1f8-1.2.1, ADR-draft-32c1f8-1.2.2).
   - **What breaks if this is wrong.** A command cuts a document to the bytes that were free, prints that it wrote it,
     and exits 0: what the file held and no commit holds is lost.
 - **A full disk is a limit, never a defect** (AC-632). A write the disk has no room for (`ENOSPC`, `EDQUOT`; on Windows
@@ -658,13 +658,9 @@ setuid program of root's runs root's commands, whichever account started it.
     there for a moment, and a commit can hold one. Read by its path, it would lead to a file that root alone may read.
     - **A link is a link, and `tessr` looks at nothing that it names**, not even whether it exists. Where root's command
       needs the text of a file and meets a link, it is refused as above, `next` being
-      `make <path> a file of the clone, not a link, then run the command again`. So it is for
-      `.tessera/registries.toml`. Any other account's `tessr` follows a link there that stays in the clone, and refuses
-      one that leads out with the same code and the same `next` (ADR-draft-32c1f8-1.2.1). For root, every link counts as
-      one that leads out.
-    - **One link needs no reading.** Where a file that `tessr setup agents` manages is a link whose text names another
-      such file, as `CLAUDE.md` naming `AGENTS.md`, root's `tessr` reads that text alone and leaves the link, as any
-      account's does.
+      `make <path> a file of the clone, not a link, then run the command again`. A file that Tessera names itself is
+      refused to every account in the same words, and `AGENTS.md` and `CLAUDE.md` may be a link to each other
+      (ADR-draft-32c1f8-1.2.2): root's `tessr` reads the text of that link alone.
     - **In the clone of another account, root reads only what that account can read.** `tessr` asks the open file,
       before it reads a byte: the owner of the folder that `tessr` opened must own it, or its mode must let everyone
       read it, or let its group read it where that group is the folder's. Otherwise root's command fails

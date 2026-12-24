@@ -16,7 +16,7 @@ import pytest
 
 from support.world import REPO
 
-pytestmark = [pytest.mark.reads_repository,
+pytestmark = [pytest.mark.runs_scripts,
               pytest.mark.skipif(os.name == "nt", reason="the cast runs its commands at a pseudo-terminal")]
 
 NAMESPACE = "{http://www.w3.org/2000/svg}"
