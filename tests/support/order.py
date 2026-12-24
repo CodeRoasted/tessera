@@ -27,7 +27,7 @@ LONGEST = {
     "tests/system/test_dogfood.py::test_ac88_check_default_reports_a_finding_as_itself": 43,
     "tests/registries/test_entries_history_keys.py::test_ac589_the_walks_records_are_byte_identical_to_those_full_tables_give_and_no_rows_record_is_written": 41,
     "tests/engine/test_bounds.py::test_ac96_size_bound_every_endpoint": 39,
-    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_restricted": 39,
+    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_less_what_was_there_before": 39,
     "tests/citations/test_check_reads.py::test_ac195_entry_reads_do_not_grow_the_cat_file_count": 38,
     "tests/doors/test_cli_help_examples.py::test_ac409_the_manuals_files_cite_only_the_global_and_the_registries_that_ship": 38,
     "tests/citations/test_hints_any_prompt.py::test_ac599_every_generated_span_leaves_the_messages_own_item_as_it_was": 38,

@@ -35,9 +35,13 @@ RELEASED_SCHEMAS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
 }
 """The reader of each released schema before this build's (ADR-6.2): a configuration of it, as `SCHEMA_VERSION` spells
 the same one. A released schema is one that a `tessr` on the package index has carried; no reader is ever dropped, and
-the build that raises `SCHEMA_VERSION` past a released one adds its entry here. A commit of the history and a foreign
-tip alone are read through it (`current_spelling`), never the tree a build judges, nor the Desired state (ADR-1.2).
+the build that raises `SCHEMA_VERSION` past a released one adds its entry here. A commit of the history, a foreign
+tip and the base of `check --changed` alone are read through it (`current_spelling`), never the tree a build judges, nor the Desired state (ADR-1.2).
 Schema 15 accepts every key of 14, whose reader changes the number alone."""
+CHANGED_RULES: dict[int, tuple[str, ...]] = {15: ("E-SHAPE-",)}
+"""The codes, by prefix, of the rules each schema brings or changes from the one before it (ADR-8.2): in a bump to it,
+`check --changed` takes no finding of them for an old one (`rules_changed_since`). The build that raises
+`SCHEMA_VERSION` adds its entry. Schema 15 changes the caps of C6."""
 
 _SUPPORTED_KEYWORDS = {
     "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "pattern",
@@ -154,8 +158,9 @@ class FormatContext:
     remotes: tuple[str, ...]
     branch_names: dict[str, bool] = field(default_factory=dict, compare=False, hash=False)
     released: bool = False
-    """Whether what is validated is a commit of the history or a foreign tip, where a configuration of a released schema
-    is read too (`RELEASED_SCHEMAS`, ADR-6.2): never for the tree a build judges, nor the Desired state."""
+    """Whether what is validated is a commit of the history, a foreign tip or the base of `check --changed` (ADR-8.2),
+    where a configuration of a released schema is read too (`RELEASED_SCHEMAS`, ADR-6.2): never for the tree a build
+    judges, nor the Desired state."""
 
     def valid_branch_name(self, name: str) -> bool:
         if name not in self.branch_names:
@@ -1053,6 +1058,11 @@ def reads_schema(schema: int) -> bool:
     """Whether this build reads a configuration of `schema` in history and at a foreign tip (ADR-6.2, ADR-33.2.3): its
     own, or a released one (`RELEASED_SCHEMAS`)."""
     return schema == SCHEMA_VERSION or schema in RELEASED_SCHEMAS
+
+
+def rules_changed_since(schema: int) -> tuple[str, ...]:
+    """The codes, by prefix, of every rule changed after `schema` (`CHANGED_RULES`); none from this build's own."""
+    return tuple(code for raised, codes in CHANGED_RULES.items() if raised > schema for code in codes)
 
 
 def current_spelling(document: dict[str, Any]) -> dict[str, Any]:

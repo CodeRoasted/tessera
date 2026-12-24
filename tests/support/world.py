@@ -742,6 +742,11 @@ def windows_environment() -> dict[str, str]:
     environment with no base."""
     return {name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}
 
+UPKEEP_ENDS = "[gc]\n\tautoDetach = false\n[maintenance]\n\tautoDetach = false\n"
+"""The configuration of a fixture's git by which the automatic maintenance a command starts ends before that command
+returns, so that nothing changes a repository a test then copies; `gc` for a git older than 2.47, which reads that key
+alone. The maintenance itself stays on, as a user has it."""
+
 TEMPLATE_DONE = ".template-built"
 """The file a template's directory holds once its repository is whole, beside it: a name no repository a test builds
 takes (a repository named `built` once found this file in its place)."""
@@ -947,7 +952,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     on standard output as every notice); a JSON answer carries none under a warning key. A refusal exits other
     than 0 with its error on stderr, except `tessr fix` and `tessr fix --plan`, which exit with the judgement's code
     while they leave a finding, their counts on standard output and no finding (AC-289, AC-368), and `tessr check
-    --code` or `--path`, whose exit is the whole judgement's while they may print none of its findings (AC-411). The
+    --code` or `--path`, whose exit is the whole judgement's while they may print none of its findings (AC-411), and the
+    commit hook, which prints the whole of `check`'s output, its refusal included, on standard output (AC-75). The
     rule reads a diagnostic's shape, not its
     words: an echoed document that says "warning" is content, not a diagnostic."""
     told = f"tessr {' '.join(argv)}"
@@ -1007,7 +1013,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     selected = argv[:1] == ("check",) and any(word in ("--code", "--path") or word.startswith(("--code=", "--path="))
                                               for word in argv[1:])
     if result.code != 0 and "--json" not in argv and not fixed and not selected:
-        assert result.err, f"{told}: exit {result.code} without an error on stderr"
+        refusal = result.out if argv == ("system", "pre-commit") else result.err
+        assert result.err or refusal, f"{told}: exit {result.code} without an error on stderr"
 
 
 UNWORDED = re.compile(r"(this clone|[^\s\"]+) holds no ledger of ([a-z0-9, -]+), and nothing here shows that these numbers "
@@ -1036,7 +1043,7 @@ class World:
         gitconfig = home / ".gitconfig"
         write_lf(gitconfig, "[user]\n\tname = Test\n\temail = test@example.invalid\n"
             "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n"
-            "[advice]\n\tdetachedHead = false\n")
+            "[advice]\n\tdetachedHead = false\n" + UPKEEP_ENDS)
         self.env = {
             "PATH": path_first(command_shim(root / "build-under-test", "tessr", TESSR_SHIM).parent,
                                os.environ["PATH"]),
