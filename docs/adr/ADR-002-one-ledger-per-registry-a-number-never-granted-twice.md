@@ -1156,6 +1156,9 @@ discover it at merge.
   - **A Default branch renamed on the remote, the old one kept, and a Ledger rewound.** A mint does not ask the remote
     which branch is its default: a number that landed on the new branch alone is given again. A clone follows the
     change with `git remote set-head <remote> --auto`; a purge, a clear and a reset do ask.
+  - **A clone with a non-empty `info/grafts`, and a Ledger rewound.** Git reads the grafts, so a number that landed and
+    was then removed can be hidden, and a mint in that clone gives it again. `git replace --convert-graft-file` turns
+    the grafts into replace refs, which no git that Tessera starts reads (ADR-5.2).
   - **An honest number taken back** (no number is given twice). A Ledger was rewound, then purged from a clone whose
     mark stood higher, and its head put back. A draft given a number above the deleted head, and not landed, gets a
     new one when its branch is validated again, though no other document had the old one. A `purged` line that names a
