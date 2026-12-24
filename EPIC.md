@@ -136,7 +136,7 @@ Worst for a user first. "Run" means that the real `tessr` did it in a throwaway 
 9. **Four rarer ways to grant a number twice, all after a red button.** (causes A, C, D, E of `model-numbers`; each replayed by hand by its judge, on our branch and on `heph/ledger-trust` `e7be3d7d`)
    - **A. Closed by `heph/ledger-trust`.** A colleague who is behind a purge and a clear is told to put an old Ledger back.
    - **C.** The server is set back from a backup after a Registry was purged and started again: the purge's line drops the mark that would have refused it (`src/tessr/registries/allocator.py:578`, `:587`). ADR-2.4 promises the refusal, ADR-13.2 rule 1 orders the drop: two records disagree. **Recommendation:** ADR-2.4 decides: refuse while the remote holds an ancestor of the mark's head.
-   - **D.** Numbers purged while the repository had no remote can be granted again once it has one, if their documents were never committed (`allocator.py:776`). Ordinary commands alone.
+   - **D. Repaired on `claudia/dev7-group2`.** Numbers purged while the repository had no remote can be granted again once it has one, if their documents were never committed (`allocator.py:776`). Ordinary commands alone.
    - **E. Repaired on `claudia/dev7-train`.** After a ref was set back by hand, a clear prints "PLN-2 pending … the number stays taken", and the next mint gives PLN-2.
    - **Recommendation:** C, D and E after the release.
 
@@ -261,11 +261,17 @@ Each is a strict expected failure: the suite turns red as soon as the repair is 
   - the 3 of `tests/foundation/test_runtime_short_write.py` (defect 1);
   - in `tests/recovery/test_clear_numbers.py`: `test_a_clear_from_a_clone_that_is_behind_deletes_no_declared_ledger` (defect 6) and `test_a_number_that_a_clear_says_stays_taken_is_not_granted_again` (defect 9, E);
   - in `tests/recovery/test_purge_numbers.py`: `test_a_purge_from_a_clone_that_is_behind_leaves_no_number_to_grant_again` and `test_a_purge_that_a_move_of_the_horizon_overtakes_leaves_no_number_to_grant_again` (defect 6).
-- `heph/ledger-trust`: the 2 of `tests/recovery/test_purge_stale_clone.py`, and four of the numbers tests, named at the head of `tests/support/endings.py`: three must first run `setup converge`, as a person starts the first Ledger there, and the case `undone` only loses its mark.
-
-## A merge that went wrong, and what it asks
-
-At 00:32 UTC the merge `467cae34` took in the branch `owner/answers` beside `epic/proof--map-ac-1`: the lead's script read git's `FETCH_HEAD`, which a worker's fetch had written in the same instant. Its three files are removed by the next commit; nothing else came in. The history of `epic/proof` now holds the commits of `owner/answers`, which is never to be merged, and a force-push is forbidden. **So `epic/proof` itself must not be merged into `main`. `epic/proof--ready` is built from `a3a870dc`, the commit before, and holds none of it.**
+- **`claudia/dev7-group2`** (tried at `7cbc4866`, 05:00 UTC, on the joined tree: 81 test files, 355 pass, 29 are expected failures, 14 fail). It holds the seven above, and:
+  - **marks to remove, the tests pass:**
+    - `tests/recovery/test_clear_numbers.py`: `test_a_clone_that_is_behind_a_purge_and_a_clear_is_told_no_push_that_repeats_a_number` (defect 9, A);
+    - `tests/recovery/test_purge_numbers.py`: the case `undone` alone of `test_a_ledger_rewound_after_a_purge_…` (defect 9, C; `other_prefix` and `restarted` keep their marks);
+    - `tests/recovery/test_purge_stale_clone.py`: both cases (defect 4);
+    - `tests/registries/test_converge_publish_floor.py` (defect 9, D);
+    - `tests/registries/test_drafted_two_people.py`: `test_a_validation_refused_between_two_files_resumes_with_the_same_command`, and the case `DEC-7.md` of `test_the_next_lines_of_a_validation_refused_between_two_files_…` (defect 11, the interrupted validation).
+  - **tests to adapt, no defect:** `tests/registries/test_allocator_late_start.py` must run `setup converge` first (the head of `tests/support/endings.py` says how), then loses its mark; the case `docs/plan.md` of `test_the_next_lines_…`: its set-up ends in `PermissionError` there, so it judges nothing yet.
+  - **to read:** `tests/doors/test_cli_plans_promises.py`: `setup horizon HEAD --plan` is refused there, `E-CHECK-START`, since the check of that commit gives `E-CITE-IDENTITY` at `docs/plan.md:3:5`; on `main` it is not. A stricter rule, by what is read, and then the test names an earlier commit; whoever lands it should make sure.
+  - **two files that both branches added**, a conflict for git: `tests/foundation/test_runtime_short_write.py` and `tests/recovery/test_reset_floor.py`. The trial took the second group's.
+  - **still red there, so still open:** defect 5 (`test_allocator_put_back.py`), defect 8 (`test_identity_twin_lines.py`), defect 7, 9 C in two cases, 11 (the late draft, and the plan that changes after its digest), 13, 14, and answers 5 and 6.
 
 ## Rules that were broken
 
