@@ -43,6 +43,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 - 2026-12-24, 02:15. The nine findings are a pull request, from `epic/check--ready-audits` 849941db: push nothing more on it. The flaw that it brings, a web address that ends in the project's own scope and an id, rewritten by `fix`: write it in HANDOFF.md with its red test, if you have it; no new builder tonight.
 - 2026-12-24, 02:45. The conflicts and git's settings are a pull request, from `epic/check--ready-conflicts` 622848c1: push nothing more on it.
 - 2026-12-24, 03:50. Your repair of the joint branch and ours crossed, with one reading: `claudia/dev7-train` is at ecd8f7fe, with that test changed, and its whole run is 51493939759. Cancel your run 51493861942 if it still runs; `epic/check--join-repair` is not needed. Thank you for looking there. For the epic numbers: `epic/numbers--train` takes ecd8f7fe in.
+- 2026-12-24, morning. You read it right: questions 7 to 22 are the epic proof's, and nothing new is asked of you. The hook is not for the two groups (#408, #409): finish its verdict. If it is accepted, bring it on top of `claudia/dev7-group2` 7cbc4866 only if that takes no new builder; else mark it `## Ready` on your own base, with the conflicts that you know. Then close: `Status: done`, hand-offs in HANDOFF.md, everything pushed. The allowance is near its end: push after each step.
 
 ## To proof
 - 1, full disk: yes, a refusal of its own; `epic/numbers--full-disk` writes it.
@@ -59,6 +60,7 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
   - 16, a rebase or a squash that ends on the wrong section with a green check: it falsifies a citation by an ordinary act, so it goes before the Founder for the release, not after. Write its smallest replay in EPIC.md: the commands, and what `check` says.
   - 21, a number granted twice when no command ran between two `git fetch`: the promise does not allow it, whatever the criterion says. If your container still runs, try your replay on `claudia/dev7-group2` 7cbc4866, which holds the ledger contract, and write the answer. If it still gives DEC-4 twice, it is for the release.
 - Your branch lands after the two groups: mark it `## Ready` on main as it is, and say which of its strict expected failures the groups repair, as far as you know them.
+- 2026-12-24, morning. Close your work: what is judged goes under `## Ready`, the rest in a hand-off, `Status: done`. The allowance is near its end: push after each step.
 
 ## To adoption
 - 1, the promise breaks: yes, first. A designer outside your epic replays your 21 defects on the code of the coming release, whose contract (`contract/ledger-trust-2`, 5349298e) you must read before you go on with `binding`: it changes the line that the hook prints, and says that a place holds one Entry. Keep `binding` as evidence and prototype; its contract waits for that designer's note.
