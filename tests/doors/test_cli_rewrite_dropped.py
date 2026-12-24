@@ -79,8 +79,8 @@ def test_commits_put_in_another_order_are_told_of_the_right_line_that_check_refu
 # -- the old tip ---------------------------------------------------------------------------------------------------------------
 
 def _run(here: Desk, word: str, listed: str):
-    return run_bounded(["tessr", "system", "post-rewrite", word], cwd=here.repo, env=here.world.env, input=listed,
-                       capture_output=True, encoding="utf-8")
+    return run_bounded(["tessr", "system", "post-rewrite", word], cwd=here.repo, env=here.world.env,
+                       input=listed.encode("utf-8"), capture_output=True)
 
 
 def test_a_later_tip_in_orig_head_does_not_take_the_place_of_the_one_the_rebase_kept(world):
@@ -110,7 +110,7 @@ def test_a_kept_tip_that_does_not_hold_the_whole_list_is_not_used(world):
     (here.repo / ".git/rebase-merge").mkdir()
     write_lf(here.repo / ".git/rebase-merge/orig-head", other + "\n")
     done = _run(here, "rebase", f"{old} {here.at()}\n")
-    assert said(done.stderr + "\n" + done.stdout) == told(old)
+    assert said((done.stderr + b"\n" + done.stdout).decode("utf-8")) == told(old)
 
 
 def test_a_branch_that_merged_a_colleagues_is_told_once_with_the_merge_as_its_tip(world):
