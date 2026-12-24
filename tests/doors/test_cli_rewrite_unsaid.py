@@ -45,6 +45,81 @@ def test_a_line_is_told_however_often_its_branch_was_reset(world, first):
         f"Alpha is DEC-1.2 now, and the line says DEC-1.1: {lines}"
 
 
+def _reset(world, *acts: tuple[str, ...], old: dict[str, str] | None = None):
+    """`topic` went back from O, its last commit, which holds the first fixture's line; then git's `acts`. The desk, and O."""
+    here = desk(world)
+    tip = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING, **(old or {})})
+    here.must("reset", "-q", "--hard", "HEAD~")
+    for argv in acts:
+        here.must(*argv)
+    return here, tip
+
+
+def _written(here, files: dict[str, str], **options) -> list[str]:
+    here.write(files)
+    here.must("add", "-A", **options)
+    return here.said("commit", "-m", "written", **options)
+
+
+def test_the_reading_goes_past_an_amend_and_past_a_branch_that_is_packed(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, old = _reset(world, ("switch", "-q", "-c", "fresh"), ("pack-refs", "--all"))
+    assert _written(here, {DEC_1: SHIFTED}) == []
+    here.write({"plain.md": "Amended.\n"})
+    here.must("commit", "-q", "-a", "--amend", "--no-verify", "--no-edit")
+    lines = _written(here, {NOTES: CITING})
+    assert old[:12] in lines[0] and "which you left" in lines[0], lines
+
+
+def test_a_line_told_is_not_told_again_when_its_file_is_written_again(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, _ = _reset(world)
+    assert _written(here, {DEC_1: SHIFTED, NOTES: CITING}) != []
+    assert _written(here, {NOTES: CITING + "\nMore of it.\n"}) == []
+
+
+def test_a_step_to_another_history_ends_the_reading_though_a_later_reset_is_read(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, _ = _reset(world, ("switch", "-q", "main"))
+    here.commit({"main.md": "Of main.\n"})
+    here.must("switch", "-q", "topic")
+    here.commit({"later.md": "Not cited.\n"})
+    here.must("reset", "-q", "--hard", "HEAD~")
+    assert _written(here, {DEC_1: SHIFTED, NOTES: CITING}) == []
+
+
+@pytest.mark.parametrize("command", ["cherry-pick", "revert"])
+def test_the_commit_that_ends_a_cherry_pick_or_a_revert_is_told_nothing(world, command):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, old = _reset(world, old={"other.md": "Of the old work.\n"})
+    here.commit({DEC_1: SHIFTED, "other.md": "One.\n"})
+    if command == "revert":
+        here.commit({NOTES: CITING})
+        old = here.commit({NOTES: "Nothing.\n", "other.md": "Two.\n"})
+        here.commit({"other.md": "Three.\n"})
+    assert here.git(command, old).returncode == 1, "other.md conflicts"
+    assert (here.repo / ".git" / f"{command.replace('-', '_').upper()}_HEAD").is_file()
+    lines = _written(here, {"other.md": "Solved.\n"})
+    assert here.read() == CITING and lines == [], lines
+
+
+def test_a_linked_worktree_is_told_of_its_own_reset_alone(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here = desk(world)
+    aside = here.repo.parent / "aside"
+    here.must("worktree", "add", "-q", "-b", "topic", str(aside))
+    (aside / NOTES).write_bytes(CITING.encode())
+    here.must("add", "-A", cwd=aside)
+    here.must("commit", "-q", "--no-verify", "-m", "cite", cwd=aside)
+    here.must("reset", "-q", "--soft", "HEAD~", cwd=aside)
+    here.must("switch", "-q", "-c", "elsewhere")
+    here.commit({"plain.md": "Not cited.\n"})
+    (aside / DEC_1).write_bytes(SHIFTED.encode())
+    here.must("add", "-A", cwd=aside)
+    assert any("which you left" in line for line in here.said("commit", "-m", "again", cwd=aside))
+    assert _written(here, {DEC_1: SHIFTED, NOTES: CITING}) == []
+
+
 # -- rows alike that nothing matches ---------------------------------------------------------------------------------------
 
 @silent("after a reset, the lines alike that are not judged are not said")
