@@ -347,6 +347,34 @@ class _Search:
     held: dict[tuple[str, Shape], list["_Held"]] = field(default_factory=dict)
     changed: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     """By `_state`, each text O's own commits gave one of the files: the commit, the name and the path."""
+    whole: dict[tuple[str, str, Shape], list[_Line]] = field(default_factory=dict)
+    """By tip, name and shape, every line of the shape there, those older than O's own commits included."""
+
+    def credit_rows(self, names: dict[str, set[str]]) -> None:
+        """Credits each of O's rows alike to the commit that wrote it at its place (`_Works`), where blame gives them
+        several: rows that one commit wrote have no neighbour to be taken for."""
+        due = [(place, at) for place, held in self.held.items() for at, item in enumerate(held)
+               if len({line.credited for line in item.lines}) > 1]
+        if not due:
+            return
+        paths = {path for (path, _), _ in due}
+        states = {_state(commit, name): (commit, name, path)
+                  for commit, changed in self._changed(set().union(*(names[path] for path in paths)))
+                  for path in paths for name in sorted(names[path] & changed)}
+        read = self.git.read_objects([f"{commit}:{name}" for commit, name, _ in states.values()])
+        held_then = {state: found for state, (commit, name, _) in states.items()
+                     if (found := read[f"{commit}:{name}"]) is not None}
+        shaped = _shaped(self.table_of(BlobTree(self.git, {state: found[0] for state, found in held_then.items()}),
+                                       set(held_then)), {state: found[1] for state, found in held_then.items()}, held_then)
+        for (path, shape), at in due:
+            item = self.held[(path, shape)][at]
+            credited = {line.number: line.credited for line in item.lines}
+            works = _Works(self.git, self.parents, sorted(names[path]), {
+                **{state: shaped.get(state, {}).get(shape, []) for state, found in states.items() if found[2] == path},
+                item.state: [replace(line, credited=credited.get(line.number, ""))
+                             for line in self.whole[(item.tip, item.name, shape)]]})
+            self.held[(path, shape)][at] = replace(item, lines=[line for line in works.written(item.state)
+                                                                if line.number in credited])
 
     def _named_before(self) -> None:
         """Adds the name each file has in each commit where O's own history leaves the judged tree's."""
@@ -359,12 +387,12 @@ class _Search:
                 for path in self.wanted.keys() & renamed.keys():
                     self.names[path].add(renamed[path])
 
-    def _changed(self) -> list[tuple[str, set[str]]]:
-        """The commits of O's own that change one of the files, newest first, each with those of `names` it gives a text
-        none of its parents holds."""
+    def _changed(self, names: set[str]) -> list[tuple[str, set[str]]]:
+        """The commits of O's own that change one of the files `names`, newest first, each with those it gives a text none
+        of its parents holds."""
         read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--name-only",
                               "--no-renames", "-z", "--format=%x01%H%x01", *self.tips, f"^{self.tree.commit}", "--",
-                              *(f":(top,literal){name}" for name in sorted(set().union(*self.names.values())))).stdout
+                              *(f":(top,literal){name}" for name in sorted(names))).stdout
         differs: dict[str, Counter[str]] = {}
         fields = read.split(b"\x01")
         for at in range(1, len(fields) - 1, 2):
@@ -420,7 +448,7 @@ class _Search:
         if not self.wanted or all(len(self.own[tip]) == 1 for tip in self.tips):
             return {}, self._other_number(self.wanted)
         self._named_before()
-        self.changed = {_state(commit, name): (commit, name, path) for commit, changed in self._changed()
+        self.changed = {_state(commit, name): (commit, name, path) for commit, changed in self._changed(set().union(*self.names.values()))
                         for path, names in self.names.items() for name in sorted(names & changed)}
         states = {state: found for state, found in self.changed.items() if found[0] not in self.tips}
         read = self.git.read_objects([f"{commit}:{name}" for commit, name, _ in states.values()])
@@ -559,13 +587,16 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
                  if (name := path if held[path] is not None else renamed.get(path)) is not None}
         read = set(named.values())
         table_then = table_of(old, read)
-        wrote = _credited(_shaped(table_then, old.read_many(sorted(read)), read), table_then,
+        shaped = _shaped(table_then, old.read_many(sorted(read)), read)
+        wrote = _credited(shaped, table_then,
                           lambda lines, tip=tip: attributor.credited(lines, [f"^{tree.commit}", tip], {}),
                           lambda _, by, tip=tip: by in own[tip])
         for path, name in named.items():
             out.names[path].add(name)
             for shape in ours[path].keys() & wrote.get(name, {}).keys():
                 search.held.setdefault((path, shape), []).append(_Held(tip, name, wrote[name][shape]))
+                search.whole[(tip, name, shape)] = shaped[name][shape]
+    search.credit_rows(out.names)
     cited: dict[tuple[str, int], list[Citation]] = {}
     for citation in table.citations:
         if citation.path in ours and _section(citation):

@@ -100,6 +100,15 @@ def judged_tips(git: Git, tips: list[str]) -> list[str]:
             if git.check("rev-list", "-1", "--full-history", "-m", f"{tip}...HEAD", "--", *paths).text.strip()]
 
 
+def brings_text(git: Git, tips: list[str]) -> bool:
+    """Whether the work of one of `tips` changes a text file, which a Citation can stand in, against where it left
+    `HEAD`'s history; never where `HEAD` holds no configuration."""
+    if git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode != 0:
+        return False
+    return any(line and not line.startswith("-\t-\t") for tip in tips if git.shares_history(tip, "HEAD")
+               for line in git.check("diff", "--numstat", "--no-renames", f"HEAD...{tip}").lines)
+
+
 def _judged_paths(configuration: bytes) -> list[str] | None:
     """`.tessera/` and each Registry's storage, as literal pathspecs from the root; None when the configuration does not
     say where they are."""

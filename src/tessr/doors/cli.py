@@ -1862,20 +1862,22 @@ def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> 
     the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
     them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
     from ..citations.rewritten import SQUASH, told_by_squash
-    from .rewrite_hook import judged_tips
+    from .rewrite_hook import brings_text, judged_tips
 
-    tips = judged_tips(git, list(told_by_squash(git).tips))
-    if not tips:
-        return EXIT_OK
+    listed = list(told_by_squash(git).tips)
+    tips = judged_tips(git, listed)
     if git.check("ls-files", "--unmerged", "-z").stdout:
-        print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
-              + colour.out.next("resolve it and stage it, then: tessr check --tree staged", "  "))
+        if tips or brings_text(git, listed):
+            print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
+                  + colour.out.next("resolve it and stage it, then: tessr check --tree staged", "  "))
+        return EXIT_OK
+    if not tips:
         return EXIT_OK
     answer, code = _judged_rewrite(reached, tips, SQUASH, colour, "tessr: what this squash moved is not checked: once the "
                                    "above is settled, run: tessr check --tree staged --was {}")
     if answer is not None:
         said = answer.get("rewritten", {})
-        for notice in rewrite_notices(said, colour.out):
+        for notice in rewrite_notices(said, colour.out, said.get("positions", [])):
             print(notice)
         if answer["errors"]:
             print(SQUASH_STAGED)
