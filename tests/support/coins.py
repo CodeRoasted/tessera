@@ -377,7 +377,7 @@ class Clone:
 
     def ends(self, *numbers: int, tree: str = "HEAD") -> dict[int, tuple[str, str]]:
         """Each of `numbers` with the place it leads to and the title of the document there; for one that leads
-        nowhere, the refusal's code and an empty title."""
+        nowhere, the refusal's code, or the state of a retired one, and an empty title."""
         found = {}
         revision = {"HEAD": "HEAD", "default": self.main, "staged": "", "worktree": None}[tree]
         for number in numbers:
@@ -385,6 +385,9 @@ class Clone:
                 node = self.service.resolve(f"COIN-{number}", tree)
             except TesseraError as refused:
                 found[number] = (refused.diagnostics[0].code, "")
+                continue
+            if "lines" not in node:
+                found[number] = (node["state"], "")
                 continue
             path, (first, _) = node["path"], node["lines"]
             text = self.text(path) if revision is None else self.git("show", f"{revision}:{path}")

@@ -41,7 +41,8 @@ def is_refused(clone: Clone, number: int, standing: str, was: str, title: str, t
     assert {(error["message"], error["next"]) for error in found} == {(sentence.partition("; expected")[0], printed)}
     assert stands(clone, number, tree).startswith(at(clone, title))
     code, title_read = clone.ends(number, tree=tree)[number]
-    assert (code.startswith("E-"), title_read) == (True, ""), f"COIN-{number} leads to {code}, {title_read!r}"
+    nowhere = code == "retired" if standing == "retired" else code.startswith("E-")
+    assert (nowhere, title_read) == (True, ""), f"COIN-{number} leads to {code}, {title_read!r}"
 
 
 # -- a number granted elsewhere ----------------------------------------------------------------------------------------
@@ -346,8 +347,8 @@ def test_the_commit_hook_withholds_the_second_document_and_refuses_the_commit(wo
     assert f"withheld\t{path}\t(another document at the place of COIN-3)" in said, said
     assert f"  next: {choice(kind, 3, 'Gamma', 'Delta')}" in said, said
     assert (commit.returncode != 0, world.git(coins.bare, "for-each-ref")) == (True, before)
-    held = world.tessr(b.repo, "system", "pre-commit", "--json").json()
-    assert {"registry": "coins", "path": path, "place": "COIN-3"} in held.get("withheld", []), held
+    held = b.service.adopt_staged(None)
+    assert held["withheld"] == [{"registry": "coins", "path": path, "place": "COIN-3"}], held
 
 
 # -- everywhere alike --------------------------------------------------------------------------------------------------------
@@ -364,10 +365,14 @@ def test_the_staged_tree_and_the_working_tree_give_the_same_finding(world, kind)
 @every_kind
 def test_a_tree_that_drafts_gives_the_same_finding(world, kind):
     # refs: AC-draft-753603-1
+    """Among its errors, not among what a draft has yet to finish."""
     _, b = two_numbers(world, kind)
     b.service.draft_start()
     b.save("draft every act")
-    is_refused(b, 3, "given", "Gamma", "Delta")
+    found = [(error["code"], f"{error['message']}; expected {error['expected']}, found {error['found']}.",
+              error["next"]) for error in b.answer()["errors"] if error["code"].startswith("E-ENTRY")]
+    assert found == [refusal(kind, 3, "given", "Gamma", "Delta")]
+    assert b.ends(3) == {3: ("E-RESOLVE-PENDING", "")}
 
 
 @every_kind
