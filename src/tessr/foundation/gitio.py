@@ -1140,9 +1140,9 @@ class StoredCommits:
     is absent, it does not know (None), and its caller asks git."""
 
     STEPS = 1000
-    """The most commits `may_hold` reads."""
+    """The most commits `holds` reads."""
     SKEW = 86400
-    """How many seconds a commit may be dated before its parent, clocks differing, and `may_hold` still read past it."""
+    """How many seconds a commit may be dated before its parent, clocks differing, and `holds` still read past it."""
     _COMMIT, _BY_OFFSET, _BY_NAME = 1, 6, 7
     _LARGE = 1 << 31
     _PARENT = re.compile(rb"^parent ([0-9a-f]+)$", re.MULTILINE)
@@ -1171,18 +1171,21 @@ class StoredCommits:
                 [parent.decode("ascii") for parent in self._PARENT.findall(head)], int(made.group(1)))
         return self._known[commit]
 
-    def may_hold(self, commit: str, ancestor: str) -> bool:
-        """Whether `ancestor` can be an ancestor of `commit`: False only where each commit back to the date of
-        `ancestor` is read and none is it."""
+    def holds(self, commit: str, ancestor: str) -> bool | None:
+        """Whether `ancestor`, another commit, is an ancestor of `commit`: False where each commit back to the date of
+        `ancestor` is read and none is it; None where one cannot be read, or after `STEPS`."""
         sought = self._read(ancestor)
         if sought is None:
-            return True
-        seen, asked = {commit}, [commit]
+            return None
+        seen, asked, unread = {commit}, [commit], False
         for at in range(self.STEPS):
             if at == len(asked):
-                return False
+                return None if unread else False
             read = self._read(asked[at])
-            if read is None or ancestor in read[0]:
+            if read is None:
+                unread = True
+                continue
+            if ancestor in read[0]:
                 return True
             if read[1] + self.SKEW < sought[1]:
                 continue
@@ -1190,7 +1193,7 @@ class StoredCommits:
                 if parent not in seen:
                     seen.add(parent)
                     asked.append(parent)
-        return True
+        return None
 
     def _loose(self, commit: str) -> bytes | None:
         path = self.objects / commit[:2] / commit[2:]
@@ -1641,6 +1644,19 @@ class kept_property(cached_property):
         if not failed():
             held[self.attrname] = value
         return value
+
+
+def serve_apart(job: Callable[[], T]) -> T:
+    """`job` served as `serve` does, a part of the request that its answer can do without: a failure of its object
+    reader is raised here, and is not the request's. It remembers in the request's memory."""
+    outer = _SCOPE.get()
+    memory = Memory() if outer is None else outer.memory()
+    token = _SCOPE.set(None)
+    try:
+        with remembering(memory):
+            return serve(job)
+    finally:
+        _SCOPE.reset(token)
 
 
 def serve(job: Callable[[], T], phase: Callable[[], str] | None = None) -> T:

@@ -124,7 +124,8 @@ class OldLine:
 class Alike:
     """The lines of one shape in one file that no order matches with those of `tips`, those of another work with the same
     bytes included, or with `several` one line whose
-    versions in the old work lead to more than one section; `citations`, those of a section they hold; `names`, the
+    versions in the old work lead to more than one section, or with `back` one of which an earlier commit of the old work
+    wrote and no order places; `citations`, those of a section they hold; `names`, the
     file's names in the tips; `wrote`, the commits that wrote such a line there."""
 
     path: str
@@ -134,6 +135,7 @@ class Alike:
     names: tuple[str, ...]
     wrote: frozenset[str]
     several: bool = False
+    back: bool = False
 
 
 @dataclass
@@ -233,17 +235,17 @@ def changed_files(git: Git, tree: Tree, told: Told, default: str | None) -> set[
     squash not committed yet, those `tree` changes, as for the commit after a `git
     reset`."""
     if told.squash or told.left:
-        return _uncommitted_files(git, tree)
+        return uncommitted_files(git, tree)
     return rewritten_files(git, tree.commit, rewritten_block(git, tree.commit, told, default))
 
 
-def _uncommitted_files(git: Git, tree: Tree) -> set[str]:
+def uncommitted_files(git: Git, tree: Tree) -> set[str]:
     cached = ["--cached"] if tree.kind == "index" else []
     changed = set(_named(git.check("diff-index", "--name-only", "--no-renames", "-z", *cached, tree.commit).stdout))
     return changed | set(tree.overlay if tree.kind == "worktree" else ())
 
 
-def _names_in(git: Git, tip: str, tree: Tree) -> dict[str, str]:
+def names_in(git: Git, tip: str, tree: Tree) -> dict[str, str]:
     """The name in `tip` of each file of `tree` that git reads as one of `tip`'s renamed."""
     asked = {"commit": ["diff-tree", "-r", "-M"], "index": ["diff-index", "--cached", "-M"]}.get(
         tree.kind, ["diff-index", "-M"])
@@ -367,7 +369,7 @@ class _Search:
         found = self.git.object_ids([f"{fork}:{path}" for fork in forks for path in self.wanted])
         for fork in forks:
             if any(found[f"{fork}:{path}"] is None for path in self.wanted):
-                renamed = _names_in(self.git, fork, self.tree)
+                renamed = names_in(self.git, fork, self.tree)
                 for path in self.wanted.keys() & renamed.keys():
                     self.names[path].add(renamed[path])
 
@@ -426,11 +428,11 @@ class _Search:
                 return _state(commit, name)
         return None
 
-    def found(self) -> tuple[dict[tuple[str, int], OldLine], list[tuple[str, Shape]]]:
-        """The lines found, by path and line; and the shapes O holds another number of that no one commit accounts
-        for."""
+    def found(self) -> tuple[dict[tuple[str, int], OldLine], list[tuple[str, Shape]], dict[tuple[str, Shape], set[str]]]:
+        """The lines found, by path and line; the shapes O holds another number of that no one commit accounts for; and
+        any other shape of which a line is back that no order places, with the commits that wrote its bytes."""
         if not self.wanted or all(len(self.own[tip]) == 1 for tip in self.tips):
-            return {}, self._other_number(self.wanted)
+            return {}, self._other_number(self.wanted), {}
         self._named_before()
         self.changed = {_state(commit, name): (commit, name, path) for commit, changed in self._changed(set().union(*self.names.values()))
                         for path, names in self.names.items() for name in sorted(names & changed)}
@@ -464,7 +466,13 @@ class _Search:
                          [works.written(item.state) for item in self.held.get((path, shape), [])])
         unmatched = [(path, shape) for path, shape in self._other_number(self.wanted)
                      if (path, self.ours[path][shape][0].number) not in out]
-        return out, unmatched
+        unplaced = {(path, shape): wrote for path, shapes in self.wanted.items() for shape, places in shapes.items()
+                    if (path, shape) not in unmatched and (wrote := {
+                        line.credited for state in first if states[state][2] == path
+                        for line in lines.get(state, {}).get(shape, []) for at in places
+                        if line.text == self.ours[path][shape][at].text
+                        and (path, self.ours[path][shape][at].number) not in out})}
+        return out, unmatched, unplaced
 
     def _other_number(self, wanted: dict[str, dict[Shape, list[int]]]) -> list[tuple[str, Shape]]:
         return [(path, shape) for path, shapes in wanted.items() for shape in shapes if self._counted(path, shape)]
@@ -548,7 +556,7 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         unlisted = set(table.untracked)
         if tree.kind == "worktree" and tree.proposed and not tree.tracked(tree.proposed):
             unlisted.add(tree.proposed)
-        touched |= _uncommitted_files(git, tree) | unlisted
+        touched |= uncommitted_files(git, tree) | unlisted
     judged = sorted(touched & set(paths))
     if not judged:
         return out
@@ -567,7 +575,7 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
     for tip in tips:
         old = CommitTree(git, "was", tip)
         held = old.read_many(sorted(ours))
-        renamed = _names_in(git, tip, tree) if any(data is None for data in held.values()) else {}
+        renamed = names_in(git, tip, tree) if any(data is None for data in held.values()) else {}
         named = {path: name for path in ours
                  if (name := path if held[path] is not None else renamed.get(path)) is not None}
         read = set(named.values())
@@ -602,12 +610,13 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
                  if any(git.is_ancestor(commit, tip) for tip in tips)}
         return [line for number, line in doubt.items() if by[at[number]] not in older]
 
-    def alike(path: str, shape: Shape, held: list[_Held]) -> None:
+    def alike(path: str, shape: Shape, held: list[_Held], back: Collection[str] = ()) -> None:
         mine = sorted([*ours[path][shape], *of_another_work(path, shape, held)], key=lambda line: line.number)
         out.alike.append(Alike(path, tuple(line.number for line in mine),
                                tuple(citation for line in mine for citation in cited[(path, line.number)]),
                                tuple(item.tip for item in held), tuple(item.name for item in held),
-                               frozenset(line.credited for item in held for line in item.lines)))
+                               frozenset({*(line.credited for item in held for line in item.lines), *back}),
+                               back=bool(back)))
 
     for path, shapes in ours.items():
         for shape, mine in shapes.items():
@@ -633,10 +642,14 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
             if committed:
                 search.wanted.setdefault(path, {})[shape] = committed
                 search.names[path] = set(out.names[path])
-    back, uncounted = search.found()
+    back, uncounted, unplaced = search.found()
     out.lines.update(back)
     for path, shape in uncounted:
         alike(path, shape, search.held[(path, shape)])
+    for (path, shape), wrote in unplaced.items():
+        held = search.held.get((path, shape)) or [
+            _Held(tip, name, []) for tip in tips if wrote & own[tip] for name in sorted(out.names[path])[:1]]
+        alike(path, shape, held, wrote)
     return out
 
 
@@ -705,6 +718,8 @@ class Rewriting:
     """Each line that still names the section it named in the old commit, and that `check` refuses told nothing."""
     unproved: set[str] = field(default_factory=set)
     """The Addresses the lines of `alike` cite that hold by a position in a list."""
+    matched: set[tuple[str, int]] = field(default_factory=set)
+    """By path and line, each line found to be one of an old tip."""
     _told: Told | None = None
 
     @property
@@ -774,11 +789,12 @@ class Rewriting:
         return out
 
     def _left(self, asked: list[Question]) -> dict[str, Any]:
-        """The lines of the commits a `git reset` left that the next commit writes again and that cite another section
+        """The lines of the commit a `git reset` left that the next commit writes again and that cite another section
         there: `left`, each with the title it had, the title it has, its choice, and `position`, the Address its section
-        holds by a place in a list."""
+        holds by a place in a list; `alike` and `unproved`; and `matched`, every line that is one of that commit's."""
         fresh = [question for question in asked if question.fresh and question.now is not None]
-        return {"left": [{"location": question.finding.location, "address": question.address, "meaning": question.meaning,
+        return {"matched": self.matched, "alike": self.alike, "unproved": sorted(self.unproved, key=in_number),
+                "left": [{"location": question.finding.location, "address": question.address, "meaning": question.meaning,
                           "now": question.now, "was": question.tip, "next": question.finding.next,
                           **({"position": question.position} if question.position is not None else {})}
-                         for question in fresh]} if fresh else {}
+                         for question in fresh]}

@@ -283,6 +283,9 @@ class Snapshot:
     scopes: dict[str, str | None] = field(default_factory=dict)
     """Each foreign scope the judgement cited, by the coordinate of its store it read (`scopes.coordinate`, ADR-33.2.4),
     None for one never fetched: a lazy fetch that leaves each equal moved nothing of them."""
+    reach: "Reach | None" = None
+    """What the judgement read before its citations: a second one of the same tree in the same request reads it no second
+    time."""
 
 
 STATED = "stated"
@@ -5236,7 +5239,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         coordinate = stamp(git, tree, state) if tree is not None else {"tree": "commit", "commit": None}
         if proposed is not None and tree is not None:
             coordinate["proposed"] = {"path": proposed, "blob": tree.blobs([proposed])[proposed]}
-    taken = Snapshot(tree, coordinate, state) if tree is not None and state is not None else None
+    taken = Snapshot(tree, coordinate, state, reach=reach) if tree is not None and state is not None else None
     said = STATED if fetched else None
     if reach.stop == STOP_CONFIGURATION:
         return Outcome(coordinate, {}, _sorted(errors), arms, fetched=said, snapshot=taken)

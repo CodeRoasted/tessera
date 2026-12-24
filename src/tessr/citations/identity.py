@@ -2079,9 +2079,11 @@ class CitationJudge:
         """The lines `cited` stand on that are lines of an old tip unchanged (`rewritten.old_lines`)."""
         if not rewriting.told.tips or tree.commit is None:
             return OldLines()
-        return old_lines(self.git, Attributor(self.git, self.index, self.state.prefixes(), self.shallow), tree,
-                         rewriting.table, rewriting.told, self.state.coordinate,
-                         {citation.path for citation in cited}, self._table_within)
+        old = old_lines(self.git, Attributor(self.git, self.index, self.state.prefixes(), self.shallow), tree,
+                        rewriting.table, rewriting.told, self.state.coordinate,
+                        {citation.path for citation in cited}, self._table_within)
+        rewriting.matched |= old.lines.keys()
+        return old
 
     def _settle(self, old: OldLines, tree: Tree, table: CitationTable, judgements: dict[str, Judgement],
                 entries: dict[str, _Entry], rewriting: Rewriting, moved: tuple[SectionMove | Confirmation, ...]) -> None:
@@ -2178,10 +2180,11 @@ class CitationJudge:
         """Adds to `rewriting` each citing file with lines not judged of which one can be wrong (ADR-6.2): an Address
         they hold has another title in the judged tree, `entries`, or none, than in an old tip or in a commit that wrote
         one of them. `lines`, those lines; `was`, the tips; `files`, the citing file then each document the lines cite,
-        under every name; `squash`, what brought them; `several`, that the old work cites several sections on each. And
+        under every name; `squash`, what brought them; `several`, that the old work cites several sections on each;
+        `back`, that an earlier commit of the old work wrote one that no order places. And
         `rewriting.unproved`, the Addresses they cite that hold by a position in a list."""
         granted = Granted(lambda: drafts.granted_all(self.state, self.heads), self.state.as_declared)
-        said: dict[tuple[str, tuple[str, ...], bool], tuple[set[int], set[str], set[str]]] = {}
+        said: dict[tuple[str, tuple[str, ...], bool, bool], tuple[set[int], set[str], set[str]]] = {}
         for item in alike:
             differs, documents, positions = False, set(), set()
             for address in sorted({citation.address for citation in item.citations}):
@@ -2203,16 +2206,16 @@ class CitationJudge:
                     differs = differs or any(title is not None and (now is None or granted(title) != granted(now.title))
                                              for title in titles)
             if differs:
-                lines, names, cited = said.setdefault((item.path, item.tips, item.several), (set(), set(), set()))
+                lines, names, cited = said.setdefault((item.path, item.tips, item.several, item.back), (set(), set(), set()))
                 lines.update(item.lines)
                 names.update(set(item.names) - {item.path})
                 cited.update(documents)
                 rewriting.unproved |= positions
         rewriting.alike += [
             {"path": path, "lines": sorted(lines), "was": list(tips), "squash": rewriting.told.squash,
-             **({"several": True} if several else {}),
+             **({"several": True} if several else {}), **({"back": True} if back else {}),
              "files": [path, *_in_bytes(names), *_in_bytes(cited - names - {path})]}
-            for (path, tips, several), (lines, names, cited) in sorted(said.items())]
+            for (path, tips, several, back), (lines, names, cited) in sorted(said.items())]
 
     def _titles_before(self, registry: Registry, number: int, address: str, tip: str, path: str | None,
                        commits: frozenset[str]) -> set[str | None]:

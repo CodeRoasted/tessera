@@ -9,9 +9,11 @@ import posixpath
 import random
 import re
 import stat
+import sys
 import threading
 import time
 import tomllib
+import traceback
 from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager
@@ -32,6 +34,7 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
+from ..citations.again import WrittenAgain
 from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
@@ -56,8 +59,8 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, escaped, fail,
-                                 operand, from_folder, quoted, sent)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
+                                 escaped, fail, operand, from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import Runtime, leads_to_file, said, write_atomic
@@ -2884,19 +2887,12 @@ class Service:
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first,
                                history, was)
         with hook_reading():
-            outcome = self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                                  first, history, was)
-            said = self._left(left, index_file) if left and tree_label == STAGED else {}
-            if not said:
-                return outcome
-            own = outcome.get("rewritten", {})
-            named = {*own.get("positions", ()), *said.get("positions", ())}
-            return {**outcome, "rewritten": {**own, **said, **({"positions": sorted(named, key=in_number)} if named
-                                                               else {})}}
+            return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
+                               first, history, was, left)
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
-               first: bool, history: bool, was: Sequence[str]) -> dict[str, Any]:
+               first: bool, history: bool, was: Sequence[str], left: Sequence[str] = ()) -> dict[str, Any]:
         if was and (changed or propose is not None):
             given = "--changed" if propose is None else "--propose"
             raise fail("E-CLI-USAGE", "--was", f"{given} compares two trees, which --was would read differently",
@@ -2979,6 +2975,14 @@ class Service:
                 outcome["unfinished_files"] = len({path for error in judged.unfinished
                                                    if (path := error.location if error.path is None else error.path)
                                                    != NOWHERE})
+        if left and tree_label == STAGED and "C4" in judged.arms_run and judged.snapshot.tree.commit is not None:
+            said = self._left(git, list(left), judged)
+            if said:
+                own = outcome.get("rewritten", {})
+                outcome["rewritten"] = {**own, **said, "alike": [*own.get("alike", ()), *said.get("alike", ())],
+                                        "positions": sorted({*own.get("positions", ()), *said.get("positions", ())},
+                                                            key=in_number)}
+                outcome["rewritten"] = {name: value for name, value in outcome["rewritten"].items() if value}
         return outcome
 
     def rewritten(self, was: Sequence[str], word: str) -> dict[str, Any]:
@@ -3016,23 +3020,36 @@ class Service:
                                               only=files, was=was) for was in (told, NOTHING))
         return told_so, told_nothing
 
-    def _left(self, left: Sequence[str], index_file: str | None) -> dict[str, Any]:
-        """What the commit hook says of the lines a commit writes again after a `git reset` from `left` (ADR-6.2), each
-        one a check told nothing passes: `left`, and `positions`, the Addresses of theirs a list position gives.
-        It is told and refused for none, so what cannot be judged so is not said."""
-        git = self.history_git.with_index(index_file)
+    def _left(self, git: Git, left: list[str], judged: checking.Outcome) -> dict[str, Any]:
+        """What the commit hook says of the lines a commit writes again after a `git reset` from `left`, the last commit
+        left first (ADR-6.2, `again`): `left`, each one that `judged`, the check just made, passes; `alike`; `positions`,
+        the Addresses of either that a list position gives. Whatever fails here is `unread`, with its cause: the check's
+        answer stands, and the commit goes on."""
+        taken = judged.snapshot
+        refused = {error.location for error in (*judged.errors, *(judged.debt or ()))}
+        names = taken.state.names.files if taken.state.names is not None else ()
+        stored = [checking.TESSERA_DIR.rstrip("/"), *("" if registry.path == ROOT else registry.path
+                                                      for registry in taken.state.registries.values()), *names]
+
+        def told(tip: Told, files: frozenset[str]) -> dict[str, Any]:
+            return checking.run(git, self.index, STAGED, False, self._cache, self._ledgers_read, reach=taken.reach,
+                                snapshot=taken, only=files, was=tip).rewritten
+
+        def read() -> dict[str, Any]:
+            cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
+            return WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told).said(left)
+
         try:
-            told = replace(told_by_hand(git, left), left=True)
-            found, plain = self._apart(git, told, STAGED)
-        except TesseraError:
-            return {}
-        if plain is None:
-            return {}
-        refused = {error.location for error in plain.errors}
-        said = [item for item in found.rewritten.get("left", ()) if item["location"] not in refused]
-        positions = sorted({item["position"] for item in said if "position" in item}, key=in_number)
-        return {"left": [{name: value for name, value in item.items() if name != "position"} for item in said],
-                **({"positions": positions} if positions else {})} if said else {}
+            said = gitio.serve_apart(read)
+        except Exception as exc:
+            if not isinstance(exc, (TesseraError, OSError)):
+                traceback.print_exc(file=sys.stderr)
+            return {"unread": {"cause": cause_of(exc, self.worktree), "was": left[0]}}
+        lines = [item for item in said.get("left", ()) if item["location"] not in refused]
+        positions = {*said.get("unproved", ()), *(item["position"] for item in lines if "position" in item)}
+        return {name: value for name, value in {
+            "left": [{name: value for name, value in item.items() if name != "position"} for item in lines],
+            "alike": said.get("alike", []), "positions": sorted(positions, key=in_number)}.items() if value}
 
     def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole

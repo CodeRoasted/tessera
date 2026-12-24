@@ -4,18 +4,21 @@ staged a squash; and, before a commit, which commits the branch went back from, 
 (`left_tips`).
 
 The proof of a step back is a step of the reflog of `HEAD`, from a commit to one of its ancestors, that a branch's own
-reflog holds too, read by its ids alone. Git gives it; it is asked only where the files git keeps cannot rule such a
-step out (`_can_have_left`), so that a commit after no reset starts no process for it."""
+reflog holds too, read by its ids alone (`_steps_back`). The reflogs and the commits are read from the files git keeps
+(`_Files`, `_Commits`), and git is asked only for what no file gives, so that a commit starts no process for it. What
+cannot be read is an answer too (`Left.unread`): it never ends the hook."""
 
 from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
+from typing import Any
 
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError, cause_of, fail
 from ..foundation.gitio import SQUASHED, Git, StoredCommits
 from ..foundation.wire import REGISTRIES_FILE
 
@@ -129,92 +132,153 @@ APART = (*UNDERWAY, "MERGE_HEAD", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD
 BRANCHES = "refs/heads/"
 _STEP = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) ([0-9a-f]{40}|[0-9a-f]{64}) ")
 
+_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
 Step = tuple[str, str]
 """One entry of a reflog: the commit it left, then the commit it names."""
 
 
-def left_tips(git: Git) -> list[str]:
-    """The heads of the commits the branch checked out went back from and that `HEAD` does not hold."""
+@dataclass(frozen=True)
+class Left:
+    """The commits the branch checked out went back from and that `HEAD` does not hold, none an ancestor of another, the
+    last one left first; and `unread`, what stopped the reading (`unread_left`), None where nothing did."""
+
+    tips: list[str]
+    unread: dict[str, Any] | None = None
+
+
+def unread_left(cause: str, was: str | None) -> dict[str, Any]:
+    """What stopped the reading of the commits a `git reset` left, and the last of them, None where it is not known."""
+    return {"cause": cause, "was": was}
+
+
+def left_tips(git: Git) -> Left:
+    try:
+        return _left(git)
+    except Exception as exc:  # whatever fails here, the commit goes on, and is told so (ADR-26.2.18)
+        return Left([], unread_left(cause_of(exc, git.worktree), None))
+
+
+def _left(git: Git) -> Left:
     folder = git.git_dir()
     if any((folder / name).exists() for name in APART):
-        return []
-    files = _Files.of(folder)
-    if files.branch is None or not files.reftable and not _can_have_left(files):
-        return []
+        return Left([])
     git = git.history()
-    left = _left(git, _branch(git) if files.reftable else BRANCHES + files.branch)
-    return git.heads([tip for tip in left if not git.is_ancestor(tip, "HEAD")]) if left else []
-
-
-# -- the proof, by git -------------------------------------------------------------------------------------------
-
-def _branch(git: Git) -> str | None:
-    read = git.run("symbolic-ref", "--quiet", "HEAD")
-    return read.text.strip() if read.returncode == 0 else None
-
-
-def _left(git: Git, branch: str | None) -> list[str]:
-    """Each commit that the reflog of `HEAD`, read from its last entry back, went back from. A step is passed over where
-    it changes nothing, adds one commit or replaces the last one; any other step but one that goes back ends the
-    reading."""
+    logs = _Reftable(git) if (_common(folder) / "reftable").is_dir() else _Files(folder, _common(folder))
+    branch = logs.branch()
     if branch is None:
-        return []
-    read = git.run("log", "-g", "--format=%H %P", "HEAD", "--")
-    entries = [line.split() for line in read.lines] if read.returncode == 0 else []
-    logs: dict[str, set[Step]] = {}
+        return Left([])
+    commits = _Commits(git, StoredCommits(_common(folder)))
+    tips, lost = _steps_back(logs, branch, commits)
+    head = logs.head(branch) if tips else None
+    found: list[str] = []
+    for tip in tips:
+        if tip != head and tip not in found and not (head is not None and commits.holds(head, tip)):
+            found.append(tip)
+    heads = [tip for tip in found if not any(other != tip and commits.holds(other, tip) for other in found)]
+    return Left(heads, None if lost is None else
+                unread_left(f"commit {lost[:12]} is not in this clone", (heads or [lost])[0]))
 
-    def holds(name: str, step: Step) -> bool:
-        if name not in logs:
-            listed = git.run("log", "-g", "--format=%H", name, "--")
-            ids = listed.lines if listed.returncode == 0 else []
-            logs[name] = set(zip(ids[1:], ids))
-        return step in logs[name]
+
+def _common(folder: Path) -> Path:
+    """The git directory that the worktrees of a clone share, from the one of a worktree."""
+    beside = folder / "commondir"
+    return folder / beside.read_text("utf-8").strip() if beside.is_file() else folder
+
+
+def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") -> tuple[list[str], str | None]:
+    """Each commit that the reflog of `HEAD`, read from its last entry back, went back from, the last one first, and the
+    one the clone does not hold at which the reading ended. A step is passed over where it changes nothing, adds one
+    commit or replaces the last one; any other step but one that goes back ends the reading."""
+    listed = logs.steps(branch)  # a file is read here, and one that cannot be read is said whatever `HEAD` did
+    known: dict[str, set[Step]] = {}
+
+    def on_a_branch(step: Step) -> bool:
+        if branch not in known:
+            known[branch] = set(listed)
+        for name in (branch, *logs.branches_at(step[1])) if step not in known[branch] else (branch,):
+            if name not in known:
+                known[name] = set(logs.steps(name))
+            if step in known[name]:
+                return True
+        return False
 
     tips: list[str] = []
-    for (new, *parents), (old, *replaced) in zip(entries, entries[1:]):
-        if new == old or _passed(old, parents, replaced):
+    for old, new in logs.steps("HEAD"):
+        if new == old:
             continue
-        if not git.is_ancestor(new, old):
+        if not old.strip("0"):
             break
-        if not holds(branch, (old, new)) and not any(holds(name, (old, new)) for name in git.check(
-                "for-each-ref", "--format=%(refname)", "--points-at", new, BRANCHES).lines):
+        after = commits.parents(new)
+        if after is not None and after[:1] == [old]:
+            continue
+        before = commits.parents(old)
+        if after is None or before is None:
+            return tips, (old if before is None else new) if on_a_branch((old, new)) else None
+        if after == before:
+            continue
+        if not commits.holds(old, new) or not on_a_branch((old, new)):
             break
         tips.append(old)
-    return tips
+    return tips, None
 
 
-def _passed(old: str, parents: list[str], replaced: list[str]) -> bool:
-    """Whether a step from `old`, a commit of the parents `replaced`, to one of `parents` adds one commit or replaces
-    the last."""
-    return parents[:1] == [old] or parents == replaced
+class _Commits:
+    """The commits of the clone, from its files, git asked for each one that no file gives."""
 
+    def __init__(self, git: Git, stored: StoredCommits):
+        self.git, self.stored = git, stored
+        self._asked: dict[str, list[str] | None] = {}
 
-# -- what the files rule out -------------------------------------------------------------------------------------
+    def parents(self, commit: str) -> list[str] | None:
+        """The parents of `commit`, None where the clone does not hold it."""
+        found = self.stored.parents(commit)
+        if found is not None:
+            return found
+        if commit not in self._asked:
+            if self.git.has_commit(commit):
+                self._asked[commit] = self.git.check("rev-list", "--parents", "--no-walk", commit, "--").text.split()[1:]
+            else:
+                self._asked[commit] = None
+        return self._asked[commit]
+
+    def holds(self, commit: str, ancestor: str) -> bool:
+        found = self.stored.holds(commit, ancestor)
+        return self.git.is_ancestor(ancestor, commit) if found is None else found
+
 
 @dataclass(frozen=True)
 class _Files:
-    """The files of a clone the reading needs: `folder`, the worktree's own git directory, `common`, the clone's, and
-    `branch`, the one checked out, None on a detached `HEAD`. A clone whose refs are a `reftable` keeps none of them."""
+    """The refs and the reflogs of a clone that keeps them as files: `folder`, the worktree's own git directory, and
+    `common`, the clone's."""
 
     folder: Path
     common: Path
-    branch: str | None
-    reftable: bool
 
-    @staticmethod
-    def of(folder: Path) -> "_Files":
-        beside = folder / "commondir"
-        common = folder / beside.read_text("utf-8").strip() if beside.is_file() else folder
-        if (common / "reftable").is_dir():
-            return _Files(folder, common, "", True)
-        head = (folder / "HEAD").read_text("utf-8", "surrogateescape").strip()
+    def branch(self) -> str | None:
+        """The branch checked out, None on a detached `HEAD`."""
+        head = (self.folder / "HEAD").read_text("utf-8", "surrogateescape").strip()
         opened = f"ref: {BRANCHES}"
-        return _Files(folder, common, head[len(opened):] if head.startswith(opened) else None, False)
+        return BRANCHES + head[len(opened):] if head.startswith(opened) else None
+
+    def head(self, branch: str) -> str | None:
+        """The commit `branch` is at."""
+        path = self.common / branch
+        if path.is_file():
+            return path.read_text("ascii", "replace").strip()
+        return next((oid for oid, name in self._packed() if name == branch), None)
 
     def steps(self, name: str) -> list[Step]:
         """The entries of the reflog of `name`, the last first; none where the clone keeps none."""
         path = (self.folder if name == "HEAD" else self.common) / "logs" / name
-        lines = path.read_bytes().split(b"\n") if path.is_file() else []
+        try:
+            lines = path.read_bytes().split(b"\n")
+        except (FileNotFoundError, NotADirectoryError):
+            return []
+        except OSError:
+            if path.is_dir():
+                return []
+            raise
         return [(found.group(1).decode("ascii"), found.group(2).decode("ascii")) for line in reversed(lines)
                 if (found := _STEP.match(line))]
 
@@ -224,30 +288,50 @@ class _Files:
         for path in sorted(root.rglob("*")):
             if path.is_file() and path.read_bytes().strip() == commit.encode("ascii"):
                 yield BRANCHES + path.relative_to(root).as_posix()
-        packed = self.common / "packed-refs"
-        for line in packed.read_text("utf-8", "surrogateescape").splitlines() if packed.is_file() else ():
-            oid, _, name = line.partition(" ")
+        for oid, name in self._packed():
             if oid == commit and name.startswith(BRANCHES):
                 yield name
 
+    def _packed(self) -> Iterator[tuple[str, str]]:
+        packed = self.common / "packed-refs"
+        for line in packed.read_text("utf-8", "surrogateescape").splitlines() if packed.is_file() else ():
+            oid, _, name = line.partition(" ")
+            yield oid, name
 
-def _can_have_left(files: _Files) -> bool:
-    """Whether a step back can stand in the reflog of `HEAD`, by the files alone: a step that a branch's reflog holds, and
-    that can go back to an ancestor. Where a commit cannot be read so, git is asked."""
-    commits = StoredCommits(files.common)
-    own = set(files.steps(BRANCHES + files.branch))
-    for old, new in files.steps("HEAD"):
-        if new == old:
-            continue
-        if set(old) == {"0"}:
-            return False
-        parents = commits.parents(new)
-        if parents is not None and (parents[:1] == [old] or parents == commits.parents(old)):
-            continue
-        if not commits.may_hold(old, new):
-            return False
-        if (old, new) in own or any((old, new) in files.steps(name) for name in files.branches_at(new)):
-            return True
-        if parents is not None and commits.parents(old) is not None:
-            return False
-    return False
+
+@dataclass(frozen=True)
+class _Reftable:
+    """The refs and the reflogs of a clone that keeps them in a `reftable`, which git alone reads."""
+
+    git: Git
+    READ = 500
+    """How many entries of a reflog one process is asked for."""
+
+    def branch(self) -> str | None:
+        read = self.git.run("symbolic-ref", "--quiet", "HEAD")
+        if read.returncode not in (0, 1):
+            return self.git.check("symbolic-ref", "--quiet", "HEAD").text.strip()
+        name = read.text.strip()
+        return name if name.startswith(BRANCHES) else None
+
+    def head(self, branch: str) -> str | None:
+        return self.git.resolve(branch)
+
+    def steps(self, name: str) -> Iterable[Step]:
+        """The entries of the reflog of `name`, the last first. Each id is asked by its place: `git log -g` ends with no
+        word at a commit the clone lacks. Git ends at the first place the reflog does not hold."""
+        after: str | None = None
+        for first in count(0, self.READ):
+            read = self.git.run("rev-parse", *(f"{name}@{{{at}}}" for at in range(first, first + self.READ)))
+            ids = [line for line in read.lines if _ID.fullmatch(line)]
+            if not ids and first == 0 and self.git.run("reflog", "exists", name).returncode == 0:
+                self.git.check("rev-parse", f"{name}@{{0}}")
+            for before in ids:
+                if after is not None:
+                    yield before, after
+                after = before
+            if len(ids) < self.READ:
+                return
+
+    def branches_at(self, commit: str) -> list[str]:
+        return self.git.check("for-each-ref", "--format=%(refname)", "--points-at", commit, BRANCHES).lines
