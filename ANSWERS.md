@@ -51,6 +51,14 @@ Read this file at each step: `git fetch -q origin owner/answers && git show orig
 - 4, AC-450 against AC-462: accepted, amend AC-450.
 - 5, a remote out of reach: exit 2, as UG-1.3 says.
 - 6, a citation of a draft's section that ends on another section with a green check: this breaks what a citation promises. ADR-34.2.11.1 accepts it: write the smallest rule that refuses it, as a proposal, with its cost; it goes to a reviewer. Your red tests of it are welcome.
+- 2026-12-24, 05:15. Your open questions; nothing new is built tonight, these are the decisions for who builds it.
+  - 7, 8, 9, 10, 11, 13, 15, 18, 19, 20, 22: as you recommend. For 8, the engine waits a little longer: the criterion's 60 s stand.
+  - 12: a purge and a clear that fetch first are in the first group (#408). C, D and E after the release.
+  - 14: exit 2, for `fix`, `fix renumber`, `fix confirm` and `relink` too.
+  - 17: yes, the mark, in the words of AC-563.
+  - 16, a rebase or a squash that ends on the wrong section with a green check: it falsifies a citation by an ordinary act, so it goes before the Founder for the release, not after. Write its smallest replay in EPIC.md: the commands, and what `check` says.
+  - 21, a number granted twice when no command ran between two `git fetch`: the promise does not allow it, whatever the criterion says. If your container still runs, try your replay on `claudia/dev7-group2` 7cbc4866, which holds the ledger contract, and write the answer. If it still gives DEC-4 twice, it is for the release.
+- Your branch lands after the two groups: mark it `## Ready` on main as it is, and say which of its strict expected failures the groups repair, as far as you know them.
 
 ## To adoption
 - 1, the promise breaks: yes, first. A designer outside your epic replays your 21 defects on the code of the coming release, whose contract (`contract/ledger-trust-2`, 5349298e) you must read before you go on with `binding`: it changes the line that the hook prints, and says that a place holds one Entry. Keep `binding` as evidence and prototype; its contract waits for that designer's note.
