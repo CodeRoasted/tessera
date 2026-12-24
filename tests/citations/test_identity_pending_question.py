@@ -327,7 +327,7 @@ def test_sync_leaves_the_rows_that_are_asked_about(world):
 
 def every_state():
     """Every list of one to three rows over every change of the items, from two rows of `HEAD`."""
-    for items in (INSERTED, EXCHANGED, BETWEEN, (NEW, TWO, *START), (GAMMA, ALPHA, BETA)):
+    for items in (INSERTED, EXCHANGED, BETWEEN, (BETA, GAMMA), (ALPHA, GAMMA), (NEW, TWO, *START), (GAMMA, ALPHA, BETA)):
         for size in (1, 2, 3):
             for now in itertools.product(range(1, 6), repeat=size):
                 if max(now) <= len(items):
@@ -352,10 +352,10 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
         scene.write(f"docs/dec/DEC-{number}.md", rules(*items, number=number))
         scene.write(file, text[file])
         for (row, verdict), times in read(START, (1, 2), items, now).owed(now).items():
-            owed[file, row, verdict if verdict == "asked" else f"DEC-{number}.{verdict}"] = times
+            owed[file, row, f"DEC-{number}.{verdict}" if isinstance(verdict, int) else verdict] = times
     found = scene.found()
-    said = Counter((one.file, int(one.found.rsplit(".", 1)[1]),
-                    one.expected if one.next == FIX else "asked" if one.asks else one.code) for one in found)
+    said = Counter((one.file, int(text[one.file].splitlines()[one.line - 1].rsplit(".", 1)[1]),
+                    one.expected if one.next == FIX else "asked" if one.asks else "refused") for one in found)
     by_state = {f"lists/{number}.md": state for number, state in zip(numbers, states)}
     wrong = [(by_state[key[0]], *key[1:], owed[key], said[key]) for key in sorted(owed.keys() | said.keys())
              if owed[key] != said[key]]
@@ -364,6 +364,6 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
     assert len(asked) > 5 and len(found) - len(asked) > 5
     for question in asked:
         first_action(scene, question)
-    assert {one.next for one in scene.found()} == {FIX}, "a list is asked about after every row of it was answered"
+    assert not any(one.asks for one in scene.found()), "a list is asked about after every row of it was answered"
     scene.fix()
-    assert scene.found() == []
+    assert "E-CITE-STALE" not in {one.code for one in scene.found()}

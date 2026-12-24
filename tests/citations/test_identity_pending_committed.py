@@ -139,25 +139,50 @@ def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_i
     assert scene.text(name) == text(3)
 
 
-@pytest.mark.parametrize("change", ["New taken back", "Alpha taken out"])
-def test_a_row_left_alone_is_followed_where_blame_finds_its_old_neighbour_in_place(world, change):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """As above, one change by commit, to the row 2 of `Alpha.` that blame gives to `Beta.`. Then an item above `Beta.`
-    goes, and `Beta.` is at 2 again: blame refuses nothing, and the row of `HEAD` cites `Alpha.` all the same."""
-    scene = Scene(world, {"list.md": bare(1, 2)})
+def alone(scene: Scene) -> None:
+    """Two commits of one change each: `New.` and the repair, then the row of `Beta.` out. The row 2 left is `Alpha.`'s,
+    and blame gives it to the first commit of all, where it was `Beta.`'s."""
     scene.items(*INSERTED)
     scene.fix()
     scene.commit("New, and the repair")
     scene.write("list.md", bare(2))
     scene.commit("the row of Beta out")
     assert scene.found("HEAD") == []
-    scene.items(*(START if change == "New taken back" else (NEW, BETA, GAMMA)))
-    (found,) = scene.found()
-    assert (found.file, found.line) == ("list.md", 3)
-    if change == "New taken back":
-        assert (found.next, found.expected, found.found) == (FIX, at(1), at(2))
+
+
+WHERE = ["the working tree", "a commit", "a merged branch", "a renamed file"]
+
+
+@pytest.mark.parametrize("where", WHERE)
+@pytest.mark.parametrize("change", ["New taken back", "Alpha taken out"])
+def test_a_row_that_blame_gives_to_its_neighbour_keeps_its_own_meaning(world, change, where):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """An item above `Beta.` goes, and `Beta.` is at 2 again: blame refuses nothing, and the row is `Alpha.`'s."""
+    scene, file, back = Scene(world, {"list.md": bare(1, 2)}), "list.md", change == "New taken back"
+    if where == "a merged branch":
+        scene.git("checkout", "-q", "-b", "work")
+    alone(scene)
+    if where == "a renamed file":
+        file = "renamed.md"
+        scene.git("mv", "list.md", file)
+        scene.commit("the file renamed")
+        assert scene.found("HEAD") == []
+    scene.items(*(START if back else (NEW, BETA, GAMMA)))
+    if where != "the working tree":
+        scene.commit(change)
+    if where == "a merged branch":
+        scene.git("checkout", "-q", "main")
+        scene.write("other.md", "A file that cites nothing.\n")
+        scene.commit("another file")
+        scene.git("merge", "-q", "--no-ff", "-m", "merged", "work")
+    (found,) = scene.found("worktree" if where == "the working tree" else "HEAD")
+    assert (found.file, found.line) == (file, 3)
+    if back:
+        assert (found.code, found.next, found.expected) == ("E-CITE-STALE", FIX, at(1))
         scene.fix()
-        assert scene.text("list.md") == bare(1)
+        assert scene.text(file) == bare(1)
+    else:
+        assert found.code == "E-CITE-IDENTITY" and f'cites "{ALPHA}"' in found.message, found
 
 
 def test_a_row_keeps_its_meaning_when_the_item_of_the_row_it_stands_for_in_blame_is_taken_out(world):
@@ -202,7 +227,9 @@ def still_asked(scene: Scene, name: str, text, commit: str, tree: str) -> None:
     """The row 1, alone in its file, is asked about by the name of `commit`, and `tessr fix` leaves it."""
     (question,) = scene.asked(tree)
     assert (question.line, question.found) == (*lines_of(text(1), 1), at(1))
-    assert f"commit {commit[:12]} (Test)" in question.message, question.message
+    assert question.message == (f'{at(1)} is "{NEW}" now, and nothing tells whether commit {commit[:12]} (Test) '
+                                "repaired this line")
+    assert question.next == "on this line, write the address you mean and a word that no such line holds, in a new commit"
     assert not scene.fix(), f"`tessr fix` moved the row of {NEW}"
 
 
@@ -309,6 +336,55 @@ def test_a_merge_repaired_in_progress_is_green_during_and_after(world, onto):
     assert scene.found("staged") == []
     scene.git("commit", "-q", "-m", "merged")
     assert scene.found("HEAD") == []
+
+
+def test_a_merge_in_progress_that_does_not_touch_the_file_reads_its_lone_row_as_on_a_commit(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.git("checkout", "-q", "-b", "other")
+    scene.write("other.md", "A file that cites nothing.\n")
+    scene.commit("another file")
+    scene.git("checkout", "-q", "main")
+    alone(scene)
+    scene.git("merge", "-q", "--no-commit", "--no-ff", "other")
+    assert (scene.repo / ".git" / "MERGE_HEAD").exists(), "no merge is in progress: the case proves nothing"
+    assert scene.found() == [] and scene.found("staged") == []
+    assert not scene.fix(), f"the row of {ALPHA} was moved"
+
+
+TAKEN_OUT = ["before the fix", "after the fix"]
+
+
+@pytest.mark.parametrize("when", TAKEN_OUT)
+def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, when):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(BETA, GAMMA)
+    first, second = scene.found()
+    assert (first.code, first.line) == ("E-CITE-IDENTITY", 3)
+    assert (second.code, second.line, second.expected, second.next) == ("E-CITE-STALE", 4, at(1), FIX)
+    if when == "after the fix":
+        scene.fix()
+        assert scene.text("list.md") == bare(1, 1)
+        (left,) = scene.found()
+        assert (left.code, left.line) == ("E-CITE-IDENTITY", 3)
+        scene.write("list.md", bare(1))
+    else:
+        scene.write("list.md", bare(2))
+        scene.fix()
+    assert scene.text("list.md") == bare(1)
+    assert scene.found() == []
+    assert not scene.fix()
+    scene.commit("Alpha and its row out")
+    assert scene.found("HEAD") == []
+
+
+def test_the_row_of_an_item_taken_out_is_refused_beside_a_row_added(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(BETA, GAMMA)
+    scene.write("list.md", bare(1, 2, 2))
+    assert [one.line for one in scene.found() if one.code == "E-CITE-IDENTITY"] == [3]
 
 
 def test_the_question_is_of_the_file_that_holds_it_alone(world):

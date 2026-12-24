@@ -45,6 +45,17 @@ def test_a_row_out_and_one_added_at_the_last_repaired_address_reads_as_repaired(
     assert not scene.fix()
 
 
+def test_the_refused_row_of_an_item_taken_out_passes_where_another_row_is_taken_out_too(world):
+    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    """`Alpha.` and the row of `Beta.` are out, and `Alpha.`'s row stays: the bytes of `Beta.`'s repair."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(BETA, GAMMA)
+    assert [one.line for one in scene.found()] == [3, 4]
+    scene.write("list.md", bare(1))
+    silent(scene)
+    assert not scene.fix()
+
+
 def test_an_answer_in_part_can_leave_an_added_row_that_reads_as_it_was(world):
     # refs: ADR-6.2
     """The rows mean `New.`, `Alpha.` and `Beta.`; `Alpha.`'s alone is answered."""

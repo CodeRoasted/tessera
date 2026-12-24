@@ -178,45 +178,56 @@ def worded(line: str, word: int) -> str:
 
 @dataclass(frozen=True)
 class Reading:
-    """What `check` owes each row, by its place: the number `tessr fix` writes, or a question."""
+    """What `check` owes each row, by its place: the number `tessr fix` writes, a question, or the refusal of a row
+    whose item is gone."""
 
     rewrites: dict[int, int]
     asked: frozenset[int]
+    refused: frozenset[int] = frozenset()
 
     def owed(self, rows: tuple[int, ...]) -> Counter[tuple[int, object]]:
         """How many rows of each number are owed what: of two rows with the same bytes, nothing tells which is which."""
         return Counter([(rows[row], number) for row, number in self.rewrites.items()] +
-                       [(rows[row], "asked") for row in self.asked])
+                       [(rows[row], "asked") for row in self.asked] + [(rows[row], "refused") for row in self.refused])
 
 
 def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...], rows: tuple[int, ...]) -> Reading:
     """ADR-6.2 for lines alike, and for one with no other alike: `HEAD` holds the items `before` and the rows
-    `old_rows`, the tree the items `now` and `rows`. A row whose item is out of the tree has moved and has no
-    repair, so that no list which held it reads as repaired: ADR-6.2 does not say it in words, and `Campaign` compares
-    no such list with `check`."""
+    `old_rows`, the tree the items `now` and `rows`."""
     place = {item: number for number, item in enumerate(now, 1)}
     goes = {number: place.get(before[number - 1]) for number in old_rows}
-    moved = [number for number in old_rows if goes[number] != number]
-    if not moved:
-        return Reading({}, frozenset())
+    moved = [number for number in old_rows if goes[number] not in (number, None)]
     if len(old_rows) == len(rows) == 1:
         (old,), (row,) = old_rows, rows
-        if row == old and goes[old] is not None:
-            return Reading({0: goes[old]}, frozenset())
-        return Reading({}, frozenset({0} if row == old or goes[old] not in (row, None) else ()))
-    held, was, written = Counter(rows), Counter(moved), Counter(goes[number] for number in moved)
+        if row == old:
+            return Reading({0: goes[old]} if moved else {}, frozenset(), frozenset({0} if goes[old] is None else ()))
+        return Reading({}, frozenset({0} if moved and row != goes[old] else ()))
+    was, written = Counter(moved), Counter(goes[number] for number in moved)
+    gone = Counter(number for number in old_rows if goes[number] is None)
+    beyond = Counter(rows)
+    beyond.subtract(written)
+    if all(count >= 0 for count in beyond.values()) and not any(beyond[number] > 0 for number in was):
+        gone = Counter({number: min(count, beyond[number]) for number, count in gone.items()})
+    refused = first_of(rows, range(len(rows)), gone)
+    beside = [row for row in range(len(rows)) if row not in refused]
+    if not moved:
+        return Reading({}, frozenset(), frozenset(refused))
+    held = Counter(rows[row] for row in beside)
     as_it_was = all(held[number] == count for number, count in was.items())
     repaired = all(held[number] >= count for number, count in written.items())
-    if as_it_was and set(written) == {None}:
-        return Reading({}, frozenset(row for row, number in enumerate(rows) if number in was))
-    if as_it_was and not repaired and None not in written:
-        return Reading({row: goes[number] for row, number in enumerate(rows) if number in was}, frozenset())
+    if as_it_was and not repaired:
+        return Reading({row: goes[rows[row]] for row in beside if rows[row] in was}, frozenset(), frozenset(refused))
     if repaired and not as_it_was:
-        return Reading({}, frozenset())
-    still, left = Counter(number for number in old_rows if goes[number] == number), []
-    for row, number in enumerate(rows):
-        if still[number]:
-            still[number] -= 1
-        else:
-            left.append(row)
-    return Reading({}, frozenset(left))
+        return Reading({}, frozenset(), frozenset(refused))
+    still = first_of(rows, beside, Counter(number for number in old_rows if goes[number] == number))
+    return Reading({}, frozenset(beside) - set(still), frozenset(refused))
+
+
+def first_of(rows: tuple[int, ...], places, wanted: Counter[int]) -> list[int]:
+    """The first of `places` whose rows are `wanted`, as many of each number."""
+    wanted, out = Counter(wanted), []
+    for row in places:
+        if wanted[rows[row]] > 0:
+            wanted[rows[row]] -= 1
+            out.append(row)
+    return out
