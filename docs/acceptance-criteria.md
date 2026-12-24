@@ -14056,11 +14056,12 @@ hook with "see DOC-1".
   status doc`, `list` of `doc`, `find` with `registry` `doc`, `find` with `words` and no `registry`, `find` with `plan`,
   and `tessr find doc` in a shell. On a variant with a Global registry that lost a row, `list` and `find` of it and
   `brief` of a name it declares are refused the same, at its key. No answer there holds an empty `entries`, `hits` or
-  `citers`, or says `never allocated`; `kinds` answers `doc` with `counter` `null`, and `hint` answers `"partial_reason": "unfetched"`.
+  `citers`, or says `never allocated`; `kinds` answers `doc` with `counter` `null`, and `hint` answers
+  `"partial_reason": "unfetched"`.
 - **A Registry just declared.** In a clone that fetched its ledgers, a new Registry `specs` holds the unnumbered file
   `docs/specs/draft.md`: `brief`, `cites` and `citers` of `SPEC-1`, `list` and `find` of `specs`, and `find` with
-  `words` alone are refused `E-CHECK-LEDGER` with one same `next:`, the one `tessr check` gives; `find` of `doc` answers. With that file
-  removed, `list` and `find` of `specs` answer an empty list.
+  `words` alone are refused `E-CHECK-LEDGER` with one same `next:`, the one `tessr check` gives; `find` of `doc`
+  answers. With that file removed, `list` and `find` of `specs` answer an empty list.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
