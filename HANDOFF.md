@@ -81,6 +81,15 @@ Written for a successor who knows nothing of the session. Each piece has its con
 - **Tests to add,** the behaviour being right by hand: a table row, a File registry's file that moved, the horizon, a CR LF copy outside `docs/`, a tree of more than 256 files, a file that is not `.md` in the storage (`judges/renamed-files/second/`).
 - **For the contract:** a row of the global registry that cites, moved in its file, is refused for `cited_from`; an entry whose recorded text lay in an excluded folder at the baseline, brought back and then edited, is old under `"all"` and new under `"named"`: ADR-21.2 decides neither.
 
+## Left by the nine findings of the audits (piece 5a)
+
+From its judge (`judges/ten-findings/` on `epic/check--judges`), none a loss, in the order of their weight:
+- **A URL read as an id:** `http://e.com/priv::REQ-001`, with the own scope `priv` and a strict registry, is refused `E-CITE-PADDED` or `-WIDTH`, and `tessr fix` rewrites the URL; the bare `http://e.com/REQ-001` gets no finding, and AC-424 asks the same of both. It happens after any `/`. New with the piece, rare.
+- **Tests to add,** the behaviour being right where it was probed by hand: a refused lazy fetch that stands in place of the finding; adoption with a storage in flight, in a repair, and rows refused elsewhere; own scope at a line's start, in untracked files, in the record's key, counted twice; duplicate nodes kept by a refused form; the "(read as …)" of a field; a stale renamed name on a padded id; the storage path in the mentions; a mode change ignored.
+- `check` does not judge a candidate's form or shape, which the hook refuses after it has granted the number: 9 of 46 green random sets. Main does the same.
+- A file name with a tab breaks a printed diff; `setup detect` prints LF diffs for a CR LF configuration (4 of 20 do not apply); `fix renumber --plan` leaves out `.tessera/moves`, where AC-289 says "every file".
+- With the index repaired and the working tree still broken, a granted id is refused `E-CITE-UNKNOWN` until the file is repaired. Shape checks, the adoption plan and a link's destination still do not read a padded or draft id after the own scope.
+
 ## A finding cannot move from one list of accepted findings to the other
 
 Found by the designer of the hook (`judges/hook/t3.py` on `epic/check--judges`), in the full check too: a finding accepted in `ignore.toml` cannot be moved to `citations.debt`, `history` or `exclude`, nor back. The new acceptance alone is refused as stale; with the old one removed in the same commit, the finding itself is refused. The stale finding's `next:` so leads to a second refusal. UGD-7.3.2 says "Keep a finding in one list" on `epic/check--hook-contract`. **Recommended:** a change to `.tessera/registries.toml`'s outcome lists and `.tessera/ignore.toml` alone is judged with its own lists. No contract yet.
