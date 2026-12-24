@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from support.drafts import ADR, DRAFTS_REGISTRIES, FILES, MOVES, TASKS_REF
-from support.failingwrites import WRITE, files, refuse_writes
+from support.failingwrites import SYNC, WRITE, files, refuse_writes
 from support.pairs import Pair, pairs
 from support.world import write_lf
 from tessr.engine.service import MintRequest, Service
@@ -91,6 +91,32 @@ def test_a_mint_whose_mark_is_not_written_writes_its_entry_and_names_its_number(
     pair.faults.disarm()
     assert pair.run("system", "fetch").code == 0
     assert mark(pair) == pair.shared()[ADR]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows opens no folder to sync it")
+@each_error
+@pytest.mark.parametrize("command", ["mint", *COMMANDS])
+def test_a_mark_whose_folder_is_not_synced_is_said_with_each_number_given(copy, command, error):
+    # refs: AC-draft-fd2ea1-5
+    """The mark's file is written and renamed, and the sync of `.git/tessera` that keeps the rename fails."""
+    pair = copy()
+    if command != "mint":
+        prepared(pair, command)
+    held = pair.shared()[ADR]
+    pair.faults.arm(pair.clone, error, SYNC, name="tessera", after_push=True)
+    stopped = pair.run(*COMMANDS.get(command, ("mint", "adr", "Use Postgres")), "--json")
+    assert pair.faults.fired() and set(pair.faults.steps()) == {(SYNC, ".git/tessera")}, pair.faults.steps()
+    pair.faults.disarm()
+    refused = errors(stopped)
+    assert stopped.code == 1 and list(refused) == ["E-ALLOC-MARK"], stopped.out
+    told, given = refused["E-ALLOC-MARK"], ["DEC-4", "DEC-5"] if command in ("sync", "stop") else ["DEC-4"]
+    assert told["location"] == LOCATION and told["next"] == NEXT[command], told
+    assert all(number in told["message"] for number in given), told
+    assert os.strerror(getattr(errno, error)) in told["found"], told
+    granted = pair.shared()[ADR]
+    assert pair.world.git(pair.remote, "rev-list", "--count", f"{held}..{granted}") == "1"
+    assert command == "adopt" or all((pair.clone / f"docs/adr/{number}.md").is_file() for number in given)
+    assert pair.run("system", "fetch").code == 0 and mark(pair) == granted
 
 
 def test_each_of_two_mints_of_one_ledger_commit_names_its_own_number(copy, monkeypatch):

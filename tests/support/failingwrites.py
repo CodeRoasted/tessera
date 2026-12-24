@@ -21,7 +21,7 @@ CONTROL_ENV = "TESSR_TEST_FAILING_WRITES"
 WAITS_ENV = "TESSR_TEST_START_SECONDS"
 CREATE, WRITE, SYNC, PUBLISH, DELETE, FOLDER = "create", "write", "sync", "publish", "delete", "folder"
 STEPS = (CREATE, WRITE, SYNC, PUBLISH, DELETE, FOLDER)
-"""A file opened to be created or emptied; bytes written; a file synced; a file given its path, by a rename or a link;
+"""A file opened to be created or emptied; bytes written; a file or a folder synced; a file given its path, by a rename or a link;
 a file deleted; a folder made where none stands."""
 SHORT, HALF, TORN, EXIT, APPEAR = "short", "half", "torn", "exit", "appear"
 """The faults beside an errno's name: half of the bytes taken once and nothing raised; half taken, then `ENOSPC` at each
@@ -35,7 +35,7 @@ FOREIGN = "Another program's text.\n"
 SHIM = APPEND + f'''
 import os as _os, sys as _sys
 if _os.environ.get("{CONTROL_ENV}"):
-    import builtins as _builtins, errno as _errno, functools as _functools, json as _json, threading as _threading
+    import builtins as _builtins, errno as _errno, functools as _functools, json as _json, stat as _stat, threading as _threading
 
     class _Writes:
         def __init__(self):
@@ -133,8 +133,8 @@ if _os.environ.get("{CONTROL_ENV}"):
             if fault is not None:
                 raise _writes.error(fault, path)
         fd = _open(path, flags, *rest, **options)
-        if flags & (_os.O_WRONLY | _os.O_RDWR):
-            found = _os.fstat(fd)
+        found = _os.fstat(fd)
+        if flags & (_os.O_WRONLY | _os.O_RDWR) or _stat.S_ISDIR(found.st_mode):
             _writes.open_files[fd] = (path, found.st_dev, found.st_ino)
         return fd
 
