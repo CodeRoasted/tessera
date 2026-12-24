@@ -445,6 +445,10 @@ guessing which file a vanished one became.
     B is cut by `info/grafts`, the read refuses `E-RESOLVE-SHALLOW` (exit 2), with its usual `next:`,
     and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. A replace ref cuts nothing, in a
     shallow clone too: the read ignores it, as the judgement of a Citation does (UGD-8.3.6), and walks the true history.
+    So does every git that Tessera starts, by `GIT_NO_REPLACE_OBJECTS` in its environment: a replace ref over a
+    commit of the Default branch or of a Ledger would hide a number that landed or was granted, and a declaration
+    whose Ledger is live. `git status` still follows it, and may then differ from what `tessr` says of `HEAD`.
+    `info/grafts` is another matter: git reads it still (ADR-2.4).
     The identity baseline does not bound this read: it bounds where a Citation's meaning is read, and says nothing of a
     prefix it did not declare, so a read that stopped at it would drop every number removed before it and leave that
     number free to be granted again.
