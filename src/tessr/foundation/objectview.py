@@ -5,10 +5,13 @@ view never changes. A view belongs to one object store: the clone's, or that of 
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
+import shutil
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
@@ -22,11 +25,16 @@ SHALLOW = "shallow"
 GRAFTS = "info/grafts"
 _KEPT = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
+_ELSEWHERE = frozenset({"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_GRAFT_FILE", "GIT_INDEX_FILE",
+                        "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"})
+"""The variables that lead git to a file outside its git directory."""
+_PACKS = "objects/pack"
 _CONFIG = """[core]
 \trepositoryformatversion = 1
 \tbare = true
 \tlongPaths = true
 \tattributesFile = /dev/null
+\tcommitGraph = false
 [extensions]
 \tobjectFormat = {object_format}
 """
@@ -51,6 +59,15 @@ class View(NamedTuple):
     shallow: bytes | None
     grafts: bytes | None
 
+    def cut(self) -> frozenset[str]:
+        """The commits whose parents `shallow` hides. Git reads an id in capitals as the same id, here and in `grafted`."""
+        return frozenset((self.shallow or b"").decode("ascii", "replace").lower().split())
+
+    def grafted(self) -> dict[str, list[str]]:
+        """The parents that each line of `info/grafts` gives its commit."""
+        lines = (self.grafts or b"").decode("ascii", "replace").lower().splitlines()
+        return {named[0]: named[1:] for line in lines if not line.startswith("#") and (named := line.split())}
+
 
 def _files(object_format: str, shallow: bytes | None, grafts: bytes | None) -> dict[str, bytes]:
     """Every file of a view, by its path in it."""
@@ -72,14 +89,10 @@ def _digest(files: dict[str, bytes]) -> str:
 def _write(path: Path, files: dict[str, bytes]) -> None:
     """The view written beside `path`, then renamed into place; one written there meanwhile is kept. Post: the view is at
     `path`, whole; or `Unwritten`, and nothing of it is left."""
-    made = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}")
+    made = _apart(path.parent, path.name)
     try:
         try:
-            for directory in (made, made / "refs"):
-                directory.mkdir()
-            for name, data in files.items():
-                (made / name).parent.mkdir(exist_ok=True)
-                write_atomic(made / name, data, sync=False)
+            _lay(made, files)
             rename(made, path)
         except BaseException:
             if made.is_dir():
@@ -90,13 +103,27 @@ def _write(path: Path, files: dict[str, bytes]) -> None:
             raise unwritten(path, refusal) from refusal
 
 
-def current(store: Store) -> View:
-    """The view of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use. The engine
+def _apart(folder: Path, name: str) -> Path:
+    """A folder in `folder` that this thread alone makes."""
+    return folder / f".{name}.{os.getpid()}.{threading.get_ident()}"
+
+
+def _lay(made: Path, files: dict[str, bytes]) -> None:
+    """A git directory with no ref, made at `made` of `files`."""
+    for directory in (made, made / "refs"):
+        directory.mkdir()
+    for name, data in files.items():
+        (made / name).parent.mkdir(exist_ok=True)
+        write_atomic(made / name, data, sync=False)
+
+
+def current(store: Store, folder: Path | None = None) -> View:
+    """The view, in `folder` or among the repository's own, of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use. The engine
     deletes at its start every view it finds (`clear`), so one that is there is its own."""
     shallow, grafts = read_private(store.shallow), read_private(store.grafts)
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
-    folder = store.git_dir.joinpath(*FOLDER)
+    folder = folder or store.git_dir.joinpath(*FOLDER)
     view = View(folder / digest, digest, shallow, grafts)
     if view.path.is_dir():
         return view
@@ -128,3 +155,74 @@ def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[
                GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
                GIT_NO_REPLACE_OBJECTS="1")
     return env
+
+
+# -- a fetch apart (ADR-29.2.5) ------------------------------------------------------------------------------------
+
+@contextmanager
+def fetching(store: Store, view: View) -> Iterator[Path]:
+    """An empty repository beside `view`, cut where it is, for one `git fetch` of objects that `store` lacks: nothing
+    damaged is in its reach. It is gone when the block ends; an engine that starts deletes one that was left."""
+    made = _apart(view.path.parent, "fetch")
+    try:
+        try:
+            _lay(made, _files(store.object_format, view.shallow, None))
+            (made / _PACKS).mkdir(parents=True)
+        except OSError as refusal:
+            raise unwritten(made, refusal) from refusal
+        yield made
+    finally:
+        if made.is_dir():
+            remove_tree(made)
+
+
+def fetch_environment(inherited: Mapping[str, str], made: Path) -> dict[str, str]:
+    """What a `git fetch` into `made` starts in: `inherited`, with its login, and no way to another repository."""
+    return {**{name: value for name, value in inherited.items() if name.upper() not in _ELSEWHERE}, "GIT_DIR": str(made)}
+
+
+def take(made: Path, objects: Path, object_format: str) -> None:
+    """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
+    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end."""
+    digest_bytes = hashlib.new(object_format).digest_size
+    for pack in sorted((made / _PACKS).glob("pack-*.pack")):
+        name = pack.stem
+        if _taken(objects, name):
+            with open(pack, "rb") as file:
+                file.seek(-digest_bytes, os.SEEK_END)
+                name = f"pack-{file.read().hex()}"
+            if _taken(objects, name):
+                continue
+        for file in sorted(pack.parent.glob(f"{pack.stem}.*"), key=lambda path: path.suffix == ".idx"):
+            _move(file, objects / "pack" / f"{name}{file.suffix}")
+
+
+def _taken(objects: Path, name: str) -> bool:
+    return any(os.path.lexists(objects / "pack" / f"{name}{suffix}") for suffix in (".pack", ".idx"))
+
+
+def _move(source: Path, target: Path) -> None:
+    """`source` renamed to `target`, or, from another disk, copied beside it first under a name that git's upkeep
+    deletes."""
+    try:
+        try:
+            rename(source, target)
+        except OSError as refusal:
+            if refusal.errno != errno.EXDEV:
+                raise
+            beside = target.with_name(f"tmp_{target.name}.{os.getpid()}.{threading.get_ident()}")
+            try:
+                shutil.copy(source, beside)
+                rename(beside, target)
+            finally:
+                if os.path.lexists(beside):
+                    remove(beside)
+    except OSError as refusal:
+        raise unwritten(target, refusal) from refusal
+
+
+def alternate(path: str) -> str:
+    """`path` as one entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`: in double quotes where it holds the separator."""
+    if os.pathsep not in path and not path.startswith('"'):
+        return path
+    return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'

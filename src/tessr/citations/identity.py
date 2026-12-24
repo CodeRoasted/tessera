@@ -350,7 +350,7 @@ class Shallow:
     @staticmethod
     def read(git: Git) -> "Shallow":
         view = git.view()
-        return Shallow(frozenset((view.shallow or b"").decode("ascii").split()), view.digest)
+        return Shallow(view.cut(), view.digest)
 
 
 class _Fallback(Exception):

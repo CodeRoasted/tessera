@@ -587,12 +587,12 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
 
 
 def has_grafts(git: Git) -> bool:
-    return (git.view().grafts or b"").strip() != b""
+    return bool(git.view().grafted())
 
 
-def shallow_commits(git: Git) -> set[str]:
+def shallow_commits(git: Git) -> frozenset[str]:
     """The commits whose parents this clone's `shallow` file hides, as the request's object view holds it."""
-    return set((git.view().shallow or b"").decode("ascii", "replace").split())
+    return git.view().cut()
 
 
 def holds_start(git: Git, start: str | None) -> bool:
@@ -610,9 +610,7 @@ def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     if whole is None or tip is None or not holds_start(git, start):
         return whole
     walked = beyond_horizon(git, tip, start)
-    grafts = {line.split()[0] for line in (git.view().grafts or b"").decode("ascii", "replace").splitlines()
-              if line.strip() and not line.startswith("#")}
-    if walked & grafts:
+    if walked & git.view().grafted().keys():
         return "grafts"
     return "shallow" if walked & shallow_commits(git) else None
 

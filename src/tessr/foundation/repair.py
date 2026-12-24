@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import operand
+from .gitio import read_private
+from .objectview import alternate
 from .runtime import read_bytes
 from .wire import REGISTRIES_FILE
 from .words import page
@@ -26,6 +28,7 @@ PACK_FILE = re.compile(r"(pack-(?:[0-9a-f]{64}|[0-9a-f]{40}))\.(pack|idx)")
 ID = re.compile(r"[0-9a-f]{64}|[0-9a-f]{40}")
 LISTINGS = ("multi-pack-index", "multi-pack-index.d")
 """The multi-pack-index and the folder of a chain of them, which git can write again."""
+UNGRAPHED = "-c core.commitGraph=false"
 UNMAINTAINED = "--no-auto-maintenance"
 """On every fetch that a line prints (ADR-29.2.5): the `git gc --auto` that a fetch can start deletes the packs of a store
 that it reads from a repository with no ref to them."""
@@ -46,11 +49,14 @@ class Places:
 
     def __init__(self, git: Git):
         self.top = Path(os.path.abspath(git.worktree))
-        self.git_dir = shared_dir(git)
+        self.git_dir = git.shared_dir()
         self.within = self.git_dir == self.top / ".git"
 
+    def written(self, name: str) -> str:
+        return f".git/{name}" if self.within else str(self.git_dir / name)
+
     def path(self, name: str) -> str:
-        return operand(f".git/{name}" if self.within else str(self.git_dir / name))
+        return operand(self.written(name))
 
     def line(self, *commands: str) -> str:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
@@ -78,15 +84,9 @@ class Places:
                      if (path / "pack").is_dir() and (path / "objects/pack").is_dir()), None)
 
 
-def shared_dir(git: Git) -> Path:
-    """The git directory that all worktrees of the clone share."""
-    shared = git.check("rev-parse", "--git-common-dir").text.removesuffix("\n")
-    return Path(os.path.abspath(Path(git.worktree) / shared))
-
-
 def aside(git: Git, path: Path, name: str) -> str:
     """The command that moves `path` out of git's way, into the shared git directory, where what it holds is kept."""
-    kept = shared_dir(git)
+    kept = git.shared_dir()
     return f"mv {operand(str(path))} {operand(str(kept / free(kept, name)))}"
 
 
@@ -109,7 +109,8 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
         packs = operand(str(places.git_dir / stopped / "objects/pack"))
         return f"end the repair that was stopped before its last move: mv {packs} {operand(str(places.git_dir / 'objects'))}/"
     named = NAMED_PACK.search(said)
-    packs = damaged_packs(git, places.git_dir / "objects/pack", None if named is None else f"pack-{named.group(1)}")
+    packs = damaged_packs(git, places.git_dir / "objects/pack", None if named is None else f"pack-{named.group(1)}",
+                          named is None and not lacked)
     if packs.unindexed:
         return index_line(places, packs.unindexed[0])
     if packs.damaged:
@@ -119,10 +120,11 @@ def store_line(git: Git, said: str, lacked: list[str]) -> str:
 
 # -- the packs -----------------------------------------------------------------------------------------------------
 
-def damaged_packs(git: Git, folder: Path, named: str | None) -> Packs:
+def damaged_packs(git: Git, folder: Path, named: str | None, read: bool) -> Packs:
     """The damaged packs among those of `folder` and the one that git `named`, which can be another store's: one of its
     two files is there without the other, or its index ends with a checksum that is not that of its bytes. The index
-    alone is damaged where the pack ends with its own checksum."""
+    alone is damaged where the pack ends with its own checksum. To `read` is to compare each pack's own checksum too:
+    git can stop at a damaged object without a word."""
     files: dict[str, set[str]] = {}
     for path in sorted(folder.iterdir()) if folder.is_dir() else ():
         if (found := PACK_FILE.fullmatch(path.name)) is not None:
@@ -134,6 +136,8 @@ def damaged_packs(git: Git, folder: Path, named: str | None) -> Packs:
             damaged.append(name)
         elif "idx" not in held or not whole(folder / f"{name}.idx", algorithm):
             (unindexed if whole(folder / f"{name}.pack", algorithm) else damaged).append(name)
+        elif read and not whole(folder / f"{name}.pack", algorithm):
+            damaged.append(name)
     if named is not None and named not in unindexed and named not in damaged:
         damaged.insert(0, named)
     return Packs(unindexed, damaged)
@@ -173,7 +177,7 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     damaged pack moved aside where all that it holds came from the remote, which gives it again."""
     guide = page(PACK_GUIDE)
     name_of_folder = places.folder()
-    if promisors(git):
+    if git.promisors():
         folder = places.git_dir / "objects/pack"
         held = {path.suffix: path.name for path in sorted(folder.glob(f"{name}.*"))}
         if ".promisor" not in held:
@@ -188,17 +192,28 @@ def pack_line(git: Git, places: Places, name: str) -> str:
     folder = places.path(name_of_folder)
     form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
     configuration = operand(str(places.git_dir / "config"))
+    both = (f"GIT_OBJECT_DIRECTORY={places.path(f'{name_of_folder}/objects')} "
+            f"GIT_ALTERNATE_OBJECT_DIRECTORIES={operand(alternate(places.written('objects')))}")
     line = places.line(
         f"git init -q --bare {form}{folder}",
         f"git --git-dir={folder} -c include.path={configuration} fetch -q {UNMAINTAINED} {source} '+refs/*:refs/all/*'",
-        f"GIT_OBJECT_DIRECTORY={places.path(f'{name_of_folder}/objects')} "
-        f"GIT_ALTERNATE_OBJECT_DIRECTORIES={places.path('objects')} git repack -a",
+        *(f"{both} git update-ref refs/repair/{oid} {oid}" for oid in merging(places.git_dir)),
+        f"{both} git {UNGRAPHED} repack -a",
         f"mv {places.path('objects/pack')} {folder}/",
         f"mv {places.path(f'{name_of_folder}/objects/pack')} {places.path('objects')}/")
     none = ("" if remote is not None else "; <repository> is the path or URL of a repository that holds this history; where "
             f"there is none, follow {guide}")
     return (f"while no other git runs in this clone, take again what is damaged: {line}; {places.path(f'{name_of_folder}/pack')}"
             f" keeps the damaged pack; where the line stops at the repack, follow {guide}{none}")
+
+
+def merging(git_dir: Path) -> list[str]:
+    """The commits that a merge in progress names, in the clone or in a linked worktree: `MERGE_HEAD` alone can keep one,
+    and `git repack` does not read it."""
+    found: list[str] = []
+    for path in (git_dir / "MERGE_HEAD", *sorted(git_dir.glob("worktrees/*/MERGE_HEAD"))):
+        found += (read_private(path) or b"").decode("ascii", "replace").split()
+    return [oid for oid in dict.fromkeys(found) if ID.fullmatch(oid)]
 
 
 # -- one object ----------------------------------------------------------------------------------------------------
@@ -216,7 +231,7 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
-    fetch = f"git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {UNMAINTAINED} {source}"
+    fetch = f"git {UNGRAPHED} -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head {UNMAINTAINED} {source}"
     if refs_lack(git, places.git_dir):
         apart = operand(str(places.git_dir / "no-refs"))
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
@@ -246,24 +261,11 @@ def refs_lack(git: Git, git_dir: Path) -> bool:
 
 # -- the remote ----------------------------------------------------------------------------------------------------
 
-def promisors(git: Git) -> list[str]:
-    """The remotes that the clone's configuration calls promisors: some in a partial clone, none in another."""
-    named = git._run(("config", "--get-regexp", r"^(remote\..*\.promisor|extensions\.partialclone)$"), None).text
-    found = []
-    for line in named.splitlines():
-        key, _, value = line.partition(" ")
-        if key == "extensions.partialclone":
-            found.append(value)
-        elif value.lower() not in ("false", "no", "off", "0"):
-            found.append(key[len("remote."):-len(".promisor")])
-    return found
-
-
 def bringing(git: Git) -> str | None:
     """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
     configuration names, else `origin`, else the first it has; None when it has none."""
     remotes = git._remotes()
-    for name in (*promisors(git), _allocator_remote(git), "origin", *remotes):
+    for name in (*git.promisors(), _allocator_remote(git), "origin", *remotes):
         if name in remotes:
             return name
     return None
