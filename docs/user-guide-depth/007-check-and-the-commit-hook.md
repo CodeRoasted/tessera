@@ -2226,21 +2226,28 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 - every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
   own path adopts (UGD-16.1.2.3).
 
-Two more groups are withheld:
+Five more groups are withheld:
 
 - In a shallow clone, every candidate of a Registry whose missing or moved Entry needs the history the clone lacks.
 - Every candidate of a Registry whose `storage` table the staged configuration changes, as the Desired state or the
   staged configuration places it. An adoption grants for good, and `tessr adopt` waits for that change to land
   (`tessr help adopt`).
+- The moved document of an Entry, when two files shift or exchange their names.
+- A file that holds the text of an Entry whose own file holds another.
+- A file your branch did not create, that the Default branch changed since: merge that branch first (UGD-9.3.7).
 
 Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
-step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`),
-or, for a name that states another numbering's id, the exclusion or the adoption by its path.
+step exits 0. `check` then refuses the commit, with a `next:` naming `relink`, the move back (`tessr help relink`) or
+the merge of the Default branch, or, for a name that states another numbering's id, the exclusion or the adoption by its
+path.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
+| the document of an Entry, moved in a shift or an exchange | `withheld<TAB><path><TAB>(the document of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
+| the file holds the text of an Entry whose own file holds another | `withheld<TAB><path><TAB>(the text of SPEC-3, whose file docs/spec/four.md holds another)` | `{"registry", "path", "text", "file"}` |
+| a file the branch did not create | `withheld<TAB><path><TAB>(main changed it since this branch forked)` | `{"registry", "path", "behind"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
 | the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
