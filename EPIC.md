@@ -230,4 +230,6 @@ At 00:32 UTC the merge `467cae34` took in the branch `owner/answers` beside `epi
 
 ## Ready
 
-Not yet. `epic/proof--ready` `9ff28980` holds the pieces closed so far, on `main` `be154a71`. Its 74 new or changed test files pass in the container: 339 passed, 45 strict expected failures (01:05 UTC). The whole suite runs on GitHub since 01:05 UTC: https://github.com/CodeRoasted/tessera/actions/runs/51479127643. Still to come on it: AC-419 to AC-514, the search's tool, the mutation tools and their results.
+Not yet. Still to come on `epic/proof--ready`: the search's tool, the mutation tools and their results, then one more run of the whole suite.
+
+First run on GitHub, of `9ff28980`, all marks, Python 3.12: https://github.com/CodeRoasted/tessera/actions/runs/51479127643. **Red for one cause, our own:** the maps and three tests quoted 56 example ids that `tessr check` reads as citations, so the ten tests of `test_dogfood.py` that judge this repository refused the tree. Everything else passed. Repaired: `check`, asked as that test asks it, says 0 findings, and `test_dogfood.py` passes in the container. In a `.jsonl` file the hyphen of such an example is written `\u002d`; a program that writes a map again with `json.dumps` loses that, and must run `tessr check`.
