@@ -16946,13 +16946,13 @@ number that was never allocated.
   do with no fetch held, less than 5 s after they start, and the High-water mark is on the disk at that Ledger's head
   before the answer. So it is where a `tessr mint` holds the fetch. In a second run, the held fetch brings the head from
   before the newer one, as one that had begun earlier. The command then fetches again: `tessr system fetch` exits 0, and
-  the mint takes the number after the newer Ledger's last. So it is where ten fetches in a row are outrun so. Where the
-  remote was rewound meanwhile, each is refused `E-ALLOC-REGRESSION`, no number is granted, and the mark stays.
-- **A deadline ends the fetches that begin again.** Each fetch of a command is outrun as above, with no end. A `tessr
+  the mint takes the number after the newer Ledger's last. So it is where ten fetches in a row each bring such a head.
+  Where the remote was rewound meanwhile, each is refused `E-ALLOC-REGRESSION`, no number is granted, and the mark stays.
+- **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
   `found` being `no answer within 30 seconds`, and `next` naming `tessr system engine stop` first. So is a `tessr mint`.
-  No number is granted while the fetches are outrun.
+  No number is granted meanwhile.
 - **A Scope's lock orders, and shares nothing.** The fetch of a Scope is held for 10 s in an environment that cannot
   reach it. A `tessr check` of one that can waits, fetches the Scope itself and verifies its Citation. A second check of
   the first environment does not wait, and fetches nothing. No two fetches of one Scope run at once.
