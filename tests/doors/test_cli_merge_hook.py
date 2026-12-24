@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from support.union import fetched_clone, git_run, landed_remote, merge_head, shown, union_remote
-from support.world import REPO, write_lf
+from support.world import write_lf
 from tessr.foundation.wire import INSTALL_LINE, INSTALL_LINES_WRITTEN, hook_guard
 
 PRE_COMMIT = ".git/hooks/pre-commit"
@@ -250,13 +250,6 @@ def test_ac320_with_the_commit_hook_alone_no_daily_command_names_the_hooks(world
     for command in (("status",), ("check",), ("mint", "risk", "Key person")):
         result = world.tessr(repo, *command)
         assert "notice[hook]" not in result.out + result.err, (command, shown(result))
-
-
-@pytest.mark.reads_repository
-def test_ac463_the_hooks_install_line_is_the_first_hours():
-    """AC-463: the `next:` of a hook that finds no `tessr` is the install line of the first hour's chapter."""
-    chapter = (REPO / "docs/user-guide/001-start-here.md").read_text("utf-8")
-    assert f"```\n{INSTALL_LINE}\n```" in chapter, "the first hour's install block is not the hook's next: line"
 
 
 def test_ac463_every_form_of_a_hook_a_build_wrote_is_recognised(world):

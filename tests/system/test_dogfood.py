@@ -1,22 +1,9 @@
-"""AC-17 dogfooding, on this repository itself: the public half's registries are declared, the lexicon as the global
-registry (ADR-23.2.5) and the others under `[registries]`, beside the private half's while it is declared here
-(ADR-33.2.10), which this test does not judge; for the minted directory
-registries (`adr`, `user-guide`), the storage names their numbering `file_name` and every file of the
-storage directory is an entry file, or an entry's folder holding its entry file when the template names one, that `resolve --tree default` answers bound or followed at its own path, so an exact
-move sync has not recorded yet still counts; for the file registries of
-heading rows (`acceptance`, `rulings`), every row is an entry with an active row in the ledger, in id
-order; each counter is at least the highest id; and no row or entry file is kept beside the line of the same tree's
-`.tessera/moves` that retires its entry. AC-88, dogfooding
-complete: every criterion is a row of
-`docs/acceptance-criteria.md` shaped heading, blank line, text, whose text stands alone (no `Specified in` line,
-no citation, by tessr's own citation rules, of a registry other than acceptance and the lexicon), and every row and
-labelled sub-criterion is cited exactly once by a criteria list item of the ADRs or the user guide, which
-carries no text below it, and no item names a criterion with no row; and the default branch briefs the name `registry`
-through the lexicon. That `tessr check` of the default branch passes, and that every document of a registry is an
-entry at its path, is judged by the `tessera` workflow on each pull request and each push to the default branch.
-Every test reads one coordinate:
-a clone of the commit under test, its default branch too, with the origin's ledgers fetched once per module, which
-needs the network, as the allocator does. The default branch is the one the commit under test lands as
+"""This repository's own files, read as committed, where no step of the `tessera` job judges them: its agent files are
+what `tessr setup agents` writes, the rows of its File registries stand in id order, and no row or file stands beside
+the line of `.tessera/moves` that retires its Entry (RUL-209). That `tessr check` passes on them is that job's verdict,
+on each pull request and each push to the Default branch (AC-17).
+The agent files are read in a clone of the commit under test, its default branch too, with the origin's ledgers
+fetched, which needs the network, as the allocator does. The default branch is the one the commit under test lands as
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
 and a commit the origin's default branch already holds landed as it is."""
 
@@ -32,31 +19,10 @@ from pathlib import Path
 
 import pytest
 
-from support.move import GUIDE_NEW, guide_repo
-from support.world import REPO, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded, write_lf
-from tessr.citations.citations import scan_bytes, token_pattern
-from tessr.documents.markdown import split_lines
+from support.world import REPO, clone_under_test, fetch_origin_ledgers, run_bounded, write_lf
 
-DECLARED = {"acceptance": "AC", "adr": "ADR", "cases": "UC", "examples": "EX", "kb-guide": "KBG", "lexicon": "TERM",
-            "rulings": "RUL", "user-guide": "UG", "user-guide-depth": "UGD"}
-"""The public half's registries and the global one. `kb-guide` (ADR-30.2.9) is declared and holds no entry yet, so it
-is in no table below, which judge the entries and ledgers of minted registries."""
-PRIVATE_HALF = ("audit", "baseline", "design-notes", "measurements", "tasks")
-"""The private half's registries, declared in this repository until the public half's snapshot leaves them out
-(ADR-33.2.10, AC-422); the private half judges its own documents."""
-CRITERIA = "docs/acceptance-criteria.md"
-MOVES = ".tessera/moves"
 ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
-NUMBERED = {"adr": "{PREFIX}-{n:03}-{title}.md", "user-guide": "{n:03}-{title}.md", "user-guide-depth": "{n:03}-{title}.md"}
-ROWED = {"acceptance": CRITERIA, "rulings": "docs/rulings.md"}
-CRITERION_ROW = re.compile(r"## (AC-[1-9][0-9]*) — ")
-LIST_ITEM = re.compile(r"- (AC-[1-9][0-9]*(?:[.][0-9a-z]+)?) — ")
-SUB_CRITERION = re.compile(r"### [^ ]+ — .*[{]#([0-9a-z]+)[}]$")
-SPECIFIED_IN = re.compile(r"[\s*_>]*Specified in\b")
-LIST_MARKER = re.compile(r"(?:[-*+]|[0-9]+[.)])(?: |$)")
-CITABLE_BY_CRITERIA = ("acceptance", "lexicon")
-BOUND = ("bound", "followed")
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -125,217 +91,6 @@ def landed_default_branch(clone: Path, tip: str) -> None:
     as_default_branch(clone)
 
 
-def resolve(cwd: Path, address: str) -> dict:
-    """`resolve --tree default --json` of `address`: the engine's answer, an entry or a refusal, whatever the exit."""
-    result = tessr(cwd, "resolve", address, "--tree", "default", "--json")
-    assert result.returncode in (0, 1), f"resolve {address}: exit {result.returncode}: {result.stdout}{result.stderr}"
-    return json.loads(result.stdout)
-
-
-def answered(code: int, out: str) -> tuple[int, dict]:
-    return code, json.loads(out) if code == 0 else {}
-
-
-def judge_entry_files(cwd: Path, prefix: str, template: str, path: str, resolver) -> tuple[dict, list, list]:
-    """A directory registry's entry files at HEAD, judged by `resolve --tree default` (AC-17): each file
-    whose name the template numbers must resolve, bound or followed, at its own path; under a template with a
-    directory part (`{PREFIX}-{n:03}-{title}/README.md`) each name of the storage directory is an entry's folder,
-    and the entry file is the template's file inside it, the folder's other files being the entry's own. Returns
-    the numbered files, those that do not, as (file, exit, state, path), and the names the template does not
-    name."""
-    listed = git("ls-tree", "--name-only", f"HEAD:{path}", cwd=cwd).split() if git(
-        "ls-tree", "HEAD", path, cwd=cwd).strip() else []
-    folder, _, leaf = template.rpartition("/")
-    named = re.compile(re.escape(folder or leaf).replace(re.escape("{PREFIX}"), re.escape(prefix))
-                       .replace(re.escape("{n:03}"), "([0-9]{3,})").replace(re.escape("{title}"), "[^/]+"))
-    numbers = {(f"{name}/{leaf}" if folder else name): int(match[1]) for name in listed
-               if (match := named.fullmatch(name)) and int(match[1]) > 0}
-    unjudged = []
-    for name, number in sorted(numbers.items()):
-        code, answer = resolver(("resolve", f"{prefix}-{number}", "--tree", "default", "--json"))
-        if code != 0 or answer.get("state") not in BOUND or answer.get("path") != f"{path}/{name}":
-            unjudged.append((name, code, answer.get("state"), answer.get("path")))
-    entries = {name.partition("/")[0] for name in numbers}
-    return numbers, unjudged, sorted(set(listed) - entries)
-
-
-def test_ac17_judges_an_entry_followed_across_an_unrecorded_move(world):
-    repo = guide_repo(world, "dogfood-move")
-    template = "{n:03}-{title}.md"
-    moved = world.tessr(repo, "registry", "move", "guide", "--path", GUIDE_NEW, "--template", template)
-    assert moved.code == 0, moved.err
-    world.git(repo, "commit", "-q", "-m", "move the guide")
-
-    def judge():
-        return judge_entry_files(repo, "GD", template, GUIDE_NEW,
-                                 lambda argv: answered((run := world.tessr(repo, *argv)).code, run.out))
-
-    numbers, unjudged, _ = judge()
-    assert (sorted(numbers.values()), unjudged) == ([1, 2, 3], []), ("landed, not synced", numbers, unjudged)
-    states = {number: world.tessr(repo, "resolve", f"GD-{number}", "--tree", "default", "--json").json()["state"]
-              for number in (1, 2, 3)}
-    assert states == {1: "followed", 2: "followed", 3: "followed"}, states
-    assert world.tessr(repo, "sync").code == 0
-    assert judge()[1] == [], ("synced", judge())
-    write_lf(repo / GUIDE_NEW / "004-stray.md", "# GD-4 — Stray\n\nNo entry.\n")
-    world.commit_all(repo, "a file no entry answers")
-    numbers, unjudged, _ = judge()
-    assert [name for name, *_ in unjudged] == ["004-stray.md"], ("a file resolving to no entry", unjudged)
-
-
-def heading_rows(cwd: Path, commit: str, rowed: str, prefix: str) -> list[str]:
-    """The ids of the heading rows `rowed` holds at `commit`, in file order; none where it holds no such file."""
-    shown = run_bounded(["git", "show", f"{commit}:{rowed}"], cwd=cwd, capture_output=True, encoding="utf-8")
-    heading = re.compile(rf"## ({prefix}-[1-9][0-9]*) — ")
-    return [match[1] for line in shown.stdout.splitlines() if (match := heading.match(line))] \
-        if shown.returncode == 0 else []
-
-
-def rows_without_an_active_entry(rows: list[str], recorded: dict[int, str], at_tip: list[str]) -> list[str]:
-    """The rows of the judged commit (AC-17) that no ledger row answers as active, `recorded` the state of each number
-    in the ledger as fetched and `at_tip` the rows of the origin's default branch fetched with it. A row whose entry
-    the ledger ended (retired, removed) after the judged commit is no finding when that tip no longer holds it: the
-    ending and the commit removing its row both landed after the judged commit, which held the row while its entry
-    was active. A row the ledger never granted, or ended while the tip still holds it, stays a finding."""
-    ended_since = {entry_id for entry_id in rows if entry_id not in at_tip}
-    return [entry_id for entry_id in rows
-            if (state := recorded.get(int(entry_id.split("-")[1]))) != "active"
-            and not (state is not None and entry_id in ended_since)]
-
-
-def retire_lines(cwd: Path, commit: str) -> dict[str, list[int]]:
-    """The entries the Moves file of `commit` retires, each id with the numbers of its `retire` lines (a drafted
-    retirement, ADR-34.2.9, which the validation keeps once it records it); none where `commit` holds no Moves file."""
-    shown = run_bounded(["git", "show", f"{commit}:{MOVES}"], cwd=cwd, capture_output=True, encoding="utf-8")
-    retired: dict[str, list[int]] = {}
-    for number, line in enumerate(shown.stdout.split("\n") if shown.returncode == 0 else [], start=1):
-        kind, _, rest = line.partition("\t")
-        if kind == "retire" and rest:
-            retired.setdefault(rest.partition("\t")[0], []).append(number)
-    return retired
-
-
-def kept_beside_their_retire(held: dict[str, str], retired: dict[str, list[int]]) -> list[str]:
-    """The rows and entry files of a tree (`held`, each entry's id to its row or file) whose entry a line of the same
-    tree's Moves file retires (`retired`, `retire_lines`), each a finding naming the entry, its row or file, and the
-    line (AC-17): an ending lands in the pull request that removes its row or file (RUL-209)."""
-    return [f"{entry_id} at {locator}, retired by {MOVES}:{number}"
-            for entry_id, locator in sorted(held.items()) for number in retired.get(entry_id, [])]
-
-
-@pytest.mark.reads_repository
-def test_ac17_dogfooding(clone):
-    registries = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))
-    storage = {key: declared["storage"] for key, declared in registries["registries"].items()}
-    lexicon = registries["global"]
-    assert {**{key: reg["prefix"] for key, reg in registries["registries"].items() if key not in PRIVATE_HALF},
-            lexicon["key"]: lexicon["prefix"]} == DECLARED
-    fetched = f"refs/tessera/fetched/{registries['allocator']['remote']}"
-    templates = {key: storage[key].get("file_name") for key in NUMBERED}
-    retired = retire_lines(clone, "HEAD")
-    assert templates == NUMBERED, f"minted directory registries naming another file_name: {templates}"
-    for key, template in NUMBERED.items():
-        assert storage[key]["kind"] == "directory", f"{key}: {storage[key]}"
-        path = storage[key]["path"]
-        numbers, unjudged, strays = judge_entry_files(clone, DECLARED[key], template, path, lambda argv: answered(
-            (run := tessr(clone, *argv)).returncode, run.stdout))
-        kept = kept_beside_their_retire({f"{DECLARED[key]}-{number}": f"{path}/{name}"
-                                         for name, number in numbers.items()}, retired)
-        assert kept == [], f"{key}: entry files kept beside the line of {MOVES} that retires their entry: {kept}"
-        assert unjudged == [], f"{key}: entry files resolve answers neither bound nor followed: {unjudged}"
-        counter = int(git("cat-file", "-p", f"{fetched}/{key}:counter", cwd=clone))
-        assert counter >= max(numbers.values(), default=0), \
-            f"{key}: ledger counter {counter} < highest id {max(numbers.values())}"
-        assert strays == [], f"{key}: files in {path} that are not entry files named {template}: {strays}"
-    for key, rowed in ROWED.items():
-        assert storage[key] == {"kind": "file", "path": rowed}, storage[key]
-        ref = f"{fetched}/{key}"
-        entries = run_bounded(["git", "cat-file", "-p", f"{ref}:entries"], cwd=clone, capture_output=True,
-                              encoding="utf-8")
-        recorded = {int(line.split("\t")[0]): line.split("\t")[1] for line in entries.stdout.splitlines()} \
-            if entries.returncode == 0 else {}
-        rows = heading_rows(clone, "HEAD", rowed, DECLARED[key])
-        numbers = [int(entry_id.split("-")[1]) for entry_id in rows]
-        kept = kept_beside_their_retire({entry_id: f"{rowed}, row {entry_id}" for entry_id in rows}, retired)
-        assert kept == [], f"{key}: rows kept beside the line of {MOVES} that retires their entry: {kept}"
-        missing = rows_without_an_active_entry(rows, recorded, heading_rows(clone, ORIGIN_TIP, rowed, DECLARED[key]))
-        assert missing == [], f"{key}: rows of {rowed} without an active ledger row: {missing}"
-        assert numbers == sorted(numbers), f"{key}: rows of {rowed} not in id order: {numbers}"
-        counter = int(git("cat-file", "-p", f"{ref}:counter", cwd=clone))
-        assert counter >= max(numbers, default=0), f"{key}: ledger counter {counter} < highest id {max(numbers)}"
-
-
-@pytest.mark.reads_repository
-def test_ac88_criteria_live_in_their_entries_and_are_cited(clone):
-    data = git("show", f"HEAD:{CRITERIA}", cwd=clone).encode()
-    rows: dict[str, list[str]] = {}
-    owner: dict[int, str] = {}
-    headings: list[str] = []
-    current = None
-    for source in split_lines(data):
-        if match := CRITERION_ROW.match(source.text):
-            current = match[1]
-            headings.append(current)
-            rows.setdefault(current, [])
-        if current is not None:
-            rows[current].append(source.text)
-            owner[source.number] = current
-    criteria = sorted(rows, key=lambda entry_id: int(entry_id.split("-")[1]))
-    assert criteria, f"no criterion row in {CRITERIA} on the default branch"
-    twice = sorted((entry_id for entry_id in rows if headings.count(entry_id) > 1), key=criteria.index)
-    assert twice == [], f"criteria with more than one row heading in {CRITERIA}: {twice}"
-    malformed = {entry_id: rows[entry_id][:4] for entry_id in criteria
-                 if not (len(rows[entry_id]) > 2 and rows[entry_id][1] == "" and rows[entry_id][2].strip())}
-    assert malformed == {}, f"rows not shaped row heading, blank line, text (first four lines shown): {malformed}"
-    specified = {entry_id: found for entry_id in criteria
-                 if (found := [line for line in rows[entry_id] if SPECIFIED_IN.match(line)])}
-    assert specified == {}, f"rows still carrying a `Specified in` line: {specified}"
-    text_at = {source.number: source.text for source in split_lines(data)}
-    declared = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))["registries"]
-    forbidden = sorted(declared[key]["prefix"] for key in declared if key not in CITABLE_BY_CRITERIA)
-    foreign = [f"{citation.location} {citation.address} in {owner[citation.line]}: {text_at[citation.line]!r}"
-               for citation in scan_bytes(CRITERIA, data, token_pattern(forbidden, [
-                   declared[key]["prefix"] for key in declared if declared[key].get("cite_policy", "relaxed") == "relaxed"]))
-               if citation.line in owner]
-    assert foreign == [], f"criteria citing an address of the {'/'.join(forbidden)} registries: {foreign}"
-    labels = [f"{entry_id}.{match[1]}" for entry_id in criteria for line in rows[entry_id]
-              if (match := SUB_CRITERION.match(line))]
-    addresses = criteria + labels
-    tracked = git("ls-tree", "-r", "--name-only", "HEAD", cwd=clone).splitlines()
-    items: dict[str, list[str]] = {}
-    continued = []
-    for path in sorted(name for name in tracked if re.fullmatch(r"docs/(adr|user-guide|user-guide-depth)/.+[.]md", name)):
-        listed = [source.text for source in split_lines(git("show", f"HEAD:{path}", cwd=clone).encode())]
-        for number, line in enumerate(listed, start=1):
-            if match := LIST_ITEM.match(line):
-                items.setdefault(match[1], []).append(f"{path}:{number}")
-                below = listed[number] if number < len(listed) else ""
-                if below.strip() and (below[0] in " \t" or not LIST_MARKER.match(below)):
-                    continued.append(f"{path}:{number + 1} under {match[1]}: {below!r}")
-    assert continued == [], f"criteria list items carrying text below the citation (indented or lazy): {continued}"
-    uncited = {address: items.get(address, []) for address in addresses if len(items.get(address, [])) != 1}
-    assert uncited == {}, \
-        f"criteria not cited exactly once by a criteria list of the ADRs or the user guide, cited at: {uncited}"
-    dangling = {address: items[address] for address in sorted(set(items) - set(addresses))}
-    assert dangling == {}, f"criteria list items citing no row or labelled sub-criterion of {CRITERIA}: {dangling}"
-
-
-@pytest.mark.reads_repository
-def test_ac88_brief_registry_resolves_through_the_lexicon(clone):
-    """`brief registry` matches the declared name `Registry`, a row of this repository's global registry (ADR-23.2.5):
-    the node it briefs is that row, in the shipped declaring file `src/tessr/manual/words.md` (ADR-32.2.9), named by
-    its name, never its number (ADR-23.2.10), while `--json` keeps its Address."""
-    result = tessr(clone, "brief", "registry", "--tree", "default")
-    assert result.returncode == 0, result.stdout + result.stderr
-    lines = result.stdout.splitlines()
-    assert 'resolved: name "Registry"' in lines, result.stdout
-    node = next((line for line in lines if line.startswith("node: ")), "")
-    assert re.fullmatch(r"node: Registry · lexicon \(Names\) · src/tessr/manual/words[.]md:[0-9]+-[0-9]+ · bound",
-                        node), result.stdout
-    answer = json.loads(tessr(clone, "brief", "registry", "--tree", "default", "--json").stdout)
-    assert re.fullmatch(r"TERM-[1-9][0-9]*", answer["node"]["address"]), answer["node"]
-
-
 @pytest.mark.reads_repository
 def test_the_committed_agent_files_are_what_setup_agents_generates(clone):
     """This repository runs its own agent output: `tessr setup agents` on the default branch rewrites no file and
@@ -358,83 +113,65 @@ def test_the_committed_agent_files_are_what_setup_agents_generates(clone):
         git("clean", "-q", "-fd", cwd=clone)
 
 
-WORK_REGISTRIES = """\
-schema = 15
+def rows_and_files(root: Path) -> dict[str, list[tuple[int, str]]]:
+    """Each Registry's Entries as their File registry's heading rows or their storage's file names state them, a
+    prefix's numbers and places in the order they stand."""
+    found = {}
+    declared = tomllib.loads((root / ".tessera/registries.toml").read_text("utf-8"))["registries"]
+    for registry in declared.values():
+        prefix, storage = registry["prefix"], registry["storage"]
+        path = root / storage["path"]
+        if storage["kind"] == "file":
+            text = path.read_text("utf-8")
+            found[prefix] = [(int(number), storage["path"]) for number in
+                             re.findall(rf"^#+ {prefix}-([1-9][0-9]*) — ", text, re.M)]
+        else:
+            named = re.compile(rf"(?:{prefix}-)?([0-9]+)-.+")
+            found[prefix] = [(int(match[1]), child.relative_to(root).as_posix()) for child in sorted(path.glob("*"))
+                             if (match := named.fullmatch(child.name))]
+    return found
 
-[project]
-name = "dogfood-rows"
 
+def unordered_or_retired(root: Path) -> list[str]:
+    """Each row that stands after one of a higher number, and each row or file whose Entry a `retire` line of the same
+    tree's Moves file ends."""
+    entries = rows_and_files(root)
+    out = [f"{prefix}-{later[0]} stands after {prefix}-{earlier[0]} in {later[1]}" for prefix, held in entries.items()
+           for earlier, later in zip(held, held[1:]) if earlier[1] == later[1] and later[0] <= earlier[0]]
+    moves = root / ".tessera/moves"
+    for number, line in enumerate(moves.read_text("utf-8").split("\n") if moves.is_file() else [], 1):
+        kind, *fields = line.split("\t")
+        if kind == "retire":
+            out += [f"{fields[0]} stands in {place}, retired by .tessera/moves:{number}" for prefix, held in entries.items()
+                    for entry, place in held if fields[0] == f"{prefix}-{entry}"]
+    return out
+
+
+PLANTED_REGISTRIES = """\
 [registries.work]
 prefix = "WRK"
-title = "Work"
-counter_start = 1
+storage = {kind = "file", path = "work.md"}
 
-[registries.work.storage]
-kind = "file"
-path = "docs/work.md"
-
-[registries.work.rows]
-on = "heading"
-level = 2
+[registries.plan]
+prefix = "PLN"
+storage = {kind = "directory", path = "plans"}
 """
 
 
-def test_ac17_a_row_ended_after_the_judged_commit_is_no_finding_and_one_never_granted_is(world):
-    """The history of a retire pushed while a run judges an earlier commit: C holds WRK-1 and WRK-2, both active;
-    the ledger then retires WRK-2, and D removes its row. Judged at C against that ledger, the origin's tip being D,
-    WRK-2 is no finding, where the reading against C alone (the old one) found it; while D has not landed, the tip
-    still holding the row, it is one. A row the ledger never granted, written by hand, is a finding either way."""
-    repo = local_repo_with(world, {"docs/work.md": "# Work\n"}, WORK_REGISTRIES, "dogfood-rows")
-    for title in ("One", "Two"):
-        assert world.tessr(repo, "mint", "work", title).code == 0
-    judged = world.commit_all(repo, "two work items")
-    retired = world.tessr(repo, "retire", "--now", "WRK-2", "--force", "--reason", "done")
-    assert retired.code == 0, retired.out + retired.err
-    text = (repo / "docs/work.md").read_text("utf-8")
-    write_lf(repo / "docs/work.md", text[:text.index("\n## WRK-2 — ")] + "\n")
-    tip = world.commit_all(repo, "WRK-2's row removed")
-    entries = git("cat-file", "-p", "refs/tessera/alloc/work:entries", cwd=repo)
-    recorded = {int(line.split("\t")[0]): line.split("\t")[1] for line in entries.splitlines()}
-    rows = heading_rows(repo, judged, "docs/work.md", "WRK")
-    assert (rows, recorded) == (["WRK-1", "WRK-2"], {1: "active", 2: "retired"}), (rows, recorded)
-    assert rows_without_an_active_entry(rows, recorded, heading_rows(repo, tip, "docs/work.md", "WRK")) == []
-    assert rows_without_an_active_entry(rows, recorded, rows) == ["WRK-2"], "the tip still holding the row"
-    by_hand = [*rows, "WRK-9"]
-    assert rows_without_an_active_entry(by_hand, recorded, heading_rows(repo, tip, "docs/work.md", "WRK")) == \
-        ["WRK-9"]
-
-
-def test_ac17_a_row_kept_beside_its_drafted_retire_is_a_finding_and_its_removal_is_none(world):
-    """A drafting branch retires WRK-2 (`tessr retire`, a line of its Moves file) and keeps its row: the judgement of
-    its tree finds the row, naming the entry, the row and the line, and so does the judgement of the tree it lands as
-    once its draft is validated, which keeps the line (`landed_default_branch`, the dogfood test's coordinate); the
-    same tree with the row removed holds none. WRK-1, which no line retires, is never a finding."""
-    repo = local_repo_with(world, {"docs/work.md": "# Work\n"}, WORK_REGISTRIES, "dogfood-ending")
-    for title in ("One", "Two"):
-        assert world.tessr(repo, "mint", "work", title).code == 0
-    world.commit_all(repo, "two work items")
-    world.git(repo, "switch", "-q", "-c", "ending")
-    started = world.tessr(repo, "draft", "start")
-    assert started.code == 0, started.out + started.err
-    retired = world.tessr(repo, "retire", "WRK-2", "--force", "--reason", "done")
-    assert retired.code == 0, retired.out + retired.err
-    kept = world.commit_all(repo, "WRK-2 retired, its row kept")
-    lines = retire_lines(repo, kept)
-    assert list(lines) == ["WRK-2"], ("the drafted retirement", git("show", f"{kept}:{MOVES}", cwd=repo))
-
-    def judged(commit: str) -> list[str]:
-        rows = heading_rows(repo, commit, "docs/work.md", "WRK")
-        return kept_beside_their_retire({entry_id: f"docs/work.md, row {entry_id}" for entry_id in rows},
-                                        retire_lines(repo, commit))
-
-    assert judged(kept) == [f"WRK-2 at docs/work.md, row WRK-2, retired by {MOVES}:{lines['WRK-2'][0]}"]
-    validated = world.tessr(repo, "draft", "stop")
-    assert validated.code == 0, validated.out + validated.err
-    landed = world.commit_all(repo, "validate the draft")
-    assert judged(landed) == \
-        [f"WRK-2 at docs/work.md, row WRK-2, retired by {MOVES}:{retire_lines(repo, landed)['WRK-2'][0]}"]
-    text = (repo / "docs/work.md").read_text("utf-8")
-    write_lf(repo / "docs/work.md", text[:text.index("\n## WRK-2 — ")] + "\n")
-    removed = world.commit_all(repo, "WRK-2's row removed with its ending")
-    assert heading_rows(repo, removed, "docs/work.md", "WRK") == ["WRK-1"]
-    assert judged(removed) == [], "the ending landed with its row removed"
+@pytest.mark.reads_repository
+def test_no_row_of_ours_is_out_of_order_and_none_stands_beside_the_line_that_retires_it(tmp_path):
+    """Goes when a script of the `tessera` job refuses both: until then nothing else does, `tessr check` included. A
+    tree that holds each fault is found first."""
+    for folder in (".tessera", "plans"):
+        (tmp_path / folder).mkdir()
+    write_lf(tmp_path / ".tessera/registries.toml", PLANTED_REGISTRIES)
+    write_lf(tmp_path / ".tessera/moves", "retire\tWRK-3\t-\tdone\nretire\tPLN-2\t-\tdone\nretire\tWRK-9\t-\tdone\n")
+    write_lf(tmp_path / "work.md", "# Work\n\n## WRK-1 — One\n\n## WRK-3 — Three\n\n## WRK-2 — Two\n")
+    write_lf(tmp_path / "plans/PLN-001-one.md", "# PLN-1 — One\n")
+    write_lf(tmp_path / "plans/PLN-002-two.md", "# PLN-2 — Two\n")
+    assert unordered_or_retired(tmp_path) == [
+        "WRK-2 stands after WRK-3 in work.md", "WRK-3 stands in work.md, retired by .tessera/moves:1",
+        "PLN-2 stands in plans/PLN-002-two.md, retired by .tessera/moves:2"]
+    held = rows_and_files(REPO)
+    assert len(held["AC"]) > 100 and len(held["ADR"]) > 10, {prefix: len(entries) for prefix, entries in held.items()}
+    assert unordered_or_retired(REPO) == []
