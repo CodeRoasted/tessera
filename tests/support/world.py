@@ -894,6 +894,9 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+REWRITE_NOTICES = ("tessr: notice[rewrite]: ", "tessr: notice[squash]: ", "tessr: notice[anchor]: ")
+"""The notices of work that git wrote again (ADR-6.2, AC-draft-0b0003-1 to -3): the lines alike that were not matched, the
+lines of a squash kept as written, and the Anchor offered; of `check` and the commit hook."""
 FLOOR_NOTICE = "tessr: notice[floor]: "
 """A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every
 command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
@@ -993,6 +996,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
+            if line.startswith(REWRITE_NOTICES) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
             if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
             if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",), ("resolve",), ("brief",))
@@ -1009,7 +1014,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
         assert not _diagnostics_in(answer), f"{told}: JSON answer carries {_diagnostics_in(answer)}: {result.out!r}"
         if isinstance(answer, dict) and argv[:1] != ("status",):
             assert "notices" not in answer, f"{told}: notices outside tessr status: {result.out!r}"
-    fixed = argv[:1] == ("fix",) and all(word.startswith("-") for word in argv[1:])
+    fixed = argv[:1] == ("fix",) and all(word.startswith("-") or before == "--was" for before, word in zip(argv, argv[1:]))
     selected = argv[:1] == ("check",) and any(word in ("--code", "--path") or word.startswith(("--code=", "--path="))
                                               for word in argv[1:])
     if result.code != 0 and "--json" not in argv and not fixed and not selected:
