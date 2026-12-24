@@ -823,7 +823,7 @@ def fix_path_refusal(worktree: Path, path: str) -> TesseraError | None:
     names one. The door refuses it before an engine starts, the engine for any other caller."""
     parts = [] if path in ("", ".") else path.split("/")
     full = worktree.joinpath(*parts)
-    if ".." not in parts and parts[:1] != [".git"] and (full.is_file() or full.is_dir()):
+    if ".." not in parts and parts[:1] != [".git"] and (os.path.isfile(full) or os.path.isdir(full)):
         return None
     shown = path or "."
     return fail("E-CLI-USAGE", shown, f"{shown} names no file or folder of the working tree",

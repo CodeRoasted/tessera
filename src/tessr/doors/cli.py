@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import io
 import os
 import re
@@ -5063,7 +5064,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     if command == "check" and args.tree == "staged":
         return False
     hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
-    return not (hook.is_file() or hook.is_symlink())
+    return not (os.path.isfile(hook) or os.path.islink(hook))
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5237,6 +5238,20 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
+def _own_policy(client: Any) -> Callable[[Path], bytes]:
+    """How `kb export` reads the policy file under Tessera's own name for it, which no option gave: refused where a link leads
+    it out of the clone."""
+    def read(path: Path) -> bytes:
+        from ..foundation import ownfiles
+
+        found = ownfiles.configured(client.worktree, client.worktree / ownfiles.GIT, Path.cwd() / path)
+        if found is None:
+            absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
+            raise OSError(absent, os.strerror(absent), str(path))
+        return found
+    return read
+
+
 def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     """The graph a tree's `POST /v1/graph` answers, as `tessr system graph` asks it (ADR-30.2.2), for `tessr kb export`;
     an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
@@ -5343,11 +5358,7 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            if args.policy == POLICY_FILE:  # a name of Tessera's own, where no option names another
-                from ..foundation import ownfiles
-                ownfiles.allow(client.worktree, *ownfiles.below(client.worktree, client.worktree / ownfiles.GIT,
-                                                                Path.cwd() / POLICY_FILE))
-            return export(args, _graph_read(client))
+            return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)

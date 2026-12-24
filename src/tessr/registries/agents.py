@@ -508,15 +508,16 @@ def _written(worktree: Path, state: DesiredState) -> list[_Planned]:
     return planned if not any(item.exists for item in planned) else [item for item in planned if item.exists]
 
 
-def _leading_out(worktree: Path) -> frozenset[str]:
-    return frozenset(path for path in MANAGED if ownfiles.leads_out(worktree, path))
+def _refused(worktree: Path) -> frozenset[str]:
+    """The files it manages that a link keeps `tessr setup agents` from reading, those that `linked` leaves alone aside."""
+    return frozenset(path for path in MANAGED if ownfiles.leads_out(worktree, path)) - linked(worktree)
 
 
 def current(worktree: Path, state: DesiredState) -> bool:
     """Whether the files `tessr setup agents` manages are set up and up to date (ADR-26.2.21): at least one exists, and
     every one that exists holds the bytes this build writes. `tessr init` names that command last otherwise, as where a
     link leads one of them out of the clone, which that command refuses."""
-    if _leading_out(worktree):
+    if _refused(worktree):
         return False
     planned = _planned(worktree, state)
     return any(item.exists for item in planned) and all(item.before == item.after for item in planned if item.exists)
@@ -528,7 +529,7 @@ def stale(worktree: Path, state: DesiredState) -> list[str]:
     configuration end with `next: tessr setup agents`. A file that does not exist names no configuration, so it is
     never stale. Where one exists, a file that a link leads out of the clone is named too, unread: the command that the
     notice names refuses it, and this one goes on."""
-    out = _leading_out(worktree)
+    out = _refused(worktree)
     planned = _planned(worktree, state, out)
     return [item.path for item in planned if item.exists and item.before != item.after] + (
         [path for path in MANAGED if path in out] if any(item.exists for item in planned) else [])
