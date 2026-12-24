@@ -1226,10 +1226,10 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       history holds every old commit listed. Neither file is an interface, so the list judges them: a tip that does not
       hold the whole list is not used, and each head of the commits listed is then an O. For an amend, O is the one
       commit listed.
-    - **With no list, git's own record stands for it.** A hook that already read its input, or a tool that hides it,
-      gives the command nothing. O is then `orig-head` for a rebase, and `HEAD@{1}` for an amend, where it has the
-      parents of `HEAD`, as an amended commit has. Checked on git 2.34.1, 2.43.0 and 2.56.1. A rebase that ends in one
-      go under `--apply` leaves no `orig-head`, and is then not checked, which is said (below).
+    - **With no list, git's own record stands for it.** A hook that already read its input, or a tool that hides it or
+      closes it, gives the command nothing. O is then `orig-head` for a rebase, and `HEAD@{1}` for an amend, where it
+      has the parents of `HEAD`, as an amended commit has. Checked on git 2.34.1, 2.43.0 and 2.56.1. A rebase that ends
+      in one go under `--apply` leaves no `orig-head`, and is then not checked, which is said (below).
     - **What it prints.** Each finding that `tessr check --tree HEAD` does not give with the same code and the same
       `next:`, and no other finding, then one line:
 
@@ -1273,9 +1273,14 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       repair prints a list, and the one line that no later check gives is lost in it. With silence where it cannot
       judge, a shallow clone reads as a clean rebase.
   - **`pre-commit` tells what a reset moved** (AC-draft-0b0003-3). `tessr system pre-commit` reads, with git alone, the
-    commits that the branch went back from (ADR-6.2), and sends them with its request. The notices stand after the
-    findings, then the Anchor's, then the last line. They change no exit code. `tessr check --tree staged` prints none
-    of them: what it answers does not depend on what the clone did before.
+    commits that the branch went back from (ADR-6.2), and sends them with its request. After the findings stand the
+    lines told, then the lines alike not checked, the Anchor's notice, once, and the last line. They change no exit
+    code. `tessr check --tree staged` prints none of them: what it answers does not depend on what the clone did before.
+    - **One rule for every error of this reading**: it is said on one line, `what a git reset may have moved is not
+      checked`, with its cause and the command that asks (ADR-6.2), and the exit code stays the check's. Nothing it
+      meets is a traceback, a refusal or a silence. Where the check itself could judge nothing, its refusal has said so,
+      and the line is left out. The last line, which says that no check repeats this, is printed for lines told or not
+      checked for their number, not for this one.
   - **What no hook judges.** A cherry-pick runs none of these hooks; `git merge --no-verify` skips
     `pre-merge-commit`, as `git commit --no-verify` skips `pre-commit`, and still runs `post-merge`. CI judges each
     of these on the pull request (UG-11.1), from the commits as they stand.

@@ -16825,6 +16825,12 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   - where the merge also reworded the line, put it in another file, or removed it;
   - where `main` had renamed the citing file before that merge;
   - on the second fixture, for each of its two rows, both corrected in the merge.
+- **A row that comes back beside a new one.** `topic` holds the one row `- DEC-1.1`, corrects it to `- DEC-1.2` in the
+  merge of the changed `main`, then commits a row `- DEC-1.3` at the end of the file, text standing between the two.
+  After `git rebase --force-rebase main` the first row reads `- DEC-1.1`. `tessr check --tree HEAD --was <O>` exits 0
+  and prints `tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: one of them is back as an earlier commit
+  of <O sha12> wrote it`, its `next:` and the Anchor's line as for the notice above. With a sentence `Beta is DEC-1.3.`
+  in place of the new row, it gives the finding instead. With a `main` that inserted nothing, it prints neither.
 - **What it leaves alone.** On the fixture of that correction:
   - a rebase onto a `main` whose list holds no `- New.` gives no finding;
   - a line that the author writes while he solves a conflict, and that no commit of `topic` held, gives none;
@@ -16910,10 +16916,10 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
   the rebase is made, and what it moved is not checked: once the above is settled, run: tessr check --was <O sha12>`;
   after `git fetch --unshallow`, that command gives the finding. Where the engine's folder cannot be written, the
   hook prints that refusal, then the same line;
-- **with no input**, run from `/dev/null` in the hook, the command prints what it prints with the list git gives, after
-  a rebase, a rebase that stopped on a conflict, with `--apply` or not, and an amend. After a rebase under `--apply`
-  that did not stop, it exits 1 with `E-CLI-USAGE`, its message says that what the rebase or the amend moved is not
-  checked, and its `next:` is `tessr check --was ORIG_HEAD`, which gives the finding;
+- **with no input**, run in the hook from `/dev/null`, or with its input closed (`<&-`), the command prints what it
+  prints with the list git gives, after a rebase, a rebase that stopped on a conflict, with `--apply` or not, and an
+  amend. After a rebase under `--apply` that did not stop, it exits 1 with `E-CLI-USAGE`, its message says that what the
+  rebase or the amend moved is not checked, and its `next:` is `tessr check --was ORIG_HEAD`, which gives the finding;
 - **cost**: a rebase or an amend after which no judged path differs from O's, nor changed on the way, sends the engine
   no request. Any other sends the same number of requests for 200 commits as for one, and reads no file but those the
   rewritten commits change and the entries they cite.
@@ -16995,16 +17001,39 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 - `git commit` makes the commit in one attempt, and the hook prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.1
   cited "Alpha." in <O sha12>, which you left, and cites "New." in this commit`, its `next:` `if you meant "Alpha.":
   write DEC-1.2; if you meant "New.": nothing to do`, the Anchor's line, then `tessr: the commit is not stopped, and no
-  later check repeats this: settle it before you push`. The next commit prints none of it, whether the line is kept or
-  `DEC-1.2` is written in it;
+  later check repeats this: settle it before your next commit or rebase, which can move the addresses above`. The next
+  commit prints none of it, whether the line is kept or `DEC-1.2` is written in it;
 - the same is told after `git reset HEAD~2` and two commits, each telling the lines it writes, with no `tessr fix` in a
   `next:` and no notice that a choice takes several lines; after two resets of one
   commit each; after a second `git reset` that unstages; after `git switch -c new`; after `git gc`; in a linked
   worktree;
+- **after several resets**, each old tip a commit left in its turn:
+  - `topic` is reset with `--soft`, committed again unchanged, reset again, and the item is inserted: the next commit
+    prints the same, `<O sha12>` the last commit left, whether that one held only the line or more text in the file. The
+    first of the two commits prints nothing;
+  - the line kept after that notice, then reset and committed again unchanged, prints nothing. With one more item
+    inserted, it is told once, from the title it had in the last commit left;
+  - the line corrected to `DEC-1.2` in the last commit left, and written `DEC-1.1` again, is told from the commit left
+    before it;
+  - two lines, each held by another of two commits left, are both told, each with its own commit;
+- **rows that no commit left matches**: on the second fixture, with the item inserted and a row `- DEC-1.1` added before
+  the commit, the hook prints the `notice[rewrite]` of AC-draft-0b0003-1 for 3 lines, the Anchor's line and that last
+  line, and the commit is made. With the row added and no item inserted, it prints nothing;
+- **what it cannot read is said**, and the exit code is the one the commit has without it: with the reflog of `HEAD`,
+  then of the branch, writable and not readable, after a reset or with none, `git commit` makes the commit. The hook
+  prints `tessr: notice[rewrite]: what a git reset may have moved is not checked: ` and the file and the error, its
+  `next:` `if you reset this branch: tessr check --was <the commit you left>`, and no traceback. So it does where the
+  commit left, or its tree, is no longer in the clone, and where git or the engine fails while it reads the commits
+  left. A clone with no reflog prints nothing;
 - where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
   clone whose refs are a `reftable`;
+- **cost after a reset**, in git processes, each commit compared with the same one on a branch never reset, in a clone
+  whose refs are files. The counts are the same after ten resets as after one:
+  - a commit of other work, and the commit of the same lines where no document moved, start at most 10 more;
+  - the commit that writes the lines again where a cited document has changed starts at most 40 more;
 - nothing is told where nothing was inserted, where the line was corrected, where `git reset --soft <O sha12>` undid the
-  reset; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
+  reset; after `git reset main`, `main` having moved on, where `tessr check --tree staged --was ORIG_HEAD` gives the
+  finding; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
   detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged` prints no such
   notice;
 - the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,

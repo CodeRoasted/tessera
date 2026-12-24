@@ -1278,9 +1278,10 @@ as it was. So a line that O does not hold is looked for in the earlier commits o
 each name it had, by its bytes and its place among the lines alike. The commit that wrote it there introduces it, when
 every version that the old work gave this line leads to one section now. When the old work cited one section on it, then
 another, nothing says which you mean, and the line is not judged. So a repair, run twice, changes nothing more. When O
-holds another number of such lines, one old commit must account for all of them. The notice below names a line not
-judged. Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with
-O alone.
+holds another number of such lines, one old commit must account for all of them. When an old commit wrote the line's
+bytes, but among another number of such lines, the line is not judged either. The notice below names a line not judged.
+Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with O
+alone.
 
 Lines that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
 Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
@@ -1323,8 +1324,14 @@ of it, `git stash`, `git switch` and a `git reset` with no path remove that file
 writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
 After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, or once a rebase has
-followed the reset, nothing is told, and `--was` asks. The message names the Address to write in each line. `tessr fix
---was <O>` repairs them all at once, the lines you chose to keep included.
+followed the reset, nothing is told, and `--was` asks. So it is after a reset to a commit your branch did not hold, as
+`git reset main` once `main` has moved on. The message names the Address to write in each line, as it is in that commit.
+`tessr fix --was <O>` repairs them all at once, the lines you chose to keep included.
+
+After several resets, each line is compared with the last commit you left that holds it, at its place among as many
+lines alike. The commit that left it there had been compared with the older ones, unless it was made with `--no-verify`,
+or by a cherry-pick or a merge: nobody was asked then, and nobody is now. Rows alike that no commit you left matches are
+named by the notice above. A commit that writes none of the lines you left is not compared at all.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for

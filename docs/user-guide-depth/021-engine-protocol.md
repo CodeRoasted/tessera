@@ -1000,9 +1000,10 @@ only when it applies:
 | Field | What it holds |
 |---|---|
 | `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
-| `"alike": [{"path", "lines", "was", "squash", "several", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, and the files to compare |
+| `"alike": [{"path", "lines", "was", "squash", "several", "back", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, whether one is back as an earlier old commit wrote it, and the files to compare |
 | `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
 | `"left": [{"location", "address", "meaning", "now", "was", "next"}]` | the lines a commit writes again after a `git reset`, with the title each cited, the title it cites now, and its choice |
+| `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |

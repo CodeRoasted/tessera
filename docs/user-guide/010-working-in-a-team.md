@@ -50,7 +50,8 @@ tessr: the rebase is made, and no later check repeats this: settle it before you
 
 Only you know which item you meant:
 
-- the one you cited before the rebase: run the first command, and commit the lines it rewrites;
+- the one you cited before the rebase: run the first command before any other `tessr fix`, and commit the lines it
+  rewrites;
 - the one the line names now: do nothing.
 
 With several lines moved, the first command repairs them all. To repair some and leave others, write the expected
@@ -82,7 +83,9 @@ Choose before you run `git reset`, `git stash` or `git switch`, and before you c
 forgets the squash, and the rest is committed with no question.
 
 After a `git reset`, the hook tells you the same when you commit your lines again beside an item you have just inserted.
-It does not stop that commit. If the message names the wrong item, write the Address it gives, and commit the line.
+It does not stop that commit. If the line names the wrong item now, write the Address that the message gives before you
+change anything else: the next item inserted moves that Address too. After several resets, the hook compares each line
+with the last commit you left that holds it.
 
 No message reaches some of the ways to write a line again. The check is then green, and the line can have a wrong
 meaning. The command asks the question, while your clone holds the old commits:
@@ -94,6 +97,8 @@ meaning. The command asks the question, while your clone holds the old commits:
 | a squash you reset, stashed, or moved to another branch, without its message | `tessr check --tree staged --was <branch>`, with the branch you squashed |
 | a refused squash committed with `--no-verify` | `tessr check --was <branch>` |
 | a rebase in a clone without the hook, or in a tool that hides what hooks print | `tessr check --was ORIG_HEAD` |
+| `git reset main` once `main` has moved on, or a reset to any commit your branch did not hold | `tessr check --tree staged --was ORIG_HEAD`, before you commit your lines again |
+| a commit made with `--no-verify` after a `git reset` | `tessr check --was <commit>`, with the commit you left, a line of `git reflog` |
 
 CI never sees the commits you had before. Requiring branches to be up to date before they merge brings the question to
 your machine.
@@ -108,8 +113,9 @@ No command asks it for these:
   yours, where a merge would refuse it. So does a line you moved to another file in the same work.
 
 Rows alike, such as a list of bare ids, are not checked when you add or drop one of them in the same work. Nor is a line
-that a rebase brings back, when your old commits cited one item on it, then another. Where an item they name has
-changed, you are told so, and the command shows both sides:
+that a rebase brings back, when your old commits cited one item on it, then another, or held it among another number of
+such rows. When Tessera sees that an item they name has changed since your old commits, it says that these rows are not
+checked, and the command shows both sides:
 
 <!-- replay: not run: the output of a hook git runs at the end of a rebase -->
 
@@ -120,6 +126,9 @@ tessr: notice[anchor]: DEC-1.1 and 1 more are positions in lists, so an item ins
 ```
 
 It refuses nothing. Read the rows, and correct any that names the wrong item.
+
+No message comes when you drop one row and add another in the same work: the rows are as many as before, and each
+changed one counts as your writing. Read such a list yourself.
 
 When `git rebase -i` puts a line before the commit that gives its item the number it cites, the line is right and
 `tessr check` refuses it. The hook names it. Do not run `tessr fix` then: write the line with one more word, and commit
