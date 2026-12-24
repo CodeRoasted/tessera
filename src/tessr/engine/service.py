@@ -14,7 +14,7 @@ import threading
 import time
 import tomllib
 from concurrent.futures import Future
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from functools import partial
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -5936,10 +5936,11 @@ class Service:
             self._signer()
             self._sync_layout(state, WorktreeTree(self.git, "worktree", head_commit(self.git)),
                               self._act_heads(state, self.allocator(state).local_view()))
-        with clonefiles.told_as(_unsynced):
-            successors = self._bind_drafted_successors(state) if validate else []
+        successors = self._bind_drafted_successors(state) if validate else []
+        with clonefiles.told_as(_unsynced) if successors else nullcontext():
             mappings, written = self._sync_drafts(state, self.allocator(state).local_view() if landed.wrote or successors
                                                   else fetched)
+        with clonefiles.told_as(_unsynced) if successors or mappings else nullcontext():
             bound = successors + self._sync_drafted_names(state)
             stale, follows = self._stale_apply()
             written |= {item["path"] for item in stale}
@@ -6600,6 +6601,10 @@ class Service:
         """What this command read in the Moves file, then each text that it left there."""
 
         def landed(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None]], _: int) -> None:
+            with clonefiles.told_as(_unsynced):
+                write(key, result)
+
+        def write(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None]]) -> None:
             nonlocal deleted
             numbered, days = result
             items = layout.grants.get(key, [])
