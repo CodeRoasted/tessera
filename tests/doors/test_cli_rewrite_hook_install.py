@@ -10,7 +10,7 @@ import re
 import pytest
 
 from support.managers import HUSKY_H, HUSKY_WRAPPER, PRE_COMMIT_FRAMEWORK
-from support.rewritten import CITING, DEC_1, HOOKS, NOTES, SETTLE, SHIFTED, anchor, desk, either, forked, moved
+from support.rewritten import CITING, DEC_1, GATES, HOOKS, NOTES, SETTLE, SHIFTED, anchor, desk, either, forked, moved
 from support.terminal import POSIX_ONLY, run
 from support.world import write_lf
 
@@ -58,7 +58,7 @@ def test_a_hook_of_the_projects_own_is_kept_and_named(world):
         f"tessr: notice[hook]: {POST_REWRITE}: a post-rewrite hook Tessera did not write, and tessr cannot see whether it "
         "runs tessr system post-rewrite $1: rebases are checked here only if it does",
         "  next: make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
-        '"tessr system post-rewrite $1 || exit $?"']
+        '"' + GATES["post-rewrite"] + '"']
     assert (here.repo / POST_REWRITE).read_text("utf-8") == script
     assert here.said("rebase", "main") == [], "and nothing is checked there"
 
@@ -67,7 +67,7 @@ def test_a_hook_of_the_projects_own_is_kept_and_named(world):
 def test_the_gate_line_first_in_a_projects_own_hook_is_recognised_and_speaks(world, word):
     # refs: AC-320, ADR-26.2.18
     here, old = forked(world)
-    own(here, f"#!/bin/sh\n# the team's\ntessr system post-rewrite {word} || exit $?\necho rewritten\n")
+    own(here, f"#!/bin/sh\n# the team's\ntessr system post-rewrite {word} || exit $?\n# nothing below\n")
     assert notices(here) == []
     assert f"unchanged {POST_REWRITE}" in here.tessr("setup", "hooks").out.splitlines()
     assert here.said("rebase", "main") == told(old)
@@ -78,7 +78,7 @@ def test_the_gate_line_without_gits_word_is_no_gate(world):
     here = desk(world)
     own(here, "#!/bin/sh\ntessr system post-rewrite || exit $?\n")
     said = notices(here)
-    assert len(said) == 2 and POST_REWRITE in said[0] and '"tessr system post-rewrite $1 || exit $?"' in said[1], said
+    assert len(said) == 2 and POST_REWRITE in said[0] and said[1].endswith(f'"{GATES["post-rewrite"]}"'), said
 
 
 def test_under_husky_9_the_line_in_its_script_speaks(world):

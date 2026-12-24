@@ -1272,6 +1272,10 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - **What breaks if this is wrong.** With the findings `check` gives anyway repeated, every rebase of a branch in
       repair prints a list, and the one line that no later check gives is lost in it. With silence where it cannot
       judge, a shallow clone reads as a clean rebase.
+  - **`pre-commit` tells what a reset moved** (AC-draft-0b0003-3). `tessr system pre-commit` reads, with git alone, the
+    commits that the branch went back from (ADR-6.2), and sends them with its request. The notices stand after the
+    findings, then the Anchor's, then the last line. They change no exit code. `tessr check --tree staged` prints none
+    of them: what it answers does not depend on what the clone did before.
   - **What no hook judges.** A cherry-pick runs none of these hooks; `git merge --no-verify` skips
     `pre-merge-commit`, as `git commit --no-verify` skips `pre-commit`, and still runs `post-merge`. CI judges each
     of these on the pull request (UG-11.1), from the commits as they stand.

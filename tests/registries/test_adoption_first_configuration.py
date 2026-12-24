@@ -468,7 +468,7 @@ def test_ac421_a_hook_whose_gate_line_may_lose_its_verdict_is_named_at_that_line
     assert hooked.out.splitlines() == [
         "wrote .git/hooks/pre-merge-commit", "wrote .git/hooks/post-merge", "wrote .git/hooks/post-rewrite",
         "tessr: notice[hook]: .git/hooks/pre-commit:3: this line runs tessr system pre-commit, but only the hook's "
-        "first command, in one of two exact forms, is known to run with its verdict",
+        "first command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-commit || exit $?"'], \
         hooked.out
     answer = world.tessr(repo, "setup", "hooks", "--json")

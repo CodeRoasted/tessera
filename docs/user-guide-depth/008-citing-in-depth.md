@@ -1296,13 +1296,14 @@ every later check then reads it as it stands.
 A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
 the same work refuses it, and `check` told O does not.
 
-O is told in one of three ways:
+O is told in one of four ways:
 
 | What tells it | Which trees |
 |---|---|
 | `--was <commit>`, given once, on `tessr check`, `tessr fix` and `tessr fix renumber` | the tree the command judges, its lines not yet committed included |
 | the `post-rewrite` hook, from what git tells it and keeps: the tip your branch had, dropped commits included (UGD-7.3) | `HEAD`, once, when the rebase or the amend is made |
 | `SQUASH_MSG`, which `git merge --squash` writes, its first line `Squashed commit of the following:` | the staged tree and the working tree, until a commit, a switch of branch or a `git reset` with no path; never during a merge |
+| the reflog, when your branch went back from O to an earlier commit, as `git reset HEAD~2` does | the lines a commit writes, in the `pre-commit` hook alone, which tells you and does not refuse |
 
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
 neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
@@ -1317,10 +1318,13 @@ The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_M
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
 writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
+After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, or once a rebase has
+followed the reset, nothing is told, and `--was` asks.
+
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
-it. CI reads them so, and so does your clone after a cherry-pick, a revert, `git am` or a `git reset --soft` and a new
-commit. UG-10.2 gives the command for each. A revert has none: the commit that wrote the line is still in your history,
-so no old tip brings it. A Citation of a draft that has no number yet keeps its own verdict.
+it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for
+each. A revert has none: the commit that wrote the line is still in your history, so no old tip brings it. A Citation of
+a draft that has no number yet keeps its own verdict.
 
 #### 3.2.3. Where the cited document is read
 

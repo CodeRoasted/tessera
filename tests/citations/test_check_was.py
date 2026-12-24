@@ -55,7 +55,7 @@ def test_an_address_that_holds_nothing_has_the_repair_alone(world):
     here.must(*UNHOOKED, "rebase", "-q", "main")
     assert len(as_the_merge(here, old)) == 1
     _, step = here.check_lines("--tree", "HEAD", "--was", old, code=1)
-    assert step == f"  next: tessr fix renumber --was {old[:12]} --plan DEC-1.3=<its new address>"
+    assert step == f"  next: if the section moved: tessr fix renumber --was {old[:12]} --plan DEC-1.3=<its new address>"
 
 
 # -- the author's own line ---------------------------------------------------------------------------------------------------

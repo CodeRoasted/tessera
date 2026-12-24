@@ -17005,3 +17005,19 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   made while an old one stands prints no `notice[squash]`, a commit it names being absent from the clone or not. A
   cherry-pick of a committed squash that stops on a conflict prints no `notice[squash]`, before `git cherry-pick
   --continue` and during it. After `git reset --hard`, or `git switch` to another branch, no verdict reads the squash.
+
+**After a `git reset`, the commit hook tells and never refuses.** On `topic`, whose tip O holds the first fixture's
+`notes.md` over the unchanged `main`, `git reset --soft HEAD~`, `- New.` inserted above `- Alpha.`, `git add -A`:
+
+- `git commit` makes the commit in one attempt, and the hook prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.1
+  cited "Alpha." in <O sha12>, which you left, and cites "New." in this commit`, its `next:` `if you meant "Alpha.":
+  tessr fix --was <O sha12>; if you meant "New.": nothing to do`, the Anchor's line, then `tessr: the commit is not
+  stopped, and no later check repeats this: settle it before you push`. That command writes `DEC-1.2`. The next commit
+  prints none of it;
+- the same is told after `git reset HEAD~2` and two commits, each telling the lines it writes; after two resets of one
+  commit each; after a second `git reset` that unstages; after `git switch -c new`; after `git gc`; in a linked
+  worktree;
+- nothing is told where nothing was inserted, where the line was corrected, where `git reset --soft <O sha12>` undid the
+  reset; after `git reset`, then `git switch main`, `main` being an ancestor of O; after `git reset`, then an amend;
+  after a rebase; on a detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged`
+  prints no such notice.
