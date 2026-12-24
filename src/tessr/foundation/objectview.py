@@ -5,6 +5,7 @@ view never changes. A view belongs to one object store: the clone's, or that of 
 
 from __future__ import annotations
 
+import filecmp
 import hashlib
 import os
 import threading
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .errors import fail
-from .gitio import read_private
+from .gitio import ELSEWHERE, read_private
 from .runtime import move, remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
@@ -23,9 +24,6 @@ SHALLOW = "shallow"
 GRAFTS = "info/grafts"
 _KEPT = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
-_ELSEWHERE = frozenset({"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_GRAFT_FILE", "GIT_INDEX_FILE",
-                        "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_WORK_TREE"})
-"""The variables that lead git to a file outside its git directory."""
 _PACKS = "objects/pack"
 TEMPORARY = "tmp_"
 """What the name of a file that git's own upkeep deletes starts with, in a folder of packs."""
@@ -178,27 +176,34 @@ def fetching(store: Store, view: View) -> Iterator[Path]:
 
 def fetch_environment(inherited: Mapping[str, str], made: Path) -> dict[str, str]:
     """What a `git fetch` into `made` starts in: `inherited`, with its login, and no way to another repository."""
-    return {**{name: value for name, value in inherited.items() if name.upper() not in _ELSEWHERE}, "GIT_DIR": str(made)}
+    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": str(made)}
 
 
 def take(made: Path, objects: Path, object_format: str) -> None:
     """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
-    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end."""
+    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end, and one
+    that an earlier move left without its index is completed."""
     digest_bytes = hashlib.new(object_format).digest_size
     for pack in sorted((made / _PACKS).glob("pack-*.pack")):
         name = pack.stem
-        if _taken(objects, name):
+        if _taken(objects, name, pack):
             with open(pack, "rb") as file:
                 file.seek(-digest_bytes, os.SEEK_END)
                 name = f"pack-{file.read().hex()}"
-            if _taken(objects, name):
+            if _taken(objects, name, pack):
                 continue
         for file in sorted(pack.parent.glob(f"{pack.stem}.*"), key=lambda path: path.suffix == ".idx"):
-            move(file, objects / "pack" / f"{name}{file.suffix}", TEMPORARY)
+            target = objects / "pack" / f"{name}{file.suffix}"
+            if not os.path.lexists(target):
+                move(file, target, TEMPORARY)
 
 
-def _taken(objects: Path, name: str) -> bool:
-    return any(os.path.lexists(objects / "pack" / f"{name}{suffix}") for suffix in (".pack", ".idx"))
+def _taken(objects: Path, name: str, pack: Path) -> bool:
+    """Whether the store holds a pack `name` that is not the first half of `pack`: the same bytes, and no index."""
+    held = objects / "pack" / f"{name}.pack"
+    if os.path.lexists(held.with_suffix(".idx")):
+        return True
+    return os.path.lexists(held) and not (held.is_file() and filecmp.cmp(held, pack, shallow=False))
 
 
 def alternate(path: str) -> str:
