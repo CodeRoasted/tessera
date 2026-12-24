@@ -27,7 +27,7 @@ code: `notice[unfinished]` names, by its code, the finding a commit of the same 
 
 ## AC-3 — One configuration file
 
-On a fixture whose `.tessera/` holds `registries.toml` alone, at `schema = 11`, declaring `[allocator]`, a directory
+On a fixture whose `.tessera/` holds `registries.toml` alone, at the schema the build reads, declaring `[allocator]`, a directory
 registry `adr` whose `[registries.adr.storage]` holds `kind = "directory"`, `path`, `file_name` and `exclude`, a File
 registry `notes` whose `storage` table holds `kind = "file"` and `path`, and a `[global]` table with `files`,
 `tessr setup validate --worktree` exits 0. Each of these, made alone on that fixture, makes it exit 1 with one error:
@@ -1915,11 +1915,10 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
 - `check --tree default` with that tool exits as C1 does today for an unreadable Desired state.
 - With a tool reading schema 7 over a default branch at schema
   6, a staged tree at schema 7 that also declares `citations.history`, a `citations.debt` entry, a `check_links =
-  false`, or any
-  `[registries.<key>.shape]` table (one holding only `cited_from` included), or a `links.untracked` holding a pattern
+  false`, or a `[registries.<key>.shape]` table that does more than tighten the Desired state's, or a `links.untracked` holding a pattern
   the Desired state's does not, is refused `E-CHECK-BUMP` the same way; `check_links = true`, `citations.history =
   []`, `citations.debt = []` and `links.untracked = []` written out pass, being the defaults, and so does a
-  `links.untracked` that only removes patterns, a tightening, and so does a
+  `links.untracked` that only removes patterns, a tightening, and so does a shape that only tightens, one added where none was included, and so does a
   `max_age` on a Temporary registry, which changes no verdict of `check`.
 - A bump that renames a key, as schema 14 renamed `citations.record` to `citations.history`: the fixture's schema N
   is the build's schema file with `citations.history` named `citations.record`, and the tool reads schema N + 1, the
@@ -2281,7 +2280,7 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   is written. After `tessr ledger purge idle`, the same commit converges with one `record-prefix adr` action, and no
   `refs/tessera/floor/IDL` ref exists. The words `granted no number` are given exactly when the undeclared Ledger
   holds no commit beyond its first, no row and no `refs/tessera/reset/<key>/*` ref, the facts held in refs by which
-  `tessr ledger purge` leaves no floor; any other undeclared Ledger's message reads `the withdrawn registry <key>, whose
+  `tessr ledger purge` leaves no floor; any other undeclared Ledger's message reads `the registry <key>, no longer declared, whose
   ledger refs/tessera/alloc/<key> granted its ids`;
 - **One prefix, one owner.** A Ledger owns a prefix when a commit of its first-parent chain first records a number,
   minted or adopted, while that prefix is the last line of its `prefixes` file (for a number recorded before the
@@ -2315,8 +2314,8 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
     `E-RESOLVE-ADDRESS` message shares, its `next:` `tessr resolve ADN-1 if it means that of
     registry adr; or tessr resolve IDX-1 if it means that of registry idle`, each verb naming itself;
   - with `idle` withdrawn instead of declared, each `IDL-<n>` token's `next:` names the rewrite `ADN-<n>` and
-    `write it as code if it means IDL-<n> of the withdrawn registry idle`, and `resolve`'s names `none if it means
-    IDL-<n> of the withdrawn registry idle`.
+    `write it as code if it means IDL-<n> of registry idle, no longer declared`, and `resolve`'s names `none if it means
+    IDL-<n> of registry idle, no longer declared`.
   No message of these clauses names `tessr ledger purge`.
 - **check and convergence agree.** For every configuration of the two clauses above, `check --tree staged` refuses
   `E-CONVERGE-PREFIX` at a key, with a message, exactly when `tessr setup converge` refuses it at that key, with that
@@ -4188,15 +4187,11 @@ same request on the same clone:
   16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
       file's bytes and modification time restored, which takes it off the listing with no index write, while another
       tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
-  17. the configuration file as C1 opens it: `.tessera/registries.toml` a symbolic link left in the working tree to a
-      file `.gitignore` ignores, which holds the committed configuration's bytes, so that git's listings name the link
-      alone, as before, at every step: the target's bytes made unreadable TOML (*differs*: `/v1/locate` at a refused
-      Citation reports the configuration unreadable), restored (*differs*: readable again), replaced by a directory
-      (*differs*: unreadable) and by the file again (*differs*: readable), then removed, the link left dangling
-      (*differs*: unreadable), and written again empty. Then the link made to lead to a file outside the working tree
-      that holds the committed bytes (*differs*: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose `found`
-      names the link and its text). With that file's bytes changed, and with the file removed, the refusal is the same,
-      byte for byte.
+  17. the configuration file as C1 opens it, no link followed: `.tessera/registries.toml` made a symbolic link to a file
+      that holds the committed configuration's bytes, once one that `.gitignore` ignores, once one that git tracks and
+      once one outside the working tree (*differs*, each: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose
+      `found` names the link and its text). With that file's bytes changed, and with the file removed, the refusal is
+      the same, byte for byte. With the link replaced by the committed file, the answer is the first one again.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -4641,7 +4636,7 @@ serial queue, nor the door switch, is declared a read, and an endpoint the decla
 again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`, `reset`, `purge`, `restore`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
 neither `true` nor `false`, or whose `staged_if_policy` is present, not `null`, and neither `true` nor `false`, is
-refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing`,
+refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing` (that place and that `found` decided, not built),
 as is a body of `converge` with no `plan` or a `plan` of another value;
 on every endpoint, sent without a door header, a body that is not a JSON object (`[]`, `1`, `null`, bytes that are not UTF-8, text that is not JSON, JSON
 nested 100 000 levels deep, or a JSON integer of 5 000 digits) is refused
@@ -6750,7 +6745,7 @@ docs/decisions`, `tessr registry migrate adr`, `tessr adopt <path>`, `tessr mint
 - `-h` of every command and subcommand names no `--apply` and no `--digest`, except `tessr ledger reset -h`, `tessr
   ledger purge -h`, `tessr ledger restore -h` and `tessr setup clear -h`, the only ones that name `--confirm` and
   `--digest`, and `tessr sync -h`, which names `--digest` and no `--confirm` (AC-454);
-- `tessr ledger reset adr` with standard input a pipe is refused `E-RESET-CONFIRM`, `found no name`, writing nothing;
+- `tessr ledger reset adr` with standard input a pipe is refused `E-RESET-CONFIRM`, `found no key`, writing nothing;
   `tessr ledger reset adr --plan` prints the plan and its digest; `tessr ledger reset adr --confirm adr --digest
   <that digest>` applies it; `tessr ledger purge` does the same with `E-PURGE-CONFIRM`;
 - `tessr registry migrate adr` with a document of `adr` modified and unstaged, and again with it staged, is refused
@@ -7159,7 +7154,7 @@ On a fresh clone of an initialised repository, its configuration and ledgers on 
 
 ## AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 
-On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at schema 11:
+On a fixture cloned from a remote `origin` whose HEAD is `main`, its configuration at the schema the build reads:
 - a working tree whose configuration adds `default_branch = "main"` under `[project]`: `tessr setup validate
   --worktree` exits 1 with one `E-CONFIG-SCHEMA` located at `project.default_branch`, its `next:` `remove
   project.default_branch from [project]: in remote mode the default branch is the branch refs/remotes/origin/HEAD
@@ -15401,11 +15396,10 @@ compares the answer with the fresh one.
      names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
      working tree (*differs*, each);
   9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
-  10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
-      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
-      and, for the first two, outside it; and a dangling link there, whose target then appears (*differs*, each). With
-      `.tessera/registries.toml` a link to a file outside the working tree, the answer is the refusal
-      `E-ENGINE-UNREACHABLE` (*differs*), and an edit of that file changes nothing in it;
+  10. a symbolic link in the place of `.git/info/exclude` and of `.git/config`, its target then edited, and its target's
+      folder then replaced by another, in an ignored directory of the working tree and outside it; and a dangling link
+      there, whose target then appears (*differs*, each). With `.tessera/registries.toml` a link, the answer is the
+      refusal `E-ENGINE-UNREACHABLE` (*differs*), and an edit of its target changes nothing in it;
   11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
       time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
       git directory it names then moved (*differs*);
@@ -16784,8 +16778,8 @@ file of the working tree, no record of the Derived index and no object of git ho
 
 - With `.tessera/registries.toml` a link to that outside file, whose text is `SECRET = 1`, `tessr check`, `tessr
   status`, `tessr brief ADR-1`, `tessr setup validate --worktree` and `tessr mint adr "<title>"` each exit 2 with
-  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml`, and `next:` `make .tessera/registries.toml a file
-  of the clone, not a link, then run the command again`.
+  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml` and the text of the link, and the `next:` of
+  AC-draft-5a18af-1.
 - So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr draft start` with
   `.tessera/moves`, `tessr setup converge` with `.gitattributes`, and `tessr kb export <view>` with `views.toml`.
 - With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
@@ -16798,9 +16792,35 @@ file of the working tree, no record of the Derived index and no object of git ho
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.
-- With `.tessera/registries.toml` a link to a file of the working tree, each command answers as with that file in its
-  place.
 - `tessr check --tree staged` and `--tree HEAD` of a tree that holds such a link print nothing of the target.
 - **Two names of one file.** With `CLAUDE.md` a link to `AGENTS.md`, `tessr setup agents` writes its block into
   `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
   second run, and with `AGENTS.md` the link and `CLAUDE.md` the file. Its `git add` line, run as printed, exits 0.
+
+## AC-draft-5a18af-1 — A file that Tessera names itself is refused where it is a link, wherever it leads
+
+`SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
+tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below
+prints `SECRET`, and no file of the working tree, no record of the Derived index and no object of git holds it after,
+those three files aside.
+
+- For each of the three, with `.tessera/registries.toml` a link to it that a commit carries, `tessr check`, `tessr
+  status`, `tessr brief ADR-1` and `tessr mint adr "<title>"` each exit 2 with `E-ENGINE-UNREACHABLE`, and no number is
+  taken.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr setup converge` with
+  `.gitattributes`, `tessr kb export <view>` with `views.toml`, `tessr setup hooks` with `pre-commit` of a hooks folder
+  of the working tree, and `tessr setup agents`, with `--plan` and with `--edit` of that file, with `AGENTS.md`,
+  `CLAUDE.md`, `llms.txt` or a skill.
+- **What the refusal says.** With `AGENTS.md` a link to `docs/rules.md`, `tessr setup agents` says that `AGENTS.md` is a
+  link, `found` holds `a link to docs/rules.md`, and `next:` is `if you made this link, put the text in AGENTS.md
+  itself, then run the command again (another name may be a link to AGENTS.md); if someone else's change brought the
+  link, remove it, and copy nothing from where it leads`. With a link that leads out of the clone, the `next:` is the
+  same. `AGENTS.md` and `docs/rules.md` are as before.
+- **Who made the link does not count.** The answers are the same with the link staged and not committed, and with the
+  branch that carries it checked out and then `git reset` to its base, so that git tracks no link. So they are with a
+  link to a tracked copy of the configuration.
+- **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
+  `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
+- With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
+  anything is committed.
+- With no link at any of these names, no process of git is started that was not before.
