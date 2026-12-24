@@ -9,6 +9,8 @@ the judged tree by exact proofs only; anything else is refused with a named choi
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
   `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
   tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
+- **A line in which Addresses alone changed** since `HEAD`, and lines alike that blame refuses, are read by
+  `pending.py`'s rule instead (`CitationJudge._placed`, `_Sections`).
 - **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
   `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
 - **Meaning and lineage** (UGD-8.3): the entry's document at the introducing commit is located on
@@ -54,8 +56,7 @@ from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
 from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
-from . import alike
-from . import baseline as baselines
+from . import baseline as baselines, pending
 from .citations import Citation, CitationTable, citation_table, tokens_of
 
 GIT_FLOOR = (2, 34, 1)
@@ -926,6 +927,7 @@ class History:
         self._parents: dict[str, dict[str, list[str]]] = {}
         self._descent: dict[tuple[str, str], dict[str, bool]] = {}
         self._behind: dict[str, set[str]] = {}
+        self._readable: dict[str, bool | None] = {}
         self._walk_lock = threading.Lock()
         self.forms = BlobForms(git)
 
@@ -999,7 +1001,9 @@ class History:
             changed = [chain[position] for position in self.configured(tip)]
             if chain[-1] not in changed:
                 changed.append(chain[-1])
-            self._declaring[tip] = changed, readable_at(self.git, changed)
+            unread = [commit for commit in changed if commit not in self._readable]
+            self._readable.update(readable_at(self.git, unread) if unread else {})
+            self._declaring[tip] = changed, {commit: self._readable[commit] for commit in changed}
         return self._declaring[tip]
 
     def readable_boundary(self, tip: str) -> str | None:
@@ -2023,7 +2027,7 @@ class CitationJudge:
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
                 attributed: list[tuple[Citation, str, _Entry]], verdicts: list[Verdict]) -> list[Verdict]:
         """`verdicts`, blame's, each Citation of a line in which Addresses alone changed, or of one alike to another that
-        blame refuses, read by `alike` instead (ADR-6.2). Nothing is read where no line is uncommitted or refused."""
+        blame refuses, read by `pending` instead (ADR-6.2). Nothing is read where no line is uncommitted or refused."""
         tree = sections.tree
         if tree.commit is None or tree.label == LANDING:
             return verdicts
@@ -2032,7 +2036,7 @@ class CitationJudge:
         refused = {(verdict.citation.path, verdict.citation.line) for verdict in verdicts if verdict.diagnostic is not None}
         if not uncommitted and not refused:
             return verdicts
-        found = alike.read(self.git, sections, tree, table.blobs, uncommitted, refused)
+        found = pending.read(self.git, sections, tree, table.blobs, uncommitted, refused)
         out = []
         for (citation, attribution, entry), verdict in zip(attributed, verdicts):
             reading = found.get((citation.path, citation.line, citation.start))
@@ -2050,13 +2054,13 @@ class CitationJudge:
     def kept(self, tree: Tree, table: CitationTable, attributor: Attributor, uncommitted: list[Citation]
              ) -> dict[Citation, str]:
         """The attribution under no floor of each of `uncommitted`, Citations of `tree` on lines blame credits to no commit,
-        that stands as it was on a line of `HEAD` in which Addresses alone changed (`alike`)."""
+        that stands as it was on a line of `HEAD` in which Addresses alone changed (`pending`)."""
         if tree.commit is None or not uncommitted:
             return {}
         _, judgements = self.candidates(tree, table)
         merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         sections = _Sections(self, tree, judgements, {}, {None: attributor}, self.moved(tree), merging, floored=False)
-        found = alike.read(self.git, sections, tree, table.blobs, {(item.path, item.line) for item in uncommitted}, set())
+        found = pending.read(self.git, sections, tree, table.blobs, {(item.path, item.line) for item in uncommitted}, set())
         lines = {(path, line): reading.line for (path, line, _), reading in found.items()}
         out = {}
         for citation in uncommitted:
@@ -2706,7 +2710,7 @@ class CitationJudge:
 
 
 class _Sections:
-    """Where the sections a line cites are, in the judged tree (`TREE`) and in each older version `alike` reads: what one
+    """Where the sections a line cites are, in the judged tree (`TREE`) and in each older version `pending` reads: what one
     judgement knows, asked by a credit, the commit that wrote the line in the words of `Attributor`."""
 
     def __init__(self, judge_: CitationJudge, tree: Tree, judgements: dict[str, Judgement], entries: dict[str, _Entry],
@@ -2789,7 +2793,7 @@ class _Sections:
 
     # -- sections
 
-    def leads(self, at: str) -> alike.Leads:
+    def leads(self, at: str) -> pending.Leads:
         """Where the section an Address named at a credit is in the version `at`."""
         def lead(address: str, credit: str) -> str | None:
             slot = (address, credit, at)
@@ -2841,7 +2845,7 @@ class _Sections:
     def title(self, address: str, at: str) -> str | None:
         """The title of the section at `address` in the version `at`, None where it holds none."""
         address = self.judge.state.as_declared(address)
-        entry = self._entry(alike.entry_of(address), at)
+        entry = self._entry(pending.entry_of(address), at)
         return None if entry is None else next((fact.title for fact in entry.tree_nodes or []
                                                 if fact.address == address), None)
 
@@ -2851,7 +2855,7 @@ class _Sections:
     def since(self, address: str) -> str:
         """The newest commit that gave `address` the title it has in the judged tree's history."""
         address = self.judge.state.as_declared(address)
-        entry = self._entry(alike.entry_of(address), TREE)
+        entry = self._entry(pending.entry_of(address), TREE)
         for change, owner in zip(entry.timeline.changes, entry.timeline.owners) if entry is not None else ():
             before, after = (None if state is None else self.judge._node_at(state[1], entry, owner, address)
                              for state in (change.before, change.after))
