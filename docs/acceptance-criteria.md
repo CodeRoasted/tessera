@@ -432,6 +432,16 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   `tessr relink`, which would write a third line.
 - **A stale line.** A `relink` line whose Entry is bound at its recorded locator (`docs/adr/old.md` restored), or
   retired, or whose path the tree does not hold, is `E-MOVES-LINE` at its line, and `ADR-5` is judged as without it.
+- **A line that is spent.** `tessr sync` recorded the line of `ADR-5` to `docs/adr/new.md`, and a branch forked before
+  the commit that deletes it still holds it, or merges it back. A later relink takes `ADR-5` to `docs/adr/other.md`, is
+  landed and recorded. The first line then binds nothing: `check` finds nothing in that tree, the new relink is no
+  `E-MOVES-CONFLICT` with it, and `tessr sync` deletes it and prints `deleted relink line ADR-5 docs/adr/new.md
+  (recorded)`.
+- **The same relink again.** After that, `ADR-5`'s document goes back to `docs/adr/new.md`, edited in the same commit.
+  `tessr relink ADR-5 docs/adr/new.md` appends exactly `relink\tADR-5\tdocs/adr/new.md\t1`, one more for each time the
+  Ledger recorded that relink, with the spent line in the tree or not. The new line binds `ADR-5` there before the
+  landing and after it, and `tessr sync` records it and deletes both. So it is for a row of a File registry. A line
+  whose last field is no whole number is `E-MOVES-LINE`.
 - **Retire.** `tessr retire ADR-5` in a working tree whose moves file relinks `ADR-5` exits 1 with `E-RETIRE-STATE`,
   and no Ledger ref moves; with the line deleted, it retires `ADR-5`.
 - **Under the hook.** On `refactor` with the commit hook installed, the staged move-and-edit is refused
@@ -478,8 +488,17 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
 - **An exchange.** The branch exchanges the two files, in one commit or through a third name. `ADR-5` and `ADR-6` are
   refused the same way, each with the relink to the other's path, and the two lines land as above. Three files whose
   names turn give three lines. Both files edited after the lines are written, the branch still passes, and lands as
-  above. With no change of names, `check` runs as many git processes as without this rule; an exchange whose lines are
-  written adds none, and one whose lines are missing adds at most two.
+  above. The two files exchange again and again, each exchange landed with its two lines, `tessr sync` run between two
+  of them or not: at the second, the third and the fourth, `check` gives two lines, and each number stays with its
+  document. With no change of names, `check` runs as many git processes as without this rule; an exchange whose lines
+  are written adds none, and one whose lines are missing adds at most two.
+- **Edited in the same change.** In the exchange, the shift and the turn of three, any of the files is edited too, or
+  each of them, its title kept: `check` gives the same findings and the same lines as with no edit. Edited with its
+  title changed, and its text no longer one the Ledger recorded, a document is no longer told: `check` offers no Entry
+  another Entry's document. Each of the three acts runs with each file edited in turn, and with all of them.
+- **An Entry that `main` does not hold.** A page adopted on the branch as `ADR-7`, then exchanged with `old.md`, gets
+  the two lines, and so do two pages adopted there and exchanged. Landed by a squash, each id resolves to its own
+  document.
 - **One line alone.** With `ADR-5`'s line alone, `check` gives no finding of `ADR-5` and no `E-MOVES-LINE`, and still
   refuses `ADR-6` with its own line. `tessr resolve ADR-5` answers `docs/adr/old.md` in the exchange. In the shift it
   exits 1 with `next: tessr relink ADR-6 docs/adr/third.md`.
@@ -518,7 +537,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - `other.md` moved to `third.md` and a new text written at `other.md`: it names `ADR-6`. It is the same in one commit
     or in two;
   - `main` moved `old.md` to `fourth.md`, no `tessr sync` has recorded it, and a branch writes a new `docs/adr/old.md`:
-    it stands at `docs/adr/fourth.md` and names `ADR-5`.
+    it stands at `docs/adr/fourth.md` and names `ADR-5`;
+  - `main` moved `old.md` to `third.md` and wrote a new `docs/adr/old.md`, with no check: on `main` too, it stands at
+    `docs/adr/third.md` and names `ADR-5`.
 
   The first action, run to its end with `docs/adr/other.md` deleted or named `docs/adr/fourth.md`, in the commit of the
   move or in a later one, leaves `ADR-6` at `docs/adr/third.md`, before a squash and after it. Where git already follows
@@ -531,9 +552,17 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
     in, and that text is written at `third.md`: `next: tessr adopt docs/adr/third.md --plan`;
   - `old.md` copied to `third.md`, neither edited, or the copy alone edited;
-  - `old.md` rewritten and its text on `main` written over `other.md`, whose own text no file holds;
   - `old.md` moved into the folder of another declared Registry;
-  - `old.md` and `other.md` exchanged, and one of them edited: `check` finds nothing.
+  - two pages with no title or with one title, exchanged and both edited: `check` finds nothing.
+- **A title that is another Entry's.** In each tree below `check` exits 0 on the branch, and prints one line for each
+  file named, `tessr: notice[title]: ADR-6 was "Night shift" on main and is "Cold store" here, the title of ADR-5; if
+  this is another document, it needs a number of its own`, its item of `retitled` holding `"on": "main"` and `"of":
+  "ADR-5"`:
+  - `old.md` rewritten and its text on `main` written over `other.md`, whose own text no file holds: at `other.md`;
+  - `other.md` overwritten with a copy of `old.md`, or with the page of a retired `ADR-5`, its file kept or deleted;
+  - the first lines of `old.md` and `other.md` exchanged, and no other line: one notice at each file.
+
+  Landed, each prints nothing on `main`, before `tessr sync` and after it. An Entry with a finding gets no such notice.
 - **A name used again.** `main` moved `old.md` to `fourth.md`, or holds the shift, and `tessr sync` recorded it. A
   branch adopts a new `docs/adr/old.md` as `ADR-7`: `check` finds nothing there. On `main` and on every branch that
   lacks that file, no `next:` of `check` or of `resolve` names a command that puts another Entry's document at
@@ -542,6 +571,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     and `ADR-6` get their two relink lines, and none is offered the other's document. So it is for `ADR-5` and `ADR-6`
     where a shift or an exchange that `tessr sync` recorded is followed by a shift of the same two files, on or back,
     that `main` lands with no check.
+  - `old.md` moved to `fourth.md` is landed and recorded, then moved back, or `ADR-5` is retired once recorded and
+    `ADR-7` adopted at its name: `check` finds nothing, on `main` and on a branch from it.
 - **A document put over another's.** `git mv -f docs/adr/old.md docs/adr/other.md`, in one commit or in two, and no
   unregistered file. `check` refuses `ADR-5` alone, `E-ENTRY-UNBOUND` at `docs/adr/old.md`, its message ending `its
   document stands at docs/adr/other.md, over ADR-6's, which no file here holds`, with `next: to put the name back: git
@@ -567,14 +598,19 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - in the shift, a new file `docs/adr/new.md` beside it gets the `next:` of `ADR-5`'s finding, and `tessr adopt
     docs/adr/new.md --plan` once the two lines are written. A file `docs/adr/shard.md` that states the pending `ADR-7`'s
     id, under the title its number was given under, keeps AC-30's `next: tessr relink ADR-7 docs/adr/shard.md`;
-  - in the shift, `third.md` also edited: `ADR-5` and `third.md` get `next: git mv docs/adr/other.md docs/adr/old.md`.
-    Once that is run, `ADR-6` alone is unbound, and `third.md` gets AC-30's choice for it;
-  - in the shift, `ADR-5`'s document also edited at `other.md`: the `next:` of `ADR-5` offers `<its file>` where it
-    names a relink, never `third.md`, whose own `next:` is the choice above, for `ADR-6`;
+  - in the shift, `third.md` also edited and retitled: `ADR-5` and `third.md` get `next: git mv docs/adr/other.md
+    docs/adr/old.md`. Once that is run, `ADR-6` alone is unbound, and `third.md` gets AC-30's choice for it;
+  - in the shift, `ADR-5`'s document also edited and retitled at `other.md`: the `next:` of `ADR-5` offers `<its file>`
+    where it names a relink, never `third.md`, whose own `next:` is the choice above, for `ADR-6`;
   - in the shift, `ADR-6` retired on `main`: `ADR-5` gets that same `git mv`. Once it is run, `third.md` gets the move
     back of AC-29. The same with `ADR-5` retired and `ADR-6` active: `ADR-6` gets the `git mv`, after which `check`
     finds nothing. In the exchange with either one retired, the active one gets `next: git checkout main --
     docs/adr/old.md docs/adr/other.md`, after which `check` finds nothing;
+  - that exchange with a retired Entry, landed on `main` with no check: the active one gets `next: git mv
+    docs/adr/old.md <a new name>`, then the `git mv` that brings its document home. `check` then names no relink of
+    another Entry's document;
+  - `ADR-5` retired and recorded, then the shift landed on `main` with no check: `ADR-6` gets `next: git mv
+    docs/adr/other.md docs/adr/old.md`. Once that is run, `ADR-6` is offered `third.md`, its own document;
   - the shift in one commit, then `other.md` moved to `last.md` in a second: the two lines are `tessr relink ADR-5
     docs/adr/last.md` and `tessr relink ADR-6 docs/adr/third.md`, and no move notice names `ADR-6`;
   - under `file_name = "{PREFIX}-{n}-{title}.md"`, the bytes of `ADR-5-a.md` and `ADR-6-b.md` exchanged: both get `next:
@@ -602,18 +638,27 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     `policy.adopt_on_commit` withhold it, its reason `(main changed it since this branch forked)`, and `--json` lists it
     as `{"registry": "adr", "path": "docs/adr/old.md", "behind": "main"}`. A new page written at `docs/adr/old.md` on a
     branch that holds the shift, and lacks a later commit of `main`, gets its adoption.
-  - `main` edited `other.md` alone, and the branch makes the shift: `ADR-5` and `third.md` get `next: git mv
-    docs/adr/other.md docs/adr/old.md`, which runs with the shift staged, and no `git merge`.
+  - `main` edited `other.md` alone, its title kept, and the branch makes the shift: the two relink lines of the shift,
+    and no `git merge`.
 - **With a remote,** each `main` in the lines above is `origin/main`: `git merge origin/main`, `git checkout origin/main
   -- <paths>`. A local `main` that is behind it changes none of them.
-- **A shift landed with no check.** `main` holds the shift with no line: `check --tree default` gives the two findings
-  and their two lines, and on `main` or a branch from it, they clear them. It is the same where `main` moved the two
-  files in two commits. Either line typed with `--now` exits 1 with
+- **A change of names landed with no check.** `main` holds the shift, the exchange or the turn of three with no line:
+  `check --tree default` gives the findings and the lines that a branch would have got, and on `main` or a branch from
+  it they clear them. It is the same where `main` moved the files in two commits, where it had edited both before, and
+  where each document is edited in the same landing, its title kept. Either line typed with `--now` exits 1 with
   `E-RELINK-BOUND`, its `next:` the same line without `--now`, and writes nothing.
+  - One of the two lines of an exchange landed with it: `check --tree default` refuses the other Entry alone, with its
+    own line. No finding stands at the line that landed, and none says to delete it. Once the other has landed, `check`
+    finds nothing, and each id resolves to its own document, before `tessr sync` and after it.
+  - Half of a landed shift put back, or an exchange put back with no line, gives a tree judged the same way: no `next:`
+    names a relink of an Entry to a document recorded for another.
+  - The two documents of the exchange retitled on a branch, in one commit, with no line: `check` finds nothing there,
+    nor on `main` once it has landed, and each id resolves to its path.
 - **Undone before it is recorded.** `main` holds an exchange with its two lines, which no `tessr sync` has recorded, and
   a branch exchanges the files back: both Entries get `next: keep the one line that says where ADR-5 is: edit or delete
   the line in .tessera/moves`, each with its own id. With both lines deleted, `check` finds nothing, and the branch
-  lands.
+  lands. Once `tessr sync` has recorded them, a branch that exchanges the files back gets two relink lines, whether it
+  holds the first two or not.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
@@ -718,10 +763,11 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
   adopts nothing and withholds nothing;
 - `--json` carries, beside `registries`, `withheld`: one `{"registry", "path", "unbound": [<id>…]}` or `{"registry",
   "path", "retired": <id>, "from": <path>}` per file, in path order, present only when one is withheld. The moved
-  document of an active Entry has `"moved"` in place of `"retired"`. A file that holds the text of an Entry whose own
-  file holds another has `"text": <id>` and `"file": <its file>` there, and one that the branch did not create
-  `"behind": <default branch>`, each with no `"from"`. Their reasons are `(the text of <id>, whose file <its file> holds
-  another)` and `(<default branch> changed it since this branch forked)` (AC-28).
+  document of an active Entry has `"moved"` in place of `"retired"`, and no other key, whether names changed hands in
+  its Registry or the file went to the folder of another. A file that holds the text of an Entry whose own file holds
+  another has `"text": <id>` and `"file": <its file>` there, and one that the branch did not create `"behind": <default
+  branch>`, each with no `"from"`. Their reasons are `(the text of <id>, whose file <its file> holds another)` and
+  `(<default branch> changed it since this branch forked)` (AC-28).
 
 A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
 `next:` of AC-28, with an unbound Entry beside them or with none. The act its branch drafted, and the finding of a
@@ -16961,6 +17007,9 @@ quoted for the table, whose second row is at line 7; for a file, `row` reads `fi
 - **After the first lands,** by a merge or a squash, and clone b has fetched: the message begins `COIN-3 is "Gamma" on
   origin/main`, and the `next:` is the second action alone. It is the same once clone b has merged `main` and kept its
   own side. `tessr relink COIN-3 docs/coins.md#COIN-3` is then refused `E-RELINK-TARGET` with that `next:`.
+- **Never at once.** `tessr relink COIN-3 docs/coins.md#COIN-3 --now`, in clone b before the first lands and after it,
+  and in clone a under a changed title, exits 1 with `E-RELINK-BOUND`, its `next:` the same command without `--now`. No
+  Ledger and no moves file changes, and `check` gives the finding it gave before.
 - **After an end.** Once `COIN-2` is retired on `main` and its document deleted there, a branch that writes `COIN-2`
   "Zeta" is refused: `COIN-2 was "Beta" and is retired, and the row added at its place is another document`, with
   the second action alone. `tessr status coins` prints `COIN-2 · retired`.
@@ -17027,10 +17076,15 @@ On the fixture of AC-draft-753603-1, in each of its three kinds of place, clone 
   title, check asks whose document it is` and `  next: if it is still that document: tessr relink COIN-3
   docs/coins.md#COIN-3; if it is another: `, then the second action of AC-draft-753603-1 for "Renamed". The `--json`
   item holds `"next"` in place of `"on"`.
+- **A retired Entry.** With `COIN-2` retired and its document titled "Omega" on a branch, `check` exits 0 and prints the
+  one line of a document that landed, with no `next:`, and its item holds no `"next"`.
+- **The last title that landed.** `COIN-3` lands as "Renamed", then `main` deletes the document. A branch that holds it
+  titled "Other", with the relink line in the tree, gets the line that begins `COIN-3 was "Renamed" on origin/main and
+  is "Other" here`, its item holding `"on": "origin/main"`. No notice names "Gamma".
 - **Told beside the relink line.** With that line in the tree and `COIN-3` titled "Renamed", it prints one line, `tessr:
   notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of
   its own`, and exits 0; the `--json` item holds neither `"on"` nor `"next"`. Another text, "Other", written over it
-  passes, and that line names "Other". It is the same where the line has landed, `main` has then deleted the document,
+  passes, and that line names "Other". It passes too where the line has landed, `main` has then deleted the document,
   and a branch writes another there.
 - **Where no notice stands.** With the title put back, the relink line in the tree or not, once the host's squash has
   landed the branch, on `main` and on the branch itself, for `main`'s own commit, and for an Entry that an `E-ENTRY`
@@ -17047,14 +17101,16 @@ On the fixture of AC-draft-753603-1, in each of its three kinds of place, clone 
 - **Told, never refused.** Each of these is an ordinary retitle to git, exits 0 and prints the notice of a document that
   landed: clone b rebases a second document onto the landed one and keeps its own side; one commit writes "Delta" over
   the landed `COIN-2`.
-- **Beside a change of names.** In the folder, `COIN-1.md` and `COIN-2.md` exchange their documents: `check` gives the
-  two `E-ENTRY-UNBOUND` of AC-28, and no finding of AC-draft-753603-1 nor notice. With one of them edited too, or both,
-  it exits 0 and prints one notice for each. `COIN-2.md` moved to `beta.md` and "Omega" written at `COIN-2.md`, in one
-  commit or in two: the choice of AC-28 for a text left beside its home stands alone, with no notice. In the trees of
-  AC-28, whose names state no number, no notice stands.
+- **Beside a change of names.** In the folder, `COIN-1.md` and `COIN-2.md` exchange their documents, neither edited, one
+  of them edited, or both, each title kept: `check` gives the two `E-ENTRY-UNBOUND` of AC-28, and no finding of
+  AC-draft-753603-1 nor notice. `COIN-2.md` moved to `beta.md` and "Omega" written at `COIN-2.md`, in one commit or in
+  two: the choice of AC-28 for a text left beside its home stands alone, with no notice.
 - **A configuration that changes.** The Registry's prefix or its path changes, or a table's title column, in a commit
   that also changes a landed document's title: `check` exits 0 on the branch and once landed. Under a new prefix, each
-  id in the text changes with it, and the folder's files keep their names (UG-16.4).
+  id in the text changes with it, and the folder's files keep their names.
+- **Minted under a prefix that has not landed.** On a branch that changes the prefix to `MON`, `tessr mint coins
+  "Gamma"` writes `COIN-3`. `check` refuses it `E-CITE-STALE` with `next: tessr fix`. After `tessr fix`, the document
+  reads `MON-3`, and `check` exits 0 on the branch and once landed, the counter of `coins` still 3.
 - **Files renamed with the prefix.** In the folder, that commit also renames each `COIN-<n>.md` to `MON-<n>.md`. That is
   a move and an edit in one step, refused as in AC-26. The `next:` at `MON-1.md` is `tessr relink MON-1
   docs/coins/MON-1.md`; at `MON-2.md`, retitled, that relink is the first action of the choice. Each run once, as

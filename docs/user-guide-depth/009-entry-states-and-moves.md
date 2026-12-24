@@ -112,7 +112,8 @@ What stands at the place is the Entry's document when any of these holds:
 The relink is for a number you minted, whose title you then changed while no commit of your branch shows the first one:
 you changed it before your first commit, or you squashed or amended the commit that held it. `check` then sees one new
 document under another title, and asks. Run the relink, and commit the line it writes. After it lands, `tessr sync`
-deletes the line. Until then the line names the place alone: another document that you write there passes too, and
+deletes the line. With `--now` this relink is refused, `E-RELINK-BOUND`: the line is what a reviewer reads. Until then
+the line names the place alone: another document that you write there passes too, and
 `check` only tells you its title. A squash by your git host asks nothing.
 
 A union merge can leave two rows with one id: a second document's beside the Entry's, or two versions of one row that
@@ -128,10 +129,11 @@ tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a 
   next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
 ```
 
-The first form is for a document your Default branch holds, and has no `next:`. The second is for one it does not hold
-yet. Once your branch holds the relink line, it is one line too: `COIN-3 was given to "Gamma" and is "Renamed" here; if
-this is another document, it needs a number of its own`. `--json` lists each under `retitled`. A title that your Default
-branch changed, and your branch did not, is not told.
+The first form is for a document your Default branch holds, or for a retired Entry, and has no `next:`. The second is
+for one it does not hold yet. The title named is the last one your Default branch held there, else the first one the
+number was given under. Once your branch holds the relink line, it is one line too: `COIN-3 was given to "Gamma" and is
+"Renamed" here; if this is another document, it needs a number of its own`. `--json` lists each under `retitled`. A
+title that your Default branch changed, and your branch did not, is not told.
 
 Tessera cannot tell a new title from another document in three cases, and only prints the notice: you write another
 document over a landed one in one commit; you rebase and keep your own side; you merge a second document, then put it
@@ -352,9 +354,10 @@ refuses both entries, `E-ENTRY-UNBOUND`, and the `next:` of each is the `tessr r
 document. Run both lines, and commit `.tessera/moves` with the files. The branch lands like any other, and a Citation of
 a section follows its document.
 
-- **Exchange first, edit after.** If you also edit one of the files before you run the lines, `check` cannot tell. It
-  can pass, and each number then names the other document. Edit in a later pull request: squashed with the exchange,
-  each Citation of a section whose title differs is refused, and `tessr fix confirm` answers it.
+- **You can edit the files too, if you keep their titles.** `check` knows a document by a text that the Ledger recorded,
+  else by its title. Change both the text and the title, and it no longer knows the document: the number can then name
+  the other one. So exchange, run the lines, and retitle in a later pull request. An edit squashed with the exchange
+  has one cost: each Citation of a section whose title differs is refused, and `tessr fix confirm` answers it.
 - **One line alone is not enough.** `check` stays red until each Entry of the shift or the exchange has its line.
 - **When a new text stands at `DEC-1`'s old name,** `check` cannot tell a new document from `DEC-1` rewritten, and asks.
   If it is a new document, give it another name, and the two lines hold. If it is `DEC-1` rewritten, its old text is
@@ -372,13 +375,18 @@ a section follows its document.
   a release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`,
   and `git rm` the file a shift left behind. The `git checkout` takes main's files whole: commit your own edits of them
   first.
-- **To undo an exchange that landed with its lines,** exchange the two files again and run the lines it prints. To undo
-  one that landed with no check, edit one of the two files in the same commit, or `check` ties each number to the
-  document it wrongly names.
-- **Two files with the same text on main,** two empty files for instance, are never told apart.
-- **Two changes `check` does not see.** One is an exchange, or a shift with a new text at `DEC-1`'s old name, that
-  landed on main with no check. The other is a change of names with an Entry that main does not hold yet. Each number
-  can then name the other document.
+- **To undo an exchange that landed with its lines,** exchange the two files again and run the lines it prints. A line
+  can end with a number, as `relink<TAB>DEC-1<TAB><path><TAB>1`: it counts the times the Ledger recorded that same
+  relink before.
+- **An exchange or a shift that landed with no check** turns main's own `check` red, even long after. Run the lines on a
+  branch and land them: each number goes back to the document it was given to. To keep today's reading instead, give
+  each of the documents it names a new title, in one commit.
+- **What `check` cannot tell apart:** two files with the same text on main, two empty files for instance; two documents
+  with one title, both edited; a document with no title, edited too. Each number can then name the other document.
+- **A file that takes another Entry's title gets a notice.** You copied `DEC-1`'s page over `DEC-2`'s, or you exchanged
+  their two titles. `check` passes, and prints `notice[title]: DEC-2 was "<its title>" on origin/main and is "<DEC-1's
+  title>" here, the title of DEC-1`. If you wanted another document, give it a number of its own. Once your branch has
+  landed, nothing tells it any more.
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name
 
@@ -389,8 +397,9 @@ Both leave the same files: `DEC-2`'s file holds a new text, and an unregistered 
 - it is a new document, as the old text of a page you rewrote is: run its `tessr adopt`.
 
 An empty file, or a template of which main holds another copy, asks nothing: the new file gets its adoption. If the
-rename and the new text have landed with no check, main holds the new text for `DEC-2`, and `check` no longer asks. To
-give `DEC-2` its document again, delete or rename the file at the old name, then run `tessr relink DEC-2 <its file>`.
+rename and the new text have landed with no check, `check` still asks on main, as long as the document has the text that
+the Ledger recorded. Edited since, it gets its adoption alone. To give `DEC-2` its document again, delete or rename the
+file at the old name, then run `tessr relink DEC-2 <its file>`.
 
 ## 4. The rule a move is judged by
 

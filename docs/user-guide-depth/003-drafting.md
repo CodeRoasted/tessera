@@ -344,7 +344,7 @@ the Ledger at once, as a name's binding does.
 | `tessr retire --name "<name>"`, with `--by` | `retire-name<TAB><name><TAB><generation>`, then the successor |
 | a release, `--release` | `release-name<TAB><name><TAB><generation>`, one per name |
 | `tessr ledger restore` | `restore<TAB><id><TAB><generation>`, or `restore-name<TAB><name><TAB><generation>` |
-| `tessr relink` | `relink<TAB><id><TAB><path>` (UG-9.2) |
+| `tessr relink` | `relink<TAB><id><TAB><path>` (UG-9.2), then `<TAB><generation>` when the Ledger has recorded that same relink before |
 
 Here a branch withdraws `DEC-1`. The line is read as made in the tree that holds it, and the commit hook passes:
 
