@@ -1770,6 +1770,63 @@ def test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in(stage):
     assert "##[" not in printed and not [line for line in printed.splitlines() if line.startswith("::")], printed
 
 
+@pytest.mark.parametrize("what", ["name", "adoption"])
+@pytest.mark.parametrize("lands", [True, False], ids=["landed", "still-open"])
+def test_the_number_of_the_branch_another_was_cut_from_is_not_told_as_its_own(stage, what, lands):
+    """No stack: the second branch was cut from the first before its validation, and holds its draft until updated."""
+    names_on_main(stage)
+    lane = stage.on(DEFAULT)
+    stage.world.git(lane, "switch", "-q", "-C", "first")
+    if what == "adoption":
+        write_lf(lane / "docs/decisions/adopted.md", "# An old decision\n\nBody.\n")
+    done = stage.world.tessr(lane, *(("mint", "lexicon", "Portal") if what == "name" else ("adopt", "docs/decisions/adopted.md")))
+    assert done.code == 0, done.out + done.err
+    stage.commit("The first's draft")
+    stage.push("first")
+    stage.world.git(lane, "switch", "-q", "-C", "second")
+    write_lf(lane / "other.md", "Other.\n")
+    stage.commit("Another file")
+    stage.push("second")
+    one = stage.open("first")
+    stage.approve(one)
+    stage.settle()
+    assert told(one).startswith("**Validated"), told(one)
+    given = {"name": "LEX-2", "adoption": "DEC-2"}[what]
+    assert given in told(one), told(one)
+    if lands:
+        stage.land(one)
+    two = stage.open("second")
+    stage.settle()
+    assert not two.comments or given not in told(two), told(two)
+    stage.hosted.before_write = lambda method, path, body: stage.actions.stop() if path.endswith("/git/trees") else None
+    stage.approve(two)
+    stage.settle()
+    stage.hosted.before_write = lambda *each: None
+    assert not two.comments or given not in told(two), told(two)
+    stage.validate(two)
+    message = stage.hosted.git("log", "-1", "--format=%B", stage.head(two))
+    if lands:  # its change holds no draft any more: it is green, and nothing is said or written
+        assert not two.comments and stage.verdict(two) == "success" and message.startswith("Another file"), stage.log()
+    else:
+        assert message.startswith("Validate the draft") and given not in message and given not in told(two), told(two)
+
+
+def test_a_failure_of_tessr_once_the_numbers_are_given_blames_no_pull_request(stage):
+    armed = stage.world.root / "armed"
+    armed.touch()
+    pin(stage, "import os, sys\n"
+               f"if sys.argv[1:] == ['check'] and os.path.exists({str(armed)!r}):\n"
+               "    print('tessr: error[E-ENGINE-INTERNAL]: the engine failed', file=sys.stderr)\n    sys.exit(1)\n")
+    [one] = stage.stack("one")
+    stage.approve(one)
+    stage.settle()
+    body = refused(stage, one, "own tool failed", "found no mistake", "already granted", "E-ENGINE-INTERNAL")
+    assert "finds a mistake" not in body and "Correct it" not in body, body
+    armed.unlink()
+    stage.validate(one)
+    assert told(one).startswith("**Validated"), told(one)
+
+
 @pytest.mark.parametrize("command", [["system", "fetch"], ["draft", "stop", "--plan"]], ids=["fetch", "plan"])
 def test_a_head_whose_download_failed_is_read_again_and_never_said_refused(stage, command):
     """`tessr` prints its own name before its error, and a plan is asked twice: as JSON, then in words."""

@@ -646,21 +646,39 @@ def moves_drafts(git_dir: str, commit: str) -> set[str]:
     return {words[1] for words in (line.split("\t") for line in text.splitlines()) if words[0] == "draft" and len(words) > 1}
 
 
+def own_grants(git_dir: str, head: str, drafts_of: Callable[[str, str], set[str]], below: str = "") -> list[str]:
+    """The numbers the Ledger gave to the drafts of `head` that are its own, by what `drafts_of` finds in a commit. A branch
+    cut from another holds the other's drafts until it is updated, and those are not told as its own: a draft that landed,
+    which `main` held where the two parted; one that another branch of the repository held where they parted and holds no
+    more, its validation having numbered it; and one of the layer `below`, if it is given."""
+    held = drafts_of(git_dir, head) - drafts_of(git_dir, MAIN)
+    parted = git(git_dir, "merge-base", "--all", MAIN, head, check=False).stdout.split() if held else []
+    if held and below:
+        parted.append(git(git_dir, "merge-base", below, head).stdout.strip())
+    for commit in parted:
+        held -= drafts_of(git_dir, commit)
+    if not held or not (found := ledger_grants(git_dir, held)):
+        return []
+    fetch(git_dir, "--prune", "+refs/heads/*:refs/validator/heads/*")
+    for other in set(git(git_dir, "for-each-ref", "--format=%(objectname)", "refs/validator/heads/").stdout.split()):
+        commit = git(git_dir, "merge-base", other, head, check=False).stdout.strip()
+        if commit and commit != other and not holds(git_dir, MAIN, commit):
+            held -= drafts_of(git_dir, commit) - drafts_of(git_dir, other)
+    return [line for line in found if line.split(" ", 1)[0] in held]
+
+
 def kept_grants(git_dir: str, head: str, below: str, lines: list[str]) -> list[str]:
     """The numbers the Ledger gave to what `head` drafts of its own, on the layer `below` if any, and that `lines`, its
     plan's, do not say: a plan names no more a name or an adopted file whose number a stopped run granted."""
-    held = moves_drafts(git_dir, head) - moves_drafts(git_dir, MAIN)
-    if held and below:
-        held -= moves_drafts(git_dir, git(git_dir, "merge-base", below, head).stdout.strip())
     said = {line.rsplit(" ", 1)[-1] for line in lines}
-    return [line for line in ledger_grants(git_dir, held) if line.rsplit(" ", 1)[-1] not in said] if held else []
+    return [line for line in own_grants(git_dir, head, moves_drafts, below) if line.rsplit(" ", 1)[-1] not in said]
 
 
 def granted_numbers(git_dir: str, head: str) -> str:
     """Whether the Ledger granted a number to a draft of `head`, in the words a refusal quotes, read now: a run that
     stopped may have granted them before. An id the Default branch holds too is a text's example, or landed."""
     try:
-        found = ledger_grants(git_dir, provisional_ids(git_dir, head) - provisional_ids(git_dir, MAIN))
+        found = own_grants(git_dir, head, provisional_ids)
     except RuntimeError as error:
         say("validator", f"the Ledger could not be read: {error}")
         return ("**Numbers:** whether one was granted already could not be read. If one was, it stays this pull request's:"
@@ -840,6 +858,7 @@ def sound_plan(plan: object, head: str) -> dict | None:
     return {"head": head, "state": plan["state"], "lines": [line[:200] for line in lines],
             "endings": [line[:200] for line in ends], "text": text[:TEXT_LIMIT],
             **({"below": [line[:200] for line in below]} if below else {}),
+            **({"seen": plan["seen"]} if type(plan.get("seen")) is int else {}),
             **({"count": count} if count > len(lines) else {})}
 
 
@@ -912,10 +931,11 @@ def plan_refusal(text: str) -> Refusal:
 
 
 UNREAD = Refusal("Not validated yet: what this pull request drafts could not be read",
-                 "A download from GitHub failed while the pull request was being read. That says nothing about its content,"
-                 " and nothing was granted.",
+                 "GitHub, or the validator's own tool, failed while the pull request was being read. So nothing is known yet"
+                 " of what it drafts, and this reading granted nothing.",
                  ["Wait for the next push or review, which reads it again, or open the run named in the check `verdict` and"
-                  " press **Re-run all jobs**."])
+                  " press **Re-run all jobs**.",
+                  "If it fails again, give the link of that run to whoever maintains the validator."])
 
 
 def titled(what: str, text: str) -> str:
@@ -1458,6 +1478,11 @@ def verdict() -> int:
             say("verdict", f"the end of the validator's run {run['id']} is not told: {type(error).__name__}: {error}")
     drafting = {layer.number: sound_plan(plans.get(str(layer.number)) if isinstance(plans, dict) else None, layer.head)
                 for layer in layers}
+    for layer in linked:  # what was read before the validator refused the head says nothing of that refusal
+        plan, last = drafting[layer.number], latest_check(reader, layer.head, ATTESTATION)
+        if plan and plan["state"] != "unread" and last and last["conclusion"] == "failure" and last["id"] > plan.get("seen", 0):
+            say("verdict", f"#{layer.number}: the validator refused {layer.head} after it was read: the next run reads it again")
+            drafting[layer.number] = None
     refused = {layer.number: check for layer in linked if layer.approval
                and (check := latest_check(reader, layer.head, ATTESTATION)) and check["conclusion"] == "failure"
                and not refusal_gone(reader, layer, check, drafting[layer.number])}
@@ -1591,7 +1616,9 @@ def drafts() -> int:
                 continue
             if not found:
                 fetch_build(trusted)
-            plan = read_drafts(trusted, number, layer.pull, layer.below.head if layer.below else "")
+            # The last `validation` posted before the reading: `verdict` drops a reading that a refusal came after.
+            seen = (latest_check(api, head, ATTESTATION) or {"id": 0})["id"]
+            plan = dict(read_drafts(trusted, number, layer.pull, layer.below.head if layer.below else ""), seen=seen)
         except FAILURES as error:
             say("drafts", f"#{number} at {head}: {type(error).__name__}: {error}")
             plan = dict(NOT_READ, head=head)
@@ -1892,7 +1919,14 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
         return
     checked = tessr(["check"], work)
     if checked.returncode != 0:
-        refusal = plan_refusal(checked.stdout + checked.stderr)
+        said = checked.stdout + checked.stderr
+        if HOST_CODES.search(said):
+            raise Refusal("Not validated: the validator's own tool failed once the numbers were given",
+                          "`tessr` failed before it could check the files the final numbers are written in, so the branch"
+                          " was left as it was. It found no mistake in this pull request.",
+                          [again(chosen["number"]), "If it fails again, give what `tessr` printed, below, to whoever"
+                                                    " maintains the validator."], said)
+        refusal = plan_refusal(said)
         refusal.what = "Not validated: once numbered, the files of this pull request fail tessr check"
         raise refusal
 
@@ -1900,7 +1934,7 @@ def grant(chosen: dict, work: str, known: list[str], push: dict) -> None:
 def stopped(chosen: dict, said: str) -> Refusal:
     return Refusal("Not validated: tessr stopped while it was giving the numbers",
                    "The numbers are recorded in a register that every branch shares. Another branch may have written there"
-                   " several times in a row, or GitHub refused the write.",
+                   " several times in a row, GitHub may have refused the write, or `tessr` itself failed.",
                    [again(chosen["number"]), "If it stops again, give what `tessr` printed, below, to whoever maintains the"
                                              " validator."], said)
 
