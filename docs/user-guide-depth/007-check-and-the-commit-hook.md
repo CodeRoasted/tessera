@@ -124,8 +124,8 @@ destination is percent-decoded, split at `#`, and resolved against the file's di
 root when it starts with `/`.
 
 The path must name a tracked path of the Judged tree, or a directory holding one. Otherwise the link is refused
-`E-LINK-TARGET`, which names the resolved path. A path above the root is refused the same way. A path is read as a
-directory when the link's destination ends in `/`.
+`E-LINK-TARGET`, which names the resolved path. A path above the root is refused the same way. A `/` at the end of the
+destination of a tracked file changes nothing: `notes.md/` resolves to `notes.md`.
 
 The fragment, on a markdown target, or on the file itself for `#x` alone, must be one of that file's anchors.
 Otherwise the link is refused `E-LINK-ANCHOR`. A file's anchors are:
@@ -261,9 +261,9 @@ alone prints it.
 
 ### 1.4. When an arm does not run
 
-A C1 defect that leaves the configuration unreadable stops the run after C1, and the output says which arms did not
-run. A syntax error does this, and so does a schema defect in a key the other arms need. Otherwise every arm runs and
-every defect is reported.
+A C1 defect that leaves the configuration unreadable stops the run after C1, and the output says which arms did not run.
+A syntax error does this, and so does a schema defect in a key the other arms need. Otherwise every arm runs and every
+defect is reported: a defect of the `[mcp]` table or of the ignore list stops no arm.
 
 One defect gives one error. A candidate that C2 refuses `E-FORM-NAME` is not also reported `E-ENTRY-UNREGISTERED` by
 C3, because renaming the file is the one action either finding would ask for.
@@ -595,10 +595,11 @@ granted number resolves and its finding goes.
 
 #### 1.9.2. What the finding says
 
-`found` is the view notice's own words: `<id> above this clone's ledger view at counter <c>; it may have been
-granted`. `next` is the view notice's fetch, byte for byte, so the command can be pasted up to its three spaces.
-`location` is unchanged. `message` adds what a number still above after the fetch is: `; still above after the fetch,
-it was never allocated: claim it with <claim>, or rename it`.
+`found` is the view notice's own words: `<id> above this clone's ledger view at counter <c>; it may have been granted`.
+`next` is the fetch and the same `check` stating it, as in section 1.8.2. `location` is unchanged. `message` adds `;
+<id> stands above this clone's ledger view at counter <c>, so it may have been granted since the last fetch`. Once the
+ledgers were fetched, `found` ends at the counter, and `message` adds instead `; still above after the fetch, it was
+never allocated: claim it with <claim>, or rename it`.
 
 #### 1.9.3. A candidate no commit holds
 
@@ -608,8 +609,8 @@ adopt <path> --plan`, and applying that adoption reads the remote's Ledger befor
 
 #### 1.9.4. The claim makes the file present first
 
-`<claim>` is `tessr adopt <path>` when `HEAD` holds the file or row stating the number, or when the Default branch
-does not state it. Otherwise the claim first brings the file into your tree, in the form that fits the branch you
+`<claim>` is `tessr adopt <path> --plan` when `HEAD` holds the file or row stating the number, or when the Default
+branch does not state it. Otherwise the claim first brings the file into your tree, in the form that fits the branch you
 stand on (`tessr explain UC-4.7`).
 
 Here the tree is judged on the Default branch from a `main` behind it, where `DEC-3` was written by hand and never
@@ -655,7 +656,7 @@ In CI the Action fetched the ledgers before judging (UGD-11), so a finding read 
 
 #### 1.9.6. What keeps `tessr adopt`
 
-These candidates keep `tessr adopt` as their `next:`:
+These candidates keep `tessr adopt <path> --plan` as their `next:`:
 
 - a candidate that states no number: a file the template does not number, or a row keyed by its text;
 - a number at or below the view's counter;
@@ -663,11 +664,10 @@ These candidates keep `tessr adopt` as their `next:`:
 - a Registry with no Ledger in the view, which `E-CHECK-LEDGER` or the projection of section 1.19 decides.
 
 Two of those can still be granted elsewhere: an unnumbered file another clone adopted, and a skipped number another
-clone claimed (UGD-17). `check` cannot see either without the network. Their `tessr adopt` fetches before it writes,
-so following it is refused `E-ADOPT-KNOWN` (`the file already resolves to DEC-3`, its `next:` beginning `nothing to
-adopt: the file is DEC-3 at its recorded path`), writes nothing, and leaves the view refreshed.
-
-`adopt --plan` names the same state for the same candidate (`tessr help adopt`).
+clone claimed (UGD-17). `check` cannot see either without the network. The plan reads the ledgers as last fetched, and
+prints `would adopt`. The `tessr adopt` it names fetches before it writes, so following it is refused `E-ADOPT-KNOWN`
+(`the file already resolves to DEC-3`, its `next:` beginning `nothing to adopt: the file is DEC-3 at its recorded
+path`), writes nothing, and leaves the view refreshed.
 
 ### 1.10. Which configuration judges your tree
 
@@ -761,9 +761,8 @@ The `next:` says what landing is where you stand:
 
 A part is landed once the Desired state holds it, so a part you committed and did not push is named by its push:
 
-- With the declaration committed and not pushed, the hook refuses the change to `links.untracked` with `next: land
-  the declaration of notes, already committed: git push origin main; then commit the change to links.untracked and
-  push it`.
+- With the declaration committed and not pushed, the hook refuses the change to `links.untracked` with `next: land the
+  declaration of notes, already committed: git push origin main; commit the change to links.untracked and push it`.
 - On another branch the `next:` reads `land the declaration of notes alone on main (merge or pull request), then the
   change to links.untracked`.
 - In Local mode it reads `commit the declaration of notes alone, then the change to links.untracked`.
@@ -1270,23 +1269,23 @@ make. Its `next:` decides that item.
 
 For a Registry the Default branch declares:
 
-- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file>`, or `tessr
-  adopt <file> --plan` in a tree that drafts;
+- an unnumbered file (the Registry's file, for unnumbered rows): `tessr setup converge && tessr adopt <file> --plan`, or
+  `tessr adopt <file> --plan` in a tree that drafts;
 - a Citation: `<id> is no number the initialisation adopts: converge, then check again: tessr setup converge && tessr
   check`, or, in a tree that drafts, to cite a number it adopts;
 - either, where a landed number shows a missing Ledger: the `next:` of `E-ALLOC-ABSENT`.
 
 For a Registry the Judged tree declares:
 
-- a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number; then tessr
-  setup converge, and tessr adopt <file>` (for rows, `the unnumbered rows of <file>` and `with each row stating its
-  number`).
+- a file the Judged tree adds: `land the declaration without <file>, or with a name stating its number; then converge
+  and adopt it: tessr setup converge && tessr adopt <file> --plan` (for rows, `the unnumbered rows of <file>` and `with
+  each row stating its number`).
 
 A Citation that names none of its numbers is decided there: the run exits 1 with `E-CITE-UNKNOWN`.
 
 In both cases, a file at or below a floor ref's counter gets `rename <file> to a name stating no number and land it,
-then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file>`, and any other refusal
-gets its own `next:`.
+then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan`, and any other
+refusal gets its own `next:`.
 
 #### 1.19.5. What a stale fetch can do
 
@@ -1730,6 +1729,8 @@ A run that read no Ledger prints `ledgers none read`.
    - or, in place of the plain form, the bump's form, the relocation's, the declaration's
      (`(declares <key>…; edits <key>…; removes <key>…)`) or the form change's (`(reforms <key>, …)`);
    - `; tightened by the <tree> tree: <dotted key>[, <dotted key>…]` when a tightening is read from the tree (UGD-7.1);
+   - `; outcome lists: <tree> (only the lists differ from the default branch)` when the change to the outcome lists is
+     alone (UGD-7.1);
    - at the end, `; ignore list: <tree> (only the list differs from the default branch)` when the list-only rule chose
      the Judged tree's list (UGD-7.3).
 
@@ -2583,7 +2584,8 @@ Once the Default branch holds a configuration, every commit is judged:
   (`git merge main` in Local mode);
 - a commit that removes the configuration is refused too.
 
-`tessr check --tree staged` still refuses a tree with no configuration, with `init`'s `next:`.
+`tessr check --tree staged` still refuses a tree with no configuration, with `next: restore .tessera/registries.toml in
+the judged tree`.
 
 #### 3.4.8. The commit that adds the first configuration
 

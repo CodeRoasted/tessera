@@ -441,9 +441,10 @@ is the one its preview read.
 
 ## 11. How `git fetch` and `git pull` bring the ledgers
 
-`tessr setup hooks`, and so `tessr init`, adds four values to `remote.<R>.fetch` in your clone's own git
-configuration, `<R>` the remote your configuration's `allocator.remote` names, after the values it already holds. They
-are the refspecs `tessr system fetch` passes, in this order:
+`tessr setup hooks`, and so `tessr init`, adds four values to `remote.<R>.fetch` in your clone's own git configuration,
+`<R>` the remote your configuration's `allocator.remote` names, after the values it already holds. They are refspecs
+that `tessr system fetch` passes, in this order; it also passes one for `refs/tessera/identity*`, which these lines
+leave out:
 
 <!-- replay: shows git config --get-all remote.origin.fetch | grep refs/tessera -->
 

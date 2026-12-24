@@ -14,6 +14,7 @@ import pytest
 from support.upgrade import (BASELINE_AT, CITED_AT, CITING, CONFIG, LIMITS_EDITED, MODES, README, RECORDED, RELEASED,
                              SCHEMA_AT, SET_TOOL, SPEC, SPEC_DOC, TOOL, UNRELEASED, WAITS, clean, configuration,
                              follow_nexts, located, misread, printed, recorded, release_findings, repository, rewritten)
+from support.reads import of_past_sources
 from support.world import REPO
 
 BOTH = pytest.mark.parametrize("mode", MODES)
@@ -415,8 +416,13 @@ FIRST_RELEASES = {f"v0.1.0.dev{n}" for n in range(1, 7)}
 
 
 def tagged_schemas(world, clone) -> dict[str, int]:
-    """The schema that the build of each release tag of `clone` reads, by tag. It fails, and never answers fewer, in a
-    clone without the release tags."""
+    """The schema that the build of each release tag of `clone` reads, by tag, out of that build's `src/`. It fails, and
+    never answers fewer, in a clone without the release tags."""
+    with of_past_sources():
+        return _tagged_schemas(world, clone)
+
+
+def _tagged_schemas(world, clone) -> dict[str, int]:
     tags = world.git(clone, "tag", "--list", "v*").split()
     missing = sorted(FIRST_RELEASES - set(tags))
     assert not missing, (f"{clone} holds no tag {', '.join(missing)}: the schemas the releases carried cannot be read; "
@@ -431,7 +437,6 @@ def tagged_schemas(world, clone) -> dict[str, int]:
     return out
 
 
-@pytest.mark.reads_repository
 def test_each_schema_a_release_tag_carried_is_the_tools_own_or_one_it_reads_in_history(world):
     # refs: AC-614
     """A reader is asked for what it does: over a bump from that schema, a section rewritten before it is found, where a
@@ -449,7 +454,6 @@ def test_each_schema_a_release_tag_carried_is_the_tools_own_or_one_it_reads_in_h
     assert not unread, f"schemas a release carried that this build does not read in history: {unread}"
 
 
-@pytest.mark.reads_repository
 def test_control_the_schemas_these_tests_upgrade_from_are_those_the_release_tags_carried(world):
     # refs: AC-614
     """Green before the reader: a schema released later joins `RELEASED`, and with it every clause above."""

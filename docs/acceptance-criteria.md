@@ -826,7 +826,7 @@ on the default branch) the former `markdown-anchored` form: a heading rule of sh
 `migrate adr --plan` leaves the tree, index and refs unchanged; the apply's `git diff` equals the
 plan's diff; a second plan is empty; every nested Citation listed in the plan is rewritten and
 resolves afterwards; a cited list position with no item label makes the plan exit 1 with
-`E-MIGRATE-ORPHAN` naming the citing site; a second fixture migrating `{#d4}` → `D4.` (a change of
+`E-MIGRATE-ORPHAN` naming the citing site; a second fixture migrating `{#d4}` → `d4.` (a change of
 label syntax alone) rewrites every label and no Citation, and every Address resolves to the same range as
 before.
 

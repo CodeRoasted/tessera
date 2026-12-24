@@ -91,7 +91,6 @@ def test_ac397_ac398_each_help_ends_with_its_entrys_first_examples_then_its_see_
     assert wide == [], f"{title}: lines over {WIDTH} characters: {wide}"
 
 
-@pytest.mark.reads_repository
 def test_ac397_help_prints_the_same_bytes_as_h_and_a_group_prints_neither_section(world: World, tmp_path: Path):
     for title, _ in pages():
         words = title.split()[1:]
