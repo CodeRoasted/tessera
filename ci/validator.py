@@ -116,6 +116,8 @@ LISTED = 50
 """How many drafted acts the comment and the check run name; the count names them all."""
 
 
+TOKENS = ("APP_TOKEN", "READ_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
+"""The variables that may hold a credential: `tessr` is given none, and no text says one."""
 DETAIL_LIMIT = 20000
 """How many characters of a tool's own words a refusal quotes: a comment holds 65536 at most."""
 PLANS_LIMIT = 100_000
@@ -182,9 +184,13 @@ def summary(text: str) -> None:
 
 def plain(text: object) -> str:
     """`text` with no control character, no character that shows nothing or turns the order of the others, and no byte
-    of a path that is not UTF-8, which nothing could send."""
-    return "".join(char if char in "\n\t" or unicodedata.category(char)[0] != "C" else "\ufffd"
-                   for char in str(text).replace("\r\n", "\n"))
+    of a path that is not UTF-8, which nothing could send. A token is taken out of it too: git may print the URL that
+    holds the App's when a push fails, and the runner hides it in its log alone, not in what is posted."""
+    shown = str(text).replace("\r\n", "\n")
+    for name in TOKENS:
+        if value := os.environ.get(name):
+            shown = shown.replace(value, "***")
+    return "".join(char if char in "\n\t" or unicodedata.category(char)[0] != "C" else "\ufffd" for char in shown)
 
 
 def code(text: object) -> str:
@@ -1588,7 +1594,7 @@ def tessr(arguments: list[str], cwd: str, extra: dict | None = None) -> subproce
     """`tessr` as the pinned build, with the pull request's tree as its working directory and never on its path."""
     env = dict(os.environ, PYTHONPATH=str(Path(os.environ["TESSR_BUILD"]) / "src"), PYTHONSAFEPATH="1",
                PYTHONDONTWRITEBYTECODE="1", **(extra or {}))
-    for name in ("APP_TOKEN", "READ_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+    for name in TOKENS:
         env.pop(name, None)
     return subprocess.run([sys.executable, "-P", "-m", "tessr", *arguments], cwd=cwd,
                           capture_output=True, text=True, encoding="utf-8", env=env, check=False)
@@ -1674,7 +1680,8 @@ def fetch_build(trusted: str) -> None:
         raise SystemExit(f"validator: TESSR_COMMIT {commit} is not in the Default branch's history")
     build = os.environ["TESSR_BUILD"]
     subprocess.run(["git", "init", "--quiet", build], check=True)
-    git(build, "fetch", "--quiet", "--no-tags", "--depth", "1", repository_url(), commit)
+    git(build, "remote", "add", "origin", repository_url())
+    fetch(build, "--depth", "1", commit)
     git(build, "checkout", "--quiet", "--detach", commit)
 
 
@@ -1695,7 +1702,8 @@ def unwritable(work: str, head: str, drafts: list[str], workflows: bool) -> None
                       " repository's keys. GitHub may then refuse to move the branch, once the numbers are given: so none"
                       " is given.",
                       [f"Put the change of {code(WORKFLOWS)} in a pull request of its own, which drafts nothing, and land it.",
-                       f"Update this branch from {code(os.environ['DEFAULT_BRANCH'])}, so that it no longer changes these files, and push.",
+                       f"Update this branch from {code(os.environ['DEFAULT_BRANCH'])}, so that it no longer changes these"
+                       " files, and push.",
                        "The owner approves its new head: the validation starts by itself."])
     named = [path for path in written if plain(path) != path]
     if named:
@@ -1749,8 +1757,8 @@ def plan() -> int:
                 trusted, chosen["approved"], chosen["below"])
             if writes:
                 drafts = [grant["draft"] for grant in answer["sync"].get("grants", []) if "draft" in grant]
-                unwritable(work, chosen["approved"], drafts, any(path.startswith(WORKFLOWS) for each in beneath(layer)
-                                                         for path in each.changed))
+                unwritable(work, chosen["approved"], drafts, any(
+                    path.startswith(WORKFLOWS) for each in beneath(layer) for path in each.changed))
         except Refusal as refusal:
             state.update(refused=[refusal.what, refusal.why, refusal.do, refusal.detail], layers=[chosen])
             break

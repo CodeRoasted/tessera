@@ -1668,6 +1668,17 @@ def test_a_branch_github_refuses_to_move_is_not_blamed_on_a_push(stage):
     assert stage.numbers(validated(stage, one, drafted)) == [1, 2] and counted(stage) == 2
 
 
+def test_no_credential_is_posted_when_a_push_of_tessr_prints_its_url(stage):
+    """What `tessr` prints is quoted on the pull request, which anybody reads: the runner masks its own log alone."""
+    pin(stage, "import os, sys\nif '--digest' in sys.argv:\n"
+               "    print('fatal: unable to access', os.environ['GIT_CONFIG_KEY_0'])\n    sys.exit(1)\n")
+    [one] = stage.stack("one")
+    stage.approve(one)
+    stage.settle()
+    assert "x-access-token:***@" in refused(stage, one, "tessr stopped", "none was granted")
+    assert "app-token-" not in json.dumps([one.comments, stage.hosted.checks]) + stage.log()
+
+
 def test_running_the_validator_on_a_layer_nobody_approved_ends_red_and_the_comment_says_what_it_waits_for(stage):
     one, two = stage.stack(*LAYERS[:2])
     stage.approve(two)
