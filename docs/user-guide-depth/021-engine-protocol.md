@@ -759,7 +759,8 @@ Nothing is committed, staged or written to a Ledger.
 ### 14.6. `POST /v1/reset`, `POST /v1/purge`, `POST /v1/restore` and `POST /v1/clear`
 
 `/v1/reset` takes `{"registry", "plan": bool, "include": [sha…], "floor"?, "unknown"?, "confirm"?, "digest"?}`. It
-answers the plan, or the applied reset (UGD-18).
+answers the plan, or the applied reset (UGD-18). The plan's `"kept_by_path"` holds one `{"id", "number", "path"}` for
+each number that only its file's path states.
 
 `/v1/purge` takes `{"registry" or "floor", "plan": bool, "forget_numbers": bool, "confirm"?, "digest"?, "forget"?}`. It
 answers the plan (refs deleted, floor refs written, rows forgotten, digest), or the applied purge as read back
@@ -813,6 +814,10 @@ order; a refusal of any one title refuses the request whole, and no number is gr
 is a read, and the answer is `{"plan": true, "id", "number", "path", "bytes", "fetch", "configuration"}`: the id the
 next number would give and the bytes the file or the row would hold, with `"also"` holding `{"id", "number", "path",
 "bytes"}` for each title of `also`. No number is granted.
+
+An answer that gives a number, or its plan, here, in `/v1/adopt` and in `/v1/sync`, adds `"passed_over"` when it passes
+over a number that a Ledger head this clone holds records (UGD-17.11): one `{"first", "last", "head"}` for each run of
+numbers, `first` and `last` ids, `head` that head's commit id.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
