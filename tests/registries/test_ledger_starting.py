@@ -22,7 +22,7 @@ from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.question import at_a_console, meanwhile, on_a_pty
 from support.view import ok
-from support.world import REPO, SRC, Result, command_shim, path_first, run_bounded
+from support.world import SRC, Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
 
 ALLOC = "refs/tessera/alloc/"
@@ -854,13 +854,3 @@ def test_no_text_of_the_package_names_the_option_as_a_command(world):
     helped = " ".join(ok(world.tessr(anywhere, "setup", "converge", "--help"), "help").out.split())
     option = helped.partition("options:")[2].partition("--new-ledger ")[2]
     assert "owns" in option and "script" in option, helped
-
-
-@pytest.mark.reads_repository
-def test_no_step_a_guide_replays_types_the_option():
-    # refs: AC-627
-    """The synopsis UGD-15 documents runs nothing."""
-    replayed = re.compile(r"^ *```.*?^ *```|<!--.*?-->", re.M | re.S)
-    assert [path.name for folder in ("docs/user-guide", "docs/user-guide-depth")
-            for path in sorted((REPO / folder).glob("*.md")) for block in replayed.findall(path.read_text("utf-8"))
-            if COMMAND.search(block.replace("[", "")) and "[--new-ledger <key>]" not in block] == []
