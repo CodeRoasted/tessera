@@ -299,7 +299,7 @@ def test_a_file_name_in_a_former_prefix_states_its_number(world):
     assert notes.number("NOTE-1-first") == 1
     notes.registries = registries.replace('prefix = "NOTE"', 'prefix = "MEMO"')
     notes.declare("", "the prefix is MEMO")
-    notes.service.converge(False, ["notes"])
+    notes.service.converge(False, [])
     assert notes.git("show", f"{LEDGER}:prefixes").split() == ["NOTE", "MEMO"]
     notes.move("NOTE-1-first", "NOTE-1-second")
     notes.land("NOTE-1-second", EDITED)
@@ -352,6 +352,6 @@ def test_an_entry_whose_ledger_began_after_the_baseline_is_found_by_the_text_of_
     notes.declare("", "P")
     notes.declare(SHAPE)
     assert notes.git("for-each-ref", "refs/tessera/") == ""
-    notes.service.converge(False, [])
+    notes.service.converge(False, ["notes"])
     assert notes.adopt("a") == 1
     notes.is_old("a", EDITED, "edited")
