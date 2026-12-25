@@ -11,13 +11,14 @@ import json
 import os
 import re
 import shutil
+import signal
 import time
 import zipfile
 from pathlib import Path
 
 from support.kb import Exporter, graph, public, rewritten
-from support.kbimport import trust
-from support.world import WAIT_SECONDS, end_knowledge_engine, knowledge_engines_left, starts_in_flight, write_lf
+from support.kbimport import key, manifest_of, trust
+from support.world import WAIT_SECONDS, knowledge_engines_left, starts_in_flight, write_lf
 
 FILE = "x.kb.zip"
 TRUST = "trust.toml"
@@ -51,6 +52,18 @@ class Files:
         shutil.copyfile(self.of(word), folder / name)
         write_lf(folder / TRUST, trust(trusted=(name, *trusted)))
         return folder
+
+
+    def signed(self, folder: Path, word: str) -> tuple[Path, str]:
+        """The file of `word` in `folder` with its signature beside it, and the public key that verifies it."""
+        folder.mkdir(parents=True, exist_ok=True)
+        pair = key(self.folder / f"key-{word}")
+        manifest = folder / manifest_of(self.of(word)).name
+        shutil.copyfile(manifest_of(self.of(word)), manifest)
+        pair.sign(manifest)
+        manifest.unlink()
+        shutil.copyfile(self.of(word), folder / FILE)
+        return folder / FILE, pair.line
 
 
 def holds(data: bytes, word: str) -> bool:
@@ -111,15 +124,15 @@ def answers(out: str, count: int) -> list[tuple[bool, str]]:
 
 def ended(world) -> None:
     """Each engine that serves a knowledge folder ended, one whose start is in flight included: `World.stop_all` ends
-    those of clones."""
+    those of clones. On a loaded machine a client starts two, and the second takes the lock once the first is ended."""
     until = time.monotonic() + WAIT_SECONDS
     while True:
         starting = starts_in_flight(world.starts)  # read first: one that takes its lock meanwhile is listed next
         left = knowledge_engines_left(world.root)
         for engine in left:
             try:
-                end_knowledge_engine(engine)
-            except (FileNotFoundError, ProcessLookupError):
+                os.kill(json.loads((engine / "engine.json").read_bytes())["pid"], signal.SIGTERM)
+            except (OSError, ValueError):
                 pass  # it holds its lock and has not said yet where it serves
         if not starting and not left:
             return

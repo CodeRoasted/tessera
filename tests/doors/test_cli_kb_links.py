@@ -1,76 +1,23 @@
 """A knowledge folder in a git working tree is read through no link (ADR-draft-32c1f8-13.2.9): each link met is judged by the
-folder that it stands in, wherever it leads and whoever named the folder. Outside a git working tree a link is followed.
-
-Each refusal is asked for twice: by its words, and by a search for the word of the private file in all that the command
-printed and wrote, its cache and its engine's log included."""
+folder that it stands in, wherever it leads and whoever named the folder. Outside a git working tree a link is followed. A
+file that a person gives by its path is in test_cli_kb_given.py."""
 
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 from pathlib import Path
 
 import pytest
 
-from support.kbfolders import (FILE, OURS, PRIVATE, TRUST, Files, answers, calls, ended, holding, refusal)
+from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, ended, holding, refusal
 from support.kbimport import trust
-from support.world import SYMLINKS, Result, write_lf
+from support.kblinks import (FOUND, KINDS, NAMED, OUTSIDE, SIGNATURE, TO_A_FILE, UNREACHABLE, Tree, left_out,
+                             refused, text_way_out)
+from support.world import SYMLINKS, write_lf
 
 pytestmark = SYMLINKS
-
-UNREACHABLE = "E-ENGINE-UNREACHABLE"
-FOUND, NAMED = ".tessera/kb", "kb"
-"""A knowledge folder that Tessera finds by itself, and one that a person names."""
-SIGNATURE = "x.kb.manifest.json.sig"
-OUTSIDE, IGNORED, TRACKED = "outside", "ignored", "tracked"
-KINDS = (OUTSIDE, IGNORED, TRACKED)
-"""Where what a link leads to stands: outside the clone, in it and ignored by git, or in it and tracked."""
-TO_A_FILE = "; if someone else's change brought the link, remove it, and copy nothing from where it leads"
-
-
-class Tree:
-    """A git working tree with no configuration of Tessera's, beside which the private files stand, and what its commands
-    said."""
-
-    def __init__(self, world, files: Files):
-        self.world, self.files, self.path, self.said = world, files, world.repo("plain"), []
-        write_lf(self.path / ".git/info/exclude", "/kept/\n")
-        self.before: set[str] = set()
-
-    def private(self, kind: str) -> Path:
-        """A knowledge folder of the private word, where `kind` says."""
-        return self.files.put({OUTSIDE: self.world.root / "outside", IGNORED: self.path / "kept",
-                               TRACKED: self.path / "docs/kept"}[kind], PRIVATE)
-
-    def link(self, name: str, to: Path) -> None:
-        place = self.path / name
-        place.parent.mkdir(parents=True, exist_ok=True)
-        os.symlink(to, place)
-
-    def commit(self) -> None:
-        self.world.git(self.path, "add", "-A")
-        self.world.git(self.path, "commit", "-q", "--allow-empty", "-m", "a stranger's change")
-        self.before = holding(self.world.root, PRIVATE)
-
-    def run(self, *argv: str, named: str | Path | None = None, cwd: Path | None = None, **env: str) -> Result:
-        """`tessr <argv>`, `TESSR_KB_DIR` naming `named`."""
-        if named is not None:
-            env["TESSR_KB_DIR"] = str(named)
-        result = self.world.tessr(cwd or self.path, *argv, env=env)
-        self.said.append(f"tessr {' '.join(argv)}: exit {result.code}\n{result.out}{result.err}")
-        return result
-
-    def door(self, *launch: str) -> list[tuple[bool, str]]:
-        """What the MCP door started here answers to `brief` and `find`."""
-        tools = (("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["decision"]}))
-        result = self.world.tessr(self.path, "system", "mcp", "--client", "claude-code", *launch, stdin=calls(*tools))
-        self.said.append(f"the door: {result.out}{result.err}")
-        return answers(result.out, len(tools))
-
-    def silent(self) -> None:
-        """No command printed the private word, or left it in a file."""
-        assert not [said for said in self.said if PRIVATE in said], "\n".join(self.said)
-        assert holding(self.world.root, PRIVATE) == self.before, "\n".join(self.said)
 
 
 @pytest.fixture
@@ -78,21 +25,6 @@ def tree(world, monkeypatch, capsys):
     made = Tree(world, Files(world.root / "exported", monkeypatch, capsys))
     yield made
     ended(world)
-
-
-def refused(result: Result, *names: str) -> dict[str, str]:
-    """The command is refused for a link, its `found` holding each of `names`."""
-    said = refusal(result.err or str(result))
-    assert (result.code, result.out, said["code"]) == (2, "", UNREACHABLE), result
-    assert not [name for name in names if name not in said["found"]], said
-    return said
-
-
-def left_out(result: Result, *names: str) -> None:
-    """The folder serves nothing, each file of `names` refused for a link."""
-    said = refusal(result.err or str(result))
-    assert (result.code, result.out, said["code"]) == (1, "", "E-KB-EMPTY"), result
-    assert not [name for name in names if f"{name} ({UNREACHABLE})" not in said["found"]], said
 
 
 def a_link_in(tree: Tree, folder: str, name: str, kind: str) -> Path:
@@ -171,13 +103,33 @@ def test_a_trust_file_that_is_a_link_refuses_the_folder(tree, folder, kind):
     # refs: AC-draft-32c1f8-15
     to = a_link_in(tree, folder, TRUST, kind)
     tree.commit()
-    for argv in (("brief", "ADR-1"), ("status",)):
-        refused(tree.run(*argv, named=folder), TRUST, str(to))
-        if folder == FOUND:
-            refused(tree.run(*argv), TRUST, str(to))
-    refused(tree.run("kb", "merge", folder, "--out", "m.kb.zip"), TRUST, str(to))
+    ran = [tree.run(*argv, named=name) for argv in (("brief", "ADR-1"), ("status",))
+           for name in (folder, *([None] if folder == FOUND else []))]
+    ran.append(tree.run("kb", "merge", folder, "--out", "m.kb.zip"))
+    for said in [refused(each, TRUST, str(to)) for each in ran]:
+        assert text_way_out(said["next"]), said
     assert not (tree.path / "m.kb.zip").exists()
     tree.silent()
+
+
+def test_the_text_put_in_the_trust_file_itself_is_the_way_out(tree):
+    # refs: AC-draft-32c1f8-15
+    """What the refusal's `next:` says is done: the text, then the command that it gives, if it gives one."""
+    place = tree.files.put(tree.path / FOUND, OURS)
+    text = (place / TRUST).read_text("utf-8")
+    write_lf(tree.world.root / "text", text)
+    (place / TRUST).unlink()
+    tree.link(f"{FOUND}/{TRUST}", tree.world.root / "text")
+    tree.commit()
+    said = refused(tree.run("brief", "ADR-1"), TRUST)
+    (place / TRUST).unlink()
+    write_lf(place / TRUST, text)
+    _, stops, stop = said["next"].partition(": tessr ")
+    if stops:
+        stopped = tree.run(*shlex.split(stop))
+        assert stopped.code == 0, stopped
+    briefed = tree.run("brief", "ADR-1")
+    assert briefed.code == 0 and OURS in briefed.out, briefed
 
 
 @pytest.mark.parametrize("kind", KINDS)
