@@ -393,6 +393,19 @@ def test_a_mint_sent_while_the_history_is_read_is_answered_before_the_read_ends(
     assert running.returncode == 0 and fh.notes_of(scopes) == spelled(REWRITTEN), (out + err).decode()
 
 
+def test_a_file_edited_while_the_history_is_read_keeps_the_edit_and_is_rewritten_as_it_stands(world):
+    # refs: ADR-33.2.6.2
+    scopes = cited(world, [MOVED])
+    shim = fh.shimmed(world, scopes)
+    shim.acts(1, "hold")
+    running = fixing(world, scopes, shim)
+    write_lf(scopes.priv / CITING, spelled("# Written meanwhile\n\nNow, see pub::@-1.2 here.\n"))
+    shim.release()
+    out, err = running.communicate(timeout=2 * WAIT_SECONDS)
+    assert running.returncode == 0, (out + err).decode()
+    assert fh.notes_of(scopes) == spelled("# Written meanwhile\n\nNow, see pub::@-1.3 here.\n"), (out + err).decode()
+
+
 def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_answered(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
     """The engine dies with the last process of its read hung, the history fetched. That process, which no engine is
