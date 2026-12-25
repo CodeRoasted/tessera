@@ -1643,6 +1643,8 @@ class _InlineParser:
             self.delimiters = delimiter.previous
 
     def _process_emphasis(self, stack_bottom: _Delimiter | None) -> None:
+        if self.delimiters is stack_bottom:
+            return  # A link whose text holds no delimiter: the runs before it are not walked.
         openers_bottom: dict[tuple[str, int], int] = {}
         closer = self.delimiters
         while closer is not None and closer.previous is not stack_bottom:
