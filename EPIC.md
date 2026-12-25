@@ -9,8 +9,8 @@ history shows that one section ever stood at that address. The smallest of three
 
 | # | Piece | State | Branch, commit |
 |---|---|---|---|
-| 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | joined (fd5fdde9), under review | `epic/foreign-citations--contract` |
-| 2 | The rule, its bounds of time and of git processes | not begun | |
+| 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; the object view's sentences remain | `epic/foreign-citations--contract` |
+| 2 | The rule, its bounds of time and of git processes | red tests running | `epic/foreign-citations--tests` |
 | 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | not begun | |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
@@ -56,6 +56,12 @@ Two conflicts with the contract (`git merge-tree`): the criteria file, and ADR-3
   read of a Scope's history, it leaves the rewrite unproved instead."
 - `ADR-29.2.1`, after "Every read of a git object that an engine request makes": "but those of a Scope's history".
 
+8. **The rule stays the contract's.** A better one is a question for the owner (3), as the brief says. The simulation
+   and its full output are `sim/README.md` on `epic/foreign-citations--sim` (41cf0ce5), which never lands.
+9. **What decides an address**: `project.slugs`, and a registry's `document`, `rows`, and `storage` `kind`, `path` and
+   `file_name`. Another pattern of `exclude` stops no rewrite.
+10. **A `section` line with no body proves nothing** where its title stood at the address with more than one body.
+
 ## Changes outside this epic's files
 
 None yet.
@@ -68,7 +74,19 @@ None yet.
 2. **Should a changed `file_name` template stop a rewrite?** It sits in the `storage` table, so it does, though it cannot
    change what an Address names. Recommendation: leave it out of the comparison. Until you answer, the contract stands.
 
+3. **Should the rule become stricter where a section takes another's number in the same document?** `ADR-1` has two
+   sections "Example", the first is deleted, the second takes its number with no line, then moves with a line: a citation
+   of the first is rewritten to the second. Ordinary edits reach it, so your rule on ordinary acts asks to close it; the
+   contract names it as a limit, because the brief says to tell you rather than build. The candidate "S": two sections,
+   where the title and body now at the address stood at another address of the parent's version. It reads nothing more.
+   Over 456,918 simulated citations (1,373 wrong and 7,426 right rewrites offered) the rule lets 186 wrong through and
+   loses 1,736; with S, 155 and 1,757. **Recommendation: add S.**
+4. **Two larger candidates**, same runs. S, its mirror, and equal title and non-empty body always one section: 147 wrong,
+   1,678 lost, nothing more read. The whole path to the target as one section: 84 wrong, 1,678 lost, but every version of
+   the moves file and of each document on the way is read. Neither is better on both counts in every mix of acts.
+   Recommendation: not for dev7. Trust the order of the rules, not the percentages: the author's weights are lost.
+
 ## Next step
 
-Take the reviewer's findings on piece 1 and the simulation's figures (`epic/foreign-citations--sim`), correct the
-contract, merge it here, then the red tests.
+The red tests of `AC-draft-17c682-2` and `-3` are being written on `epic/foreign-citations--tests`; then those of `-1` by
+another tester, then the builder.
