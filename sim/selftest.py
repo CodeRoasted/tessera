@@ -95,6 +95,8 @@ def by_hand() -> None:
         "another section, the same stock text": (
             history({A: ("T", stub), c: ("U", "u")}, {c: ("U", "v")}, {A: ("T", stub), c: ("U", "v")},
                     {B: ("T", stub), c: ("U", "v")}, lines={3: [Line(A, "T", stub, B, "T")]}), 0, 0, 0, 1),
+        "replaced, and the old one restored": (
+            history({A: ("T", "a")}, {A: ("T", "b")}, moved, {A: ("T", "a"), **moved}, moved, lines={2: [go]}), 0, 0, 0, 1),
         # lost: one section in each of the next histories
         "edited to the text of a namesake": (
             history({A: ("T", "a"), c: ("T", stub)}, {A: ("T", stub), c: ("T", stub)}, {B: ("T", stub), c: ("T", stub)},
@@ -104,11 +106,14 @@ def by_hand() -> None:
         "rewritten at the target, and back": (history({A: ("T", "b")}, moved, {B: ("S", "c")}, {B: ("T", "d")},
                                                       lines={1: [go]}), 1, 1, 1, 0),
     }
+    free = {"another section, the same stock text", "replaced, and the old one restored"}   # ESS' passes, the rule not
     for name, (past, *expected) in cases.items():
         case = Case(past, A, B)
         assert offer.offered(offer.trail(past.commits[past.tip]), A) == B, name
         assert [f(case) for f in (rule, s, s2, l)] == [bool(e) for e in expected], (name, [f(case) for f in (rule, s, s2, l)])
-    print(f"rule, S, S', LSS': {len(cases)} histories by hand")
+        both = expected[1] and expected[2] or name in free
+        assert case.rule(ALL | {"slid", "left"}, equal=True) is bool(both), ("ESS'", name)
+    print(f"rule, S, S', ESS', LSS': {len(cases)} histories by hand")
 
 
 if __name__ == "__main__":
