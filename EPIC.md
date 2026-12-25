@@ -12,7 +12,7 @@ history shows that one section ever stood at that address. The smallest of three
 | # | Piece | State | Branch, commit |
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
-| 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 pushed (d0b3c015: 47 red, 33 green guards), their planted faults running | `epic/foreign-citations--tests` |
+| 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
 | 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | the builder writes 2 and 3 together | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
@@ -52,6 +52,12 @@ history shows that one section ever stood at that address. The smallest of three
 9. **What decides an address**: `project.slugs`, and a registry's `document`, `rows`, and `storage` `kind` and `path`.
    Another pattern of `exclude`, or another `file_name`, stops no rewrite.
 10. **A `section` line with no body proves nothing** where its title stood at the address with more than one body.
+
+11. **Five readings where the contract is silent**, given to the builder, for the judge to check: an address given twice in
+    one document is refused as "more than one section stood"; versions are not compared across a commit that declares no
+    registry of the prefix; every version of a parent is compared with every version of its commit; step 2 takes an empty
+    body literally; where several reasons hold, a history that cannot be read whole comes first, then the order of the
+    list in ADR-33's section 2.6.3.
 
 ## Changes outside this epic's files
 
