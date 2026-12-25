@@ -39,8 +39,8 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from typing import Any, Callable, Collection, Iterable
 
-from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
-                             registries_at, registries_at_many, relocated)
+from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Registry, declared_registries,
+                             history_context, readable_at, registries_at, registries_at_many, relocated)
 from ..config.template import NUMBERED
 from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
@@ -55,7 +55,7 @@ from ..registries.index import DerivedIndex
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
-from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
+from ..registries.trees import CommitTree, IndexTree, PastTree, Tree, has_grafts, merge_heads, parse_raw
 from . import baseline as baselines, neighbours, pending
 from .citations import Citation, CitationTable, citation_table, tokens_of
 
@@ -820,13 +820,6 @@ class PathLog:
         return PathLog(tuple(commit for commit, _ in steps), records,
                        {path: tuple(positions) for path, positions in touching.items()})
 
-    def before(self, positions: dict[str, int], where: int, newer: list[list]) -> "PathLog":
-        """The log of an older tip: the steps `newer` of its own, then those of this one at the position `where` of its
-        chain, `positions`, or older."""
-        kept = [at for at, commit in enumerate(self.commits) if positions[commit] >= where]
-        return PathLog.of([*newer, *([self.commits[at], [[path, *record] for path, record in self.records[at].items()]]
-                                     for at in kept)])
-
     def next_touch(self, path: str, start: int) -> int | None:
         """The first position at or after `start` whose commit's records hold `path`."""
         positions = self.touching.get(path, ())
@@ -927,39 +920,41 @@ class History:
         self._parents: dict[str, dict[str, list[str]]] = {}
         self._descent: dict[tuple[str, str], dict[str, bool]] = {}
         self._behind: dict[str, set[str]] = {}
+        self.written: neighbours.Written | None = None
+        """The one listing of the whole history, once a judgement needs it (`listing_of`)."""
         self._readable: dict[str, bool | None] = {}
         self._walk_lock = threading.Lock()
         self.forms = BlobForms(git)
+
+    @cached_property
+    def formats(self) -> FormatContext:
+        return history_context(self.git)
 
     def first_parent(self, tip: str) -> tuple[str, ...]:
         """`tip`'s first-parent chain, newest first: read once per History, and recorded per tip (`first-parents`),
         keyed as every history-derived record is, by the shallow state too (`Shallow`), so a repeated judgement at one
         tip reads none of it (ADR-3.2, row D)."""
         if tip not in self._first_parent:
-            chain = self._first_parent_within(tip)
+            key = {"tip": tip, "shallow": self.shallow.digest}
+            chain = self.written.chain(tip) if self._listed(tip) else next(
+                (chain[where:] for known, chain in list(self._first_parent.items())
+                 if (where := self.positions(known).get(tip)) is not None), None) or self.index.get("first-parents", key, tuple)
             if chain is None:
-                key = {"tip": tip, "shallow": self.shallow.digest}
-                chain = self.index.get("first-parents", key, tuple)
-                if chain is None:
-                    chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
-                    self.index.put("first-parents", key, list(chain), chain)
+                chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
+                self.index.put("first-parents", key, list(chain), chain)
             self._first_parent[tip] = chain
         return self._first_parent[tip]
 
-    def _first_parent_within(self, commit: str) -> tuple[str, ...] | None:
-        """The first-parent chain of `commit` as the history already read for another tip holds it, None for a commit it
-        does not hold: an older commit's chain costs no git process."""
-        for tip, chain in list(self._first_parent.items()):
-            where = self.positions(tip).get(commit)
-            if where is not None:
-                return chain[where:]
-        parents = next((parents for parents in list(self._parents.values()) if commit in parents), None)
-        if parents is None:
-            return None
-        chain = [commit]
-        while parents[chain[-1]]:
-            chain.append(parents[chain[-1]][0])
-        return tuple(chain)
+    def listing_of(self, tips: tuple[str, ...]) -> neighbours.Written:
+        """The one listing of all that `tips` reach."""
+        if self.written is None or self.written.tips != tips:
+            self.written = neighbours.Written(self.git, tips)
+        return self.written
+
+    def _listed(self, tip: str) -> bool:
+        """Whether the listing of the whole history, once `written`, holds `tip`: it then answers for each of the many older
+        commits that `pending` reads a line at, which start no git process."""
+        return self.written is not None and tip in self.written.parents
 
     def positions(self, tip: str) -> dict[str, int]:
         """Each commit of `tip`'s first-parent chain by its position, the tip at 0; one mapping per tip."""
@@ -991,7 +986,7 @@ class History:
         changed, declared = self._declarations(tip)
         at = bisect.bisect_left(self.configured(tip), self.positions(tip)[commit])
         found = next((holder for holder in reversed(changed[:at + 1]) if declared[holder] is not None), None)
-        return registries_at(self.git, found) if found is not None else None
+        return registries_at(self.git, found, self.formats) if found is not None else None
 
     def _declarations(self, tip: str) -> tuple[list[str], dict[str, bool | None]]:
         """The commits of `tip`'s chain at which its configuration is read, newest first: each whose first-parent step
@@ -1002,7 +997,7 @@ class History:
             if chain[-1] not in changed:
                 changed.append(chain[-1])
             unread = [commit for commit in changed if commit not in self._readable]
-            self._readable.update(readable_at(self.git, unread) if unread else {})
+            self._readable.update(readable_at(self.git, unread, self.formats) if unread else {})
             self._declaring[tip] = changed, {commit: self._readable[commit] for commit in changed}
         return self._declaring[tip]
 
@@ -1034,7 +1029,7 @@ class History:
             at = bisect.bisect_left(self.configured(tip), self.positions(tip)[commit])
             return next((declared[holder] for holder in reversed(changed[:at + 1]) if declared[holder] is not None),
                         True)
-        own = readable_at(self.git, [commit])[commit]
+        own = readable_at(self.git, [commit], self.formats)[commit]
         if own is not None:
             return own
         point = self.entry_point(tip, commit)
@@ -1085,8 +1080,8 @@ class History:
     def log(self, tip: str, paths: tuple[str, ...]) -> PathLog:
         """The first-parent log of `paths` at `tip`: read once per request, recorded per pathspec and tip
         (`path-logs`), and `path-log-last` naming the last tip read, from which the next tip continues."""
-        if (paths, tip) not in self._logs and (within := self._log_within(tip, paths)) is not None:
-            self._logs[(paths, tip)] = within
+        if (paths, tip) not in self._logs and self._listed(tip):
+            self._logs[(paths, tip)] = PathLog.of(self.written.log(self.first_parent(tip), paths))
         if (paths, tip) not in self._logs:
             key = self._log_key(paths, tip=tip)
             steps = self.index.get("path-logs", key)
@@ -1096,20 +1091,6 @@ class History:
                 self.index.put("path-log-last", self._log_key(paths), {"tip": tip})
             self._logs[(paths, tip)] = PathLog.of(steps)
         return self._logs[(paths, tip)]
-
-    def _log_within(self, commit: str, paths: tuple[str, ...]) -> PathLog | None:
-        """The log of `paths` at `commit` from one read already at another tip, whose first-parent chain `commit` stands
-        on or was forked from: only the commits of its own side are asked of git, and nothing is recorded. None when no
-        log read holds a commit of its chain."""
-        chain = self._first_parent.get(commit)
-        for (read, tip), log in list(self._logs.items()) if chain is not None else ():
-            positions = self.positions(tip)
-            base = next((older for older in chain if older in positions), None) if read == paths else None
-            if base is not None:
-                own = [] if base == commit else _parse_log(
-                    self.git.check(*_LOG, f"{base}..{commit}", "--", *paths).stdout)
-                return log.before(positions, positions[base], own)
-        return None
 
     def _read_log(self, tip: str, paths: tuple[str, ...]) -> list[list]:
         """The range after the last tip read joined to its record when that tip is on `tip`'s first-parent chain;
@@ -1243,10 +1224,6 @@ class History:
                 known[current] = any(known[parent] for parent in parents.get(current, []))
                 pending.pop()
             return known[commit]
-
-    def reached(self, tip: str, commit: str) -> bool:
-        """Whether `tip` reaches `commit`, by the walk `_parents_of` reads."""
-        return commit in self._parents_of(tip)
 
     def behind(self, commit: str, floor: str, tip: str) -> bool:
         """Whether `commit` is `floor` or one of its ancestors, by the positions of both on `tip`'s first-parent chain, else
@@ -2040,9 +2017,7 @@ class CitationJudge:
             if _is_commit(attribution) and meeting not in origins:
                 origins[meeting] = self._origin(entry, introducing(attribution), merging)
         self._read_at_commits([origin.at for origin in origins.values() if origin.at is not None])
-        self._configured.update(registries_at_many(
-            self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
-                              if origin.diff is not None and introducing(introduced) not in self._configured})))
+        self._configure(introducing(introduced) for (_, introduced), origin in origins.items() if origin.diff is not None)
         verdicts = [self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
                     for citation, attribution, entry in attributed]
         return Report(self._placed(_Sections(self, tree, judgements, entries, attributors, moved, merging,
@@ -2192,12 +2167,14 @@ class CitationJudge:
                       index_state, index_owner)
 
     def _beneath_tree(self, kind: type[CommitTree] | type[IndexTree], commit: str) -> Tree:
-        """The `HEAD` commit's tree or the index beneath a judged tree whose `HEAD` is `commit`: one per judge, so that
+        """The `HEAD` commit's tree or the index beneath a judged tree whose `HEAD` is `commit`, or an older
+        commit's: one per judge, so that
         each of its listings, reads and judgements is made once for every entry it is asked about."""
         slot = (kind.kind, commit)
         if slot not in self._beneath:
-            self._beneath[slot] = kind(self.git, "HEAD" if kind is CommitTree else "staged", commit)
-            self._beneath[slot].prepare(self.state.registries.values())
+            self._beneath[slot] = kind(self.git, "staged" if kind is IndexTree else "HEAD", commit)
+            if kind is not PastTree:
+                self._beneath[slot].prepare(self.state.registries.values())
         return self._beneath[slot]
 
     def _tree_blob(self, registry: Registry, current: EntryState, tree: Tree) -> str:
@@ -2664,9 +2641,13 @@ class CitationJudge:
 
     def _registries_at(self, commit: str) -> dict[str, Registry] | None:
         """`registries_at(commit)`, kept for this judgement (`_configured`)."""
-        if commit not in self._configured:
-            self._configured.update(registries_at_many(self.git, [commit]))
+        self._configure([commit])
         return self._configured[commit]
+
+    def _configure(self, commits: Iterable[str]) -> None:
+        """What each of `commits` declares kept in `_configured`, those not kept yet read in one batch."""
+        if missing := sorted(set(commits) - self._configured.keys()):
+            self._configured.update(registries_at_many(self.git, missing, self.history.formats))
 
     @staticmethod
     def _reader(registry: Registry, declared: dict[str, Registry] | None) -> Registry:
@@ -2782,6 +2763,9 @@ class _Leads:
         led = self.sections.led(address, credit, self.at)
         return led if isinstance(led, str) else None
 
+    def holds(self, address: str) -> bool:
+        return self.sections.title(address, self.at) is not None
+
     def gone(self, address: str, credit: str) -> _Gone | pending.Unread | str:
         return self.sections.led(address, credit, self.at)
 
@@ -2806,13 +2790,13 @@ class _Sections:
         self._renamed: dict[str, dict[str, str]] = {}
         self._there: dict[tuple[str, str], bool] = {}
         self._divided: dict[str, bool] = {}
-        self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), REGISTRIES_FILE,
-                                                judge_.shallow.digest, judge_.texts, self._reformed, self._held)
+        self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), judge_.history.listing_of,
+                                                REGISTRIES_FILE, judge_.shallow.digest, judge_.texts, self._reformed, self._held)
 
     # -- files
 
     def beneath(self, commit: str) -> Tree:
-        return self.judge._beneath_tree(CommitTree, commit)
+        return self.judge._beneath_tree(CommitTree if commit == self.tree.commit else PastTree, commit)
 
     def texts(self, blobs: list[str]) -> dict[str, bytes]:
         return self.judge.texts(blobs)
@@ -2999,7 +2983,7 @@ class _Sections:
         entry = self._entry(pending.entry_of(address), TREE)
         if entry is None or not commits:
             return False
-        self.judge._configured.update(registries_at_many(self.judge.git, sorted(commits)))
+        self.judge._configure(commits)
         readers = [self.judge._reader(entry.registry, self.judge._configured[commit]) for commit in commits]
         return len({form_key(reader.form, reader.slugs, row=reader.is_file) for reader in (entry.registry, *readers)}) > 1
 
@@ -3086,8 +3070,7 @@ class _Sections:
             steps = [(change, after) for change, after in zip(held.changes, held.owners)
                      if positions[change.commit] >= positions[commit]]
         else:
-            if commit not in positions and history.reached(self.tree.commit, commit):
-                history.first_parent(commit)
+            history.listing_of(self.neighbours.tips)
             state, owner = self.judge._state_in(registry, number, self.beneath(commit))
             steps = [] if state is None else list(zip(*self.judge._timeline(commit, owner, state, registry, number)))
         if state is None:

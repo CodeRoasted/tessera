@@ -18,15 +18,18 @@ import hashlib
 import re
 from collections import deque
 from dataclasses import dataclass, replace
+from itertools import combinations
 from typing import Any, Callable, Iterable
 
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
+from ..registries.trees import under
 from .pending import BATCH, RENAMES, WRITES
 
-LOG = ("log", "--topo-order", "--full-history", "--diff-merges=combined", "--root", "--raw", "--no-renames", "--no-abbrev", "-r", "-z",
-       "--format=%x01%H %P")
+LOG = ("log", "--topo-order", "--full-history", "--diff-merges=separate", "--ignore-submodules=none", "--root", "--raw",
+       "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %T %P")
+"""Every commit, its tree and its parents, and what it changed from each parent whose tree is another."""
 _LINE_END = re.compile(rb"\r\n|\n|\r")
 Alike = tuple[str, str]
 """Rows that can be each other's neighbour: the digest of their shape, and what tells the Entry they cite."""
@@ -75,33 +78,28 @@ def _entry(address: str) -> str:
     return address.split(".", 1)[0].rsplit("-", 1)[-1].lstrip("0")
 
 
+Step = list[str]
+"""What a commit changed of one file, as `identity.PathLog` holds it: path, status, both modes and both blobs."""
+
+
 class Written:
     """Every version of every file that a commit reached from `tips` wrote: one `git log`. A merge wrote a file only where
-    it differs from each parent's."""
+    it differs from each parent's (`files`); what it holds of one that differs from some parent's is in `held`."""
 
     def __init__(self, git: Git, tips: tuple[str, ...]) -> None:
-        self.git = git
+        self.git, self.tips = git, tips
         self.parents: dict[str, list[str]] = {}
         self._renames: dict[tuple[str, str], dict[str, str]] = {}
         self.files: dict[str, list[Write]] = {}
+        self.held: dict[str, dict[str, str | None]] = {}
         self._out: dict[str, list[tuple[str, str]]] = {}
-        commit = ""
-        tokens = iter(git.check(*LOG, *tips).stdout.split(b"\0"))
-        for token in tokens:
-            token = token.lstrip(b"\n")
-            if token.startswith(b"\x01"):
-                commit, *parents = token[1:].decode("ascii").split()
-                self.parents[commit] = parents
-            elif token.startswith(b":"):
-                count = len(token) - len(token.lstrip(b":"))
-                fields, path = token[count:].decode("ascii").split(), next(tokens).decode("utf-8", "surrogateescape")
-                *before, blob = (oid if mode.startswith("100") else None
-                                 for mode, oid in zip(fields[:count + 1], fields[count + 1:2 * count + 2]))
-                held = tuple(oid for oid in before if oid is not None)
-                if held or blob is not None:
-                    self.files.setdefault(path, []).append(Write(commit, held, blob))
-                if blob is None:
-                    self._out.setdefault(commit, []).extend((path, oid) for oid in held)
+        self._without: set[tuple[str, str]] = set()
+        """Each parent and commit between which a file is taken out."""
+        self._first: dict[str, list[Step]] = {}
+        self._under: dict[tuple[str, ...], dict[str, list[Step]]] = {}
+        for commit, changes in self._listed(tips):
+            if changes:
+                self._keep(commit, changes)
         self.bits = {commit: 1 << at for at, commit in enumerate(reversed(self.parents))}
         self.reached: dict[str, int] = {}
         """The commits each commit reaches, itself included: one bit of `bits` for each."""
@@ -109,6 +107,60 @@ class Written:
             for parent in self.parents[commit]:
                 bit |= self.reached.get(parent, 0)
             self.reached[commit] = bit
+
+    def _listed(self, tips: tuple[str, ...]) -> list[tuple[str, dict[str, list[Step]]]]:
+        """Each commit, newest first, with what it changed from each parent, from no parent for a root."""
+        trees: dict[str, str] = {}
+        changes: dict[str, list[list[Step]]] = {}
+        commit, steps = "", []
+        tokens = iter(self.git.check(*LOG, *tips).stdout.split(b"\0"))
+        for token in tokens:
+            token = token.lstrip(b"\n")
+            if token.startswith(b"\x01"):
+                commit, tree, *parents = token[1:].decode("ascii").split()
+                trees[commit], self.parents[commit], steps = tree, parents, []
+            elif token.startswith(b":"):
+                if not steps:
+                    changes.setdefault(commit, []).append(steps)
+                old_mode, new_mode, old, new, status = token[1:].decode("ascii").split()
+                steps.append([next(tokens).decode("utf-8", "surrogateescape"), status, old_mode, new_mode, old, new])
+        return [(commit, {parent: steps for parent, steps in zip(
+            [parent for parent in parents if trees.get(parent) != trees[commit]] or [""], changes.get(commit, ()))})
+            for commit, parents in self.parents.items()]
+
+    def _keep(self, commit: str, changes: dict[str, list[Step]]) -> None:
+        parents = self.parents[commit] or [""]
+        self._first[commit] = changes.get(parents[0], [])
+        before: dict[str, list[str | None]] = {}
+        for parent, steps in changes.items():
+            for path, _, old_mode, new_mode, old, new in steps:
+                blob = new if new_mode.startswith("100") else None
+                before.setdefault(path, []).append(old if old_mode.startswith("100") else None)
+                self.held.setdefault(path, {})[commit] = blob
+                if blob is None:
+                    self._without.add((parent, commit))
+        for path, blobs in before.items():
+            blob, older = self.held[path][commit], tuple(blob for blob in blobs if blob is not None)
+            if len(blobs) == len(parents) and (older or blob is not None):
+                self.files.setdefault(path, []).append(Write(commit, older, blob))
+                if blob is None:
+                    self._out.setdefault(commit, []).extend((path, oid) for oid in older)
+
+    def chain(self, tip: str) -> tuple[str, ...]:
+        """The first-parent chain of `tip`, newest first."""
+        chain = [tip]
+        while parents := self.parents.get(chain[-1]):
+            chain.append(parents[0])
+        return tuple(chain)
+
+    def log(self, chain: Iterable[str], paths: tuple[str, ...]) -> list[list[Any]]:
+        """What each commit of a first-parent `chain` changed under `paths`, those that changed nothing left out."""
+        if paths not in self._under:
+            found = {commit: [step for step in steps if any(under(step[0], path) for path in paths)]
+                     for commit, steps in self._first.items()}
+            self._under[paths] = {commit: steps for commit, steps in found.items() if steps}
+        held = self._under[paths]
+        return [[commit, held[commit]] for commit in chain if commit in held]
 
     def behind(self, commit: str, at: str) -> bool:
         """Whether `at` reaches `commit`."""
@@ -137,11 +189,11 @@ class Written:
         return [write for write in self.files.get(path, ()) if not self.bits[write.commit] & held]
 
     def renames(self, parent: str, commit: str) -> dict[str, str]:
-        """The files that `commit` renames since `parent`, each by its new name; git is asked once, and only where some
-        commit takes a file out."""
+        """The files that `commit` renames since `parent`, each by its new name; git is asked once, and only where one
+        is taken out."""
         if (parent, commit) not in self._renames:
-            asked = commit in self._out or len(self.parents[commit]) > 1
-            fields = self.git.check("diff-tree", *RENAMES, parent, commit).stdout.split(b"\0") if asked else []
+            fields = self.git.check("diff-tree", *RENAMES, parent, commit).stdout.split(b"\0") \
+                if (parent, commit) in self._without else []
             names = [name.decode("utf-8", "surrogateescape") for name in fields]
             self._renames[(parent, commit)] = {names[at + 2]: names[at + 1] for at in range(0, len(names) - 2, 3)}
         return self._renames[(parent, commit)]
@@ -171,62 +223,30 @@ Held = tuple[str, str]
 
 class Graph:
     """The versions of one file under the tips of `written`: what each commit holds of it (`at`), and the versions before each
-    (`before`), one for each side of a merge that holds the file. A merge is a version where it wrote the file, or where two
-    of its sides gave it the same bytes by two versions: these can mean two things, and no side is preferred."""
+    (`before`), one for each side of a merge that holds the file. A merge is a version where it wrote the file, and where
+    its sides hold two, whichever of them it kept: these can mean two things, and no side is preferred."""
 
-    def __init__(self, git: Git, written: Written, path: str, graph: Callable[[str], Graph]) -> None:
+    def __init__(self, written: Written, path: str, graph: Callable[[str], Graph]) -> None:
         """`graph`: the versions of a file by its path, those of another name of this one included."""
         self.written, self.path, self.graph = written, path, graph
-        wrote = {write.commit: write.blob for write in written.files.get(path, ())}
-        merged: dict[str, str | None] = {}
-        self.at, self.before, unread = self._walked(written, wrote, merged)
-        if unread:
-            read = git.object_ids([f"{commit}:{path}" for commit in unread])
-            merged = {commit: found[0] if (found := read[f"{commit}:{path}"]) is not None and found[1] == "blob" else None
-                      for commit in unread}
-            self.at, self.before, _ = self._walked(written, wrote, merged)
-
-    @staticmethod
-    def _walked(written: Written, wrote: dict[str, str | None], merged: dict[str, str | None]
-                ) -> tuple[dict[str, Held | None], dict[str, tuple[str, ...]], list[str]]:
-        """Every commit read from the oldest. The last of the three: the merges whose blob is not known, whose sides hold
-        two, and which `merged` lacks."""
-        at: dict[str, Held | None] = {}
-        before: dict[str, tuple[str, ...]] = {}
-        unread: list[str] = []
+        self.at: dict[str, Held | None] = {}
+        self.before: dict[str, tuple[str, ...]] = {}
+        held = written.held.get(path, {})
         for commit in reversed(written.parents):
-            sides = [at.get(parent) for parent in written.parents[commit]]
-            versions = tuple(dict.fromkeys(side[0] for side in sides if side is not None))
-            if commit in wrote:
-                blob = wrote[commit]
-                at[commit] = None if blob is None else (commit, blob)
-                before[commit] = versions
-            elif len(set(sides)) == 1:
-                at[commit] = sides[0]
-            elif sides:
-                blobs = {side[1] if side is not None else None for side in sides}
-                if len(blobs) == 1 and "" not in blobs:
-                    blob = blobs.pop()
-                elif commit in merged:
-                    blob = merged[commit]
-                else:
-                    unread.append(commit)
-                    at[commit] = (commit, "")
-                    continue
-                same = tuple(dict.fromkeys(side[0] for side in sides if side is not None and side[1] == blob))
-                if len(same) > 1:
-                    before[commit] = same
-                at[commit] = None if blob is None else (same[0] if len(same) == 1 else commit, blob)
-        return at, before, unread
+            sides = [self.at.get(parent) for parent in written.parents[commit]]
+            if commit not in held and len(set(sides)) < 2:
+                self.at[commit] = sides[0] if sides else None
+                continue
+            blob = held[commit] if commit in held else sides[0][1]
+            self.at[commit] = None if blob is None else (commit, blob)
+            self.before[commit] = tuple(dict.fromkeys(side[0] for side in sides if side is not None))
 
-
-    def renamed(self, commit: str) -> list[tuple[str, str]]:
-        """Each parent of the version `commit` that lacks the file and holds it under another name, with that name."""
+    def sides(self, commit: str) -> list[tuple[str, str | None]]:
+        """Each parent of the version `commit`, with the file's name there, None where it holds the file under none."""
         parents = self.written.parents[commit]
-        lacking = [parent for parent in parents if self.at.get(parent) is None]
-        holders = [parent for parent in parents if parent not in lacking]
-        return [(parent, name) for parent in lacking
-                for name in [self.former(holders, parent) or self.written.renames(parent, commit).get(self.path)] if name is not None]
+        holders = [parent for parent in parents if self.at.get(parent) is not None]
+        return [(parent, self.path if parent in holders else self.former(holders, parent)
+                 or self.written.renames(parent, commit).get(self.path)) for parent in parents]
 
     def former(self, holders: Iterable[str], commit: str) -> str | None:
         """The last name that `commit` knows the file by, among those it had in the history of `holders`, commits that hold
@@ -238,25 +258,24 @@ class Graph:
             graph = self if name == self.path else self.graph(name)
             if graph.at.get(commit) is not None:
                 return name
-            older = [(name, before) for before in graph.before.get(version, ())]
-            older += [(old, held[0]) for parent, old in graph.renamed(version) if (held := self.graph(old).at.get(parent)) is not None]
+            older = [(old, held[0]) for parent, old in graph.sides(version)
+                     if old is not None and (held := self.graph(old).at.get(parent)) is not None]
             pending += [one for one in older if one not in seen]
             seen.update(older)
         return None
 
 
 class Neighbours:
-    """Which of the lines blame credits can be another row's, under one or more `tips`. `sections(row, blobs, commits)` gives
-    what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
+    """Which of the lines blame credits can be another row's, under one or more `tips`, whose history `listed` lists.
+    `sections(row, blobs, commits)` gives what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
     of `commits` declares; `texts`, the bytes of blobs; `declares`, the file whose writes can change that form, and
     `reformed(address, commits)` whether `commits` declare the Entry of `address` in several."""
 
-    def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], declares: str, shallow: str,
-                 texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
+    def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], listed: Callable[[tuple[str, ...]], Written],
+                 declares: str, shallow: str, texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
                  sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[list[tuple[str, tuple[Any, ...]]]]]) -> None:
-        self.git, self.index, self.tips, self.declares, self.shallow = git, index, tips, declares, shallow
+        self.git, self.index, self.tips, self.listed, self.declares, self.shallow = git, index, tips, listed, declares, shallow
         self.texts, self.reformed, self.sections = texts, reformed, sections
-        self._written: Written | None = None
         self._rewritten: dict[Change, frozenset[Alike]] = {}
         self._kept: dict[str, Any] | None = None
         self._ends: dict[tuple[str, Alike, str], frozenset[str]] = {}
@@ -267,14 +286,12 @@ class Neighbours:
 
     def graph(self, path: str) -> Graph:
         if path not in self._graphs:
-            self._graphs[path] = Graph(self.git, self.written, path, self.graph)
+            self._graphs[path] = Graph(self.written, path, self.graph)
         return self._graphs[path]
 
     @property
     def written(self) -> Written:
-        if self._written is None:
-            self._written = Written(self.git, self.tips)
-        return self._written
+        return self.listed(self.tips)
 
     def among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], blobs: dict[str, str], former: dict[str, str],
               texts: Callable[[list[str]], dict[str, bytes | None]], reader: Any) -> set[tuple[str, int]]:
@@ -378,8 +395,8 @@ class Neighbours:
         return bool(ends) and row.address in self._others(replace(row, path="", shape="", address=_entry_id(row.address)), ends)
 
     def _others(self, row: Row, ends: frozenset[str]) -> frozenset[str]:
-        """The Addresses of the Entry `row.address` that were another section's in a version that one of `row.credit` and
-        `ends` reaches and the other does not."""
+        """The Addresses of the Entry `row.address` that were another section's, or one that nothing leads to from another
+        version, in a version that one of `row.credit` and `ends` reaches and the other does not."""
         if (row, ends) in self._moved:
             return self._moved[(row, ends)]
         written, between = self.written, 0
@@ -397,11 +414,14 @@ class Neighbours:
             versions = {(path, found[0]) for path in row.files
                         for found in self.git.read_objects([f"{row.credit}:{path}"]).values() if found is not None}
         stood: dict[Any, set[str]] = {}
+        texts: dict[str, set[frozenset[Any]]] = {}
         for version in self.sections(row, versions, {row.credit, *declaring}) if versions else ():
             for address, marks in version:
+                texts.setdefault(address, set()).add(frozenset(marks))
                 for mark in marks:
                     stood.setdefault(mark, set()).add(address)
-        found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses)
+        found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses) | {
+            address for address, held in texts.items() if any(one.isdisjoint(other) for one, other in combinations(held, 2))}
         self._moved[(row, ends)] = found
         return found
 
