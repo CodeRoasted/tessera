@@ -981,7 +981,7 @@ Block quotes and list items are read up to 32 inside one another. Past that, the
 text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
 should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
 link destination holds at most 32 parentheses inside one another, unless `<` and `>` enclose it; past that it is no
-link.
+link. An image whose text holds 32 images inside one another is no image.
 
 #### 2.8.4. A markdown file with a NUL byte
 
