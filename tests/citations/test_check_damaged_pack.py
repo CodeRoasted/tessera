@@ -120,6 +120,15 @@ def test_the_next_line_repairs_a_clone_whose_only_pack_is_damaged(world, how):
     assert any("fetch" in command for command in ran) is (not how.startswith("the index")), ran
 
 
+@pytest.mark.parametrize("how, told", [("both", True), ("the pack, in its middle", False)])
+def test_the_line_says_that_no_list_of_what_a_pack_held_is_left_only_where_its_index_is_damaged_too(world, how, told):
+    # refs: AC-draft-5017b5-1
+    _, repo, _, pack = lossy(world, asks=CHECKS[:1])
+    damaged(pack, how)
+    line = refusal(world, repo, CHECKS[:1])["next"]
+    assert (f"no list of what {pack.stem} held is left: to look in it, follow " in line) is told, line
+
+
 @pytest.mark.parametrize("shape", ["a path", "a URL", "origin a relative path", "no remote", "no promisor", "shallow",
                                    "shared"])
 def test_the_line_of_a_damaged_pack_holds_in_each_kind_of_clone(world, shape):
