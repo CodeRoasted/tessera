@@ -1,0 +1,230 @@
+"""Every command that a text of the package prints is one that somebody judged: it reads, or it writes in the one form
+named here with the reason why no work is lost under it and no file goes with it unnamed. A command with no judgement, a
+folder or the whole tree named, a commit or a push that says less than what it takes: each is a finding. The forms whose
+reason is a condition ("only where the path is free") have that condition run in the tests that the reason names."""
+
+from __future__ import annotations
+
+import ast
+import functools
+import re
+
+import pytest
+
+from support.paste import judge
+from test_cli_next_one_writer import sources, texts
+
+CONFIG = ".tessera/registries.toml"
+PATHS = r"\{\}(?: \{\})*"
+"""Paths that the engine writes, each its own word."""
+COMMAND = re.compile(r"(?<![\w./<`-])(git|mv|cp|rm|ln|rsync|tee|dd|truncate|mkdir)(?= )((?: -[cC] \S+| \{\}(?= [a-z]))*)"
+                     r" ([^;&|\n]*)")
+"""A program that may write a file, git's options before its verb, and its words up to the end of the command."""
+REDIRECTS = re.compile(r"(?:^|&& |; |: )(?:tessr|git|cat|echo|printf)\b[^;&|\n]*?>>? ?\S")
+"""A command whose answer goes to a file, read once what a reader fills and what a quote holds are gone (`FILLED`)."""
+FILLED = re.compile(r"<[^<>]+>|\"[^\"]*\"|->|>=")
+
+READS = {"blame", "cat-file", "check-ignore", "diff", "fsck", "grep", "log", "ls-files", "ls-remote", "merge-base", "show",
+         "status", "var", "version"}
+"""The verbs of git that write nothing a reader works on."""
+
+FORMS = {
+    # what git keeps beside the files
+    "git fetch": (r"(?:--unshallow|\{\}(?: \{\}(?::\{\})?)?|origin)?", "no ref is forced, so git refuses to lose a commit"),
+    "git remote": (r"(?:add \S+ (?:\{\}|<[^>]+>)|rename \S+ \S+|set-head \S+ (?:--auto|<branch>\S*)|set-branches --add \{\} '\*').*",
+                   "it writes git's own configuration"),
+    "git config": (r"(?:\{\} <path>|user\.(?:name|email) \"<\w+>\"?)", "it writes git's own configuration"),
+    "git replace": (r"--convert-graft-file", "it writes what git's graft file says as refs"),
+    "git init": (r"", "it creates a repository"),
+    "git symbolic-ref": (r"HEAD refs/heads/\{\}", "only for a branch with no commit"),
+    "git update-ref": (r"(?:\{\}|refs/tessera/alloc/\{\}) \{\}(?: ?\{\}| '')?", "it names the value that it replaces, or creates the ref"),
+    # what takes files into the history, or out to others
+    "git add": (rf"(?:-f )?{PATHS}", "each file by its name"),
+    "git commit": (r"-m \{\}(?: -- \{\})?", "the one writer adds the names wherever the index holds another file: "
+                   "test_cli_printed_commits.py, test_cli_printed_refusals.py"),
+    "git push": (r"(?:-u )?(?:\{\} \{\}(?::\{\})?|fork <branch>)", "one remote and one branch or ref, never forced"),
+    # what writes over the files of the working tree
+    "git checkout": (rf"(?:HEAD -- (?:\{{\}}|{re.escape(CONFIG)})|\{{\}}\^? -- \{{\}})",
+                     "only where nothing stands at the path: test_cli_printed_refusals.py"),
+    "git restore": (rf"--staged -- {PATHS}", "it takes a file out of the index and leaves the file"),
+    "git mv": (r"(?:(?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*)?", "git refuses to replace a file"),
+    "mv": (r"-n (?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*", "-n replaces no file"),
+    "mkdir": (r"-p (?:-- )?(?:\{\}|<folder>|docs/adr|~/\.config/fish/completions)", "it creates folders alone"),
+    "git reset": (r"--keep ORIG_HEAD", "git refuses it over an edit of a file that it would change"),
+    "git merge": (r"(?:--ff-only |--no-edit (?:\{\})?)?\{\}(?:\{\})?", "git refuses it over an uncommitted change that it would lose"),
+    "git pull": (r"\{\} \{\}", "it fetches and merges as git merge does"),
+    "git switch": (r"(?:-c <branch>|\{\})", "git refuses it over an uncommitted change that it would lose"),
+    "git revert": (r"--no-edit \{\}", "git refuses it over a staged file or an edit of a file that it writes"),
+    "git update-index": (rf"(?:-q --refresh|--no-assume-unchanged --no-skip-worktree -- {PATHS})", "it writes no file"),
+    "git diff-tree": (rf"-p --binary --no-ext-diff \{{\}} \{{\}} -- {PATHS}", "it writes no file"),
+    "git apply": (r"--index --whitespace=nowarn", "git refuses the whole patch over a later edit: test_cli_printed_undos.py"),
+}
+"""Each command that writes, its one form, and why it destroys no work and takes no file unnamed."""
+
+JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line"}
+"""Each text that a list completes, by the function that writes it, where the reading stops at the list."""
+
+PROSE = ("git restore could not", "git apply applies", "git fetch and git pull", "git pull bring", "git fetch it would",
+         "git fetch from fetching", "git branch name", "git commit would", "git merge would", "git rm --cached ")
+"""Sentences that name a git command and print none."""
+
+FISH = "tessr system completion fish > "
+"""The one redirection printed: it writes the completion file that its own line names, which `tessr` alone writes."""
+
+
+def constants(modules: dict[str, str]) -> dict[str, str]:
+    """Each string constant that one module or more binds at its top to one same text."""
+    held: dict[str, set[str]] = {}
+    for source in modules.values():
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                for name in node.targets:
+                    if isinstance(name, ast.Name) and name.id.isupper():
+                        held.setdefault(name.id, set()).add(node.value.value)
+    return {name: next(iter(found)) for name, found in held.items() if len(found) == 1}
+
+
+@functools.cache
+def package() -> tuple[dict[str, str], dict[str, str]]:
+    """The package's modules, read once, and their constants."""
+    modules = sources()
+    return modules, constants(modules)
+
+
+def spelled(source: str, known: dict[str, str]) -> str:
+    """`source` with each constant that an f-string formats bare written in its place, so that a text names the file
+    that it prints."""
+    class Spell(ast.NodeTransformer):
+        def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
+            node.values = [ast.copy_location(ast.Constant(known[part.value.id]), part)
+                           if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
+                           and part.value.id in known and part.conversion == -1 else part for part in node.values]
+            return self.generic_visit(node)
+
+    return ast.unparse(Spell().visit(ast.parse(source)))
+
+
+@functools.cache
+def printed(source: str) -> tuple[tuple[str, str], ...]:
+    """Each text of a module, its constants written in it, with the function that holds it."""
+    return tuple((function, text) for _, function, text in texts(spelled(source, package()[1])))
+
+
+def words(tail: str) -> str:
+    """The words of a command, without the prose or the quote that ends it."""
+    return re.split(r"[`\"]?(?:, |\. |: |\)|$)", tail, maxsplit=1)[0].strip().rstrip("`.")
+
+
+def unjudged(modules: dict[str, str]) -> list[str]:
+    """Each command of the package's texts that no form admits, or that no judgement names."""
+    found = []
+    for name, source in modules.items():
+        for function, text in printed(source):
+            place = f"{name}: in {function}"
+            if REDIRECTS.search(FILLED.sub("", text)) and FISH not in text:
+                found.append(f"{place}: a file written over by a redirection: {text!r}")
+            for read in COMMAND.finditer(text):
+                program, tail = read[1], read[3]
+                if program == "git":
+                    verb, _, tail = tail.partition(" ")
+                    verb = verb.strip("`.,:)'\"")
+                    if verb not in judge()._verbs()["git"]:
+                        continue  # a sentence about git
+                    if verb in READS:
+                        continue
+                    program = f"git {verb}"
+                command = f"{program} {tail}"
+                if command.startswith(PROSE) or (name, function, command) in JOINED:
+                    continue
+                form = FORMS.get(program)
+                if form is None:
+                    found.append(f"{place}: a command that nobody judged: {command!r}")
+                elif re.fullmatch(form[0], words(tail)) is None:
+                    found.append(f"{place}: no form admits it: {command!r}")
+        found.extend(bare_moves(name, source))
+    return found
+
+
+def bare_moves(name: str, source: str) -> list[str]:
+    """A choice of the word before a path between `git mv` and `mv` with no `-n`."""
+    return [f"{name}:{node.lineno}: a move that replaces a file: mv" for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.IfExp) for word in (node.body, node.orelse)
+            if isinstance(word, ast.Constant) and word.value == "mv"]
+
+
+@pytest.mark.parametrize("planted, what", [
+    ('f"mv {path} {to}"', "no form admits"),
+    ('f"mv -- {path} {to}"', "no form admits"),
+    ('f"mv -f {path} {to}"', "no form admits"),
+    ("f\"{'git mv' if tracked else 'mv'} {path} {to}\"", "a move that replaces"),
+    ('f"git mv -f {path} {to}"', "no form admits"),
+    ('f"git restore --staged --worktree -- {path}"', "no form admits"),
+    ('f"git restore -- {path}"', "no form admits"),
+    ('"git restore --staged -- ."', "no form admits"),
+    ('f"git checkout --conflict=diff3 -- {path}"', "no form admits"),
+    ('f"git checkout {ref} -- {REGISTRIES_FILE}"', "no form admits"),
+    ('f"git checkout {ref} -- .tessera"', "no form admits"),
+    ('f"git checkout {ref}"', "no form admits"),
+    ('"git checkout ."', "no form admits"),
+    ('f"git switch -f {branch}"', "no form admits"),
+    ('f"git switch --discard-changes {branch}"', "no form admits"),
+    ('f"git reset --hard {ref}"', "no form admits"),
+    ('"git reset --merge ORIG_HEAD"', "no form admits"),
+    ('"git merge --abort"', "no form admits"),
+    ('"git clean -fd"', "nobody judged"),
+    ('"git stash push"', "nobody judged"),
+    ('f"git rm -- {path}"', "nobody judged"),
+    ('f"git rebase {ref}"', "nobody judged"),
+    ('f"git apply {patch}"', "no form admits"),
+    ('f"rm -rf {path}"', "nobody judged"),
+    ('f"cp {path} {to}"', "nobody judged"),
+    ('f"git show {ref}:{path} > {path}"', "a redirection"),
+    ('"git add ."', "no form admits"),
+    ('"git add -A"', "no form admits"),
+    ('"git add docs"', "no form admits"),
+    ('f"git add {folder}/"', "no form admits"),
+    ('f"git commit -a -m {message}"', "no form admits"),
+    ('f"git commit -am {message}"', "no form admits"),
+    ('"git commit --no-edit"', "no form admits"),
+    ('f"git commit --no-verify -m {message}"', "no form admits"),
+    ('f"git commit --amend -m {message}"', "no form admits"),
+    ('"git push"', "no form admits"),
+    ('f"git push {remote}"', "no form admits"),
+    ('f"git push --force {remote} {branch}"', "no form admits"),
+    ('f"git push {remote} +{oid}:{ref}"', "no form admits"),
+    ('f"git push {remote} :{ref}"', "no form admits"),
+    ('f"git push --all {remote}"', "no form admits"),
+    ('f"git fetch {remote} +{ref}:{ref}"', "no form admits"),
+    ('f"git -C {top} clean -fd"', "nobody judged"),
+])
+def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, what):
+    # refs: ADR-26.2.24.2
+    found = unjudged({"engine/planted.py": f"def say():\n    return f'to do it: ' + {planted} + '; or keep it'\n"
+                      if "if tracked" not in planted else f"def say():\n    return {planted}\n"})
+    assert len(found) == 1 and what in found[0], found
+
+
+def test_the_search_passes_each_form_that_was_judged():
+    # refs: ADR-26.2.24.2
+    held = ('f"mv -n -- {a} {b}"', "f\"{'git mv' if tracked else 'mv -n'} {a} {b}\"", 'f"git checkout HEAD -- {REGISTRIES_FILE}"',
+            'f"git checkout {ref} -- {path}"', 'f"git restore --staged -- {path}"', 'f"git add {path} && git commit -m {m} -- {path}"',
+            'f"git push {remote} {branch}"', '"git reset --keep ORIG_HEAD"', 'f"git diff {ref} -- {path}"')
+    found = unjudged({"engine/planted.py": "".join(f"def say{at}():\n    return {text}\n" for at, text in enumerate(held))})
+    assert found == [], "\n".join(found)
+
+
+def test_every_command_that_the_package_prints_is_one_that_was_judged():
+    # refs: ADR-26.2.24.2, AC-39
+    modules, _ = package()
+    read = [found[0] for source in modules.values() for _, text in printed(source) for found in COMMAND.finditer(text)]
+    assert len(read) > 100 and any("git push" in text for text in read), "the premise: the commands are read"
+    found = unjudged(modules)
+    assert found == [], f"{len(found)} of {len(read)}:\n" + "\n".join(found)
+
+
+def test_each_text_that_a_list_completes_is_still_written():
+    # refs: ADR-26.2.24.2
+    """An allowance for a text that the package no longer holds would admit the next one written there."""
+    held = {(name, function, f"{found[1]} {found[3]}") for name, source in package()[0].items()
+            for function, text in printed(source) for found in COMMAND.finditer(text)}
+    assert [key for key in JOINED if key not in held] == []

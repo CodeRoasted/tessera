@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.mcp import engine_post
+from support.printed import clear_undo
 from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
 from support.world import write_lf
 from support.terminal import interrupted_at_prompt
@@ -217,10 +218,8 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
         a, "status", "--porcelain", "--untracked-files=all").splitlines()), "every change is staged"
     assert applied.out.splitlines()[0] == "clear: staged", "nothing landed: the first run stages"
     [undo] = [line for line in applied.out.splitlines() if line.startswith("if this clear was a mistake: ")]
-    opening, end = "if this clear was a mistake: git restore --staged --worktree -- ", " && tessr setup hooks"
-    assert undo.startswith(opening) and undo.endswith(end), undo
-    assert sorted(undo.removeprefix(opening).removesuffix(end).split(" ")) == \
-        sorted(line.split("\t", 1)[1] for line in staged), undo
+    named = clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=True)
+    assert named == sorted(line.split("\t", 1)[1] for line in staged), undo
     then = next_line(applied.out)
     assert then == 'git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan', applied.out
     shell(world, a, then)

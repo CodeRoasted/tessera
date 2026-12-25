@@ -456,18 +456,19 @@ def test_ac276_the_next_of_a_rewrite_stages_the_unstaged_rename_it_follows_so_pa
         world, act):
     """DEC-3's `Decision` renamed in place to `Outcome` in the working tree, not staged: the rewrite of
     `DEC-3.decision` to `DEC-3.outcome` follows that change, so the `next:` of the act that writes it stages DEC-3's
-    file with the rewritten one. Pasted whole (fix's, then a commit), it leaves the working tree clean and a commit
-    whose own tree `check` judges with no finding: a `next:` that staged the rewritten file alone would commit
-    `DEC-3.outcome` beside a DEC-3 that still says `Decision`, which the commit hook refuses `E-CITE-SECTION`."""
+    file with the rewritten one, and `sync`'s says in words what the commit holds. Run, then committed, it leaves the
+    working tree clean and a commit whose own tree `check` judges with no finding: a `next:` that staged the rewritten
+    file alone would commit `DEC-3.outcome` beside a DEC-3 that still says `Decision`, which the commit hook refuses
+    `E-CITE-SECTION`."""
     repo = fixture(world)
     write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
     answer = world.tessr(repo, act, "--json")
     assert answer.code == 0, answer.out + answer.err
     line = answer.json()["next"]
     staged = "git add docs/dec/DEC-3.md docs/plan.md"
-    assert line == (staged + ' && git commit -m "Record what tessr sync wrote"' if act == "sync" else staged), \
+    assert line == (f"{staged}; commit that with your change to docs/dec/DEC-3.md" if act == "sync" else staged), \
         f"{act}'s next, given DEC-3's rename unstaged: {line!r}"
-    pasted = line if act == "sync" else line + ' && git commit -q -m "Record what tessr fix wrote"'
+    pasted = f'{staged} && git commit -q -m "Rename the decision"'
     ran = run_bounded(["sh", "-c", pasted], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, f"{pasted}\n{ran.stdout}{ran.stderr}"
     assert world.git(repo, "show", "HEAD:docs/plan.md").count("DEC-3.outcome") == 1, "the rewrite is committed"
@@ -481,7 +482,7 @@ def test_ac276_the_next_of_a_rewrite_stages_the_unstaged_rename_it_follows_so_pa
 def test_ac276_the_next_of_a_rewrite_names_no_rename_already_staged(world, tmp_path, act):
     """DEC-3's `Decision` renamed in place to `Outcome` and staged: the index holds the change the rewrite follows, so
     the `next:` stages the rewritten file alone, never DEC-3's again. The rewritten Citation reads only beside the staged
-    rename: `sync`'s line, run as printed, commits the two together, and the hook refuses nothing (AC-39)."""
+    rename: `sync`'s line says so, and the hook takes the two together (AC-275)."""
     repo = fixture(world)
     assert world.tessr(repo, "setup", "hooks").code == 0
     write_lf(repo / "docs/dec/DEC-3.md", DEC_DOC.replace("## Decision", "## Outcome"))
@@ -489,11 +490,10 @@ def test_ac276_the_next_of_a_rewrite_names_no_rename_already_staged(world, tmp_p
     answer = world.tessr(repo, act, "--json")
     assert answer.code == 0, answer.out + answer.err
     line = answer.json()["next"]
-    assert line.split(" && ")[0] == "git add docs/plan.md", f"{act}'s next, given DEC-3's rename staged: {line!r}"
-    if act == "fix":
-        assert line == "git add docs/plan.md"
-        return
-    ran = run_bounded(["sh", "-c", line], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+    staged = "git add docs/plan.md"
+    assert line == (f"{staged}; commit that with your change to docs/dec/DEC-3.md" if act == "sync" else staged), \
+        f"{act}'s next, given DEC-3's rename staged: {line!r}"
+    ran = run_bounded(["sh", "-c", f'{staged} && git commit -m "Rename the decision"'], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0, f"{line}\n{ran.stdout}{ran.stderr}"
     assert world.git(repo, "show", "--format=", "--name-only", "HEAD").splitlines() == ["docs/dec/DEC-3.md", "docs/plan.md"]
