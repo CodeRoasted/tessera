@@ -419,8 +419,8 @@ A section that left the Address and came back is therefore two sections, unless 
 - a `section` line that records no body leaves the Address, and its title stood there with more than one body: the line
   does not say which one left. No command writes such a line any more (ADR-6.2);
 - a commit that holds the document declares another `project.slugs` than the tip, or for its Registry another `document`
-  or `rows` table, or another `kind` or `path` of `storage`, as the two files write them. Nothing else in a configuration
-  decides which section an Address names, and no schema has changed what one of these keys means
+  or `rows` table, or another `kind` or `path` of `storage`, as the two files write them. Nothing else in a
+  configuration decides which section an Address names, and no schema has changed what one of these keys means
   (ADR-1.2);
 - the history cannot be read whole: no network, no right, a remote that is itself a shallow clone, a commit the remote
   no longer gives, an object that is missing, a git that fails, or 60 s passed;
