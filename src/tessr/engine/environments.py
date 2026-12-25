@@ -75,6 +75,7 @@ class Environments:
             raise _refused(path, "a GIT_DIR that is the engine's own", "another git directory",
                            "ask the engine of the git directory that GIT_DIR names")
         cloneowner.refuse_sudo(variables)
+        cloneowner.refuse_unchecked(variables)
         author_date = variables.pop(AUTHOR_DATE, None)
         identity = digest(variables, worktree)
         with self._lock:

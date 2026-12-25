@@ -598,6 +598,7 @@ class Client:
         if kb is not None:
             directory = folders.opened_cache(kb, dict(os.environ))
         elif is_root():
+            cloneowner.refuse_unchecked(os.environ)
             directory = _entered(worktree)
         else:
             directory = git_dir if git_dir is not None else Git(worktree).git_dir()

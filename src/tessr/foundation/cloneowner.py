@@ -37,6 +37,14 @@ def refuse_sudo(variables: Mapping[str, str]) -> None:
                    "program that the clone's owner names", "a command run without sudo", "a command run by sudo", "run it without sudo")
 
 
+def refuse_unchecked(variables: Mapping[str, str]) -> None:
+    """Root's command is refused where the git of its `PATH` does not check who owns a clone (`ownercheck`)."""
+    if is_root():
+        from . import ownercheck  # root's alone
+
+        ownercheck.require(variables)
+
+
 def _python() -> None:
     lacking = [name for name in _NEEDED if getattr(os, name) not in os.supports_dir_fd]
     lacking += [] if hasattr(os, "O_NOFOLLOW") else ["O_NOFOLLOW"]
@@ -243,6 +251,7 @@ def found(cwd: Path) -> tuple[Path, Path] | None:
     where git finds none, or one that root is not served in, which `unfound` then says."""
     variables = environments.current().variables
     refuse_sudo(variables)
+    refuse_unchecked(variables)
     _python()
     tree = asked_from(cwd, variables)
     placed = "GIT_DIR" in variables or "GIT_WORK_TREE" in variables

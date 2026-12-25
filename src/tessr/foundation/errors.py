@@ -756,7 +756,9 @@ CATALOG: dict[str, Code] = {
     "E-GIT-VERSION": Code(
         EXIT_ENVIRONMENT,
         (
-         "The judgement of cited sections needs git 2.34.1 or later. Install a newer git."),
+         "The judgement of cited sections needs git 2.34.1 or later. Install a newer git. A command that root runs also "
+         "needs a git that checks who owns a clone, or somebody else's program could run with root's rights. Update git, "
+         "or run the command as the account that owns the clone."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-FORM-ROWS": Code(
         EXIT_REFUSED,

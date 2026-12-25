@@ -151,7 +151,7 @@ def windows_system_program(name: str) -> str:
         size = written
 
 
-def _unrunnable(found: str) -> TesseraError:
+def unrunnable(found: str) -> TesseraError:
     return fail("E-GIT", "git", "the git executable cannot be run", "git in an absolute directory of PATH", found,
                 "install git and make it available on PATH")
 
@@ -169,7 +169,7 @@ def git_program(path: str | None) -> str:
     if found is None:
         found = on_path("git", path)
         if found is None:
-            raise _unrunnable(f"no git in an absolute directory of the PATH {literal(key)}")
+            raise unrunnable(f"no git in an absolute directory of the PATH {literal(key)}")
         _GIT_PROGRAMS[key] = found
     return found
 
@@ -452,7 +452,7 @@ def started_by(path: str | None, args: tuple[str, ...], env: dict[str, str]) -> 
                 real = real_binary(launcher, Installation(os.path.isfile, _same_file, _exec_path(launcher, env)))
             except FileNotFoundError as exc:
                 forget_git(path, launcher)
-                raise _unrunnable(f"{launcher}: {exc}") from exc
+                raise unrunnable(f"{launcher}: {exc}") from exc
             except OSError as exc:
                 raise SpawnRefused(exc) from exc
             _REAL_BINARIES[launcher] = real
@@ -1197,7 +1197,7 @@ class Git:
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
-            raise _unrunnable(f"{program}: {exc}") from exc
+            raise unrunnable(f"{program}: {exc}") from exc
         except OSError as exc:
             raise SpawnRefused(exc) from exc
         if session:
@@ -1226,6 +1226,7 @@ class Git:
         from . import cloneowner  # root's alone
 
         cloneowner.refuse_sudo(self.environment.variables)
+        cloneowner.refuse_unchecked(env)
         env = {name: value for name, value in env.items() if name not in ("GIT_DIR", "GIT_WORK_TREE")}
         real = os.path.realpath(folder)
         if not self._finding and real != "/":
