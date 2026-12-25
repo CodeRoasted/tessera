@@ -91,7 +91,7 @@ def text_of(world: World, repo: Path) -> str:
     pytest.param(edited, True, id="an edit, staged"), pytest.param(edited, False, id="an edit, not staged"),
     pytest.param(renamed, True, id="a staged rename"), pytest.param(merging, True, id="a merge")])
 def test_a_replace_ref_over_head_changes_no_verdict_on_uncommitted_text(world, change: Callable, added: bool):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     wanted = SETTLED | change(world, repo)
     if added:
@@ -117,7 +117,7 @@ def test_a_replace_ref_over_head_changes_no_verdict_on_uncommitted_text(world, c
 
 @pytest.mark.parametrize("what", ["commit", "tree"])
 def test_a_replace_ref_over_head_hides_no_changed_file_from_the_commit_hook(world, what):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """`tessr check --changed`, which the commit hook runs, judges the files that differ from `HEAD`: a replace ref that
     says `HEAD` holds the staged text already leaves them no less changed."""
     repo = hiding_fixture(world)
@@ -170,7 +170,7 @@ def committed_lines(world: World, repo: Path, path: str) -> set[str]:
 
 @pytest.mark.parametrize("what", [None, "commit", "tree", "history"])
 def test_a_new_file_beside_an_unresolved_one_of_the_same_text_is_new(world, what):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     stopped_merge(world, repo)
     for path in UNRESOLVED:
@@ -189,7 +189,7 @@ def test_a_new_file_beside_an_unresolved_one_of_the_same_text_is_new(world, what
 
 
 def test_a_file_renamed_in_a_merge_keeps_the_commit_of_its_lines(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The pair of the test above: once the unresolved files are gone, the new ones are those files, renamed."""
     repo = hiding_fixture(world)
     stopped_merge(world, repo)
@@ -200,7 +200,7 @@ def test_a_file_renamed_in_a_merge_keeps_the_commit_of_its_lines(world):
 
 @pytest.mark.parametrize("one_name", [True, False], ids=["both unresolved", "as git merge leaves them"])
 def test_an_unresolved_file_and_folder_of_one_name_stop_no_verdict(world, one_name):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """One side changed a file, the other made a folder of its name. `git merge` renames the file; its strategy `resolve`
     can leave both unresolved under the one name, an index whose first versions no tree can hold."""
     repo = hiding_fixture(world)
@@ -230,7 +230,7 @@ def test_an_unresolved_file_and_folder_of_one_name_stop_no_verdict(world, one_na
 
 
 def test_a_repository_with_no_commit_yet_starts_no_blame(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = world.repo("unborn")
     world.write_config(repo, FORMS_REGISTRIES, remote="")
     (repo / "docs/spec").mkdir(parents=True)
@@ -252,7 +252,7 @@ def test_a_repository_with_no_commit_yet_starts_no_blame(world):
 
 
 def test_a_new_file_of_the_text_of_one_beside_a_folder_of_its_name_is_new(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """In a tree of git `docs/a.md` comes before the folder `docs/a`, whose name git reads as `a/`. In a tree out of that
     order, git reads `docs/a.md` as gone from its place, and takes a new file of its text for that file renamed: the new
     Citation would then have the older commit, before the section was retitled."""

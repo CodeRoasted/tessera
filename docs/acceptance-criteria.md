@@ -17061,7 +17061,7 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
 
-## AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
+## AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
 
 The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
 row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
@@ -17207,7 +17207,7 @@ an older commit. The wanted ones come from a clone that holds every object.
   damaged too, the line of `next:` repairs the clone.
 - All of it holds with git 2.34.1 and with the newest git.
 
-## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
+## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
 
 An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
 **object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each

@@ -1,4 +1,4 @@
-"""An object in a damaged pack beside objects that the clone lacks (AC-draft-5017b5-1): whoever asks, the request ends after
+"""An object in a damaged pack beside objects that the clone lacks (AC-638): whoever asks, the request ends after
 few fetches, with the right answer or the line that repairs the pack."""
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def as_it_must(found: dict[str, str], how: str, read: int) -> None:
 @pytest.mark.parametrize("how", ["one lacking", "half lacking"])
 @pytest.mark.parametrize("shard", range(SHARDS))
 def test_each_damaged_object_beside_lacking_ones_ends_the_check_in_few_fetches(world, shard, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     small = Small(world)
     wanted, _ = asked(world, small.repo, *CHECKS[0])
     assert egit(wanted) is None and "E-CITE-UNKNOWN" in wanted[1], wanted
@@ -105,7 +105,7 @@ def test_each_damaged_object_beside_lacking_ones_ends_the_check_in_few_fetches(w
 @pytest.mark.parametrize("how", ["none lacking", "one lacking", "half lacking"])
 @pytest.mark.parametrize("command", [CHECKS[1], ("status",)], ids=["the staged tree", "status"])
 def test_a_commit_or_a_tree_of_head_in_a_damaged_pack_ends_the_request_in_few_fetches(world, command, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """These requests start a git that reads those trees in the clone itself."""
     small = Small(world)
     wanted, _ = asked(world, small.repo, *command)
@@ -121,7 +121,7 @@ def test_a_commit_or_a_tree_of_head_in_a_damaged_pack_ends_the_request_in_few_fe
 
 @pytest.mark.parametrize("command", [CHECKS[0], CHECKS[1], ("status",)], ids=["the working tree", "the staged tree", "status"])
 def test_a_tree_of_head_that_is_lacking_is_never_fetched_by_git_itself(world, command):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """A git that runs in the clone, as `git diff-index` does, would fetch it there, and nothing damaged is told apart."""
     small = Small(world)
     wanted, _ = asked(world, small.repo, *command)
@@ -135,7 +135,7 @@ def test_a_tree_of_head_that_is_lacking_is_never_fetched_by_git_itself(world, co
 @pytest.mark.parametrize("how", ["none lacking", "half lacking"])
 @pytest.mark.parametrize("who", ["the command", "the commit hook"])
 def test_the_client_s_question_beside_lacking_objects_ends_in_few_fetches(world, who, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The working tree holds no configuration file, so the client asks the commit of `HEAD` for it, with no engine."""
     small = Small(world)
     deletable(small.repo / ".tessera/registries.toml").unlink()

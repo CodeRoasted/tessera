@@ -78,7 +78,7 @@ def starts(call: ast.Call, names: set[str]) -> bool:
 
 
 def test_one_function_starts_git():
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     names = {path.relative_to(PACKAGE).as_posix(): imported(path) for path in PACKAGE.rglob("*.py")}
     found = {(file, inside) for file, inside, call in functions() if starts(call, names[file])}
     assert ("foundation/gitio.py", "popen") in found, found
@@ -86,7 +86,7 @@ def test_one_function_starts_git():
 
 
 def test_the_callers_that_ask_whether_a_store_holds_an_id_are_the_listed_ones():
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     found: dict[str, set[str]] = {}
     for file, inside, call in functions():
         if isinstance(call.func, ast.Attribute) and call.func.attr in ("has_commit", "stored"):
@@ -96,7 +96,7 @@ def test_the_callers_that_ask_whether_a_store_holds_an_id_are_the_listed_ones():
 
 
 def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Each command that the table names is asked of the git door with `-h`: one of the eight starts in the object view,
     any other in the clone, whose environment hides the replace refs and leaves the commit-graph unread."""
     repo, _ = commit_of(world, {b"a": b"one\n"})
@@ -122,7 +122,7 @@ def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
 
 
 def test_no_object_command_ran_in_a_clone_that_holds_every_object(world, monkeypatch):
-    # refs: AC-draft-81b0f7-1 AC-draft-5017b5-1
+    # refs: AC-639 AC-638
     """Asked of a blob, of a path that no tree holds, of the parent of the first commit: nothing is fetched."""
     repo = world.repo("held")
     (repo / "d").mkdir()
@@ -141,7 +141,7 @@ def test_no_object_command_ran_in_a_clone_that_holds_every_object(world, monkeyp
 
 @pytest.mark.parametrize("name", ["shortlog", "archive", "rev-list-x"])
 def test_a_command_that_the_table_does_not_name_is_refused(world, name):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo, commit = commit_of(world, {b"a": b"one\n"})
     with pytest.raises(TesseraError) as refused:
         Git(repo).run(name, commit)
@@ -153,7 +153,7 @@ def test_a_command_that_the_table_does_not_name_is_refused(world, name):
 @pytest.mark.parametrize("clone", ["partial", "whole"])
 def test_a_commit_whose_tree_is_lacking_answers_once_it_is_fetched_or_is_refused_by_the_tree_s_id(
         world, monkeypatch, clone, command):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git says only `not a tree object`, or names the commit, which is there."""
     source = hiding_fixture(world)
     commit, tree, parent = (world.git(source, "rev-parse", name) for name in ("HEAD~3", "HEAD~3^{tree}", "HEAD~4"))

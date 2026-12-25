@@ -1,4 +1,4 @@
-"""What a revision or a branch names is what git gives: a commit named by its message, and a file of zeros (AC-draft-5017b5-1)."""
+"""What a revision or a branch names is what git gives: a commit named by its message, and a file of zeros (AC-638)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ MESSAGES = ["Release 1", "Prepare\n\nRelease notes come later.\nThe end", "Last"
 @pytest.mark.parametrize("written", ["HEAD^{/^Release}", ":/^Release", "HEAD^{/Release}", "HEAD^{/Prepare.*end}", "HEAD^{/end$}",
                                      "HEAD^{/Release 1$}", "HEAD^{/!-Last}"])
 def test_a_commit_named_by_its_message_is_the_one_that_git_gives(world, written):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git reads the message as one text: `^` is its start, `$` its end, and `.` can be the end of a line."""
     repo = hiding_fixture(world)
     for text in MESSAGES:
@@ -32,7 +32,7 @@ def test_a_commit_named_by_its_message_is_the_one_that_git_gives(world, written)
 
 
 def test_a_text_is_searched_on_every_branch(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """`:/<text>` starts at each ref, not at `HEAD` alone."""
     repo = hiding_fixture(world)
     world.git(repo, "checkout", "-q", "-b", "beside")
@@ -44,7 +44,7 @@ def test_a_text_is_searched_on_every_branch(world):
 
 
 def test_a_branch_whose_file_holds_zeros_is_a_broken_one_that_its_line_repairs(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git reads the zeros as an id, which no remote can give."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "checkout", "-q", "-b", "topic")

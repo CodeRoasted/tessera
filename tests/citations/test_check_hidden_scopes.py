@@ -66,7 +66,7 @@ def section_added(world: World, store: Path) -> dict[str, tuple[str, str]]:
 
 @pytest.mark.parametrize("what", ["document", "tree", "commit"])
 def test_a_replace_ref_in_a_scopes_store_hides_nothing_while_it_stands_nor_after(world, what):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     priv, store = cited_scope(world)
     wanted = judged(world, priv)
     assert BAD == refused(wanted), wanted
@@ -85,7 +85,7 @@ def test_a_replace_ref_in_a_scopes_store_hides_nothing_while_it_stands_nor_after
 
 
 def test_the_settings_of_a_scopes_store_change_no_verdict(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     priv, store = cited_scope(world)
     wanted = judged(world, priv)
     assert BAD == refused(wanted), wanted
@@ -101,7 +101,7 @@ def test_the_settings_of_a_scopes_store_change_no_verdict(world):
 
 
 def test_a_scope_that_moves_on_is_judged_at_its_new_tip(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Each fetch cuts the store at another commit: what was read at the old tip is not said of the new one."""
     scopes = scopes_fixture(world)
     landed(world, scopes.priv, {CITING: "# Notes\n\nSee pub::@-1.2 and pub::@-1.7.\n"}, "notes")

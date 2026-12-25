@@ -1,5 +1,5 @@
 """What `tessr` answers in a clone that lacks an object: the answer of a clone that holds it, or `E-GIT`, and nothing is
-remembered of the lack (AC-draft-5017b5-1). Through the command line, on `support.hiding`'s fixture."""
+remembered of the lack (AC-638). Through the command line, on `support.hiding`'s fixture."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def without_each(world: World, repo: Path, objects: list[tuple[str, Path]], how:
 @pytest.mark.parametrize("how", ["taken away", "left empty"])
 @pytest.mark.parametrize("shard", range(SHARDS))
 def test_each_object_that_a_clone_lacks_is_refused_or_changes_nothing(world, shard, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = on_a_topic(world)
     bad, refusals = without_each(world, repo, share(loose(world, repo / ".git"), shard, SHARDS), how, ASKS)
     assert bad == [], "\n".join(bad)
@@ -78,7 +78,7 @@ def test_each_object_that_a_clone_lacks_is_refused_or_changes_nothing(world, sha
 @pytest.mark.parametrize("how", ["taken away", "left empty"])
 @pytest.mark.parametrize("shard", range(4))
 def test_each_object_that_a_scope_s_store_lacks_is_refused_or_changes_nothing(world, shard, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = scopes_fixture(world).priv
     landed(world, repo, {CITING: "# Notes\n\nSee pub::@-1, pub::@-1.2, pub::@-9 and pub::@-1.7.\n"}, "notes")
     ok(world.tessr(repo, "system", "fetch"), "fetch")
@@ -109,7 +109,7 @@ def wanted_of(world: World, source: Path) -> dict:
 @pytest.mark.parametrize("misled", [False, True], ids=["alone", "with settings and replace refs"])
 @pytest.mark.parametrize("filtered", FILTERS)
 def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", filtered)
@@ -130,7 +130,7 @@ def test_a_partial_clone_answers_as_a_whole_one(world, filtered, misled):
 
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
 def test_a_clone_that_borrows_from_a_partial_mirror_answers_as_a_whole_one(world, filtered):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """It holds no pack from its promisor remote: nothing in its own store says that it is partial."""
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
@@ -151,7 +151,7 @@ def test_a_clone_that_borrows_from_a_partial_mirror_answers_as_a_whole_one(world
 
 @pytest.mark.parametrize("case", ["its remote gone, blob:none", "its remote gone, tree:0", "shared from a partial clone"])
 def test_an_object_that_no_remote_gives_is_refused_and_nothing_is_remembered(world, case):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Refused `E-GIT`; then, once the object can be had, by the engine that refused and by a new one that keeps the
     index, the wanted answers."""
     source = hiding_fixture(world)
@@ -181,7 +181,7 @@ def test_an_object_that_no_remote_gives_is_refused_and_nothing_is_remembered(wor
                                              ("GIT_OBJECT_DIRECTORY", ".git/objects"), ("GIT_COMMON_DIR", ".git")])
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
 def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, filtered, variable, names):
-    # refs: AC-draft-5017b5-1 AC-draft-81b0f7-1
+    # refs: AC-638 AC-639
     """Of an engine, then of a client that asks `HEAD` for the configuration file: git fetches what it lacks into an
     empty repository, which is gone once the request has ended. Nothing leads it to the clone's objects, not even a
     variable of the user's."""
@@ -230,7 +230,7 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
 @pytest.mark.parametrize("how", ["two promisor remotes, the first without the objects",
                                  "a clone of an older git, with extensions.partialClone alone"])
 def test_a_partial_clone_asks_each_remote_that_its_configuration_calls_a_promisor(world, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", "blob:none")
@@ -248,7 +248,7 @@ def test_a_partial_clone_asks_each_remote_that_its_configuration_calls_a_promiso
 
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
 def test_an_old_version_that_the_remote_has_lost_and_no_answer_needs_changes_no_answer(world, filtered):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Every line of the document was written again, twice. Its first version is only listed, to save turns."""
     source = hiding_fixture(world)
     cited = (source / "docs/bad.md").read_text("utf-8")
@@ -273,7 +273,7 @@ sys.exit(code)
 
 
 def test_a_command_that_reads_a_long_history_fails_few_times(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """After each failure one fetch brings all that the history lacks, not the one tree that git names. With
     `--filter=blob:none` no command fails here: the texts are read one by one."""
     source = hiding_fixture(world)
@@ -295,7 +295,7 @@ def test_a_command_that_reads_a_long_history_fails_few_times(world):
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
 def test_a_partial_clone_whose_origin_is_a_relative_path_answers_as_a_whole_one(world, filtered, where):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     wanted = wanted_of(world, source)
     repo = tree = partial_clone(world, source, "partial", filtered)
@@ -317,7 +317,7 @@ def test_a_partial_clone_whose_origin_is_a_relative_path_answers_as_a_whole_one(
     ("error: something is odd here", False), ("error: packfile .git/objects/pack/pack-{id}.pack cannot be accessed", False),
     ("error: index file /a/b/pack-{id}.idx is too small", False), ("warning: {id} is odd", False)])
 def test_an_error_line_refuses_only_where_it_names_an_object(world, command, line, refused):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = hiding_fixture(world)
     wanted = ask(world, repo, (DEFAULT,))
     forgotten(world, repo)
@@ -332,7 +332,7 @@ def test_an_error_line_refuses_only_where_it_names_an_object(world, command, lin
 
 @pytest.mark.parametrize("lost", ["behind a citing line", "on the way to the base"])
 def test_a_commit_that_git_only_says_it_cannot_read_is_refused(world, lost):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """`git blame` then exits 0, and `git merge-base` of 2.34.1 exits 1, as where there is no common ancestor."""
     repo = on_a_topic(world)
     objects = loose(world, repo / ".git")
@@ -383,7 +383,7 @@ HARMLESS = {"an absolute alternate": lambda world, repo: stale_alternate(world, 
 
 @pytest.mark.parametrize("what", list(HARMLESS))
 def test_a_whole_clone_that_git_complains_of_answers_as_before(world, what):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "whole")
     wanted = ask(world, repo)
     forgotten(world, repo)
@@ -421,7 +421,7 @@ OBJECTS = {"blob": "HEAD:docs/bad.md", "tree": "HEAD:docs", "commit": "HEAD~1"}
 @pytest.mark.parametrize("kind", list(OBJECTS))
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 def test_the_next_line_brings_an_object_that_was_lost(world, clone, kind, spelled):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """In the partial clone the remote was away when it was asked, and is back when the line is run."""
     source = hiding_fixture(world)
     wanted = ask(world, whole_clone(world, source, "healthy"), CHECKS)
@@ -453,7 +453,7 @@ def test_the_next_line_brings_an_object_that_was_lost(world, clone, kind, spelle
 @pytest.mark.parametrize("case", ["shared", "no remote", "an empty file", "an empty file, a stale alternate",
                                   "taken away, a stale alternate"])
 def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     repo = whole_clone(world, source, "lossy")
     lent, objects = None, loose(world, repo / ".git")
@@ -489,7 +489,7 @@ def lost_tree(world: World, repo: Path) -> str:
 
 
 def test_the_next_line_brings_a_tree_that_git_does_not_name(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "repack", "-q", "-a", "-d")
     wanted = ask(world, repo, CHECKS)
@@ -522,7 +522,7 @@ def with_a_multi_pack_index(world: World, repo: Path, also: str, chain: bool) ->
 @pytest.mark.parametrize("also", ["nothing", "an object taken away", "an object left empty"])
 @pytest.mark.parametrize("how", ["its second half", "every byte", "a chain"])
 def test_the_next_line_moves_a_damaged_multi_pack_index_aside(world, how, also):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """A damaged one can stop the fetch itself, and git does not always name it: each line first moves it into the git
     directory, where its bytes are kept."""
     source = hiding_fixture(world)
@@ -554,7 +554,7 @@ SHELLS = ("bash", "zsh", "fish")
 @pytest.mark.parametrize("names", PATHS, ids=PATH_IDS)
 @pytest.mark.parametrize("shell", SHELLS)
 def test_a_next_line_runs_as_printed_in_each_shell_from_a_linked_worktree(world, shell, names):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The clone's path and the worktree's hold a space, then a `:`. One line moves a multi-pack-index and the empty file of an
     object, then fetches; what it moves lies in the git directory that the worktrees share."""
     if shutil.which(shell) is None:
@@ -577,7 +577,7 @@ def test_a_next_line_runs_as_printed_in_each_shell_from_a_linked_worktree(world,
 
 
 def test_the_next_line_repairs_a_scope_s_store(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     asked = (("check", "--fetched", "--tree", "default"),)
     repo = scopes_fixture(world).priv
     ok(world.tessr(repo, "system", "fetch"), "fetch")
