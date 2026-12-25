@@ -178,23 +178,51 @@ def test_a_horizon_landed_too_soon_in_a_merge_comes_out_of_it_and_lands_after_it
     assert at.run(command).returncode == 0 and at.commits(ended) == [[CONFIG]], at.story()
 
 
-def test_the_way_out_of_a_merge_whose_file_is_damaged_keeps_its_readers_work(world, tmp_path):
-    # refs: ADR-26.2.24.2, ADR-29.2.5
+@pytest.mark.parametrize("way", ["the id written again", "git merge --quit"])
+@pytest.mark.parametrize("conflict", ["standing", "resolved"])
+@pytest.mark.parametrize("held", ["garbage\n", ""], ids=["garbage", "empty"])
+def test_each_way_out_of_a_merge_whose_file_is_damaged_keeps_its_readers_work(world, tmp_path, held, conflict, way):
+    # refs: ADR-26.2.24.2, ADR-29.2.5, AC-638
+    """A conflict, a new file and an edit, all staged but the conflict that still stands. The id written again keeps the
+    merge a merge; `--quit` leaves it, and takes nothing else."""
     at = renumbered(world, tmp_path)
     begin(at, "merge-conflict")
+    merged = world.git(at.repo, "rev-parse", "MERGE_HEAD")
     write_lf(at.repo / CITING, "# Acme\n\nWe follow DEC-1.2, still, and DEC-3.2.\n")
-    world.git(at.repo, "add", CITING)
-    write_lf(at.repo / PARTLY, f"both {TOKEN}\n")
     write_lf(at.repo / "new.txt", f"new {TOKEN}\n")
     write_lf(at.repo / "docs/half.md", f"# Half {TOKEN}\n")
-    world.git(at.repo, "add", "--", PARTLY, BROUGHT, SECOND, "new.txt", "docs/half.md")
-    write_lf(at.repo / ".git/MERGE_HEAD", "damaged\n")
-    before = tree(at), index(at)
+    world.git(at.repo, "add", "--", CITING, "new.txt", "docs/half.md")
+    if conflict == "resolved":
+        resolve(at)
+    git_dir, own = at.repo / ".git", world.git(at.repo, "rev-parse", "HEAD")
+    before, listed = (tree(at), index(at)), world.git(at.repo, "status", "--porcelain")
+    write_lf(git_dir / "MERGE_HEAD", held)
     refused = at.tessr("check", "--tree", "staged")
-    assert refused.code != 0 and "error[E-GIT]" in refused.err and "MERGE_HEAD" in refused.err, at.story()
-    for command in commands(refused.err.splitlines()[-1].strip().removeprefix("next: ")):
-        at.run(command)
+    assert refused.code == 2 and "error[E-GIT]" in refused.err, at.story()
+    line = refused.err.splitlines()[-1].strip().removeprefix("next: ")
+    assert line == (f"write in {git_dir / 'MERGE_HEAD'}, one on a line, the id of each commit that you were merging, which "
+                    f"{git_dir / 'MERGE_MSG'} names; to read an id, where that branch has not moved since: git rev-parse "
+                    "<the branch merged>; if you cannot find it, keep every file and let the next commit be no merge: git "
+                    "merge --quit"), at.story()
+    if way == "git merge --quit":
+        assert at.run(way).returncode == 0 and not (git_dir / "MERGE_HEAD").exists(), at.story()
+    else:
+        assert "'other'" in (git_dir / "MERGE_MSG").read_text("utf-8"), "the branch to ask for is not named"
+        found = at.run("git rev-parse other")
+        assert found.stdout.strip() == merged, at.story()
+        write_lf(git_dir / "MERGE_HEAD", found.stdout)
     assert (tree(at), index(at)) == before, "the way out has taken its reader's work\n" + at.story()
+    assert world.git(at.repo, "status", "--porcelain") == listed, at.story()
+    if conflict == "standing":
+        resolve(at)
+    assert "error[E-GIT]" not in at.tessr("check", "--tree", "staged").err, at.story()
+    message = '-m "The work"' if way == "git merge --quit" else "--no-edit"
+    assert at.run(f"git commit --no-verify {message}").returncode == 0, at.story()
+    parents = world.git(at.repo, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    assert parents == ([own] if way == "git merge --quit" else [own, merged]), at.story()
+    assert {"new.txt", "docs/half.md", CITING, PARTLY, BROUGHT} <= set(
+        world.git(at.repo, "diff", "--name-only", own, "HEAD").splitlines()), at.story()
+    assert world.git(at.repo, "show", "HEAD:new.txt") == f"new {TOKEN}", at.story()
 
 
 UNNUMBERED = "docs/specs/notes.md"

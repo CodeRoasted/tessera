@@ -17,15 +17,16 @@ from support.texts import sources, texts
 CONFIG = ".tessera/registries.toml"
 PATHS = r"\{\}(?: \{\})*"
 """Paths that the engine writes, each its own word."""
-COMMAND = re.compile(r"(?<![\w./<`-])(git|mv|cp|rm|ln|rsync|tee|dd|truncate|mkdir)(?= )((?: -[cC] \S+| \{\}(?= [a-z]))*)"
-                     r" ([^;&|\n]*)")
-"""A program that may write a file, git's options before its verb, and its words up to the end of the command."""
+COMMAND = re.compile(r"(?<![\w./<`-])(git|mv|cp|rm|ln|rsync|tee|dd|truncate|mkdir)(?= )"
+                     r"((?: -C <[^>]+>| -[cC] \S+| --git-dir=\S+| (?:\{\})+(?:-c \S+)?(?= [a-z-]| \{\}-c )| (?:\{\})+(?=[a-z]))*) ?([^;&|\n]*)")
+"""A program that may write a file, git's options before its verb, those that the engine fills in when it runs among
+them, and its words up to the end of the command."""
 REDIRECTS = re.compile(r"(?:^|&& |; |: )(?:tessr|git|cat|echo|printf)\b[^;&|\n]*?>>? ?\S")
 """A command whose answer goes to a file, read once what a reader fills and what a quote holds are gone (`FILLED`)."""
 FILLED = re.compile(r"<[^<>]+>|\"[^\"]*\"|->|>=")
 
-READS = {"blame", "cat-file", "check-ignore", "diff", "fsck", "grep", "log", "ls-files", "ls-remote", "merge-base", "rev-list", "show",
-         "status", "var", "version"}
+READS = {"blame", "cat-file", "check-ignore", "diff", "fsck", "grep", "log", "ls-files", "ls-remote", "merge-base", "rev-list", "rev-parse",
+         "show", "status", "var", "version"}
 """The verbs of git that write nothing a reader works on."""
 
 FORMS = {
@@ -35,7 +36,7 @@ FORMS = {
                    "it writes git's own configuration"),
     "git config": (r"(?:\{\} <path>|user\.(?:name|email) \"<\w+>\"?)", "it writes git's own configuration"),
     "git replace": (r"--convert-graft-file", "it writes what git's graft file says as refs"),
-    "git init": (r"(?:-q --bare \{\}(?:\{\})?)?", "it creates a repository, and in one that stands writes over nothing"),
+    "git init": ("", "it creates a repository, and in one that stands writes over nothing"),
     "git symbolic-ref": (r"HEAD refs/heads/\{\}", "only for a branch with no commit"),
     "git update-ref": (r"(?:\{\}|refs/tessera/alloc/\{\}) \{\}(?: ?\{\}| '')?", "it names the value that it replaces, or creates the ref"),
     # what takes files into the history, or out to others
@@ -61,6 +62,31 @@ FORMS = {
     "git apply": (r"--index --whitespace=nowarn", "git refuses the whole patch over a later edit: test_cli_printed_undos.py"),
 }
 """Each command that writes, its one form, and why it destroys no work and takes no file unnamed."""
+
+REPAIR, GITIO = "foundation/repair.py", "foundation/gitio.py"
+HELD = {
+    (REPAIR, ""): {
+        "git init": (r"-q --bare \{\}(?:\{\})?", "the repair's own repository; in one that stands it changes no file"),
+        "git fetch": (r"-q \{\} '\+refs/\*:refs/all/\*'|(?:-q --no-tags|--no-tags --no-write-fetch-head) --no-auto-maintenance \{\}",
+                      "every ref goes into the repair's own repository; an object asked by its id writes no ref"),
+        "git index-pack": (r"\{\}", "it writes the index of a whole pack again"),
+    },
+    (REPAIR, "into_new"): {
+        "mkdir": (r"\{\}", "with no -p it stops the line where the folder stands: test_check_damaged_twice.py"),
+        "mv": (r"\{\} \{\}/", "into the folder that the command before it has made: test_check_damaged_twice.py"),
+    },
+    (REPAIR, "pack_line"): {
+        "git pack-objects": (r"--all --keep-unreachable \{\} < /dev/null", "it writes new files alone"),
+        "mv": (r"\{\} \{\}/?", "into the repair's own folder, where mv refuses a pack that is not empty, then to the name that "
+                               "this move has freed: test_check_damaged_twice.py"),
+    },
+    (REPAIR, "store_line"): {"mv": (r"\{\} \{\}(?:\{\})?", "only where the store has no folder of packs")},
+    (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
+                                                                              "no other file")},
+    (GITIO, "merge_heads"): {"git merge": (r"--quit", "it keeps the index and every file: test_cli_printed_during_a_merge.py")},
+}
+"""The forms of the lines that repair git's own store (ADR-29.2.5), each admitted in its module, or its function,
+alone, where it replaces the general one."""
 
 JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line"}
 """Each text that a list completes, by the function that writes it, where the reading stops at the list."""
@@ -137,7 +163,7 @@ def unjudged(modules: dict[str, str]) -> list[str]:
                 command = f"{program} {tail}"
                 if command.startswith(PROSE) or (name, function, command) in JOINED:
                     continue
-                form = FORMS.get(program)
+                form = {**FORMS, **HELD.get((name, ""), {}), **HELD.get((name, function), {})}.get(program)
                 if form is None:
                     found.append(f"{place}: a command that nobody judged: {command!r}")
                 elif re.fullmatch(form[0], words(tail)) is None:
@@ -197,12 +223,38 @@ def bare_moves(name: str, source: str) -> list[str]:
     ('f"git push --all {remote}"', "no form admits"),
     ('f"git fetch {remote} +{ref}:{ref}"', "no form admits"),
     ('f"git -C {top} clean -fd"', "nobody judged"),
+    ('f"git {leads}clean -fd"', "nobody judged"),
+    ('f"git {leads}update-ref -d {ref}"', "no form admits"),
+    ('f"git {apart}-c include.path={config} fetch -q {source} \'+refs/*:refs/heads/*\'"', "no form admits"),
+    ('f"git {leads}{graph} reset --hard"', "no form admits"),
+    ('f"git {leads}{graph} -c core.bare=false reset --hard"', "no form admits"),
+    ('f"git --git-dir={folder} gc --prune=now"', "nobody judged"),
+    ('f"git {leads}index-pack {pack}"', "nobody judged"),
+    ('"git merge --quit"', "no form admits"),
+    ('f"mkdir {folder}"', "no form admits"),
+    ('f"git init -q --bare {folder}"', "no form admits"),
 ])
 def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, what):
     # refs: ADR-26.2.24.2
     found = unjudged({"engine/planted.py": f"def say():\n    return f'to do it: ' + {planted} + '; or keep it'\n"
                       if "if tracked" not in planted else f"def say():\n    return {planted}\n"})
     assert len(found) == 1 and what in found[0], found
+
+
+@pytest.mark.parametrize("name, function, planted", [
+    (REPAIR, "aside", 'f"mv {path} {kept}"'),
+    (REPAIR, "aside", 'f"mv {path} {kept}/"'),
+    (REPAIR, "into_new", 'f"mkdir -p {folder} && mv {path} {folder}/"'),
+    (REPAIR, "into_new", 'f"mkdir {folder} && mv -f {path} {folder}/"'),
+    (REPAIR, "into_new", 'f"mkdir {folder} && mv {path} {folder}"'),
+    (REPAIR, "pack_line", 'f"git {apart}fetch -q {source} \'+refs/*:refs/*\'"'),
+    (REPAIR, "pack_line", 'f"git {leads}pack-objects --all {to} && git {leads}prune-packed"'),
+    (REPAIR, "object_line", 'f"git {leads}pack-objects --all --keep-unreachable {to} < /dev/null"'),
+    (GITIO, "merge_heads", '"end the merge: git merge --abort"'),
+])
+def test_a_form_of_the_repair_lines_is_admitted_in_its_own_place_alone(name, function, planted):
+    # refs: ADR-26.2.24.2, ADR-29.2.5
+    assert unjudged({name: f"def {function}():\n    return {planted}\n"}), "admitted"
 
 
 def test_the_search_passes_each_form_that_was_judged():
