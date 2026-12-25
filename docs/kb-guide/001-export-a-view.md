@@ -82,9 +82,11 @@ and writes nothing. Run it before the first export of a view, and after you chan
 same plan as one JSON object.
 
 Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1) and,
-under `redact`, names each withheld title your text may still show, with its count of lines. At a terminal it then asks
-`write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is refused `E-KB-CONFIRM`. With no terminal
-it says the same on standard error and writes. With `--json` the record holds it, in `notice` and `unrefused`.
+under `redact`, names each withheld title your text may still show, with its count of lines. Where it names one, at a
+terminal, it then asks `write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is refused
+`E-KB-CONFIRM`. With no terminal it says the same on standard error and writes. With `--json` the record holds it, in
+`notice` and `unrefused`, a list that is empty when no title was seen, so a job can refuse by itself. Have a person read
+once what a job that publishes prints and the file it writes.
 
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its

@@ -17398,13 +17398,15 @@ the withheld things alone, each form below written at each place below gives equ
   once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
   too is not counted, and the export exits 0 where no place is refused. Under another policy the list is empty.
 - **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints that no
-  policy hides what a text says in its own words, and under `redact` that list with its counts. With standard input and
-  output on a terminal it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another
-  word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written,
-  neither the archive nor its manifest. With either one no terminal it asks nothing, prints the same to standard error,
-  standard output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and the
-  record holds `notice` and `unrefused`. An export that is refused, `--plan`, and a view that withholds nothing print no
-  such sentence and ask nothing, and the record of the last holds neither key.
+  policy hides what a text says in its own words, and under `redact` that list with its counts. Where the list holds a
+  title, with standard input and output on a terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it
+  writes and exits 0; on `n`, another word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an
+  interrupt 130, no file written, neither the archive nor its manifest. Under `block`, `remove` and `allow`, and under
+  `redact` with an empty list, it asks nothing at a terminal and writes. With either one no terminal it asks nothing,
+  prints the same to standard error, standard output holding the record alone, and writes. With `--json`, at a terminal
+  too, it asks nothing, and the record holds `notice` and `unrefused`, an empty list where no title was seen. An export
+  that is refused, `--plan`, and a view that withholds nothing print no such sentence and ask nothing, and the record of
+  the last holds neither key.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each

@@ -1350,11 +1350,13 @@ import them into the engine of a knowledge folder.
     its title, written as words, may stay. A published file cannot be called back: read it before you send it.
     ```
 
-    With standard input and output on a terminal, it then asks `write the file? [y/N]`. `y` or `yes`, in any case,
-    writes it; any other answer, and the end of the input, write nothing and are refused `E-KB-CONFIRM`, exit 1, `next:`
-    the same command with `--plan`; an interrupt ends with status 130, as at every question. Elsewhere it asks nothing:
-    the text goes to standard error and the export goes on. With `--json` it asks nothing and prints nothing more: the
-    record holds the sentences in `notice` and the list in `unrefused`. A view that withholds nothing prints none of it,
+    Where that list holds a title, and standard input and output are a terminal, it then asks `write the file? [y/N]`.
+    `y` or `yes`, in any case, writes it; any other answer, and the end of the input, write nothing and are refused
+    `E-KB-CONFIRM`, exit 1, `next:` the same command with `--plan`; an interrupt ends with status 130, as at every
+    question. Where the list is empty it asks nothing and writes. With no terminal it asks nothing either: the text goes
+    to standard error and the export goes on. With `--json` it asks
+    nothing and prints nothing more: the record holds the sentences in `notice` and the list in `unrefused`, present and
+    empty where no title was seen, so that a job can refuse by itself. A view that withholds nothing prints none of it,
     and `--plan` never asks. **What breaks if this is wrong:** a person who never learnt of `--plan` publishes what they
     think the policy hid.
   - `--plan` lists the links to files that are no Entry's document as a group of their own, "targets that are no
