@@ -17073,8 +17073,8 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   an insertion, `DEC-1.4` in its place is asked about, and a Citation of another Entry in its place is not.
 - **A second copy.** With nothing inserted, rows 1, 1, 2 give exit 0. With `New.` inserted between `Alpha.` and `Beta.`,
   rows 1, 1, 3 do too, and rows 1, 1 are both asked about. With `Beta.` taken out, so that `Gamma.` is the item 2, rows
-  2, 2 are both asked about. With `Beta.` taken out and no item 2 left, the two rows 2 of 1, 2, 2 are both refused with
-  `E-CITE-IDENTITY`, and neither is asked about.
+  2, 2 are both asked about. With `Beta.` and `Gamma.` taken out, so that no item 2 is left, the two rows 2 of 1, 2, 2
+  are both refused with `E-CITE-IDENTITY`, and neither is asked about.
 - **A renamed file.** From rows 1, 2, `New.` is inserted, `tessr fix` writes 2, 3, and all is committed. `git mv` then
   gives the file another name: `tessr check` and `tessr check --tree staged` exit 0, `tessr fix` changes no file, and so
   it is once committed. With `git mv` and the insertion in one change, a second `tessr fix` changes no file. So it is
@@ -17142,8 +17142,8 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   asked about.
 - **The line a merge's author makes.** From `See DEC-1.1 for the cache.`, one side writes 3, for `Gamma.`, and the other
   inserts `New.`, repairs the line and adds a word to it. The merge written 3 with that word is asked about, and written
-  4 with it gives exit 0. With nothing inserted, 3 with the word gives exit 0. The line of one side taken whole is never
-  asked about.
+  4 with it gives exit 0. With nothing inserted, 3 with the word gives exit 0. Here, the line of either side taken whole
+  is not asked about.
 - **Every history.** Over every sequence of four edits of a list of one row or of two (an item inserted, removed or
   exchanged; a row added, taken out, exchanged or repaired by hand; `tessr fix`; a commit), with each question answered
   in full, a second `tessr fix` changes no file. The list ends right, or asked about, but where, since a commit, a row

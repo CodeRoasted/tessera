@@ -1351,8 +1351,8 @@ A merge is read against each of its parents, and the answer is the same before y
 the sides say it means, and the side that rewrote it since the two parted is believed. When they say two sections,
 `tessr check` asks, even where git merged the line with no conflict. When git merged a repaired row and an added row
 into one, that row is asked about: answer it, and write the lost row again. A line you make in a merge from the Address
-of one side and the words of the other is asked about when its Address held another section on one of the sides, unless
-it is also the other side's own line, as it was or repaired: check that one yourself.
+of one side and the words of the other is asked about when its Address held another section on one of the sides than it
+holds in the merge, unless it is also the other side's own line, as it was or repaired: check that one yourself.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
 commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,
@@ -1367,8 +1367,9 @@ and commit before the next. These are yours to look at:
 - You commit a line past the hook while it is asked about.
 
 A squash, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your Default
-branch keeps the branch's number, and nothing in the commit tells. Before the squash, merge the Default branch into the
-branch and run `tessr fix` there.
+branch keeps the branch's number, and nothing in the commit tells. Before a squash, merge the Default branch into the
+branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a cherry-pick or a
+patch, check the rows it adds yourself.
 
 ### 3.3. How a cited section is followed from commit to commit
 
