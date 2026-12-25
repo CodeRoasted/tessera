@@ -92,8 +92,8 @@ def test_ac342_the_move_prints_the_same_diff_then_what_it_staged(world, document
     moved = world.tessr(repo, "registry", "move", "adr", "--path", "technical_docs/adr")
     assert (moved.code, unhooked(moved.err)) == (0, ""), moved.err
     diff = diff + UNCHANGED_TAIL
-    assert moved.out.splitlines() == [*diff, "no file to move", "staged .tessera/registries.toml (not committed)"], \
-        moved.out
+    assert moved.out.splitlines() == [*diff, "no file to move", "staged .tessera/registries.toml (not committed)",
+                                        'next: git commit -m "Move adr to technical_docs/adr"'], moved.out
     assert planned.out.splitlines()[:len(diff)] == diff, "the plan printed the same diff"
     assert world.git(repo, "diff", "--cached", "--name-only") == ".tessera/registries.toml", "the configuration is staged"
     assert world.git(repo, "status", "--porcelain") == "M  .tessera/registries.toml", "staged, not committed"

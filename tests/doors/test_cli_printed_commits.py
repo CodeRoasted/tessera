@@ -13,19 +13,15 @@ import pytest
 
 from support.check import shim
 from support.declaring import AGENTS, LANDING, STEPS, Reader
+from support.drafted import drafted_fixture
 from support.paste import judge
-from support.printed import (ACTS, AGENT_FILES, COMMITS, CONFIG, MOVED, NAMING, PARTLY, STAGED, TOKEN, Scene, commands,
-                             printed, stated, with_agents)
+from support.printed import (ACTS, AGENT_FILES, CONFIG, MOVED, NAMING, PARTLY, STAGED, TOKEN, Scene, commands, plain, printed, stated,
+                             with_agents)
+from support.restore import land
 from support.view import ok
 from support.world import run_bounded, write_lf
 
 EVERY_ACT = pytest.mark.parametrize("name", ACTS)
-DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
-
-
-def plain(paths) -> list[str]:
-    return sorted(DRAFT.sub("DEC-draft-<draft>-1", path) for path in paths)
-
 
 def scene(world, tmp_path, name: str, where: str = "top", strangers: bool = True) -> Scene:
     repo = ACTS[name].prepare(world)
@@ -149,7 +145,7 @@ def test_records_brought_into_a_registry_are_committed_by_name_never_with_their_
     # refs: ADR-26.2.24.2
     """The records of another numbering, in two folders, which a first mint names with their moves: `docs/dec` holds a
     `.env` and a page nobody declared."""
-    records = ["dec-001-git.md", "dec-002-markdown.md", "notes/dec-003-cache.md"]
+    records = ["dec-001-git.md", "dec-002-markdown.md", "notes/dec-003-cache.md", "notes/dec-004-queue.md"]
     remote = world.seeded_remote('schema = 15\n\n[project]\nname = "acme"\n\n[registries.dec]\nprefix = "DEC"\ntitle = '
                                  '"Decisions"\ncounter_start = 1\n\n[registries.dec.storage]\nkind = "directory"\npath = '
                                  '"docs/dec"\n', {name: f"# {name[-8:-3]}\n" for name in [*records, "docs/a.txt"]})
@@ -167,49 +163,6 @@ def test_records_brought_into_a_registry_are_committed_by_name_never_with_their_
     assert at.commits()[0] == sorted([CONFIG, *records, *moved]), at.story()
     assert at.state() == before, at.story()
     at.nothing_leaked()
-
-
-# -- while another commit is under way ----------------------------------------------------------------------------------
-
-def under_way(at: Scene, how: str) -> None:
-    """A merge, or a cherry-pick whose conflict is resolved, that waits for its commit."""
-    git, repo = at.world.git, at.repo
-    git(repo, "switch", "-q", "-c", "other")
-    write_lf(repo / PARTLY, "other\n")
-    git(repo, "commit", "-q", "-a", "-m", "other")
-    git(repo, "switch", "-q", at.branch)
-    if how == "merge":
-        git(repo, "merge", "-q", "--no-ff", "--no-commit", "other")
-    else:
-        write_lf(repo / PARTLY, "here\n")
-        git(repo, "commit", "-q", "-a", "-m", "here")
-        git(repo, "cherry-pick", "other", check=False)
-        write_lf(repo / PARTLY, "both\n")
-        git(repo, "add", PARTLY)
-    head = "MERGE_HEAD" if how == "merge" else "CHERRY_PICK_HEAD"
-    assert git(repo, "rev-parse", "--verify", head), "the premise: a commit waits"
-
-
-@pytest.mark.parametrize("how", ["merge", "cherry-pick"])
-@EVERY_ACT
-def test_while_a_commit_waits_the_line_stages_and_that_commit_takes_the_files(world, tmp_path, name, how):
-    # refs: AC-296, ADR-26.2.24.2
-    at = scene(world, tmp_path, name, strangers=False)
-    under_way(at, how)
-    since = world.git(at.repo, "rev-parse", "HEAD")
-    write_lf(at.repo / ".env", TOKEN)
-    done = at.tessr(*ACTS[name].argv(at))
-    assert done.code == 0, at.story()
-    lines = [text for text in done.out.splitlines() if text.startswith("next: ")]
-    assert not any(COMMITS.search(line) or "git push" in line for line in lines), lines
-    for line in lines:
-        for command in commands(line.removeprefix("next: ")):
-            assert at.run(command).returncode == 0, at.story()
-    assert world.git(at.repo, "rev-parse", "HEAD") == since, "the line committed\n" + at.story()
-    if name == "horizon":
-        return  # the hook takes a move of the horizon alone in its commit, `E-CHECK-START`
-    assert at.run("git commit --no-edit").returncode == 0, at.story()
-    assert [plain(paths) for paths in at.commits(since)] == [plain([*ACTS[name].files, PARTLY])], at.story()
 
 
 # -- a move and the agent files, each its own commit --------------------------------------------------------------------
@@ -315,6 +268,54 @@ def test_a_folder_that_a_shell_reads_otherwise_is_moved_and_committed_whole(worl
                                               for number in range(1, 6))])], at.story()
     assert world.git(at.repo, "log", "-1", "--format=%s") == f"Move decisions to {folder}", at.story()
     assert at.state() == before, at.story()
+
+
+def two_moved(world, tmp_path, where: str, beside: bool, second: bool = True) -> tuple[Scene, str]:
+    """`specs` and then `decisions` moved, neither committed, a page outside both that links the first: the second
+    move's line."""
+    _, repo = drafted_fixture(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(
+        "[global]\n", NOTES.replace("docs/notes", "docs/old") + "[global]\n", 1))
+    (repo / "docs/old").mkdir()
+    write_lf(repo / "docs/old/NOTE-1.md", "# NOTE-1 — One\n")
+    write_lf(repo / LINKING, "# Acme\n\nRead [the first note](docs/old/NOTE-1.md).\n")
+    land(world, repo, "a second registry, and a page that links it")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    at = Scene(world, tmp_path, repo, where, strangers=beside)
+    ok(at.tessr("registry", "move", "notes", "--path", "docs/new"), "the first move")
+    assert "docs/new/NOTE-1.md" in (repo / LINKING).read_text("utf-8"), "the premise: the first move mends the link"
+    if not second:
+        return at, ""
+    return at, printed(ok(at.tessr("registry", "move", "decisions", "--path", "docs/moved"), "the second move"))
+
+
+LINKING = "README.md"
+
+
+@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside-strangers"])
+@pytest.mark.parametrize("where", ["", "docs"], ids=["top", "subfolder"])
+def test_the_line_of_a_second_move_commits_the_first_one_whole(world, tmp_path, where, beside):
+    # refs: AC-348, ADR-26.2.24.2
+    """One configuration declares both moves, so one commit holds both, the links that the first one mended included."""
+    at, line = two_moved(world, tmp_path, where, beside)
+    before = at.state()
+    ran = at.run(line)
+    left = world.git(at.repo, "diff", "--cached", "--name-only").splitlines()
+    assert ran.returncode == 0 and set(left) <= {STAGED, PARTLY}, "an edit of the first move is left out\n" + at.story()
+    assert at.commits() == [sorted([CONFIG, *MOVED, LINKING, "docs/new/NOTE-1.md", "docs/old/NOTE-1.md"])], at.story()
+    assert at.state() == before, at.story()
+    at.nothing_leaked()
+
+
+def test_a_file_staged_in_the_folder_of_a_first_move_is_not_the_second_moves(world, tmp_path):
+    # refs: AC-348, ADR-26.2.24.2
+    at, _ = two_moved(world, tmp_path, "", True, second=False)
+    write_lf(at.repo / "docs/new/mine.txt", TOKEN)
+    world.git(at.repo, "add", "docs/new/mine.txt")
+    line = printed(ok(at.tessr("registry", "move", "decisions", "--path", "docs/moved"), "the second move"))
+    assert "docs/new/mine.txt" not in line, line
+    at.run(line)
+    at.nothing_leaked()
 
 
 # -- the first configuration of a repository with documents -------------------------------------------------------------

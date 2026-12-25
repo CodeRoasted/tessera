@@ -90,7 +90,8 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
     above, inside = Mcp(world, ws), Mcp(world, repo)
     try:
         said, there = (door.initialized["result"]["instructions"] for door in (above, inside))
-        assert there == INSTRUCTIONS and said == f"{INSTRUCTIONS}\n\n{ABOVE}", said
+        assert there == INSTRUCTIONS and said == (
+            f"{INSTRUCTIONS}\n\n{ABOVE}\n\nRun every command its answers name from {repo}."), said
         resolved = above.data("resolve", {"address": "DOC-1"})
         assert resolved["clone"] == "widget" and resolved["path"] == "widget/docs/doc/DOC-1.md", resolved
     finally:

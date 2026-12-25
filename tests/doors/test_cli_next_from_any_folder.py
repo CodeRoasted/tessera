@@ -221,6 +221,14 @@ def test_from_the_folder_above_the_clone_a_line_runs_in_the_clone(world, tmp_pat
     status = world.tessr(above, "status")
     named = [line.strip() for line in status.out.splitlines() if "tessr setup agents" in line and "next: " in line]
     assert named == [f"next: cd {repo} && tessr setup agents"], status.out + status.err
+    ran = sh(world, tmp_path, above, named[0].removeprefix("next: "))
+    assert ran.returncode == 0 and "docs/other" in (repo / "AGENTS.md").read_text("utf-8"), ran.stderr
+    write_lf(repo / "docs/other/draft.md", "# A draft\n")
+    world.git(repo, "add", "docs/other/draft.md")
+    checked = world.tessr(above, "check")
+    lines = [line.strip().removeprefix("next: ") for line in (checked.out + checked.err).splitlines() if "next: " in line]
+    assert checked.code == 1 and any(map(commands, lines)), checked.out + checked.err
+    assert all(command.startswith(f"cd {repo} && ") for line in lines for command in commands(line)), lines
     refused = world.tessr(above, "mint", "decisions", "Next step")
     assert refused.err.splitlines()[-1] == '  next: cd widget && tessr mint decisions "Next step"', refused.err
 
@@ -273,6 +281,37 @@ def test_a_commit_refused_below_the_top_prints_lines_that_run_there(world, tmp_p
         assert [line.replace(f"cd {repo} && ", "") for line in below] == top, below
         assert all(command.startswith(f"cd {repo} && ") for line in below
                    for command in commands(line.removeprefix("  next: "))), below
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["clone", "linked-worktree"])
+def test_an_alias_of_git_prints_lines_that_run_where_it_was_typed(world, tmp_path, linked):
+    # refs: AC-39, ADR-26.2.24.2
+    """Git runs `!tessr status` at the top, wherever the alias is typed."""
+    repo = with_agents(world)
+    if linked:
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
+        world.clones.append(tree)
+        repo = tree
+    world.git(repo, "config", "alias.st", "!tessr status")
+    world.git(repo, "config", "alias.ag", "!tessr setup agents")
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('"docs/decisions"', '"docs/other"'))
+    (repo / "docs/decisions").rename(repo / "docs/other")
+
+    def nexts(at: Path, *words: str) -> list[str]:
+        ran = sh(world, tmp_path, at, shlex.join(["git", *words, "st"]))
+        return [line.strip().removeprefix("next: ") for line in (ran.stdout + ran.stderr).splitlines()
+                if line.strip().startswith("next: ")]
+
+    top = nexts(repo)
+    assert "tessr setup agents" in top and not any("cd " in line for line in top), top
+    for below in (nexts(repo / "docs"), nexts(repo, "-C", "docs"), nexts(repo.parent, "-C", str(repo / "docs"))):
+        assert [line.replace(f"cd {repo} && ", "") for line in below] == top, below
+        assert f"cd {repo} && tessr setup agents" in below, below
+    line = sh(world, tmp_path, repo / "docs", "git ag").stdout.splitlines()[-1].removeprefix("next: ")
+    assert commands(line) == [line] and line.startswith(f"cd {repo} && git add "), line
+    done = sh(world, tmp_path, repo / "docs", line)
+    assert done.returncode == 0 and "llms.txt" in world.git(repo, "diff", "--cached", "--name-only"), line + done.stderr
 
 
 # -- the MCP door -------------------------------------------------------------------------------------------------------

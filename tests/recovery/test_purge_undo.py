@@ -178,7 +178,10 @@ def test_ac450_a_clear_run_by_mistake_is_put_back_by_the_restore_and_the_push_it
     plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
     first = ok(world.tessr(a, "setup", "clear", "--confirm", "undo", "--digest", plan["digest"]), "clear").out
     undo = next(line for line in first.splitlines() if line.startswith("if this clear was a mistake: "))
-    assert undo == "if this clear was a mistake: git restore --staged --worktree . && tessr setup hooks", first
+    opening = "if this clear was a mistake: git restore --staged --worktree -- "
+    assert undo.startswith(opening), first
+    assert sorted(undo.removeprefix(opening).split(" ")) == [".gitattributes", ".tessera/registries.toml"], \
+        f"each file the run changed, and no hook where it removed none:\n{first}"
     printed(world, a, undo.split(": ", 1)[1])
     assert world.git(a, "status", "--porcelain") == "", "the first run's way back leaves the tree as it was"
     assert read() == before, "status, each registry's status and check print what they printed before the clear"

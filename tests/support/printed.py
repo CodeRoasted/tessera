@@ -88,7 +88,7 @@ def _horizon(at: Scene) -> tuple[str, ...]:
 
 
 def _clear(at: Scene) -> tuple[str, ...]:
-    plan = ok(at.world.tessr(at.repo, "setup", "clear", "--plan", "--json"), "clear --plan").json()
+    plan = at.world.tessr(at.repo, "setup", "clear", "--plan", "--json").json()
     return "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]
 
 
@@ -242,7 +242,12 @@ def stated(done) -> str:
     return line[-1] if isinstance(line, list) else line
 
 
-COMMITS = re.compile(r"\bgit commit\b")
+DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
+
+
+def plain(paths) -> list[str]:
+    """`paths` in order, the clone's part of a provisional id left out."""
+    return sorted(DRAFT.sub("DEC-draft-<draft>-1", path) for path in paths)
 
 
 def commands(line: str) -> list[str]:

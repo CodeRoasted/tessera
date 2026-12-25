@@ -1075,7 +1075,8 @@ def test_ac482_under_the_policy_the_endings_are_the_validation_s_on_main(world):
     assert ("endings: 2 drafted acts land with this branch, written by no validation; the validation on main records "
             "them after the landing") in planned, planned
     stopped = ok(world.tessr(a, "draft", "stop"), "the validation").out.splitlines()
-    assert stopped[-1].endswith("then validate its 2 drafted acts there: tessr draft stop --plan"), stopped[-1]
+    assert stopped[-1].endswith("then validate its 2 drafted acts there: git fetch origin && tessr draft "
+                                "stop --plan"), stopped[-1]
 
 
 def status_drafting(world, a) -> tuple[list[str], dict]:

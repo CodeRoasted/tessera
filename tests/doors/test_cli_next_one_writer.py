@@ -1,6 +1,6 @@
 """One writer for each commit that `tessr` prints, `foundation/landing.py`, and one door for each `next:` line, the
 client's painter: read from the package's source. A text that the reading cannot follow to its words is
-a finding, never a silence. Then the painter's `cd`, on every `next:` text of the package."""
+a finding, never a silence. No undo names a folder or the whole tree. Then the painter's `cd`, on every `next:` text of the package."""
 
 from __future__ import annotations
 
@@ -125,6 +125,51 @@ def test_the_painter_alone_writes_a_next_line():
     assert other_doors({"doors/planted.py": 'def say(line):\n    print("next: " + line)'}) != []
     found = other_doors(sources())
     assert found == [], "a next: line that no cd can open:\n" + "\n".join(found)
+
+
+# -- the undos ----------------------------------------------------------------------------------------------------------
+
+UNDOES = re.compile(r"\bgit (restore|checkout|reset|clean|stash|rm|read-tree|checkout-index)\b(?! could not\b)([^;&]*)")
+FOLDER = re.compile(r"(?:^|\s)(?:\.{1,2}|:/|:\(top\)|\S*/|\.tessera|docs|\S*\*\S*)(?=\s|$)")
+
+
+def undoing_the_whole(modules: dict[str, str]) -> list[str]:
+    """Each command of the package's texts that puts back, or drops, more than the files it names."""
+    found = []
+    for name, source in modules.items():
+        for line, _, text in texts(source):
+            for verb, words in UNDOES.findall(text):
+                _, dashes, paths = words.partition(" -- ")
+                if verb == "reset" and re.fullmatch(r" --keep \S+", words):
+                    continue
+                if verb not in ("restore", "checkout") or not dashes or not paths.strip() or FOLDER.search(paths):
+                    found.append(f"{name}:{line}: git {verb}{words}")
+    return found
+
+
+@pytest.mark.parametrize("planted", [
+    "git restore --staged --worktree .", "git restore --staged --worktree -- .", "git checkout {ref} -- .tessera",
+    "git checkout HEAD -- docs/", "git checkout .", "git checkout {ref}", "git reset --hard {ref}", "git restore -- '*.md' x",
+    "git reset --merge ORIG_HEAD", "git stash", "git clean -fd", "git restore -- :/",
+])
+def test_the_search_finds_an_undo_that_takes_more_than_its_files(planted):
+    # refs: ADR-26.2.24.2
+    assert len(undoing_the_whole({"engine/planted.py": f'UNDO = f"to undo: {planted}; or keep it"'})) == 1
+
+
+def test_the_search_passes_an_undo_that_names_its_files():
+    # refs: ADR-26.2.24.2
+    held = "git restore --staged --worktree -- {paths} && git checkout {ref} -- {path}; git reset --keep ORIG_HEAD"
+    assert undoing_the_whole({"engine/planted.py": f'UNDO = f"{held}"'}) == []
+
+
+def test_no_undo_of_the_package_names_a_folder_or_the_whole_tree():
+    # refs: ADR-26.2.24.2
+    modules = sources()
+    assert sum(len(UNDOES.findall(text)) for source in modules.values() for _, _, text in texts(source)) >= 5, \
+        "the premise: the undos are read"
+    found = undoing_the_whole(modules)
+    assert found == [], "\n".join(found)
 
 
 # -- the opening of each command line -----------------------------------------------------------------------------------
