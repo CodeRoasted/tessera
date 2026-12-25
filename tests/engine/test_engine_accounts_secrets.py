@@ -175,7 +175,7 @@ def test_a_link_in_the_place_of_the_folder_of_packs_leads_no_pack_of_root_s_outs
     two.as_root("cp", "-R", str(place), str(outside))
     link = f'mv "{place}" "{aside}" && ln -s "{outside}" "{place}"'
     between = Between(two, f'[ ! -e "{aside}" ] && {link}')
-    between.ready(asked="--filter=blob:none" if moment != "from the start" else "no such word")
+    between.ready(asked="--filter=blob:none --stdin" if moment != "from the start" else "no such word")
     if moment == "from the start":
         two.as_root("sh", "-c", link)
     before = two.tree(outside)
