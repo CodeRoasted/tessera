@@ -18,6 +18,7 @@ from support.lacking import ASKS, CHECKS, PATHS, PATH_IDS, ask, egit, emptied, e
 from support.objectview import OBJECT_COMMANDS
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
+from support.workflow import JOB_CREDENTIAL, PrivateRepository
 from support.world import World, command_shim, path_first, removed, run_bounded, write_lf
 
 SHARDS = 8
@@ -309,6 +310,53 @@ def test_a_partial_clone_whose_origin_is_a_relative_path_answers_as_a_whole_one(
 
 
 # -- failures that a command only prints -------------------------------------------------------------------------
+
+
+LOGIN = f"Authorization: Basic {JOB_CREDENTIAL}"
+
+
+def with_the_login(world: World, how: str) -> dict[str, str]:
+    """The variables by which a command alone holds the login: those of `GIT_CONFIG_COUNT`, or the one that `git -c` gives
+    the commands that it runs."""
+    if how == "GIT_CONFIG_COUNT":
+        return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader", "GIT_CONFIG_VALUE_0": LOGIN}
+    told = world.git(world.root, "-c", f"http.extraHeader={LOGIN}", "-c", "alias.told=!printf %s \"$GIT_CONFIG_PARAMETERS\"", "told")
+    assert LOGIN in told, told
+    return {"GIT_CONFIG_PARAMETERS": told}
+
+
+@pytest.mark.parametrize("how", ["GIT_CONFIG_COUNT", "git -c"])
+def test_a_partial_clone_whose_remote_asks_for_a_login_uses_that_of_the_command(world, how):
+    # refs: AC-draft-5017b5-1
+    source = hiding_fixture(world)
+    wanted = wanted_of(world, source)
+    repo = partial_clone(world, source, "partial", "blob:none")
+    with PrivateRepository(source) as served:
+        world.git(repo, "remote", "set-url", "origin", served.url)
+        assert any(egit(answer) for answer in ask(world, repo, PARTIAL).values()), "the premise: the remote asks for a login"
+        assert ask(world, repo, PARTIAL, with_the_login(world, how)) == wanted
+
+
+@pytest.mark.parametrize("how", ["GIT_CONFIG_COUNT", "git -c"])
+def test_a_scope_s_store_whose_promisor_asks_for_a_login_uses_that_of_the_command(world, how):
+    # refs: AC-draft-5017b5-1
+    scopes, asked = scopes_fixture(world), (("check", "--fetched", "--tree", "default"),)
+    repo, store = scopes.priv, scopes.priv / ".git/tessera/scopes/pub.git"
+    ok(world.tessr(repo, "system", "fetch"), "fetch")
+    wanted = ask(world, repo, asked)
+    oid = world.git(scopes.pub, "rev-parse", "origin/main:" + next(
+        path for path in world.git(scopes.pub, "ls-tree", "-r", "--name-only", "origin/main", "docs/adr/").splitlines()))
+    forgotten(world, repo)
+    loose(world, store)[oid].unlink()
+    assert egit(ask(world, repo, asked)[asked[0]]), "the premise: the check reads the object"
+    forgotten(world, repo)
+    world.git(scopes.pub_remote, "config", "uploadpack.allowAnySHA1InWant", "true")
+    world.git(scopes.pub_remote, "config", "uploadpack.allowFilter", "true")
+    with PrivateRepository(scopes.pub_remote) as served:
+        for key, value in (("url", served.url), ("promisor", "true")):
+            world.git(repo, "--git-dir", str(store), "config", f"remote.origin.{key}", value)
+        assert ask(world, repo, asked, with_the_login(world, how)) == wanted
+    assert world.git(repo, "--git-dir", str(store), "cat-file", "-t", oid) == "blob", "the store holds it again"
 
 
 @pytest.mark.parametrize("command", ["blame", "log", "ls-tree", "rev-list"])

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from support.catfile import engine_pid
 from support.damage import is_whole, object_damaged
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import CHECKS, ask, commands, egit, emptied, ended, forgotten, loose, repaired
@@ -131,7 +132,7 @@ LEADING = {"GIT_ALTERNATE_OBJECT_DIRECTORIES": "{repo}/.git/objects", "GIT_COMMO
            "GIT_QUARANTINE_PATH": "{repo}/.git/objects", "GIT_REFERENCE_BACKEND": "files://{repo}/.git",
            "GIT_WORK_TREE": "{repo}"}
 """The variables that a line unsets, each with a value that leads to the clone itself, as a hook of git's has them."""
-EXPORTED = [(name,) for name in LEADING if name != "GIT_WORK_TREE"] + [(name, "GIT_DIR") for name in LEADING]
+EXPORTED = [("GIT_DIR",)] + [(name,) for name in LEADING if name != "GIT_WORK_TREE"] + [(name, "GIT_DIR") for name in LEADING]
 KINDS = ["the pack", "an object, beside a ref whose own is lost"]
 
 
@@ -173,9 +174,14 @@ def led_astray(world: World, kind: str, name: str = "lossy") -> tuple[Path, dict
     return repo, wanted, held
 
 
-def line_of(world: World, repo: Path, env: dict[str, str]) -> tuple[str, str]:
-    """The `next:` of an engine that was started with `env`, and its one command."""
+def line_of(world: World, repo: Path, env: dict[str, str], running: bool = False) -> tuple[str, str]:
+    """The `next:` of a command of `env`, and its one command: of an engine that it started or, where `running`, of one
+    that a command with none of these variables did."""
+    if running:
+        world.tessr(repo, "status")
+        pid = engine_pid(repo)
     line = next(error for answer in ask(world, repo, CHECKS, env).values() if (error := egit(answer)))["next"]
+    assert not running or engine_pid(repo) == pid, "the premise: the engine that ran answers"
     (command,) = commands(line)
     ended(world, repo)
     return line, command
@@ -187,11 +193,12 @@ def test_a_variable_that_leads_git_elsewhere_neither_stops_the_line_nor_harms(wo
     # refs: AC-draft-5017b5-1
     repo, wanted, held = led_astray(world, kind)
     env, before = leading(repo, names), refs_and_settings(repo)
-    line, command = line_of(world, repo, env)
+    line, command = line_of(world, repo, env, running=True)
     first, _, rest = command.partition(" && ")
     unset = set(first.split()[1:]) if first.startswith("unset ") else set()
-    assert unset == set(names) and "unset " not in rest, line
-    assert ("; in fish, set -e stands for unset" in line) is bool(names), line
+    wanted_unset = set() if names == ("GIT_DIR",) else set(names)  # left as it is, it leads to this clone
+    assert unset == wanted_unset and "unset " not in rest, line
+    assert ("; in fish, set -e stands for unset" in line) is bool(wanted_unset), line
     repaired(world, repo, line, env=env)
     assert held - objects(world, repo) == set(), line
     assert refs_and_settings(repo) == before, line

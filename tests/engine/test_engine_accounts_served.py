@@ -54,7 +54,7 @@ def test_root_s_command_whose_git_dir_is_not_that_of_its_working_tree_is_refused
     named = {"GIT_DIR": other / ".git", "GIT_WORK_TREE": other}[name]
     said = two.tessr(ROOT, own, "check", env=two.environment(ROOT, **{name: str(named)}))
     assert lines(ran) == [], f"the user's program ran as {sorted(set(lines(ran)))}"
-    refused(said, following="unset GIT_DIR and GIT_WORK_TREE, and run it in the clone's working tree")
+    refused(said, following="run it in the clone's working tree, with GIT_DIR and GIT_WORK_TREE unset")
     assert two.engines() == []
 
 

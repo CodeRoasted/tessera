@@ -104,6 +104,8 @@ def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
     two.trusts(clone, remote)
     said = two.tessr(ROOT, clone, "check", "--tree", "default", umask=umask)
     assert refuses_the_document(said), said
+    sealed = [path for path, (mode, owner, *_) in two.tree(clone / ".git/objects/pack").items() if owner == ROOT and not mode & 0o004]
+    assert not sealed, f"the user cannot read what root's check brought: {sealed}"
     minted = two.tessr(ROOT, clone, "mint", "dec", "Root's", umask=umask)
     assert minted.code == 0, minted
     two.kill_engines()
@@ -117,6 +119,22 @@ def test_the_user_reads_the_pack_and_the_ledger_that_root_brought(two, umask):
     assert not unread, f"files of root's that the user cannot read: {unread}"
     listed = two.ok(two.user, git, *listing, cwd=clone)
     assert listed == ledger, f"git lists the Ledger to the user:\n{ledger}\n{listed}"
+    said = two.tessr(two.user, clone, "check", "--tree", "default")
+    assert refuses_the_document(said), f"the user's own answer: {said}"
+
+
+def test_a_folder_of_packs_that_root_left_is_told_and_put_right_by_the_user(two):
+    # refs: AC-draft-6aa761-1
+    """The user's partial clone lacks an object, whose pack the system denies a place: no defect, and no damage."""
+    clone, _, _ = partial(two, two.user, two.root / f"clones-{two.user}")
+    packs = clone / ".git/objects/pack"
+    assert two.tessr(two.user, clone, "system", "fetch").code == 0
+    two.as_root("chown", "0:0", str(packs))
+    said = two.tessr(two.user, clone, "check", "--tree", "default")
+    text = said.err.decode("utf-8")
+    assert said.code == 2 and "error[E-GIT]" in text and str(packs) in text and "another account's" in text, said
+    line = text.partition("  next: ")[2].splitlines()[0]
+    two.ok(two.user, "sh", "-c", line.partition("run the command again: ")[2], cwd=clone)
     said = two.tessr(two.user, clone, "check", "--tree", "default")
     assert refuses_the_document(said), f"the user's own answer: {said}"
 
