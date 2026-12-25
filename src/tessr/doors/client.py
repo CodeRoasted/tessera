@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
+from ..foundation import runtime
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
@@ -402,6 +403,8 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. Whose a folder so found is, and the links
     on the way to either, are judged at each call (ADR-draft-32c1f8-13.2.9): an engine can serve the folder already."""
     if kb:
+        if not {"GIT_DIR", "GIT_WORK_TREE"}.isdisjoint(os.environ):
+            _toplevel(cwd)  # for `runtime.TREE`: git can give a working tree there that no `.git` tells
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
@@ -419,10 +422,8 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
 
 def _knowledge(folder: Path, holder: Path | None = None) -> Located:
     """The knowledge folder `folder` as what a door reads, judged, refused when it names no directory (`kbfolder.entered`)."""
-    folders.entered(folder, holder)
-    resolved = Path(os.path.realpath(folder))
-    if holder is not None:
-        folders.FOUND[resolved] = holder
+    resolved = Path(folders.resolved(folders.entered(folder, holder)))
+    folders.ASKED[resolved] = (folder, holder)
     return Located(resolved, None, resolved)
 
 
@@ -462,6 +463,7 @@ def _toplevel(cwd: Path) -> tuple[Path, Path] | None:
     outside any working tree."""
     result = Git(cwd).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
     lines = result.lines if result.returncode == 0 else []
+    runtime.TREE[:] = [lines[0] if len(lines) == 2 else None]
     return (Path(lines[0]), Path(lines[1])) if len(lines) == 2 else None
 
 
@@ -558,8 +560,12 @@ class Client:
                  git_dir: Path | None = None):
         """`kb`: the knowledge folder whose engine this client reaches in place of a clone's (ADR-30.2.7), its
         `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too.
-        `git_dir`: the clone's git directory when the door has already read it (`Located.git_dir`), else asked of
-        git."""
+        It is judged here, by the way it was asked for, and what is then reached is the folder that this judged: a door that
+        lives long makes a client for each call. `git_dir`: the clone's git directory when the door has already read it
+        (`Located.git_dir`), else asked of git."""
+        if kb is not None:
+            worktree = kb = _knowledge(*folders.ASKED.get(kb, (kb, None))).worktree
+            self._tree = folders.told_tree()
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
@@ -785,7 +791,7 @@ class Client:
         of a clone that lacks a Ledger a fetch could bring once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         if self.kb is not None:  # the folder can have changed since this door judged it, and an engine that refuses it only ends
-            _knowledge(self.kb, folders.FOUND.get(self.kb))
+            _knowledge(*folders.ASKED[self.kb])
         engine_settings(os.environ)
         self._room()
         self._identity()
@@ -794,10 +800,11 @@ class Client:
         except OSError as refused:
             raise self._unwritable(self.runtime.log_path, refused) from refused
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
-        holder = folders.FOUND.get(self.kb)
+        holder = folders.ASKED[self.kb][1] if self.kb is not None else None
+        tree = self._tree if self.kb is not None else None
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
                 "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else []),
-                *(["--holder", str(holder)] if holder is not None else [])]
+                *(["--holder", str(holder)] if holder is not None else []), *(["--tree", tree] if tree is not None else [])]
         ready: tuple[int, int] | None = None
         try:
             with log:

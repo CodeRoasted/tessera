@@ -16,6 +16,7 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..foundation import runtime
 from ..foundation.errors import fail
 
 if TYPE_CHECKING:
@@ -27,9 +28,9 @@ DEFAULT = ".tessera/kb"
 TRUST_FILE = "trust.toml"
 SUFFIX = ".kb.zip"
 ID_DIGITS = 16
-FOUND: dict[Path, Path] = {}
-"""The folder that holds each knowledge folder that this process found, by the knowledge folder's resolved path; none for
-one that a person named."""
+ASKED: dict[Path, tuple[Path, Path | None]] = {}
+"""What each knowledge folder that this process read was asked for as, by its resolved path: the path to it, and the folder
+that it was found in, None for one that a person named. A call judges that way again, never the end that it had."""
 
 
 def named(environ: dict[str, str]) -> Path | None:
@@ -88,8 +89,13 @@ def opened(folder: Path, holder: Path | None = None) -> Folder | None:
     return way.folder
 
 
-def resolved(folder: Path) -> str:
-    """The folder's path, every link resolved: what names it in its engine's proofs and in its cache's id."""
+def resolved(folder: Path | Folder) -> str:
+    """The folder's path, every link resolved: what names it in its engine's proofs and in its cache's id. An open one has
+    its own: resolved again, the path could lead to another folder by now."""
+    if not isinstance(folder, Path):
+        if folder.fd is not None:
+            return folder.path
+        folder = Path(folder.path)
     return Path(os.path.realpath(folder)).as_posix()
 
 
@@ -102,14 +108,23 @@ def cache_root(environ: dict[str, str]) -> Path:
     return Path(os.path.expanduser("~")) / ".cache"
 
 
-def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
+def told_tree() -> str | None:
+    """`walk.git_tree`, where git was asked already."""
+    from ..foundation import walk
+
+    return walk.git_tree() if runtime.TREE else None
+
+
+def cache_dir(folder: Path | Folder, environ: dict[str, str]) -> Path:
     """Where the engine of `folder` keeps its `engine.json` and its import cache: `tessera/kb/<id>/` under the user's
-    cache directory, `<id>` the first 16 hexadecimal digits of the SHA-256 of the folder's resolved path."""
-    identity = hashlib.sha256(resolved(folder).encode("utf-8", "surrogateescape")).hexdigest()[:ID_DIGITS]
+    cache directory, `<id>` the first 16 hexadecimal digits of the SHA-256 of the folder's resolved path. A command to which
+    git gives a working tree with no `.git` has an engine of its own: another's judged the links by no tree."""
+    named = "\0".join(filter(None, (resolved(folder), told_tree())))
+    identity = hashlib.sha256(named.encode("utf-8", "surrogateescape")).hexdigest()[:ID_DIGITS]
     return cache_root(environ) / "tessera" / "kb" / identity
 
 
-def opened_cache(folder: Path, environ: dict[str, str]) -> Folder | None:
+def opened_cache(folder: Path | Folder, environ: dict[str, str]) -> Folder | None:
     """`cache_dir` open, for the client and the engine that write there: judged, and made where it is not there. None on
     Windows."""
     if os.name == "nt":
@@ -131,22 +146,16 @@ def file(folder: Folder, name: str) -> bytes | None:
     """The bytes of the Knowledge base file `name` of the open folder; None where no file stands there."""
     from ..foundation import walk
 
-    try:
-        way = walk.inside(folder, name, walk.FILE)
-    except OSError:
-        return None
+    way = walk.inside(folder, name, walk.FILE)
     return walk.read(way) if way.found is not None and stat.S_ISREG(way.found.st_mode) else None
 
 
 def signature(folder: Folder, name: str) -> bytes | None:
     """The bytes of the signature beside the file `name`; None where nothing stands there."""
     from ..foundation import walk
-    from .verify import signature_path
+    from .verify import beside
 
-    try:
-        return walk.read(walk.inside(folder, signature_path(Path(name)).name, walk.FILE))
-    except FileNotFoundError:
-        return None
+    return beside(Path(name), lambda sig: walk.read(walk.inside(folder, sig.name, walk.FILE)))
 
 
 def files(folder: Path) -> list[Path]:

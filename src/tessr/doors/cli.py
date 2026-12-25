@@ -1370,7 +1370,7 @@ def _merge_folder(named: str | None) -> tuple[Path, Folder]:
         return folder, held
     found = survey(Path.cwd())
     if isinstance(found, Located) and found.kb is not None:
-        return found.kb, folders.entered(found.kb, folders.FOUND.get(found.kb))
+        return found.kb, folders.entered(*folders.ASKED[found.kb])
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
                    "knowledge folder is found here", "a knowledge folder", str(found.worktree),
