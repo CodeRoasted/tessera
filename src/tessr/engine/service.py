@@ -2717,7 +2717,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {visible(operand(key))}" if withdrawal == converge.EMPTY else None})
+                                   "next": f"tessr ledger purge {operand(key)}" if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),

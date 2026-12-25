@@ -25,7 +25,7 @@ from typing import Any
 
 from .refusal import quoted, refused
 from ..foundation.errors import TesseraError
-from ..foundation.runtime import KNOWLEDGE_BYTES, read_plain
+from ..foundation.runtime import KNOWLEDGE_BYTES, read_knowledge
 
 FORMAT = 3
 """The second floor's format number (ADR-30.2.1)."""
@@ -133,7 +133,7 @@ def member_refused(name: str, message: str, expected: str, found: str, next: str
 def opened(path: str) -> bytes:
     """The bytes of the file at `path`, refused `E-KB-MEMBER` when it cannot be read."""
     try:
-        return read_plain(Path(path), KNOWLEDGE_BYTES)
+        return read_knowledge(Path(path), KNOWLEDGE_BYTES)
     except OSError as cause:
         raise member_refused(path, "the file cannot be read", "a knowledge base file",
                              cause.strerror or type(cause).__name__,

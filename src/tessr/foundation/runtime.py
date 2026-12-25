@@ -14,7 +14,7 @@ from contextlib import nullcontext, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from . import acted, clonefiles, environment as environments, opened
+from . import clonefiles, environment as environments, opened
 from .errors import TesseraError, fail
 from .wire import is_hex
 
@@ -79,34 +79,16 @@ KNOWLEDGE_BYTES = 1 << 30
 a folder found above the current one: far above what each holds."""
 
 
-def read_plain(path: Path, limit: int) -> bytes:
-    """The bytes of the regular file that `path` leads to, `limit` at most, the read retried as `read_bytes` is. A pipe, a
-    device or a longer file is an `OSError`, asked of what was opened, with no wait and nothing more read. In a knowledge
-    folder of another account that root found, it is read as a file of its clone is."""
-    def within(data: bytes) -> bytes:
-        if len(data) > limit:
-            raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
-        return data
-
-    def content() -> bytes:
-        if opened.lent(path):
-            with opened.stream(path) as file:
-                return within(file.read(limit + 1))
-        fd = os.open(path, os.O_RDONLY | BINARY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
-        try:
-            mode = os.fstat(fd).st_mode
-            if stat.S_ISDIR(mode):
-                raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), str(path))
-            if not stat.S_ISREG(mode):
-                raise OSError(errno.EINVAL, "not a regular file", str(path))
-            with open(fd, "rb", closefd=False) as file:
-                return within(file.read(limit + 1))
-        finally:
-            os.close(fd)
-
-    read: list[bytes] = []
-    _retried(lambda: read.append(content()))
-    return read[0]
+def read_knowledge(path: Path, limit: int) -> bytes:
+    """`path`'s bytes, a file of a knowledge folder, as `read_bytes` reads them. In one of another account that root found
+    (`opened.lent`), it is read as a file of that account's clone is, and a file of more than `limit` bytes is an `OSError`."""
+    if not opened.lent(path):
+        return read_bytes(path)
+    with opened.stream(path) as file:
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
+    return data
 
 
 def remove(path: Path) -> None:
@@ -276,6 +258,19 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
         raise unwritten(path, refusal) from refusal
 
 
+_ON_WRITE: list[Callable[[Path], None]] = []
+
+
+def on_write(told: Callable[[Path], None]) -> None:
+    """`told` is given the path of each whole file that this process puts in its place from here on."""
+    _ON_WRITE.append(told)
+
+
+def _wrote(path: Path) -> None:
+    for told in _ON_WRITE:
+        told(path)
+
+
 def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
                  place: Callable[[Path, Path], None] = rename, before: bytes | None = None) -> None:
     """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
@@ -285,7 +280,7 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     with opened.spot(path) as at:
         if at.folder is None:
             write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
-            acted.wrote(path)
+            _wrote(path)
             return
         old = opened.replaced(at, before)
 
@@ -299,7 +294,7 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
 
         alone = old is not None or at.root.own
         write_whole(path, data, lambda tmp: _created_new(tmp, 0o600 if alone else mode), sync, place, given)
-    acted.wrote(path)
+    _wrote(path)
 
 
 def rewrite(path: Path, before: bytes, after: bytes) -> None:

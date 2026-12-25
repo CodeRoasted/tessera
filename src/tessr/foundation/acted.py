@@ -9,6 +9,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 
 from .. import quantity
+from . import runtime
 from .errors import TesseraError
 
 LANDED = "; already landed: "
@@ -81,3 +82,6 @@ def _below(path: str, folder: str) -> bool:
         return os.path.commonpath((path, folder)) == folder
     except ValueError:  # two drives
         return False
+
+
+runtime.on_write(wrote)

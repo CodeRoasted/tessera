@@ -40,7 +40,7 @@ from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
-from ..foundation.runtime import KNOWLEDGE_BYTES, SIGNATURE_BYTES, TRUST_BYTES, Runtime, read_bytes, read_plain, write_atomic
+from ..foundation.runtime import KNOWLEDGE_BYTES, SIGNATURE_BYTES, TRUST_BYTES, Runtime, read_bytes, read_knowledge, write_atomic
 from ..foundation.scope import SCOPE_NAME
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
@@ -263,7 +263,7 @@ class KnowledgeService:
 
     def _trust_bytes(self) -> bytes | None:
         try:
-            return read_plain(self.folder / folders.TRUST_FILE, TRUST_BYTES)
+            return read_knowledge(self.folder / folders.TRUST_FILE, TRUST_BYTES)
         except FileNotFoundError:
             return None
 
@@ -300,14 +300,14 @@ class KnowledgeService:
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
-        self._inputs = [(entry.name, read_plain(entry, KNOWLEDGE_BYTES), self._signature(entry))
+        self._inputs = [(entry.name, read_knowledge(entry, KNOWLEDGE_BYTES), self._signature(entry))
                         for entry in folders.files(self.folder)]
         return self._built(trust, trust_bytes, self._inputs)
 
     @staticmethod
     def _signature(entry: Path) -> bytes | None:
         try:
-            return read_plain(signature_path(entry), SIGNATURE_BYTES)
+            return read_knowledge(signature_path(entry), SIGNATURE_BYTES)
         except OSError:
             return None
 
@@ -448,7 +448,7 @@ class KnowledgeService:
                        canonical_json(path).decode("utf-8"), "send path as the file's path")
         entry = Path(path)
         try:
-            data = read_plain(entry, KNOWLEDGE_BYTES)
+            data = read_knowledge(entry, KNOWLEDGE_BYTES)
         except OSError as cause:
             raise fail("E-KB-MEMBER", path, "the file cannot be read", "a knowledge base file",
                        cause.strerror or type(cause).__name__, "name the knowledge base file the export wrote") \

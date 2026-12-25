@@ -46,7 +46,7 @@ from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
 from ..foundation.errors import TesseraError, visible
-from ..foundation.runtime import SIGNATURE_BYTES, TRUST_BYTES, read_plain
+from ..foundation.runtime import SIGNATURE_BYTES, TRUST_BYTES, read_knowledge
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -541,7 +541,7 @@ def inputs_of(folder: Path) -> list[tuple[str, bytes, bytes | None]]:
     out = []
     for entry in folder_files(folder):
         try:
-            signature = read_plain(signature_path(entry), SIGNATURE_BYTES)
+            signature = read_knowledge(signature_path(entry), SIGNATURE_BYTES)
         except FileNotFoundError:
             signature = None
         except OSError as cause:
@@ -563,7 +563,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
                       f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
     trust_path = folder / TRUST_FILE
     try:
-        trust_bytes = read_plain(trust_path, TRUST_BYTES)
+        trust_bytes = read_knowledge(trust_path, TRUST_BYTES)
     except FileNotFoundError:
         raise refused("E-KB-TRUST", trust_path.as_posix(), "the knowledge folder holds no trust file, so no key is "
                       "pinned and no file is trusted", "a trust.toml", "no file",
