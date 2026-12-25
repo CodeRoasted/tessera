@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, fail, operand
+from .errors import HELD_JSON, Diagnostic, TesseraError, ended, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -645,7 +645,10 @@ def package_witness() -> tuple[object, ...] | None:
 
 
 def canonical_json(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8", "backslashreplace")
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    if HELD_JSON in text:
+        text = json.dumps(ended(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return text.encode("utf-8", "backslashreplace")
 
 
 def ledger_digest(heads: dict[str, str | None]) -> str:

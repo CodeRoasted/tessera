@@ -1390,6 +1390,13 @@ class Diagnostic:
     """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
     Never on the wire."""
 
+    def __post_init__(self) -> None:
+        """No command of its `next:` holds a value that a line cannot show (`worded`), whichever door gives it."""
+        for name, form in (("next", worded), ("message", told), ("found", told), ("expected", told), ("location", told)):
+            text = getattr(self, name)
+            if _HELD in text:
+                object.__setattr__(self, name, form(text))
+
     @property
     def subject(self) -> tuple[Any, ...]:
         """What makes a finding of the base and one of the judged tree the same, never its words (ADR-8.2): `about` where
@@ -1411,9 +1418,9 @@ class Diagnostic:
         form = self.after_fetch
         if form is None:
             return replace(self, then=then) if then != self.then else self
-        return replace(self, message=form.message if self.message == form.built_message else self.message,
-                       found=form.found if self.found == form.built_found else self.found,
-                       next=form.next if self.next == form.built_next else self.next, then=then, after_fetch=None)
+        return replace(self, message=form.message if self.message == told(form.built_message) else self.message,
+                       found=form.found if self.found == told(form.built_found) else self.found,
+                       next=form.next if self.next == worded(form.built_next) else self.next, then=then, after_fetch=None)
 
     def to_json(self) -> dict[str, Any]:
         """The wire shape; a location in a file of the judged tree, which starts with its `path`, written from the
@@ -1465,7 +1472,7 @@ class Diagnostic:
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
                 shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command else f"  did you mean: {visible(shown)}")
+                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown) else f"  did you mean: {visible(shown)}")
                 named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
@@ -1477,10 +1484,10 @@ class Diagnostic:
 
 def one_line(text: str) -> str:
     """`text` on one line: as it is when it holds no line break; else each of its lines stripped, the blank ones left
-    out, the rest joined by one space. A line ends at a line feed or a carriage return, as git's do; a run of blanks
+    out, the rest joined by ` | `, as git's words are (UGD-20.1). A line ends at a line feed or a carriage return, as git's do; a run of blanks
     inside a line is kept as written."""
     lines = text.replace("\r", "\n").split("\n")
-    return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
+    return text if len(lines) == 1 else " | ".join(line.strip() for line in lines if line.strip())
 
 
 _SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
@@ -1493,8 +1500,7 @@ _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 def operand(word: str) -> str:
     """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
-    word = word.of if isinstance(word, _Shown) else word
-    return word if _SHELL_SPECIAL.search(word) is None and visible(word) == word else quoted(word)
+    return word if _SHELL_SPECIAL.search(word) is None and plain(word) else quoted(word)
 
 
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
@@ -1509,11 +1515,9 @@ def command(verb: str, operands: Iterable[str], *options: str) -> str:
 def quoted(word: str) -> str:
     """`word` quoted as one operand of a suggested command, whatever it holds: between double quotes, the form a
     declared name takes in a suggestion, unless a character of it stays special there, else in the single-quoted form
-    of `shlex.quote`; one that holds a character of `_UNSEEN`, between `$'` and `'`, which bash and zsh
-    read back as the same bytes (ADR-26.2.24.11)."""
-    word = word.of if isinstance(word, _Shown) else word
-    if visible(word) != word:
-        return _form(word, command=True)
+    of `shlex.quote`; one that a line cannot show is held apart, and the command that would hold it is words (`worded`)."""
+    if not plain(word):
+        return _hold(word.of if isinstance(word, _Shown) else word)
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
@@ -1521,32 +1525,55 @@ _UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff
 """What no value may put in a line that Tessera composes (ADR-26.2.24.11): a control character, a separator of lines, a mark
 that turns the direction of the text, and a byte that is no UTF-8, as Python holds it."""
 _NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+_HELD, _HELD_END = "\x00\ufdd0", "\ufdd1\x00"
+"""Around a value of `_UNSEEN` in a command, from the place that writes the operand to the one that ends the line (`worded`)."""
+HELD_JSON = "\\u0000\ufdd0"
+"""`_HELD` as `json.dumps` writes it."""
 
 
-def _form(text: str, command: bool = False) -> str:
-    """The one place that says how `text`, which somebody else wrote, stands in a line of Tessera's: each character of `_UNSEEN`
-    as its escape. As an operand of a `command`, between `$'` and `'`, each escape past ASCII that of its bytes, which bash and
-    zsh read back in any locale (ADR-26.2.24.11)."""
-    def escape(found: re.Match[str]) -> str:
-        if found[0] in _NAMED:
-            return _NAMED[found[0]]
-        code = ord(found[0])
-        byte = 0xdc80 <= code <= 0xdcff
-        if command:
-            held = bytes([code - 0xdc00]) if byte else found[0].encode("utf-8", "surrogatepass")
-            return "".join(f"\\x{each:02x}" for each in held)
-        return f"\\x{code:02x}" if code < 0x80 else f"\\x{code - 0xdc00:02x}" if byte else f"\\u{code:04x}"
+def _form(found: re.Match[str]) -> str:
+    """The one table of the forms (UGD-20.1)."""
+    code = ord(found[0])
+    return _NAMED.get(found[0]) or (f"\\x{code:02x}" if code < 0x80 else
+                                    f"\\x{code - 0xdc00:02x}" if 0xdc80 <= code <= 0xdcff else f"\\u{code:04x}")
 
-    if not command:
-        return _UNSEEN.sub(escape, text)
-    return "$'" + _UNSEEN.sub(escape, text.replace("\\", "\\\\").replace("'", "\\'")) + "'"
+
+def _hold(word: str) -> str:
+    return f"{_HELD}{word}{_HELD_END}"
+
+
+def worded(line: str) -> str:
+    """`line`, what a command is given to be typed: as it is, or words where an operand of it is a value that a line cannot
+    show, since no command holds one (ADR-26.2.24.11)."""
+    if _HELD not in line:
+        return line
+    value = line.partition(_HELD)[2].partition(_HELD_END)[0]
+    return (f"rename {visible(value)} to a name with none of the characters written here as an escape, then run the command "
+            "again")
+
+
+def told(text: str) -> str:
+    """`text`, prose that names an operand: the value alone."""
+    return text.replace(_HELD, "").replace(_HELD_END, "") if _HELD in text else text
+
+
+_PROSE = frozenset({"message", "found", "expected", "location"})
+
+
+def ended(answer: Any, field: str = "") -> Any:
+    """An answer whose every command that holds such a value is words, as each door gives it."""
+    if isinstance(answer, str):
+        return told(answer) if field in _PROSE else worded(answer)
+    if isinstance(answer, dict):
+        return {key: ended(value, key) for key, value in answer.items()}
+    return [ended(item, field) for item in answer] if isinstance(answer, (list, tuple)) else answer
 
 
 def visible(text: str, lines: bool = False) -> str:
     """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
     of `_UNSEEN` as its escape. `lines`: a text whose own lines are kept, such as a diff."""
     if not lines:
-        return _form(text)
+        return _UNSEEN.sub(_form, text)
     return "\n".join(visible(line[:-1]) + "\r" if line.endswith("\r") else visible(line) for line in text.split("\n"))
 
 
@@ -1556,8 +1583,13 @@ class _Shown(str):
     of: str
 
 
+def plain(text: str) -> bool:
+    """Whether a line shows `text` as it is."""
+    return not isinstance(text, _Shown) and visible(text) == text
+
+
 def _shown(text: str, lines: bool) -> str:
-    seen = visible(text, lines)
+    seen = visible(worded(text), lines)
     if seen == text:
         return text
     shown = _Shown(seen)
@@ -1591,19 +1623,11 @@ def shown_answer(answer: Any, field: str = "") -> Any:
     return answer
 
 
-def escaped(text: str) -> str:
-    """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
-    included."""
-    if text.isprintable():
-        return text
-    return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
-
-
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
-    character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + escaped(text.replace("\\", "\\\\").replace('"', '\\"')) + '"'
+    character that a line cannot show as its escape (`visible`), so the value never breaks the message's line."""
+    return '"' + visible(text.replace("\\", "\\\\").replace('"', '\\"')) + '"'
 
 
 def sent(value: object) -> str:

@@ -18,7 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.environment import Remembered
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, literal, operand
 from ..foundation.landing import Files, commit as commit_line, land
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
@@ -111,7 +111,7 @@ def dotted(path: tuple[str | int, ...]) -> str:
         if isinstance(part, int):
             out += f"[{part}]"
         else:
-            out += ("." if out else "") + (part if _BARE_KEY.match(part) else json.dumps(part))
+            out += ("." if out else "") + (part if _BARE_KEY.match(part) else literal(part))
     return out
 
 
@@ -119,7 +119,7 @@ def describe(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
+        return literal(value)
     if isinstance(value, int):
         return str(value)
     if isinstance(value, float):

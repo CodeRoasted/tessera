@@ -58,7 +58,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand, visible,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand, visible,
                                  from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, objectview, wire
@@ -2717,7 +2717,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {escaped(operand(key))}" if withdrawal == converge.EMPTY else None})
+                                   "next": f"tessr ledger purge {visible(operand(key))}" if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -5485,14 +5485,18 @@ class Service:
     def _write_granted(self, allocator: Allocator, reg: Registry, pending: list[int], granted: list[Minted],
                        requests: list[MintRequest], outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
         """Write the Entry file, or the row, of each number `granted` to the requests of `pending`, in order. Where the
-        mark could not be written, each answer is that refusal, naming its own number, after its file's own."""
+        mark could not be written, each answer is that refusal, naming its own number, after its file's own. Where a Ledger
+        regressed meanwhile, the write's refusal is the answer of each (`Allocator.regressed`), after its file's own."""
         for index, minted in zip(pending, granted):
             title = requests[index].title
             outcomes[index] = outcome = (self._write_row(reg, minted, title) if reg.is_file
                                          else self._write_entry(reg, minted, title))
             if isinstance(outcome, dict):
                 outcome.update(passed_over(allocator.remote, [(reg, minted.passed)]))
-            if allocator.unmarked is not None:
+            if allocator.regressed is not None:
+                outcomes[index] = None if isinstance(outcome, dict) else TesseraError(
+                    [*outcome.diagnostics, *allocator.regressed.diagnostics])
+            elif allocator.unmarked is not None:
                 path = reg.path if reg.is_file else reg.entry_path(minted.number, title)
                 marked = allocator.mark_refusal(f"{minted.entry_id} is granted, its place {path}")
                 outcomes[index] = marked if isinstance(outcome, dict) else TesseraError(

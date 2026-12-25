@@ -24,7 +24,7 @@ from pathlib import Path
 
 from . import clonefiles
 from .clonefiles import LINK_MET, UNFOLLOWED
-from .errors import Diagnostic, escaped, operand
+from .errors import Diagnostic, visible, operand
 from .opened import Linked, Misplaced, is_root, make_folder, repair
 from .runtime import remove as _removed, rewrite as _rewritten, rewrite_text, write_atomic, write_new
 
@@ -129,7 +129,7 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
         link = next((at for at in ("/".join(parts[:count]) for count in range(1, len(parts)))
                      if os.path.islink(os.path.join(worktree, at)) and not _folder(root, at)[1]), path)
     try:
-        leads = f"a link to {escaped(clonefiles.target(os.path.join(worktree, link)))}"
+        leads = f"a link to {visible(clonefiles.target(os.path.join(worktree, link)))}"
     except (OSError, Misplaced):
         leads = "a link"
     own = link == path and f"{path}/" != FOLDER

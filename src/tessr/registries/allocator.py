@@ -411,6 +411,9 @@ class Allocator:
         self.seen = seen
         self.unmarked: OSError | None = None
         """Why the read-back of a push could not write a High-water mark (`read_back`)."""
+        self.regressed: ConvergenceRefusal | None = None
+        """The Ledger that the read-back of a push found gone to another history (`_settle`): what landed is told, and its files
+        written, before the command is refused for it (ADR-2.2, *A refusal stops the command*)."""
         self.runtime = runtime
         self.state = state
         self.retry_seconds = retry_seconds
@@ -892,6 +895,13 @@ class Allocator:
         landed."""
         return fail("E-ALLOC-MARK", self.runtime.high_water_location(), f"{given}, and this clone's high-water mark is not "
                     "written", "the mark of each ledger at the head this clone saw", said(self.unmarked), MARK_AGAIN.get())
+
+    def _stop(self, landing: Landing, missing: Sequence[str]) -> Exception | None:
+        """What ends a write once the files of what landed are written: a Ledger that regressed meanwhile, then a mark that
+        could not be written; None where the write goes on."""
+        if self.regressed is not None:
+            return landing.refuse(self.regressed, missing)
+        return None if self.unmarked is None else self._unmarked(landing, missing)
 
     def _unmarked(self, landing: Landing, missing: Sequence[str]) -> Exception:
         """What stops a write whose mark could not be written, once the files of what landed are: `mark_refusal`, naming
@@ -1431,43 +1441,36 @@ class Allocator:
                 verdicts[key] = LOST
         return verdicts
 
-    def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing,
-                 ids: dict[str, Sequence[str]]) -> Settled:
+    def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing) -> Settled:
         """One attempt: the refs of `writes` written (`_write_refs`), then read back once, and each judged
         (`_verdicts`). A ref judged `REFUSED` is pushed once more at once, the same commit on the same lease, and
         every ref of `writes` judged again on that second read-back, its words for a ref pushed twice the second
         push's (ADR-2.2, *Each Ledger is judged alone*). That second push is made only by a clone that pushes (not in
         local mode), for each refused ref whose words name no refusal that can never pass (`PushRefusal.permanent`),
-        whatever time the write has taken, unless a mark could not be written: both pushes are one attempt, the first having lost no race, so a write that
+        whatever time the write has taken, unless a mark could not be written or a Ledger regressed: both pushes are one attempt, the first having lost no race, so a write that
         the second loses has lost one attempt, and retries as after any other."""
         landing.pushed(len(writes))
         written = self._write_refs(writes)
-        settled = self._settle(writes, written, landing, ids)
+        settled = self._settle(writes, written, landing)
         again = {} if self.state.local_mode else {
             key: writes[key] for key in in_key_order(writes)
             if settled.verdicts[key] == REFUSED and not push_refusal(
                 settled.written[key], self.remote, ledger.ledger_ref(key)).permanent}
-        if not again or self.unmarked is not None:
+        if not again or self.unmarked is not None or self.regressed is not None:
             return settled
-        return self._settle(writes, {**written, **self._write_refs(again)}, landing, ids)
+        return self._settle(writes, {**written, **self._write_refs(again)}, landing)
 
-    def _settle(self, writes: dict[str, tuple[str, str | None]], written: dict[str, Completed], landing: Landing,
-                ids: dict[str, Sequence[str]]) -> Settled:
+    def _settle(self, writes: dict[str, tuple[str, str | None]], written: dict[str, Completed], landing: Landing) -> Settled:
         """The refs of `writes`, written as `written` says, read back once and each judged (`_verdicts`). A read-back
-        that finds a regression refuses with each ref of `writes` that landed named landed, by its `ids`, and the
-        others not landed; a read-back that fails refuses naming none of them, since the clone does not know which
+        that finds a regression judges them on the view it left, and the write stops once it told what landed
+        (`regressed`, `_stop`); a read-back that fails refuses naming none of them, since the clone does not know which
         landed (`Landing.refuse`). A ref that landed with a number at or below a counter on record that the read-back
         brought (`_taken`) is `LOST`, told to nobody: the write goes on from the head read back, where it counts from that
         counter, and its next commit releases each number that is taken (`_freed`)."""
         try:
             heads = self.read_back()
         except ConvergenceRefusal as regressed:
-            verdicts = self._verdicts(writes, self.fetched_view(), written)
-            for key in in_key_order(writes):
-                if verdicts[key] == WON:
-                    landing.land(key, ids[key])
-            raise landing.refuse(regressed, [key for key in in_key_order(writes) if verdicts[key] != WON]) \
-                from regressed
+            self.regressed, heads = regressed, self.fetched_view()
         except TesseraError as failed:
             raise landing.refuse(failed, []) from failed
         verdicts = self._verdicts(writes, heads, written)
@@ -1537,7 +1540,7 @@ class Allocator:
         """Write alone what the next commit of each Ledger of `_unsettled` was to write (`_freed`), where no act wrote one: a
         refusal came first, or there was nothing left to give. Nothing is written once a mark could not be (`unmarked`):
         no push is made until it stands, and what is not released is told apart until it is (ADR-2.2)."""
-        if not self._unsettled or self.unmarked is not None:
+        if not self._unsettled or self.unmarked is not None or self.regressed is not None:
             return
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, None]:
@@ -1566,8 +1569,13 @@ class Allocator:
     def initialise(self, registry: str, built: ledger.BuiltCommit) -> str:
         """Create the ledger; if another clone created it first, the ledger found is accepted as is."""
         built.write(self.git)
-        settled = self._attempt({registry: (built.commit, None)}, Landing(), {registry: ()})
+        settled = self._attempt({registry: (built.commit, None)}, Landing())
         head = settled.heads.get(registry)
+        if self.regressed is not None:
+            landing = Landing()
+            if settled.verdicts[registry] == WON:
+                landing.land(registry, [])
+            raise self._stop(landing, [])
         if settled.verdicts[registry] == REFUSED:
             raise self._refusal(registry, settled.written[registry])
         if head is None:
@@ -1635,7 +1643,13 @@ class Allocator:
         push = ("push", "--atomic", "--porcelain", *(lease(name, stood[name]) for name in pushed), self.remote,
                 *(f"{oid}:{name}" for name, oid in pushed.items()))
         result = self.git.run(*push)
-        heads = self.read_back()
+        try:
+            heads = self.read_back()
+        except ConvergenceRefusal:
+            stands = self.fetched_view().get(registry)
+            if ledger_ref in changed and stands is not None and self.git.is_ancestor(pushed[ledger_ref], stands):
+                acted.land(registry)
+            raise
         read = {ledger_ref: heads.get(registry), **self._remote_resets(resets), **self._viewed(carried)}
         if changed and all(read[name] == stood[name] for name in changed) \
                 and not push_refusal(result, self.remote, ledger_ref).permanent:
@@ -1657,6 +1671,7 @@ class Allocator:
             if not held and not others:
                 if self.unmarked is not None:
                     raise self._unmarked(Landing({registry: []}), [])
+                acted.land(registry)
                 return heads.get(registry)
             parts = []
             if held:
@@ -1793,9 +1808,7 @@ class Allocator:
         for commit, _ in built.values():
             commit.write(self.git)
         landing = Landing()
-        settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing,
-                                {key: [minted.entry_id for minted in granted.minted]
-                                 for key, (_, granted) in built.items()})
+        settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing)
         now = self._clock()
         for key in order:
             pace = self.pace.setdefault(key, Pace())
@@ -1809,8 +1822,9 @@ class Allocator:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
         missing = [key for key in order if key not in won and key not in below]
-        if self.unmarked is not None:
-            raise self._unmarked(landing, missing)
+        stopped = self._stop(landing, missing)
+        if stopped is not None:
+            raise stopped
         if refused:
             raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
         if missing:
@@ -2027,7 +2041,7 @@ class Allocator:
             for commit, _, _ in built.values():
                 commit.write(self.git)
             settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()},
-                                    landing, {key: ids(key, result) for key, (_, _, result) in built.items()})
+                                    landing)
             now = self._clock()
             for key in built:
                 pace = self.pace.setdefault(key, Pace())
@@ -2043,12 +2057,14 @@ class Allocator:
                 self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
                            pending)
             except TesseraError as failed:
-                if self.unmarked is None:
+                stopped = self._stop(landing, missing)
+                if stopped is None:
                     raise
-                raise TesseraError([*failed.diagnostics, *self._unmarked(landing, missing).diagnostics]) from failed
+                raise TesseraError([*failed.diagnostics, *stopped.diagnostics]) from failed
             pending = missing
-            if self.unmarked is not None:
-                raise self._unmarked(landing, pending)
+            stopped = self._stop(landing, pending)
+            if stopped is not None:
+                raise stopped
             if overtaken:
                 raise landing.refuse(overtaken[in_key_order(overtaken)[0]], pending)
             refused = [key for key in pending if settled.verdicts[key] == REFUSED]

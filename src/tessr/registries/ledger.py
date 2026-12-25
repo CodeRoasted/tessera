@@ -74,7 +74,7 @@ from datetime import datetime, timezone
 from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
-from ..foundation.errors import TesseraError, fail, literal, operand
+from ..foundation.errors import TesseraError, fail, literal, operand, plain
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembered
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
@@ -200,7 +200,7 @@ def fetch_command(remote: str, branch: str) -> str:
     refspec between single quotes, a shell reading back every argument as written."""
     _, prune, unkept, unwritten, named, *specs = fetch_argv(remote, branch)
     return " ".join(["git fetch", prune, unkept, unwritten, END_OF_OPTIONS, operand(named),
-                     *("'" + spec.replace("'", "'\"'\"'") + "'" for spec in specs)])
+                     *("'" + spec.replace("'", "'\"'\"'") + "'" if plain(spec) else operand(spec) for spec in specs)])
 
 
 @dataclass(frozen=True)
