@@ -26,7 +26,7 @@ from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
 from ..foundation import acted
 from ..foundation.errors import TesseraError, fail, operand
-from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.gitio import Completed, Git, push_refusal, unrepeated
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
@@ -143,7 +143,7 @@ class Request:
 
 
 def remote_error(remote: str, message: str, result: Completed):
-    found = (result.stderr + result.stdout).decode("utf-8", "replace").strip() or "no output from git"
+    found = unrepeated(result.stderr + result.stdout).decode("utf-8", "replace").strip() or "no output from git"
     return fail("E-ALLOC-REMOTE", remote, message, "a reachable remote that accepts refs/tessera/*", found,
                 f"check that this clone reaches the remote: git ls-remote {operand(remote)}")
 
