@@ -203,7 +203,7 @@ class ChangedNames:
                                       else recorded.text_of_another(number, self.reading.blobs[path])):
             return False
         blob = self.reading.blobs.get(path)
-        others = {other for other, paths in self.stands.items() if path in paths and (titles or other in self.members)} \
+        others = {other for other in self.stands if path in self._stands_at(other, titles)} \
             | {other for other, text in self.texts.items() if text == blob}
         own = self._own_files(number, titles)
         return (not own or path in own) and (not others or number in others or recorded.holds(number, blob))
@@ -211,10 +211,14 @@ class ChangedNames:
     def _own_files(self, number: int, titles: bool) -> list[str]:
         """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
         that are its by the record."""
-        stands = self.stands.get(number) if titles or number in self.members else None
-        return stands or [path for path in self.judgement.unregistered
-                          if self.judgement.recorded.holds(number, self.reading.blobs[path])
-                          or titles and self.judgement.owner(path) == number]
+        return self._stands_at(number, titles) or [path for path in self.judgement.unregistered
+                                                    if self.judgement.recorded.holds(number, self.reading.blobs[path])
+                                                    or titles and self.judgement.owner(path) == number]
+
+    def _stands_at(self, number: int, titles: bool) -> list[str]:
+        """The files of `stands` for entry `number`; without `titles`, those of a change of names or of a recorded text."""
+        return [path for path in self.stands.get(number, ()) if titles or number in self.members
+                or self.judgement.recorded.holds(number, self.reading.blobs[path])]
 
     @cached_property
     def inherited(self) -> frozenset[str]:
