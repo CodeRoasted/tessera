@@ -144,7 +144,7 @@ public repository exists.
     a Ledger is a short chain and its retirements, releases and successors are read from it.
 
   The store is shallow by itself; the clone's `$GIT_DIR/shallow` never changes, so no history record of the clone is
-  computed again. Deleting the store loses nothing a fetch does not bring back.
+  computed again. Deleting the store loses nothing a fetch does not bring back, but the previous tip (below).
 - **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
@@ -290,8 +290,8 @@ public repository exists.
   Ledger heads, and a read that began before the fetch reads on. A date-based keep was rejected: git dates a dropped
   object by its pack, two fetches within its window keep a tip it should drop, and it keeps a deleted or force-moved
   foreign Ledger for as long, where one generation of refs is exact. `tessr system fetch` deletes the store of a
-  scope no table declares any more. Neither changes an answer: deleting a store loses nothing a fetch does not bring
-  back, but the previous tip, which can only make `tessr fix` leave a rewrite to a person (section 2.6.1).
+  scope no table declares any more. Neither changes a verdict. A deleted store loses the previous tip for good, and
+  with it the sign that the scope rewrote its history, which `tessr fix` reads (section 2.6.1).
 - **Cost.** One depth-1 checkout of the foreign tip's tree, compressed, plus its Ledgers, per scope; nothing of its
   history, which `tessr fix` alone reads, elsewhere (section 2.6.2). For Tessera's own split, the private repository
   holds one copy of the public repository's tip. Measured before the slice that builds it is landed: the store's size
@@ -388,6 +388,10 @@ reset joined, or a `relink` line of its Moves file recorded for it, under each f
 history declared for the prefix, and at each path that an exact move links to one of those. The Moves file and the
 Ledger are those of the fetched tip.
 
+In a File registry, the document is the Entry's row, found in the file under each Row key that the tip, the Ledger or a
+`relink` line recorded for it, never another row. A version with a form error keeps the sections its form still reads,
+though a Citation into it had no verdict (ADR-8.2): reading fewer could only hide one.
+
 **When two versions are one section.** The Address is compared from each commit to each of its parents. The first of these
 that applies decides:
 
@@ -406,12 +410,16 @@ A section that left the Address and came back is two sections, unless the whole 
 
 **When nothing is proved.** Nor is the rewrite written where:
 
-- one document gives the Address twice;
+- one document gives the Address twice, or one file the Row key;
 - no line that leaves the Address names a title that the section had there, its `confirm` lines followed;
-- a commit that holds the document declares its Registry with another `storage` or `document` table than the tip's, as
-  the two files write them, since the Address may then have named another section;
+- a `section` line that records no body leaves the Address, and its title stood there with more than one body: the line
+  does not say which one left. No command writes such a line any more (ADR-6.2);
+- a commit that holds the document declares another `project.slugs` than the tip, or for its Registry another `document`
+  or `rows` table, or another `kind`, `path` or `file_name` of `storage`, as the two files write them. Nothing else in a
+  configuration decides which section an Address names, and no schema has changed what one of these keys means
+  (ADR-1.2);
 - the history cannot be read whole: no network, no right, a remote that is itself a shallow clone, a commit the remote no
-  longer gives, an object that is missing, or 60 s passed;
+  longer gives, an object that is missing, a git that fails, or 60 s passed;
 - the tip that the store keeps as the previous one (section 2.3) is not in that history: the Scope rewrote it.
 
 **What it costs.** On 2026-12-23, 71,428 citations were judged over random histories of one Scope, whose four titles
@@ -438,7 +446,7 @@ section was written there under the same title. Asking for one section at the ta
 #### 2.6.2. How the history is read
 
 - **By `tessr fix` alone, `--plan` included**, and only for a rewrite the lines offer in a file of the run's scope. No
-  other command, no commit hook and no door reads it.
+  other command, no commit hook and no door reads it, so `tessr sync` writes no such rewrite.
 - **Into a repository of its own, deleted before the answer.** It stands under `$GIT_DIR/tessera/histories/`. The
   Scope's store stays as it was, byte for byte, and no object of the history enters the clone's own store. One found
   there when a read begins was left by an engine that died, and is deleted first. Nothing of the history is kept, in the
@@ -448,18 +456,17 @@ section was written there under the same title. Asking for one section at the ta
   by its commit id, with no file contents (`--filter=blob:none`). Then, in two requests at most, the contents of the
   configurations, which name the folders, and of the documents' versions of section 2.6.1, and no other.
 - **A remote that refuses partial fetches** sends every file's contents with the first answer. The proof is the same.
-- **An object that is still missing is not fetched**, by git or by Tessera: it proves nothing. In a partial clone, git
-  starts a fetch for it, which can start another without end when the remote is a shallow clone. A git that has no
-  option to forbid it is asked for the contents with the first request.
-- **A git that fails there proves nothing, and the run answers.** The history is read by processes of its own, never by
-  the request's object reader, which has no deadline and whose failure replaces the answer (ADR-29.2.2). Their number
-  does not grow with the commits.
+- **An object that is still missing is not fetched**, by git or by Tessera. In a partial clone, git starts a fetch for
+  it, which can start another without end when the remote is a shallow clone. A git that does not obey
+  `GIT_NO_LAZY_FETCH` is asked for the contents with the first request.
+- **By processes of its own**, never by the request's object reader, which has no deadline and whose failure replaces
+  the answer (ADR-29.2.2). Their number does not grow with the commits.
 - **60 s in all**, for every Scope of the run, a wait for another run's read and the walk included. The waits of section
   2.3 for a first answer and between bytes hold within it. A person then has one edit to make, which takes less than a
   longer wait. It runs beside the serial queue, as a Scope's fetch does, and like a lazy fetch it needs no interim
   answer. `fix` then judges the tree again, and writes only what that judgement offers and the read proved.
 - **Its credentials are git's own**, with no prompt, as for the Scope's fetch. A private Scope is proved for whoever can
-  read it. In CI, `check` reads no history, and a job that runs `fix` follows the same rule.
+  read it.
 
 Measured on 2026-12-23, one run each on a loaded machine, from GitHub:
 
@@ -498,9 +505,11 @@ the last.
 - **The reason is `more than one section stood at DEC-1.2 (…)`**, with each title that stood there, once and in code
   point order, or one of:
   - `no line of it names the section that stood at DEC-1.2`;
+  - `its line does not say which "First" left DEC-1.2`, where the line records no body;
   - `DEC-1 stood under another storage or form`;
-  - `pub's history cannot be read whole (<why>)`, `<why>` being `its remote is a shallow clone`, or what a failed fetch
-    of the Scope says (section 2.3): git's first line of error, credentials removed, or the wait that ended;
+  - `pub's history cannot be read whole (<why>)`, `<why>` being `its remote is a shallow clone`, `an object of it is
+    missing`, or what a failed fetch of the Scope says (section 2.3): git's first line of error, credentials removed, or
+    the wait that ended;
   - `pub's history takes longer to read than fix waits (60 s)`;
   - `pub's history was rewritten after <previous tip, 12 hex>`.
 - **The `next:` reads and never writes.** It is the brief of the one candidate, as a refused `brief` with one suggestion
@@ -509,11 +518,14 @@ the last.
 
 #### 2.6.4. What breaks if this is wrong
 
-- **A history rewritten before this clone's last two fetches passes.** No fact in the new history shows the old one. In
-  65,169 simulated citations of a Scope that rewrites its history, 90 wrong rewrites pass in place of 160, and a reader
-  who knows each section's identity lets 99 pass. A Scope that protects its Default branch is not exposed.
-- **A Scope whose tip changed its storage or its Document form** while the Entry stood offers no rewrite for that Entry.
-- **A project as large as rust-lang/rust** offers none over a link as slow as the one measured.
+- **A history rewritten before this clone's last two fetches passes**, or before its store was deleted. No fact in the
+  new history shows the old one. In 65,169 simulated citations of a Scope that rewrites its history, 90 wrong rewrites
+  pass in place of 160, and a reader who knows each section's identity lets 99 pass. A Scope that protects its Default
+  branch is not exposed.
+- **The answer of `fix` is not a function of its stamp**: the previous tip, the network and the 60 s decide too. Each
+  can only leave a rewrite to a person.
+- **A path that no Ledger recorded, and that the tip's Moves file no longer names, is not read** unless an exact move
+  links it. A section that stood only there goes unseen.
 
 ### 2.7. A repository cites the scopes it declares
 

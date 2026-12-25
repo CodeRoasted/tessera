@@ -17064,6 +17064,8 @@ each `section` line records its body.
   - is renamed `Deux` with its body kept and no line, then moves;
   - is renamed `Deux` and edited in one commit, with its `confirm` line, then moves;
   - is renamed with its `confirm` line and moved in one commit;
+  - stands there while `pub` adds an `exclude` pattern to the Registry, then moves;
+  - is in a row of a File registry of heading rows, whose other row holds another section at `.2`, then moves;
   - stands at `.2` too in the document's earlier path, which `pub`'s Ledger recorded, then moves.
 - `tessr fix` leaves `pub::ADR-1.2` as written and exits 1 where:
   - `Second` is deleted with no line, `First` is written at `.2`, then moves to `.3` with its line;
@@ -17071,13 +17073,16 @@ each `section` line records its body.
   - `Second` moves to `.3` with its line, `Third` is written at `.2`, then is deleted with no line;
   - `Second` is renamed and edited in one commit with no `confirm` line, then moves;
   - `Second` moves to `.3` with its line and, in the same commit, a section of the same title and another body takes
-    `.2`, which is deleted later;
+    `.2`, which is deleted later, whether that line records its body or none;
+  - `Second` has its body edited, then moves to `.3` with a line that records no body;
   - a branch merged into `pub`'s default branch held another section at `.2`, in one commit of its own;
   - another section stood at `.2` in the document's earlier path, which `pub`'s Ledger recorded, or which an exact move
     left;
   - a version of the document gives `.2` to two sections;
+  - `First` stood at `.2` in a version with a form error at another section;
   - the only line that leaves `.2` names a title that no version holds there, and no `confirm` line leads to it;
-  - `pub` declared another heading label, or another folder, while the document stood.
+  - `pub` declared another heading label, another folder, another `project.slugs`, or another level of row heading,
+    while the document stood.
 - Where `pub` changes the prefix `ADR` to `REC`, its Ledger records it, `priv` cites `pub::REC-1.2`, and `Second` then
   moves to `.3` with its line, `tessr fix` writes `pub::REC-1.3`. Where `First` stood at `ADR-1.2` before `Second`, it
   writes nothing.
@@ -17091,13 +17096,14 @@ On the scopes fixture AC-423 describes, `pub` having moved `ADR-1.2` to `ADR-1.3
 and citing `pub::ADR-1.2`, with each git process recorded:
 
 - `tessr check`, `tessr check --tree staged`, the commit hook, `tessr sync`, `tessr brief pub::ADR-1.2`, the MCP door and
-  the language server ask `pub`'s remote for no history.
+  the language server ask `pub`'s remote for no history, and `tessr sync` leaves the citation as written.
 - `tessr fix` asks for none where `priv` cites no moved section of `pub`, or where the only Citation of one is in a debt
   file, or outside the paths it is given. With 40 citations of 3 moved sections, it makes at most three fetches.
-- With a remote that admits partial fetches, the first fetch brings no file contents, and the others bring the versions
-  of the cited documents and of `.tessera/registries.toml`, and no other file's.
+- With a remote that admits partial fetches and a git that obeys `GIT_NO_LAZY_FETCH`, the first fetch brings no file
+  contents, and the others bring the versions of the cited documents and of `.tessera/registries.toml`, and no other
+  file's.
 - A history with 200 more commits, each a version of the document, makes `tessr fix` start no more git processes.
-- With a remote that refuses them, the same rewrite is written.
+- With a remote that refuses them, or a git that does not obey, the same rewrite is written.
 - After `tessr fix`, every file of `$GIT_DIR/tessera/scopes/pub.git` has the bytes it had, its `shallow` file included, no
   object of `pub`'s history is in the clone's store, and `$GIT_DIR/tessera/histories/` is absent or empty. The same holds
   after a run whose engine was killed during the read, once another `tessr fix` has answered.
@@ -17121,8 +17127,11 @@ to `ADR-1.3` with its line, `priv` having fetched `pub` and citing `pub::ADR-1.2
 - That `next:`, pasted in bash and in zsh, exits 0 and prints the title `First`.
 - `tessr check` then prints what it printed before, byte for byte.
 - `tessr fix --json` lists both citations under `unproved`, and `fix_plan.rewrites` marks each `"planned": false`.
+- With both citations in a file `citations.debt` lists, `tessr fix <that file>` prints the same refusal and exits 0.
 - Once `priv` writes `pub::ADR-1.3` by hand in both places, `tessr check` exits 0 and `tessr fix` prints `fixed: 0 rewritten,
   0 left`.
-- With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the user and
-  the password of a URL removed; with a history that takes more than 60 s, `pub's history takes longer to read than fix
-  waits (60 s)`; with one rewritten, `pub's history was rewritten after ` and the previous tip.
+- With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the
+  user and the password of a URL removed; with an object of the history missing, `pub's history cannot be read whole (an
+  object of it is missing)`; with a history that takes more than 60 s, `pub's history takes longer to read than fix
+  waits (60 s)`; with one rewritten, `pub's history was rewritten after ` and the previous tip. Where the line records
+  no body and `First` stood at `ADR-1.2` with two bodies, it holds `its line does not say which "First" left ADR-1.2`.
