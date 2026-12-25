@@ -17754,14 +17754,24 @@ On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with
   `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`, and as does
   `tessr check --tree staged` once it is staged. Committed, `tessr check --tree HEAD` exits 1 with it, and so does
   `tessr setup converge` where `adr` has no Ledger yet. `tessr relink` of an unbound Entry to that path, with `--now`
-  and without, exits 1 with `E-RELINK-TARGET`.
+  and without, exits 1 with `E-RELINK-TARGET`. `tessr adopt` of a file that is no candidate, `docs/adr/a\xffb.txt`,
+  answers as it does for any such file.
 - **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without,
   each exit 1 with `E-DECLARE-PATH`.
 - **A Registry's path.** `tessr registry move adr --path` of a folder whose name holds the byte, with `--plan` and
   without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
-- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`.
+- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`, whose `next:` says to give
+  the title in UTF-8.
+- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`.
 - **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
   answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
   `docs/adr/ab.md`, the document is adopted under the next number.
 - **A link.** `[x](a%FFb.txt)` in an Entry resolves to the file `a\xffb.txt` beside it where git tracks that file, and
   is `E-LINK-TARGET` where none is.
+- **A link into a Registry that moves.** With that file tracked in `docs/adr` and `[x](docs/adr/a%FFb.txt)` in
+  `README.md`, among other documents that link into the folder, `tessr registry move adr --path docs/new` exits 0 and
+  rewrites every one of those links, this one to `docs/new/a%FFb.txt`.
+- **A move that waits.** Where the file of `ADR-1` moved to `docs/adr/a\xffb.md` on the default branch, `tessr sync`,
+  with `--plan` and without, prints the one line
+  `not recorded: the move of ADR-1, which waits for a file name in UTF-8` in place of `nothing to sync`, writes nothing
+  and exits 0.
