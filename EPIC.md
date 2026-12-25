@@ -45,6 +45,8 @@ None.
 
 ## Found beside the pieces, for the owner
 
+- Every other Registry has the silence of H14. With an Entry landed that the clone's older Ledger does not hold, `find`,
+  `status <key>` and the MCP door's `list` leave it out, exit 0, and say nothing. `brief` and `resolve` name the fetch.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
