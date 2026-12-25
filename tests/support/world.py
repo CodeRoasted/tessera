@@ -842,6 +842,11 @@ LEDGER_SAID = {
 """`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
+PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
+                         r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
+"""What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
+too*): printed by the commands that give a number (`GIVING`)."""
+GIVING = (("mint",), ("adopt",), ("sync",), ("draft", "stop"))
 HORIZON_NOTICE = "tessr: notice[horizon]: "
 """What a move of the horizon frees (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
 it, the commit hook's included."""
@@ -961,7 +966,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     for line in result.err.splitlines():
         assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line) or line == HOOK_NOTICE
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
-                or argv[:1] == ("check",) and DEBT_GROWN.match(line)), \
+                or argv[:1] == ("check",) and DEBT_GROWN.match(line)
+                or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
     for line in result.out.splitlines():
@@ -1317,9 +1323,11 @@ class World:
         self.git(repo, "remote", "set-head", name, "--auto")
 
     def clone(self, remote: Path, name: str) -> Path:
-        """A clone of `remote`, one of this world's clones (`stop_all`) from its creation, as `repo`'s is."""
+        """A clone of `remote`, one of this world's clones (`stop_all`) from its creation, as `repo`'s is. It holds what git
+        sends, as a clone of a real remote does: a clone of a local path copies the objects no ref names too, and with
+        them each Ledger head that a test had the remote lose, whose numbers a mint then passes over (ADR-2.2)."""
         path = self.root / name
-        self.git(self.root, "clone", "-q", str(remote), str(path))
+        self.git(self.root, "clone", "-q", "--no-local", str(remote), str(path))
         self.clones.append(path)
         return path
 

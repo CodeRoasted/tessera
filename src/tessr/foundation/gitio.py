@@ -1339,6 +1339,11 @@ _OVERLAY: contextvars.ContextVar[dict[str, str | None] | None] = contextvars.Con
 no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in place of the clone's."""
 
 
+def reads_overlaid() -> bool:
+    """Whether the caller reads refs that the clone does not hold (`overlaid`), as a plan does."""
+    return _OVERLAY.get() is not None
+
+
 class overlaid:
     """A context within which `Git.resolve` and `Git.refs` answer `read`, the refs a plan read from the remote
     (ADR-26.2.24.3), in place of the clone's, in this thread or task alone: a plan computes against the heads it read,
