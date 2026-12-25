@@ -49,18 +49,38 @@ def test_no_name_in_a_folder_that_root_closed_is_told_or_deleted(two, place):
     assert told.out == b"", f"the user reads a name in {told}"
 
 
-def test_a_file_put_where_root_s_mint_makes_a_new_one_is_not_written_over(two):
+def test_the_line_that_repairs_a_pack_lists_no_folder_behind_a_link(two):
     # refs: AC-draft-6aa761-1
-    """The user writes `DEC-2.md` once the number is granted, which `tessr` saw no file at."""
+    """The folder of packs is a link to one that root closed, which holds the clone's own pack, damaged, and another name.
+    Such a line names each `.keep` that it finds beside a damaged pack."""
+    clone, closed, word = two.clone(two.user), two.root / "closed", secrets.token_hex(8)
+    two.trusts(clone, clone.with_name("clone.git"))
+    two.ok(two.user, two.git_program, "repack", "-qad", cwd=clone)
+    packs = clone / ".git/objects/pack"
+    two.ok(two.user, "sh", "-c", 'cd "$1" && chmod u+w *.pack && for p in *.pack; do printf XXXXXXXXXXXXXXXX | dd of="$p" bs=1 seek=40 conv=notrunc '
+           '2>/dev/null; done && : > "pack-$2.keep"', "sh", str(packs), word)
+    own = two.tessr(two.user, clone, "check")
+    assert word in own.err.decode(), f"the premise: the line for the clone's own folder names that file: {own}"
+    two.kill_engines()
+    two.as_root("sh", "-c", 'cp -R "$1" "$2" && chown -R 0:0 "$2" && chmod 0700 "$2" && rm -rf "$1" && ln -s "$2" "$1" && '
+                            'rm -rf "$1/../../tessera"', "sh", str(packs), str(closed))
+    for argv in (("check",), ("brief", "DEC-1"), ("mint", "dec", "Next")):
+        said = two.tessr(ROOT, clone, *argv)
+        assert said.code != 0 and word not in (said.out + said.err).decode("utf-8", "replace"), f"{argv}: {said}"
+
+
+@pytest.mark.parametrize("after", [" push ", " fetch --quiet "], ids=["the push", "the fetch after it"])
+def test_a_file_put_where_root_s_mint_makes_a_new_one_is_not_written_over(two, after):
+    # refs: AC-draft-6aa761-1
+    """The user writes the document's file once its number is granted, where `tessr` saw none before the push."""
     clone = two.clone(two.user)
     two.trusts(clone, clone.with_name("clone.git"))
     place = clone / "docs/dec/DEC-2.md"
-    said = two.tessr(ROOT, clone, "mint", "dec", "Next", "--plan")
-    assert not place.exists(), said
-    between = Between(two, f'[ -e "{place}" ] || {{ printf "hers\\n" > "{place}" && chown {two.user} "{place}"; }}')
-    between.ready(asked=" push ")
+    between = Between(two, f'grep -q " push " "{two.root}/open-between/log" && [ ! -e "{place}" ] && '
+                           f'printf "hers\\n" > "{place}" && chown {two.user} "{place}"')
+    between.ready(asked=after)
     said = two.tessr(ROOT, clone, "mint", "dec", "Next", env=between.environment())
-    assert between.changes(), f"the premise: a push, after which she writes the file: {said}"
+    assert between.changes(), f"the premise: she writes the file once the number is granted: {said}"
     assert two.as_root("cat", str(place)) == "hers", f"her file is written over: {said}"
     assert said.code != 0 and str(place.relative_to(clone)) in (said.out + said.err).decode(), said
 
