@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | the builder writes 2 and 3 together | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad), under two judges | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -61,7 +61,19 @@ history shows that one section ever stood at that address. The smallest of three
 
 ## Changes outside this epic's files
 
-None yet.
+As of `epic/foreign-citations--build` b29b85ad. Our own file is `citations/foreign_history.py`.
+
+| File | Lines | What |
+|---|---|---|
+| `citations/scopes.py` | +7 -6 | `section_move`: message, `expected`, `next:` |
+| `engine/engine.py` | +23 -4 | `fix` runs in three parts: judge, read beside the queue, judge again and write |
+| `engine/service.py` | +29 -8 | `fix` and `_fix_plan`: the one call, `unproved` |
+| `doors/cli.py` | +31 -5 | the counts, the refusals, the exit code, one help line |
+| `foundation/errors.py` | +2 -1 | the meaning of `E-CITE-STALE` |
+| `CONTRIBUTING.md` | +1 -1 | the module table |
+
+`identity.py`, `pending.py` and `gitio.py` are untouched. The signatures and fields we use of `identity.py` are the same on
+`heph/fix-knows-4` (read, not run).
 
 ## Questions for the owner
 
@@ -69,8 +81,8 @@ None open. Questions 1 to 4 were answered by the orders F1 to F4.
 
 ## Next step
 
-1. The builder ends (`epic/foreign-citations--build`), with the tests joined there.
-2. The builder: one new module `src/tessr/citations/foreign_history.py`, called once from `Service.fix`. The tests expect that
-   name (`tests/system/test_layout.py`). Then a judge who wrote none of it.
+1. Two judges read b29b85ad: one the rule, one the reading, its time, its safety and its size. The tester sets the store's
+   object views aside, and adds the tests of the 60 s over several scopes and of one read at a time.
+2. A fresh builder takes what the judges refuse; the judges read again; the contract gets the sentences they ask for.
 3. Before the final branch: merge main (951afcf9 changes tests alone; #431 brings three criteria), and keep our three
    drafts after the last numbered criterion (order A4).
