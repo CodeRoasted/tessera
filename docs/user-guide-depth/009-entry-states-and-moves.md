@@ -202,7 +202,7 @@ fetched from origin: default branch main unchanged
   decisions  ledger unchanged
 configuration: default branch at bddcdc90a195
 relinked DEC-2 docs/decisions/DEC-2-cache-reads.md (line in .tessera/moves)
-next: git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
+next: git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/.gitattributes .tessera/moves; land that commit on main (merge or pull request)
 $ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote"
 ```
 
