@@ -10033,6 +10033,7 @@ class Service:
             ("draft", lambda: self._draft(preset, plan, defaults, answers)), ("validate", self._validate_landed),
             ("converge", converged),
             ("hooks", lambda: self.hooks_install(plan)))
+        waiting: converge.Waiting | None = None
         for step, run in chain:
             try:
                 answer = run()
@@ -10046,12 +10047,13 @@ class Service:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code}
             except TesseraError as exc:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code, **exc.extra}
+            if step == "converge":
+                waiting = answer.pop("waiting", None)
             steps.append({"step": step, "answer": answer})
             if step == "draft" and (answer.get("plan") or answer["drafted"] or answer.get("nothing_declared")):
                 if answer["drafted"] and self._unlanded():
                     steps.append({"step": "hooks", "answer": self.hooks_install()})
                 return {"steps": steps, "next": answer.get("next")}
-        waiting = steps[2]["answer"].pop("waiting", None)
         if plan:
             creation = self._init_creation()
             return _noticed({"steps": steps, "next": None, **({"creation": creation} if creation is not None else {})},

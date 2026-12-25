@@ -69,8 +69,6 @@ def test_the_clone_s_own_folder_is_taken_in_each_spelling_that_the_disk_takes(wo
         assert result.code == 1 and "error[E-ADOPT-" in result.err, result
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="spelled_below follows a link whose name differs from the clone's "
-                   "by its case alone, against its own words: a link to the working tree is another folder")
 def test_a_link_to_the_clone_is_another_folder_however_it_is_named(world):
     repo = landed(world)
     write_lf(repo / "docs/dec/new.md", "# New\n")

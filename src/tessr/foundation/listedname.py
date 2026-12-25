@@ -37,9 +37,18 @@ def spelled_below(worktree: Path, path: str) -> str | None:
     """`path`, an absolute path, from `worktree`, where one of its folders is that working tree in another spelling that
     the disk takes for it; else None. A link to the working tree is another folder."""
     for above in (Path(path), *Path(path).parents):
-        if _folded(str(above)) == _folded(str(worktree)) and os.path.lexists(above):
-            return os.path.relpath(path, above) if os.path.samefile(above, worktree) else None
+        if _folded(str(above)) == _folded(str(worktree)):
+            return os.path.relpath(path, above) if _one_folder(above, worktree) else None
     return None
+
+
+def _one_folder(spelled: Path, worktree: Path) -> bool:
+    """Whether each folder on the way to `spelled`, itself the last, is the one on the way to `worktree`, no link followed."""
+    try:
+        return all(os.path.samestat(os.lstat(one), os.lstat(other)) for one, other in
+                   zip((spelled, *spelled.parents), (worktree, *worktree.parents), strict=True))
+    except (OSError, ValueError):
+        return False
 
 
 def _folded(name: str) -> str:
