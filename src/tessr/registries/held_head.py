@@ -5,6 +5,7 @@ counter stays the Ledger's own: only the numbers they record are passed over."""
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
@@ -24,6 +25,8 @@ LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
 """How long git's log of a view is read alone after a search: by default, git can drop an entry once it is 30 days old."""
 _READ_AT_ONCE = 4096
 _COMMITTED = b"\ncommitter " + ledger.IDENTITY + b"\n"
+_LACKED = re.compile(rb"\bnot our ref ([0-9a-f]{40,64})\b")
+"""What a remote answers a fetch that asks for an object it does not have."""
 
 
 @dataclass(frozen=True)
@@ -40,7 +43,7 @@ class Said:
 class Known:
     """What an engine knows of the Ledger commits of its clone, in the stores it keeps for every command it serves: what each says of itself, which
     never changes; `listed`, those the last search found, with the state of the object store it read (`_store`); and `unserved`,
-    the heads whose files the remote answered it no longer gives."""
+    the heads that the remote said it lacks a file of."""
 
     said: gitio.Memo[str, Said | None] = field(default_factory=gitio.Memo)
     listed: gitio.Memo[str, tuple[tuple, tuple[str, ...]]] = field(default_factory=gitio.Memo)
@@ -270,11 +273,22 @@ def _files_of(tree: bytes, width: int) -> set[str]:
     return out
 
 
-def _brought(git: Git, remote: str, files: Collection[str]) -> bool:
-    """Whether one fetch by id brought every one of `files`: the remote refuses it whole for one it no longer has."""
-    return git.run("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+@dataclass(frozen=True)
+class _Fetch:
+    """How one fetch by id ended: `whole`, it brought every file, and `lacked`, the files that the remote says it does not
+    have, none where the fetch broke."""
+
+    whole: bool
+    lacked: frozenset[str]
+
+
+def _fetch(git: Git, remote: str, files: Collection[str]) -> _Fetch:
+    """One fetch of `files` by id: the remote refuses it whole for one it no longer has."""
+    done = git.run("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
                    "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no", "--refmap=", "--no-filter",
-                   "--stdin", remote, input_bytes="".join(f"{one}\n" for one in sorted(files)).encode("ascii")).returncode == 0
+                   "--stdin", remote, input_bytes="".join(f"{one}\n" for one in sorted(files)).encode("ascii"))
+    named = {one.decode("ascii") for one in _LACKED.findall(done.stderr)} if done.returncode != 0 else set()
+    return _Fetch(done.returncode == 0, frozenset(named.intersection(files)))
 
 
 @dataclass(frozen=True)
@@ -476,23 +490,23 @@ class Holder:
 
     def _readable(self, base: str, commits: set[str], unread: Collection[str]) -> tuple[set[str], frozenset[str]]:
         """Those of `commits` whose files can be read, and those whose files the remote no longer gives. In a partial clone, only
-        a commit that `base` does not descend from is read, and the files it lacks are asked of the remote once: none of
-        `unread`, which an earlier run asked for."""
+        a commit that `base` does not descend from is read, and the files that the newest of them lack are asked of the remote: an
+        older one gave nothing that they do not record. None of `unread` is asked for, which the remote told an earlier run it
+        lacks; a head whose fetch broke is in neither set, and the next run asks for it."""
         if not commits or not fetchlines.partial(self.git):
             return commits, frozenset()
-        apart = {commit for one in _apart(self.git, base, commits) for commit in one.parents if commit in commits}
-        lacking = _lacking(self.git, apart)
-        asked = {commit: files for commit, files in lacking.items()
-                 if files and commit not in unread and commit not in self.known.unserved}
+        histories = _apart(self.git, base, commits)
+        lacking = _lacking(self.git, {commit for one in histories for commit in one.parents if commit in commits})
+        asked = {commit: lacking[commit] for one in histories for commit in one.newest()
+                 if lacking.get(commit) and commit not in unread and commit not in self.known.unserved}
         if asked:
-            if not _brought(self.git, self.remote, frozenset().union(*asked.values())) and len(asked) > 1:
-                for files in asked.values():
-                    _brought(self.git, self.remote, files)
-            lacking.update(_lacking(self.git, asked))
-            refused = [commit for commit in asked if lacking[commit]]
-            if refused and self.git.run("ls-remote", self.remote, "HEAD").returncode == 0:
-                for commit in refused:
+            files = frozenset().union(*asked.values())
+            fetched = _fetch(self.git, self.remote, files)
+            for commit, its in asked.items():
+                alone = fetched if fetched.whole or its == files or its & fetched.lacked else _fetch(self.git, self.remote, its)
+                if alone.lacked:
                     self.known.unserved.keep(commit, True)
+            lacking.update(_lacking(self.git, asked))
         return ({commit for commit, files in lacking.items() if not files},
                 frozenset(commit for commit, files in lacking.items() if files and commit in self.known.unserved))
 

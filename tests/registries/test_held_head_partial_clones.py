@@ -167,8 +167,6 @@ sys.exit(served.wait())
 
 
 @posix
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a fetch that broke, and an ls-remote that answers after it, "
-                                                              "have S taken for thrown away")
 @pytest.mark.parametrize("act", [("adopt", "docs/adr/loose.md", "--plan"), ("mint", "adr", "As it breaks")],
                          ids=["a plan", "a mint"])
 def test_a_line_that_broke_once_does_not_have_the_head_taken_for_thrown_away(world, act):
