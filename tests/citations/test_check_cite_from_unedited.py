@@ -9,7 +9,6 @@ no Registry; and JOB-1, a row of `docs/jobs.md` shorter than JOB-2 below it. B d
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -90,7 +89,7 @@ FORMS = {"as-it-was": lambda text: text, "crlf": lambda text: text.replace("\n",
 
 
 def _built(builder, name: str) -> Path:
-    repo = local_repo_with(builder, FILES, registries=REGISTRIES, name="clone")
+    repo = local_repo_with(builder, FILES, registries=REGISTRIES, name=name)
     service = Service(repo)
     service.begin_operation()
     service.adopt([PAGE], False)
@@ -98,10 +97,7 @@ def _built(builder, name: str) -> Path:
     builder.write_config(repo, REGISTRIES + SHAPE % "new", remote="")
     builder.commit_all(repo, "B: who may cite the notes, on new entries")
     builder.stop_all()
-    root = builder.root / name
-    shutil.move(repo, root)
-    builder.clones.remove(repo)
-    return root
+    return repo
 
 
 class Clone:
