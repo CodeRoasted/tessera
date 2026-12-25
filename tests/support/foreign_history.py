@@ -36,6 +36,8 @@ MOVES = ".tessera/moves"
 CONFIGURATION = ".tessera/registries.toml"
 HISTORIES = "tessera/histories"
 STORE = "tessera/scopes/pub.git"
+VIEWS = "tessera/view/"
+"""Where the store holds its object views, which any read of it may write."""
 REMOTE = "tessera-scope"
 """The repository operand of every fetch of a history (ADR-29.2.4)."""
 READ_SECONDS = 70.0
@@ -166,7 +168,7 @@ SHIM = APPEND + "import json, os, sys, time\n\n\n" + inspect.getsource(subcomman
 DIRECTORY, REAL = {directory!r}, {real!r}
 ACTS = os.path.join(DIRECTORY, "acts.json")
 argv = sys.argv[1:]
-told = dict(pid=os.getpid(), argv=argv, history=0)
+told = dict(pid=os.getpid(), argv=argv, history=0, time=time.time(), child=None)
 places = [*argv, os.getcwd(), os.environ.get("GIT_DIR", "")]
 if any("/tessera/histories" in place.replace(os.sep, "/") for place in places):
     while True:
@@ -176,15 +178,20 @@ if any("/tessera/histories" in place.replace(os.sep, "/") for place in places):
             break
         except FileExistsError:
             pass
-_append(os.path.join(DIRECTORY, "log.jsonl"), json.dumps(told) + "\\n")
 act = json.load(open(ACTS, encoding="utf-8"))
+acts = told["history"] and act["at"] and (told["history"] == act["at"] or act.get("on") and told["history"] > act["at"])
+if acts and act["does"] == "hang":
+    import subprocess
+
+    told["child"] = subprocess.Popen([sys.executable, "-IS", "-c", "import time; time.sleep(180)"]).pid
+_append(os.path.join(DIRECTORY, "log.jsonl"), json.dumps(told) + "\\n")
 at = subcommand_at(argv)
 if act.get("disobeys"):
     os.environ.pop("GIT_NO_LAZY_FETCH", None)
     if argv[at:at + 1] == ["version"] or "--version" in argv[:1]:
         print("git version 2.34.1")
         sys.exit(0)
-if told["history"] and told["history"] == act.get("at"):
+if acts:
     _append(os.path.join(DIRECTORY, "acted"), "")
     if act["does"] == "fail":
         sys.stderr.write(act["says"] + "\\n")
@@ -242,7 +249,8 @@ class Shim:
 
     def acts(self, at: int | None = None, does: str = "", **more) -> None:
         """The record cleared. The `at`-th git process that reads a history from now on `does` one thing in place of its
-        work: `fail`, `says` its line of error; `hang`, for ever; `hold`, until `release`, then its work. `lists`: each
+        work: `fail`, `says` its line of error; `hang`, for ever, a child of it
+        holding its pipes; `hold`, until `release`, then its work. `on`: so does each one after it. `lists`: each
         fetch of a history is followed by a listing of the objects that repository then holds (`objects`).
         `loses_after`, `loses`: after that many processes, a fetch among them, that object is no longer held.
         `disobeys`: git reads no `GIT_NO_LAZY_FETCH`, and says a version that knows none."""
@@ -263,9 +271,13 @@ class Shim:
         return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
 
     def started(self) -> list[dict]:
-        """Every git process, in the order they started, each its `argv`, its `pid`, and `history`, its place among
-        those that read a history, 0 for one that does not."""
+        """Every git process, in the order they started, each its `argv`, its `pid`, the `time` it started, the
+        `child` it left, if any, and `history`, its place among those that read a history, 0 for one that does not."""
         return self._lines("log.jsonl")
+
+    def pids(self) -> list[int]:
+        """Each git process that read a history, and each child that one left."""
+        return [pid for told in self.started() if told["history"] for pid in (told["pid"], told["child"]) if pid]
 
     def history(self) -> list[list[str]]:
         """The arguments of each git process that read a history."""
@@ -324,18 +336,21 @@ def object_ids(world, repo: Path) -> set[str]:
 
 class Kept:
     """What no run of `tessr fix` changes in `priv`, read when made and compared by `same`: every file of the Scope's
-    store, the objects of the clone's own; and that no history stays."""
+    store, its object views aside (`VIEWS`), the objects of the clone's own; and that no history stays."""
 
     def __init__(self, world, scopes: Scopes):
         self.world, self.priv = world, scopes.priv
         self.directory = git_dir(world, scopes.priv)
-        self.store = bytes_under(self.directory / STORE)
+        self.store = self._stored()
         assert "shallow" in self.store and "HEAD" in self.store, f"no shallow store of pub: {sorted(self.store)}"
         self.foreign = object_ids(world, scopes.pub_remote) - object_ids(world, scopes.priv)
         assert self.foreign, "priv's clone holds every object of pub already"
 
+    def _stored(self) -> dict[str, bytes]:
+        return {name: data for name, data in bytes_under(self.directory / STORE).items() if not name.startswith(VIEWS)}
+
     def same(self, when: str) -> None:
-        now = bytes_under(self.directory / STORE)
+        now = self._stored()
         changed = sorted(name for name in {*now, *self.store} if now.get(name) != self.store.get(name))
         assert not changed, f"{when}: files of the store of pub changed: {changed}"
         entered = object_ids(self.world, self.priv) & self.foreign
@@ -394,12 +409,15 @@ def _git_at_work(root: Path, sessions: set[int]) -> list[str]:
 
 def nothing_runs(world, shims: Sequence[Shim], when: str, sessions: set[int] = frozenset(),
                  seconds: float = 5.0) -> None:
-    """No git process that `shims` saw read a history still runs, nor, on Linux, any git below the world's root, those
-    of `sessions` (a test's own server) aside: read for `seconds`, for a process that was ended to be gone."""
+    """No git process that `shims` saw read a history still runs, nor a child that one left, nor, on Linux, any git
+    below the world's root, those of `sessions` (a test's own server) aside: read for `seconds`, for a process that was
+    ended to be gone."""
     deadline = time.monotonic() + seconds
     while True:
-        running = [f"{told['pid']} (git {' '.join(told['argv'])})" for shim in shims for told in shim.started()
-                   if told["history"] and alive(told["pid"])] + _git_at_work(world.root, sessions)
+        running = [f"{told['pid']}, its child {told['child']} (git {' '.join(told['argv'])})" for shim in shims
+                   for told in shim.started() if told["history"]
+                   and any(alive(pid) for pid in (told["pid"], told["child"]) if pid)]
+        running += _git_at_work(world.root, sessions)
         if not running:
             return
         assert time.monotonic() < deadline, f"{when}: still running {seconds:g} s after the answer: {running}"
