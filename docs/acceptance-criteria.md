@@ -2529,11 +2529,12 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
   `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
   adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, in a clone holding no Ledger, which fetches
-  once for the two reads and finds none on the remote, `resolve` and `brief` of `ERC-20` give `isError: true` with
-  `E-CHECK-LEDGER` and `next: tessr system fetch && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief
-  ERC-20`; a command-line read whose fetch fails gives the same `next:`, which, run as printed once the remote is
-  reachable, answers as the first command above. No answer of `resolve` or `brief` before the first convergence reads
-  `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number the initialisation adopts.
+  once for the two reads and finds none on the remote, `resolve` and `brief` of `ERC-20` answer from the files. Where
+  that fetch fails, they give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch && tessr resolve
+  ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails gives the same
+  `next:`, which, run as printed once the remote is reachable, answers as the first command above. No answer of
+  `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number
+  the initialisation adopts.
 - (amended on 2026-12-08, to sign) On that fixture, with `ERCS/erc-721.md` holding a Citation of `ERC-791` and listed
   in `citations.debt`, both landed on `main`, before any convergence: `tessr check --tree default --verbose`, run from
   the command line in a fresh clone, exits 0, its `ercs` line `  ercs absent, judged as its initialisation: counter
