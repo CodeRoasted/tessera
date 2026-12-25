@@ -341,7 +341,7 @@ class Clear:
         return (folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _shown(self, path: Path) -> str:
-        return path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
+        return ownfiles.shown(self.worktree, self.git.git_dir(), path)
 
     def _hooks(self, kept: list[dict[str, Any]]) -> list[Path]:
         removed = []
@@ -680,7 +680,11 @@ class Clear:
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
         self._worktree_part(plan)
         for path in plan.hooks:
-            path.unlink()
+            inside = ownfiles.below(self.worktree, self.git.git_dir(), path)
+            for name in inside:
+                ownfiles.remove(self.worktree, name)
+            if not inside:
+                path.unlink()
         state = self.state
         then = None
         if any(edit.tracked for edit in plan.edits):
@@ -798,16 +802,10 @@ class Clear:
             if edit.after is None:
                 if ownfiles.is_file(self.worktree, edit.path):
                     ownfiles.remove(self.worktree, edit.path)
-                self._prune((self.worktree / edit.path).parent)
+                ownfiles.prune(self.worktree, edit.path.rpartition("/")[0])
             else:
                 ownfiles.write(self.worktree, edit.path, edit.after.encode("utf-8"))
                 if edit.tracked:
                     staged.append(edit.path)
         if staged:
             self.git.check("add", "--", *staged)
-
-    def _prune(self, folder: Path) -> None:
-        while folder != self.worktree and folder.is_relative_to(self.worktree) and folder.is_dir() \
-                and not any(folder.iterdir()):
-            folder.rmdir()
-            folder = folder.parent

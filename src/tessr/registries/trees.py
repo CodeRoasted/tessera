@@ -506,8 +506,10 @@ class WorktreeTree(Tree):
                       key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def rewritable(self, paths: list[str]) -> None:
-        """Refuse an in-place rewrite of a file whose git conversion changes more than its line endings
-        (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not hold on the disk's."""
+        """Refuse an in-place rewrite of a file that a link leads out of the clone (`ownfiles`), and of one whose git
+        conversion changes more than its line endings (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not
+        hold on the disk's."""
+        ownfiles.allow_folders(self.git.worktree, paths)
         committed = self.read_many(paths)
         for path in sorted(paths, key=lambda name: name.encode("utf-8", "surrogateescape")):
             disk = self.shown(path)

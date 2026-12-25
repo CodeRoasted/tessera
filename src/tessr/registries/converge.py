@@ -15,7 +15,8 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation import ownfiles
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, escaped, fail, operand
 from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -1105,6 +1106,29 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
     return evidences
 
 
+def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_file: bool,
+                  then: Callable[[str], str] | None = None) -> None:
+    """Refuse a command that would write a document of the Registry `key` at `path`, its folder or a file of its rows,
+    before it takes a number, where a link leads there (ADR-draft-32c1f8-13.2.6): out of the clone, as `ownfiles` says;
+    inside it, `E-CONVERGE-PATH`, its `next:` what `then` says of the true path, else that path declared."""
+    from ..config.detect import toml_string
+
+    kind = "file" if is_file else "folder"
+    true = ownfiles.storage(git.worktree, path, kind)
+    if true is None:
+        return
+    if then is not None:
+        action = then(true) if true.isprintable() else f"rename that {kind}, then run the command again"
+    else:
+        assert state is not None
+        declared = (f"put {toml_string(true)} in place of {toml_string(path)} in the files of [{GLOBAL_KEY}]"
+                    if state.names is not None and key == state.names.key
+                    else f"set path = {toml_string(true)} in [registries.{key}.storage]")
+        action = f"{declared} of {REGISTRIES_FILE}, land that change on {state.default_branch}, then run the command again"
+    raise fail("E-CONVERGE-PATH", key, f"a link leads to the {kind} that holds the registry's documents, and git lists no "
+               "file through one", f"a {kind} that no link leads to", f"{escaped(path)} leads to {escaped(true)}", action)
+
+
 def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
          create_global: Callable[[int | None], Creation] | None, starting: Starting, confirm: bool = True
          ) -> tuple[list[Action], dict[str, TesseraError]]:
@@ -1201,6 +1225,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                                f"a directory at {registry.path}", f"a file at {blocker.relative_to(git.worktree).as_posix()}",
                                "move that file away or change the storage path")
                 if not directory.exists() and (key in missing or key not in absent):
+                    allow_storage(git, state, key, registry.path, False)
                     actions.append(Action("create-directory", key, {"path": registry.path}))
             def initialised() -> Action:
                 cleared = cleared_counter(git, state, registry.prefix)
@@ -1337,7 +1362,7 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
     if action.kind == "create-directory":
         try:
-            (Path(git.worktree) / action.detail["path"]).mkdir(parents=True, exist_ok=True)
+            ownfiles.make_folder(git.worktree, action.detail["path"])
         except OSError as exc:
             raise fail("E-CONVERGE-PATH", action.registry, "the storage directory cannot be created",
                        f"a directory at {action.detail['path']}", str(exc),

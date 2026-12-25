@@ -444,7 +444,7 @@ def _line_starts(text: str) -> list[int]:
 
 
 class _Planned(NamedTuple):
-    """One file `tessr setup agents` manages: its path from the working tree, the text it holds (None when absent), the
+    """One file `tessr setup agents` manages: its true path from the working tree, the text it holds (None when absent), the
     text this build writes there, and whether it exists as a managed file: a file present, or, for an instruction file,
     a file holding the block (ADR-26.2.21)."""
 
@@ -499,7 +499,7 @@ def _planned(worktree: Path, state: DesiredState, without: frozenset[str] = froz
                            (PLUGIN_HOOKS_PATH, PLUGIN_HOOKS), (MARKETPLACE_PATH, marketplace(state))):
         if relative not in apart:
             before = ownfiles.text(worktree, relative)
-            planned.append(_Planned(relative, before, text, before is not None))
+            planned.append(_Planned(ownfiles.place(worktree, relative), before, text, before is not None))
     return planned
 
 
