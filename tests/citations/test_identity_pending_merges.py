@@ -128,6 +128,41 @@ def test_what_one_parent_alone_says_of_a_row_is_heard_from_either_branch(world):
     read_as_owed(world, ONE_PARENT_ALONE)
 
 
+BETWEEN = (ALPHA, NEW, BETA, GAMMA)
+
+
+def worded(first: int, second: int) -> str:
+    return f"# List\n\n- {at(first)}, kept\n- {at(second)}\n"
+
+
+OLD_ROWS = {
+    "both rows": (Merge(bare(1, 2), REPAIRED, ((START, bare(1, 2) + "\nA line more.\n"),), INSERTED, bare(1, 2), ()), (2, 3)),
+    "two rows exchanged": (Merge(bare(1, 2), REPAIRED, ((START, bare(2, 1)),), INSERTED, bare(2, 1), ()), (3, 2)),
+    "a row out": (Merge(bare(1, 2), REPAIRED, ((START, bare(2)),), INSERTED, bare(2), ()), (3,)),
+    "a word on one row, the other out beside the repair": (
+        Merge(bare(1, 2), ((START, bare(1)), (INSERTED, bare(2))), ((START, worded(1, 2)),), INSERTED, worded(1, 2), ()),
+        (2, 3)),
+    "a row added": (Merge(bare(1, 2), REPAIRED, ((START, bare(1, 2, 3)),), INSERTED, bare(1, 2, 3), ()), (2, 3, 4)),
+    "a second row for the first item": (
+        Merge(bare(1, 2), REPAIRED, ((START, bare(1, 2, 1)),), INSERTED, bare(1, 2, 1), ()), (2, 3, 2)),
+    "a row out below an item inserted": (
+        Merge(bare(1, 2, 3), ((BETWEEN, bare(1, 3, 4)),), ((START, bare(1, 3)),), BETWEEN, bare(1, 3), ()), (1, 4)),
+}
+"""The list of the side that did not hold the insertion, which the merge's author takes whole over the repaired one; and
+the numbers of the items that its rows mean."""
+
+
+def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """The other side's repair gave one of these rows the bytes of its neighbour, and neither side told the author."""
+    scenes = {name: scene for name, (scene, _) in OLD_ROWS.items()}
+    wrong = [f"{name}: {where}: row {row + 1} of {numbers_of(scenes[name].merged)} is left on {left}, not {right}"
+             for where, told in Merges(world, scenes).everywhere().items() for name, (_, meant) in OLD_ROWS.items()
+             for row, (left, right) in enumerate(zip(told[name].rows, meant, strict=True))
+             if left != right and told[name].said[row] != ASKED]
+    assert not wrong, "\n".join(wrong)
+
+
 def renamed(merge: Merge, branch: str) -> Merge:
     return Merge(merge.text, merge.main, merge.side, merge.items, merge.merged, merge.owed, merge.by_git, branch,
                  merge.past_the_hook)
