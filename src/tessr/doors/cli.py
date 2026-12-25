@@ -5105,7 +5105,7 @@ def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
         sys.stdout.flush()
     for path in files:
         print(f"tessr: {colour.err.notice('unread')}: {escaped(path)}: tessr failed to read this file, so this answer "
-              f"leaves it out\n{colour.err.next('tessr check, which names the failure', '  ')}", file=sys.stderr)
+              f"leaves it out\n{colour.err.next('tessr check', '  ')}", file=sys.stderr)
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,

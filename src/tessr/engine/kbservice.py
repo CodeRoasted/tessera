@@ -617,7 +617,7 @@ class KnowledgeService:
 
     # -- what the engine asks of every service ---------------------------------------------------------------------
 
-    def begin_operation(self) -> None:
+    def begin_operation(self, afresh: bool = False) -> None:
         return None
 
     def drop_index(self) -> bool:

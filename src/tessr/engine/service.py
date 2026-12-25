@@ -2262,10 +2262,11 @@ class Service:
         except TesseraError:
             return None
 
-    def begin_operation(self) -> None:
+    def begin_operation(self, afresh: bool = False) -> None:
         """Start recording the desired state an operation reads, on this thread; a deleted index reads as cold, and
-        drops the warm graph with the record cache (AC-225)."""
-        if self.index.begin_request():
+        drops the warm graph with the record cache (AC-225), as does `afresh`: an earlier read left out a file
+        (`leftout.files`), which the graph then holds no more of, so this one reads it again."""
+        if self.index.begin_request() or afresh:
             self._warm = None
         self._operation.coordinate = None
         self._operation.read = False
@@ -9485,11 +9486,6 @@ class Service:
         self.index.clear()
         self._warm = None
         return {"rebuilt": True}
-
-    def drop_warm(self) -> None:
-        """The warm graph dropped, which holds what a read left out (`leftout.files`), its citation table being built on
-        first use: the next read reads the file again, and says so."""
-        self._warm = None
 
     def drop_index(self) -> bool:
         """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may

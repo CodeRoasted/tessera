@@ -325,6 +325,11 @@ class Engine:
         # written on the worker's thread alone; empty between two side effects.
         self.index_cleared = False
         """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
+        self.left_out = False
+        """Whether a read left out a file, or compared with a tree that holds one, since the last one began (`read`)."""
+        self.unread_lock = threading.Lock()
+        self.unread_told: set[tuple[str, str]] = set()
+        """Each file a reader failed on, with the reason, whose trace the log holds (`unread`)."""
         self.serving: list[Progress] = []
         service.lost = self.lost
         # The connections being answered: each from its acceptance, or from its next request line once an answer
@@ -551,7 +556,8 @@ class Engine:
         found = leftout.Gathered()
 
         def run() -> Any:
-            self.service.begin_operation()
+            afresh, self.left_out = self.left_out, False
+            self.service.begin_operation(afresh)
             return _stamped(job(), self.service.coordinate_read)
 
         def served() -> Any:
@@ -562,7 +568,8 @@ class Engine:
                     return gitio.serve(run)
             finally:
                 if found.met:
-                    self.service.drop_warm()
+                    self.left_out = True
+                    self.unread(found.met)
 
         def answered(result: Any) -> Any:
             if not found.files or progress.request == CHECKED:
@@ -606,6 +613,16 @@ class Engine:
               f"in a defect that one of its records may have caused: {type(exc).__name__}: {exc}".replace("\n", " | "),
               file=sys.stderr, flush=True)
         return True
+
+    def unread(self, files: dict[str, leftout.Failure]) -> None:
+        """The trace of each failure to read one of `files` written to the log, once a file and reason."""
+        for path, failure in files.items():
+            with self.unread_lock:
+                told = (path, failure.reason) in self.unread_told
+                self.unread_told.add((path, failure.reason))
+            if not told:
+                print(f"tessr engine {os.getpid()}: failed to read {ascii(path)}: {failure.trace}", file=sys.stderr,
+                      flush=True)
 
     def advancing(self, seen: list[Any]) -> None:
         """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
@@ -1022,8 +1039,9 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
     to the engine's log as one line, and the read that needs the records derives them itself and gives its own
     answer."""
     try:
-        with gitio.requesting(f"the engine's {name}"), leftout.gathering():
+        with gitio.requesting(f"the engine's {name}"), leftout.gathering() as found:
             gitio.serve(derive)
+        engine.unread(found.met)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
         print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)
@@ -1631,6 +1649,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                         payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits,
                                                  engine.service.measure())
                 except TesseraError as exc:
+                    if isinstance(exc, leftout.Unread):
+                        engine.unread(exc.files)
                     status = 422 if exc.exit_code == EXIT_REFUSED else 503
                     payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
                                **({} if clone is None else {"clone": clone})}

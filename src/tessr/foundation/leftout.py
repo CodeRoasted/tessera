@@ -12,9 +12,6 @@ interrupt, which is no `Exception`. Each is the request's own."""
 from __future__ import annotations
 
 import contextlib
-import os
-import sys
-import threading
 import traceback
 from collections.abc import Iterator
 from contextvars import ContextVar
@@ -54,8 +51,6 @@ class Gathered:
 
 
 _GATHERED: ContextVar[tuple[Gathered, ...]] = ContextVar("tessr-unread", default=())
-_LOGGED: set[tuple[str, str]] = set()
-_LOG_LOCK = threading.Lock()
 
 
 def failure_of(exc: Exception) -> Failure | None:
@@ -86,17 +81,9 @@ def findings(files: dict[str, Failure]) -> list[Diagnostic]:
 
 
 def met(files: dict[str, Failure]) -> None:
-    """`files`, which a reader failed on, noted for the read that gathers them, else refused (`Unread`); each trace is in
-    the engine's log once."""
+    """`files`, which a reader failed on, noted for the read that gathers them, else refused (`Unread`)."""
     if not files:
         return
-    for path, failure in files.items():
-        with _LOG_LOCK:
-            told = (path, failure.reason) in _LOGGED
-            _LOGGED.add((path, failure.reason))
-        if not told:
-            print(f"tessr engine {os.getpid()}: failed to read {ascii(path)}: {failure.trace}", file=sys.stderr,
-                  flush=True)
     gathered = _GATHERED.get()
     if not gathered:
         raise Unread(files)
