@@ -4,6 +4,7 @@ grants a number after it read the scope is refused and writes nothing, and the n
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from support.oddfiles import (CONFIG, FILES, IGNORE, REGISTRIES, TWO, UNREADABLE
 from support.restore import land
 from support.union import git_run
 from support.view import ok
-from support.world import World, local_repo_with, write_lf
+from support.world import World, index_root, local_repo_with, write_lf
 
 INTERNAL, UNKNOWN = "E-ENGINE-INTERNAL", "E-CITE-UNKNOWN"
 BAD, GOOD, OTHER = "bad.md", "good.md", "other.md"
@@ -24,6 +25,8 @@ BAD_TEXT = f"See DEC-1. {UNREADABLE}\n"
 AT_BAD = (INTERNAL, f"{BAD}:1:1")
 BOTH = [(UNKNOWN, f"{OTHER}:1:5"), AT_BAD]
 """The findings of `with_a_bad_file`'s repository, sorted."""
+MADE_AGAIN = "the Derived index was deleted"
+"""What the engine's log says when a failure made it delete the index and read again."""
 NOTICE = f"tessr: notice[unread]: {BAD}"
 
 
@@ -219,6 +222,27 @@ def test_the_next_run_of_the_same_engine_reads_the_file_again(world):
     answer = ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief").json()
     assert "unread" not in answer and citers(world, repo, "DEC-1") == [f"{BAD}:1", f"{GOOD}:1"]
     assert engine_pid(repo) == engine, "another engine answered"
+
+
+@pytest.mark.parametrize("argv", [("check", "--json"), ("brief", "DEC-1", "--json")], ids=["check", "brief"])
+def test_a_damaged_record_of_the_index_is_no_failure_of_its_file(world, argv):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-29.2.5
+    repo = odd_repo(world)
+    put(world, repo, {GOOD: "See DEC-1.\n", OTHER: "See DEC-999.\n"})
+    world.git(repo, "commit", "-q", "-m", "two files that cite")
+    wanted = world.tessr(repo, *argv)
+    ok(world.tessr(repo, "system", "engine", "stop"), "engine stop")
+    blob = world.git(repo, "rev-parse", f"HEAD:{GOOD}")
+    damaged = [path for path in (index_root(repo) / "citations").glob("*.json") if blob in path.read_text("utf-8")]
+    assert damaged, "the index holds no record of the file"
+    for path in damaged:
+        record = json.loads(path.read_text("utf-8"))
+        record["value"]["citations"] = ["no citation"]
+        write_lf(path, json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+    log = repo / ".git/tessera/engine.log"
+    before = log.read_text("utf-8").count(MADE_AGAIN)
+    assert world.tessr(repo, *argv) == wanted
+    assert log.read_text("utf-8").count(MADE_AGAIN) == before + 1, "the damaged record stopped no read"
 
 
 def test_a_debt_file_that_fails_is_an_error(world):
