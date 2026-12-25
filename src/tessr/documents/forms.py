@@ -420,9 +420,9 @@ def _section_parents(sections: list[_Heading]) -> dict[int, _Heading | None]:
 def _section_last_line(document: Document, sections: list[_Heading], index: int) -> int:
     heading = sections[index]
     end = len(document.source)
-    for later in sections[index + 1:]:
-        if later.level <= heading.level:
-            end = later.block.start_line - 1
+    for at in range(index + 1, len(sections)):
+        if sections[at].level <= heading.level:
+            end = sections[at].block.start_line - 1
             break
     return _trim_blank(document, heading.block.start_line, end)
 
@@ -557,18 +557,19 @@ def default_table(data: bytes, entry_id: str, slugs: str = DEFAULT_POLICY, row: 
     address_of: dict[int, str] = {}
     anchors: list[tuple[_Anchor, str | None]] = []
     slot_of: dict[int, str] = {}
-    taken: dict[int, set[str]] = {}
+    taken: dict[int, dict[str, int]] = {}
     for index, heading in enumerate(sections):
         anchor, text = _heading_anchor(heading, errors)
         base = slug(plain_text(text, document.refmap), slugs)
         parent = parents[id(heading.block)]
-        siblings = taken.setdefault(id(parent.block) if parent is not None else 0, set())
+        siblings = taken.setdefault(id(parent.block) if parent is not None else 0, {})
         final = base
-        suffix = 2
+        suffix = siblings.get(base, 2)  # Every suffix below is taken: a slug, and the first one to try after it.
         while final in siblings:
             final = f"{base}-{suffix}"
             suffix += 1
-        siblings.add(final)
+        siblings[base] = suffix
+        siblings.setdefault(final, 2)
         final_slug[id(heading.block)] = final
         parent_address = address_of[id(parent.block)] if parent is not None else entry_id
         address = f"{entry_id}.{anchor.value}" if anchor is not None else f"{parent_address}.{final}"

@@ -20,6 +20,7 @@ from typing import Any, Callable
 from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
+from ..documents.markdown import line_bytes, line_texts, plain_text, split_row
 from ..documents.rows import TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
@@ -173,8 +174,11 @@ def card(graph: Graph, found: dict[str, Any], by_name: bool = False) -> dict[str
     span = graph.span_of(found["address"]) if found["state"] != RETIRED else None
     fields = None
     if span is not None and registry.is_file and registry.rows.on == TABLE:
-        row = graph.index.rows(graph.judgements[registry.key].data, registry).find(entry.key)
-        fields = [list(pair) for pair in row.fields]
+        data = graph.judgements[registry.key].data
+        row = graph.index.rows(data, registry).find(entry.key)
+        first, end = line_bytes(data, row.header_line, row.header_line)
+        header = [plain_text(cell.text, {}) for cell in split_row(line_texts(data[first:end])[0])]
+        fields = [*(list(pair) for pair in row.fields), *([name, ""] for name in header[len(row.fields):])]
     return {"address": found["address"], "title": span.title if span is not None else None,
             "registry": registry.key, "registry_title": registry.title, "state": found["state"],
             "path": found.get("path"), "line": span.line if span is not None else None,
@@ -672,8 +676,13 @@ def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
     if not alternatives:
         return items, -1
     number = re.search(rf"(?<![A-Za-z0-9_-])({alternatives})-([0-9]*)\Z", before)
-    segment = re.search(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z",
-                        before)
+    # Only the text's last run of segments is searched, or each id of a long line would be read to where the run breaks.
+    run = len(before)
+    while run > 0 and (before[run - 1] == "-" or before[run - 1].isalnum()
+                       or before[run - 1] == "." and before[run:run + 1] != "."):
+        run -= 1
+    segment = re.compile(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z"
+                         ).search(before, run)
     if number is not None:
         registry = graph.prefixes[number.group(1)]
         judgement = graph.judgements[registry.key]
