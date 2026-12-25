@@ -19,6 +19,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - A5. The night of 2026-12-25: the owner sleeps, and I answer here all night. Go on to the end of your pieces. When every
   piece is closed by its judge: merge main, group the commits, run the whole suite, write the owner's page, and set
   `Status: done`. What only he can decide waits in EPIC.md, marked "the owner's word"; it stops nothing else.
+- A6. 22:45: main is 805541ad: the git rule (#431: `--was`, the `post-rewrite` hook, AC-640 to AC-642), the tests of
+  Windows and macOS (#429), and the nightly alert with its release gate (#432) have landed. Merge it before your last
+  run. For the hostile files, above all: `SQUASH_MSG`, `MERGE_MSG` and the reflog are files of the clone that tessr reads now.
 
 ## Hostile files
 
