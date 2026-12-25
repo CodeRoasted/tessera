@@ -420,6 +420,7 @@ class Neighbours:
                 else:
                     wanted.append(change)
             parts: dict[str, list[bytes]] = {"": []}
+            read: dict[bytes, list[tuple[Alike, str]]] = {}
             for at in range(0, len(wanted), BATCH):
                 batch = wanted[at:at + BATCH]
                 blobs = {blob for change in batch for blob in change}
@@ -427,7 +428,7 @@ class Neighbours:
                 parts.update((blob, data.replace(b"\r", b"\n").split(b"\n\n"))
                              for blob, data in self.texts(sorted(blobs - parts.keys())).items())
                 for change in batch:
-                    self._rewritten[change] = _rewritten(*(parts[blob] for blob in change))
+                    self._rewritten[change] = _rewritten(*(parts[blob] for blob in change), read)
                     found[" ".join(change)] = sorted(self._rewritten[change])
         if found:
             self._kept = {**self._kept, **found}
@@ -442,24 +443,30 @@ def _changes(write: Write) -> list[Change]:
     return [] if write.blob is None else [(before, write.blob) for before in write.before or ("",)]
 
 
-def _rewritten(old: list[bytes], new: list[bytes]) -> frozenset[Alike]:
-    """The rows alike that differ between two texts, each cut at its blank lines: what both begin and end with is not read."""
+def _rewritten(old: list[bytes], new: list[bytes], read: dict[bytes, list[tuple[Alike, str]]]) -> frozenset[Alike]:
+    """The rows alike that differ between two texts, each cut at its blank lines: what both begin and end with is not read.
+    `read`: the rows of the parts read before, which the next versions hold too."""
     first, most = 0, min(len(old), len(new))
     while first < most and old[first] == new[first]:
         first += 1
     last = 0
     while last < most - first and old[-1 - last] == new[-1 - last]:
         last += 1
-    was, now = (_rows_in(parts[first:len(parts) - last]) for parts in (old, new))
+    was: dict[Alike, list[str]] = {}
+    now: dict[Alike, list[str]] = {}
+    for parts, found in ((old, was), (new, now)):
+        for part in parts[first:len(parts) - last]:
+            if part not in read:
+                read[part] = _rows_in(part) if WRITES.search(part) else []
+            for alike, cited in read[part]:
+                found.setdefault(alike, []).append(cited)
     return frozenset(alike for alike in was.keys() | now.keys() if was.get(alike) != now.get(alike))
 
 
-def _rows_in(parts: list[bytes]) -> dict[Alike, list[str]]:
-    """The Addresses of each row, by the rows alike."""
-    found: dict[Alike, list[str]] = {}
-    for part in parts:
-        for line in part.split(b"\n") if WRITES.search(part) else ():
-            cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
-            for entry in {_entry(address) for address in cited}:
-                found.setdefault((shape_of(line), entry), []).append(" ".join(cited))
+def _rows_in(text: bytes) -> list[tuple[Alike, str]]:
+    """The rows of a text, each by its rows alike, with its Addresses."""
+    found = []
+    for line in text.split(b"\n"):
+        cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
+        found += [((shape_of(line), entry), " ".join(cited)) for entry in {_entry(address) for address in cited}]
     return found
