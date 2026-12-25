@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract reviewed twice and closed; tester at work | `--kb-contract`, `--kb-tests` |
+| 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | last, small; not begun | |
 
 The short branch names above begin with `epic/hostile-files`.
