@@ -10,7 +10,8 @@ this order, each once:
 
 1. the remote's Ledger head, when the remote holds one;
 2. the head this clone last saw, its High-water mark (UG-17.5), when that is another commit;
-3. each `--include` commit, in the order you gave them.
+3. each `--include` commit, in the order you gave them. A head that git still holds in your clone, though no command
+   read it (UGD-17.11), is joined so and in no other way.
 
 A parent that is an ancestor of an earlier parent is left out, since its history is already joined. An `--include`
 commit must be a Ledger commit of this Registry, else `E-RESET-INCLUDE`.
@@ -31,9 +32,33 @@ Every number that any joined history records gets exactly one row in the reset c
 | The number's rows across every joined history | Its row after the reset |
 |---|---|
 | some joined head records it `retired` | `retired`, as before. A restore made in a history whose head the reset joins with another that records the number retired is lost, and is made again (UG-9.6) |
-| every history records it `active`, at one file or row that states the number: a file name the Registry's template numbers (UGD-16.1), or a row whose key is the id (UGD-12) | `active`, unchanged: kept |
-| every history records it `active`, at one file or row that does not state the number: an unnumbered file, a row keyed by its text | `released`, reason `unnumbered` |
-| two histories record it at two different files or rows | `released`, reason `granted twice before this reset` |
+| every history records it `active`, and its document states the number | `active`: kept |
+| every history records it `active`, and its document does not state the number: an unnumbered file, a row keyed by its text | `released`, reason `unnumbered` |
+| two histories gave it to two documents | `released`, reason `granted twice before this reset` |
+| one history records it `active`, and an earlier reset released it in another | `released`, reason `released by an earlier reset` |
+
+- **A document states its number** where a run of digits in its path under the storage is that number, leading zeros
+  aside, or where its row's key is its id. The path counts whatever `file_name` your configuration declares, and the id
+  under the Registry's current prefix or a former one that a joined history records. So no change of `file_name`,
+  prefix or storage releases a number, whether `tessr sync` has recorded the moves or not.
+- **A document that moved** is also read where it stands in the commit the plan read: at the end of an exact move that
+  git proves, or at the path of a landed `relink` line (UGD-9). A clone too shallow to tell is refused
+  `E-RESOLVE-SHALLOW`, `next:` `git fetch --unshallow`.
+- **One grant, two places.** Two histories that share the commit which gave a number, and record it at two places, gave
+  it once: it is kept at the place that one of them changed it to. Where both changed it, it is kept at the one your
+  Default branch holds, and where it holds both or neither, at the first parent's. Two histories that share no such
+  commit gave it to one document where they record one place, or two places that an exact move joins.
+- A kept row holds a recorded place. The next `tessr sync` records a move that none had recorded.
+
+Read `kept` and `released` in the plan before you apply it. Under `kept`, one line for each number that only the path
+of its file states, under no template of your configuration, says so: `kept DEC-3: its path holds 3
+(docs/adr/chapter-3.md)`. `--json` lists them as `kept_by_path`. Check three cases:
+
+- A file adopted by mistake whose path holds the number it was given, such as `chapter-3.md` as `DEC-3`, is kept.
+  `tessr retire` ends it.
+- Two documents that two histories gave one number, at one path, are kept as one. git stops the merge of the second
+  file: give it another number there.
+- An unnumbered file since renamed to its number, and edited in the same commit with no `relink` line, is released.
 
 ## 3. The two refs an apply moves
 
@@ -160,7 +185,7 @@ one, and nothing in it reads the order of its parents.
 | `nothing to reset: applying this plan is refused` | only for a plan with nothing to do (section 8.3) |
 | `next:` | `tessr adopt <storage path> --plan` for the released documents, and `tessr check --tree default`; for a plan with nothing to do, the `next:` its apply's refusal gives, byte for byte (section 8.3), never `tessr check --tree default` alone |
 | `step:` | each step a released document needs before or after its adoption, one line each (section 8.1) |
-| `digest <hex>` | the digest you confirm |
+| `digest <hex>` | the digest you confirm. The commit of the Default branch that the plan read is part of it, so any landing changes it |
 | `configuration: default branch at <12 hex>` | the commit of the Default branch whose configuration the plan read, and what your working tree changes in it (UG-15.1) |
 
 ### 8.1. The steps
@@ -181,10 +206,17 @@ a file's do.
 
 - The plan writes nothing. It fetches the remote's Ledger and reset refs as objects only. No ref moves, even when
   your `remote.<name>.fetch` maps `refs/tessera/*`, and git runs no automatic maintenance.
+- It reads your configuration and your documents at the commit where your Default branch stands on the remote, not where
+  your clone last fetched it. Any landing after that voids the plan: the apply refuses `E-RESET-MOVED`.
 - The plan is computed even while the Registry refuses `E-ALLOC-REGRESSION`. `ledger reset` is the one command that
   reads a regressed Ledger, since it is the recovery.
-- The plan reads this clone's High-water mark as recorded, without fetching. When it moves before you apply, the
-  digest changes, and the apply refuses `E-RESET-MOVED`.
+- It asks your remote first. Offline, the plan and the apply are each refused `E-ALLOC-REMOTE`, exit 2, and write
+  nothing. In Local mode no remote is asked.
+- The plan reads this clone's High-water mark, and moves none. It also reads each head that git still holds in your
+  clone, though no command read it (UGD-17.11). While one of them records a number that no joined history does, the
+  plan refuses `E-RESET-HISTORY`, naming the number and the head. Join it with `--include <commit>` where the Ledger
+  lost it. Leave it out with `--unknown released` where it was taken back on purpose: joined, its greatest number sets
+  the floor for good. When the mark moves before you apply, the digest changes, and the apply refuses `E-RESET-MOVED`.
 - The plan itself refuses `E-RESET-MOVED` when someone forces a ref it listed to another history before its fetch. Plan
   again.
 - `ledger reset` needs git 2.34.1 or later, and checks it first: `E-GIT-VERSION`.
@@ -200,6 +232,7 @@ plan alone says what unblocks the clone:
 | Case | `next:` |
 |---|---|
 | the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
+| the remote holds no Ledger, and the `--floor` you gave is not above every other witness | `raise --floor above n, the greatest number this plan reads: tessr ledger reset <registry> --floor <a number above n> --plan`, with the options you typed |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
 The refusal's first line says that a reset that changes nothing is not written:
@@ -243,7 +276,7 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 | W1 the histories | each joined commit's counter, and the greatest number in its rows |
 | W2 the High-water mark | the counter this clone last saw (UG-17.5), even when its commit is gone from the clone |
 | W3 the reset refs | the counters of every commit reachable from a `refs/tessera/reset/<registry>/*` ref, local or on the remote |
-| W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows |
+| W4 the branch tips | the greatest number the Registry's storage states at the tip of each local branch and remote-tracking branch: file names its template numbers, ids of numbered rows. The Default branch's tip is read as it stands on the remote |
 | W5 `--floor` | the number you give with `--floor <n>`, which may only raise the floor |
 
 The floor is never below the number before the Registry's `counter_start`. When you raised that key after the first
@@ -275,14 +308,23 @@ floor 9 (set by W4)
 
 ### 9.2. A missing history
 
-The clone may have seen numbers that no joined history records: W2 names a commit the clone no longer holds, or a
-counter above every joined one. The plan then refuses `E-RESET-HISTORY`, naming the missing commit. Its `next:` is `git
-fetch <remote> <sha>`, then `--include <sha>`. A Ledger commit stays fetchable by its id until the host cleans up
-unreachable objects (UG-17.3).
+The plan refuses `E-RESET-HISTORY` where this clone knows of numbers that no joined history records. Its `next:`
+depends on what the clone holds:
 
-If that history is truly lost, `--unknown released` releases every number from 1 to the floor that no joined history
-records, with an empty file. Those numbers are given up for good, even to a numbered adoption: a document whose name
-states one of them must be minted anew. The plan lists them.
+- **The clone no longer holds the commit that W2 names**, or W2's counter is above every joined one: `git fetch
+  <remote> <sha>`, then `--include <sha>`. A Ledger commit stays fetchable by its id until the host cleans up
+  unreachable objects (UG-17.3).
+- **git still holds a head that no command read** (UGD-17.11): there is nothing to fetch, and the remote may no longer
+  have it. The refusal names each such head and its numbers. Join each one that the Ledger lost with `--include <sha>`.
+  If its owner took one back on purpose, add `--unknown released`, which leaves out every head you did not join.
+- **A head holds lost numbers and one taken back**, as a lost `DEC-4` and then a mistaken `DEC-9000`: `git log
+  --oneline <sha>` lists its commits, `Mint DEC-4`, then `Adopt 1 in decisions`. Join the last one before the mistake,
+  with `--unknown released`. If the mistake came first, join none: pass `--unknown released`, and `--floor` with a
+  number above every other one given.
+
+If a missing history is truly lost, `--unknown released` releases every number from 1 to the floor that no joined
+history records, with an empty file. Those numbers are given up for good, even to a numbered adoption: a document whose
+name states one of them must be minted anew. The plan lists them.
 
 ## 10. What a reset guarantees across clones
 
@@ -566,7 +608,7 @@ Read this section when a plan surprises you.
 |---|---|
 | a number released in every joined history | carried unchanged, listed `already released, unchanged: <ids>`, and under `already_released` in `--json`; the reset writes no `release` op for it |
 | a number released in one history, active at the same file in another | released, listed `released by an earlier reset` |
-| a number recorded at two different files, and released in one history | released, listed `granted twice before this reset`, the stronger reason |
+| a number that two histories gave to two documents, and released in one of them | released, listed `granted twice before this reset`, the stronger reason |
 | `--unknown released` | covers every number from 1 to the floor, not from `counter_start`, since a numbered adoption may claim a number below `counter_start` (UGD-17) |
 | no Ledger anywhere | an empty plan; the apply refuses `E-RESET-CONFIRM` with `nothing to reset`, and writes no Ledger. `tessr init` creates the first one, once you answer `y` (UG-1.2) |
 | two witnesses of equal value | the plan names the newest commit, then the first ref in sorted order, so two clones name the same witness |
