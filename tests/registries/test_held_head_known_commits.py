@@ -4,7 +4,6 @@ format, whose log is no file (ADR-2.2, *A Ledger head that git holds is on recor
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,11 +12,11 @@ from support.held import VIEW, Held, claimed, given, mint, number, numbers, pass
 from support.installed import ok
 from support.recording_git import recorded, recording, subcommand_at
 from support.stale import cloned
-from support.world import write_lf
+from support.world import run_bounded, write_lf
 from tessr.foundation.gitio import Git
 
-GIT = tuple(map(int, re.search(r"(\d+)\.(\d+)", subprocess.run(["git", "--version"], capture_output=True,
-                                                               encoding="utf-8").stdout).groups()))
+GIT = tuple(map(int, re.search(r"(\d+)\.(\d+)", run_bounded(["git", "--version"], capture_output=True,
+                                                            encoding="utf-8").stdout).groups()))
 reftables = pytest.mark.skipif(GIT < (2, 45), reason="this git makes no clone of the reftable format")
 
 
