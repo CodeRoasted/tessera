@@ -16,7 +16,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from ..foundation.errors import TesseraError, cause_of, fail
 from ..foundation.gitio import SQUASHED, Git, StoredCommits
@@ -37,19 +37,20 @@ def no_commit(word: str) -> TesseraError:
 
 def old_tips(git: Git, word: str, given: bytes) -> list[str]:
     """The tips the work had: for a rebase the one git kept (`_kept`) where its history holds every old commit that
-    `given`, the hook's standard input, lists, else the heads of that list. With no list, git's own record alone, and
-    `E-CLI-USAGE` where it has none. None when nothing was rewritten, or when the amend is a step of a rebase still in
+    `given`, the hook's standard input, lists, else the heads of that list. With no list, or one cut before it names an old
+    commit, git's own record alone, and `E-CLI-USAGE` where it has none. None when nothing was rewritten, or when the amend is a step of a rebase still in
     progress."""
     underway = [folder for name in UNDERWAY if (folder := git.git_dir() / name).is_dir()]
     if word != REBASE and underway:
         return []
     pairs = [line.split()[:2] for line in given.decode("ascii", "replace").splitlines() if line.strip()]
-    if not pairs:
+    old = [pair[0] for pair in pairs if _ID.fullmatch(pair[0]) and pair[1:] != pair[:1]]
+    whole = all(len(pair) == 2 and all(map(_ID.fullmatch, pair)) for pair in pairs)
+    if not pairs or not old and not whole:
         found = _kept(git, underway[0]) if word == REBASE and underway else _amended(git) if word != REBASE else None
         if found is None:
             raise no_commit(word)
         return [found]
-    old = [pair[0] for pair in pairs if pair[0] != pair[-1]]
     if not old or word != REBASE:
         return git.heads(old)
     for tip in filter(None, (*(_kept(git, folder) for folder in underway), git.resolve("ORIG_HEAD"))):
@@ -170,14 +171,20 @@ def _left(git: Git) -> Left:
         return Left([])
     commits = _Commits(git, StoredCommits(_common(folder)))
     tips, lost = _steps_back(logs, branch, commits)
-    head = logs.head(branch) if tips else None
+    try:
+        heads = _heads(tips, logs.head(branch) if tips else None, commits)
+    except (TesseraError, OSError) as exc:
+        return Left([], unread_left(cause_of(exc, git.worktree), tips[0]))
+    return Left(heads, None if lost is None else unread_left(lost.cause, (heads or [lost.commit])[0]))
+
+
+def _heads(tips: list[str], head: str | None, commits: "_Commits") -> list[str]:
+    """Those of `tips` that neither `head` nor another of them holds."""
     found: list[str] = []
     for tip in tips:
         if tip != head and tip not in found and not (head is not None and commits.holds(head, tip)):
             found.append(tip)
-    heads = [tip for tip in found if not any(other != tip and commits.holds(other, tip) for other in found)]
-    return Left(heads, None if lost is None else
-                unread_left(f"commit {lost[:12]}: not in this clone", (heads or [lost])[0]))
+    return [tip for tip in found if not any(other != tip and commits.holds(other, tip) for other in found)]
 
 
 def _common(folder: Path) -> Path:
@@ -186,9 +193,9 @@ def _common(folder: Path) -> Path:
     return folder / beside.read_text("utf-8").strip() if beside.is_file() else folder
 
 
-def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") -> tuple[list[str], str | None]:
+def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") -> tuple[list[str], "_Lost | None"]:
     """Each commit that the reflog of `HEAD`, read from its last entry back, went back from, the last one first, and the
-    one the clone does not hold at which the reading ended. A step is passed over where it changes nothing, adds one
+    one that cannot be read at which the reading ended. A step is passed over where it changes nothing, adds one
     commit or replaces the last one; any other step but one that goes back ends the reading."""
     listed = logs.steps(branch)  # a file is read here, and one that cannot be read is said whatever `HEAD` did
     known: dict[str, set[Step]] = {}
@@ -209,18 +216,24 @@ def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") ->
             continue
         if not old.strip("0"):
             break
-        after = commits.parents(new)
-        if after is not None and after[:1] == [old]:
+        try:
+            way = commits.way(old, new)
+        except _Lost as lost:
+            return tips, lost if on_a_branch((old, new)) else None
+        if way == "on":
             continue
-        before = commits.parents(old)
-        if after is None or before is None:
-            return tips, (old if before is None else new) if on_a_branch((old, new)) else None
-        if after == before:
-            continue
-        if not commits.holds(old, new) or not on_a_branch((old, new)):
+        if way == "away" or not on_a_branch((old, new)):
             break
         tips.append(old)
     return tips, None
+
+
+class _Lost(Exception):
+    """A commit that a reflog names and that cannot be read, and why."""
+
+    def __init__(self, commit: str, cause: str):
+        super().__init__(cause)
+        self.commit, self.cause = commit, cause
 
 
 class _Commits:
@@ -228,18 +241,38 @@ class _Commits:
 
     def __init__(self, git: Git, stored: StoredCommits):
         self.git, self.stored = git, stored
-        self._asked: dict[str, list[str] | None] = {}
+        self._asked: dict[str, list[str]] = {}
 
-    def parents(self, commit: str) -> list[str] | None:
-        """The parents of `commit`, None where the clone does not hold it."""
+    def way(self, old: str, new: str) -> Literal["on", "back", "away"]:
+        """What the step from `old` to `new` did: `on` where it added one commit or replaced the last one, `back` where it
+        went to an ancestor. Raises `_Lost`, of `old` rather than of `new` where neither can be read."""
+        try:
+            after = self.parents(new)
+        except _Lost:
+            self.parents(old)
+            raise
+        if after[:1] == [old] or after == self.parents(old):
+            return "on"
+        try:
+            return "back" if self.holds(old, new) else "away"
+        except (TesseraError, OSError) as exc:
+            raise _Lost(old, cause_of(exc, self.git.worktree)) from exc
+
+    def parents(self, commit: str) -> list[str]:
+        """The parents of `commit`; `_Lost` where it cannot be read."""
+        try:
+            return self._parents(commit)
+        except (TesseraError, OSError) as exc:
+            raise _Lost(commit, cause_of(exc, self.git.worktree)) from exc
+
+    def _parents(self, commit: str) -> list[str]:
         found = self.stored.parents(commit)
         if found is not None:
             return found
         if commit not in self._asked:
-            if self.git.has_commit(commit):
-                self._asked[commit] = self.git.check("rev-list", "--parents", "--no-walk", commit, "--").text.split()[1:]
-            else:
-                self._asked[commit] = None
+            if not self.git.has_commit(commit):
+                raise _Lost(commit, f"commit {commit[:12]}: not in this clone")
+            self._asked[commit] = self.git.check("rev-list", "--parents", "--no-walk", commit, "--").text.split()[1:]
         return self._asked[commit]
 
     def holds(self, commit: str, ancestor: str) -> bool:
