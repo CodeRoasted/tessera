@@ -10,23 +10,27 @@ import pytest
 
 from support.paste import judge
 from support.printed import commands
-from support.texts import sources, texts
+from support.texts import constants, sources, texts
 from tessr.doors import cli
 from tessr.doors.client import Client
 
 WRITER = "foundation/landing.py"
 RUNNER = "foundation/gitio.py"
 """The module that runs git, whose refusals name the git command that failed."""
-COMMIT = re.compile(r"\bgit(?: -\S+| \{\})* (?:add|commit)\b(?!-)")
-UNREAD = re.compile(r"\bgit (?:\{\}|$)")
+OPTIONS = r"(?: (?:\{\})*-[cC] \S+| (?:\{\})*-(?![cC] )\S+| (?:\{\})+(?=[a-z]))*"
+"""The options before git's verb. A value filled at run time is options where the next word touches it, as in `git
+{}fetch`: it ends with its own space. One that stands as a word can be the verb."""
+COMMIT = re.compile(rf"\bgit{OPTIONS}(?: \{{\}})*(?: |(?<=\}}))(?:add|commit)\b(?!-)")
+UNREAD = re.compile(rf"\bgit{OPTIONS} (?:(?:\{{\}})+(?![a-z{{-])|$)")
 """A git command whose verb is filled at run time."""
 
 
 def other_writers(modules: dict[str, str]) -> list[str]:
     """Each text that commits, or may, outside the one writer."""
+    known = constants(modules)
     return [f"{name}:{line}: {'a commit' if COMMIT.search(text) else 'a git command with no verb'}: {text!r}"
             for name, source in modules.items() if name not in (WRITER, RUNNER)
-            for line, _, text in texts(source) if COMMIT.search(text) or UNREAD.search(text)]
+            for line, _, text in texts(source, known) if COMMIT.search(text) or UNREAD.search(text)]
 
 
 @pytest.mark.parametrize("planted, what", [
@@ -36,6 +40,13 @@ def other_writers(modules: dict[str, str]) -> list[str]:
     ('line = " ".join(["git", "commit", "-m", message])', "a commit"),
     ('line = "git " + verb + " " + path', "a git command with no verb"),
     ('line = f"git {verb} {path}"', "a git command with no verb"),
+    ('line = f"git {leads}commit -m {message}"', "a commit"),
+    ('line = f"git {leads}-c core.bare=false add {path}"', "a commit"),
+    ('PLAIN = "-c core.bare=false"\nline = f"git {leads}{PLAIN} commit -m {message}"', "a commit"),
+    ('line = f"git init -q {top} && git --git-dir={top} commit -m x"', "a commit"),
+    ('line = f"git {leads}{verb} {path}"', "a git command with no verb"),
+    ('line = f"git {leads}-c core.bare=false {verb} {path}"', "a git command with no verb"),
+    ('line = f"git -C {top} {verb}"', "a git command with no verb"),
 ])
 def test_the_reading_finds_a_commit_written_elsewhere_and_a_verb_it_cannot_read(planted, what):
     # refs: AC-39
@@ -46,6 +57,8 @@ def test_the_reading_finds_a_commit_written_elsewhere_and_a_verb_it_cannot_read(
 
 def test_the_reading_passes_what_commits_nothing():
     # refs: AC-39
+    assert other_writers({"foundation/planted.py": 'PLAIN = "-c core.bare=false"\nLINE = f"git {leads}fsck; then git '
+                          '{leads}-c a.b={x} fetch -q {source} && git {leads}{PLAIN} pack-objects --all {to}"\n'}) == []
     assert other_writers({"engine/planted.py": '"""Then git add x."""\nLINE = "git push origin main"\n'
                           'HOOK = "git commit-tree x"\nWORDS = "a git clone"\n'}) == []
 
@@ -123,12 +136,24 @@ def opened(line: str, opening: str) -> str:
     return "; ".join(clauses)
 
 
+def by_itself(text: str) -> bool:
+    """Whether `text` can be a whole line. A `cd` with nothing after it runs nothing: it is the start of a line that its
+    writer joins, and that goes to the top by it."""
+    return bool(text) and text == text.strip() and text[0].isalnum() and re.fullmatch(r"cd \S+", text) is None
+
+
+@pytest.mark.parametrize("text, whole", [("cd x1", False), ("cd x1 && git push origin x1", True), ("git push origin x1", True)])
+def test_a_cd_that_runs_nothing_is_the_start_of_a_line(text, whole):
+    # refs: ADR-26.2.24.2
+    assert by_itself(text) is whole
+
+
 def whole_lines() -> list[str]:
     """Every `next:` text of the package that is a line by itself, each value it formats one plain word."""
     module, found = judge(), set()
     for template in module.next_templates():
         text = template.text.split("\n", 1)[0].replace("{}", "x1")
-        if text and text == text.strip() and text[0].isalnum() and module.line_defects(text) == []:
+        if by_itself(text) and module.line_defects(text) == []:
             found.add(text)
     return sorted(found)
 
