@@ -147,8 +147,8 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A Registry's storage path is taken: by a file, or by a folder where the Registry is one file; or its folder "
-         "cannot be made. Or the folder that git runs this clone's hooks from cannot be made, or tessr setup hooks "
-         "cannot read it or write in it."),
+         "cannot be made. Or the folder that git runs this clone's hooks from cannot be made, read or written, or a "
+         "hook in it cannot be read."),
         "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-ALLOC-MARK": Code(
         EXIT_REFUSED,

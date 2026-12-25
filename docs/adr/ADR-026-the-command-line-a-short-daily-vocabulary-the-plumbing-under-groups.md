@@ -2621,6 +2621,11 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
   under `--json` or after a refusal. Its `next:` is `tessr setup hooks`, the one step a teammate's clone lacks, in
   place of `tessr init`. **Why:** an agent runs every command with standard error a pipe, so the notice never reached
   the one user most likely to commit unchecked.
+- **A notice never fails the command it follows.** The exit code is that of the command's own work. Where what a notice
+  reads once that work is done cannot be read, a hook or a floor ref for instance, the notice is left out, and the
+  answer and the exit stay as they are. A failure of git's object reader is no such case: it replaces the answer, and
+  names the phase of the act that it met (ADR-29.2.2). **What breaks if this is wrong:** `tessr mint` ends in an error
+  after its grant, so an agent sends it again and is given a second number.
 - **The wording slips, each with its replacement** (built on 2026-11-18, as the hook notice above is):
   - `E-ENTRY-UNREGISTERED` above the counter says one thing: before a fetch, `ADR-9 stands above this clone's ledger
     view at counter 2, so it may have been granted since the last fetch`, its `next:` the refresh; after one,

@@ -7166,6 +7166,10 @@ On a fresh clone of an initialised repository, its configuration and ledgers on 
   `tessr resolve ADR-1` and every `--plan` print nothing of it;
 - their standard output is byte-identical to the same command's in a clone with the hook;
 - none prints it under `--json`, for `check --tree staged`, or for a refused command;
+- where the hook cannot be read, no notice is printed and no command fails for it: in a clone that holds Tessera's
+  `pre-commit` hook and no `post-rewrite` hook, as an earlier build left it, with `pre-commit` unreadable to the
+  account, `tessr mint adr "x"` and `tessr setup agents` each do their work, exit 0, and print nothing on standard
+  error;
 - `tessr setup hooks`, run as the `next:` prints it, installs the hooks, after which no command prints it; with any
   file at `git rev-parse --git-path hooks/pre-commit`, a hook manager's included, none prints it, but for the clone of
   AC-320 whose hooks an earlier build wrote.
@@ -8777,6 +8781,10 @@ block:
 - with a line added inside Tessera's block of `AGENTS.md`, a line other than a `merge=union` line inside the block of
   `.gitattributes`, and one byte changed in a file of `.claude/skills/tessera/`, the plan names each of those three
   files as kept, and the apply leaves each byte-unchanged;
+- where the account may not enter the folder that git runs this clone's hooks from, may not read a hook in it, or may
+  not write in it while it holds a hook `tessr setup hooks` wrote, `tessr setup clear --plan` and the confirmed apply
+  each exit 1 with `E-CONVERGE-PATH` at that folder, and nothing is written, in the clone or on the remote; once the
+  folder is open again, the apply with the digest of the plan printed before runs;
 - in a clone whose default branch, fetched after the clear landed, holds no configuration, while its working tree
   holds none either and its `refs/tessera/` still holds the views it fetched before, `tessr setup clear --plan` lists
   those refs and the hooks, its first line naming the working tree's folder, and `--confirm` with that name applies
