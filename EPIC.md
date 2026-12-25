@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A5 and F4 (`origin/claudia/epic-orders`, 21:27 UTC; read it every 30 minutes)
+Orders read: up to A6 and F4 (`origin/claudia/epic-orders`, 21:47 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -75,14 +75,20 @@ As of `epic/foreign-citations--build` b29b85ad. Our own file is `citations/forei
 `identity.py`, `pending.py` and `gitio.py` are untouched. The signatures and fields we use of `identity.py` are the same on
 `heph/fix-knows-4` (read, not run).
 
+## Found beside, not repaired
+
+- **A child that a git leaves behind when it exits normally is not ended on Linux**, for any git Tessera starts:
+  `gitio._session_left` does nothing there, by its docstring. Seen with a planted child in 8 processes of the read: six
+  leave it running, two make the answer wait for the 60 s. No real git of this read is known to leave one.
+
 ## Questions for the owner
 
 None open. Questions 1 to 4 were answered by the orders F1 to F4.
 
 ## Next step
 
-1. Two judges read b29b85ad: one the rule, one the reading, its time, its safety and its size. The tester sets the store's
-   object views aside, and adds the tests of the 60 s over several scopes and of one read at a time.
+1. Two judges read b29b85ad: one the rule, one the reading, its time, its safety and its size. The tests of the
+   reading and the messages are final (0816b499): 27 passed against b29b85ad, bash and zsh.
 2. A fresh builder takes what the judges refuse; the judges read again; the contract gets the sentences they ask for.
-3. Before the final branch: merge main (951afcf9 changes tests alone; #431 brings three criteria), and keep our three
+3. Before the final branch: merge main (805541ad, order A6: conflicts in `service.py`, `engine.py` and the criteria), and keep our three
    drafts after the last numbered criterion (order A4).
