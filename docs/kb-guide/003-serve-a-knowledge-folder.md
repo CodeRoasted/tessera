@@ -144,7 +144,7 @@ repository is here. To change what is served, export again, replace the file in 
 
 ## 7. Refusals
 
-Each refusal exits 1 and ends with a `next:` line.
+Each refusal below exits 1 and ends with a `next:` line.
 
 ### 7.1. `E-KB-AMBIGUOUS`
 

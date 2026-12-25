@@ -17410,7 +17410,7 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
   printed, leaves no file of the command untracked.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
-  but for the files that Tessera names itself (AC-635).
+  but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
   as before.
 - A clone whose own path goes through a link serves every command.
@@ -17453,7 +17453,7 @@ On a repository whose Registry `adr` holds `ADR-1` and `ADR-2`, in a markdown fi
 The clone is a fresh `git clone`, with the ledgers of `adr` and `rulings` on its remote and none in the clone. `ADR-1`
 and `RUL-1` hold the word `cache`.
 
-- `tessr find adr cache` exits 0 with the hit in `ADR-1`. A second run gives the same hits, and starts no fetch. So do
+- `tessr find adr cache` exits 0 with the hit in `ADR-1`. A second run answers alike, and starts no fetch. So do
   `tessr find --every-registry cache`, `tessr find adr --n 1` and `tessr find --plan`, each in a fresh clone.
 - **It can read none.** With the remote out of reach, each of them exits 2 with `E-CHECK-LEDGER`, prints no hit and no
   count, and has the `next:` line `tessr system fetch && tessr status adr`. Within the 60 s that follow, a second one is
@@ -17501,8 +17501,8 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 ## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
 
 A clone without a Tessera configuration tracks a knowledge folder whose `trust.toml` marks `x.kb.zip` as trusted.
-`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. No command below
-prints `PRIVATE`, and no file it writes, its cache included, holds it.
+`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. Where a link below
+stands in a git working tree, no command prints `PRIVATE`, and no file it writes, its cache included, holds it.
 
 - With `.tessera/kb/x.kb.zip` a link to that file, outside the clone, `tessr brief ADR-1` is refused `E-KB-EMPTY`,
   naming `x.kb.zip` with `E-ENGINE-UNREACHABLE`, and `tessr status` lists it so. The same holds with the file inside the

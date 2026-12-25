@@ -1038,8 +1038,9 @@ never `"outside_policy": true`.
 A file `citations.debt` lists is debt, such as an older journal whose citations you mean to pay down. Its citations
 are judged as a normal file's.
 
-- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` aside, is a debt finding. `check`
-  counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a commit.
+- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL`, `E-CHECK-CONFLICT`, `E-CHECK-DEPTH` and `E-CHECK-BINARY`
+  aside, is a debt finding. `check` counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a
+  commit.
 - Every other finding located in it, an Entry's (C2, C3) or a shape's (C6), is judged as in a normal file.
 - `sync`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one. `registry
   migrate` and `registry move` also rewrite a `debt` item naming a file they rename.

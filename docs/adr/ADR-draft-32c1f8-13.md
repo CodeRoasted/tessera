@@ -102,6 +102,8 @@ rules the folders that a command writes in, wherever their names come from.
   Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
   out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
   `set path = "docs/kept"` in the Registry's storage table, and land that change.
+- **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
+  replace the link, and leave the rows in two files, one of them without the new row.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
