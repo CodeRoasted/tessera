@@ -186,10 +186,10 @@ what landed, installs the hooks if they are missing and names `tessr setup agent
 def hook_script(hook: str, version: str) -> str:
     """The script `tessr setup hooks` writes at `hook` (ADR-26.2.11, ADR-26.2.18): its `#!` line, its marker with the
     build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and its own
-    gate line, `exec tessr system <hook>`, with `$1` after it for `post-rewrite`."""
+    gate line, `exec tessr system <hook>`, with `"$1"` after it for `post-rewrite`."""
     return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n"
             f"{wire.hook_guard(hook, wire.INSTALL_LINE)}\n"
-            f"{wire.hook_gate_lines(hook)[0]}\n")
+            f"{wire.hook_exec(hook)}\n")
 
 
 def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:

@@ -36,7 +36,7 @@ FIRST_NOTICE = ("tessr: notice[config]: the default branch holds no configuratio
 def hook_script(hook: str, version: str) -> str:
     """The four lines `tessr setup hooks` writes at `hook` (AC-463): its marker, the guard for its name, its gate."""
     return (f"#!/bin/sh\n# Tessera {hook} hook (tessr {version}); edits are replaced.\n{hook_guard(hook, INSTALL_LINE)}\n"
-            f"exec tessr system {hook}{' $1' if hook == 'post-rewrite' else ''}\n")
+            f"exec tessr system {hook}{' "$1"' if hook == 'post-rewrite' else ''}\n")
 """The bytes `tessr setup hooks` writes at each hook's path (ADR-26.2.18)."""
 
 

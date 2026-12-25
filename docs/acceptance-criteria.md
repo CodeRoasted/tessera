@@ -7552,7 +7552,7 @@ the configuration and the block on the default branch:
   writes the four with mode 0755,
   each holding exactly four lines: `#!/bin/sh`, `# Tessera <hook> hook (tessr <version>); edits are replaced.`, the
   guard AC-463 states for that hook's name, and its gate line, `exec tessr system pre-commit`, `exec tessr system
-  pre-merge-commit`, `exec tessr system post-merge` and `exec tessr system post-rewrite $1`, `<hook>` the hook's name
+  pre-merge-commit`, `exec tessr system post-merge` and `exec tessr system post-rewrite "$1"`, `<hook>` the hook's name
   and `<version>` the version `tessr
   --version` prints;
 - run again, it prints the four `unchanged` lines in that order, and no file's bytes or modification time changes;

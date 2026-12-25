@@ -306,6 +306,11 @@ def hook_run(hook: str) -> str:
     return hook_command(hook) + (" $1" if hook == POST_REWRITE else "")
 
 
+def hook_exec(hook: str) -> str:
+    """The last line of the hook Tessera writes at `hook`: its command in the place of the shell, git's word quoted."""
+    return f"exec {hook_command(hook)}" + (' "$1"' if hook == POST_REWRITE else "")
+
+
 MADE_FIRST = ("post-merge", POST_REWRITE)
 """The hooks git runs once the work is made, whose exit it ignores (ADR-26.2.18)."""
 
@@ -324,8 +329,9 @@ def hook_line(hook: str) -> str:
 
 
 def hook_gate_lines(hook: str) -> tuple[str, ...]:
-    """The lines known to run `hook`'s command with its verdict (ADR-26.2.18), compared word by word: `exec`, which
-    replaces the shell and which the hooks Tessera writes hold; `hook_stop_line`; and `hook_line`."""
+    """The lines known to run `hook`'s command with its verdict (ADR-26.2.18), compared word by word, `"$1"` read as
+    `$1`: `exec`, which replaces the shell and which the hooks Tessera writes hold (`hook_exec`);
+    `hook_stop_line`; and `hook_line`."""
     return f"exec {hook_run(hook)}", hook_stop_line(hook), hook_line(hook)
 
 

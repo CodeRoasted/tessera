@@ -1161,7 +1161,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
 
   beside `# Tessera pre-commit hook`, whose gate line is `exec tessr system pre-commit`, and `# Tessera post-merge
   hook`, whose gate line is `exec tessr system post-merge`, and `# Tessera post-rewrite hook`, whose gate line is `exec
-  tessr system post-rewrite $1`; each holds its guard line before the gate line (below).
+  tessr system post-rewrite "$1"`; each holds its guard line before the gate line (below).
   - **Each hook names itself by its command.** Git tells a hook nothing about which hook it is. `AUTO_MERGE`,
     `ORIG_HEAD` equal to `HEAD` and `GIT_REFLOG_ACTION` are what git leaves behind, not an interface, and no
     hook tells a merge from a commit by them. **What breaks otherwise:** one command for two hooks would have to guess,

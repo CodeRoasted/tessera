@@ -48,7 +48,7 @@ def script(mark: str, version_text: str, line: str = INSTALL_LINE, gate: str | N
     """The four-line hook a build of `version_text` wrote at `mark`, its guard naming the install `line`, its gate line
     running `tessr system <gate>`, the hook's own command by default."""
     return (f"#!/bin/sh\n# Tessera {mark} hook (tessr {version_text}); edits are replaced.\n{hook_guard(mark, line)}\n"
-            f"exec tessr system {gate or mark}{' $1' if mark == 'post-rewrite' else ''}\n").encode("utf-8")
+            f"exec tessr system {gate or mark}{' "$1"' if mark == 'post-rewrite' else ''}\n").encode("utf-8")
 
 
 def clone(world, name: str = "clone") -> Path:
@@ -64,7 +64,7 @@ def test_ac320_setup_hooks_writes_the_four_hooks_then_leaves_them(world):
     for hook in HOOK_PATHS:
         name = Path(hook).name
         assert (repo / hook).read_bytes() == script(name, version(world, repo)), hook
-        gate = f"exec tessr system {name}" + (" $1" if hook == POST_REWRITE else "")
+        gate = f"exec tessr system {name}" + (' "$1"' if hook == POST_REWRITE else "")
         assert (repo / hook).read_text("utf-8").splitlines()[3] == gate, hook
         assert os.name == "nt" or stat.S_IMODE((repo / hook).stat().st_mode) == 0o755, hook
     before = {hook: ((repo / hook).read_bytes(), (repo / hook).stat().st_mtime_ns) for hook in HOOK_PATHS}

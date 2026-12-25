@@ -2095,7 +2095,7 @@ The third line refuses the commit, or the merge, when git runs the hook with no 
 machine of a teammate who never installed it, or in a git client started with another PATH. In place of the shell's own
 `not found`, the line prints `E-HOOK-TESSR`, and its `next:` installs `tessr` with the command of UG-1.1. With `tessr`
 on the PATH the line does nothing. The `post-merge` hook runs once the merge is made, so its third line refuses
-nothing: it says that the merge is not checked. The `post-rewrite` hook ends with `exec tessr system post-rewrite $1`,
+nothing: it says that the merge is not checked. The `post-rewrite` hook ends with `exec tessr system post-rewrite "$1"`,
 `$1` being the word git gives it, `rebase` or `amend`, and its third line says that what the rebase moved is not
 checked.
 

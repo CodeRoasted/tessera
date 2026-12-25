@@ -36,7 +36,7 @@ from ..foundation import objectview
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
-from ..foundation.wire import HOOK_CHECKS, hook_guards, hook_run
+from ..foundation.wire import HOOK_CHECKS, hook_exec, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
@@ -64,9 +64,9 @@ def hook_script(hook: str) -> re.Pattern[str]:
     or without it, the three-line form an earlier build wrote (AC-463); its gate line its own command, or, in the
     `pre-merge-commit` hook, `tessr system pre-commit`, which an earlier build wrote there."""
     guards = "|".join(re.escape(guard) for guard in hook_guards(hook))
-    commands = "|".join(re.escape(hook_run(command)) for command in {hook, *(("pre-commit",) if hook == "pre-merge-commit" else ())})
+    lines = "|".join(re.escape(hook_exec(command)) for command in {hook, *(("pre-commit",) if hook == "pre-merge-commit" else ())})
     return re.compile(rf"#!/bin/sh\n# Tessera {re.escape(hook)} hook \(tessr [^)\n]*\); edits are replaced\.\n"
-                      rf"(?:(?:{guards})\n)?exec (?:{commands})\n")
+                      rf"(?:(?:{guards})\n)?(?:{lines})\n")
 
 
 @dataclass(frozen=True)
