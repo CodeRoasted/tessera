@@ -19,7 +19,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
-from ..foundation.errors import command as suggested, renamer
+from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -4495,8 +4495,8 @@ def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]],
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
     lines = [(item["from"], "  rename: " + _moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renamer(item["tracked"])
-        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top)) for item in renames]
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(
+            item["tracked"], f"-- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}"), paint.top)) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])

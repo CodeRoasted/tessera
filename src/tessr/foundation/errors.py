@@ -1514,10 +1514,10 @@ def adoption(*operands: str) -> str:
     return _ordered("tessr adopt", operands, ["--plan"])
 
 
-def renamer(tracked: bool) -> str:
-    """The command that renames a file: `git mv` for one the index holds (`tracked`), which refuses a taken name by
-    itself, else `mv -n`, which replaces no file (ADR-26.2.24.2)."""
-    return "git mv" if tracked else "mv -n"
+def renaming(tracked: bool, files: str) -> str:
+    """The command that renames `files`, its operands as the line prints them: `git mv` for files the index holds
+    (`tracked`), which refuses a taken name by itself, else `mv -n`, which replaces no file (ADR-26.2.24.2)."""
+    return f"git mv {files}" if tracked else f"mv -n {files}"
 
 
 def declaration(folder: str, *options: str) -> str:

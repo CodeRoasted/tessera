@@ -58,7 +58,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, declaration, escaped, fail,
                                  operand, from_folder, quoted, sent)
-from ..foundation.errors import command as suggested, renamer
+from ..foundation.errors import command as suggested, renaming
 from ..foundation import gitio, landing as landings, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
@@ -5581,9 +5581,8 @@ class Service:
             home = folders.pop()
             steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
         else:
-            move = renamer(all(path in indexed for path in outside))
-            steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
-                     f"{operand(reg.path)}/"] if outside else []
+            move = renaming(all(path in indexed for path in outside), " ".join(operand(path) for path in outside))
+            steps = [f"mkdir -p {operand(reg.path)} && {move} {operand(reg.path)}/"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         index = landings.changes(self.git)
         standing = {reg.repo_path(posixpath.basename(path)) if path in outside and home == reg.path else path: path
@@ -9677,7 +9676,7 @@ class Service:
         touched = [*(move.source for move in planned), *(path for path in edited if path not in moved_from), *configs]
         typed = " ".join(["tessr registry move", operand(key), *(
             f"{flag} {operand(value)}" for flag, value in (("--path", path), ("--template", template))
-            if value is not None)])
+            if value is not None), *(["--plan"] if plan_only else [])])
         dirty = self._refuse_operation(typed, plan_only) or self._refuse_dirty(
             touched, (MOVE_IN_FLIGHT if self._move_in_flight() else MOVE_DIRTY) + typed, plan_only)
         tree.rewritable(edited)

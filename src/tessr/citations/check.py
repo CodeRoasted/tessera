@@ -77,7 +77,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, adoption, operand, quoted, renamer)
+                                 TesseraError, adoption, operand, quoted, renaming)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, commit_staged, land, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
@@ -2908,12 +2908,13 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
-    move = renamer(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path))
+    move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path),
+                    f"{operand(entry.path)} {operand(recorded)}")
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
-                      posixpath.basename(entry.path), f"move it back: {move} {operand(entry.path)} {operand(recorded)}",
+                      posixpath.basename(entry.path), f"move it back: {move}",
                       path=entry.path)
 
 
