@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.linear import JUDGED, ON_LINUX, REGISTRIES, Text, assert_linear, judged_in, numbered, repeated, used_here
+from support.linear import FACTOR, JUDGED, ON_LINUX, REGISTRIES, Text, assert_linear, judged_in, numbered, repeated, used_here
 from support.world import allocator, local_project
 from tessr.citations import ignore
 from tessr.config.config import REGISTRIES_FILE, format_context, validate_documents
@@ -71,7 +71,7 @@ def _bytes(text: Text) -> Callable[[int], bytes]:
 def test_a_configuration_of_four_times_the_bytes_takes_about_four_times_as_long(context, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     assert_linear(used_here(lambda data: validate_documents({REGISTRIES_FILE: data}, context), HEAD + allocator(""), COMMENT),
-                  _bytes({**TOML, **DECLARED}[construct]), judged=JUDGED if construct in DECLARED else 40_000)
+                  _bytes({**TOML, **DECLARED}[construct]), judged=FACTOR * JUDGED if construct in DECLARED else 40_000)
 
 
 @pytest.mark.parametrize("construct", [*TOML, "items"])
