@@ -38,7 +38,9 @@ FOLDER = ("tessera", "histories")
 REMOTE = Repository("tessera-scope")
 """The name the Scope's remote has in the repository made for the read (ADR-29.2.4)."""
 CONTENT_BYTES = 8 << 20
-"""The largest file of a history that is read: past it, one parse could outlast the read's own bound."""
+"""The largest file of a history that is read."""
+PARSE_SECONDS = 1.0
+"""How long after the bound the parse of a document may still end by itself, before it is interrupted (`_interrupt`)."""
 SAID_BYTES = 1 << 16
 _CONTENTLESS = "--filter=blob:none"
 _FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
@@ -54,14 +56,14 @@ T = TypeVar("T")
 # -- the rule ------------------------------------------------------------------------------------------------------
 
 class Section(NamedTuple):
-    """A section as rules R1 to R3 compare one (ADR-6.2): its `title` and its `body`; `recorded`, the body as a line of
-    the Moves file records it; `shown`, the title as the document writes it."""
+    """A section as rules R1 to R3 compare one (ADR-6.2), its `title` and its `body`; and as a line of the Moves file
+    names one, `named` and `recorded`."""
 
     title: str
     body: str
+    named: str
     recorded: str
     empty: bool
-    shown: str
 
 
 class Version(NamedTuple):
@@ -92,10 +94,10 @@ def unproved(address: str, versions: Mapping[Hashable, Version], steps: Iterable
         (old,), (new,) = before.here, after.here
         if (old.title, old.body) == (new.title, new.body):
             return True
-        if (new.title, new.body) in before.elsewhere or (old.title, old.recorded) in taken:
+        if (new.title, new.body) in before.elsewhere or (old.named, old.recorded) in taken:
             return False
         return (old.title == new.title or old.body == new.body and not old.empty
-                or (old.title, new.title, old.recorded) in confirmed)
+                or (old.named, new.named, old.recorded) in confirmed)
 
     leads = {version: version for version in versions}
 
@@ -111,16 +113,16 @@ def unproved(address: str, versions: Mapping[Hashable, Version], steps: Iterable
             if one(versions[before], versions[after]):
                 leads[first(before)] = first(after)
     if not single or len({first(version) for version in versions}) > 1:
-        titles = ", ".join(f'"{escaped(title)}"' for title in sorted({section.shown for section in stood}))
+        titles = ", ".join(f'"{escaped(title)}"' for title in sorted({section.named for section in stood}))
         return f"more than one section stood at {address} ({titles})"
-    had = {section.title for section in stood}
+    had = {section.named for section in stood}
     while more := {after for title, after, _ in confirmed if title in had} - had:
         had |= more
     leaving = [line for line in lines if line.leaves]
     if not any(line.title in had for line in leaving):
         return f"no line of it names the section that stood at {address}"
     for line in leaving:
-        if line.body is None and len({section.body for section in stood if section.title == line.title}) > 1:
+        if line.body is None and len({section.body for section in stood if section.named == line.title}) > 1:
             return f'its line does not say which "{escaped(line.title)}" left {address}'
     return None
 
@@ -260,6 +262,13 @@ class _TooLong(Exception):
     """The read's bound has passed."""
 
 
+def _interrupt(thread: int) -> None:
+    """Raise `_TooLong` in `thread` at its next step in Python."""
+    import ctypes  # for a document that outlasts the bound alone
+
+    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread), ctypes.py_object(_TooLong))
+
+
 def _unread(scope: str, why: str) -> str:
     return f"{scope}'s history cannot be read whole ({why})"
 
@@ -317,14 +326,14 @@ class _History:
         locators = self._locators()
         self._walk({path for question in self.source.questions for path, _ in question.places})
         previous = self._previous_tip()
-        if previous is not None and previous not in self.states:
-            why = f"{self.source.view.scope}'s history was rewritten after {previous[:scopes.TIP_HEX]}"
-            return {question.offer: why for question in self.source.questions}
+        rewritten = (f"{self.source.view.scope}'s history was rewritten after {previous[:scopes.TIP_HEX]}"
+                     if previous is not None and previous not in self.states else None)
         declared = self._declared()
         places = {question.offer: question.places | self._recorded(question, locators, declared)
                   for question in self.source.questions}
         links = self._linked({path for found in places.values() for path, _ in found})
-        return self._judged({offer: _followed(found, links) for offer, found in places.items()}, declared)
+        answers = self._judged({offer: _followed(found, links) for offer, found in places.items()}, declared)
+        return {offer: why or rewritten for offer, why in answers.items()}
 
     # -- git, within the bound ---------------------------------------------------------------------------------
 
@@ -335,8 +344,9 @@ class _History:
     def _run(self, git: Git, *args: str, asked: Iterable[str] = (), read: Callable[[IO[bytes]], T] | None = None,
              watch: Callable[[], str | None] | None = None, answered: bytes | None = None) -> tuple[T | None, bytes]:
         """Run git, `asked` its input: what `read` makes of its output as it comes, and its words. It is ended with
-        every process it started once `watch` gives a reason, the read's bound by default. A failure raises, but one
-        whose last words are `answered`."""
+        every process it started once `watch` gives a reason, the read's bound by default, and `read` is then
+        interrupted: one hostile document can take minutes to parse. A failure raises, but one whose last words are
+        `answered`."""
         self._tick()
         watch = watch or (lambda: scopes.TOO_LONG if time.monotonic() >= self.until else None)
         with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as err:
@@ -344,7 +354,11 @@ class _History:
             given.seek(0)
             proc = git.popen(args, given, subprocess.DEVNULL if read is None else subprocess.PIPE, err, True)
             ended: list[str] = []
-            done = threading.Event()
+            done, turn, reading = threading.Event(), threading.Lock(), [threading.get_ident()]
+
+            def leave() -> None:
+                with turn:
+                    reading.clear()
 
             def end() -> None:
                 while not done.wait(gitio.WATCH_SECONDS):
@@ -352,6 +366,10 @@ class _History:
                     if reason is not None:
                         ended.append(reason)
                         gitio._end_tree(proc)
+                        if not done.wait(PARSE_SECONDS):
+                            with turn:
+                                for thread in reading:
+                                    _interrupt(thread)
                         return
 
             found, cut = None, None
@@ -362,10 +380,12 @@ class _History:
                     found = read(proc.stdout) if read is not None else None
                 except _Unread as unread:
                     cut = unread
+                leave()
                 if proc.stdout is not None:
                     proc.stdout.close()
                 proc.wait()
             except BaseException:
+                leave()
                 done.set()
                 if watcher.ident is not None:
                     watcher.join()
@@ -401,8 +421,8 @@ class _History:
         from fetching what it then lacks (ADR-33.2.6.2)."""
         self._run(self.remote, "init", "--bare", "--quiet", "--template=",
                   f"--object-format={self.git.object_format()}")
-        # Asked of a remote that has no address yet: no version of git tells, since distributions port the variable back.
-        _, said = self._run(self.remote, "-c", f"remote.{REMOTE}.promisor=true", "rev-parse", "--verify",
+        # Asked of a remote that is none, whose name git may keep: no version tells, as distributions port the variable back.
+        _, said = self._run(self.remote, "-c", "remote.none.promisor=true", "rev-parse", "--verify",
                             f"{self.tip}^{{commit}}", answered=b"Needed a single revision")
         self.filtered = b"lazy fetching disabled" in said
         self._run(self.remote, "config", f"remote.{REMOTE}.url", scope_repository(self.source.url))
@@ -611,8 +631,10 @@ class _History:
 
     def _judged(self, places: dict[Offer, set[Place]], declared: dict[str | None, list[tuple[str, tuple[Any, ...]]]]
                 ) -> dict[Offer, str | None]:
+        """The rule's answer to each question, over the versions that stood under the tip's storage and form; then, where
+        another version did not, that."""
         at = {path: index for index, path in enumerate(self.paths)}
-        answers: dict[Offer, str | None] = {}
+        otherwise: dict[Offer, str] = {}
         stands: dict[Offer, dict[State, dict[Place, str]]] = {}
         wanted: dict[str, dict[tuple[str, int, str | None], list[_Question]]] = defaultdict(lambda: defaultdict(list))
         every = {state for step in self.steps for state in step} | {self.states[self.tip]}
@@ -625,12 +647,10 @@ class _History:
                 forms = [form for prefix, form in declared[state[0]] if prefix in prefixes]
                 held = {place: oid for place in places[offer] if (oid := state[at[place[0]]]) is not None} if forms else {}
                 if held and any(form != now for form in forms):
-                    answers[offer] = f"{question.entry_id} stood under another storage or form"
-                    break
+                    otherwise[offer] = f"{question.entry_id} stood under another storage or form"
+                    held = {}
                 stands[offer][state] = {place: oid for place, oid in held.items()
                                         if (place[1] is not None) == question.registry.is_file}
-            if offer in answers:
-                continue
             for held in stands[offer].values():
                 for (_, key), oid in held.items():
                     asked = wanted[oid][question.registry.key, question.number, key]
@@ -648,16 +668,15 @@ class _History:
                                 (self.git.object_oid("blob", text), version))
 
         self._contents(wanted, read)
-        for question in self.source.questions:
-            if question.offer not in answers:
-                answers[question.offer] = self._one(question, stands[question.offer], texts)
-        return answers
+        return {question.offer: self._one(question, stands[question.offer], texts, otherwise.get(question.offer))
+                for question in self.source.questions}
 
     def _versions(self, text: bytes, questions: list[_Question]) -> list[Version]:
         """What `text`, the document of one Entry, holds at the Address of each of `questions`."""
         registry, entry_id = questions[0].registry, questions[0].entry_id
         granted = self.source.granted
-        nodes = [(node.address.lower(), Section(granted(node.identity), node.rooted_body, node.body, node.empty, node.title))
+        nodes = [(node.address.lower(), Section(granted(node.identity), node.rooted_body, granted(node.title), node.body,
+                                                 node.empty))
                  for node in identity.node_facts(self.git, text, entry_id, registry) or ()]
         found = []
         twice: list[tuple[str, Section]] | None = None
@@ -666,7 +685,7 @@ class _History:
             here = tuple(section for other, section in nodes if other == address)
             if not here:  # an Address that a refused form gives twice is no node there
                 if twice is None:
-                    twice = [(node.address.lower(), Section(node.title, "", "", True, node.title)) for node in
+                    twice = [(node.address.lower(), Section("", "", granted(node.title), "", True)) for node in
                              node_table(text, entry_id, registry.form, registry.slugs, row=registry.is_file).nodes]
                 here = tuple(section for other, section in twice if other == address)
             found.append(Version(here, frozenset((section.title, section.body) for other, section in nodes
@@ -674,27 +693,25 @@ class _History:
         return found
 
     def _one(self, question: _Question, stands: dict[State, dict[Place, str]],
-             texts: dict[tuple[Offer, str, str | None], list[tuple[str, Version]]]) -> str | None:
-        """The rule's answer. A document that stays at its place is compared with itself, and one that leaves its place
-        with each that comes to another in the same commit."""
+             texts: dict[tuple[Offer, str, str | None], list[tuple[str, Version]]], otherwise: str | None) -> str | None:
+        """The rule's answer, every version of a commit compared with every version of each parent; else `otherwise`."""
         versions: dict[Hashable, Version] = {}
-        held: dict[State, dict[Place, str]] = {}
+        held: dict[State, set[str]] = {}
         for state, places in stands.items():
-            held[state] = {}
-            for place, oid in places.items():
-                read = texts.get((question.offer, oid, place[1]), [])
+            held[state] = set()
+            for (_, key), oid in places.items():
+                read = texts.get((question.offer, oid, key), [])
                 if len(read) > 1:  # two rows of one key are one document that gives the Address twice
                     read = [(oid, Version(tuple(section for _, version in read for section in version.here)))]
-                for name, version in read:
-                    held[state][place] = name
-                    versions[name] = version
+                held[state].update(name for name, _ in read)
+                versions.update(read)
+        if otherwise is not None and not versions:
+            return otherwise
         pairs: set[tuple[Hashable, Hashable]] = set()
         for before, after in self.steps:
             self._tick()
-            old, new = held[before], held[after]
-            pairs |= {(old[place], new[place]) for place in old.keys() & new.keys()}
-            pairs |= {(old[gone], new[come]) for gone in old.keys() - new.keys() for come in new.keys() - old.keys()}
-        return unproved(question.offer.address, versions, pairs, question.lines)
+            pairs.update((old, new) for old in held[before] for new in held[after])
+        return unproved(question.offer.address, versions, pairs, question.lines) or otherwise
 
 
 def _prefixes(question: _Question) -> tuple[str, ...]:
