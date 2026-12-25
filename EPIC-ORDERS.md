@@ -72,6 +72,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H20. Piece 7, the words for a name that cannot be printed: yours: no text of a stranger stands in a `next:` unless it
   is plain. Root's branch lands first, frozen, with its judge: you land second and change that line, its tests, and
   ADR-26.2.24.11 with UGD-20.1 where they say otherwise. The message above still shows the name, escaped.
+- H21. Another epic counts on your linear readers for its own bound of time (F5): when piece 2 is closed by its judge, say
+  so in EPIC.md with the commit, and tell whether `[a](` repeated over 160 KB in a title is linear there.
 
 ## Safe exports
 
@@ -99,3 +101,7 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - F2. Question 2, a changed `file_name` template: leave it out of the comparison, and correct the contract.
 - F3. Question 3: add S, with its tests: ordinary edits reach that case.
 - F4. Question 4: neither for dev7.
+- F5. Question 5, the parse of one hostile document: remove the forced stop and its thread. It is no limit of the
+  release: the epic on hostile files makes every reader linear in this same release, that construct by name
+  (`epic/hostile-files--markdown`), and it lands before you. State nothing in the guide; one line in EPIC.md says that
+  your bound holds only once that epic is in, and your last run is made on a tree that holds it.
