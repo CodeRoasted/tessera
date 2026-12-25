@@ -45,9 +45,9 @@ from ..config.config import (CANDIDATE_SUFFIX, CANDIDATES_ALL, CANDIDATES_NAMED,
                              checked_out, checked_remote, fetch_and_record_next, SET_UP, first_commit, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from, storage_defects,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, name_title,
+from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, is_utf8, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -6374,6 +6374,8 @@ class Service:
             problem = "a newline"
         elif title != title.strip():
             problem = "leading or trailing whitespace"
+        elif not is_utf8(title):
+            problem = f"{sent(title)}, which holds a byte that is no UTF-8"
         if problem:
             raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
                        f"1 to {TITLE_MAX} characters, one line, no surrounding whitespace", problem,
@@ -8687,6 +8689,9 @@ class Service:
         document at `path` and not at the recorded locator: the number goes to the document that landed (ADR-2.2,
         `converge.landed_instead`). No line of the moves file can state that, so a drafting tree is sent to its
         validation."""
+        if not is_utf8(path):
+            raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}",
+                       "a file whose name is UTF-8", unportable(path), "rename the file, then relink it to its new name")
         state = self.desired()
         if now:
             self._shared("--now", self._relink_drafted(state, entry_id, path))
@@ -9626,6 +9631,9 @@ class Service:
                        f"registry {key} is a file registry, which has no file-name template", "a directory registry",
                        "a file registry", f"move its one file: tessr registry move {key} --path <path>")
         target = registry.path if path is None else (path[:-1] if path.endswith("/") else path)
+        defects = storage_defects(format_context(self.git), key, target, template)
+        if defects:
+            raise TesseraError(defects)
         files = {REGISTRIES_FILE: ownfiles.held(self.worktree, REGISTRIES_FILE)}
         registries = files[REGISTRIES_FILE].decode("utf-8")
         renamed = template is not None and template != registry.template.source

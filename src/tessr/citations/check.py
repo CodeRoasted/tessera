@@ -69,7 +69,7 @@ from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLO
                              readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
 from ..config import detect, wildmatch
-from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
+from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded, is_utf8
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
@@ -2904,6 +2904,8 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
+    if not is_utf8(entry.path):
+        return portability_error(registry, entry.path)
     move = "mv" if isinstance(tree, WorktreeTree) and not tree.tracked(entry.path) else "git mv"
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "

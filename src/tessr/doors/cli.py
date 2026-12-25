@@ -2799,7 +2799,7 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     """A name notice (ADR-5.2), of `tessr status`, and of `check` and the hook after `tessr: `: a file of a `"named"`
     storage whose name starts with a number its template does not name, and the rename that makes it a record, then
     the adoption's plan there; advisory, never a finding."""
-    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=notice["path"], template=notice["template"],
+    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=escaped(notice["path"]), template=notice["template"],
                                                              held=name_holder(notice["holder"])),
             paint.next(notice["next"], "  ")]
 
@@ -4337,7 +4337,7 @@ def _findings_summary(payload: dict[str, Any]) -> list[str]:
 
     def block(heading: str, counted: list[tuple[str, int]]) -> list[str]:
         width = max(len(str(count)) for _, count in counted)
-        return [heading, *(f"  {count:>{width}}  {name}" for name, count in counted)]
+        return [heading, *(f"  {count:>{width}}  {escaped(name)}" for name, count in counted)]
 
     lines = [*block("by code:", by_code), *block("by folder:", shown)]
     if rest:

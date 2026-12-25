@@ -26,7 +26,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
-from ..config.template import NUMBERED, REFUSED, BoundTemplate
+from ..config.template import NUMBERED, REFUSED, BoundTemplate, is_utf8
 from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
@@ -1370,8 +1370,8 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     f"{operand(candidate) if candidate else operand(registry.path) + '#<its new key>'}; "
                     f"{_ending(entry.entry_id)}",
                     path=registry.path)
-    relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate else '<its file>'}"
-    if staged is not None:
+    relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate and is_utf8(candidate) else '<its file>'}"
+    if staged is not None and is_utf8(staged):
         remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
                   f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
                   f"{entry.entry_id} {operand(staged)}")
