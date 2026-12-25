@@ -1073,14 +1073,13 @@ discover it at merge.
       lost and others taken back, type --include for each lost one, and --unknown released`: a question about one head
       alone would leave the others out in silence. Joined unasked, a head taken back would set the floor above
       `DEC-9000` for good. Left out unasked, a lost number would be free again.
-    - **Where the heads are read.** In git's log of the view, the file `logs/refs/tessera/fetched/<remote>/<key>` of the
-      git directory (ADR-29.2.5), and else among the clone's objects, reachable or not. From the objects, only what
-      another clone wrote is taken: a commit of this one may have lost its push. From both, a head counts that descends
-      from the view's head or from the mark, or shares a grant with one of them. Where a shallow fetch cut the history
-      between the two, a row of the same number, place and file in both is a shared grant. The commit that starts a
-      Ledger is no grant: two Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A
-      head whose end a purge or a clear recorded does not count: it is judged by its counter, as a stale mark is
-      (ADR-13.2).
+    - **Where the heads are read.** In git's log of the view `refs/tessera/fetched/<remote>/<key>`, read as ADR-29.2.5
+      says, and else among the clone's objects, reachable or not. From the objects, only what another clone wrote is
+      taken: a commit of this one may have lost its push. From both, a head counts that descends from the view's head or
+      from the mark, or shares a grant with one of them. Where a shallow fetch cut the history between the two, a row of
+      the same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two
+      Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
+      or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
     - **In a partial clone, a head that cannot be read counts for nothing**, and nobody is refused: this is a safety,
       never a lock. The clone holds every commit but not every file, and the remote may no longer give a file of a head
       that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
@@ -1102,9 +1101,8 @@ discover it at merge.
       compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It then
       searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with the
       numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own fetches
-      included, and no setting changes. Where the entry, the log or the file is gone, the next run searches again, as
-      each run does in a clone of the `reftable` format, which has no such log file, and what the file says still
-      counts.
+      included, and no setting changes. Where the entry, the log or the file is gone, the next run searches again, and
+      what the file says still counts.
     - **Which runs look.** One that gives a number, in the Ledger it gives it in, as it counts: `tessr mint`, `tessr
       adopt`, and `tessr sync` or `tessr draft stop` that grants a draft. One that asks whether to put a Ledger back.
       And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for

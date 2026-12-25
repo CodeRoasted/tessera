@@ -348,11 +348,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   in the clone, `core.commitGraph=false` stands beside the settings that ADR-6.2 fixes in the environment.
 - **A git on a repository of Tessera's own gets a short, relative name for it.** Git for Windows refuses a `GIT_DIR` of
   more than 220 characters. So for a view, git starts in the git directory that the view serves, and `GIT_DIR` is
-  `tessera/view/<name>`. For the client's own view (below), it starts in the folder that holds the view. For a Scope's store, its `git init` included, git starts in the store, and `GIT_DIR` is `.`. A
-  fetch apart (below) starts in the working tree, from which a relative URL counts, and its repository is named from
-  there. In a linked worktree, that name goes up by `..`, so git starts at the tree's path with every link resolved.
-  Where the full path is shorter, or on another drive, git gets that. A relative folder of the caller's
-  `GIT_ALTERNATE_OBJECT_DIRECTORIES` still counts from the top of the working tree: the engine writes it in full.
+  `tessera/view/<name>`. For the client's own view (below), it starts in the folder that holds the view. For a Scope's
+  store, its `git init` included, git starts in the store, and `GIT_DIR` is `.`. A fetch apart (below) starts in the
+  working tree, from which a relative URL counts, and its repository is named from there. In a linked worktree, that
+  name goes up by `..`, so git starts at the tree's path with every link resolved. Where the full path is shorter, or on
+  another drive, git gets that. A relative folder of the caller's `GIT_ALTERNATE_OBJECT_DIRECTORIES` still counts from
+  the top of the working tree: the engine writes it in full.
 - **Such a repository lies deeper than the clone, so Tessera handles its long paths itself.** Without
   `core.longPaths=true`, Git for Windows opens no path of 260 characters or more. A view's `config` sets it. For a
   Scope's store and a fetch apart, Tessera adds it to the settings in the environment (ADR-6.2). Git reads the `config`
@@ -480,9 +481,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - a plan or a sync, after its fetch, for each commit that the remote listed;
   - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
-  - the search of lost Ledger heads (ADR-2.2), for each commit that git's log of a view names, and for each on the way
-    from a head to the Ledger. Git may have thrown it away, and no remote is asked for it. The head then counts for
-    nothing;
+  - the search of lost Ledger heads (ADR-2.2), for each commit that git's log of a view names and that the engine has
+    not read before, and for each on the way from a head to the Ledger. Git may have thrown it away, and no remote is
+    asked for it. The head then counts for nothing;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
   - a refusal, for each id that git names in a failure;
   - the reading of a released Entry's last text, whose blob its Ledger names. That text may never have been committed,
@@ -511,7 +512,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     (ADR-2.2).
 - **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. `git log -g`
   looks the ref up, and a view has none. In the clone, it would fetch what it lacks. A clone of the `reftable` format
-  has no such file, so its log reads as empty.
+  has no such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone, and fetches nothing. It leaves
+  out each entry whose commit git threw away.
 - **What it asks for, each by its id.** For a question, the id where the proof stopped. A command that failed in the
   view is never run elsewhere. The engine takes, from its failure:
   - each id that git names and that the store lacks;
