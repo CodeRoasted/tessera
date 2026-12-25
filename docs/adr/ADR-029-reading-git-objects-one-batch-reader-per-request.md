@@ -279,8 +279,8 @@ remote, and a scope's URL was checked only for being non-empty.
   refusal of the coordinate. Message, `found` and `next:` are the same under both codes. A scope's URL is refused
   `E-CONFIG-SCHEMA` at its key (ADR-33.2.3).
 - **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
-  value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON
-  string, so a control character in it is written escaped.
+  value that passed this section's checks. A refused value is written only in the refusal's `found`, between double
+  quotes (UGD-20.1).
 - **No ref's name stops a command** (AC-610). A ref's name is written by whoever may push. Git lets it hold U+0085,
   U+2028, U+2029 and bytes that are no UTF-8, so a list that git prints is cut at its line feeds and nowhere else, and a
   name that is no UTF-8 is still read. A ref under `refs/tessera/` with such a name is judged as the same commit under a

@@ -503,12 +503,12 @@ wrong.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
   the ledgers. No file holds them.
 - **Files have one writer at a time**, whatever the environments. The serial queue orders the writers of the clone, a
-  lock of their own those of the High-water marks (ADR-2.2), and one lock those of a Scope's store (ADR-33.2.3): with a
-  lock for each environment, two `git fetch` would write one store at once. A command can wait there for its turn, one
-  that must fetch behind another's fetch for example. Then it reads the files as they stand, and does its own work if
-  any is left: an MCP door that finds the ledgers there fetches nothing. One that has nothing to write or to fetch does
-  not wait there. Nor does the fetch of an object that a store lacks, nor the writing of an object view (ADR-29.2.5):
-  each adds whole files, and changes none that is there.
+  lock of their own those of the High-water marks (ADR-2.2), held in the engine's memory and no file, and one lock those
+  of a Scope's store (ADR-33.2.3): with a lock for each environment, two `git fetch` would write one store at once. A
+  command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
+  as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
+  that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
+  writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).

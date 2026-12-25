@@ -704,13 +704,14 @@ condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-6
 each with its condition; the judge is proven first on one planted text per pattern, each refused, and on a planted
 one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
-No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, two spaces,
-`next: rm y`, an escape character, U+009B, U+2028 and U+202E, each refusal, notice, plan and answer that holds the path
-writes each of them as its escape. So it is for a file, a title and a branch that hold those of them that git takes
-there, for a byte that is no UTF-8, and for words of git's that quote such a name. Read line by line, no output has a
-`next:` that Tessera did not write. A command in a `next:` that names such a path runs as printed in bash and in zsh, on
-that very path. The text of a document that `tessr brief` prints is as it is written, and `--json` parses to the value
-itself.
+No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, `next: rm y`, an
+escape character, U+009B, U+2028, U+202E and, on Linux, the byte 0xFF, each refusal, notice, plan and answer that holds
+the path writes that name as `x\nnext: rm y\x1b\u009b\u2028\u202e\xff`. So it is for a file, a title and a branch that
+hold those of them that git takes there, and for words of git's that quote such a name, their lines joined by ` | `.
+Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path in a
+command is `rename <the path, so written> to a name with none of the characters written here as an escape, then run the
+command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written, and `--json`
+parses to the value itself.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -13387,14 +13388,19 @@ injected by the test; the git commands of `a`'s engine are traced.
 - **A regression at the read-back.** No draft in `notes`; `notes`' Ledger, which `a` saw, is forced back on the
   remote in the window. `a` runs one push, which lands `adr` and `tasks`, then exits 1 with `E-ALLOC-REGRESSION`
   naming `refs/tessera/alloc/notes`, its message ending `; already landed: adr (DEC-<n>); tasks (TK-<m>, TK-<m+1>)`.
-  No file of the tree changes. The remote's `adr` and `tasks` ledgers hold the grants, with their `map` lines.
+  The files of both are written, as after a push with no regression. The remote's `adr` and `tasks` ledgers hold the
+  grants, with their `map` lines.
 - **A read-back that fails.** The test makes the fetch after `a`'s push fail, the push having landed both ledgers:
   `E-ALLOC-REMOTE`, exit 2, and no file of the tree changes. The same holds where the test stops `a`'s engine after
   the push and before its read-back.
+  A `tessr mint adr "x"` so refused changes no file either. Its message ends `; a number of adr may be taken`, its
+  `next` being `once origin answers, look for a pending number and write its document by hand: tessr system fetch &&
+  tessr status adr`, which then shows the number as pending, with its path.
 - **The next attempt after those three.** With the cause removed (the push from `E-ALLOC-REGRESSION`'s `next:`, the
-  remote reachable, the engine started again), the next attempt runs no push. It renames each draft to the number
-  its Ledger's `map` records, deletes the `adopt` line as consumed, rewrites every Citation of the drafts, and exits
-  0. Each of `adr` and `tasks` holds exactly one row per grant.
+  remote reachable, the engine started again), the next attempt runs no push. After the regression, it changes no file.
+  After the two others, it renames each draft to the number its Ledger's `map` records, deletes the `adopt` line as
+  consumed, rewrites every Citation of the drafts, and exits 0. Each of `adr` and `tasks` holds exactly one row per
+  grant.
 - **Never twice under load.** `a` syncs 50 times in a row on a branch that does not draft, each time after `tessr
   mint --provisional` in `adr` and in `tasks`, while `b` mints 100 times in each of `adr` and `tasks`, alternating,
   each mint its own process. In each Registry every number returned is distinct, the Ledger holds one row for each
@@ -14155,7 +14161,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
   `ext::sh`, `fd::0`, `helper::example.invalid/kb`, `../kb.git`, `kb.git`, `~/kb.git`, `--tessr-test-option`,
   `-x:kb.git`, `git@-x:kb.git`, `ssh://-x/kb.git`, and the https one with U+0007 inside it: each is refused
   `E-CONFIG-SCHEMA` located at `.tessera/registries.toml#scopes.kb.url`, its `expected` `an https or ssh URL, or an
-  absolute local path`, its `found` the value written as a JSON string.
+  absolute local path`, its `found` the value between double quotes, U+0007 written `\x07`.
 - **Nothing is fetched from a refused URL.** Committed with `http://example.invalid/kb.git` on the default branch,
   `tessr system fetch` and `tessr check` of a document citing `kb::DOC-1` are refused with the configuration's
   `E-CONFIG-SCHEMA`, and no `fetch` is recorded.
@@ -17296,7 +17302,7 @@ number that was never allocated.
   which pushes nothing, reads the first of these two Ledgers: its message ends `; already written: .tessera/moves`.
   - While a `tessr mint rul`, then a `tessr adopt` of one document of `rul`, pushes, git and a `tessr status` read a
     Ledger of `adr` on another history. The command exits 1 with `E-ALLOC-REGRESSION` for `adr`, its message ending
-    `; already landed: rul (RUL-2)`.
+    `; already landed: rul (RUL-2)`. The document stands at its path under `RUL-2`.
 - **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
@@ -17420,10 +17426,11 @@ number that was never allocated.
   of the Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's
   `tessr sync` rewrites, or of `high-water.json`, is refused as a folder's is, `next` being `make <path> a file of the
   clone, not a link, then run the command again`. At `.tessera/moves`, `next` is that of AC-635.
-- **Root gives nobody a text that they could not read.** A file of root's, of mode 0600, lies outside the user's clone,
-  which root's `safe.directory` names. It holds a heading, a Citation and a line of random text. In turn, a link to it,
-  then a second name of it, stands in the place of a document, of `.tessera/registries.toml`, of `.tessera/moves`, of
-  `.git/shallow` and of `high-water.json`. A link to its folder then stands in the place of a Registry's.
+- **Root's `tessr` opens no file whose owner and mode keep it from the user.** A file of root's, of mode 0600, lies
+  outside the user's clone, which root's `safe.directory` names. It holds a heading, a Citation and a line of random
+  text. In turn, a link to it, then a second name of it, stands in the place of a document, of
+  `.tessera/registries.toml`, of `.tessera/moves`, of `.git/shallow` and of `high-water.json`. A link to its folder then
+  stands in the place of a Registry's.
   - Each stands there before the command starts. Then a `git` on `PATH` puts it there during the command, just after
     each git in turn, and takes it away just before the next. In a last case, a program changes the file and the link
     without a pause while root runs 200 commands.
