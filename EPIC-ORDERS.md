@@ -49,6 +49,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H14. Piece 6, question 2, a Ledger older than the names file: no fetch and no new rule, but not in silence: where a
   name that stands in the file is asked for and the Ledger does not hold it, the answer says so and names
   `tessr system fetch`, by the notice of H13. If another Registry has the same silence, write it in your list.
+- H15. Piece 6, question 3, names declared and never started, read offline: the cost is accepted, on one condition: the
+  refusal names both ways out, the fetch once there is a network, and the start of the numbers for who owns them.
 
 ## Safe exports
 
