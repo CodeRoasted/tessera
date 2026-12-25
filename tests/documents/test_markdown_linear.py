@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.linear import CONSTRUCTS, HOLDERS, ID, assert_linear, numbered, used_here
+from support.linear import CONSTRUCTS, HOLDERS, ID, JUDGED_SHORT, assert_read_linear, numbered
 from tessr.documents.anchors import markdown_anchors
 from tessr.documents.forms import node_table, outline
 from tessr.documents.rows import RowForm, read_rows
@@ -38,8 +38,7 @@ def _entry(data: bytes) -> None:
 @pytest.mark.parametrize("reader, holder", [(_page, "lexicon"), (_entry, "entry")], ids=["page", "entry"])
 def test_a_document_of_four_times_the_bytes_takes_about_four_times_as_long(reader, holder, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
-    assert_linear(used_here(reader, HOLDERS[holder][1]), lambda size: CONSTRUCTS[construct](size).encode("utf-8"),
-                  judged=40_000)
+    assert_read_linear(reader, CONSTRUCTS[construct], HOLDERS[holder][1], judged=JUDGED_SHORT)
 
 
 @pytest.mark.parametrize("reader, row", [(_heading_rows, "## RULE-@ \u2014 Rule @\n\nA reason.\n\n"),
@@ -49,5 +48,4 @@ def test_a_document_of_four_times_the_bytes_takes_about_four_times_as_long(reade
 def test_a_file_of_four_times_the_rows_takes_about_four_times_as_long(reader, row):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     table = row.startswith("|")
-    text = numbered(row, HOLDERS["lexicon" if table else "file-registry"][1].rstrip("\n") + ("\n" if table else "\n\n"))
-    assert_linear(used_here(reader), lambda size: text(size).encode("utf-8"))
+    assert_read_linear(reader, numbered(row, HOLDERS["lexicon" if table else "file-registry"][1].rstrip("\n") + ("\n" if table else "\n\n")))

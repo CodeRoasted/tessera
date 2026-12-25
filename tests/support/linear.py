@@ -13,7 +13,8 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterator
-from itertools import count
+from functools import partial
+from itertools import count as counted
 from math import isqrt
 from pathlib import Path
 
@@ -30,10 +31,12 @@ PLAIN, HOPELESS = 5.5, 14
 need no other."""
 FIRST_SECONDS = 0.05
 """The least processor time of the shorter of two texts compared: below it, the fixed work hides growth."""
+HERE_SECONDS = 0.01
+"""The same for a reader called in this process, where no fixed work stands beside the read and the clock is finer."""
 SMALLEST = 2_500
-JUDGED = 160_000
-"""The length a text is read at, at least, whatever the time: a regular expression can be quadratic with a constant so
-small that a text of 40 KB hides it."""
+JUDGED, JUDGED_SHORT = 160_000, 40_000
+"""The length a text is read at, at least, whatever the time. A regular expression can be quadratic with a constant so
+small that a text of 40 KB hides it; a walk of lines or of blocks cannot (`judged_at`)."""
 LARGEST = 12_000_000
 """A text this long, read in less than `FIRST_SECONDS`, hides no growth that anyone would wait for."""
 DEPTH = 32
@@ -112,6 +115,8 @@ SHAPED: dict[str, Text] = {
     "backticks-that-open-no-code-on-one-line": repeated("`", " a`\n"),
     "stars-in-one-run": repeated("*", "\n", "a"),
     "stars-in-one-run-then-a-word": repeated("*", "a\n"),
+    "images-inside-one-another": lambda size: "![" * (size // 9) + "a" + "](b.md)" * (size // 9) + "\n",
+    "images-32-deep": repeated("![" * DEPTH + "a" + "](b.md)" * DEPTH + " ", "\n"),
     "stars-in-two-runs": lambda size: "*" * (size // 2) + "a" + "*" * (size // 2) + "\n",
     "setext-headings": repeated("a\n=\n"),
     "setext-underline-of-one-line": repeated("=", "\n", "a\n"),
@@ -150,18 +155,31 @@ CONSTRUCTS: dict[str, Text] = {
 """Every construct a document is judged on, by its name in a test's id."""
 
 
-def quickest(measure: Callable[[], float], first: float, enough: float = 0.0) -> float:
-    """The least of five measures, `first` one of them, or the first that is at most `enough`: another would only be
-    lower."""
-    least = first
-    for _ in range(4):
-        if least <= enough:
+def judged_at(construct: str) -> int:
+    """How long a text of `construct` a markdown reader is judged at: short for many short lines, unless a paragraph's
+    text goes on over them with a unit that a regular expression looks for the end of."""
+    many = CONSTRUCTS[construct](SMALLEST).count("\n") > SMALLEST // 100
+    return JUDGED_SHORT if many and "after-a-word" not in construct else JUDGED
+
+
+def quickest(measure: Callable[[], float]) -> float:
+    """The least of three measures."""
+    return min(measure() for _ in range(3))
+
+
+def least_of_each(shorter: Callable[[], float], longer: Callable[[], float], empty: float = 0.0,
+                  enough: float = 0.0) -> tuple[float, float]:
+    """The least of five measures of each, less `empty`. They are taken in turn, so that a slow spell of the machine
+    falls on both. Once they show a growth of `enough` or less, no more are taken."""
+    before = now = float("inf")
+    for _ in range(5):
+        before, now = min(before, shorter() - empty), min(now, longer() - empty)
+        if now <= enough * before:
             break
-        least = min(least, measure())
-    return least
+    return before, now
 
 
-_RUN = count(1)
+_RUN = counted(1)
 
 
 def fresh(text: bytes, mark: str = "") -> bytes:
@@ -193,29 +211,32 @@ def _capped() -> Iterator[None]:
         signal.signal(signal.SIGPROF, before)
 
 
+def seconds_of(work: Callable[[], object]) -> float:
+    """The processor time that one run of `work` takes this process, `Endless` past `CAP_SECONDS`."""
+    with _capped():
+        began = time.process_time()
+        work()
+        return time.process_time() - began
+
+
 def used_here(read: Callable[[bytes], object], head: str = "", mark: str = "") -> Callable[[bytes], Callable[[], float]]:
     """A measure of `read`, a reader of bytes: the processor time it takes this process to read `head` and a text."""
     def measured(text: bytes) -> Callable[[], float]:
         def once() -> float:
             data = head.encode("utf-8") + fresh(text, mark)
-            with _capped():
-                began = time.process_time()
-                read(data)
-                return time.process_time() - began
+            return seconds_of(lambda: read(data))
         return once
     return measured
 
 
 def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int], bytes],
-           judged: int = JUDGED) -> list[tuple[int, float, float]]:
-    """`(size, seconds, times)` for each size of a ladder whose text took `FIRST_SECONDS` or more, less what an empty
+           judged: int = JUDGED, first: float = FIRST_SECONDS) -> list[tuple[int, float, float]]:
+    """`(size, seconds, times)` for each size of a ladder whose text took `first` or more, less what an empty
     text takes: the seconds, and how many times as long `FACTOR` times the size took. The ladder starts so low that a
     quadratic reader is told in a second or two, stops at the first growth past `MOST`, and else goes on until it has
-    judged a text of `judged` bytes or more. Each time is the least of five runs, two more than the
-    criterion asks for since the machine is shared, but where one run of each size already shows a growth of `PLAIN` or
-    less, or of `HOPELESS` or more."""
-    measure = measured(b"")
-    empty = quickest(measure, measure())
+    judged a text of `judged` bytes or more. Where one run of each size shows neither a growth of `PLAIN` or less nor
+    one of `HOPELESS` or more, both are measured again, in turn (`least_of_each`)."""
+    empty = quickest(measured(b""))
     size, found = SMALLEST, []
     shorter = measured(text(size))
     before = shorter() - empty
@@ -223,10 +244,9 @@ def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int
         size *= FACTOR
         longer = measured(text(size))
         now = longer() - empty
-        if before >= FIRST_SECONDS and PLAIN * before < now < HOPELESS * before:
-            before = quickest(shorter, before + empty) - empty
-            now = quickest(longer, now + empty, empty + MOST * before) - empty
-        if before >= FIRST_SECONDS:
+        if before >= first and PLAIN * before < now < HOPELESS * before:
+            before, now = least_of_each(shorter, longer, empty, PLAIN)
+        if before >= first:
             found.append((size // FACTOR, before, now / before))
             if now > MOST * before or size >= judged:
                 return found
@@ -235,10 +255,25 @@ def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int
 
 
 def assert_linear(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int], bytes],
-                  judged: int = JUDGED) -> None:
-    for size, seconds, times in ratios(measured, text, judged):
+                  judged: int = JUDGED, first: float = FIRST_SECONDS) -> None:
+    for size, seconds, times in ratios(measured, text, judged, first):
         print(f"{size} bytes: {seconds:.3f} s, then {times:.1f} times as long")
         assert times <= MOST, f"{FACTOR} times the {size} bytes took {times:.1f} times as long as {seconds:.3f} s"
+
+
+def assert_read_linear(read: Callable[[bytes], object], text: Text, head: str = "", mark: str = "",
+                       judged: int = JUDGED) -> None:
+    """`assert_linear` of `read`, called in this process on `head` and a text (`used_here`)."""
+    assert_linear(used_here(read, head, mark), lambda size: text(size).encode("utf-8"), judged, HERE_SECONDS)
+
+
+def growth(reading: Callable[[int], Callable[[], object]], count: int) -> float:
+    """How many times as long `reading` of four times the count takes: of `count`, or of as many more as take
+    `FIRST_SECONDS`, both in processor time."""
+    while seconds_of(reading(count)) < FIRST_SECONDS:
+        count *= 2
+    few, many = least_of_each(*(partial(seconds_of, reading(some)) for some in (count, FACTOR * count)))
+    return many / few
 
 
 # -- The same measure through the engine -----------------------------------------------------------------------------

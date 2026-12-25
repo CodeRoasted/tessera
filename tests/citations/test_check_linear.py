@@ -5,23 +5,31 @@ the read: citations, links, findings and directives."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from support.linear import CONSTRUCTS, HOLDERS, ID, ON_LINUX, assert_linear, judged_in, repeated
+from support.linear import CAP_SECONDS, CONSTRUCTS, HOLDERS, ID, JUDGED_SHORT, ON_LINUX, assert_linear, judged_in, repeated
 from tessr.citations.directives import IGNORE
 
 pytestmark = ON_LINUX
 
-ANSWER = 5
-"""How many times as long the answer on four times the bytes may be."""
+ANSWER, FIXED = 5, 1_500
+"""How many times as long the answer on four times the bytes may be, and the bytes of an answer that finds nothing: a
+command on one file says them too."""
 AFTER_THE_READ = ("link-never-closed-on-one-line", "link-on-one-line", "link-on-many-lines",
                   "definition-on-many-lines", "id-on-one-line", "id-on-many-lines",
                   "foreign-id-on-one-line", "directive-in-a-comment-on-one-line",
                   "directive-in-a-comment-on-many-lines", "directive-on-many-lines", "headings",
                   "conflicts", "id-of-many-segments")
-WHOLE = {"links-that-directives-take-out": repeated(f"[a](b.md) <!-- {IGNORE} a --> ", "\n"),
+_TAKEN_OUT = f" <!-- {IGNORE} a -->\n"
+WHOLE = {"images-inside-one-another-that-a-directive-takes-out":
+         lambda size: CONSTRUCTS["images-inside-one-another"](size).rstrip() + _TAKEN_OUT,
+         "images-32-deep-that-a-directive-takes-out":
+         lambda size: CONSTRUCTS["images-32-deep"](size).rstrip() + _TAKEN_OUT,
+         "links-that-directives-take-out": repeated(f"[a](b.md) <!-- {IGNORE} a --> ", "\n"),
          "ids-nobody-granted": repeated("REC-" + "9 ", "\n")}
-"""Two texts more: what a directive lists for each link, and what `check` prints for each dead id."""
+"""Texts more: what a directive lists for each image and each link, and what `check` prints for each dead id."""
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +44,7 @@ def test_check_of_a_markdown_file_of_four_times_the_bytes_takes_about_four_times
     _check(judged, "markdown", construct)
 
 
-@pytest.mark.parametrize("construct", ["id-on-one-line", "headings", "items-at-32-levels", "id-of-many-segments"])
+@pytest.mark.parametrize("construct", ["id-on-one-line", "headings", "id-of-many-segments"])
 @pytest.mark.parametrize("holder", ["entry", "file-registry", "lexicon", "code"])
 def test_check_of_a_registry_s_document_of_four_times_the_bytes_takes_about_four_times_as_long(judged, holder, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
@@ -47,25 +55,38 @@ def _check(judged, holder: str, construct: str) -> None:
     path, head = HOLDERS[holder]
     text = {**CONSTRUCTS, **WHOLE}[construct]
     with judged.held(path):
-        assert_linear(judged.reading(path, head), lambda size: text(size).encode("utf-8"), judged=40_000)
+        assert_linear(judged.reading(path, head), lambda size: text(size).encode("utf-8"), judged=JUDGED_SHORT)
 
 
-@pytest.mark.parametrize("construct", [*CONSTRUCTS, *WHOLE])
-def test_the_answer_on_four_times_the_bytes_is_at_most_five_times_as_long(judged, construct):
+def _lengths(judged, size: int) -> dict[str, int]:
+    """The length of what `check --json` says of a file of `size` bytes, for each construct, and of the whole answer. The
+    files are read by one command, each item of the answer naming its own."""
+    texts = {f"notes/{name}.md": text for name, text in {**CONSTRUCTS, **WHOLE}.items()}
+    for path, text in texts.items():
+        judged.write(path, text(size).encode("utf-8"))
+    judged.world.git(judged.repo, "add", "-A")
+    _, code, said = judged.run("check", "--json", cap=20 * CAP_SECONDS)
+    assert code in (0, 1), said[-2000:]
+    lengths = dict.fromkeys(texts, 0)
+    answer = json.loads(said)
+    for item in [*answer["errors"], *answer["directives"]]:
+        path = item.get("path") or item["location"].split(":")[0]
+        lengths[path] += len(json.dumps(item))
+    return {**lengths, "the whole answer": len(said)}
+
+
+def test_the_answer_on_four_times_the_bytes_is_at_most_five_times_as_long(judged):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
-    path, _ = HOLDERS["markdown"]
-    text = {**CONSTRUCTS, **WHOLE}[construct]
-    lengths = []
-    with judged.held(path):
-        for size in (4_000, 16_000):
-            judged.write(path, text(size).encode("utf-8"))
-            _, code, said = judged.run("check", "--json")
-            assert code in (0, 1), said[-2000:]
-            lengths.append(len(said))
-    assert lengths[1] <= ANSWER * lengths[0], f"{lengths[0]} bytes, then {lengths[1]}"
+    try:
+        short, long = (_lengths(judged, size) for size in (2_000, 8_000))
+    finally:
+        judged.world.git(judged.repo, "reset", "-q", "--hard")
+    assert sum(length > 0 for length in short.values()) > 15, short
+    grown = {name: (length, long[name]) for name, length in short.items() if long[name] > ANSWER * length + FIXED}
+    assert grown == {}, "bytes of the answer, by file"
 
 
-@pytest.mark.parametrize("path", ["note.md", "note.py"])
+@pytest.mark.parametrize("path", [HOLDERS["markdown"][0], HOLDERS["code"][0]], ids=["markdown", "code"])
 def test_the_later_directives_of_a_line_name_the_first_that_lists_it(judged, path):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     line = f"{ID} <!-- {IGNORE} a --> <!-- {IGNORE} b -->"

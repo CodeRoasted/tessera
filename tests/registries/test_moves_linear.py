@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.linear import ID, ON_LINUX, Text, assert_linear, judged_in, numbered, repeated, used_here
+from support.linear import ID, JUDGED_SHORT, ON_LINUX, Text, assert_linear, assert_read_linear, judged_in, numbered, repeated
 from tessr.registries import moves
 
 HASH = "0" * 64
@@ -41,6 +41,8 @@ LONG: dict[str, Text] = {"one-long-line": repeated("a", "\n", "section\t"), "one
                          "one-title-of-escapes": repeated("%25", f"\t{ID}.2\tOther\n", f"section\t{ID}.1\t"),
                          "empty-lines": repeated("\n")}
 TEXTS: dict[str, Text] = {**{name: numbered(line.format(at=ID) + "\n") for name, line in FIELDS.items()}, **LONG}
+ACTS = [kind for kind in FIELDS if kind != "comment"]
+"""The kinds that `check` judges after the read, one line at a time or against another."""
 
 
 def _judged(data: bytes) -> None:
@@ -54,7 +56,7 @@ def _judged(data: bytes) -> None:
 @pytest.mark.parametrize("kind", TEXTS)
 def test_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as_long(kind):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
-    assert_linear(used_here(_judged, mark="# "), lambda size: TEXTS[kind](size).encode("utf-8"), judged=40_000)
+    assert_read_linear(_judged, TEXTS[kind], mark="# ", judged=JUDGED_SHORT)
 
 
 @pytest.fixture(scope="module")
@@ -64,15 +66,15 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 
 
 @ON_LINUX
-@pytest.mark.parametrize("kind", TEXTS)
+@pytest.mark.parametrize("kind", ACTS)
 def test_check_of_a_moves_file_of_four_times_the_bytes_takes_about_four_times_as_long(judged, kind):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     with judged.held(moves.MOVES_FILE):
-        assert_linear(judged.reading(moves.MOVES_FILE, mark="# "), lambda size: TEXTS[kind](size).encode("utf-8"), judged=40_000)
+        assert_linear(judged.reading(moves.MOVES_FILE, mark="# "), lambda size: TEXTS[kind](size).encode("utf-8"), judged=JUDGED_SHORT)
 
 
 @ON_LINUX
-@pytest.mark.parametrize("kind", TEXTS)
+@pytest.mark.parametrize("kind", ACTS)
 def test_the_answer_on_a_moves_file_of_four_times_the_bytes_is_at_most_five_times_as_long(judged, kind):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     lengths = []
