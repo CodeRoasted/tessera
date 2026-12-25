@@ -589,6 +589,13 @@ def test_storage_changes_names_each_differing_key_of_the_registries_named():
     assert storage_changes(desired, {}, ["adr"]) == ["registries.adr.storage.kind", "registries.adr.storage.path"]
 
 
+def lands_then_adopts(said: str) -> bool:
+    """Whether the refusal's `next:` lands the change on `main` as Local mode does, then plans the adoption."""
+    line = said.splitlines()[-1]
+    return line.startswith("  next: ") and " on main (merge or cherry-pick), " in line and "git fetch" not in line \
+        and line.endswith(" adopt again: tessr adopt docs/adr --plan")
+
+
 def test_adopt_names_the_landing_of_the_change_in_flight(world):
     repo = local_repo_with(world, {"docs/adr/README.md": "# Index\n"}, ADR_REGISTRIES, "local")
     path = repo / ".tessera/registries.toml"
@@ -600,12 +607,10 @@ def test_adopt_names_the_landing_of_the_change_in_flight(world):
         "docs/adr/README.md --plan\n"), refused.err
     world.git(repo, "checkout", "-q", "-b", "side")
     refused = world.tessr(repo, "adopt", "docs/adr")
-    assert refused.err.endswith("  next: commit the change to .tessera/registries.toml and land it on main (merge or "
-                                "cherry-pick), then adopt again: tessr adopt docs/adr --plan\n"), refused.err
+    assert lands_then_adopts(refused.err), refused.err
     world.git(repo, "commit", "-q", "--no-verify", "-am", "exclude the index")
     refused = world.tessr(repo, "adopt", "docs/adr")
-    assert refused.err.endswith("  next: land the commit that changes .tessera/registries.toml on main (merge or "
-                                "cherry-pick), then adopt again: tessr adopt docs/adr --plan\n"), refused.err
+    assert lands_then_adopts(refused.err) and "git commit" not in refused.err, refused.err
     elsewhere = world.tessr(repo, "adopt", "docs/other.md")
     assert "E-ADOPT-CONFIG" not in elsewhere.err, "a path no changed Registry holds"
 

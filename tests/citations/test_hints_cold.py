@@ -53,7 +53,7 @@ WHOLE = [("DOC-1", "address"), ("LEX-1", "name"), ("DOC-2", "title")]
 CLASSES = ["address", "name", "title", "near", "unresolved"]
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
           "name> shows where each is written; read those lines before you answer.")
-UNFETCHED_LINE = ("- partial: this clone has never fetched its ledgers, so no address is read here: tessr system "
+UNFETCHED_LINE = ("- partial: this clone lacks ledgers, so no address of their registries is read here: tessr system "
                   "fetch")
 
 
