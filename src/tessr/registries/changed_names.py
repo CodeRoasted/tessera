@@ -1,11 +1,12 @@
 """Names that change hands (ADR-5.2): two files of a directory registry shift their names when one takes the name the
 other left, and exchange them when each takes the other's. The Ledger records a path, so each number would then name
-another document. `changed_names` compares the judged tree with the default branch's commit, by the texts alone, and says
-which entries stand elsewhere than at their own document and what brings each number back to it.
+another document. `changed_names` compares the judged tree with where each document should be, and says which entries
+stand elsewhere than at their own document and what brings each number back to it.
 
-An entry's **home** is the path where the default branch's commit binds it, a retired one's its recorded path, and its
-**document** the file that commit holds there. Names that changed hands are read in **turns**: the entries a chain or a
-cycle of taken names links.
+Whose a document is, the Ledger says (`recorded_documents`). An entry's **home** is the path where the default branch's
+commit binds it, a retired one's its recorded path, and its **document** the text there, unless the Ledger says that the
+text is another entry's (`_own_documents`). Names that changed hands are read in **turns**: the entries a chain or a cycle
+of taken names links.
 
 Two more files are none of a change of names and no new document either: a **text left beside its home**, an entry's own
 document while that entry's file holds another text (`ChangedNames.beside`), and a file the branch did not create
@@ -16,35 +17,30 @@ from __future__ import annotations
 import heapq
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Collection, Iterable, Iterator
+from typing import Iterable
 
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, operand
+from ..foundation.errors import Diagnostic, operand, quoted
 from ..foundation.gitio import Git, remembered
 from . import history
 from . import moves as moving
-from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, holding, judge, relinks
+from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, holding, judge
 from .index import DerivedIndex
-from .ledger import ACTIVE, RETIRED, VACATED, recorded_texts
+from .kept_places import Retitled
+from .ledger import ACTIVE, RETIRED, VACATED
 from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
-
-DELETIONS = "path-deletions"
-"""The derived index's record of the commits before each deletion of a path on a first-parent history (`_deletions`)."""
-PATH_TEXTS = "path-texts"
-"""The derived index's record of the blobs a path has held on a first-parent history (`_texts_held`)."""
-SCANNED = 256
 
 
 @dataclass(frozen=True)
 class Base:
-    """A commit that says whose each document is: its candidate files, path to blob, the home of each entry it binds,
-    by number, and the numbers the default branch holds."""
+    """Where each entry's document should be: the home of each, by number, the blob of its document, and the numbers that
+    the default branch's commit holds."""
 
     commit: str
-    files: dict[str, str]
     homes: dict[int, str]
+    texts: dict[int, str]
     known: frozenset[int]
 
 
@@ -91,7 +87,7 @@ class Reading:
 
     @cached_property
     def base(self) -> Base:
-        return _judged_base(self.git, self.index, self.judgement, self.default, self.files)
+        return _own_documents(self)
 
     @cached_property
     def fork(self) -> str | None:
@@ -186,27 +182,77 @@ class ChangedNames:
         holds its text (`beside`)."""
         if number in self.misplaced:
             turn = self.misplaced[number]
-            return turn.moved[number] == path and self._obstacle(turn) is None and not self._behind(turn)
+            return turn.moved[number] == path and self._obstacle(turn) is None and not self._behind(turn) \
+                and not self.again(number, path)
         entry = self.judgement.entries.get(number)
         return entry is not None and entry.state == FOLLOWED and (entry.path == path or self.beside.get(path) == number)
 
     def offers(self, number: int, path: str) -> bool:
         """Whether a `next:` may offer entry `number` the file at `path`: no file that holds another entry's document
-        and not its own, and none but a file that holds its own where one does."""
-        owners = {other for other, paths in self.stands.items() if path in paths}
-        owners |= {other for other, blob in self.texts.items() if blob == self.reading.blobs.get(path)}
-        own = self.stands.get(number, [])
-        return (not owners or number in owners) and (not own or path in own)
+        and not its own, none that the branch did not create, and none but a file that holds its own where one does."""
+        if self.reading is None:
+            return True
+        if path in self.inherited or self.judgement.owner(path) not in (None, number):
+            return False
+        blob = self.reading.blobs.get(path)
+        others = {other for other, paths in self.stands.items() if path in paths} \
+            | {other for other, text in self.texts.items() if text == blob}
+        own = self._own_files(number)
+        return (not own or path in own) and (not others or number in others or self.judgement.recorded.holds(number, blob))
+
+    def _own_files(self, number: int) -> list[str]:
+        """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
+        that are its by the record."""
+        return self.stands.get(number) or [path for path in self.judgement.unregistered
+                                           if self.judgement.recorded.holds(number, self.reading.blobs[path])
+                                           or self.judgement.owner(path) == number]
 
     @cached_property
     def inherited(self) -> frozenset[str]:
         """The unregistered files this branch did not create (ADR-5.2): the commit it forked from holds a file there,
         which the default branch changed, moved or deleted since. A pending entry's earlier file is none."""
-        if self.reading is None or not self.judgement.unregistered:
+        if self.reading is None or not self.judgement.unregistered or self.reading.fork is None:
             return frozenset()
-        held = self.reading.forked(path for path in self.judgement.unregistered
-                                   if path not in self.judgement.earlier_files)
-        return frozenset(path for path, blob in held.items() if blob != self.reading.files.get(path))
+        asked = [path for path in self.judgement.unregistered if path not in self.judgement.earlier_files]
+        held = self.reading.forked(asked)
+        return frozenset(path for path, blob in held.items() if blob != self.reading.files.get(path)) \
+            | {path for path in asked if (owner := self.homeless(path)) is not None
+               and self.judgement.entries[owner].state == PENDING}
+
+    def merges(self, number: int) -> bool:
+        """Whether the document of the entry, which the tree binds nowhere, stands at a file that the branch did not create."""
+        return any(self.homeless(path) == number for path in self.inherited)
+
+    def unbound_next(self, number: int) -> str | None:
+        """The `next:` of the unbound entry `number` that no relink and no restore of its file answers (ADR-5.2): the line
+        of the tree that takes it to a file, which `relink` would refuse a second one beside, else the merge of the branch
+        that moved its document; None for any other."""
+        if not self.judgement.registry.is_file and self.judgement.lines.get(number) in self.judgement.candidates:
+            return moving.relink_conflict_next(self._id(number))
+        return self.merge_next if self.merges(number) else None
+
+    def homeless(self, path: str) -> int | None:
+        """The active entry that the tree binds nowhere, and whose recorded text the file at `path` holds."""
+        if self.reading is None:
+            return None
+        blob = self.reading.blobs.get(path)
+        return next((number for number, entry in sorted(self.judgement.entries.items())
+                     if entry.row.state == ACTIVE and entry.path is None
+                     and self.judgement.recorded.holds(number, blob)), None)
+
+    def again(self, number: int, path: str) -> bool:
+        """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
+        (`entries.borne_out`)."""
+        judgement = self.judgement
+        row, recorded = judgement.head.row(number), judgement.recorded
+        if recorded is None or judgement.registry.repo_path(row.locator) == path \
+                or path not in {judgement.registry.repo_path(place) for place in recorded.places(number)}:
+            return False
+        return not borne_out(self.reading.index, judgement.registry, judgement.tree, recorded, row, path)
+
+    def renamed(self, path: str) -> str:
+        """The command that gives the file at `path` a name of its own."""
+        return f"{self._renames(path)} <a new name>"
 
     @property
     def merge_next(self) -> str:
@@ -214,43 +260,94 @@ class ChangedNames:
         return f"git merge {operand(self.default_ref)}"
 
     @cached_property
+    def retaken(self) -> list[Retitled]:
+        """Each active entry whose file has on the branch the title of another one's document, and had another title on the
+        default branch (ADR-5.2, *A title that is another Entry's*), in number order. An entry that the change of names
+        speaks of has none, nor has a file that the branch left as the default branch gave it."""
+        judgement, reading, recorded = self.judgement, self.reading, self.judgement.recorded
+        if reading is None or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate:
+            return []
+        out = []
+        for number, entry in sorted(judgement.entries.items()):
+            if entry.row.state != ACTIVE or entry.path is None or number in self.members:
+                continue
+            blob, landed = reading.blobs.get(entry.path), reading.files.get(entry.path)
+            if blob in (None, landed):
+                continue
+            title = _title(judgement, entry.path)
+            if not title or landed is not None and recorded.title(landed) == title or recorded.has_title(number, title):
+                continue
+            at = reading.files.get(reading.base.homes.get(number))
+            was = recorded.title(at) if at is not None else ""
+            whose = next((other for other, text in sorted(reading.base.texts.items())
+                          if other != number and recorded.title_of_entry(other, text) == title), None)
+            if was not in ("", title) and whose is not None and reading.forked([entry.path]).get(entry.path) != blob:
+                out.append(Retitled(judgement.registry, number, entry.path, was, title, True, False, self._id(whose)))
+        return out
+
+    @cached_property
     def beside(self) -> dict[str, int]:
-        """The entry whose text each unregistered file holds, by path (ADR-5.2): the text the default branch holds at
-        the home of that one active entry, while the file the judged tree binds it to holds another. A blank says
-        nothing of whose it is: an empty file, or a text that branch holds at two paths."""
+        """The entry whose text each unregistered file holds, by path (ADR-5.2): the document of that one active entry,
+        while the file the judged tree binds it to holds another. A blank says nothing of whose it is: an empty file, a
+        text that the default branch holds at two paths, or one recorded for two entries."""
         judgement, reading = self.judgement, self.reading
-        asked = [path for path in judgement.unregistered if path not in self.documents
-                 and path not in judgement.stated_pending and path not in judgement.earlier_files]
-        if reading is None or not asked:
+        if reading is None:
             return {}
-        bound = {entry.path for entry in judgement.entries.values()}
-        left = {path: blob for path, blob in reading.files.items() if reading.blobs.get(path) != blob or path not in bound}
-        here = {path: reading.blobs[path] for path in asked if path not in self.inherited}
-        found = history.same_entries({path: (path, blob) for path, blob in here.items()}, left, reading.forms)
-        if not any(found.values()):
-            return {}
-        homes = {number: (home, reading.files[home]) for number, home in reading.base.homes.items()
-                 if home in left and judgement.entries[number].row.state == ACTIVE
-                 and judgement.entries[number].path is not None}
-        own = {judgement.entries[number].path: reading.blobs.get(judgement.entries[number].path) for number in homes}
-        holders = history.same_entries(homes, {**{path: blob for path, blob in own.items() if blob is not None}, **here},
-                                       reading.forms)
+        here = {path: reading.blobs[path] for path in judgement.unregistered if path not in self.documents
+                and path not in judgement.stated_pending and path not in judgement.earlier_files
+                and path not in self.inherited}
+        return {**self._recorded_beside(here), **self._landed_beside(here)} if here else {}
+
+    def _recorded_beside(self, here: dict[str, str]) -> dict[str, int]:
+        """Those of the files `here` whose text is recorded for one entry that stands at another document, where the
+        default branch holds that text at this path alone, or alone at one that the judged tree lacks."""
+        judgement, recorded, out = self.judgement, self.judgement.recorded, {}
+        for path, blob in here.items():
+            number = recorded.of_text(blob)
+            entry = judgement.entries.get(number)
+            if entry is None or entry.row.state != ACTIVE or entry.path is None or number in self.members \
+                    or judgement.owner(entry.path) == number \
+                    or _title(judgement, entry.path) == recorded.title(blob):
+                continue
+            landed = self._landed_at(blob)
+            if landed == [path] or len(landed) == 1 and landed[0] in self.reading.files \
+                    and landed[0] not in self.reading.blobs:
+                out[path] = number
+        return out
+
+    def _landed_beside(self, here: dict[str, str]) -> dict[str, int]:
+        """Those of the files `here` that hold, under the move rule's two forms, the document of one entry, which the tree
+        binds to a file that does not."""
+        judgement, reading, recorded = self.judgement, self.reading, self.judgement.recorded
+        left = {number: (home, reading.base.texts[number]) for number, home in reading.base.homes.items()
+                if judgement.entries[number].row.state == ACTIVE and judgement.entries[number].path is not None
+                and (judgement.entries[number].path != home or reading.blobs.get(home) != reading.base.texts[number])
+                and recorded.held(reading.base.texts[number])
+                and (judgement.owner(judgement.entries[number].path) != number
+                     or recorded.of_text(reading.base.texts[number]) == number)}
+        bound = {judgement.entries[number].path for number in left}
+        found = history.same_entries(left, {**{path: reading.blobs[path] for path in bound if path in reading.blobs}, **here},
+                                     reading.forms)
         of: dict[str, list[int]] = {}
-        for number, paths in holders.items():
+        for number, paths in found.items():
             for path in paths if judgement.entries[number].path not in paths else ():
                 of.setdefault(path, []).append(number)
-        if not of:
-            return {}
-        everywhere = list(reading.default.listed(ROOT).values())
         empty = reading.git.object_oid("blob", b"")
-        return {path: numbers[0] for path, numbers in of.items() if len(numbers) == 1
-                and homes[numbers[0]][1] != empty and everywhere.count(homes[numbers[0]][1]) == 1}
+        return {path: numbers[0] for path, numbers in of.items() if path in here and len(numbers) == 1
+                and (text := left[numbers[0]][1]) != empty and len(self._landed_at(text)) <= 1}
+
+    def _landed_at(self, blob: str) -> list[str]:
+        """Every path where the default branch's commit holds the text."""
+        return [path for path, held in self.reading.default.listed(ROOT).items() if held == blob]
 
     def beside_next(self, path: str) -> str | None:
         """The choice of the unregistered file at `path` that holds an entry's text (`beside`), None for any other."""
         if path not in self.beside:
             return None
         entry = self.judgement.entries[self.beside[path]]
+        if self.judgement.lines.get(self.beside[path], path) != path:
+            return (f"if it is {entry.entry_id}, moved: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: tessr adopt "
+                    f"{operand(path)} --plan")
         if entry.state == FOLLOWED:
             return (f"if it is {entry.entry_id}, moved: tessr relink {entry.entry_id} {operand(path)}; if it is a new "
                     f"document: tessr adopt {operand(path)} --plan")
@@ -268,7 +365,12 @@ class ChangedNames:
             obstacle = self._obstacle(turn)
             why = "" if obstacle is None or over is not None else f", no relink can say it ({obstacle}),"
         held = left in self.judgement.tree.files(self.judgement.registry.path)
-        stands = f"its document stands at {turn.moved[number]}"
+        texts = self.reading.base.texts
+        title = self.judgement.recorded.title_of_entry(number, texts[number]) if number in texts else ""
+        stands = f"its document{f', {quoted(title)},' if title else ''} stands at {turn.moved[number]}"
+        if self._landed(turn):
+            said = "" if self._obstacle(turn) is not None else ", and no relink line says it"
+            stands += f"; {self.default_ref} holds this change{said}"
         if over is not None:
             stands += f", over {self._id(over)}'s, which no file here holds"
         return Diagnostic(
@@ -276,6 +378,12 @@ class ChangedNames:
             f"{entry_id} is unbound in the {self.judgement.tree.label} tree: names changed hands{why} and {stands}",
             f"{entry_id}'s document at {left}, or a relink line that says where it is",
             f"another document at {left}" if held else f"no file at {left}", self._next(number), path=left)
+
+    def _landed(self, turn: Turn) -> bool:
+        """Whether the default branch's commit holds the change of names itself."""
+        files = self.reading.files
+        return all(path in files and self.judgement.recorded.owner(files[path]) == number
+                   for number, path in turn.moved.items())
 
     def _id(self, number: int) -> str:
         return self.judgement.registry.entry_id(number)
@@ -293,11 +401,29 @@ class ChangedNames:
             return self.merge_next
         if turn.filled is not None:
             return self._emptied(turn, turn.filled)
+        if self._two_readings(turn):
+            homes = [operand(path) for path in _ordered(turn.moved.values())]
+            return (f"if the files changed names: {self._way(turn, number)}; if each number is right where it stands: give "
+                    f"{', '.join(homes[:-1])} and {homes[-1]} each a new title")
+        return self._way(turn, number)
+
+    def _two_readings(self, turn: Turn) -> bool:
+        """Whether `turn` is an exchange or a longer round, which no line answered yet: the files changed names, or each
+        number is right where it stands, and one tree says both."""
+        return turn.members == turn.moved.keys() and len(turn.moved) > 1 \
+            and set(turn.left.values()) == set(turn.moved.values()) \
+            and all(turn.left[number] == turn.homes.get(number) != path for number, path in turn.moved.items()) \
+            and not any(number in self.judgement.lines for number in turn.moved)
+
+    def _way(self, turn: Turn, number: int) -> str:
+        """The `next:` that keeps each number of `turn` with its document."""
         if self._obstacle(turn) is None:
             if self._written(number):
                 number = next(other for other, its in self.misplaced.items() if its is turn and not self._written(other))
             if number in self.judgement.lines:
                 return moving.relink_conflict_next(self._id(number))
+            if self.again(number, turn.moved[number]):
+                return self.renamed(turn.moved[number])
             return f"tessr relink {self._id(number)} {operand(turn.moved[number])}"
         over = self._put_over(turn)
         if over is not None:
@@ -334,14 +460,19 @@ class ChangedNames:
         return other if active and other in turn.lost and turn.homes[other] in turn.moved.values() else None
 
     def _put_back(self, turn: Turn) -> str:
-        """The command that puts the names of `turn` back: the document of an absent home first, else every home."""
+        """What puts the names of `turn` back: the document of an absent home, else a whole round through a free name."""
         files = self.judgement.tree.files(self.judgement.registry.path)
         for other, path in sorted(turn.moved.items()):
             if turn.homes[other] not in files:
                 return f"{self._renames(path)} {operand(turn.homes[other])}"
-        # A cycle of names leaves no home absent, so `turn.commit` holds a file at each.
-        source = self.default_ref if turn.commit == self.reading.coordinate else turn.commit
-        return f"git checkout {operand(source)} -- {' '.join(map(operand, _ordered(turn.homes.values())))}"
+        free = first = turn.homes[min(turn.moved)]
+        owner, acts = {home: number for number, home in turn.homes.items()}, [self.renamed(first)]
+        if set(owner) != set(turn.moved.values()):
+            return acts[0]
+        while (path := turn.moved[owner[free]]) != first:
+            acts.append(f"{self._renames(path)} {operand(free)}")
+            free = path
+        return " && ".join([*acts, f"git mv <that new name> {operand(free)}"])
 
     def _obstacle(self, turn: Turn) -> str | None:
         """Why no `relink` lines can bind every entry of `turn` to its document, None when they can."""
@@ -355,6 +486,8 @@ class ChangedNames:
                 return f"{self._id(number)} is retired"
         for number in sorted(turn.members):
             path = turn.moved.get(number)
+            if path is None and entries[number].state == FOLLOWED and entries[number].path in turn.moved.values():
+                continue  # git follows it onto the document of another, which is no move of it
             if path is None:
                 return f"the document of {self._id(number)} is not found"
             stated = registry.template.parse(registry.locator(path))
@@ -390,77 +523,67 @@ def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinat
     nothing = ChangedNames(judgement, reading, default_ref)
     unbound = [number for number, entry in judgement.entries.items() if entry.state == UNBOUND]
     named = judgement.stated_pending or judgement.earlier_files
-    if tree.kind == "commit" and tree.commit == coordinate and not unbound and not named:
+    crossed = _crossed(judgement)
+    if tree.kind == "commit" and tree.commit == coordinate and not unbound and not named and not crossed:
         return nothing
-    taken = _name_taken(reading)
-    if not taken and not unbound and not named:
+    if not crossed and not unbound and not named and not _name_taken(reading):
         return nothing
-    base = reading.base if taken else _recorded_base(reading)
-    earlier = _before_landing(reading, base)
-    turns, stands = _turns(reading, base, earlier.back)
-    texts = {number: reading.files[path] for number, path in base.homes.items()
-             if path in reading.files and (number in stands or reading.blobs.get(path) == reading.files[path])}
-    return ChangedNames(judgement, reading, default_ref, _with(earlier.turns, turns), {**texts, **earlier.texts},
-                        {**stands, **earlier.stands})
+    base = reading.base
+    turns, stands = _turns(reading, base)
+    texts = {number: blob for number, blob in base.texts.items()
+             if number in stands or reading.blobs.get(base.homes[number]) == blob}
+    return ChangedNames(judgement, reading, default_ref, tuple(turns), texts, stands)
 
 
-@dataclass
-class Earlier:
-    """What the commits before a change of names that landed with no check say: its turns, the text of each entry they
-    bind and the files that hold it, by number, and the files `back`, each again, at its recorded path, the document of
-    an entry that the default branch binds nowhere."""
-
-    turns: list[Turn] = field(default_factory=list)
-    texts: dict[int, str] = field(default_factory=dict)
-    stands: dict[int, list[str]] = field(default_factory=dict)
-    back: set[str] = field(default_factory=set)
-
-
-def _before_landing(reading: Reading, base: Base) -> Earlier:
-    """An entry that the default branch, `base`, binds nowhere, read from the commit before each deletion of its
-    recorded file (ADR-5.2), the newest first, judged as any commit is: a turn counts where it holds such an entry."""
-    git, index, judgement = reading.git, reading.index, reading.judgement
-    recorded = _recorded(judgement)
-    lost = [number for number, path in recorded.items() if path not in base.files and number not in base.homes
-            and judgement.entries[number].state in (UNBOUND, BOUND)]
-    out = Earlier()
-    before = dict.fromkeys(commit for number in lost for commit in _deletions(git, index, base.commit, recorded[number]))
-    given = _given_twice(judgement, git) if before else {}
-    for commit in before:
-        tree = CommitTree(git, commit, commit)
-        found = _judged_base(git, index, judgement, tree, _candidates(judgement, tree))
-        homes = {number: path for number, path in found.homes.items()
-                 if path not in given or given[path].get(number, frozenset()) & _texts_held(git, index, commit, path)}
-        turns, stands = _turns(reading, Base(commit, found.files, homes, base.known | frozenset(homes)))
-        fresh = _with(out.turns, [turn for turn in turns if not turn.members.isdisjoint(lost)])[len(out.turns):]
-        out.turns += fresh
-        out.back |= {homes[number] for number in lost if homes.get(number) in found.files
-                     and reading.blobs.get(homes[number]) == found.files[homes[number]]}
-        homeless = any(number in found.homes and number not in homes for number in lost)
-        said = homes.keys() if homeless else {*lost, *(member for turn in fresh for member in turn.members)}
-        for number in said & stands.keys():
-            out.texts.setdefault(number, found.files[homes[number]])
-            out.stands.setdefault(number, stands[number])
-    return out
+def _crossed(judgement: Judgement) -> bool:
+    """Whether the Ledger says that the file of a bound entry is the document of another one, which is not at its own."""
+    changed = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
+    blobs = judgement.tree.blobs(list(changed.values()))
+    for number, path in changed.items():
+        if judgement.entries[number].row.blob == blobs[path] \
+                or not judgement.recorded.of_another(number, blobs[path], lambda path=path: judgement.tree.read(path)):
+            continue
+        owner = judgement.owner(path)
+        if owner in judgement.entries and (changed.get(owner) is None or judgement.owner(changed[owner]) != owner):
+            return True
+    return False
 
 
-def _given_twice(judgement: Judgement, git: Git) -> dict[str, dict[int, frozenset[str]]]:
-    """Each path the Ledger has recorded for two entries, a name one document left and another took, with the texts it
-    recorded there for each."""
-    found: dict[str, dict[int, frozenset[str]]] = {}
-    for (number, locator), blobs in recorded_texts(git, judgement.head.commit).items():
-        if not locator.startswith(LOCATOR_MARK):
-            found.setdefault(judgement.registry.repo_path(locator), {})[number] = blobs
-    return {path: texts for path, texts in found.items() if len(texts) > 1}
+def _own_documents(reading: Reading) -> Base:
+    """The home and the document of each entry (ADR-5.2, *Where a document should be*): what the default branch's commit
+    holds where it binds the entry, or, where another entry's document stands there while that one's own home has lost it,
+    where the commit does not hold the entry, and where its document stands at another's home, the path and the text that
+    the Ledger records, a text recorded for that entry alone."""
+    judgement, recorded = reading.judgement, reading.judgement.recorded
+    entries = judge(reading.git, judgement.registry, judgement.head, reading.default, reading.index).entries
+    places = _recorded(judgement)
+    bound = {number: path for number, path in places.items() if entries[number].state == RETIRED}
+    bound.update((number, entry.path) for number, entry in entries.items() if entry.path in reading.files)
+    owners = {}
+    for number, home in bound.items():
+        if home not in reading.files:
+            continue
+        blob = reading.files[home]
+        owner = recorded.owner(blob)
+        retitled = owner not in (None, number) and recorded.retitled(blob, judgement.entries[number].row.blob)
+        owners[number] = number if retitled else owner
+    elsewhere = {owner for number, owner in owners.items() if owner not in (None, number)}
 
+    def at_home(number: int) -> bool:
+        owner = owners[number]
+        return number not in elsewhere if owner is None else owner == number or owners.get(owner) == owner
 
-def _with(turns: Iterable[Turn], more: Iterable[Turn]) -> tuple[Turn, ...]:
-    """`turns`, then each of `more` that holds no entry of one already there."""
-    out: list[Turn] = []
-    for turn in (*turns, *more):
-        if all(turn.members.isdisjoint(other.members) for other in out):
-            out.append(turn)
-    return tuple(out)
+    known = {number for number, entry in entries.items() if entry.state != PENDING}
+    homes, texts = {}, {}
+    for number, path in places.items():
+        row = judgement.entries[number].row
+        if number in owners and at_home(number):
+            homes[number], texts[number] = bound[number], reading.files[bound[number]]
+        elif row.blob and recorded.of_text(row.blob) == number \
+                and (number in known or judgement.entries[number].state in (UNBOUND, RETIRED, BOUND, RELINKED, FOLLOWED)):
+            homes[number], texts[number] = path, row.blob
+            known.add(number)
+    return Base(reading.coordinate, homes, texts, frozenset(known))
 
 
 def _ordered(paths: Iterable[str]) -> list[str]:
@@ -488,13 +611,11 @@ def _name_taken(reading: Reading) -> bool:
     if len(changed) == 1 and left.keys() == changed.keys():
         left = {}
     recorded = _recorded(judgement)
-    lines = relinks(judgement.registry, reading.default, judgement.head)
-    if any(judgement.entries[number].path != path for number, path in lines.items() if number in judgement.entries):
+    if any(entry.state == BOUND and entry.path != recorded.get(number) or entry.state == RELINKED
+           for number, entry in judgement.entries.items()):
         return True
-    if not files.keys() <= set(recorded.values()) and any(
-            entry.state == BOUND and entry.path not in files
-            and _deletions(reading.git, reading.index, reading.coordinate, entry.path)
-            for entry in judgement.entries.values()):
+    if any(judgement.registry.id_number(entry_id) is not None for _, entry_id, _
+           in moving.read(reading.default, judgement.registry.declared_form).relink_lines):
         return True
     for path, targets in history.same_entries(left, changed, reading.forms).items():
         if len(targets) > 1 and any(target in files for target in targets):
@@ -503,53 +624,26 @@ def _name_taken(reading: Reading) -> bool:
             continue
         others = [entry for number, entry in judgement.entries.items()
                   if entry.path == targets[0] and recorded.get(number) != path]
-        if targets[0] in files or any(entry.state != BOUND for entry in others) or (
-                others and _deletions(reading.git, reading.index, reading.coordinate, targets[0])):
+        if targets[0] in files or others:
             return True
     return False
 
 
-def _recorded_base(reading: Reading) -> Base:
-    """The default branch's commit as a `Base` while no name is taken: by the ledger alone where judging that commit
-    would walk its history for an entry whose recorded file it lacks, which then has no home."""
-    judgement, files = reading.judgement, reading.files
-    recorded = _recorded(judgement)
-    absent = {number for number, path in recorded.items()
-              if path not in files and judgement.head.row(number).state == ACTIVE}
-    if absent <= relinks(judgement.registry, reading.default, judgement.head).keys():
-        return reading.base
-    homes = {number: path for number, path in recorded.items()
-             if path in files or judgement.entries[number].state == RETIRED}
-    return Base(reading.coordinate, files, homes, frozenset(homes))
-
-
-def _judged_base(git: Git, index: DerivedIndex, judgement: Judgement, tree: CommitTree, files: dict[str, str]) -> Base:
-    """The commit of `tree`, whose candidates are `files`, as a `Base`: judged as every tree is."""
-    entries = judge(git, judgement.registry, judgement.head, tree, index).entries
-    homes = {number: path for number, path in _recorded(judgement).items() if entries[number].state == RETIRED}
-    homes.update((number, entry.path) for number, entry in entries.items() if entry.path in files)
-    return Base(tree.commit, files, homes, frozenset(number for number, entry in entries.items()
-                                                     if entry.state != PENDING))
-
-
-def _turns(reading: Reading, base: Base, back: Collection[str] = ()) -> tuple[list[Turn], dict[int, list[str]]]:
+def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str]]]:
     """The turns of names between `base` and the judged tree, and the files that hold the document of each entry whose
-    home no longer does. `back`: the files that are again, at its recorded path, the document of an entry `base` binds
-    nowhere, so that what `base` holds of it at another home is no document of that home's entry."""
+    home no longer does."""
     judgement, blobs = reading.judgement, reading.blobs
-    changed = {path: blob for path, blob in blobs.items() if base.files.get(path) != blob}
-    left = {home: (home, base.files[home]) for home in base.homes.values()
-            if home in base.files and blobs.get(home) != base.files[home]}
-    holders = history.same_entries(left, changed, reading.forms)
-    stands = {number: holders[home] for number, home in base.homes.items()
-              if home in holders and not set(holders[home]) & set(back)}
-    moved = {number: paths[0] for number, paths in stands.items()
-             if len(paths) == 1 and paths[0] != base.homes[number]}
+    stands = _stands(reading, base)
+    moved = {number: paths[0] for number, paths in stands.items() if len(paths) == 1 and paths[0] != base.homes[number]
+             and not _anothers(judgement, base, number, paths[0], blobs[paths[0]])}
     names = {number: base.homes[number] for number in moved}
     for number, home in _bound_elsewhere(judgement, base, blobs).items():
-        moved[number], names[number] = home, judgement.entries[number].path or _recorded(judgement)[number]
+        entry = judgement.entries[number]
+        moved[number] = home
+        names[number] = entry.path if entry.path and entry.state != FOLLOWED else _recorded(judgement)[number]
     claimed = list(moved.values())
-    moved = {number: path for number, path in moved.items() if claimed.count(path) == 1 and not _bound_by_hand(judgement, number, (base.homes[number], path))}
+    moved = {number: path for number, path in moved.items()
+             if claimed.count(path) == 1 and not _bound_by_hand(judgement, number, (base.homes[number], path))}
     moved = _changing(judgement, base, moved, names)
     links = _links(judgement, base, moved)
     held = judgement.tree.files(judgement.registry.path)
@@ -572,15 +666,65 @@ def _turns(reading: Reading, base: Base, back: Collection[str] = ()) -> tuple[li
     return turns, stands
 
 
+def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
+    """The files that hold the document of each entry whose home no longer does (ADR-5.2, *When a document has moved*):
+    known by its text, under the move rule's two forms, else by a text recorded for that entry alone, else by its title. An
+    entry whose document stays at its home, edited, is left out."""
+    judgement, blobs, recorded = reading.judgement, reading.blobs, reading.judgement.recorded
+    still = {number for number, home in base.homes.items() if blobs.get(home) == base.texts[number]}
+    settled = {base.homes[number] for number in still
+               if number in base.known or judgement.entries[number].row.state == RETIRED}
+    others = {path: blob for path, blob in blobs.items() if path not in settled}
+    left = {number: (home, base.texts[number]) for number, home in base.homes.items() if number not in still}
+    stands = {number: [path for path, blob in others.items() if blob == text] for number, (_, text) in left.items()}
+    stands |= history.same_entries({number: at for number, at in left.items() if recorded.held(at[1])}, others,
+                                   reading.forms)
+    lost = [number for number in left if not stands[number]]
+    titles = {number: recorded.title_of_entry(number, text) for number, text in base.texts.items()} if lost else {}
+    for number in lost:
+        home, text = left[number]
+        if home in others and recorded.retitled(others[home], text, lambda home=home: judgement.tree.read(home)):
+            del stands[number]
+            continue
+        found = _recorded_at(judgement, number, others)
+        if not found and titles[number] and list(titles.values()).count(titles[number]) == 1:
+            found = [path for path in others if _title(judgement, path) == titles[number]]
+        if home in found:
+            del stands[number]
+        else:
+            stands[number] = found
+    return stands
+
+
+def _recorded_at(judgement: Judgement, number: int, files: dict[str, str]) -> list[str]:
+    """Those of `files`, path to blob, that hold the text the Ledger records for the entry alone, else one that it
+    recorded before."""
+    last = judgement.entries[number].row.blob
+    held = {path: blob for path, blob in files.items() if judgement.recorded.of_text(blob) == number}
+    return [path for path, blob in held.items() if blob == last] or list(held)
+
+
+def _anothers(judgement: Judgement, base: Base, number: int, path: str, blob: str) -> bool:
+    """Whether the file at `path` holds a text recorded for the entry whose place that is, and not for entry `number`."""
+    places = {**{home: other for other, home in base.homes.items()},
+              **{place: other for other, place in _recorded(judgement).items()}}
+    return path in places and judgement.recorded.holds(places[path], blob) and not judgement.recorded.holds(number, blob)
+
+
+def _title(judgement: Judgement, path: str) -> str:
+    return judgement.recorded.title(judgement.tree.blobs([path])[path], lambda: judgement.tree.read(path))
+
+
 def _bound_elsewhere(judgement: Judgement, base: Base, blobs: dict[str, str]) -> dict[int, str]:
     """The home of each active entry whose document it still holds, while the tree binds the entry to another path or to
     none: what a line of `base`, or a move, that no `sync` has recorded leaves (ADR-5.2)."""
-    homes = list(base.homes.values())
+    homes = [(home, base.texts.get(number)) for number, home in base.homes.items()]
     out = {}
     for number, home in base.homes.items():
         entry = judgement.entries.get(number)
-        if entry is not None and entry.row.state == ACTIVE and entry.path != home and homes.count(home) == 1 \
-                and home in base.files and blobs.get(home) == base.files[home]:
+        if entry is not None and entry.row.state == ACTIVE and entry.path != home \
+                and homes.count((home, base.texts.get(number))) == 1 \
+                and blobs.get(home) == base.texts.get(number):
             out[number] = home
     return out
 
@@ -595,7 +739,8 @@ def _followed_onto_another(judgement: Judgement, number: int, own: str, stands: 
 def _bound_by_hand(judgement: Judgement, number: int, own: tuple[str, str]) -> bool:
     """Whether a `relink` line binds the entry to a file that is neither its home nor its document (`own`)."""
     entry = judgement.entries.get(number)
-    return entry is None or entry.state == RELINKED and entry.path not in own
+    return entry is None or entry.state == RELINKED and entry.path not in own \
+        and judgement.owner(entry.path) in (None, number)
 
 
 def _changing(judgement: Judgement, base: Base, moved: dict[int, str], names: dict[int, str]) -> dict[int, str]:
@@ -630,50 +775,6 @@ def _links(judgement: Judgement, base: Base, moved: dict[int, str]) -> dict[int,
             links.setdefault(number, set()).add(other)
             links.setdefault(other, set()).add(number)
     return links
-
-
-def _deletions(git: Git, index: DerivedIndex, tip: str, path: str) -> list[str]:
-    """The first parent of each commit of `tip`'s first-parent history that deleted `path`, newest first, read by the
-    request's object reader, which starts no process; resumed from the tip the record of `path` reached."""
-    stored = index.get(DELETIONS, {"path": path})
-    if stored is not None and stored["tip"] == tip:
-        return list(stored["before"])
-    out: list[str] = []
-    after: bool | None = None
-    for commit, blob in _first_parents(git, tip, path):
-        if blob is not None and after is False:
-            out.append(commit)
-        after = blob is not None
-        if stored is not None and commit == stored["tip"]:
-            out += stored["before"]
-            break
-    index.put(DELETIONS, {"path": path}, {"tip": tip, "before": out})
-    return out
-
-
-def _texts_held(git: Git, index: DerivedIndex, tip: str, path: str) -> frozenset[str]:
-    """Every blob a commit of `tip`'s first-parent history holds at `path`, kept for `tip`."""
-    key = {"tip": tip, "path": path}
-    stored = index.get(PATH_TEXTS, key)
-    if stored is None:
-        stored = {"blobs": sorted({blob for _, blob in _first_parents(git, tip, path) if blob is not None})}
-        index.put(PATH_TEXTS, key, stored)
-    return frozenset(stored["blobs"])
-
-
-def _first_parents(git: Git, tip: str, path: str) -> Iterator[tuple[str, str | None]]:
-    """Each commit of `tip`'s first-parent history, newest first, with the blob it holds at `path`, None for none."""
-    start = tip
-    while True:
-        commits = [f"{start}~{step}" for step in range(SCANNED)]
-        held = git.object_ids([question for commit in commits for question in (commit, f"{commit}:{path}")])
-        for commit in commits:
-            named = held[commit]
-            if named is None:
-                return
-            found = held[f"{commit}:{path}"]
-            yield named[0], found[0] if found is not None and found[1] == "blob" else None
-        start = f"{held[commits[-1]][0]}~1"
 
 
 def _fork(git: Git, one: str, two: str) -> str | None:

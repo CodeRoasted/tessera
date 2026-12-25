@@ -77,6 +77,14 @@ def _row_document(data: bytes, row: FileRow) -> Document:
     return Document(data[row.start:row.end], title_line(row.title))
 
 
+def _rows_by_number(data: bytes, table: RowTable) -> dict[int, tuple[Document, ...]]:
+    out: dict[int, tuple[Document, ...]] = {}
+    for row in (*table.rows, *table.duplicates):
+        if row.number is not None:
+            out[row.number] = (*out.get(row.number, ()), _row_document(data, row))
+    return out
+
+
 def says_number_alone(registry: Registry, row: Row) -> bool:
     """Whether the place that `row` records says its number and no title."""
     if registry.is_file:
@@ -151,9 +159,9 @@ class SecondDocument:
 
 @dataclass(frozen=True)
 class Retitled:
-    """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: the
-    default branch holds the document; `asks`: a squash or an amend would make `check` ask whose document it is, which
-    the `relink` line of the place answers."""
+    """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: `was`
+    is a title that the default branch holds or held; `asks`: a squash or an amend would make `check` ask whose document it
+    is, which the `relink` line of the place answers; `of`: the Entry whose document's title it now is."""
 
     registry: Registry
     number: int
@@ -162,6 +170,7 @@ class Retitled:
     title: str
     landed: bool
     asks: bool
+    of: str | None = None
 
     @property
     def entry_id(self) -> str:
@@ -169,9 +178,11 @@ class Retitled:
 
     def to_json(self, default_ref: str) -> dict[str, str]:
         out = {"id": self.entry_id, "path": self.member, "was": self.was, "title": self.title}
+        if self.of is not None:
+            out["of"] = self.of
         if self.landed:
             out["on"] = default_ref
-        elif self.asks:
+        if self.asks:
             out["next"] = (f"if it is still that document: tessr relink {self.entry_id} {operand(self.member)}; if it is "
                            f"another: {own_number(self.registry, self.entry_id, self.title)}")
         return out
@@ -188,7 +199,7 @@ class _Commits:
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
         self._folders: dict[tuple[str, str], str | None] = {}
         self._names: dict[str, dict[str, str]] = {}
-        self._tables: dict[tuple[str, str], RowTable] = {}
+        self._rows: dict[tuple[str, str], dict[int, tuple[Document, ...]]] = {}
         self._files: dict[str, Document] = {}
 
     @cached_property
@@ -236,14 +247,14 @@ class _Commits:
             if blob not in self._files:
                 self._files[blob] = _file_document(registry, self.git.read_paths([blob])[blob])
             return (self._files[blob],)
-        data = self.git.read_paths([blob])[blob]
-        if (registry.prefix + registry.path, blob) not in self._tables:
+        slot = registry.prefix + registry.path, blob
+        if slot not in self._rows:
+            data = self.git.read_paths([blob])[blob]
             # Only the default branch's own version is worth a record: the walk's versions are read for a suspect alone.
-            self._tables[registry.prefix + registry.path, blob] = self.index.rows(data, registry) \
-                if commit == self.default else read_rows(data, registry.rows, registry.prefix, list(registry.peers),
-                                                         registry.slugs, registry.former)
-        table = self._tables[registry.prefix + registry.path, blob]
-        return tuple(_row_document(data, row) for row in (*table.rows, *table.duplicates) if row.number == number)
+            table = self.index.rows(data, registry) if commit == self.default else read_rows(
+                data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+            self._rows[slot] = _rows_by_number(data, table)
+        return self._rows[slot].get(number, ())
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
         """Every document that the first-parent history of the default branch has held at each place, the newest first:
@@ -368,7 +379,7 @@ GRANTED_TITLES = "granted-titles"
 """The derived index's record of the titles a Ledger's head gave its numbers under (`ledger.granted_titles`)."""
 
 
-def _given(git: Git, index: DerivedIndex, registry: Registry, head: str) -> dict[int, list[str]]:
+def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -> dict[int, list[str]]:
     """The titles each number was given under, the newest first, as a read of its document gives them: a row's title is
     the plain text of what a mint was asked, a file's the text itself."""
     key = {"head": head}
@@ -389,7 +400,7 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         return
     commits = _Commits(git, index, judgement, default)
     if registry.is_file and judgement.rows.duplicates:
-        judgement.twins = _twins(judgement, commits, _given(git, index, registry, head.commit))
+        judgement.twins = _twins(judgement, commits, given_titles(git, index, registry, head.commit))
     if tree.kind == "commit" and tree.commit == default:
         return
     here, absent = _suspects(git, index, judgement, commits)
@@ -397,7 +408,7 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         return
     branch = _Branch(git, judgement, commits, here)
     lives = {number: life for number in sorted([*here, *absent]) if (life := branch.life(number)).own}
-    given = _given(git, index, registry, head.commit)
+    given = given_titles(git, index, registry, head.commit)
     landed = {number: commits.at(default, number) for number in lives}
     told: dict[int, list[str]] = {number: [document.title for document in landed[number]] + given.get(number, [])
                                   for number in lives}
@@ -427,8 +438,8 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         if its_own or lined:
             if now is not None and now.title not in {*recorded, *(document.title for document in life.had)}:
                 judgement.retitled.append(Retitled(
-                    registry, number, entry.member, was or next(iter(given.get(number, [])), None) or last, now.title,
-                    bool(landed[number]), not (landed[number] or retired or lined)))
+                    registry, number, entry.member, was or last or given[number][-1], now.title,
+                    bool(was or last), not (landed[number] or retired or lined)))
                 if lined:
                     judgement.entries[number] = replace(entry, state=RELINKED)
             continue
@@ -460,7 +471,7 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
         if not document.title or not titles and _records(git, head.row(number), document):
             continue
         if not titles:
-            given = _given(git, index, registry, head.commit) if given is None else given
+            given = given_titles(git, index, registry, head.commit) if given is None else given
             titles = given.get(number, [])
         if document.title not in titles:
             suspects[number] = document
@@ -549,7 +560,7 @@ class LastTitles:
         landed = self.landed(number)
         if landed is not None or head is None or head.projected or not head.commit:
             return landed or None
-        return next(iter(_given(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
+        return next(iter(given_titles(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
 
     def title(self, member: str) -> str:
         """The title of the candidate `member`, an id of the registry before it left out."""

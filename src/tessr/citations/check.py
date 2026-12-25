@@ -96,7 +96,7 @@ from ..registries.adoption import owning_registry
 from ..registries.changed_names import ChangedNames, changed_names
 from ..registries.converge import landed as landed_numbers, records, taken_message, taken_next, taken_over
 from ..registries.drafts import Draft, choices, given, granted_all as granted_drafts, stated as stated_drafts
-from ..registries.entries import (BOUND, FOLLOWED, PENDING, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
+from ..registries.entries import (BOUND, FOLLOWED, PENDING, answered_again, declared_place, recorded_at, RELEASED, RELINKED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState, Judgement, judge, judge_all,
                                   final_removals, landed_removals, released_error, admitted, removal_admitted, citers, landed_clause, landed_pending, pending_next, places, removed_error, removing_commit, shallow_error,
                                   restorable, sole_candidate, unbound_error)
 from ..registries.index import DerivedIndex
@@ -336,6 +336,8 @@ class Outcome:
     name starts with a number its template does not name, in registry then path order; under `--changed`, those of
     the files it judges. Never a finding."""
     retitled: list[dict[str, str]] = field(default_factory=list)
+    old_lines: list[dict[str, Any]] = field(default_factory=list)
+    lines_again: list[dict[str, Any]] = field(default_factory=list)
     """The title notices (ADR-5.2, *A place keeps its Entry's document*): one item per Entry that keeps its document under
     a title the branch changed (`kept_places.Retitled`), in Registry then number order; under `--changed`, those of the
     files it judges. Never a finding; on the wire only when it holds one."""
@@ -465,6 +467,10 @@ class Outcome:
             out["name_notices"] = self.name_notices
         if self.retitled:
             out["retitled"] = self.retitled
+        if self.old_lines:
+            out["old_lines"] = self.old_lines
+        if self.lines_again:
+            out["lines_again"] = self.lines_again
         if self.untracked_judged:
             out["untracked_judged"] = self.untracked_judged
         if self.foreign is not None and self.foreign.views:
@@ -2819,6 +2825,8 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             landed = restorable(tree.git, index, judgement, entry, state.coordinate)
             if judgement.second_at(number) is not None:
                 continue
+            if conflict is None and names is not None:
+                conflict = names.unbound_next(number)
             offers = {} if names is None else {"offers": names.offers}
             unbound = unbound_error(registry, entry, tree.label, sole_candidate(
                 registry, judgement, entry, titled=LastTitles(tree.git, index, judgement, state.coordinate).admit, **offers),
@@ -3032,6 +3040,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         beside = names.beside_next(member) if names is not None else None
         if beside is not None:
             return beside
+        lost = names.homeless(member) if names is not None else None
+        if lost is not None and judgement.entries[lost].state == PENDING:
+            return f"tessr relink {judgement.entries[lost].entry_id} {path}"
         if stated is not None:
             entry = by_number.get(stated)
             if not registry.is_file and (stated in released if entry is None
@@ -3045,6 +3056,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         entries = possible(member)
         if not entries:
             return f"{words}: {adopt}" if words else adopt
+        if len(entries) == 1 and judgement.lines.get(entries[0].row.number, member) != member:
+            return f"if it is that entry: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: {adopt}"
         if len(entries) == 1:
             return f"if it is that entry: tessr relink {entries[0].entry_id} {path}; if it is a new document: {adopt}"
         listed = ", ".join(entry.entry_id for entry in entries)
@@ -4321,12 +4334,13 @@ def moves_errors(state: DesiredState, moves: moving.Moves, facts: Drafts, judgem
     errors += [moves.unnamed(line, moving.ADOPT, member) for line, member in moves.adopts
                if adoptable(state, judgements, member) is None]
     recorded = recorded_locators(state, {key: judgement.head for key, judgement in judgements.items()})
-    conflicts = moves.relink_conflicts(recorded)
+    old = {line for judgement in judgements.values() for line in judgement.old_lines}
+    conflicts = moves.relink_conflicts(recorded, old)
     errors += [moving.relink_conflict(line.number, entry_id, path, [other.number for other in others])
                for line, entry_id, path, others in conflicts]
     conflicted = {entry_id for _, entry_id, _, _ in conflicts}
     for line, entry_id, path in moves.relink_lines:
-        if entry_id not in conflicted and recorded(entry_id) != path:
+        if entry_id not in conflicted and recorded(entry_id) != path and line.number not in old:
             why = _stale_relink(state, judgements, changes or {}, entry_id, path)
             if why is not None:
                 errors.append(Diagnostic("E-MOVES-LINE", moving.located(line.number),
@@ -4346,9 +4360,26 @@ def relink_conflict_nexts(state: DesiredState, moves: moving.Moves, judgements: 
         return {}
     recorded = recorded_locators(state, {key: judgement.head for key, judgement in judgements.items()})
     out: dict[str, str] = {}
-    for _, entry_id, path, _ in moves.relink_conflicts(recorded):
+    for _, entry_id, path, _ in moves.relink_conflicts(
+            recorded, {line for judgement in judgements.values() for line in judgement.old_lines}):
         out[entry_id] = out[path] = moving.relink_conflict_next(entry_id)
     return out
+
+
+def told_old_lines(judgements: dict[str, Judgement]) -> list[dict[str, Any]]:
+    """Each old line of the judged tree's moves file (`Judgement.old_lines`), in file order, and where its entry is."""
+    found = [(line, judgement, number, path) for judgement in judgements.values()
+             for line, (number, path) in judgement.old_lines.items()]
+    return [{"line": line, "id": judgement.entries[number].entry_id, "path": path, "at": judgement.entries[number].member}
+            for line, judgement, number, path in sorted(found, key=lambda item: item[0])]
+
+
+def told_lines_again(moves: moving.Moves, judgements: dict[str, Judgement]) -> list[dict[str, Any]]:
+    """Each `relink` line of `moves` that answers again (`entries.answered_again`), in file order."""
+    again = {(judgement.entries[number].entry_id, path) for judgement in judgements.values()
+             for number, path in answered_again(judgement).items()} if moves.relink_lines else set()
+    return [{"line": line.number, "id": entry_id, "path": path} for line, entry_id, path in moves.relink_lines
+            if (entry_id, path) in again]
 
 
 def recorded_locators(state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> Callable[[str], str | None]:
@@ -4403,7 +4434,9 @@ def told_titles(judgement: Judgement, names: ChangedNames) -> list[Retitled]:
     """The changed titles of `judgement` that `check` tells (ADR-5.2): not of an entry that `names`, the change of names of
     its registry, speaks of, nor of one an `E-ENTRY` finding names."""
     spoken = {*names.members, *names.beside.values()}
-    return [item for item in judgement.retitled if item.number not in spoken and judgement.entries[item.number].declares]
+    told = {item.number: item for item in (*judgement.retitled, *names.retaken) if item.number not in spoken
+            and judgement.entries[item.number].declares}
+    return [told[number] for number in sorted(told)]
 
 
 def unfollowed(git: Git, state: DesiredState, judgements: dict[str, Judgement],
@@ -5626,6 +5659,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                     if rollout.staged(registry)},
                    planned_shapes, held_notices(git, index, state, judgements, tree, heads) if branch is not None else [],
                    name_notices=named_numbers, retitled=retitled,
+                   old_lines=told_old_lines(judgements), lines_again=told_lines_again(moves, judgements),
                    baseline_candidate=candidate(git, state, tree, lineage), lineage=lineage, fetched=said,
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None

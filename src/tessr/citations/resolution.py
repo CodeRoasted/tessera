@@ -6,7 +6,7 @@ allocated, or no such section: refused with its code; history the clone lacks: e
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from .. import quantity
@@ -655,9 +655,11 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == UNBOUND:
         titles = LastTitles(tree.git, index, judgement, state.coordinate)
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers,
-                                                                              titles.admit),
-                            state.default_ref if landed else None)
+        refused = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers,
+                                                                            titles.admit),
+                                state.default_ref if landed else None)
+        remedy = changed.unbound_next(parsed.number)
+        raise refused if remedy is None else TesseraError(replace(refused.diagnostics[0], next=remedy))
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
         result["followed_from"] = entry.followed_from

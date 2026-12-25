@@ -389,8 +389,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
 class Withheld:
     """A candidate the hook's adoption leaves to a person (ADR-5.2, AC-30): every candidate of a registry holding an
     unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of the file of a retired
-    entry (`retired`) or of another registry's entry (`moved`, whose registry is `owner`), either moved from `moved_from`, and, where the clone lacks the history that proof reads, every candidate of
-    the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
+    entry (`retired`) or of another registry's entry (`moved`), either moved from `moved_from`, and, where the clone lacks
+    the history that proof reads, every candidate of the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
     entry pending in the tree (`pending`, that entry's id): its earlier file, which a relink binds again; a candidate
     whose name or first line states a pending entry's id (`states`, that id, listed as `"pending": [<id>]`,
     ADR-26.2.24.7): that entry's file, which a relink binds; a candidate whose name states an id of another numbering
@@ -409,7 +409,6 @@ class Withheld:
     unbound: tuple[str, ...] = ()
     retired: str | None = None
     moved: str | None = None
-    owner: str | None = None
     moved_from: str | None = None
     unproven: str | None = None
     pending: str | None = None
@@ -445,10 +444,21 @@ class Withheld:
         elif self.retired is not None:
             out.update({"retired": self.retired, "from": self.moved_from})
         elif self.moved is not None:
-            out.update({"moved": self.moved, "owner": self.owner, "from": self.moved_from})
+            out.update({"moved": self.moved, "from": self.moved_from})
         else:
             out["unproven"] = self.unproven
         return out
+
+
+def withheld_json(state: DesiredState, withheld: list[Withheld]) -> dict[str, Any]:
+    """What an adoption's answer says of the candidates it withheld, nothing where there is none. `prefixes`, each
+    declared registry by its prefix, where one of them is a document that moved: a reader of the item's id then knows its
+    registry (`wire.withheld_reason`)."""
+    if not withheld:
+        return {}
+    items = [item.to_json() for item in withheld]
+    return {"withheld": items, **({"prefixes": {registry.prefix: key for key, registry in state.registries.items()}}
+                                  if any("moved" in item for item in items) else {})}
 
 
 def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
@@ -555,7 +565,6 @@ def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], 
             elif moved is not None:
                 withheld.append(Withheld(key, member, retired=moved.entry.entry_id if moved.retired else None,
                                          moved=None if moved.retired else moved.entry.entry_id,
-                                         owner=None if moved.retired else moved.registry,
                                          moved_from=moved.recorded))
             else:
                 chosen.setdefault(key, {})[member] = None

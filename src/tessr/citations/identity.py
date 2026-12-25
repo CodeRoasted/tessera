@@ -930,20 +930,27 @@ def _changed_hands(records: dict[str, Any], path: str, is_candidate: Callable[[s
     return came if left or came in after and source(came) is not None else None
 
 
+def _always(came: str) -> bool:
+    """The answer of a reader that asks of no line: at a change of names, an entry moved with its document."""
+    return True
+
+
 def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_candidate: Callable[[str], bool],
-              forms: BlobForms) -> tuple[str, str] | None | bool:
+              forms: BlobForms, taken: Callable[[str], bool] = _always) -> tuple[str, str] | None | bool:
     """The move rule read backwards on one step's records: the entry's (path, blob) before the step, None when
     the step starts its chain, False when the step leaves it untouched. `locators` are the other rows' paths: the
     entry's own recorded locator, where `tessr sync` recorded a move, is followed back like any path (ADR-6.2). The
     entry's state after the step is `path`'s record, its new blob, never a blob of the walk's own. The step's one deleted regular file that
     the forward rule (`history.follow_targets`, both forms) follows to `path` is where the entry was; none, or
-    several, start the chain here. Where names changed hands, it was where its own document was (`_changed_hands`)."""
+    several, start the chain here. Where names changed hands, it was where its own document was (`_changed_hands`): where
+    `path` names no file before the step, or where `taken`, told where the document stood, says that the entry moved with
+    it; else its number stayed at `path`."""
     record = records.get(path)
     if record is None:
         return False
     status, old_mode, new_mode, old_blob, new_blob = record
     held = _changed_hands(records, path, is_candidate, forms)
-    if held is not None:
+    if held is not None and (status == "A" or taken(held)):
         return held, records[held][3]
     if status == "M":
         return path, old_blob
@@ -960,13 +967,24 @@ def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_c
 
 
 @dataclass(frozen=True)
+class RelinkedEntry:
+    """An entry whose steps are read, `judged` the paths that the judged tree's `relink` lines take it to: what the lines
+    of the history are asked of, where names changed hands (`History.taken`)."""
+
+    number: int
+    judged: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Locators:
     """The repository paths no exact move may land on, every live row locator of a ledger under one
     declaration, and the digest that names them in a `timelines` key: the SHA-256 of the sorted paths' canonical
-    JSON, so the key changes exactly when the set does and its length never grows with the ledger."""
+    JSON, so the key changes exactly when the set does and its length never grows with the ledger. `entry`: the one whose
+    steps are read among them, None for a reader that asks of no change of names."""
 
     paths: frozenset[str]
     digest: str
+    entry: RelinkedEntry | None = None
 
     @classmethod
     def of(cls, paths: Iterable[str]) -> "Locators":
@@ -1017,6 +1035,8 @@ class History:
         self._first_parent: dict[str, tuple[str, ...]] = {}
         self._positions: dict[str, dict[str, int]] = {}
         self._logs: dict[tuple[tuple[str, ...], str], PathLog] = {}
+        self._relink_lines: dict[str, list[tuple[int, list[tuple[str, str]]]]] = {}
+        self._forks: dict[tuple[str, str], int | None] = {}
         self._changed: dict[str, list[int]] = {}
         self._entry_points: dict[str, dict[str, str]] = {}
         self._boundaries: dict[str, str | None] = {}
@@ -1183,8 +1203,54 @@ class History:
                 return _parse_log(self.git.check(*_LOG, f"{last['tip']}..{tip}", "--", *paths).stdout) + known
         return _parse_log(self.git.check(*_LOG, tip, "--", *paths).stdout)
 
+    def relink_lines(self, tip: str) -> list[tuple[int, list[tuple[str, str]]]]:
+        """The `relink` lines, (id, path), of each version of the moves file on `tip`'s first-parent chain, newest first,
+        by the position of the commit that wrote it: one log, and one read of the versions together."""
+        if tip not in self._relink_lines:
+            commits = self.log(tip, (moving.MOVES_FILE,)).commits
+            versions = self.git.read_paths([f"{commit}:{moving.MOVES_FILE}" for commit in commits]) if commits else {}
+            at = self.positions(tip)
+            self._relink_lines[tip] = [
+                (at[commit], [(entry_id, path) for _, entry_id, path
+                              in moving.parse(versions[f"{commit}:{moving.MOVES_FILE}"]).relink_lines]) for commit in commits]
+        return self._relink_lines[tip]
+
+    def taken(self, tip: str, registry: Registry, entry: RelinkedEntry, commit: str, newer: str | None, path: str
+              ) -> Callable[[str], bool]:
+        """Whether, at the step `commit`, the entry took the name `path` with its document, which stood at the path asked
+        (ADR-5.2, *Its sections follow it*): a line that was not there before the step takes it to `path`, up to the
+        entry's next move `newer`, or a line that was there before the step had it at the path that the document left."""
+        def places(lines: Iterable[tuple[str, str]]) -> set[str]:
+            return {to for entry_id, to in lines if registry.id_number(entry_id) == entry.number}
+
+        def moved(came: str) -> bool:
+            at, versions = self.positions(tip), self.relink_lines(tip)
+            step, end = at[commit], at[newer] if newer is not None else -1
+            before = next((places(lines) for where, lines in versions if where > step), set())
+            after = {to for where, lines in versions if end < where <= step for to in places(lines)}
+            return came in before or path in (after if newer is not None else after | entry.judged) - before
+        return moved
+
+    def fork(self, tip: str, commit: str) -> int | None:
+        """The position on `tip`'s first-parent chain of the newest commit of it that `commit` holds, None for none."""
+        if (tip, commit) not in self._forks:
+            at = self.positions(tip)
+            seen, asked, found = {commit}, [commit], []
+            while asked:
+                found += [at[each] for each in asked if each in at]
+                read = [each for each in self.git.objects([each for each in asked if each not in at]) if each is not None]
+                above = {line[len(b"parent "):].decode("ascii") for _, _, data in read
+                         for line in data.split(b"\n\n", 1)[0].split(b"\n") if line.startswith(b"parent ")}
+                asked = sorted(above - seen)
+                seen |= above
+            self._forks[tip, commit] = min(found, default=None)
+        return self._forks[tip, commit]
+
     def changes(self, tip: str, registry: Registry, path: str, blob: str, locators: Locators) -> list[Change]:
-        key = {"tip": tip, "storage": registry.path, "path": path, "locators": locators.digest, "shallow": self.shallow.digest}
+        entry = locators.entry
+        key = {"tip": tip, "storage": registry.path, "path": path, "locators": locators.digest,
+               "shallow": self.shallow.digest,
+               **({"entry": entry.number, "judged": sorted(entry.judged)} if entry is not None else {})}
         cached = self.index.get("timelines", key)
         if cached is not None:
             return [Change(commit, tuple(before) if before else None, tuple(after)) for commit, before, after in cached]
@@ -1193,11 +1259,16 @@ class History:
         current = (path, blob)
         position = log.next_touch(path, 0)
         others = locators.paths - {path}
+        newer = None
         while position is not None:
-            before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
-            changes.append(Change(log.commits[position], before, current))
+            commit = log.commits[position]
+            taken = self.taken(tip, registry, entry, commit, newer, current[0]) if entry is not None else _always
+            before = back_step(log.records[position], current[0], others, registry.follows, self.forms, taken)
+            changes.append(Change(commit, before, current))
             if before is None:
                 break
+            if before[0] != current[0]:
+                newer = commit
             current = before
             position = log.next_touch(current[0], position + 1)
         self.index.put("timelines", key, [[change.commit, list(change.before) if change.before else None,
@@ -1758,6 +1829,7 @@ class CitationJudge:
         self._facts: dict[tuple[str, str, str, str | None], list[NodeFacts] | None] = {}
         self._probed: dict[bytes, Any] = {}
         self._locator_sets: dict[tuple[str, str, str], Locators] = {}
+        self._relinks: dict[bytes | None, list[tuple[moving.Line, str, str]]] = {}
         self._beneath: dict[tuple[str, str], Tree] = {}
         self._declarations: dict[Tree, dict[str, Registry] | None] = {}
         self._configured: dict[str, dict[str, Registry] | None] = {}
@@ -2099,6 +2171,8 @@ class CitationJudge:
 
     def _entry(self, registry: Registry, number: int, tree: Tree, judgements: dict[str, Judgement]) -> _Entry:
         entry_id = registry.entry_id(number)
+        relinked = RelinkedEntry(number, frozenset(
+            to for _, named, to in self._relink_lines(tree) if registry.id_number(named) == number))
         current = judgements[registry.key].entries[number]
         path = current.path
         tree_blob = self._tree_blob(registry, current, tree)
@@ -2131,7 +2205,7 @@ class CitationJudge:
         if tip is not None:
             position = self.history.positions(tip)
             if tip_state is not None:
-                changes, owners = self._timeline(tip, tip_owner, tip_state, registry, number)
+                changes, owners = self._timeline(tip, tip_owner, tip_state, registry, relinked)
         timeline = Timeline(tip, position, changes, tip_state, extra, owners, tip_owner, extra_owners)
         return _Entry(registry, entry_id, timeline, self.read_facts(tree_blob, entry_id, registry), tree_blob,
                       index_state, index_owner)
@@ -2178,6 +2252,13 @@ class CitationJudge:
         owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
         return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
 
+    def _relink_lines(self, tree: Tree) -> list[tuple[moving.Line, str, str]]:
+        """The `relink` lines of `tree`'s moves file, parsed once for its bytes."""
+        data = tree.read(moving.MOVES_FILE)
+        if data not in self._relinks:
+            self._relinks[data] = moving.parse(data).relink_lines
+        return self._relinks[data]
+
     def _locators(self, ledger: Registry, declaration: Registry) -> Locators:
         """The repository paths, under `declaration`, of every live row locator of `ledger`'s ledger (a row member
         excepted): built once per ledger and declaration in a judgement, never once per cited entry. A path depends
@@ -2192,7 +2273,7 @@ class CitationJudge:
         return self._locator_sets[memo]
 
     def _timeline(self, tip: str, registry: Registry, state: tuple[str, str], ledger: Registry,
-                  number: int) -> tuple[list[Change], list[Registry]]:
+                  entry: RelinkedEntry) -> tuple[list[Change], list[Registry]]:
         """The entry's steps on the tip's first-parent chain, newest first, `ledger` the registry whose ledger
         holds the entry, `registry` the declaration `state` is read under; and beside each step the declaration its
         state after is read under. A chain that starts at a commit relocating the registry (UGD-7.1) continues below
@@ -2202,16 +2283,17 @@ class CitationJudge:
             changes = list(self.history.row_changes(tip, self._reading(registry), state[1], self._content,
                                                     self._row_key))
         else:
-            changes = list(self.history.changes(tip, registry, state[0], state[1], self._locators(ledger, registry)))
+            changes = list(self.history.changes(tip, registry, state[0], state[1], replace(
+                self._locators(ledger, registry), entry=entry)))
         owners = [registry for _ in changes]
         if not changes or changes[-1].before is not None:
             return changes, owners
-        crossed = self._cross(tip, changes[-1].commit, registry, changes[-1].after, number)
+        crossed = self._cross(tip, changes[-1].commit, registry, changes[-1].after, entry.number)
         if crossed is None:
             return changes, owners
         parent, before, former = crossed
         changes[-1] = Change(changes[-1].commit, before, changes[-1].after)
-        below, below_owners = self._timeline(parent, former, before, ledger, number)
+        below, below_owners = self._timeline(parent, former, before, ledger, entry)
         return changes + below, owners + below_owners
 
     def _cross(self, tip: str, commit: str, registry: Registry, after: tuple[str, str], number: int
@@ -2348,12 +2430,19 @@ class CitationJudge:
 
     def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
         """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
-        (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not, and
-        nothing is listed for an entry whose path never changed by then."""
+        (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not, where
+        the entry's steps between the two say that its number stayed, and nothing is listed for an entry whose path never
+        changed by then."""
         path, blob = origin.state
+        timeline = entry.timeline
         point = origin.diff[2] if origin.diff[0] == "diff-tree" else None
-        if not entry.timeline.renamed_by(point):
+        if not timeline.renamed_by(point):
             return None
+        fork = self.history.fork(timeline.tip, origin.introduced)
+        steps = [change.before for change in timeline.changes if change.before is not None
+                 and (fork is None or timeline.position[change.commit] < fork)
+                 and (point is None or timeline.position[change.commit] >= timeline.position[point])]
+        steps = steps[::-1] + ([before for before, _ in timeline.extra if before is not None] if point is None else [])
         earlier = CommitTree(self.git, "introduced", origin.introduced).listed(owner.path)
         if earlier.get(path) == blob:
             return None
@@ -2366,7 +2455,8 @@ class CitationJudge:
                           _REGULAR[0], _REGULAR[0], earlier.get(name, none), later.get(name, none))
                    for name in earlier.keys() | later.keys() if earlier.get(name) != later.get(name)}
         held = _changed_hands(records, path, owner.follows, self.history.forms)
-        return None if held is None else (held, earlier[held])
+        return None if held is None or path in earlier and held != next((name for name, _ in steps), None) \
+            else (held, earlier[held])
 
     def _verdict(self, citation: Citation, attribution: str, entry: _Entry, origin: _Origin | None,
                  sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:

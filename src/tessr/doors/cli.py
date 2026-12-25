@@ -1684,11 +1684,11 @@ def _index_file() -> str | None:
 HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
-                "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1}
+                "tessr: notice[moves]": 1, "tessr: notice[ledger]": 2, "tessr: notice[title]": 1}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
-title notice, one (ADR-5.2). A `next:` line that follows those goes with them."""
+horizon notice and a debt notice, one each; a moves notice, one (ADR-26.2.24.13, ADR-5.2); a ledger notice, two
+(ADR-2.2); a title notice, one (ADR-5.2). A `next:` line that follows those goes with them."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -2810,10 +2810,11 @@ def title_notice_lines(notice: dict[str, str], paint: _Paint) -> list[str]:
     """A title notice (ADR-5.2), of `check` and the hook after `tessr: `: an Entry that keeps its document under a title
     the branch changed. One line, and its `next:` where a squash or an amend would make `check` ask whose document it is;
     advisory, never a finding."""
+    of = f", the title of {notice['of']}" if "of" in notice else ""
     was = f"was {quoted(notice['was'])} on {notice['on']}" if "on" in notice else f"was given to {quoted(notice['was'])}"
     then = ": once a squash or an amend of yours erases the first title, check asks whose document it is" \
         if "next" in notice else "; if this is another document, it needs a number of its own"
-    return [f'{paint.notice("title")}: {notice["id"]} {was} and is {quoted(notice["title"])} here{then}',
+    return [f'{paint.notice("title")}: {notice["id"]} {was} and is {quoted(notice["title"])} here{of}{then}',
             *([paint.next(notice["next"], "  ")] if "next" in notice else [])]
 
 
@@ -3240,7 +3241,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if payload.get("provisional") is True:
             return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
-                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
+                              *(f"withheld\t{item['path']}\t({withheld_reason(item, payload.get('prefixes', {}))})"
                                 for item in payload.get("withheld", ()))])
         lines = []
         for item in payload.get("names", ()):
@@ -3267,7 +3268,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             lines.extend(_skipped_line(payload["plan"], item) for item in report.get("skipped", ()))
             if payload["plan"]:
                 lines.append(f"{report['registry']}: computed against ledger {report['ledger'] or '(not created yet)'}")
-        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item)})"
+        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item, payload.get('prefixes', {}))})"
                      for item in payload.get("withheld", ()))
         lines.extend(_left_line(item) for item in payload.get("leave", ()))
         if "next" in payload:
@@ -4083,6 +4084,27 @@ def moves_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
             paint.next(MOVES_NEXT, "  ")]
 
 
+def old_line_notice(item: dict[str, Any], paint: _Paint) -> str:
+    """`check`'s line, and the hook's, for a `relink` line of the tree's Moves file that counts for nothing (ADR-5.2, *A
+    line met again*); it changes no exit code."""
+    at = f"at {item['at']}" if item["at"] is not None else "at no place"
+    return (f"tessr: {paint.notice('moves')}: .tessera/moves:{item['line']} puts {item['id']} at {item['path']}, where the "
+            f"Ledger had it before; {item['id']} is {at} now, so the line counts for nothing, and tessr sync deletes it")
+
+
+def _in_words(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def lines_again_notice(items: list[dict[str, Any]], paint: _Paint) -> str:
+    """`check`'s line, and the hook's, for the `relink` lines of an earlier exchange or turn that answer one again
+    (ADR-5.2, *Lines that answer again*); it changes no exit code."""
+    lines = _in_words([f".tessera/moves:{item['line']}" for item in items])
+    moved = _in_words(list(dict.fromkeys(f"{item['id']} to {item['path']}" for item in items)))
+    return (f"tessr: {paint.notice('moves')}: {lines} take {moved}, where the Ledger had them before; if nobody wrote these "
+            "lines for this change, delete them, and tessr check asks")
+
+
 def adopt_notice(count: int, paint: _Paint) -> str:
     """`check`'s line for the Unregistered candidates of the working tree the commit hook adopts under
     `policy.adopt_on_commit` (ADR-26.2.13): counted, neither listed nor refused; it changes no exit code."""
@@ -4840,6 +4862,10 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
             for item in payload.get("retitled", []):
                 print("tessr: " + "\n".join(title_notice_lines(item, colour.out)))
+            for item in payload.get("old_lines", []):
+                print(old_line_notice(item, colour.out))
+            if "lines_again" in payload:
+                print(lines_again_notice(payload["lines_again"], colour.out))
             if "sync" in payload:
                 print(sync_notice(payload["sync"]["count"], colour.out))
             if "adopt" in payload:

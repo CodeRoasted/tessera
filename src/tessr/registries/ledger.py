@@ -1065,33 +1065,6 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     return answer
 
 
-def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[str]]:
-    """Every locator the ledger whose head is `head` recorded for each of `numbers`, on its first-parent chain: where
-    each entry was recorded at any time, its current locator included."""
-    commits = git.check("rev-list", "--first-parent", head).text.split()
-    found = git.read_paths([f"{commit}:entries" for commit in commits])
-    out: dict[int, set[str]] = {number: set() for number in numbers}
-    for commit in commits:
-        data = found[f"{commit}:entries"]
-        for row in (parse_entries(data) or ()) if data else ():
-            if row.number in out and row.locator:
-                out[row.number].add(row.locator)
-    return out
-
-
-def recorded_texts(git: Git, head: str) -> dict[tuple[int, str], frozenset[str]]:
-    """Every blob the ledger whose head is `head` recorded for each entry at each locator, on its first-parent chain, by
-    number and locator."""
-    commits = git.check("rev-list", "--first-parent", head).text.split()
-    found = git.read_paths([f"{commit}:entries" for commit in commits])
-    out: dict[tuple[int, str], set[str]] = {}
-    for data in {data for data in found.values() if data}:
-        for row in parse_entries(data) or ():
-            if row.locator:
-                out.setdefault((row.number, row.locator), set()).add(row.blob)
-    return {place: frozenset(blobs) for place, blobs in out.items()}
-
-
 def require_head(git: Git, registry: str, commit: str) -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
     return require_heads(git, {registry: commit})[registry]
