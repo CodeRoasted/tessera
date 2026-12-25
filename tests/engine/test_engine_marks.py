@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.environment import (CALLER, REGISTRIES, Gate, Said, ended, engine_pid, left_running, patient, real_git,
                                  run, script, stopped)
 from support.view import ok
@@ -39,7 +40,7 @@ counter_start = 1
 kind = "directory"
 path = "docs/rul"
 """
-HELD_MARKS = """
+HELD_MARKS = APPEND + """
 import os as _os, sys as _sys, threading as _threading, time as _time
 if "tessr.engine.engine" in _sys.orig_argv:
     _one, _own = _threading.Lock(), _threading.local()
@@ -53,8 +54,8 @@ if "tessr.engine.engine" in _sys.orig_argv:
         if event == "os.rename" and _os.path.basename(_os.fsdecode(name)) == "high-water.json":
             _own.busy = True
             try:
-                with _one, open(args[0], "rb") as _new, open({root!r} + "/versions", "ab") as _file:
-                    _file.write(_new.read().replace(b"\\n", b" ") + b"\\n")
+                with _one, open(args[0], encoding="utf-8") as _new:
+                    _append({root!r} + "/versions", _new.read().replace("\\n", " ") + "\\n")
             finally:
                 _own.busy = False
         with _one:
@@ -416,6 +417,59 @@ def test_no_mark_is_lost_or_moved_back_at_any_step_on_the_file(world, held_one, 
         assert now == heads, f"step {len(walked)}, {at}: the marks {now} are not the heads {heads}; at the hold, {seen}"
         assert steps.moved_back() == [], f"step {len(walked)}, {at}: a mark moved back for a moment"
     assert len(walked) >= 2, f"the premise: a command that reads and writes the marks: {walked}"
+
+
+@pytest.mark.parametrize("granted", [False, True], ids=["a fetch beside it", "a mint beside it, on a rewound remote"])
+def test_what_a_read_told_is_never_given_again(world, granted):
+    # refs: AC-draft-6aa761-1
+    """A fetch, or a mint's, is held, and brings a head once it is let go. Git itself brings two newer numbers meanwhile, and
+    a read of them waits at each place in turn where it opens or renames a file of the marks. The other command then moves
+    the mark to its own head. Where it is a mint, the remote is rewound to that head, so it gives the first of the two
+    again: a read that still tells them would tell a number of another document. Else the remote is rewound once the read
+    has answered, and gives nothing after a read that told the two. Each step has a clone of its own."""
+    steps, walked, crossed, wrong = Steps(world), [], [], []
+    made = Marks(world, steps)
+    while True:
+        made.clone = made.gate.behind(world, world.clone(made.remote, f"clone-{len(walked)}"))
+        ok(made.read("system", "fetch"), "the first fetch")
+        earlier, call = made.lands(brought=False), f"first-{made.gate.fetches('first') + 1}"
+        made.gate.serves(call, made.copy(f"earlier-{len(walked)}"))
+        made.gate.hold(call)
+        other = made.runs(*(MINT if granted else FETCH))
+        try:
+            made.gate.reaches("begin first", int(call.rpartition("-")[2]))
+            made.lands()
+            newer = made.lands()
+            steps.arm(len(walked) + 1)
+            held = left_running(world, made.clone, made.reader, "status", "--json")
+            at = steps.reached(held)
+            if granted:
+                world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", earlier)
+            made.gate.let_go(call)
+            if at is None:
+                break
+            walked.append(at)
+            waited = ended(other, LOCKED_SECONDS)
+        finally:
+            made.gate.let_go(call)
+            steps.let_go()
+        said, done = ended(held), waited or ended(other)
+        where = f"step {len(walked)}, {at}"
+        assert said is not None and done is not None, where
+        told = None if said.code else next(each["ledger"] for each in json.loads(said.out)["registries"] if each["registry"] == "dec")
+        if told is None:
+            assert granted and (b"E-ALLOC-REGRESSION" in said.err or b"tessr system fetch" in said.out), f"{where}: {said}"
+        elif not made.descends(made.marks()["dec"], told):
+            wrong.append(f"{where}: the read told {told}, and the mark is {made.marks()['dec']}: {done}")
+        elif not granted:
+            world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", earlier)
+            again = made.read("mint", "dec", "On the rewound remote")
+            if told == newer and not (again.code and b"E-ALLOC-REGRESSION" in again.err and made.heads()["dec"] == earlier):
+                wrong.append(f"{where}: a number that the read told is given again: {again}")
+        crossed += [where] if waited and done.code == 0 and told in (None, newer) else []
+        world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", newer)
+    assert wrong == [], "\n".join(wrong)
+    assert crossed, f"the premise: a read of the two that the other command overtakes: {walked}"
 
 
 # -- a process killed on the way -------------------------------------------------------------------------------------------

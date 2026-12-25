@@ -1,7 +1,7 @@
 """ADR-5.2: every git process Tessera starts is told to read no replace ref (`GIT_NO_REPLACE_OBJECTS`), whatever the
 user's own environment says of it. Git itself reports it, by its trace: each process names its arguments and, of the
 variables `GIT_TRACE2_ENV_VARS` lists, those it was given, which holds on Windows too. A process that reads an object
-view is told nothing: git finds no ref there, whatever refs the clone has (ADR-29.2.5). Every remote is a local bare repository."""
+view is told so as any other (ADR-29.2.5). Every remote is a local bare repository."""
 
 from __future__ import annotations
 
@@ -46,20 +46,12 @@ def test_every_git_process_is_told_to_read_no_replace_ref(world, own):
     views = a / ".git/tessera/view"
     found, viewed = {}, set()
 
-    def seen_in_a_view(given: dict[str, str]) -> bool:
-        if Path(given.get("GIT_DIR", "/")).parent != views:
-            return False
-        view = Path(given["GIT_DIR"])
-        refs = [path for path in (view / "refs").rglob("*") if path.is_file()]
-        assert (view / "HEAD").is_file() and not refs and not (view / "packed-refs").exists(), f"the view has refs: {refs}"
-        viewed.add(view)
-        return True
-
     def run(*argv: str):
         write_lf(log, "")
         result = ok(world.tessr(a, *argv, env=env), " ".join(argv))
         calls = started(log)
-        bare = [" ".join(args) for args, given in calls if not given.get(VARIABLE) and not seen_in_a_view(given)]
+        bare = [" ".join(args) for args, given in calls if not given.get(VARIABLE)]
+        viewed.update(given["GIT_DIR"] for _, given in calls if Path(given.get("GIT_DIR", "/")).parent == views)
         if bare or not calls:
             found[" ".join(argv[:3])] = bare or "no git process seen"
         return result
