@@ -290,7 +290,7 @@ class Served:
         write_lf(policy_file, policy)
         file = out / f"{view}.kb.zip"
         done = self.world.tessr(self.repo, "kb", "export", view, "--policy", str(policy_file), "--tree", commit,
-                                "--out", str(file))
+                                "--json", "--out", str(file))
         assert done.code == 0, f"tessr kb export {view} --tree {commit}: exit {done.code}\n{done.out}{done.err}"
         self.files[name] = file
         return file

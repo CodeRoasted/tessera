@@ -584,6 +584,9 @@ place. `fetched` is always `null`, since it never fetches.
 - Each root node carries `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a field
   its Registry's shape declares. `node` is the Address of the node that holds the line, `value` the value `check`
   reads, `within` its bytes inside the root's text, and `fits` whether `check` refuses nothing in it.
+- Each root node carries `recorded`: the path its Ledger row records, from the repository's root, whether or not the
+  tree holds a file there, and `null` where the row records none. One whose `title` is `null` and whose `text` is its
+  last one carries `last_title`, the title that text gives.
 - Each node carries `outside_citers`: the citations and links of its Address that no node's text holds, such as one
   in a file outside every Registry. Each is listed as `brief` lists it among the citers: `{"path", "line", "kind",
   "outside_policy", "history"}`, and `span` for a name.

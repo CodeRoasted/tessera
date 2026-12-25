@@ -43,16 +43,20 @@ def test_while_the_view_withholds_nothing_the_registries_are_the_graphs_kinds_wh
     assert all(isinstance(kind["counter"], int) for kind in manifest["registries"]), manifest["registries"]
 
 
+DECIDES = {"name": "Decides", "required": False, "value": "text", "values": []}
+"""A declared field, as the graph gives one, less the registries it cites."""
+
+
 def test_adr30_2_3_a_view_that_withholds_keeps_no_counter_and_cuts_a_fields_registries_to_those_it_shows(exporter):
     answer = graph("view")
     kind = next(kind for kind in answer["kinds"] if kind["registry"] == "lexicon")
-    kind["declared"] = {**kind["declared"], "fields": [{"name": "Decides", "cites": ["adr", "lexicon", "tasks"]}]}
+    kind["declared"] = {**kind["declared"], "fields": [{**DECIDES, "cites": ["adr", "lexicon", "tasks"]}]}
     run = exporter.run(LEXICON_ONLY, "v", answer=answer)
     assert run.code == 0, run.err
     registries = run.manifest()["registries"]
     assert [row["registry"] for row in registries] == ["lexicon"], registries
     assert registries[0]["counter"] is None, registries[0]
-    assert registries[0]["declared"]["fields"] == [{"name": "Decides", "cites": ["lexicon"]}], registries[0]["declared"]
+    assert registries[0]["declared"]["fields"] == [{**DECIDES, "cites": ["lexicon"]}], registries[0]["declared"]
 
 
 def test_adr30_2_3_a_roots_fields_are_carried_with_their_ranges_and_only_the_containers_keys(exporter):

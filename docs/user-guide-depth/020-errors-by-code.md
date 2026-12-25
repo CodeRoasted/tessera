@@ -59,7 +59,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1), or states 0, which is no id's number; location = the path | 1 |
 | `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
 | `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |
-| `E-DECLARE-PATH` | `tessr setup declare` names a path that is neither a folder nor one markdown document, a path under `.git` or `.tessera`, or a path holding a tab or a line break; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |
+| `E-DECLARE-PATH` | `tessr setup declare` names a path that is neither a folder nor one markdown document, a path under `.git` or `.tessera`, or a path holding a tab, a line break or a byte that is no UTF-8; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |
 | `E-DECLARE-PREFIX` | `tessr setup declare` on a folder `tessr init` does not recognise, without `--prefix`, or on a folder whose name gives no key; `next` the whole command, the prefix suggested (UG-2.1) | 1 |
 | `E-DECLARE-TAKEN` | `tessr setup declare` with a key or a prefix a Registry or the Global registry declares, or a Ledger records; location = `registries.<key>`, or `global` with `--global`; `next` the move of the Registry that holds them when it holds no Entry (UG-2.1); with `--global`, also a Global registry already declared, on the Default branch or in the working tree (UG-12.1) | 1 |
 | `E-DECLARE-KNOWN` | `tessr setup declare` on a folder a Registry of the working tree is declared at; location = the path; `next` the landing and the adoption, or `tessr status <key>` once landed (UG-2.1); given `--debt`, `--history` or `--exclude`, the hand edit of those lists first | 1 |
@@ -92,7 +92,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-ROOT-CLONES` | a command that needs a clone, run in a folder that is no Tessera clone, finds several 1 or 2 levels below it (UG-19.5); location = the folder; `found` their paths from the folder in byte order, at most 10, then `(+<k> more)`; `next` `run the command inside the clone it is about, one of: <the same names>` | 1 |
 | `E-ROOT-WIDE` | a command that needs a clone, run in a folder that is no Tessera clone, reads more than 10 000 directory entries searching below it (UG-19.5); location = the folder; nothing is read; `next` `run the command inside the project's clone` | 1 |
 | `E-ROOT-WRITE` | a command other than `brief`, `resolve`, `status`, `check`, `system hint` and `system mcp`, run in a folder that is no Tessera clone, above the one clone it reads (UG-19.5), or a request carrying `X-Tessera-Clone` to an endpoint that is no read (UGD-21); nothing is written; location = the command; `next` `cd <clone> && tessr <the same arguments>`, each quoted for a POSIX shell where it needs it | 1 |
-| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push) | 2 |
+| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push); or the clone lacks a git object, or cannot read a ref, that an answer needs: the object's id, or the ref, is named, and `next:` gives the command that brings it back, or names section 5 | 2 |
 | `E-ENGINE-UNREACHABLE` | no engine answers within 15 s of the request's first engine start, the time spent waiting for an answer or a stop not counted; `found` names how many engines were started and, when answers came that did not prove the engine's key, how many and from which port; `next` the engine log (UG-19.1); or, at once, this process cannot create a socket: `found` the OS's refusal, `next` what to change; or, at once, a file of the clone's `.git/tessera/` cannot be written, the disk not being full: location = that file, `found` the OS error; or, at once, a file that Tessera names itself (its configuration, `.tessera/moves`, `.gitattributes`, a file `tessr setup agents` manages) is a link, wherever it leads, or a link in the place of a folder above it ends outside the clone or in its git directory: location = that file, `found` the link and its text, `next` to put the text at that name, or to make the folder one of the clone; nothing of the target is read or shown, nothing is written and no number is taken; or, at once, a directory stands in place of `engine.json`: `next` its removal and, while an engine runs, the step that finds the lock's holder (section 4) | 2 |
 | `E-ENGINE-LOST` | the answer to a side effect was lost after its body was sent, so it may have been served, and the client did not send it again; or the answer to any request was not given within the answer bound; `found` says how the answer was lost, `next` the state to read before sending it again, with `tessr system engine stop` first at the bound (UG-19.1) | 2 |
 | `E-ENGINE-VERSION` | the engine is of another API version or build and did not stop when asked; `next` the step that finds the lock's holder, naming the clone's lock path and no pid (section 4) | 2 |
@@ -111,7 +111,9 @@ operation`. Its `found` names the phase that failed, then the trace:
 | While a side effect ran | `a failure while <verb> ran (its effect may be partial): <trace>` | `report this defect with the engine log; <verb> is not idempotent, so read the state before retrying: tessr status && git status` |
 | After a side effect completed | `a failure after <verb> completed (its effect happened; the response could not be built): <trace>` | the same |
 
-A read's Derived index records are a cache, not state, so a failed read changed nothing.
+A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
+a read, the engine has deleted the Derived index and run the read a second time, once in its life: a damaged record is
+not the cause.
 
 ## 3. The codes by area
 
@@ -131,7 +133,7 @@ A read's Derived index records are a cache, not state, so a failed read changed 
 | `E-ADOPT-CONFIG` | adoption of files of a Registry whose `storage` table the working tree's configuration changes; `next:` land that change, then adopt again (UGD-17) | 1 |
 | `E-RELINK-STATE` | Entry neither unbound nor pending (retired, bound, released, unknown); `next:` `relink an entry whose file is gone, or that is pending; to see its state: tessr resolve <id>` | 1 |
 | `E-RELINK-BOUND` | `relink --now` while the Default branch's commit binds the Entry at its recorded file, unless the command gives a number back to the document that landed with it; `next:` the same relink without `--now`; nothing written (UG-9.2, UGD-3) | 1 |
-| `E-RELINK-TARGET` | target held by another Entry (`found` names it and its state, `a file of DEC-3 (retired)`), excluded, in another Registry, or numbered by the template with another number or refused by it (UG-9.2) | 1 |
+| `E-RELINK-TARGET` | target held by another Entry (`found` names it and its state, `a file of DEC-3 (retired)`), excluded, in another Registry, numbered by the template with another number or refused by it, or named with a byte that is no UTF-8 (UG-9.2) | 1 |
 | `E-RETIRE-STATE` | Entry unknown or already retired, except a `--by` naming the successor of a retired Entry and a `--release` of a retired Global entry's names; an Entry your working tree's Moves file relinks (UG-9.2); `retire <id> --release` of an Entry with no name left to release; for `retire --name`, a name no Ledger row binds, compared exactly, or a name already retired or released (UG-12.4) | 1 |
 | `E-RETIRE-NAME` | `retire --name` would leave the Entry with no active name: its one active name, with no `--by` of the same Entry or a new name; `next:` retire the Entry, `tessr retire <id> --force` when the Default branch declares it (UG-12.4) | 1 |
 | `E-RETIRE-RELEASE` | `retire --name --release`, or `retire <id> --release` of a Global entry: the working tree still declares the name, or one of the Entry's names, at the row it names; delete it, then release (UG-12.4) | 1 |
@@ -312,7 +314,7 @@ refused.
 | `E-KB-IDENTITY` | the repository has no fingerprint, so its file could not name it; `next:` `tessr system identity` | 1 |
 | `E-KB-SCOPE` | a scope the view's `open` names, which the exported tree cites, was never fetched, so its open citations could never bind; `next:` `tessr system fetch`, or take the scope out of `open` | 1 |
 | `E-KB-DANGLING` | a view whose `dangling` is `block` has citations that leave it: each is listed after the refusal, grouped as `--plan` groups them, and under `--json` in `groups`; `next:` the plan, then an `include` of their targets or another policy | 1 |
-| `E-KB-RESIDUE` | what the view withholds stands in shown text where no cut reaches it: outside every Citation and every withheld section, a link destination or a raw HTML `href` or `src` that resolves to a withheld Entry's file, or to its folder when that file is the folder's `README.md`, an `http(s)` URL whose path ends with either included (a file name in prose is never read), a title a cut stands in whose words its heading line does not hold, or, under `redact`, a token naming a withheld Entry, section or name that no cut reaches, as in a code span or a code block, in any member; each place is listed after the refusal, its root, file, line and literal, a destination as written (a member other than `text.md` by its name and line), and under `--json` in `residue`; `next:` rewrite those lines, or widen the view | 1 |
+| `E-KB-RESIDUE` | something the view withholds stands in the file's text or fields where no Citation is cut (KBG-1.6.7): the path of a withheld file, or under `redact` an Address, a name or a title too; or a title a cut stands in whose words its heading line does not hold; each place is listed after the refusal, its root, its file and line or its field, and what was found, in four groups by what to do about it, and under `--json` in `residue`; `next:` the way out of the first place listed | 1 |
 | `E-KB-MEMBER` | `tessr kb verify`, `tessr kb text` or `tessr kb merge` of a file that cannot be read, is no zip archive, or is not exactly its members in order (five, or a merged file's `merge.json`, `README.md`, `bindings.jsonl` and each part's under `parts/<scope>/`), contiguous from byte 0: bytes before the first member or between members, a member not named, two members of one name, an archive comment, a data descriptor; a member whose declared size passes the load bound, `--max-load-bytes` or the trust file's `max_load_bytes`, 256 MiB by default, checked before it is inflated, naming the member and the bound; a member whose size in the zip differs from the manifest's, inflating stopped at the declared size; a member whose SHA-256 differs from the manifest's, or from `merge.json`'s in a merged file, naming it | 1 |
 | `E-KB-FORMAT` | `tessr kb verify`, `tessr kb text` or `tessr kb merge` of a file whose first member is neither `manifest.json` nor `merge.json`, naming the member found, or whose manifest states no format this build reads, naming the number read and the number this build reads | 1 |
 | `E-KB-REQUIRES` | the file's manifest `requires` a feature this build does not implement, naming it, or lists no `requires`; a key no required feature covers is read past | 1 |
@@ -403,3 +405,89 @@ whose engine has no room to start is refused the same way, `before the request w
 
 A git process that finds the disk full is `E-GIT`, git's words quoted. A file that cannot be written for a number
 already granted is `E-SYNC-CONFLICT` or `E-MINT-WRITE`.
+
+## 5. A damaged pack: get out what git can still read
+
+Git keeps most of a repository's objects in packs, in the folder `objects/pack` of its git directory. When one is
+damaged, the `next:` of `E-GIT` takes the history again from your remote, and keeps the damaged pack in `.git/repair`,
+or in `.git/repair-2` and so on where an earlier repair left that folder. You need the steps below in four cases:
+
+- that line stopped at `pack-objects`: an object that you never pushed can no longer be read;
+- that line says that no list of what a pack held is left: the damaged pack is then in `.git/repair/pack` already;
+- no repository holds your history but this one;
+- you work in a partial clone, and the damaged pack holds your own commits.
+
+A clone of a colleague's, or an old copy of your folder, is a quicker way: give its path to the line, in the place of
+the remote. If you have none, copy your folder first, then run these commands from its top. In a linked worktree, read
+`.git` as the folder that `git rev-parse --git-common-dir` prints. `<name>` is the pack that git names, such as
+`pack-24c83f9b543c49efb371a2170ff2b25db0d54404`.
+
+Every step writes `.git/repair`. If the line you ran names another folder, use that one. If you ran no line and
+`.git/repair` is there from an earlier repair, use `.git/repair-2`, so that step 1 does not replace what the first one
+kept.
+
+1. **Move the damaged pack out of the store.** Move the file `.git/objects/pack/multi-pack-index` too, if there is one.
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   mkdir -p .git/repair/pack
+   mv .git/objects/pack/<name>.* .git/repair/pack/
+   ```
+
+2. **Put in what the line has fetched**, if `.git/repair/objects/pack` exists:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   mv .git/repair/objects/pack/* .git/objects/pack/
+   ```
+
+3. **Write again what stands before the damage.** Git prints errors when it reaches it, and keeps what it wrote.
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   git unpack-objects -r < .git/repair/pack/<name>.pack
+   ```
+
+4. **Get out the rest, one object at a time.** `git fsck` lists what is missing: `missing blob <id>`, or `invalid sha1
+   pointer <id>` for the commit of a branch. For each, with its type, `blob`, `tree` or `commit`:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   GIT_ALTERNATE_OBJECT_DIRECTORIES=.git/repair git cat-file <type> <id> | git hash-object -w -t <type> --stdin
+   ```
+
+   It prints the same id when the object is saved. Then run `git fsck` again: a saved object can name others. Stop when
+   none of those it lists can be saved.
+
+   `git fsck` says nothing of what a rebase, a merge or a cherry-pick in progress has put away. So also list what the
+   damaged pack held and your store lacks, and save each. `<type>` is what `git cat-file -t <id>` prints, after the same
+   variable:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   git show-index < .git/repair/pack/<name>.idx | cut -d ' ' -f 2 | git cat-file --batch-check | grep 'missing$'
+   ```
+
+   If `git fsck` lists nothing missing, go to step 6.
+5. **Commit your files again**, if an object of your branch is still missing. Its commits that were never pushed cannot
+   be made whole, but the files in your folder are as you left them. `origin/main` stands for the last commit you pushed
+   or, with no remote, for the last one that git can still read whole. Run `git status` before you commit:
+
+   <!-- replay: not run: a step on a clone whose pack is damaged, which the replay does not have -->
+
+   ```sh
+   git reset --soft origin/main
+   git read-tree origin/main
+   git add -A
+   git commit
+   git reflog expire --stale-fix --all
+   ```
+
+   The last command takes the lost commits out of the reflogs, where they would stop `git gc`.
+6. **Delete `.git/repair`**, and `.git/objects/repair` if a stopped line left it, once `git fsck` prints no
+   `missing`, `broken` or `error` line.

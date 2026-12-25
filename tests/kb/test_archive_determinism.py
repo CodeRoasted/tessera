@@ -144,6 +144,13 @@ def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(expor
                                    *described(after, files)[0], *described(after, files)[1]}, changed
     assert {json.loads(line)["address"] for line in changed if b'"address"' in line} == {"JOB-1", "JOB-2"}, changed
 
+    withholding = 'schema = 1\n\n[views.t]\ninclude = ["adr", "tasks", "lexicon"]\ndangling = "remove"\n'
+    before = exporter.run(withholding, "t", out="w.kb.zip")
+    after = exporter.run(withholding, "t", answer="view-job-line", out="w-after.kb.zip")
+    assert before.manifest()["stamp"]["view"]["withholds"] is True, before.err
+    changed = [json.loads(line) for line in changed_lines(before, after)]
+    assert {line.get("address", line.get("root")) for line in changed} == {"JOB-1"}, changed
+
 
 def test_ac326_the_view_s_name_is_in_the_identity_and_a_comment_of_the_policy_is_not(exporter):
     named = public("redact").replace("[views.public]", "[views.other]")

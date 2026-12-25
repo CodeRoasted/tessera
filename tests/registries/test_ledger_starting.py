@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import ast
 import json
-import os
 import re
 import shutil
 import sys
@@ -20,7 +19,7 @@ import pytest
 
 from support.check import shim
 from support.mcp import CLIENT, Mcp
-from support.question import at_a_console, meanwhile, on_a_pty
+from support.question import at_a_console, meanwhile, on_a_terminal
 from support.view import ok
 from support.world import SRC, Result, command_shim, path_first, run_bounded
 from support.world import write_lf as _write_lf
@@ -530,12 +529,11 @@ def test_a_convergence_that_waits_for_a_word_has_converged_every_other_registry(
     assert set(world.remote_refs(remote)) == {ADR}
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal")
 @ASKING
 def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
     # refs: AC-627
     copy, clone = copied(world, numbered(world))
-    started = on_a_pty(world, clone, *argv, typed="y\n")
+    started = on_a_terminal(world, clone, *argv, typed="y\n")
     assert started.code == 0 and started.err.count(ANSWER) == 1 and ANSWER not in started.out, started.err
     assert set(world.remote_refs(copy)) == BOTH
 

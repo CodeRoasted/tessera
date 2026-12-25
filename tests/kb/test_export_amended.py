@@ -415,7 +415,8 @@ def test_ac569_a_link_to_a_withheld_entry_s_folder_or_its_readme_refuses_the_exp
                                      "[x](https://example.org/o/r/blob/main/mydocs/adr/ADR-2-secret/README.md)",
                                      "`[x](../ADR-2-secret/)`", "[x](a.md?src=../ADR-2-secret/)",
                                      '<img data-src="../ADR-2-secret/">', '<a xhref="../ADR-2-secret/">',
-                                     "the words ADR-2-secret", "ADR-2-secret.zip"])
+                                     "the words ADR-2-secret", "ADR-2-secret.zip", "[x](../OLD-ADR-2-secret/)",
+                                     "[x](https://example.org/o/r/blob/main/OLD-ADR-2-secret/README.md)"])
 def test_the_folder_s_name_refuses_the_export_wherever_it_stands(exporter, written):
     # refs: AC-569, ADR-30.2.5
     """The gate looks for the words, whatever holds them and wherever a destination leads."""
@@ -425,9 +426,8 @@ def test_the_folder_s_name_refuses_the_export_wherever_it_stands(exporter, writt
     assert "ADR-1  docs/adr/ADR-1-public/README.md:13  ADR-2-secret\n" in run.err, run.err
 
 
-@pytest.mark.parametrize("written", ["[x](../OLD-ADR-2-secret/)",
-                                     "[x](https://example.org/o/r/blob/main/OLD-ADR-2-secret/README.md)"])
-def test_a_longer_folder_name_is_no_residue(exporter, written):
+@pytest.mark.parametrize("written", ["[x](../ADR-2-secretive/)", "[x](../XADR-2-secret/)", "ADR-2 secret"])
+def test_a_folder_name_of_a_longer_word_or_of_words_apart_is_no_residue(exporter, written):
     # refs: AC-569, ADR-30.2.5
     held = appended(per_entry(graph("view")), f"See {written}.\n")
     run = exporter.run(public("remove"), "public", answer=held)
