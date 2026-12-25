@@ -21,7 +21,8 @@ def limited_engine(world, repo: Path, open_files: int | None, cpus: set[int] | N
                    env: dict[str, str] | None = None) -> tuple[subprocess.Popen, dict]:
     """The clone's engine started under an open-file limit of `open_files`, soft and hard, when given, and restricted
     to the CPUs `cpus` (`taskset`'s call, `sched_setaffinity`), when given, its environment the world's with `env`
-    over it; its endpoint once written."""
+    over it; its endpoint once written, and the line that says how many connections it serves once logged: an engine
+    writes the first just before the second (`serving_line`)."""
     import resource
 
     def limit() -> None:
@@ -39,15 +40,19 @@ def limited_engine(world, repo: Path, open_files: int | None, cpus: set[int] | N
                                   preexec_fn=limit)
     endpoint = repo / ".git/tessera/engine.json"
     deadline = time.monotonic() + START_SECONDS
+    found: dict = {}
     while True:
         try:
             found = json.loads(endpoint.read_text("utf-8"))
-            if found.get("pid") == engine.pid:
-                return engine, found
         except (FileNotFoundError, json.JSONDecodeError):
             pass
+        named = found.get("pid") == engine.pid
+        if named and serving_line(repo, engine.pid) is not None:
+            return engine, found
         assert engine.poll() is None, f"the engine exited {engine.returncode}:\n{log.read_text('utf-8', 'replace')}"
-        assert time.monotonic() < deadline, f"the limited engine wrote no endpoint file within {START_SECONDS:.0f} s"
+        assert time.monotonic() < deadline, (
+            f"the limited engine {'logged no line of what it serves' if named else 'wrote no endpoint file'} within "
+            f"{START_SECONDS:.0f} s:\n{log.read_text('utf-8', 'replace')}")
         time.sleep(0.05)
 
 
@@ -55,6 +60,13 @@ def log_lines(repo: Path) -> list[str]:
     """The engine log's lines, each without its stamp."""
     text = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
     return [re.sub(f"^{STAMP}", "", line) for line in text.splitlines()]
+
+
+def serving_line(repo: Path, pid: int) -> str | None:
+    """The line, whole, by which the engine `pid` says how many connections it serves; None until it is logged."""
+    text = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
+    found = re.search(rf"^{STAMP}(tessr engine {pid}: serving at most .*)\n", text, re.M)
+    return found[1] if found is not None else None
 
 
 def proc_cpu_seconds(pid: int) -> float:

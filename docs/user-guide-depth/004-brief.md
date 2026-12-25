@@ -463,8 +463,8 @@ The MCP door passes the `did you mean:` lines through in its error result, each 
 ## 8. `tessr find`
 
 `tessr find <registry> [<word>…]` searches one Registry of the Judged tree and answers each passage it keeps inside its
-Entry (UG-4.5). It reads and never writes, and it never fetches. The MCP door's `find` takes the same query and
-answers the bytes `tessr find --json` prints (UGD-6.3.1).
+Entry (UG-4.5). It never writes, and it fetches only the ledgers your clone lacks (UGD-6.8.5). The MCP door's `find`
+takes the same query and answers the bytes `tessr find --json` prints (UGD-6.3.1).
 
 ### 8.1. What is searched
 

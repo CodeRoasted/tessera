@@ -1314,7 +1314,8 @@ with `fetch-depth: 0` (UG-11).
 `tessr check` and `tessr fix` compare your tree with `HEAD`, never with what an earlier command left. Two lines are
 alike when they are equal once each Address of a section is taken out. A line of your tree that is alike to a line of
 `HEAD` in the same file is that line, and each section it cited in `HEAD` is followed to your tree. A file you renamed
-with `git mv` is the same file.
+with `git mv` is the same file, unless you also changed more than half of it. So a file whose one line changed is a new
+file, and nothing is asked: commit the rename first. A file renamed without git is new until `git add`.
 
 A line that no other line of the file is alike to is read Citation by Citation:
 
@@ -1332,13 +1333,15 @@ they are read together. Take the rows of `HEAD` whose section moved:
   add a row for the new item, take a row out beside an insertion, or exchange two items.
 - When the section of one row is gone, that row is refused, and `tessr fix` leaves the rows that would take its bytes.
   Take that row out or correct it, then run `tessr fix`.
-- When two rows have the same bytes and can mean two sections, `tessr check` asks about both.
+- When two rows have the same bytes and can mean two sections, `tessr check` asks about both. When their Address holds
+  nothing any more, both are refused.
 
 Any row beyond these is one you added.
 
 To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
 In a data file such as JSON, where a word would change a value, take out the rows asked about, commit, then write them
-again with the Addresses you mean, and commit.
+again with the Addresses you mean, and commit. The last element of a JSON list has no comma, so it is not alike to those
+above it, and is read by itself.
 
 A commit is read by blame. A line that blame refuses, or that may have taken the bytes of another row since, is read by
 this rule, each commit against its parent, and the message then names the commit. Answer in a new commit. A squash that
@@ -1346,16 +1349,26 @@ folds a repair and an added row into one commit is asked about so, and stays so 
 
 A merge is read against each of its parents, and the answer is the same before you commit it and after. A row means what
 the sides say it means, and the side that rewrote it since the two parted is believed. When they say two sections,
-`tessr check` asks. A line you make in a merge from the Address of one side and the words of the other is your own
-writing: check its Address yourself.
+`tessr check` asks, even where git merged the line with no conflict. When git merged a repaired row and an added row
+into one, that row is asked about: answer it, and write the lost row again. A line you make in a merge from the Address
+of one side and the words of the other is asked about when its Address held another section on one of the sides, unless
+it is also the other side's own line, as it was or repaired: check that one yourself.
 
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
 commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,
-and commit before the next. A line you have just written is a change too: commit it before you move the item it cites.
-Two of these cases say nothing, and are yours to look at: you take an item out, leave its refused row, and take the row
-of the item below out instead; or you exchange two items and write one of their two rows twice.
+and commit before the next. These are yours to look at:
 
-After a merge, count the rows of such a list: git can merge a repaired row and an added row into one.
+- You write or reword a line, then move the item it cites. Commit the line first.
+- You take an item out, take it back, or exchange two items, and repair rows by hand in the same commit.
+- You take an item out, leave its refused row, and take the row of the item below out instead; or you take one row out
+  and add another.
+- You repair a list, then add a row at an Address that `HEAD` had for another row.
+- You answer only some of the rows asked about.
+- You commit a line past the hook while it is asked about.
+
+A squash, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your Default
+branch keeps the branch's number, and nothing in the commit tells. Before the squash, merge the Default branch into the
+branch and run `tessr fix` there.
 
 ### 3.3. How a cited section is followed from commit to commit
 
