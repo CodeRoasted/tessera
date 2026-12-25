@@ -24,7 +24,7 @@ REDIRECTS = re.compile(r"(?:^|&& |; |: )(?:tessr|git|cat|echo|printf)\b[^;&|\n]*
 """A command whose answer goes to a file, read once what a reader fills and what a quote holds are gone (`FILLED`)."""
 FILLED = re.compile(r"<[^<>]+>|\"[^\"]*\"|->|>=")
 
-READS = {"blame", "cat-file", "check-ignore", "diff", "fsck", "grep", "log", "ls-files", "ls-remote", "merge-base", "show",
+READS = {"blame", "cat-file", "check-ignore", "diff", "fsck", "grep", "log", "ls-files", "ls-remote", "merge-base", "rev-list", "show",
          "status", "var", "version"}
 """The verbs of git that write nothing a reader works on."""
 
@@ -35,7 +35,7 @@ FORMS = {
                    "it writes git's own configuration"),
     "git config": (r"(?:\{\} <path>|user\.(?:name|email) \"<\w+>\"?)", "it writes git's own configuration"),
     "git replace": (r"--convert-graft-file", "it writes what git's graft file says as refs"),
-    "git init": (r"", "it creates a repository"),
+    "git init": (r"(?:-q --bare \{\}(?:\{\})?)?", "it creates a repository, and in one that stands writes over nothing"),
     "git symbolic-ref": (r"HEAD refs/heads/\{\}", "only for a branch with no commit"),
     "git update-ref": (r"(?:\{\}|refs/tessera/alloc/\{\}) \{\}(?: ?\{\}| '')?", "it names the value that it replaces, or creates the ref"),
     # what takes files into the history, or out to others

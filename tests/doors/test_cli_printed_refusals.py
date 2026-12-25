@@ -173,11 +173,12 @@ def test_a_folder_at_the_configurations_path_is_moved_aside_first(world, tmp_pat
     # refs: AC-557, ADR-26.2.24.2
     at, whole = foldered(world, tmp_path)
     line = after_error(at.tessr("status"), "E-CONFIG-SOURCE")
-    put = f"git checkout HEAD -- {CONFIG}"
-    assert line == f"restore the file, once the folder at its path is moved aside: {put}", line
+    assert line == f"restore the file: move the folder at its path aside, then put {CONFIG} back as HEAD holds it", line
+    assert commands(line) == [], "a command that runs before the folder is moved"
     (at.repo / CONFIG).rename(at.repo / "aside")
-    assert at.run(put).returncode == 0 and (at.repo / CONFIG).read_bytes() == whole, at.story()
-    assert at.tessr("status").code == 0 and (at.repo / "aside/mine.txt").read_text("utf-8") == TOKEN, at.story()
+    world.git(at.repo, "restore", "--", CONFIG)
+    assert (at.repo / CONFIG).read_bytes() == whole and at.tessr("status").code == 0, at.story()
+    assert (at.repo / "aside/mine.txt").read_text("utf-8") == TOKEN, at.story()
 
 
 def test_a_folder_over_a_staged_change_of_the_configuration_is_moved_aside_in_words(world, tmp_path):
