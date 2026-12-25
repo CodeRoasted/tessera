@@ -202,6 +202,22 @@ def test_a_declaration_with_an_unnumbered_document_lands_its_two_commits_after_i
     assert sorted(entry["path"] for entry in adopted) == sorted([SPEC, UNNUMBERED]), at.story()
 
 
+def test_a_declaration_with_an_unnumbered_document_waits_on_another_branch_too(world, tmp_path):
+    # refs: AC-296, AC-318, ADR-26.2.24.2
+    at = Scene(world, tmp_path, ACTS["declare"].prepare(world), strangers=False)
+    world.git(at.repo, "switch", "-q", "-c", "topic")
+    at.branch = "topic"
+    begin(at, "merge")
+    write_lf(at.repo / UNNUMBERED, "# Notes\n")
+    line = printed(ok(at.tessr("setup", "declare", "docs/specs", "--prefix", "SPEC"), "declare"))
+    both = f"{SPEC} {UNNUMBERED}"
+    adds = f'git add {both} && git commit -m "Add the documents" -- {both}'
+    assert line.startswith(f"{first('merge')}{adds}; then land that commit on main (merge or pull request), "), line
+    end(at, "merge")
+    ended = world.git(at.repo, "rev-parse", "HEAD")
+    assert at.run(adds).returncode == 0 and at.commits(ended) == [sorted([SPEC, UNNUMBERED])], at.story()
+
+
 def test_a_document_to_rename_is_renamed_after_the_operation(world, tmp_path):
     # refs: AC-39, AC-296, ADR-26.2.24.2
     at = Scene(world, tmp_path, ACTS["declare"].prepare(world), strangers=False)
