@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to F4 (`origin/claudia/epic-orders`, 9e0c6169, 19:24 UTC; read it every 30 minutes)
+Orders read: up to A4 and F4 (`origin/claudia/epic-orders`, 20:47 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -72,3 +72,5 @@ None open. Questions 1 to 4 were answered by the orders F1 to F4.
 1. The builder ends (`epic/foreign-citations--build`), with the tests joined there.
 2. The builder: one new module `src/tessr/citations/foreign_history.py`, called once from `Service.fix`. The tests expect that
    name (`tests/system/test_layout.py`). Then a judge who wrote none of it.
+3. Before the final branch: merge main (951afcf9 changes tests alone; #431 brings three criteria), and keep our three
+   drafts after the last numbered criterion (order A4).
