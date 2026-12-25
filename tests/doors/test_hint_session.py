@@ -90,17 +90,19 @@ def session_remote(world, registries: str = REGISTRIES) -> Path:
     return remote
 
 
-def fresh(world, remote: Path, name: str = "widget", mode: str = "serve",
+def fresh(world, remote: Path, name: str = "widget", mode: str | None = "serve",
           seconds: float = SLOW_SECONDS) -> tuple[Path, Path]:
     """A fresh clone of `remote` at `name`, reaching it through the recording `upload-pack` in `mode`, a slow one holding
-    each fetch `seconds`; then the remote gains the branch `other` and the tag `t1`. The clone and the log of its
-    fetches."""
+    each fetch `seconds`; or through git's own with `mode` None, for a test that counts no fetch: the session's fetch has
+    5 s, is not made again (ADR-22.2.5), and the recorder's interpreter spends some of them. Then the remote gains the
+    branch `other` and the tag `t1`. The clone and the log of its fetches."""
     clone = world.clone(remote, name)
     world.clones.append(clone)
     log = world.root / f"{name.replace('/', '-')}-fetches.log"
     script = world.root / f"{name.replace('/', '-')}-upload-pack.py"
-    write_lf(script, UPLOAD_PACK.format(mode=mode, log=str(log), seconds=seconds))
-    world.git(clone, "config", "remote.origin.uploadpack", f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}"')
+    if mode is not None:
+        write_lf(script, UPLOAD_PACK.format(mode=mode, log=str(log), seconds=seconds))
+        world.git(clone, "config", "remote.origin.uploadpack", f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}"')
     world.git(remote, "branch", "-f", "other", "main")
     world.git(remote, "tag", "-f", "t1", "main")
     return clone, log
@@ -225,7 +227,7 @@ def test_ac560_a_start_the_session_requested_fetches_anyway(world, tmp_path):
 def test_ac560_only_the_ledgers_only_from_the_clones_own_remote(world):
     """The fetch brings the ledgers alone: no ref of `other`, no tag `t1`, and the clone's other refs, index, git
     configuration and working tree byte-unchanged."""
-    clone, _ = fresh(world, session_remote(world))
+    clone, _ = fresh(world, session_remote(world), mode=None)
     before = untouched(world, clone)
     assert printed(session(world, clone)[0], "a fresh clone") == notes.fetching_output("origin")
     fetched(world, clone)
@@ -259,7 +261,7 @@ def test_ac560_a_scopes_url_is_never_reached(world):
     write_lf(config, config.read_text("utf-8") + f'\n[scopes.lib]\nurl = "{mirror.as_posix()}"\n')
     world.commit_all(seed, "declare the scope lib")
     world.git(seed, "push", "-q", "origin", "HEAD:main")
-    clone, _ = fresh(world, remote)
+    clone, _ = fresh(world, remote, mode=None)
     assert printed(session(world, clone)[0], "a clone declaring a scope") == notes.fetching_output("origin")
     fetched(world, clone)
     assert not (clone / ".git/tessera/scopes").exists(), "a scope's store was made"
@@ -496,7 +498,7 @@ def test_ac560_above_the_clone(world, tmp_path):
     `w` gives a notice of at most 96 bytes, the remote `…` alone and the clone's name ending with `…`. An engine held
     past the deadline leaves the folder's note and notice alone."""
     remote = session_remote(world)
-    clone, _ = fresh(world, remote, "ws/widget")
+    clone, _ = fresh(world, remote, "ws/widget", mode=None)
     output = printed(session(world, world.root / "ws")[0], "above the clone")
     folder = notes.session_output(["widget"])
     notice = "tessr: reading the Tessera clone widget, below this folder; fetching its ledgers from origin"
