@@ -85,6 +85,19 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
     assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == ["pre-commit"]
 
 
+@pytest.mark.parametrize("hook", ["pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"])
+def test_each_hook_of_the_tree_that_is_a_link_is_refused_unread(world, hook):
+    # refs: AC-634, ADR-26.2.18
+    clone = stranger(world, f"#!/bin/sh\ntessr system {hook} --{SECRET}\n")
+    clone.link(f"hk/{hook}", clone.secret)
+    world.git(clone.path, "config", "core.hooksPath", "hk")
+    for command in ("setup hooks", "setup clear --plan"):
+        result = clone.run(*command.split())
+        assert (refused(result, f"hk/{hook}"), clone.reads()) == (True, []), outcome(result)
+        assert SECRET not in outcome(result)
+    assert [name.name for name in (clone.path / "hk").iterdir()] == [hook]
+
+
 def test_a_hooks_folder_that_cannot_be_made_is_no_defect_of_tessera(world):
     # refs: AC-320
     clone = stranger(world)
@@ -94,7 +107,7 @@ def test_a_hooks_folder_that_cannot_be_made_is_no_defect_of_tessera(world):
     assert result.code != 0 and "Traceback" not in result.err and "E-ENGINE-INTERNAL" not in result.err, outcome(result)
 
 
-@pytest.mark.parametrize("name", ["hk/post-merge", CONFIG])
+@pytest.mark.parametrize("name", ["hk/post-rewrite", "hk/post-merge", CONFIG])
 def test_setup_hooks_refused_for_its_last_hook_or_for_the_configuration_has_written_none(world, name):
     # refs: AC-634
     clone = stranger(world, HOOK)
@@ -140,7 +153,7 @@ def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_t
     (clone.path / ".git/hooks").symlink_to(shared)
     result = clone.run("setup", "hooks")
     assert (result.code, sorted(hook.name for hook in shared.iterdir())) == \
-        (0, ["post-merge", "pre-commit", "pre-merge-commit"]), outcome(result)
+        (0, ["post-merge", "post-rewrite", "pre-commit", "pre-merge-commit"]), outcome(result)
 
 
 def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_read(world):
