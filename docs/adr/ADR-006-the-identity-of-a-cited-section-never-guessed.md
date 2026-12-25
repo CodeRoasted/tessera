@@ -36,7 +36,7 @@ stopped for editing a section nobody cites.
     git the threshold, 50%, and the limit, 1,000 files, so no setting of the user changes the answer. In a merge, the
     name that the file had in the history of the other parent is tried first. A file is new, and its lines are its
     author's, where git finds no rename: an untracked file until it is added, and a file of which more than half changed
-    in the commit that renames it.
+    in the commit that renames it, as a file whose one line is repaired there.
 
   - **A line with no other alike** is read Citation by Citation:
 
@@ -61,7 +61,8 @@ stopped for editing a section nobody cites.
     that would leave a list to ask about is not written: its rows are asked about at once.
 
     **Rows of the same bytes get one answer.** Nothing tells one from the other. Where two of them read as two sections,
-    or one of them is asked about, each of them is.
+    or one of them is asked about, each of them is. Where their Address holds no section any more, each is refused as
+    `HEAD`'s row is: a question would offer an Address that nothing holds.
 
     **A row whose section is gone comes first.** It has no repair, and is refused while it is there. Written beside it,
     the repair of another row could give two rows the same bytes, and the refusal could name the wrong one. So where a
@@ -203,15 +204,16 @@ stopped for editing a section nobody cites.
     after, and the row reads as an author's choice. A question there would meet every row that an author adds. The way
     out is on the branch: merge the Default branch into it and run `tessr fix` before the squash.
 
-  - **What it costs.** However many lists were once repaired, the first check of a commit runs at most three git
-    processes more than before this rule, and the same check again at most one more. Three things are skipped, and none
-    can hide a doubt:
+  - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
+    of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
+    Three things are skipped, and none can hide a doubt:
     - A version of a file beside which no commit added or took out a line alike to the one asked about. The lines alike
       are then those of the version before. So what each commit changed is listed once, and a version is read whole only
       beside such a commit, where the file was renamed, or where a merge wrote it.
     - What was read of a version, once the Derived index keeps it. A version's bytes never change, so a later commit
       reads its own versions alone.
-    - A git process for one list. The one listing of the history gives each version's parents.
+    - A git process for one list, or for one side of a merge. The one listing of the history gives each commit's
+      parents, and each write of a citing file and of a cited Entry on every side.
 
     Measured on this repository on 2026-12-25, 749 citing files: the changes are 43 MB, listed in 1.8 seconds of
     processor time and searched in 0.2; the 2,229 versions they stand for are 484 MB, 401 of them in files where no

@@ -17073,7 +17073,8 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   an insertion, `DEC-1.4` in its place is asked about, and a Citation of another Entry in its place is not.
 - **A second copy.** With nothing inserted, rows 1, 1, 2 give exit 0. With `New.` inserted between `Alpha.` and `Beta.`,
   rows 1, 1, 3 do too, and rows 1, 1 are both asked about. With `Beta.` taken out, so that `Gamma.` is the item 2, rows
-  2, 2 are both asked about.
+  2, 2 are both asked about. With `Beta.` taken out and no item 2 left, the two rows 2 of 1, 2, 2 are both refused with
+  `E-CITE-IDENTITY`, and neither is asked about.
 - **A renamed file.** From rows 1, 2, `New.` is inserted, `tessr fix` writes 2, 3, and all is committed. `git mv` then
   gives the file another name: `tessr check` and `tessr check --tree staged` exit 0, `tessr fix` changes no file, and so
   it is once committed. With `git mv` and the insertion in one change, a second `tessr fix` changes no file. So it is
@@ -17167,4 +17168,5 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   same bytes, and so does one clone whose Derived index is deleted before each command.
 - **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs at most three git processes more than before
   this rule, and at most one more when it is run again on that commit. So it is with 4 commits and with 200, each of
-  which changes the citing file and the cited Entry, and with 2 lists once repaired and with 8.
+  which changes the citing file and the cited Entry, with 2 lists once repaired and with 8, and where one merge brought
+  such a repair and where eight did.

@@ -1314,8 +1314,8 @@ with `fetch-depth: 0` (UG-11).
 `tessr check` and `tessr fix` compare your tree with `HEAD`, never with what an earlier command left. Two lines are
 alike when they are equal once each Address of a section is taken out. A line of your tree that is alike to a line of
 `HEAD` in the same file is that line, and each section it cited in `HEAD` is followed to your tree. A file you renamed
-with `git mv` is the same file, unless you also changed more than half of it. A file renamed without git is new until
-`git add`.
+with `git mv` is the same file, unless you also changed more than half of it. So a file whose one line changed is a new
+file, and nothing is asked: commit the rename first. A file renamed without git is new until `git add`.
 
 A line that no other line of the file is alike to is read Citation by Citation:
 
@@ -1333,7 +1333,8 @@ they are read together. Take the rows of `HEAD` whose section moved:
   add a row for the new item, take a row out beside an insertion, or exchange two items.
 - When the section of one row is gone, that row is refused, and `tessr fix` leaves the rows that would take its bytes.
   Take that row out or correct it, then run `tessr fix`.
-- When two rows have the same bytes and can mean two sections, `tessr check` asks about both.
+- When two rows have the same bytes and can mean two sections, `tessr check` asks about both. When their Address holds
+  nothing any more, both are refused.
 
 Any row beyond these is one you added.
 
