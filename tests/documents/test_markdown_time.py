@@ -9,17 +9,8 @@ from functools import partial
 
 import pytest
 
-from support.linear import FACTOR, FIRST_SECONDS, MOST, least_of_each, seconds_of
+from support.linear import MOST, growth
 from tessr.documents.markdown import parse, written_links
-
-
-def growth(reading: Callable[[int], Callable[[], object]], count: int) -> float:
-    """How many times as long `reading` of four times the lines takes: of `count` lines, or of as many more as take
-    `FIRST_SECONDS`, both in processor time."""
-    while seconds_of(reading(count)) < FIRST_SECONDS:
-        count *= 2
-    few, many = least_of_each(*(partial(seconds_of, reading(lines)) for lines in (count, FACTOR * count)))
-    return many / few
 
 
 @pytest.mark.parametrize("written", ["[r{}]: a.md\n", "Text.\n\n[r{}]: a.md\n\n"], ids=["in-a-row", "one-by-one"])
