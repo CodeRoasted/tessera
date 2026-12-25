@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E7, A3** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E7, A5** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -43,7 +43,7 @@ The notice before an export is built in this epic, with the gate's code: two sen
 
 ## Next step
 
-2026-12-25 20:18 UTC: the builder of the stray copy runs the older tests by directory (first commits pushed at 19:21); the testers of the gate and of the unwritable names write. They share one lock for test runs.
+2026-12-25 21:08 UTC: the builder of the stray copy checks the last older tests; the tester of the gate has pushed its files and runs them on the old code; the tester of the unwritable names waits for the one lock of the test runs.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
