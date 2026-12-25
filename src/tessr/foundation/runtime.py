@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from contextlib import nullcontext, suppress
+from contextvars import ContextVar
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
@@ -258,16 +259,13 @@ def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bo
         raise unwritten(path, refusal) from refusal
 
 
-_ON_WRITE: list[Callable[[Path], None]] = []
-
-
-def on_write(told: Callable[[Path], None]) -> None:
-    """`told` is given the path of each whole file that this process puts in its place from here on."""
-    _ON_WRITE.append(told)
+ON_WRITE: ContextVar[Callable[[Path], None] | None] = ContextVar("tessr_on_write", default=None)
+"""Given the path of each whole file that this thread puts in its place, while a side effect runs (`acted.acting`)."""
 
 
 def _wrote(path: Path) -> None:
-    for told in _ON_WRITE:
+    told = ON_WRITE.get()
+    if told is not None:
         told(path)
 
 

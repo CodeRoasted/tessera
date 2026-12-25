@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted, plain, shown_answer, told, visible, worded,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, fail, operand, quoted, plain, shown_answer, told, visible, worded,
                                  rendered)
 from ..foundation.errors import command as suggested
 from ..foundation.gitio import INDEX_FILE_ENV, Git
@@ -3437,7 +3437,7 @@ def _global_declared_text(payload: dict[str, Any], paint: _Paint) -> str:
              f'{declared["path"]}: prefix {declared["prefix"]}, title "{declared["title"]}", names column '
              f'{declared["column"]}{aliases}', payload["diff"].rstrip("\n")]
     if payload["created"] is not None:
-        lines += [f'{"would create" if plan else "created"} {payload["created"]}:', payload["file"].rstrip("\n")]
+        lines += [f'{"would create" if plan else "created"} {payload["created"]}:', as_written(payload["file"]).rstrip("\n")]
     if payload["written"]:
         lines.append("wrote the working-tree configuration (not committed)")
     declared_from = payload["configuration"]["declared_from"]

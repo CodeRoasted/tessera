@@ -31,6 +31,13 @@ class Acted:
     landed: dict[str, list[str]] = field(default_factory=dict)
     written: dict[str, None] = field(default_factory=dict)
 
+    def wrote(self, path: str | os.PathLike[str]) -> None:
+        """The whole file `path` is in its place."""
+        folder, name = os.path.split(os.path.abspath(path))
+        full = os.path.join(os.path.realpath(folder), name)
+        if _below(full, self.worktree) and not _below(full, self.git_dir):
+            self.written[os.path.relpath(full, self.worktree).replace(os.sep, "/")] = None
+
     def told(self, refused: TesseraError) -> TesseraError:
         """`refused`, its every message ending with what was done (ADR-2.2, rule 2); unchanged where nothing was, or where a
         push of several ledgers already named what landed."""
@@ -52,10 +59,11 @@ _ACT: ContextVar[Acted | None] = ContextVar("tessr_acted", default=None)
 def acting(worktree: str | os.PathLike[str], git_dir: str | os.PathLike[str]) -> Iterator[Acted]:
     """The side effect that this thread runs in `worktree`, from its first write to its answer."""
     act = Acted(os.path.realpath(worktree), os.path.realpath(git_dir))
-    token = _ACT.set(act)
+    token, writing = _ACT.set(act), runtime.ON_WRITE.set(act.wrote)
     try:
         yield act
     finally:
+        runtime.ON_WRITE.reset(writing)
         _ACT.reset(token)
 
 
@@ -66,22 +74,8 @@ def land(key: str, given: Sequence[str] = ()) -> None:
         held.extend(item for item in given if item not in held)
 
 
-def wrote(path: str | os.PathLike[str]) -> None:
-    """The whole file `path` is in its place."""
-    act = _ACT.get()
-    if act is None:
-        return
-    folder, name = os.path.split(os.path.abspath(path))
-    full = os.path.join(os.path.realpath(folder), name)
-    if _below(full, act.worktree) and not _below(full, act.git_dir):
-        act.written[os.path.relpath(full, act.worktree).replace(os.sep, "/")] = None
-
-
 def _below(path: str, folder: str) -> bool:
     try:
         return os.path.commonpath((path, folder)) == folder
     except ValueError:  # two drives
         return False
-
-
-runtime.on_write(wrote)

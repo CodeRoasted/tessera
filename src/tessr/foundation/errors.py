@@ -1573,10 +1573,14 @@ def ended(answer: Any, field: str = "") -> Any:
 
 def visible(text: str, lines: bool = False) -> str:
     """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
-    of `_UNSEEN` as its escape. `lines`: a text whose own lines are kept, such as a diff."""
+    of `_UNSEEN` as its escape. `lines`: a text whose own lines and tabs are kept, such as a diff or the fields of an act."""
     if not lines:
         return _UNSEEN.sub(_form, text)
-    return "\n".join(visible(line[:-1]) + "\r" if line.endswith("\r") else visible(line) for line in text.split("\n"))
+    return "\n".join(_columns(line[:-1]) + "\r" if line.endswith("\r") else _columns(line) for line in text.split("\n"))
+
+
+def _columns(line: str) -> str:
+    return "\t".join(map(visible, line.split("\t")))
 
 
 class _Shown(str):
@@ -1597,6 +1601,11 @@ def _shown(text: str, lines: bool) -> str:
     shown = _Shown(seen)
     shown.of = text
     return shown
+
+
+def as_written(text: str) -> str:
+    """The value itself of a `text` that `shown_answer` may have changed: for one that Tessera wrote, whatever its field."""
+    return text.of if isinstance(text, _Shown) else text
 
 
 _ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
