@@ -118,7 +118,7 @@ class Repository:
         event = {"workflow_run": {"name": f"tests-{leg}", "head_branch": run["head_branch"]}}
         job, step = step_of("nightly", "tell", "tell")
         contexts = {"github": {"ref": "refs/heads/main", "event": {**event, "repository": {"default_branch": "main"}}}}
-        if not condition(job["if"], contexts, {}):
+        if not condition(job["if"], contexts, {"success": lambda: True}):
             return ""
         code, said = self.step(step, event)
         assert code == 0, said
