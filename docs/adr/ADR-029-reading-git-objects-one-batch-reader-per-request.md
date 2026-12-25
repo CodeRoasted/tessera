@@ -414,7 +414,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   never changes: other bytes in `shallow` or `info/grafts` make another one. Its files name no path of the machine, so
   two clones have the same digest. A view is no state of Tessera, so `tessr setup clear` has nothing to clear where
   views alone are left.
-- **A view belongs to no environment, and where a store lies belongs to one** (ADR-3.2.2). The digest names every byte
+- **A view belongs to no environment, and where a store lies belongs to one** (ADR-3.2.2). The digest covers every byte
   of a view, so all environments use it. One `git rev-parse`, in the clone or in the Scope's store, says where the
   objects, `shallow` and `info/grafts` lie, and the object format, once for each store in each environment that an
   engine answers in. So a `git` that answers for another clone misleads its own environment alone, and no view is
@@ -534,10 +534,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     there, and the request is `E-GIT`.
   - The files of a lost Ledger head are fetched there too, with `--filter=tree:2`, from the Ledger's remote alone
     (ADR-2.2).
-- **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. `git log -g`
-  looks the ref up, and a view has none. In the clone, it would fetch what it lacks. A clone of the `reftable` format
-  has no such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone, and fetches nothing. It leaves
-  out each entry whose commit git threw away.
+- **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. For root,
+  that file is named from the git directory that `tessr` opened, with no link followed (ADR-3.2.2). `git log -g` looks
+  the ref up, and a view has none. In the clone, it would fetch what it lacks. A clone of the `reftable` format has no
+  such file. There, `git --no-lazy-fetch reflog show` tells the log in the clone, and fetches nothing. It leaves out
+  each entry whose commit git threw away.
 - **What it asks for, each by its id.** For a question, the id where the proof stopped. A command that failed in the
   view is never run elsewhere. The engine takes, from its failure:
   - each id that git names and that the store lacks;

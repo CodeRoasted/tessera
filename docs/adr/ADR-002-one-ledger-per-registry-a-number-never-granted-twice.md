@@ -563,8 +563,31 @@ discover it at merge.
        - **A read whose mark moved meanwhile judges the head that it read again, by the new mark**, before it answers. It
          moves that mark to the head, or leaves it where it is at or after the head. Where neither descends from the
          other, the read is refused as rule 1 refuses one. Where the mark is gone, its Ledger was ended, and the read
-         leaves it so. Otherwise the read tells a number that no mark holds. On a remote rewound meanwhile, a mint then
-         gives that number again, and nothing refuses it.
+         leaves it so. Otherwise the read tells a number that no mark holds, and a mint on a remote rewound meanwhile is
+         not refused. It passes over that number while git still holds the head that gave it (*A Ledger head that git
+         holds is on record too*, below), and gives it again after that.
+       - **A side effect is judged in the same way, and its refusal names what landed.** The mark can go to another
+         history after the act has landed. The command reads the view again, on a head that git has just brought. The
+         remote is then rewound, git brings another head, and another command reads that one. The files of what landed
+         are written first. The refusal is then `E-ALLOC-REGRESSION`, and its message ends `; already landed: <key>
+         (<id>, <id>…)`, for one Ledger as for several (*A refusal stops the command*, above). Where the command pushed
+         nothing and wrote files, it ends `; already written: <path>`, or `; already written: <n> files` for several.
+         Where it did neither, it is refused as a read is. Its `next:` is rule 1's, and never sends a mint again, which
+         would take a second number. An exit 0 would say that this clone refuses a remote rewound past the numbers it
+         told.
+       - **A reset that landed moves the mark to its own commit in two cases alone**, judged under the lock, and again
+         where the mark moves before the write:
+         - the mark is still the one that the plan of its apply read, or there is none and that plan read none. The
+           commit may then not descend from it, as where git threw the mark's commit away: the reset's floor is at or
+           above the mark's counter (ADR-13.2);
+         - the commit descends from the mark, which a read moved meanwhile to a head that the reset joins.
+
+         A mark that is at the commit or after it stays: another clone was given a number on the reset, and a read here
+         told it. A mark that is gone stays so, as for a read. On any other history the mark stays too, and the reset is
+         refused as a side effect is, its message ending `; already landed: <key> (reset at <12 hex>)`. The clone's view
+         can be left at the reset's commit, behind the mark, and a read then answers from the mark (rule 1).
+         **What breaks if this is wrong:** the reset puts the mark back behind a number that a read told, and a remote
+         rewound to the reset is refused no more.
        - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
          deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
          of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.4), and a fetch
@@ -1134,24 +1157,27 @@ discover it at merge.
     - **Which runs look.** One that gives a number, in the Ledger it gives it in, as it counts: `tessr mint`, `tessr
       adopt`, and `tessr sync` or `tessr draft stop` that grants a draft. One that asks whether to put a Ledger back.
       And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for
-      the commands that follow, as long as the clone gains no object. No other command does: `check`, `status`, `system
-      fetch`, a `sync` that grants nothing, `retire --now` and `restore --now` cost what they cost.
+      the commands of the same environment that follow (ADR-3.2.2), as long as the clone gains no object. No other
+      command does: `check`, `status`, `system fetch`, a `sync` that grants nothing, `retire --now` and `restore --now`
+      cost what they cost.
     - **What it costs.** One search at most for a command, whatever the number of its Ledgers. It writes the entry of
       every Ledger of the remote that the clone holds, searches once, and saves what it found for each. Without a
       search, one git process for each Ledger granted in, which reads the log, and for a validation one more, which
       finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads each
-      commit that the log names once in its life, and a long log slows no series of grants. The search lists every
-      object of the clone, so it grows with the repository: 12 s for 1.2 million objects. Nothing is printed meanwhile,
-      and no interim answer is sent (UGD-21.4.1). The fetches of the held heads' files, in a partial clone, are as
-      silent. A run that they and the search make longer than the client's bound, 90 s, ends `E-ENGINE-LOST` though the
-      number is given, and its `next:` reads what was given. The search is made at the first grant after an upgrade,
-      after a prune of the view of the Ledger granted in, and 30 days after the last one. A Ledger with no grant yet
-      has a head with no parent, so no entry is written there, and its second grant searches again.
+      commit that the log names once in its life, for every environment (ADR-3.2.2), and a long log slows no series of
+      grants. The search lists every object of the clone, so it grows with the repository: 12 s for 1.2 million objects.
+      Nothing is printed meanwhile, and no interim answer is sent (UGD-21.4.1). The fetches of the held heads' files, in
+      a partial clone, are as silent. A run that they and the search make longer than the client's bound, 90 s, ends
+      `E-ENGINE-LOST` though the number is given, and its `next:` reads what was given. The search is made at the first
+      grant after an upgrade, after a prune of the view of the Ledger granted in, and 30 days after the last one. A
+      Ledger with no grant yet has a head with no parent, so no entry is written there, and its second grant searches
+      again.
     - **A number that landed above the Ledger's own counter is refused as below** (`E-ALLOC-LANDED`), and never passed
       over in silence: an act that steps over a number is judged by the one it would have had without it.
     - **A gap for nothing.** A clone that lost its clone id, as `tessr setup clear` removes it, takes its own refused
-      mints for another clone's. A `git clone` of a local path copies the unlanded grants of the repository it is made
-      from, with those its Ledger lost. Each passes over a number that nobody has, or asks at a reset about it.
+      mints for another clone's. So does the copy of a whole clone that ADR-3.2.2 offers, which draws a clone id of its
+      own. A `git clone` of a local path copies the unlanded grants of the repository it is made from, with those its
+      Ledger lost. Each passes over a number that nobody has, or asks at a reset about it.
     - **Names are not covered.** The Global registry's numbers are passed over as any other's. A name that only such a
       head bound is free, and can be bound again to another Entry.
     - **Rejected.** *Every number up to the head's counter passed over*: one wrong `9000-x.md` takes thousands of

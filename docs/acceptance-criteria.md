@@ -17267,6 +17267,22 @@ number that was never allocated.
   the mark there. Once the read has answered, the mark is at the newer head, and a mint on a remote rewound to the older
   one is refused `E-ALLOC-REGRESSION`, granting no number. Where the first mint also granted a number meanwhile, on that
   rewound remote, the read is refused as one that finds its Ledger rewound.
+- **A landed reset moves no mark back.** `tessr ledger reset adr --floor 7`, applied, has landed and is held before it
+  moves the mark. Another clone is given a number after it, git itself brings that Ledger, and a `tessr status` tells
+  it. Once the reset has ended, exit 0, the mark is at that Ledger's head. A mint on a remote rewound to the reset is
+  then refused `E-ALLOC-REGRESSION`, granting no number.
+  - The mark ends at the reset's commit with no such read, with one that moved the mark to the head that the reset
+    joins, and where git had thrown the mark's commit away before the plan, the reset then applied with `--unknown
+    released`.
+  - Where the remote was set back to the head that the reset joins, another clone was given a number there, and git and
+    a `tessr status` read that Ledger, the mark stays at its head. The reset exits 1 with `E-ALLOC-REGRESSION`, its
+    message ending `; already landed: adr (reset at <12 hex of its commit>)`.
+- **A refusal names what landed.** A `tessr sync` has given a draft `DEC-5` and is held before its last read of the
+  Ledger. Git brings a Ledger that holds `DEC-6` too, which the sync then reads. Before the sync ends, the remote is set
+  back to `DEC-5`, another clone is given a number there, and git and a `tessr status` read that Ledger. The sync exits
+  1 with `E-ALLOC-REGRESSION`, its message ending `; already landed: adr (DEC-5)` and its `next` being `tessr system
+  fetch`. The document stands under `DEC-5`, and the mark stays. In place of the sync, a `tessr retire` with no `--now`,
+  which pushes nothing, reads the first of these two Ledgers: its message ends `; already written: .tessera/moves`.
 - **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
