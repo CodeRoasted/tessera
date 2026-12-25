@@ -20,6 +20,8 @@ from .. import Uninstalled, quantity, stated_version, version_witness
 from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
+POLICY_FILE = "views.toml"
+"""The view policy file that `tessr kb export` reads when the command names none (ADR-30.2.4)."""
 """The configuration's file, which the engine reads and a door names: the configuration line of a working tree
 whose copy differs from the default branch's says where it is read (ADR-26.2.20)."""
 STOPPING_MESSAGE = "the engine is stopping"
@@ -821,7 +823,7 @@ def fix_path_refusal(worktree: Path, path: str) -> TesseraError | None:
     names one. The door refuses it before an engine starts, the engine for any other caller."""
     parts = [] if path in ("", ".") else path.split("/")
     full = worktree.joinpath(*parts)
-    if ".." not in parts and parts[:1] != [".git"] and (full.is_file() or full.is_dir()):
+    if ".." not in parts and parts[:1] != [".git"] and (os.path.isfile(full) or os.path.isdir(full)):
         return None
     shown = path or "."
     return fail("E-CLI-USAGE", shown, f"{shown} names no file or folder of the working tree",

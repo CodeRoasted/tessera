@@ -256,9 +256,9 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        Nothing on the remote, no ref of the clone and no runtime state moves, and the engine is not stopped. The
        plan lists the rest as waiting, outside its digest, one line per ref: `after main declares no registry:
        delete refs/tessera/alloc/adr at <head> on origin`. The apply ends: `if this clear was a mistake: git
-       restore --staged --worktree . && tessr setup hooks`, then `next: git commit -m "Clear Tessera" && git push
-       origin main && tessr setup clear --plan`; in Local mode, `next: git commit -m "Clear Tessera" && tessr setup
-       clear --plan`.
+       restore --staged --worktree -- <each tracked file it removed or edited> && tessr setup hooks` (ADR-26.2.24.2),
+       then `next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan`; in Local mode,
+       `next: git commit -m "Clear Tessera" && tessr setup clear --plan`.
     2. **The ledger part**, in any clone, once the Default branch, as the plan's fetch reads it, declares none: the
        one atomic push above, each deletion leased to the head the plan read and the witness written with its
        counters, then the clone's `refs/tessera/` and `$GIT_DIR/tessera/`, the engine stopped first. It is the

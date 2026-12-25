@@ -303,15 +303,15 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   recorded counter of ADR-13.2.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
   ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
-  git restore --staged --worktree . && git push <remote> <head>:<ref> …`, one plain push that names every deleted
-  Ledger, reset ref and floor, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the
+  git restore --staged --worktree -- <path>… && git push <remote> <head>:<ref> …`, one plain push that names every
+  deleted Ledger, reset ref and floor, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the
   rows, the retirements and the names it held, and the witness stays.
   - *Amended* (built on 2026-11-28; AC-462): once a clear runs in two parts (ADR-13.2), each part names its own way
     back. After the tree part, nothing on the remote has moved: `if this clear was a mistake: git restore --staged
-    --worktree . && tessr setup hooks`. After the ledger part, the configuration has left the Default branch, so the
-    ledgers are pushed back before it lands again, else a convergence would create a Ledger where the push must
-    put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit <K> && git
-    push <remote> <branch>`, K the commit that removed the configuration.
+    --worktree -- <path>… && tessr setup hooks`. After the ledger part, the configuration has left the Default branch,
+    so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where the push must
+    put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit <K> && git push
+    <remote> <branch>`, K the commit that removed the configuration.
   - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
     number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the

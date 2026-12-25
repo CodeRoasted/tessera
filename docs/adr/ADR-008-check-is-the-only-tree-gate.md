@@ -354,7 +354,7 @@ with, including on the commits that change the configuration itself.
     rows of ADR-26.2.19's table, the message `Change the storage of <key>`: on the default branch with a remote,
     `git restore --staged -- <path> && git commit -m "Change the storage of <key>" && git push <remote> <branch> &&
     tessr adopt <path>`; in Local mode, without the push; on another branch, `git restore --staged -- <path> && git
-    commit -m "Change the storage of <key>", then land that commit on <branch> (merge or pull request), then tessr
+    commit -m "Change the storage of <key>"; then land that commit on <branch> (merge or pull request); then: tessr
     adopt <path>`; in Local mode on another branch, `(merge or cherry-pick)`. Several such candidates are named in
     one `git restore --staged --`, in path order, and adopted in one `tessr adopt`; a File registry's candidate rows
     name its storage file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so
@@ -964,7 +964,7 @@ with, including on the commits that change the configuration itself.
       too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
       and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
       statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
-      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above.
+      fetched`. The language server and the MCP door state nothing: they read the engine's last fetch (ADR-22.2.5).
     - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
       alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
       first Ledger started since the last fetch.
@@ -1144,9 +1144,9 @@ with, including on the commits that change the configuration itself.
   changes in one commit. Convergence publishes the ledgers once it lands (UG-17.4). The `next:` of `E-CONFIG-SOURCE`
   for a working tree that locates the Desired state otherwise than the default branch no longer starts with the
   command that undoes the user's change: `if you are moving to remote origin, change allocator.remote and remove
-  project.default_branch in one commit; to undo the change: git checkout refs/remotes/origin/main -- .tessera`.
-  **What breaks if this is wrong:** UG-17.4's route was refused by the hook in either order; AC-19 passed only because
-  its fixture committed with no hook.
+  project.default_branch in one commit; to undo the change: git checkout refs/remotes/origin/main --
+  .tessera/registries.toml`. **What breaks if this is wrong:** UG-17.4's route was refused by the hook in either order;
+  AC-19 passed only because its fixture committed with no hook.
 - **The working tree is judged from `HEAD` to its bytes, as `git commit -a` records them** (built on 2026-11-18;
   RUL-167.2). An Entry's binding in the working tree is proven by the one step from `HEAD`'s tree to the working tree's
   bytes, the untracked candidates added (ADR-26.2.17): a move the index holds, then an edit the index does not, is no
