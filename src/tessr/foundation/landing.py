@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from .errors import operand
-from .gitio import Git
+from .gitio import SQUASHED, Git, read_private
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
@@ -88,7 +88,8 @@ def changes(git: Git) -> Changes:
 def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
     """The git operation that its reader has not finished, whose commit is not ours to enter (ADR-26.2.24.2), empty for
     none: the first that the clone's git directory shows, a squash merge only while something is `staged`, since git
-    leaves its message behind; else `conflict`, where the index holds a path in conflict."""
+    leaves its message behind, its text under the name `MERGE_MSG` where its author keeps its lines (ADR-6.2); else
+    `conflict`, where the index holds a path in conflict."""
     home = git.git_dir()
     if (home / "rebase-merge").exists():
         return "rebase"
@@ -103,7 +104,8 @@ def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
         listed = b""
     if listed.startswith((b"pick", b"revert")):
         return "cherry-pick" if listed.startswith(b"pick") else "revert"
-    if staged and (home / "SQUASH_MSG").exists():
+    if staged and ((home / "SQUASH_MSG").exists()
+                   or (read_private(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
         return "squash merge"
     return "conflict" if conflict else ""
 
