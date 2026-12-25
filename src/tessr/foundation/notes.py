@@ -54,7 +54,8 @@ READING = "reading"
 Derived index or in memory: the title table, or the Global registry's creation (ADR-22.2.4)."""
 PARTIAL_LEAD = "- partial: "
 PARTIAL_LINES = {
-    UNFETCHED: PARTIAL_LEAD + "this clone has never fetched its ledgers, so no address is read here: tessr system fetch",
+    UNFETCHED: PARTIAL_LEAD + "this clone lacks ledgers, so no address of their registries is read here: "
+                            "tessr system fetch",
     READING: PARTIAL_LEAD + "tessr is still reading this tree's documents, so matches by name or title may be missing",
 }
 """Each partial reason's note line, the note's last (ADR-22.2.4)."""
@@ -351,9 +352,9 @@ def _reading(clone: str, remote: str | None = None) -> str:
 def _fetching_note(remote: str) -> str:
     """The session's fetch said to the agent (ADR-22.2.5), the remote by its name cut at `REMOTE_BYTES`, never its
     URL."""
-    return ("tessr: this clone has never fetched its ledgers; tessr is fetching them from its remote "
+    return ("tessr: this clone lacks ledgers; tessr is fetching them from its remote "
             f"{cut_title(remote, REMOTE_BYTES)[0]} in the background. Until that ends, the prompt hint names no "
-            "address and says so.")
+            "address of their registries and says so.")
 
 
 def fetching_output(remote: str) -> dict[str, Any]:
