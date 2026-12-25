@@ -12365,9 +12365,13 @@ class Service:
         nothing else: a change of the user's own, in flight, is theirs to commit, never named by its `next`."""
         from ..registries import agents
 
-        head = "" if merging else self.git.resolve("HEAD")
-        committed = self.git.read_paths([f"{head}:{REGISTRIES_FILE}"])[f"{head}:{REGISTRIES_FILE}"] \
-            if head is not None else None
+        if merging:
+            staged = self.git.check("ls-files", "-s", "--", REGISTRIES_FILE).text.split()
+            spec = staged[1] if staged else None
+        else:
+            head = self.git.resolve("HEAD")
+            spec = f"{head}:{REGISTRIES_FILE}" if head is not None else None
+        committed = self.git.read_paths([spec])[spec] if spec is not None else None
         current = ownfiles.held(self.worktree, REGISTRIES_FILE)
         if committed is None or current is None:
             return False

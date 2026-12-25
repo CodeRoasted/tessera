@@ -98,14 +98,14 @@ def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Fi
     (`after_merge`), so that a path the index lost is no longer in `HEAD`, and one it holds alone is."""
     paths = list(dict.fromkeys(paths))
     added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
-    staging = _add(added)
+    staging = f"git add {_operands(added)}" if added else ""
     line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
     if index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
         return line
     gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
     lost = {literal(path) for path in (index.gone if index.waits else index.dropped)}
     known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in lost]
-    return f"{line} -- {' '.join(map(operand, known))}" if known else staging
+    return f"{line} -- {_operands(known)}" if known else staging
 
 
 def after_merge(index: Changes, line: str) -> str:
@@ -122,7 +122,7 @@ def finish(waits: str) -> str:
 def put_back(paths: Iterable[str]) -> str:
     """The restore of `paths`, each one file of `HEAD`, in the index and the working tree: the undo of what a command
     wrote there, and of nothing else (ADR-26.2.24.2)."""
-    return _add([literal(path) for path in paths], "git restore --staged --worktree --")
+    return f"git restore --staged --worktree -- {_operands(map(literal, paths))}"
 
 
 def commit_staged(message: str) -> str:
@@ -132,12 +132,14 @@ def commit_staged(message: str) -> str:
 
 def stage(paths: Iterable[str], ignored: bool = False) -> str:
     """The `git add` of `paths`, each one file, `ignored` where a `.gitignore` file names them; empty for none."""
-    return _add([literal(path) for path in paths], "git add -f" if ignored else "git add")
+    named = _operands(map(literal, paths))
+    if not named:
+        return ""
+    return f"git add -f {named}" if ignored else f"git add {named}"
 
 
-def _add(named: Iterable[str], verb: str = "git add") -> str:
-    words = [operand(name) for name in named]
-    return " ".join([verb, *words]) if words else ""
+def _operands(named: Iterable[str]) -> str:
+    return " ".join(operand(name) for name in named)
 
 
 def grouped(paths: Iterable[str], folders: Iterable[str], index: Changes) -> list[str]:
