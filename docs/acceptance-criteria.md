@@ -17312,12 +17312,14 @@ each `section` line records its body.
   - is renamed `Deux` with its body kept and no line, then moves;
   - is renamed `Deux` and edited in one commit, with its `confirm` line, then moves;
   - is renamed with its `confirm` line and moved in one commit;
-  - stands there while `pub` adds an `exclude` pattern to the Registry, then moves;
+  - stands there while `pub` adds an `exclude` pattern to the Registry, or changes its `file_name`, then moves;
   - is in a row of a File registry of heading rows, whose other row holds another section at `.2`, then moves;
   - stands at `.2` too in the document's earlier path, which `pub`'s Ledger recorded, then moves.
 - `tessr fix` leaves `pub::ADR-1.2` as written and exits 1 where:
   - `Second` is deleted with no line, `First` is written at `.2`, then moves to `.3` with its line;
   - `First` replaces `Second` at `.2` with no line, then moves to `.3` with its line;
+  - `.2` and `.3` hold two sections of one title and two bodies, or of two titles and one body, and the second takes `.2`
+    with no line, the first deleted or given `.3`, then moves to a free Address with its line;
   - `Second` moves to `.3` with its line, `Third` is written at `.2`, then is deleted with no line;
   - `Second` is renamed and edited in one commit with no `confirm` line, then moves;
   - `Second` moves to `.3` with its line and, in the same commit, a section of the same title and another body takes

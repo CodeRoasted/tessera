@@ -396,13 +396,15 @@ though a Citation into it had no verdict (ADR-8.2): reading fewer could only hid
 these that applies decides:
 
 1. Title and body are the same: one section.
-2. A `section` line that records its body, to another Address or to `-`, takes that title and that body away from the
+2. The title and the body after the commit stood at another Address of the document before it: two sections, the one
+   that took the number and the one that lost it.
+3. A `section` line that records its body, to another Address or to `-`, takes that title and that body away from the
    Address: two sections, whatever title came after, at every commit where they stood before it.
-3. The title is the same: one section, its body edited.
-4. The body is the same and is not empty: one section, renamed in place.
-5. A `confirm` line of the Scope's Moves file goes from the one title to the other at that Address, with the body
+4. The title is the same: one section, its body edited.
+5. The body is the same and is not empty: one section, renamed in place.
+6. A `confirm` line of the Scope's Moves file goes from the one title to the other at that Address, with the body
    before it: one section.
-6. Anything else: two sections.
+7. Anything else: two sections.
 
 One section ever stood at the Address where these steps join every version that holds it, directly or through others.
 Documents of the same bytes are one version, whatever their commit and their path.
@@ -417,7 +419,7 @@ A section that left the Address and came back is therefore two sections, unless 
 - a `section` line that records no body leaves the Address, and its title stood there with more than one body: the line
   does not say which one left. No command writes such a line any more (ADR-6.2);
 - a commit that holds the document declares another `project.slugs` than the tip, or for its Registry another `document`
-  or `rows` table, or another `kind`, `path` or `file_name` of `storage`, as the two files write them. Nothing else in a
+  or `rows` table, or another `kind` or `path` of `storage`, as the two files write them. Nothing else in a
   configuration decides which section an Address names, and no schema has changed what one of these keys means
   (ADR-1.2);
 - the history cannot be read whole: no network, no right, a remote that is itself a shallow clone, a commit the remote
@@ -430,14 +432,16 @@ collide far more than real ones do:
 | Rule | Wrong rewrites | Right rewrites lost |
 |---|---|---|
 | the lines alone | 152 | 0 of 11,218 |
-| this rule | 24 | 519 (4.6 %) |
+| this rule, less its step 2 | 24 | 519 (4.6 %) |
 | a reader who knows each section's identity | 27 | 124 (1.1 %) |
 
 - An edit of a body under the same title loses nothing, and neither does a new title over the same body.
 - A new title and a new body in one commit, with no `confirm` line, lose 146 of the 519. A section that left and came
-  back loses 245, and another section that did stand there 124. Rule 2 loses 4.
+  back loses 245, and another section that did stand there 124. Step 3 loses 4.
 - With half of the commits squashed into the next one, 65,033 citations give 47 wrong rewrites in place of 132, and lose
   3.8 %.
+- Step 2 was measured on 2026-12-25, over 456,918 citations of other random histories: 155 wrong rewrites pass in place
+  of 186, and 1,757 of the 7,426 right ones are lost in place of 1,736.
 - In Tessera's own public history, 1,109 of the 1,119 sections of its decision records and guides had one section at
   their Address in every commit.
 
@@ -446,9 +450,8 @@ section was written there under the same title. Asking for one section at the ta
 loses 13.6 % of the right rewrites.
 
 At the cited Address, a section that takes another's place in one commit, with no line that records the other's body,
-reads as the same one where it has the other's title, or its body and that body is not empty, as in ADR-6.2. The rewrite
-then names the later section. Deleting one of two sections of one title, and giving the other its number, is such a
-commit.
+reads as the same one where it has the other's title, or its body and that body is not empty, as in ADR-6.2, unless it
+stood elsewhere in the document with both. The rewrite then names the later section.
 
 #### 2.6.2. How the history is read
 
