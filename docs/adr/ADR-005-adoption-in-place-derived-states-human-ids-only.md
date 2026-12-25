@@ -747,6 +747,8 @@ guessing which file a vanished one became.
       renamed so on a branch that is behind a default branch that edited it: it is offered its adoption alone;
     - a retired Entry's document adopted again under a new number, then exchanged and landed with no check: the branch
       is refused, and the default branch is not;
+    - names changed again on a default branch that is red for a document renamed under a new text, its choice never
+      answered: the new text is taken for the Entry's document. So answer a red default branch first;
     - an exchange that lines of an earlier one answer, though nobody wrote them for it: the notice alone tells it;
     - an exchange made again while the landed lines of the first one are not recorded: the `next:` is to edit or delete
       them, and does not say that a new title in each file answers too;

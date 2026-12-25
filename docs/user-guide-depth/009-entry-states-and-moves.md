@@ -412,6 +412,7 @@ You may also meet one of these:
 - a file that takes the name of a retired Entry, while a new text stands at its old name;
 - two files that exchange again while the lines of an earlier exchange are still there: `check` passes, and prints the
   notice above;
+- files whose names change again while main is red for one of them: answer main's findings first;
 - a retired Entry's document that you adopted again, once it has exchanged names and landed with no check;
 - a document that main holds twice, as an archived copy, then renamed while a new text takes its name.
 
