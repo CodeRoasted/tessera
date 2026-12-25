@@ -248,6 +248,37 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     assert world.remote_refs(remote) == after
 
 
+@pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account deletes from every folder")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the runtime folder is deleted before the answer is printed, and "
+                   "its refusal by the system ends in a traceback")
+def test_ac354_a_clear_that_landed_prints_its_answer_though_its_runtime_folder_cannot_be_deleted(world):
+    """The remote's part is done, so what it deleted and each Ledger's way back are printed; the folder left is named."""
+    fixture = installed(world)
+    a, remote = fixture.a, fixture.remote
+    shell(world, a, next_line(ok_text(world, a, planned(world, a, remote))))
+    second = planned(world, a, remote)
+    returns = [f"if {second['branch']} declares {item['registry']} again: {item['command']}" for item in second["returns"]]
+    assert returns, "the premise: a Ledger has a way back"
+    kept = a / ".git/tessera/kept"
+    kept.mkdir()
+    write_lf(kept / "note", "Of the account.\n")
+    kept.chmod(0o500)
+    try:
+        applied = world.tessr(a, "setup", "clear", "--confirm", second["project"], "--digest", second["digest"])
+    finally:
+        kept.chmod(0o755)
+    assert sorted(world.remote_refs(remote)) == [CLEARED], "the premise: the clear landed"
+    assert "Traceback" not in applied.err, applied.out + applied.err
+    assert {"clear: landed", *returns} <= set(applied.out.splitlines()), applied.out + applied.err
+    assert ".git/tessera" in applied.err and "deleted the runtime state" not in applied.out, applied.out + applied.err
+
+
+def ok_text(world, repo: Path, plan: dict) -> str:
+    result = world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
+    assert result.code == 0, result.out + result.err
+    return result.out
+
+
 def test_ac354_a_reinstall_starts_from_the_witness_and_reopens_no_number(world):
     fixture = installed(world)
     a, b = fixture.a, fixture.b
