@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E7, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E8, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -41,11 +41,11 @@ None yet.
 
 The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
 
-**Open, and it stops nothing:** under every policy, a withheld file's name is a hit inside a longer one, `011-ci.md` in a shown `011-ci-action.md`, so numbered registries on the same subjects meet it often: here, withholding the user guide refuses 34 lines in place of 11, and five entries of the guide in depth for their own file's name. The way out is to exclude or rename them. Recommendation: keep it, since the other rule lets `001-acquire-initech-old.md` out.
+A withheld file's name inside a longer shown one stays a hit (E8), on her condition, being written: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
 
 ## Next step
 
-2026-12-25 22:15 UTC: the builder of the stray copy checks the last older tests; the builder of the gate begins (a first one was stopped before it wrote); the judge of the unwritable names runs; the designer of the gate adds two sentences that its tester asked for.
+2026-12-25 22:48 UTC: the builder of the stray copy corrected its reading of a recorded end and runs the last tests; the builder of the gate runs its first whole pass; the judge of the unwritable names waits for the lock.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
