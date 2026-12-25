@@ -135,6 +135,15 @@ def current(store: Store, folder: Path | None = None) -> View:
     return view
 
 
+def name(view: View, head: str | None, refs: Mapping[str, str]) -> None:
+    """The commit `head` and the ids of `refs`, by full name, given to `view`, one that a single question is asked in: every
+    other view names none."""
+    if head is not None:
+        write_atomic(view.path / "HEAD", f"{head}\n".encode("ascii"), sync=False)
+    write_atomic(view.path / "packed-refs", "".join(f"{oid} {ref}\n" for ref, oid in refs.items())
+                 .encode("utf-8", "surrogateescape"), sync=False)
+
+
 def clear(git_dir: Path) -> None:
     """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock."""
     folder = git_dir.joinpath(*FOLDER)

@@ -1235,7 +1235,7 @@ class Git:
         if OBJECT_NAME.match(written):
             return self.resolve(written) if self.stored([f"{written}^{{commit}}"]) else None
         if written.startswith(":/"):
-            return self._youngest(written[2:], [oid for oid in (self._named("HEAD"), *self._listed().values()) if oid])
+            return self._youngest(written)
         parts = _REVISION.match(written)
         if parts is None:
             return None
@@ -1244,10 +1244,18 @@ class Git:
             oid = read[named] if read is not None and named in read else self._named(named)
         else:
             oid = self._written(named)
-        while oid is not None and (search := _SEARCH.search(way)) is not None:
-            start = self._walked(oid, way[:search.start()])
-            oid, way = None if start is None else self._youngest(search[1], [start]), way[search.end():]
-        return None if oid is None else self._walked(oid, way)
+        if _SEARCH not in way:
+            return None if oid is None else self._walked(oid, way)
+        walked = ""
+        for step in _steps(way):
+            if oid is None or step is None:
+                return None
+            if step.startswith(_SEARCH):
+                start = self._walked(oid, walked)
+                oid, walked = None if start is None else self._searched(f"{start}{step}"), ""
+            else:
+                walked += step
+        return None if oid is None else self._walked(oid, walked)
 
     def _written(self, name: str) -> str | None:
         """The id that git gives the short name `name` of a ref, a place in a reflog, a short id or a name of
@@ -1266,22 +1274,29 @@ class Git:
         question = oid + _PEELED.sub("", way)
         return self.resolve(question) if OBJECT_NAME.match(question) else None
 
-    def _youngest(self, text: str, starts: list[str]) -> str | None:
-        """The youngest commit that `starts` reach whose message matches `text`, as git reads it after `:/`."""
-        inverted = text.startswith("!-")
-        if text.startswith("!"):
-            if text[1:2] not in ("-", "!"):
-                return None
-            text = text[2:] if inverted else text[1:]
-        args = ("rev-list", "--max-count=1", "--extended-regexp", *(("--invert-grep",) if inverted else ()),
-                f"--grep={text}", "--stdin")
-        asked = _lines_of(starts)
+    def _youngest(self, written: str) -> str | None:
+        """The commit that `written`, `:/<text>`, names: git searches from `HEAD` and from each ref, so it is asked in a view
+        of its own that names them, gone once it is answered. Each of them is there first: git passes over one that is not."""
+        head, refs = self._named("HEAD"), self._listed()
+        self.objects([f"{oid}^{{commit}}" for oid in dict.fromkeys([*([head] if head else []), *refs.values()])])
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
+        with scratch_directory() as views:
+            among = self._derived(views=Path(views))
+            objectview.name(among.view(), head, refs)
+            return among._searched(written)
+
+    def _searched(self, written: str) -> str | None:
+        """The commit that `written`, a search of a message by its text, names, as git itself finds it: no other reading of
+        the text gives the same one. None where it finds none, or where one line cannot carry the text."""
+        if not _batchable(written):
+            return None
+        args, asked = ("cat-file", "--batch-check"), f"{written}\n".encode("utf-8", "surrogateescape")
         done = self._run(args, asked)
-        if done.returncode != 0 and not _named_objects(_words(done)):
-            return None  # no regular expression
         if _unanswered(args, done):
             done = self._fetched(args, asked, done)
-        return done.text.strip() or None
+        found = _FOUND_COMMIT.fullmatch(done.stdout)
+        return None if found is None else found[1].decode("ascii")
 
     def head_holds(self, path: str) -> bool:
         """Whether the commit of `HEAD` holds `path`: the question of a client, which has no engine, asked through a view of
@@ -1717,7 +1732,10 @@ then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an ind
 the objects the repository holds."""
 _REVISION = re.compile(r"(?P<named>(?:@\{[^}]*\}|[^\^~:])+)(?P<way>.*)\Z", re.DOTALL)
 """A revision that a user writes: the name that it starts with, then the operators that lead from there."""
-_SEARCH = re.compile(r"\^\{/([^}]*)\}")
+_SEARCH = "^{/"
+"""What opens the operator `^{/<text>}`, which leads to the youngest commit whose message holds the text."""
+_LAST_STEP = re.compile(r"(.*)(\^\{.*\}|[\^~][0-9]*)", re.DOTALL)
+_FOUND_COMMIT = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) commit [0-9]+\n")
 _PEELED = re.compile(r"\^\{(?:object)?\}")
 _QUESTION = re.compile(r"(?P<oid>[0-9a-f]+)(?P<chain>[^:]*)(?::(?P<path>.*))?\Z", re.DOTALL)
 _OPERATOR = re.compile(r"\^\{(\w+)\}|([\^~])([0-9]*)")
@@ -1833,6 +1851,17 @@ def _session() -> dict:
     if os.name != "nt":
         return {"start_new_session": True}
     return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | CREATE_SUSPENDED}
+
+
+def _steps(way: str) -> list[str | None]:
+    """The operators of `way`, in their order, split from the end as git splits them, since the text of a search can hold
+    a brace; None first where it starts with none."""
+    steps: list[str | None] = []
+    while way:
+        found = _LAST_STEP.fullmatch(way)
+        way, step = ("", None) if found is None else found.groups()
+        steps.insert(0, step)
+    return steps
 
 
 def _batchable(question: str) -> bool:
