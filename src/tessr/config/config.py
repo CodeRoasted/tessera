@@ -2320,7 +2320,7 @@ class Bringing:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
         return "".join(f"{command} && " for command in (commit, push) if command), False
 
-    def line(self, text: str) -> str:
+    def after_its_merge(self, text: str) -> str:
         """`text`, a whole line that commits, after the merge that waits for its commit (`after_merge`); as it is where
         it asks for another name."""
         return text if self.unportable else after_merge(self.index, text)
@@ -2406,10 +2406,10 @@ def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: st
     here = checked_out(git)
     opening, whole = found.opening(remote, branch, here, again)
     if whole:
-        return found.line(lead + opening)
+        return found.after_its_merge(lead + opening)
     commit, merge = found.configuration(), merge_first(git, remote, branch)
     line = lead + landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening)
-    return found.line(line) if commit or opening or merge else line
+    return found.after_its_merge(line) if commit or opening or merge else line
 
 
 def drafted_line(git: Git, remote: str, branch: str) -> str:
