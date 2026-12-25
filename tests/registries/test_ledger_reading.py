@@ -17,6 +17,7 @@ import pytest
 
 from support.check import shim
 from support.mcp import CLIENT, Mcp
+from support.regressed import rejoined, restored
 from support.view import ok
 from support.world import Result, run_bounded
 from support.world import write_lf as _write_lf
@@ -24,7 +25,8 @@ from support.world import write_lf as _write_lf
 ADR, NOTES = "refs/tessera/alloc/adr", "refs/tessera/alloc/notes"
 VIEW = "refs/tessera/fetched/origin/adr"
 FETCH = "tessr system fetch"
-RESET = "tessr ledger reset adr --plan"
+LOCAL_RESET, RESET = "tessr ledger reset adr --plan", rejoined("adr")
+"""The `next:` of a replaced Ledger: in Local mode its first command alone."""
 STUCK = ("; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is")
 ONE = f"""\
 schema = 15
@@ -253,7 +255,7 @@ def test_a_rewound_ledger_is_read_at_the_mark_and_said_once(world):
     assert world.tessr(case.a, "status", "--json").json()["behind"] == behind
 
     write_lf(case.a / "NOTES.md", "See DOC-9.\n")
-    push = f"git push origin {case.seen}:{ADR}"
+    push = restored(case.seen, ADR)
     assert [refusal(world.tessr(case.a, "check"), push) for _ in range(3)] == [None] * 3
     assert case.mark() == case.seen
 
@@ -514,7 +516,7 @@ def test_local_mode_reads_by_the_same_rule(world, how):
         assert (told.out + told.err).count(notice(parent, seen, f"git update-ref {ADR} {seen} {parent}")) == 1, told.out
         assert "bound" in ok(world.tessr(repo, "resolve", "DOC-2"), "resolve").out
         return
-    then = "the owner of these numbers puts it back at a terminal: tessr setup converge" if how == "deleted" else RESET
+    then = "the owner of these numbers puts it back at a terminal: tessr setup converge" if how == "deleted" else LOCAL_RESET
     commands = [(*argv[:1], "DOC-2") if argv[0] in ("resolve", "brief") else argv for argv in GATES]
     assert every(world, repo, commands * 2, then) == {}
     said = world.tessr(repo, "mint", "adr", "Three")
