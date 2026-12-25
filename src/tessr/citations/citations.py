@@ -168,6 +168,7 @@ def token_pattern(prefixes: Collection[str], relaxed: Collection[str], own: str 
     """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
     is the Address of a foreign Citation, unless its scope is `own` (`_after`). The number has no leading zero, but in a prefix of `relaxed`,
     read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
+    relaxed = frozenset(relaxed)
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
     loose = [prefix for prefix in prefixes if prefix in relaxed]
     numbers = [rf"(?:{_alternatives(strict)})-(?:draft-[0-9a-f]{{6}}-)?[1-9][0-9]*"] if strict else []
