@@ -2641,7 +2641,7 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
         return f"align the working tree: {undo}"
     if remote != "":
         return (f"if you are moving to remote {remote}, change allocator.remote and remove project.default_branch in "
-                f"one commit; to undo the change: {undo}")
+                f"one commit; to undo the change, {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
             f"{describe(branch)} in one commit; to undo the change, {undo}")
 
