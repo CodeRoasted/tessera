@@ -86,3 +86,44 @@ def test_a_folder_that_the_account_may_not_read_or_write_is_refused(world, mode,
         shut.chmod(0o755)
     again = clone.run("setup", "hooks")
     assert again.code == 0 and (folder / "pre-commit").is_file(), outcome(again)
+
+
+UNREAD = pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account reads every file")
+
+
+@UNREAD
+@pytest.mark.parametrize("word", [("mint", "dec", "A second"), ("setup", "agents")])
+def test_a_command_that_wrote_exits_0_beside_a_hook_that_the_account_cannot_read(world, word):
+    # refs: AC-303
+    clone = stranger(world)
+    assert clone.run("setup", "hooks").code == 0
+    hook = clone.path / ".git/hooks/pre-commit"
+    (hook.parent / "post-rewrite").unlink()  # as an earlier build left the clone: the hook is read to say so
+    hook.chmod(0)
+    result = clone.run(*word)
+    assert (result.code, result.err) == (0, ""), outcome(result)
+    assert result.out, "the premise: it did its work"
+
+
+@UNREAD
+@pytest.mark.parametrize("closed", ["folder", "folder to write in", "hook"])
+def test_a_clear_is_refused_before_it_writes_where_the_hooks_are_closed_to_the_account(world, closed):
+    # refs: AC-354
+    clone = stranger(world)
+    clone.commit()
+    folder = clone.path.parent / "shut"
+    world.git(clone.path, "config", "core.hooksPath", str(folder))
+    assert clone.run("setup", "hooks").code == 0
+    digest = clone.run("setup", "clear", "--plan").out.split("\ndigest ")[1].split()[0]
+    before = written(world, clone.path)
+    place, mode = (folder / "pre-commit", 0) if closed == "hook" else (folder, 0 if closed == "folder" else 0o500)
+    place.chmod(mode)
+    try:
+        for asked in (("--plan",), ("--confirm", clone.path.name, "--digest", digest)):
+            result = clone.run("setup", "clear", *asked)
+            assert refused(result, folder.as_posix(), "(EACCES)"), outcome(result)
+        assert written(world, clone.path) == before
+    finally:
+        place.chmod(0o755)
+    again = clone.run("setup", "clear", "--confirm", clone.path.name, "--digest", digest)
+    assert again.code == 0 and not list(folder.iterdir()), outcome(again)

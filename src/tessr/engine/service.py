@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import errno
 import hashlib
 import json
 import os
@@ -66,7 +65,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, 
                                  escaped, fail, operand, from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
-from ..foundation import objectview, ownfiles
+from ..foundation import hooksfolder, objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
 from ..foundation.runtime import Runtime, Unwritten, read_regular, regular, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
@@ -280,27 +279,6 @@ def _gate(script: bytes, hook: str) -> _Gate:
         if found is not None:
             return _Gate(line=number, runs=" ".join(found))
     return _Gate()
-
-
-FOLDER_REFUSED = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EEXIST, errno.EACCES, errno.EPERM, errno.EROFS, errno.ELOOP,
-                            errno.ENAMETOOLONG, errno.EINVAL})
-"""What the OS answers of a folder that is not there, not a folder, or not this account's to use; `EINVAL` is Python's word
-for each error of Windows that has no other, an unreachable share's among them."""
-
-
-def _makeable(folder: Path) -> None:
-    """Post: `folder` is there, or the nearest thing above it that is there is a folder that this account may write in;
-    else the `OSError` that making it would meet. It makes nothing."""
-    above = next((at for at in (folder, *folder.parents) if os.path.lexists(at)), None)
-    if above is None:
-        met = errno.ENOENT
-    elif not os.path.isdir(above):
-        met = errno.ENOTDIR
-    elif above != folder and not os.access(above, os.W_OK | os.X_OK):
-        met = errno.EACCES
-    else:
-        return
-    raise OSError(met, os.strerror(met), str(above or folder))
 
 
 def _told(answer: dict[str, Any], told: Told | None) -> dict[str, Any]:
@@ -4183,7 +4161,7 @@ class Service:
         shape, under `stops`; one git cannot run as written, under `crlf`. It refuses no hook that it finds, only a link
         that leads one, or the configuration, out of the clone, and a folder that cannot be made (`_allow_hooks`), before
         it writes any: it wrote what it may. A folder that is there and that the account may not read or write is refused
-        as it is met (`_hooks_folder`). Then the lines of Tessera's in git's own fetch
+        as it is met (`hooksfolder.refusing`). Then the lines of Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
         ADR-26.2.24.3) it writes nothing and answers what it would write, `changed` as the run would set it."""
@@ -4194,10 +4172,10 @@ class Service:
         crlf: list[str] = []
         self._allow_hooks()
         for hook in HOOKS:
-            path = self._hook_path(hook)
-            with self._hooks_folder(path.parent):
+            path = hooksfolder.hook_path(self.git, hook)
+            with hooksfolder.refusing(self.worktree, path.parent):
                 before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
-            shown = self._shown(path)
+            shown = hooksfolder.shown(self.worktree, path)
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
                 if gate.recognised:
@@ -4211,7 +4189,7 @@ class Service:
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
-                with self._hooks_folder(path.parent):
+                with hooksfolder.refusing(self.worktree, path.parent):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     write_atomic(path, script, mode=0o755)
             hooks.append({"path": shown, "changed": before != script})
@@ -4225,28 +4203,10 @@ class Service:
         """What `hooks_install` refuses, for it and for each act that writes a file before it."""
         ownfiles.allow(self.worktree, REGISTRIES_FILE)
         for hook in HOOKS:
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), self._hook_path(hook)))
-        folder = self._hook_path(HOOKS[0]).parent
-        with self._hooks_folder(folder):
-            _makeable(folder)
-
-    def _shown(self, path: Path) -> str:
-        return path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
-
-    @contextmanager
-    def _hooks_folder(self, folder: Path) -> Iterator[None]:
-        """What the OS refuses of `folder`, where git runs this clone's hooks from, for a cause that its owner or
-        `core.hooksPath` can change (`FOLDER_REFUSED`), as `E-CONVERGE-PATH`; any other failure is raised as it is."""
-        try:
-            yield
-        except OSError as refusal:
-            if refusal.errno not in FOLDER_REFUSED:
-                raise
-            raise fail("E-CONVERGE-PATH", self._shown(folder), "the folder that git runs this clone's hooks from cannot be "
-                       "made, read or written", "a folder that this account can make, read and write",
-                       f"{self._shown(Path(refusal.filename or folder))}: {said(refusal)}",
-                       "make this folder one that this account can write, or name another in core.hooksPath; to see what "
-                       "names it: git config --show-origin core.hooksPath") from refusal
+            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), hooksfolder.hook_path(self.git, hook)))
+        folder = hooksfolder.hook_path(self.git, HOOKS[0]).parent
+        with hooksfolder.refusing(self.worktree, folder):
+            hooksfolder.makeable(folder)
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
@@ -4267,17 +4227,12 @@ class Service:
         view = self.allocator(state).fetched_view()
         return repair.to_json(), any(key not in view for key in state.ledger_keys())
 
-    def _hook_path(self, hook: str) -> Path:
-        """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return (folder if folder.is_absolute() else self.worktree / folder) / hook
-
     def _hooked(self) -> bool:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
         that carries its verdict (`_gate`). One that a link leads out of the clone does not: `tessr setup hooks`, which
         this answer names, refuses it, as it refuses a folder that the account may not read."""
         try:
-            script = ownfiles.configured(self.worktree, self.git.git_dir(), self._hook_path(HOOKS[0]))
+            script = ownfiles.configured(self.worktree, self.git.git_dir(), hooksfolder.hook_path(self.git, HOOKS[0]))
         except (ownfiles.LeadsOut, PermissionError):
             return False
         return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised
@@ -5515,7 +5470,9 @@ class Service:
             except TesseraError as exc:
                 outcomes[index] = exc
         if any(isinstance(outcome, dict) for outcome in outcomes):
-            noticed = ledger.floor_notices(self.allocator(state).floor_refs())
+            noticed: dict[str, Any] = {}
+            with contextlib.suppress(TesseraError):  # the numbers are given: a notice that cannot be read takes none back
+                noticed = ledger.floor_notices(self.allocator(state).floor_refs())
             outcomes = [{**outcome, **noticed} if isinstance(outcome, dict) else outcome for outcome in outcomes]
         return outcomes
 

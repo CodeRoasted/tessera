@@ -32,7 +32,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import objectview
+from ..foundation import hooksfolder, objectview
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
@@ -336,25 +336,21 @@ class Clear:
                 kept.append({"path": path, "why": "edited since tessr setup agents wrote it"})
         return blocks, whole, changes
 
-    def _hook_path(self, hook: str) -> Path:
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return (folder if folder.is_absolute() else self.worktree / folder) / hook
-
-    def _shown(self, path: Path) -> str:
-        return path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
-
     def _hooks(self, kept: list[dict[str, Any]]) -> list[Path]:
+        """The hooks to delete. Refused where the account may not read one, or not delete one from its folder
+        (`hooksfolder.refusing`), so before the clear writes anything."""
         removed = []
         for hook in HOOKS:
-            path = self._hook_path(hook)
-            held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
-            if held is None:
-                continue
-            text = held.decode("utf-8", "replace")
-            if hook_script(hook).fullmatch(text):
-                removed.append(path)
-            else:
-                kept.append({"path": self._shown(path), "why": "not the hook tessr setup hooks writes"})
+            path = hooksfolder.hook_path(self.git, hook)
+            with hooksfolder.refusing(self.worktree, path.parent):
+                held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+                if held is None:
+                    continue
+                if hook_script(hook).fullmatch(held.decode("utf-8", "replace")):
+                    hooksfolder.writable(path.parent)
+                    removed.append(path)
+                else:
+                    kept.append({"path": hooksfolder.shown(self.worktree, path), "why": "not the hook tessr setup hooks writes"})
         return removed
 
     def _runtime(self) -> bool:
@@ -622,9 +618,9 @@ class Clear:
             "files": files,
             "blocks": [*attribute_blocks, *agent_blocks],
             "whole": whole,
-            "hooks": [self._shown(path) for path in hooks],
+            "hooks": [hooksfolder.shown(self.worktree, path) for path in hooks],
             "fetch": [line.to_json() for line in lines],
-            "runtime": (self._shown(self.runtime_dir) + "/") if runtime else None,
+            "runtime": (hooksfolder.shown(self.worktree, self.runtime_dir) + "/") if runtime else None,
             "refs": [{"ref": name, "head": oid} for name, oid in sorted(local.items())],
             "remote_refs": [{"ref": name, "head": oid} for name, oid in sorted(remote_refs.items())],
             "witness": witness,

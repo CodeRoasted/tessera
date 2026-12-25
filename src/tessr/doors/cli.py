@@ -5359,17 +5359,18 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     from ..foundation import ownfiles
 
-    try:
-        script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
-    except ownfiles.LeadsOut:
-        return None
+    script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
                  colour: _Colour) -> None:
-    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it."""
-    said = _unhooked(command, args, payload, worktree)
+    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it. The
+    command has done its work: a hook or a clone that cannot be read gives no notice, and never another exit."""
+    try:
+        said = _unhooked(command, args, payload, worktree)
+    except (OSError, TesseraError):
+        return
     if said is not None:
         sys.stdout.flush()
         print(_hook_notice(said, colour.err), file=sys.stderr)
