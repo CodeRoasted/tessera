@@ -1568,7 +1568,8 @@ With none left the line reads `debt: 0 findings, not counted in the verdict (tes
 
 An item of `citations.debt` is refused `E-DEBT-STALE` when it names a file that holds no finding debt takes. That
 happens when none is left, when the file is gone, or when `citations.exclude` or `citations.history` matches the file.
-The finding is located at the item's string in `.tessera/registries.toml`.
+The finding is located at the item's string in `.tessera/registries.toml`. An item is not stale, here or in the ignore
+list, while its file cannot be read: one that Tessera failed to read, or that `E-CHECK-BINARY` refuses.
 
 - For a file that stands, its `next:` is `tessr fix`, which deletes the item from the list, the one write `tessr fix`
   makes to the configuration: `tessr fix --plan` shows it in its diff, and `fixed:` counts it. For a file gone, the
