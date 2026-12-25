@@ -194,7 +194,8 @@ def test_a_line_below_another_command_is_named_with_the_line_that_does_no_harm(w
 # -- with no input ------------------------------------------------------------------------------------------------------------------
 
 NO_INPUT = pytest.mark.parametrize("given", ["</dev/null", pytest.param("<&-", marks=pytest.mark.skipif(
-    os.name == "nt", reason="a shell closes the standard input"))], ids=["empty", "closed"])
+    os.name == "nt", reason="a shell closes the standard input")), pytest.param("0>/dev/null", marks=pytest.mark.skipif(
+        os.name == "nt", reason="a shell opens the standard input for writing alone"))], ids=["empty", "closed", "write-only"])
 
 
 def _without_input(here: Desk, given: str = "</dev/null") -> None:

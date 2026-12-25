@@ -15,7 +15,7 @@ import pytest
 
 from support.appending import APPEND
 from support.recording_git import by_git
-from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, said)
+from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, listing, said)
 from support.world import run_bounded, write_lf
 
 WHICH = "<the commit you left>"
@@ -81,6 +81,19 @@ def test_a_reflog_that_cannot_be_read_is_named_and_the_commit_is_made(world, log
         (here.repo / ".git" / log).chmod(0o644)
     assert here.at("HEAD~") == before
     assert_said(lines, log, "Permission denied")
+
+
+@UNREADABLE
+def test_a_branch_whose_reflog_cannot_be_read_is_said_whatever_head_kept(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    here, _ = went_back(world)
+    (here.repo / ".git/logs/HEAD").unlink()
+    (here.repo / ".git/logs/refs/heads/topic").chmod(0o200)
+    try:
+        lines = here.said("commit", "-m", "again")
+    finally:
+        (here.repo / ".git/logs/refs/heads/topic").chmod(0o644)
+    assert_said(lines, "logs/refs/heads/topic", "Permission denied")
 
 
 @UNREADABLE
@@ -153,6 +166,22 @@ def test_a_commit_left_that_the_clone_no_longer_holds_whole_is_said(world, what,
     finally:
         if damage == "closed":
             path.chmod(0o644)
+    assert here.at("HEAD~") == before
+    assert_said(lines, old=old)
+
+
+def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """The commit left changed a document, so its folder of documents is an object of its own."""
+    here = desk(world)
+    old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING, DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
+    path = git_objects(here, f"{old}:{DEC_1.rsplit('/', 1)[0]}")
+    here.must("reset", "-q", "--soft", "HEAD~")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    path.unlink()
+    before = here.at()
+    lines = here.said("commit", "-m", "again")
     assert here.at("HEAD~") == before
     assert_said(lines, old=old)
 
