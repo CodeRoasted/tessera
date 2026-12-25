@@ -754,10 +754,17 @@ Each Citation of a declared Scope is then one of three things:
 - Refused, when it does not resolve, with the local codes (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`)
   and the token written `logcraft::DEC-10`. Before this run fetched the Scope, the `next:` of such a refusal names
   `tessr system fetch` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves`
-  records as moved is `E-CITE-STALE`. Its `next:` names the rewrite with the Scope kept, then `tessr fix`, which writes it
-  in your text alone.
-  - The rewrite is offered only where those lines lead to one section that still has the title they record.
-    Otherwise the refusal is `E-CITE-SECTION`: it says where the lines stop, and `tessr fix` leaves the citation.
+  records as moved is `E-CITE-STALE`, with `next: tessr fix`.
+  - Where those lines do not lead to one section that still has the title they record, the refusal is
+    `E-CITE-SECTION`: it says where the lines stop, and `tessr fix` leaves the citation.
+  - Your citation does not say which section you read. So `tessr fix` first reads the history of that document in the
+    other project, and writes the new Address, in your text alone, only where one section ever stood at the old one. A
+    section whose body changed under the same title is the same one, and so is a section renamed with its body kept.
+  - Where the history shows another section, or cannot be read within 60 s, `tessr fix` writes nothing for it and exits 1.
+    It prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you
+    mean.
+  - `check` never reads that history, so it says the same before and after `tessr fix`. Neither does `tessr sync`, which
+    leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
   There is no finding and one notice per Scope, and `check --json` lists each under `unverified`.
 
@@ -929,10 +936,11 @@ $ tessr brief DEC-1 | grep README
   <reason>` in a comment on it (UG-8.7). To leave a whole file unread, such as a script of deliberate fixtures, list it
   in `citations.exclude` and land that change on your Default branch first (section 2.10.5, steps 1 and 2).
 
-`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
-applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
-is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
-`relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, once proved where it is another
+project's section (section 2.4.1), and writes nothing. `git apply` applies that diff to files that are UTF-8; it shows
+any other byte as U+FFFD, so it is then only to be read. An example is `DEC-001` to `DEC-1` in a markdown file's body
+under a `{n:03}` template and `cite_policy = "strict"`. Under `relaxed`, `DEC-001` cites `DEC-1` and is no finding.
+Write each rewrite with `tessr fix`, or edit by hand.
 
 ### 2.8. Prefixes and files that need care
 

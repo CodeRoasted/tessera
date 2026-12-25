@@ -1165,7 +1165,7 @@ configuration, judge a tree that `check` judges otherwise.
 
 `tessr fix` writes the working tree only, and its `--plan` plans that write, so both judge with the selection of
 `check --tree worktree`. The plan lists a rewrite for exactly the citations that `check` reports `E-CITE-STALE`,
-under the configuration `check` names.
+under the configuration `check` names, less those of another project's sections it cannot prove (UGD-8.2.4.1).
 
 `fix renumber` and `fix confirm` write their lines into the tree's Moves file, which the same configuration judges,
 so they judge as `check` does in every case (`tessr help fix renumber`, `tessr help fix confirm`).
@@ -1744,7 +1744,8 @@ A run that read no Ledger prints `ledgers none read`.
    The first line reads `ledgers: fetched by this run` after the lazy fetch, `ledgers: stated fetched (--fetched)` under
    `--fetched`, and `ledgers:` otherwise. A run that read no Ledger prints `ledgers: none read` and no Ledger line.
 
-`tessr fix --plan` prints this block too, with or without `--verbose`, after its plan and no finding.
+`tessr fix --plan` prints this block too, with or without `--verbose`, after its plan and no finding but those it
+cannot prove (UGD-8.2.4.1).
 
 For example, a branch declares a Registry `notes` over two notes your Default branch already holds,
 `docs/notes/NOTE-1.md` and `docs/notes/NOTE-3.md`. The Default branch holds an ignore list and

@@ -144,7 +144,7 @@ public repository exists.
     a Ledger is a short chain and its retirements, releases and successors are read from it.
 
   The store is shallow by itself; the clone's `$GIT_DIR/shallow` never changes, so no history record of the clone is
-  computed again. Deleting the store loses nothing a fetch does not bring back.
+  computed again. Deleting the store loses nothing a fetch does not bring back, but the previous tip (below).
 - **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
@@ -290,11 +290,12 @@ public repository exists.
   Ledger heads, and a read that began before the fetch reads on. A date-based keep was rejected: git dates a dropped
   object by its pack, two fetches within its window keep a tip it should drop, and it keeps a deleted or force-moved
   foreign Ledger for as long, where one generation of refs is exact. `tessr system fetch` deletes the store of a
-  scope no table declares any more. Neither changes an answer: deleting a store loses nothing a fetch does not bring
-  back.
+  scope no table declares any more. Neither changes a verdict. A deleted store loses the previous tip for good, and
+  with it the sign that the scope rewrote its history, which `tessr fix` reads (section 2.6.1).
 - **Cost.** One depth-1 checkout of the foreign tip's tree, compressed, plus its Ledgers, per scope; nothing of its
-  history. For Tessera's own split, the private repository holds one copy of the public repository's tip. Measured
-  before the slice that builds it is landed: the store's size and the fetch's time for that pair.
+  history, which `tessr fix` alone reads, elsewhere (section 2.6.2). For Tessera's own split, the private repository
+  holds one copy of the public repository's tip. Measured before the slice that builds it is landed: the store's size
+  and the fetch's time for that pair.
 
 ### 2.4. The coordinate, and the three verdicts
 
@@ -358,14 +359,173 @@ public repository exists.
 ### 2.6. A foreign rename or retirement
 
 - **At the next fetch**, a foreign Citation whose Address no longer resolves is refused in the citing repository,
-  in a full `check`, its CI included. Where the foreign Ledger names a successor, or the foreign `.tessera/moves`
-  records the section's new Address, the refusal's `next:` is the rewrite, and `tessr fix` writes it, in the citing
-  repository's own text only.
+  in a full `check`, its CI included. Where the foreign Ledger names a successor, the refusal's `next:` is the rewrite.
+  Where the foreign `.tessera/moves` records the section's new Address, its `next:` is `tessr fix`, which writes the
+  rewrite once it has proved it (section 2.6.1). It writes in the citing repository's own text only.
 - **It never blocks an unrelated commit**: the commit hook judges with `--changed`, which leaves out a finding that was
   there before, in a file the commit does not change (ADR-8.2), so the owner's rename reddens the citing repository's
   CI, never its contributors' commits. A retired foreign Entry is cited as a retired local Entry is.
 - **Not debt by default**: debt is a file the owner declares (RUL-168), and a foreign break is a finding the citing
   team fixes with one command. A team that cannot fix at once declares the file debt, as for any finding.
+
+#### 2.6.1. What proves the rewrite of a section
+
+A Citation holds an Address and no title, so it does not say which section its writer read there. A Scope that deletes
+a section with no line, or lets another take its number, leaves a Moves file that speaks of the other section alone.
+`tessr fix` would then write an Address that resolves, and `check` would pass a Citation of the wrong section.
+
+A rewrite of a foreign section is written only where both hold:
+
+- **The lines lead to one place.** Every line of the Scope's Moves file that can speak of the cited Address leads to one
+  Address, which the fetched tip holds under the title the line records.
+- **One section ever stood at the cited Address**, in the whole history of the Scope's fetched tip.
+
+**What is read.** Every commit the tip reaches, through every parent, whose configuration declares the cited prefix or a
+former prefix of its Registry. A configuration that does not parse declares none. A Citation is written from what a tip
+held, and after a merge made by `git pull` a former tip is no first parent. In each commit the Entry's document is read,
+whatever id its heading states, at the path the tip gives, at every path the Scope's Ledger, in each history that a
+reset joined, or a `relink` line of its Moves file recorded for it, under each folder that a configuration of the
+history declared for the prefix, and at each path that an exact move links to one of those. The Moves file and the
+Ledger are those of the fetched tip.
+
+In a File registry, the document is the Entry's row, found in the file under each Row key that the tip, the Ledger or a
+`relink` line recorded for it, never another row. A version with a form error keeps the sections its form still reads,
+though a Citation into it had no verdict (ADR-8.2): reading fewer could only hide one.
+
+**When two versions are one section.** The Address is compared from each commit to each of its parents. The first of these
+that applies decides:
+
+1. Title and body are the same: one section.
+2. A `section` line that records its body takes that title and that body away from the Address: two sections, whatever
+   title came after.
+3. The title is the same: one section, its body edited.
+4. The body is the same and is not empty: one section, renamed in place.
+5. A `confirm` line of the Scope's Moves file goes from the one title to the other at that Address, with the body
+   before it: one section.
+6. Anything else: two sections.
+
+One section ever stood at the Address where these steps join every version that holds it.
+Titles and bodies compare as rules R1 to R3 compare them (ADR-6.2). Equality alone decides, never a likeness (RUL-13).
+A section that left the Address and came back is two sections, unless the whole document returned to the same bytes.
+
+**When nothing is proved.** Nor is the rewrite written where:
+
+- one document gives the Address twice, or one file the Row key;
+- no line that leaves the Address names a title that the section had there, its `confirm` lines followed;
+- a `section` line that records no body leaves the Address, and its title stood there with more than one body: the line
+  does not say which one left. No command writes such a line any more (ADR-6.2);
+- a commit that holds the document declares another `project.slugs` than the tip, or for its Registry another `document`
+  or `rows` table, or another `kind`, `path` or `file_name` of `storage`, as the two files write them. Nothing else in a
+  configuration decides which section an Address names, and no schema has changed what one of these keys means
+  (ADR-1.2);
+- the history cannot be read whole: no network, no right, a remote that is itself a shallow clone, a commit the remote no
+  longer gives, an object that is missing, a git that fails, or 60 s passed;
+- the tip that the store keeps as the previous one (section 2.3) is not in that history: the Scope rewrote it.
+
+**What it costs.** On 2026-12-23, 71,428 citations were judged over random histories of one Scope, whose four titles
+collide far more than real ones do:
+
+| Rule | Wrong rewrites | Right rewrites lost |
+|---|---|---|
+| the lines alone | 152 | 0 of 11,218 |
+| this rule | 24 | 519 (4.6 %) |
+| a reader who knows each section's identity | 27 | 124 (1.1 %) |
+
+- An edit of a body under the same title loses nothing, and neither does a new title over the same body.
+- A new title and a new body in one commit, with no `confirm` line, lose 146 of the 519. A section that left and came
+  back loses 245, and another section that did stand there 124. Rule 2 loses 4.
+- With half of the commits squashed into the next one, 65,033 citations give 47 wrong rewrites in place of 132, and lose
+  3.8 %.
+- In Tessera's own public history, 1,109 of the 1,119 sections of its decision records and guides had one section at
+  their Address in every commit.
+
+**What it does not prove.** The 24 are at the other end. The section went on from the target with a line, and another
+section was written there under the same title. Asking for one section at the target too leaves none of the 24, and loses
+13.6 % of the right rewrites.
+
+#### 2.6.2. How the history is read
+
+- **By `tessr fix` alone, `--plan` included**, and only for a rewrite the lines offer in a file of the run's scope. No
+  other command, no commit hook and no door reads it, so `tessr sync` writes no such rewrite.
+- **Into a repository of its own, deleted before the answer.** It stands under `$GIT_DIR/tessera/histories/`. The
+  Scope's store stays as it was, byte for byte, and no object of the history enters the clone's own store. One found
+  there when a read begins was left by an engine that died, and is deleted first. Nothing of the history is kept, in the
+  Derived index either: a rewrite is offered again only when the Scope moves again, and a kept copy would need its own
+  rule for when it is stale. A clone reads one history at a time.
+- **What the remote is asked**, by a named remote (ADR-29.2.4). First the commits and folder lists of the fetched tip,
+  by its commit id, with no file contents (`--filter=blob:none`). Then, in two requests at most, the contents of the
+  configurations, which name the folders, and of the documents' versions of section 2.6.1, and no other.
+- **A remote that refuses partial fetches** sends every file's contents with the first answer. The proof is the same.
+- **An object that is still missing is not fetched**, by git or by Tessera. In a partial clone, git starts a fetch for
+  it, which can start another without end when the remote is a shallow clone. A git that does not obey
+  `GIT_NO_LAZY_FETCH` is asked for the contents with the first request.
+- **By processes of its own**, never by the request's object reader, which has no deadline and whose failure replaces
+  the answer (ADR-29.2.2). Their number does not grow with the commits.
+- **60 s in all**, for every Scope of the run, a wait for another run's read and the walk included. The waits of section
+  2.3 for a first answer and between bytes hold within it. A person then has one edit to make, which takes less than a
+  longer wait. It runs beside the serial queue, as a Scope's fetch does, and like a lazy fetch it needs no interim
+  answer. `fix` then judges the tree again, and writes only what that judgement offers and the read proved.
+- **Its credentials are git's own**, with no prompt, as for the Scope's fetch. A private Scope is proved for whoever can
+  read it.
+
+Measured on 2026-12-23, one run each on a loaded machine, from GitHub:
+
+| Repository | Commits | Commits and folder lists | With every content |
+|---|---|---|---|
+| Tessera's public one | 1,392 | 2 MB, 1.3 s | 14 MB, 5.8 s |
+| ethereum/EIPs | 8,247 | 10 MB, 3.8 s | 124 MB, 21 s |
+| kubernetes/kubernetes | 144,483 | 232 MB, 30.5 s | not measured |
+| rust-lang/rust | 352,830 | 461 MB, 82 s: not proved | not measured |
+
+The contents of one document's versions add about a second, and the walk of the history 0.2 s on the first and 9.7 s on
+the last.
+
+#### 2.6.3. What `check` and `fix` say
+
+- **`check` says the same before and after `fix`**, since equal stamps give equal answers. Its message states what the
+  Moves file says and claims nothing of the Citation: the title that the last line to leave the Address records, and the
+  Address where the lines end.
+
+  ```
+  tessr: error[E-CITE-STALE]: docs/notes.md:3:17: pub::DEC-1.2: pub's .tessera/moves takes "First" from DEC-1.2 to DEC-1.3, in scope pub at 1a2b3c4d5e6f; expected pub::DEC-1.3, if you cited "First", found pub::DEC-1.2.
+    next: tessr fix
+  ```
+
+- **`fix` prints what it could not prove**, after the line that counts it (ADR-26.2.5) and on standard error, as `check`
+  prints a finding. One refusal is printed for each Address, at its first Citation. Where there are more, `, and <n>
+  more citation` or `citations` stands before `, in scope`:
+
+  ```
+  tessr: error[E-CITE-STALE]: docs/notes.md:3:17: pub::DEC-1.2: pub's .tessera/moves takes "First" from DEC-1.2 to DEC-1.3, and more than one section stood at DEC-1.2 ("First", "Second"), in scope pub at 1a2b3c4d5e6f; expected the address of the section you cited, found pub::DEC-1.2.
+    did you mean: tessr brief pub::DEC-1.3
+                  "First"
+    next: tessr brief pub::DEC-1.3
+  ```
+
+- **The reason is `more than one section stood at DEC-1.2 (…)`**, with each title that stood there, once and in code
+  point order, or one of:
+  - `no line of it names the section that stood at DEC-1.2`;
+  - `its line does not say which "First" left DEC-1.2`, where the line records no body;
+  - `DEC-1 stood under another storage or form`;
+  - `pub's history cannot be read whole (<why>)`, `<why>` being `its remote is a shallow clone`, `an object of it is
+    missing`, or what a failed fetch of the Scope says (section 2.3): git's first line of error, credentials removed, or
+    the wait that ended;
+  - `pub's history takes longer to read than fix waits (60 s)`;
+  - `pub's history was rewritten after <previous tip, 12 hex>`.
+- **The `next:` reads and never writes.** It is the brief of the one candidate, as a refused `brief` with one suggestion
+  gives (ADR-26.2.24.7). A line that wrote the candidate would be pasted, and a Citation of the wrong section passes. The
+  person then writes the Address, and `check` verifies it.
+
+#### 2.6.4. What breaks if this is wrong
+
+- **A history rewritten before this clone's last two fetches passes**, or before its store was deleted. No fact in the
+  new history shows the old one. In 65,169 simulated citations of a Scope that rewrites its history, 90 wrong rewrites
+  pass in place of 160, and a reader who knows each section's identity lets 99 pass. A Scope that protects its Default
+  branch is not exposed.
+- **The answer of `fix` is not a function of its stamp**: the previous tip, the network and the 60 s decide too. Each
+  can only leave a rewrite to a person.
+- **A path that no Ledger recorded, and that the tip's Moves file no longer names, is not read** unless an exact move
+  links it. A section that stood only there goes unseen.
 
 ### 2.7. A repository cites the scopes it declares
 
@@ -577,7 +737,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - **A store of its own, not refs in the clone.** The clone's shallow file keys every history record (section 1); a
   depth-1 fetch into the clone's store rewrites it at each fetch that moves a foreign tip, and every attribution is
   computed again, minutes on a large repository. A full fetch into the clone's store avoids that and brings the
-  foreign repository's whole history, which nothing here reads. A separate store costs one more object reader per
+  foreign repository's whole history, which no verdict reads. A separate store costs one more object reader per
   scope (ADR-29.2.1, one per view already).
 - **The Ledgers' timing.** One rule for every remote fact a judgement reads: the user learns one model, and CI one
   step.
@@ -620,6 +780,17 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
   a scope (section 2.3).
 - **A token of a scope that is not judged as an edge to a node outside the graph.** A brief would list what no
   command opens (section 2.3).
+- **No rewrite of a foreign section, ever.** It needs no history, and `fix` writes none of the 152 wrong rewrites. It
+  writes none of the 11,218 right ones either. Each becomes a question whose answer is the candidate 99 times in 100, and
+  a person who always answers yes lets the wrong one through. With the proof, 647 questions are left, and the candidate
+  is wrong in 128 of them (section 2.6.1).
+- **A check of the date of the citing line, or of the title recorded beside each Citation**: the date does not say which
+  fetch the writer read, and a record says nothing of the citations that exist.
+- **The history of the first parents alone**: a former tip can be a second parent (section 2.6.1). It would have kept 2
+  more of the 1,119 sections measured.
+- **The history fetched folder by folder**, from the root to the document: it downloads fewer folder lists, and took 4.2 s
+  in place of 2.1 s on Tessera's public repository and 68 s in place of 36 s on kubernetes/kubernetes.
+- **A `check` that reads what `fix` proved**: two clones at one stamp would answer differently.
 
 ## 6. Acceptance criteria
 
@@ -635,6 +806,9 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-616 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
 - AC-430 — A local clone setting opens a foreign node's file, and judges nothing
 - AC-431 — A foreign rename is refused at the next fetch with its rewrite, in a full check and never in the hook for an unchanged file
+- AC-draft-17c682-1 — tessr fix rewrites a foreign section's Citation only where its Scope's history shows one section at the cited Address
+- AC-draft-17c682-2 — tessr fix alone reads a Scope's history, for a rewrite it would write, and leaves the Scope's store as it was
+- AC-draft-17c682-3 — A foreign rewrite that is not proved is left to a person, with the candidate, its title and one command to run
 - AC-434 — A foreign name is read after a declared scope in markdown prose, and ends at the longest name of that scope, case folded, or at its head before a fetch
 - AC-435 — A foreign name Citation is verified, refused or unverified at its scope's fetched coordinate, and a renamed name's citation is rewritten by fix
 - AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope

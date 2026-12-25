@@ -282,10 +282,11 @@ had that id, the finding names both numbers with their titles, and you choose: n
 
 A Provisional id is written in the Registry's declared prefix. One written in a Former prefix is refused
 `E-CITE-STALE` like any token in a Former prefix. Its rewrite is the same draft in the declared prefix, or its final
-id once synced. `tessr sync` makes that rewrite and every other stale one that offers a single rewrite.
+id once synced. `tessr sync` makes that rewrite and every other stale one that offers a single rewrite, but those of
+another project's sections (UGD-8.2.4.1).
 
-`tessr sync` also rewrites every Citation of a section that moved, the moves `tessr fix renumber` writes into the
-Moves file included (`tessr help fix renumber`). It prints one line for each, after the drafts' lines:
+`tessr sync` also rewrites every Citation of a section of yours that moved, the moves `tessr fix renumber` writes into
+the Moves file included (`tessr help fix renumber`). It prints one line for each, after the drafts' lines:
 `rewrote stale <from> -> <to> at <path>:<line>:<column>`. A move `tessr fix renumber` wrote into a draft, its target
 written with the draft's Provisional id, needs nothing more: its line stays valid once the draft is granted.
 

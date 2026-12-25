@@ -390,15 +390,20 @@ may filter on and what each filter leaves, with no text.
     in debt (each has one rewrite: tessr check --debt lists them)` when `<d>` is not 0; it exits 0 when `<m>` and
     `<o>` are 0, else 1; its `next: git add` names the files it wrote, as with no path. The operand, the counts and
     the debt finding's `next:` are section 2.25.7's.
+- **A rewrite of another repository's section is written once it is proved** (ADR-33.2.6.1). Citations whose rewrite is
+  not proved are counted apart on the `fix:` or `fixed:` line, `, <n> not proved (each is printed below)`, right after
+  the count of those not planned or left, and `fix` then exits 1, unless each is in a debt file, since debt never sets
+  the exit (section 2.25.7). Their refusals are the only findings `fix` prints: `check` does not read what proves them,
+  so it cannot list them.
 - **A rewrite onto a removed or retired Entry is withheld** (built on 2026-11-18; RUL-167.1): it is one of a choice,
   listed and never written, and `fix_plan.rewrites` marks each item `"planned"` (section 2.24.1).
 - **`tessr fix --plan`** prints that diff and writes nothing, in `check --fix-plan`'s form, which `git apply`
   applies. `check --fix-plan` leaves: one verb repairs, and `check` only judges.
-  - **The plan prints the plan, not the findings** (built on 2026-11-18; from the third dry run on a private documentation repository, where the
-    plan reprinted 1 839 findings, 900 KB, around a diff of a few lines). `fix --plan` and `fix` print no finding: the
-    diff or the files written, then the `fix:` or `fixed:` line, whose count of what is left and its `tessr check lists
-    them` already name the rest. `--json` keeps `fix_plan` and drops `errors`, `ignored`, `unfinished` and
-    `debt`.
+  - **The plan prints the plan, not the findings** (built on 2026-11-18; from the third dry run on a private
+    documentation repository, where the plan reprinted 1 839 findings, 900 KB, around a diff of a few lines). `fix
+    --plan` and `fix` print no finding but one not proved (above): the diff or the files written, then the `fix:` or
+    `fixed:` line, whose count of what is left and its `tessr check lists them` already name the rest. `--json` keeps
+    `fix_plan` and drops `errors`, `ignored`, `unfinished` and `debt`.
     - **Its `not run:` line** names the arms that did not run, `not run: <arms> (tessr check says why)`: the reason was
       read from the dropped findings' codes (a shallow clone, a bump, a relocation, a declaration, a form change),
       and `tessr check` prints it.
@@ -416,7 +421,8 @@ may filter on and what each filter leaves, with no text.
     <when>]`, and the paragraph `With no action, tessr fix writes every rewrite a finding's next: line names alone,
     outside the files citations.debt lists, and prints each file it wrote; given paths, it writes inside the files
     they name alone, debt files included, a folder naming every file under it. --plan prints them as a diff and
-    writes nothing. A finding that offers a choice is left to you: tessr check lists it.`
+    writes nothing. A finding that offers a choice is left to you: tessr check lists it. Another project's section
+    is rewritten only once its history proves it.`
 - **`tessr fix` is served by `POST /v1/fix`**, a side effect, and a read with `"plan": true` (and `"paths"`,
   RUL-184, section 2.25.7). The MCP door does not
   call it. The engine rows of `fix renumber`, `fix confirm` and `fix name` keep their names (`/v1/renumber`,
@@ -3990,12 +3996,12 @@ Every answer has a written form (RUL-164.4).
       printed for, so the line would not do what it says (section 2.24.2). The finding carries the line, so `check
       --debt`, `--json`'s `debt` items, the language server and the MCP door's `check` all print it; a finding of a
       normal file keeps `tessr fix`.
-    - **`--json`.** `fix_plan` gains `"paths"`, the operands as the door resolved them, from the repository root, `.` for
-      the root, `[]` with none; `"outside_left"`, `<o>`; and
-      `"debt_left"`, `<d>`. Each item of `fix_plan.rewrites` gains `"outside"`, true when its file is outside the
-      run's scope, its `"planned"` then false, so that `planned` false with `outside` false keeps meaning one of a
-      choice (section 2.24.1). **`POST /v1/fix`** takes `"paths"`, a list of repository paths the door resolved, `[]`
-      or absent for none.
+    - **`--json`.** `fix_plan` gains `"paths"`, the operands as the door resolved them, from the repository root, `.`
+      for the root, `[]` with none; `"outside_left"`, `<o>`; and `"debt_left"`, `<d>`. Each item of `fix_plan.rewrites`
+      gains `"outside"`, true when its file is outside the run's scope, its `"planned"` then false, so that `planned`
+      false with `outside` false means one of a choice (section 2.24.1), or a rewrite not proved, which `"unproved"`
+      lists (section 2.5). **`POST /v1/fix`** takes `"paths"`, a list of repository paths the door resolved, `[]` or
+      absent for none.
     - **What breaks if this is wrong.** A bare `fix` that rewrites debt turns a one-line repair into a rewrite of
       every older document, under a commit about something else, and debt, accepted as never blocking, becomes a
       file Tessera edits unasked; a path that narrowed nothing for normal files would make `tessr fix <path>`, the
