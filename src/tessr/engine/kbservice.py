@@ -42,6 +42,7 @@ from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
+from ..foundation.walk import TEXT, Misplaced, given, inside, read
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
@@ -231,11 +232,18 @@ def scoped(value: Any, serving: Serving) -> Any:
 class KnowledgeService:
     default_tree = DEFAULT_TREE
 
-    def __init__(self, folder: Path, environ: dict[str, str] | None = None):
+    def __init__(self, folder: Path, environ: dict[str, str] | None = None, holder: Path | None = None):
+        """`holder`: the folder that `folder` was found in, None for one that a person named (`kbfolder.opened`). The folder
+        is held open for as long as this engine runs: its files are read from there, and no other takes its inode."""
         environ = dict(os.environ) if environ is None else environ
         self.folder = folder
+        opened = folders.opened(folder, holder)
+        if opened is None:
+            raise fail("E-CLI-USAGE", folder.as_posix(), "the knowledge folder is no directory", "a directory holding "
+                       "*.kb.zip files and their trust.toml", folder.as_posix(), "name a folder that is there with --kb")
+        self.opened = opened
         self.worktree = folder
-        self.runtime = Runtime.at(folders.cache_dir(folder, environ), folders.resolved(folder))
+        self.runtime = Runtime.at(folders.opened_cache(folder, environ), folders.resolved(folder))
         self.limit = capacity()
         self.lost: Callable[[], None] = lambda: None
         self._lock = threading.Lock()
@@ -245,6 +253,7 @@ class KnowledgeService:
         self._trust: trusting.Trust | None = None
         self._trust_bytes_read: bytes = b""
         self._inputs: list[tuple[str, bytes, bytes | None]] = []
+        self._links: list[dict[str, str]] = []
         self.cache_hit = False
 
     # -- the import ------------------------------------------------------------------------------------------------
@@ -263,7 +272,9 @@ class KnowledgeService:
 
     def _trust_bytes(self) -> bytes | None:
         try:
-            return read_bytes(self.folder / folders.TRUST_FILE)
+            return read(inside(self.opened, folders.TRUST_FILE, TEXT))
+        except Misplaced as refusal:
+            raise self.restarted(refusal) from None
         except FileNotFoundError:
             return None
 
@@ -296,18 +307,33 @@ class KnowledgeService:
             raise self.restarted(refusal) from None
 
     def _import(self) -> Served:
-        """The folder's trust file (`_trust_file`), then its files."""
+        """The folder's trust file (`_trust_file`), then its files, less each that is a link of a git working tree or whose
+        signature is one (`_links`)."""
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
-        self._inputs = [(entry.name, read_bytes(entry), self._signature(entry))
-                        for entry in folders.files(self.folder)]
-        return self._built(trust, trust_bytes, self._inputs)
+        try:
+            names = folders.names(self.opened)
+        except Misplaced as refusal:
+            raise self.restarted(refusal) from None
+        for name in names:
+            try:
+                data = folders.file(self.opened, name)
+                if data is not None:
+                    self._inputs.append((name, data, self._signature(lambda: folders.signature(self.opened, name))))
+            except Misplaced as refusal:
+                self._links.append({"file": name, "code": refusal.diagnostics[0].code})
+        return self._beside_links(self._built(trust, trust_bytes, self._inputs))
+
+    def _beside_links(self, served: Served) -> Served:
+        """`served`, the files left out for a link named among those it refused, in the order of their names' bytes."""
+        served.refused = sorted([*served.refused, *self._links], key=lambda item: os.fsencode(item["file"]))
+        return served
 
     @staticmethod
-    def _signature(entry: Path) -> bytes | None:
+    def _signature(read: Callable[[], bytes | None]) -> bytes | None:
         try:
-            return read_bytes(signature_path(entry))
+            return read()
         except OSError:
             return None
 
@@ -448,23 +474,24 @@ class KnowledgeService:
                        canonical_json(path).decode("utf-8"), "send path as the file's path")
         entry = Path(path)
         try:
-            data = read_bytes(entry)
+            data = given(entry)
         except OSError as cause:
             raise fail("E-KB-MEMBER", path, "the file cannot be read", "a knowledge base file",
                        cause.strerror or type(cause).__name__, "name the knowledge base file the export wrote") \
                 from None
+        signature = self._signature(lambda: given(signature_path(entry)))
         with self._lock:
             self.served()
             digest = hashlib.sha256(data).digest()
             known = next((name for name, held, _ in self._inputs if hashlib.sha256(held).digest() == digest), None)
             if known is None:
                 name = self._hand_name(entry.name)
-                inputs = [*self._inputs, (name, data, self._signature(entry))]
+                inputs = [*self._inputs, (name, data, signature)]
                 held, left = self._composed(self._unfoldered(self._trust, name), inputs)
                 refusal = next((item.error for item in left if item.file == name), None)
                 if refusal is not None:
                     raise refusal
-                self._inputs, self._served, known = inputs, Served(*held), name
+                self._inputs, self._served, known = inputs, self._beside_links(Served(*held)), name
             served = self._served
             imported = [serving for serving in served.parts if serving.file == known]
         return {"imported": [self._part(serving) for serving in imported], "lasts": "until the engine stops",

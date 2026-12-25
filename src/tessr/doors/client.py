@@ -22,8 +22,8 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step,
-                                  nameless, no_room, no_room_refusal, remove, said, unwritten, write_whole)
+from ..foundation.runtime import (CLONE_ID_FILE, Runtime, content, lock_holder_step, log_holder_step,
+                                  nameless, no_room, no_room_refusal, remove, said, spot, unwritten, write_whole)
 from ..foundation.settings import engine_settings
 from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_HEADER, KEY_BYTES, LEDGER_WRITES,
@@ -114,7 +114,8 @@ def is_directory(path: Path) -> bool:
     """Whether a directory stands at `path`, a symbolic link to one being none (ADR-3.2). The file system is asked, never
     a failed read: on Windows, reading a directory fails as reading a file without the right to does."""
     try:
-        return stat.S_ISDIR(os.lstat(path).st_mode)
+        with spot(path) as (name, folder):
+            return stat.S_ISDIR(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode)
     except OSError:
         return False
 
@@ -398,9 +399,8 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     The folder `kb`, the command's `--kb`, names is read first, wherever `cwd` lies, inside a clone too, whose engine
     is then neither started nor read (ADR-30.2.7). Outside a clone a knowledge folder is read in the clone's place,
     in this order: the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/` in `cwd` or its
-    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. `.tessera/kb/` is a name that Tessera
-    gives, so in a git working tree it is refused where a link leads it, or its trust file, out of that tree; a folder that a
-    person names is not."""
+    nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. Whose a folder so found is, and the links
+    on the way to either, are judged at each call (ADR-draft-32c1f8-13.2.9): an engine can serve the folder already."""
     if kb:
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
@@ -413,25 +413,19 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     below = clones_below(cwd)
     if below is not None and len(below) == 1:
         return Located(Path(os.path.realpath(cwd / below[0])), below[0])
-
-    def allow(folder: Path) -> None:
-        if top is not None:
-            from ..foundation import ownfiles
-
-            for name in ownfiles.below(top, git_dir, folder):
-                ownfiles.allow(top, f"{name}/{folders.TRUST_FILE}")
-
-    folder = None if below else folders.held(cwd, allow)
-    return Below(below, top, git_dir) if folder is None else _knowledge(folder)
+    holder = None if below else folders.holder(cwd)
+    return Below(below, top, git_dir) if holder is None else _knowledge(holder / folders.DEFAULT, holder)
 
 
-def _knowledge(folder: Path) -> Located:
-    """The knowledge folder `folder` as what a door reads, refused when it names no directory."""
-    if not folder.is_dir():
+def _knowledge(folder: Path, holder: Path | None = None) -> Located:
+    """The knowledge folder `folder` as what a door reads, judged (`kbfolder.opened`), refused when it names no directory."""
+    if folders.opened(folder, holder) is None:
         raise fail("E-CLI-USAGE", str(folder), "the knowledge folder is no directory", "a directory holding "
                    "*.kb.zip files and their trust.toml", str(folder),
                    f"name the knowledge folder with --kb <dir> or {folders.ENV}")
     resolved = Path(os.path.realpath(folder))
+    if holder is not None:
+        folders.FOUND[resolved] = holder
     return Located(resolved, None, resolved)
 
 
@@ -575,6 +569,8 @@ class Client:
         directory = (folders.cache_dir(kb, dict(os.environ)) if kb is not None
                      else git_dir if git_dir is not None else Git(worktree).git_dir())
         try:
+            if kb is not None:
+                folders.opened_cache(kb, dict(os.environ))
             self.runtime = Runtime(directory) if kb is None else Runtime.at(directory, folders.resolved(kb))
         except OSError as refused:
             raise self._unwritable(directory, refused) from refused
@@ -623,7 +619,7 @@ class Client:
         """The bytes of `engine.json` now; None when there is none, or it cannot be read, a directory or a link to one
         included."""
         try:
-            return self.runtime.endpoint_path.read_bytes()
+            return content(self.runtime.endpoint_path)
         except (FileNotFoundError, PermissionError, IsADirectoryError):
             return None
 
@@ -792,6 +788,8 @@ class Client:
         `session`: the engine is started with `--session`, the session start's request, and queues the session's fetch
         of a clone that lacks a Ledger a fetch could bring once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
+        if self.kb is not None:  # the folder can have changed since this door judged it, and an engine that refuses it only ends
+            _knowledge(self.kb, folders.FOUND.get(self.kb))
         engine_settings(os.environ)
         self._room()
         self._identity()
@@ -800,8 +798,10 @@ class Client:
         except OSError as refused:
             raise self._unwritable(self.runtime.log_path, refused) from refused
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
+        holder = folders.FOUND.get(self.kb)
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
-                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
+                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else []),
+                *(["--holder", str(holder)] if holder is not None else [])]
         ready: tuple[int, int] | None = None
         try:
             with log:
@@ -1231,7 +1231,8 @@ def _appending(path: Path) -> BinaryIO:
     duplicates the handle, its access unchanged, into the inheritable one an engine is given. A refusal is the OS's
     `OSError`."""
     if os.name != "nt":
-        return open(path, "ab")
+        with spot(path) as (name, folder):
+            return open(name, "ab", opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder))
     import ctypes  # Windows only, at an engine start: no other process loads it for this
     import msvcrt
     from ctypes import wintypes

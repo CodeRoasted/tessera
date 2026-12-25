@@ -37,8 +37,9 @@ from typing import Any
 from .archive import canonical, lines, zipped
 from .cited import cited_digest
 from .container import (BINDINGS, DEFAULT_MAX_LOAD_BYTES, FORMAT, MEMBERS, MERGE, README, SIGNATURE, Held, Merged,
-                        Piece, opened, part_names, read_any)
-from .kbfolder import TRUST_FILE, files as folder_files
+                        Piece, part_names, read_any, unread)
+from . import kbfolder as folders
+from .kbfolder import TRUST_FILE
 from .readme import row
 from .export import write
 from .refusal import refused
@@ -46,6 +47,7 @@ from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
 from ..foundation.errors import TesseraError
+from ..foundation.walk import TEXT, Folder, inside, read
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -534,25 +536,31 @@ def record_text(record: dict[str, Any]) -> str:
     return "".join(text)
 
 
-def inputs_of(folder: Path) -> list[tuple[str, bytes, bytes | None]]:
-    """Every `*.kb.zip` of `folder` in the order of their names' bytes, each with its bytes and the signature beside
-    it, None when there is none."""
+def inputs_of(folder: Path, held: Folder) -> list[tuple[str, bytes, bytes | None]]:
+    """Every `*.kb.zip` of `held`, the open folder `folder`, in the order of their names' bytes, each with its bytes and the
+    signature beside it, None when there is none."""
     out = []
-    for entry in folder_files(folder):
+    for name in folders.names(held):
+        entry = folder / name
         try:
-            signature = signature_path(entry).read_bytes()
-        except FileNotFoundError:
-            signature = None
+            data = folders.file(held, name)
+        except OSError as cause:
+            raise unread(str(entry), cause) from None
+        if data is None:
+            continue
+        try:
+            signature = folders.signature(held, name)
         except OSError as cause:
             raise refused("E-KB-SIGNATURE", str(signature_path(entry)), "the part's signature cannot be read",
                           "a readable signature file", cause.strerror or type(cause).__name__,
                           "make the signature file readable") from None
-        out.append((entry.name, opened(str(entry)), signature))
+        out.append((name, data, signature))
     return out
 
 
-def command(args: argparse.Namespace, folder: Path) -> int:
-    """`tessr kb merge`, the folder found or named (`folder`); its exit status. Refused in this order: an `--out` inside
+def command(args: argparse.Namespace, folder: Path, held: Folder) -> int:
+    """`tessr kb merge`, the folder found or named (`folder`), open (`held`); its exit status. Refused in this order: an
+    `--out` inside
     the folder, a trust file that cannot be read or is refused, then the merge's refusals; on any, nothing is written."""
     out = Path(args.out or OUT)
     if _inside(out, folder):
@@ -562,7 +570,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
                       f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
     trust_path = folder / TRUST_FILE
     try:
-        trust_bytes = trust_path.read_bytes()
+        trust_bytes = read(inside(held, TRUST_FILE, TEXT))
     except FileNotFoundError:
         raise refused("E-KB-TRUST", trust_path.as_posix(), "the knowledge folder holds no trust file, so no key is "
                       "pinned and no file is trusted", "a trust.toml", "no file",
@@ -571,7 +579,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
         raise refused("E-KB-TRUST", trust_path.as_posix(), "the trust file cannot be read", "a readable trust.toml",
                       cause.strerror or type(cause).__name__, "make the trust file readable") from None
     trust = load(trust_bytes, trust_path.as_posix())
-    inputs = inputs_of(folder)
+    inputs = inputs_of(folder, held)
     if not inputs:
         raise refused("E-KB-EMPTY", folder.as_posix(), "the knowledge folder holds no knowledge base file to merge",
                       "one *.kb.zip file or more", "no *.kb.zip file", "place the files and their .sig in the folder")
