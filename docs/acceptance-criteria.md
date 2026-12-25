@@ -663,9 +663,13 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     `next: tessr relink ADR-7 docs/adr/fourth.md`. After it, `ADR-6` is unbound with the restore of its file, no file is
     bound to two entries, and `check` then finds nothing on the branch, nor on `main` once it has landed.
   - `main` moved `old.md` to `fourth.md`, then put `ADR-7`'s `last.md` over `fourth.md`, with no check. `check` gives
-    the same `next:` before `tessr sync` and after it, `git mv docs/adr/fourth.md docs/adr/last.md`, and `tessr sync`
-    records no move of `ADR-5`. After that `git mv`, `ADR-5` alone is unbound, and once `old.md` is put back `check`
-    finds nothing.
+    the same `next:` before `tessr sync` and after it, `tessr relink ADR-7 docs/adr/fourth.md`, and `tessr sync` records
+    no move of `ADR-5`. After that relink, or with the file put back at `last.md`, `ADR-5` alone is unbound, and once
+    `old.md` is put back `check` finds nothing.
+  - `main` holds the two lines of the shift, which `tessr sync` has not recorded, and a branch deletes `third.md`. Each
+    `next:` runs once: the line of `ADR-6` deleted, `git mv docs/adr/other.md <a new name>`, the line of `ADR-5`
+    deleted, `tessr relink ADR-5 <that name>`, then the restore or the retirement of `ADR-6`, after which `check` finds
+    nothing.
   - `main` holds the line of `ADR-6` to `docs/adr/fourth.md`, and a later commit, landed with no check, put `ADR-7`'s
     document at that name. `tessr sync` neither records the line nor deletes it. On a branch, each `next:` puts
     `ADR-7`'s document back at its place, then says to delete the line, then gives `ADR-6` the restore of its file,
