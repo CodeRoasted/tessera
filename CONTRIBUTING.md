@@ -219,7 +219,11 @@ nothing.
    *Right when:* the rule, opened again, shows these five values, that scope and that one workspace. Copy its id,
    `fdrl_…`, and the organization's, on the [Organization](https://platform.claude.com/settings/organization) page.
 
-4. **The switch.** In the repository on GitHub, **Settings → Environments**. If `mnemosyne` is not listed, **New
+4. **The switch.** First, on each machine where agents work, `gh auth status` lists no login of the owner's; if it does,
+   `gh auth logout --hostname github.com --user <the owner's login>`. Whoever holds that login calls as the owner, and
+   approves as him.
+
+   In the repository on GitHub, **Settings → Environments**. If `mnemosyne` is not listed, **New
    environment**, with that name. If it is, open it: a call made too early has GitHub create it, with no rule. Either
    way, under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. Then,
    under **Environment variables**, not secrets, add the four:
@@ -237,6 +241,11 @@ nothing.
 5. **A first call,** which is paid. Comment `/mnemosyne` on a small pull request that changes a file of `docs/`. *Right
    when:* an eye appears on your comment, then an answer that says what it cost, and the Console shows one session in
    the workspace. "Does not admit this run" means that step 3 is not right; the comment links the page that says why.
+
+   An answer does not prove the rest: it comes just as well with no monthly limit, a rule that admits too much, or an
+   environment open to every branch. Load the pages of steps 1, 3 and 4 once more.
+
+   **Never re-run a call from the Actions page:** comment again. A run started again can pay for a second reading.
 
 ### Turn it off
 
