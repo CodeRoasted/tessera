@@ -151,10 +151,10 @@ CONSTRUCTS: dict[str, Text] = {
 
 
 def quickest(measure: Callable[[], float], first: float, enough: float = 0.0) -> float:
-    """The least of three measures, `first` one of them, or the first that is at most `enough`: another would only be
+    """The least of five measures, `first` one of them, or the first that is at most `enough`: another would only be
     lower."""
     least = first
-    for _ in range(2):
+    for _ in range(4):
         if least <= enough:
             break
         least = min(least, measure())
@@ -211,8 +211,9 @@ def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int
     """`(size, seconds, times)` for each size of a ladder whose text took `FIRST_SECONDS` or more, less what an empty
     text takes: the seconds, and how many times as long `FACTOR` times the size took. The ladder starts so low that a
     quadratic reader is told in a second or two, stops at the first growth past `MOST`, and else goes on until it has
-    judged a text of `judged` bytes or more. Each time is the least of three runs, but where one run of each size
-    already shows a growth of `PLAIN` or less, or of `HOPELESS` or more."""
+    judged a text of `judged` bytes or more. Each time is the least of five runs, two more than the
+    criterion asks for since the machine is shared, but where one run of each size already shows a growth of `PLAIN` or
+    less, or of `HOPELESS` or more."""
     measure = measured(b"")
     empty = quickest(measure, measure())
     size, found = SMALLEST, []
