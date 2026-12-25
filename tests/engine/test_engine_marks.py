@@ -83,14 +83,15 @@ notes each text that takes the place of the High-water file."""
 
 class Steps:
     """A hold at the nth step that one command takes: a file of the marks that its engine opens or renames, or a git that
-    the caller `git` starts. Armed for one step, it holds one, and every other command goes on."""
+    the caller `git` starts, one that `asked` is in where given. Armed for one step, it holds one, and every other command
+    goes on."""
 
-    def __init__(self, world, git: str = ""):
+    def __init__(self, world, git: str = "", asked: str = ""):
         self.root = world.root / "steps"
         self.root.mkdir()
         here = self.root.as_posix()
         self.shim = "" if git else HELD_MARKS.format(root=here)
-        self.path = script(self.root / "bin/git", f"""if [ "${CALLER}" = "{git}" ] && [ -f "{here}/left" ]; then
+        self.path = script(self.root / "bin/git", f"""if [ "${CALLER}" = "{git}" ] && [ -f "{here}/left" ] && case "$*" in *"{asked}"*) :;; *) false;; esac; then
     left=$(($(cat "{here}/left") - 1))
     if [ $left -gt 0 ]; then echo $left > "{here}/left"
     else rm "{here}/left"; echo "git $*" > "{here}/held.new"; mv "{here}/held.new" "{here}/held"
@@ -470,6 +471,32 @@ def test_what_a_read_told_is_never_given_again(world, granted):
         world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", newer)
     assert wrong == [], "\n".join(wrong)
     assert crossed, f"the premise: a read of the two that the other command overtakes: {walked}"
+
+
+@pytest.mark.xfail(strict=True, reason="a landed reset writes its mark whatever it was (`Runtime.set_high_water`): ADR-2.2, for its builder")
+@pytest.mark.parametrize("step", [1, 2], ids=["before its view moves", "before its mark moves"])
+def test_a_reset_that_landed_moves_no_mark_back(world, step):
+    # refs: AC-draft-6aa761-1
+    """The reset has landed, and waits before one of the two gits that move its view. Another clone lands a number after it,
+    which git itself brings here and a read tells. The remote is then rewound to the reset: that number is not given again."""
+    steps = Steps(world, git="first", asked="update-ref refs/tessera/fetched")
+    made = Marks(world, steps)
+    argv = ("ledger", "reset", "dec", "--floor", "7")
+    planned = made.read(*argv, "--plan", "--json")
+    steps.arm(step)
+    held = made.runs(*argv, "--confirm", "dec", "--digest", json.loads(planned.out)["digest"])
+    try:
+        at, reset = steps.reached(held), made.heads()["dec"]
+        assert at is not None and made.marks()["dec"] != reset, f"the premise: a reset that landed, its mark not moved: {at}"
+        head = moved_by_a_read(made)
+    finally:
+        steps.end()
+    done = ended(held)
+    assert done is not None and made.descends(head, reset), f"the premise: a number after the reset: {done}"
+    assert made.descends(made.marks()["dec"], head), f"the mark moved back from what a read told, once the reset ended: {done}"
+    world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", reset)
+    again = made.read("mint", "dec", "On the rewound remote")
+    assert again.code and b"E-ALLOC-REGRESSION" in again.err and made.heads()["dec"] == reset, f"given again: {again}"
 
 
 # -- a process killed on the way -------------------------------------------------------------------------------------------
