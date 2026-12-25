@@ -11,7 +11,7 @@ or makes a command write outside the clone.
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | merged, being refined | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
-| 3 | Underscores and `find` | testers at work | `--underscore-tests`, `--find-tests` |
+| 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, waits for a judge; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; tester at work | `--kb-contract`, `--kb-tests` |
 | 5 | Writes through links | last, small; not begun | |
 
@@ -21,6 +21,8 @@ The short branch names above begin with `epic/hostile-files`.
 
 - The testers of pieces 2 and 3 began before the join ended: the contract is reviewed already, and tests go in files of
   their own. They merge the join before they commit.
+- `find` follows main (ADR-22.2.5, AC-560), which landed after the contract was written: no partial answer, no
+  `not_read`. Nothing of it is left to build.
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
@@ -41,6 +43,12 @@ The short branch names above begin with `epic/hostile-files`.
 7. **The cache of an account that the system does not map**, in a sandbox or a container. All such accounts show one
    number, so another one that shares the cache folder passes too. Recommendation: accept it; refusing would leave the
    account no knowledge folder at all.
+
+## Found beside the pieces, for the owner
+
+- ADR-22.2.5 says that `find` answers `"fetched": null` after a fetch, UGD-6.3.3 that a command line answer says
+  `"run"`. `find` has no such key.
+- UGD-21.13.20 says that a refusal of `find` reads nothing else. In a fresh clone it fetches once first.
 
 ## Next step
 
