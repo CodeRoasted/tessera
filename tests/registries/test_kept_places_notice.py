@@ -109,9 +109,7 @@ def test_another_text_beside_a_landed_line_whose_document_main_deleted_is_named(
     a.on_main(lambda: a.drop(3))
     a.branch("again")
     a.did(3, "Other", HIS)
-    found, notices = a.verdict()
-    assert (found, [(item["id"], item["title"], "on" in item, "next" in item) for item in notices]) == (
-        [], [("COIN-3", "Other", False, False)])
+    assert a.verdict() == ([], [told(kind, 3, "Renamed", "Other", "landed")[0]]), "the last title that landed"
 
 
 # -- where none stands ----------------------------------------------------------------------------------------------------------
@@ -247,7 +245,8 @@ def test_two_files_exchanged_and_edited_are_two_new_titles(world, first, second)
     b = Coins(world, "file").b
     b.branch("work")
     exchange(b, first, second)
-    assert b.verdict() == ([], [told("file", 1, "Alpha", second, "landed")[0],
+    of = 2 if second == "Beta" else None
+    assert b.verdict() == ([], [told("file", 1, "Alpha", second, "landed", of=of)[0],
                                 told("file", 2, "Beta", first, "landed")[0]])
 
 

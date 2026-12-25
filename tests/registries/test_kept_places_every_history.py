@@ -1,15 +1,16 @@
 """ADR-5.2's rule on a number and its document, over every short history of two authors that `support.coinhistories`
-lists: 24 shapes of git, up to 486 contents each. No tree passes with the number on a document that is not its own, save
+lists: 20 shapes of git, up to 486 contents each. No tree passes with the number on a document that is not its own, save
 by a limit that the model names; none of the first author's own is refused, save the one question of her squash.
 
 One repository holds a Registry per content, so one `tessr check` judges a whole batch. The parallel half runs the
 shapes on the contents where she left her document as it was granted and `main` left it as it landed; the slow half runs
-every content of every shape, so nothing is left to a draw."""
+every content of every shape, dealt over the three kinds of place: the kinds never gave two answers to one history."""
 
 from __future__ import annotations
 
 import collections
 import itertools
+import random
 import string
 from pathlib import Path
 
@@ -202,16 +203,14 @@ def test_no_number_passes_to_a_second_document_in_the_plain_histories(world, kin
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("landing", ("", "merge", "squash"), ids=("not landed", "landed by a merge", "by a squash"))
-@pytest.mark.parametrize("squashed", (False, True), ids=("as committed", "squashed by her"))
 @pytest.mark.parametrize("kind", KINDS)
-def test_no_number_passes_to_a_second_document_in_any_history(world, kind, squashed, landing):
+def test_no_number_passes_to_a_second_document_in_any_history(world, kind):
     # refs: AC-draft-753603-1, AC-draft-753603-2, ADR-5.2
     histories = Histories(world, kind)
     wrong, count = [], collections.Counter()
+    deal = random.Random(753603)
     for shape, contents in EVERY.items():
-        if (shape.squashed, shape.landing) == (squashed, landing):
-            found, counted = judged(histories, shape, contents)
-            wrong += found
-            count += counted
+        found, counted = judged(histories, shape, deal.sample(contents, len(contents))[KINDS.index(kind)::len(KINDS)])
+        wrong += found
+        count += counted
     assert_all(wrong, count)

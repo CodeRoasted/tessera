@@ -12,7 +12,8 @@ HOME = {A: "old", B: "other", C: "last"}
 OWNER = {home: each for each, home in HOME.items()}
 AUTHORS = ("first", "second")
 """Who takes the first action of every choice (the document moved, the page is new, the name goes back), and who takes
-the second (the page was rewritten, the text is a new document, the Entry is retired)."""
+the second (each number is right where it stands, the page was rewritten, the text is a new document, the Entry is
+retired)."""
 
 Tree = tuple[str, str, str, str]
 
@@ -39,6 +40,19 @@ def exchanged(tree: Tree) -> set[str]:
     return found
 
 
+def turned(tree: Tree) -> set[str]:
+    """The documents of an exchange or a turn: each stands at the home of the next, and the last at that of the first."""
+    away, found = moved(tree), set()
+    for each in away:
+        round_, at = [], each
+        while at in away and at not in round_:
+            round_.append(at)
+            at = OWNER.get(away[at])
+        if at == each:
+            found |= {*round_}
+    return found
+
+
 def settled(tree: Tree, author: str, equal: bool = False) -> set[str]:
     """The documents whose numbers must end on them once `author` has followed every line. With `equal`, `old.md` and
     `other.md` have one text on `main`, neither is told from the other, and `last.md`'s alone is settled."""
@@ -51,7 +65,7 @@ def settled(tree: Tree, author: str, equal: bool = False) -> set[str]:
     if author == "second":
         rewritten = {each for each in away if held[HOME[each]] not in (NOTHING, *away)}
         retired = {each for each, name in away.items() if name in OWNER and OWNER[name] not in away}
-        found -= rewritten | retired
+        found -= rewritten | retired | turned(tree)
     return found
 
 
@@ -63,19 +77,23 @@ def every_tree(equal: bool) -> list[Tree]:
     return list(itertools.product((A, C, NEW, NOTHING) if equal else (A, B, C, NEW, NOTHING), repeat=4))
 
 
-def one_of_each_kind(equal: bool) -> list[Tree]:
-    """The first tree of each kind, two trees being of one kind when exchanging `main`'s documents, each with its name,
-    makes one the other. Where `old.md` and `other.md` have one text, they alone can be exchanged."""
+def one_of_each_kind(equal: bool, turn: int = 0) -> list[Tree]:
+    """One tree of each kind, two trees being of one kind when exchanging `main`'s documents, each with its name, makes
+    one the other. Where `old.md` and `other.md` have one text, they alone can be exchanged. Which tree of its kind
+    stands for it goes round from one kind to the next, and with `turn`, so that no name is always the same one's."""
     orders = [(0, 1, 2), (1, 0, 2)] if equal else list(itertools.permutations(range(3)))
     kinds, seen = [], set()
     for tree in every_tree(equal):
         if tree in seen:
             continue
-        kinds.append(tree)
+        twins = []
         for order in orders:
             renamed = {"abc"[place]: "abc"[to] for place, to in enumerate(order)} if not equal else {}
             held = [""] * 3
             for place, to in enumerate(order):
                 held[to] = renamed.get(tree[place], tree[place])
-            seen.add((*held, renamed.get(tree[3], tree[3])))
+            twins.append((*held, renamed.get(tree[3], tree[3])))
+        seen.update(twins)
+        members = [*dict.fromkeys(twins)]
+        kinds.append(members[(len(kinds) + turn) % len(members)])
     return kinds

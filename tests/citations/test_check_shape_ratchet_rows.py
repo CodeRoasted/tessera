@@ -108,7 +108,8 @@ def test_ac592_an_old_table_row_below_the_cap_at_the_baseline_takes_the_plain_ca
 
 def test_ac592_a_new_table_row_takes_the_plain_cap_naming_no_size_at_the_baseline(world):
     repo = ratchet(world)
-    minted = world.tessr(repo, "mint", "tasks", "Three", "--json")
+    title = row(3, 81).split(" | ")[1].removesuffix(" |")
+    minted = world.tessr(repo, "mint", "tasks", title, "--json")
     assert minted.code == 0, minted.out
     code, errors, out = staged(world, repo, table(100, 60, 81))
     assert code == 1 and refused_at(errors, 3), out

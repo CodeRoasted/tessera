@@ -14,11 +14,11 @@ WORDS = [
     # the contract's words, the tree, its change of names, what each author settles
     ("nothing changed", "abc-", "", "abc", "abc"),
     ("a shift", "-acb", "ab", "abc", "abc"),
-    ("an exchange", "bac-", "ab", "abc", "abc"),
-    ("three names that turn", "cab-", "abc", "abc", "abc"),
+    ("an exchange", "bac-", "ab", "abc", "c"),
+    ("three names that turn", "cab-", "abc", "abc", ""),
     ("a shift of three", "-abc", "abc", "abc", "abc"),
     ("a shift whose first name holds a new text", "nacb", "ab", "abc", "bc"),
-    ("an exchange beside a document renamed under a new text", "banc", "ab", "abc", "ab"),
+    ("an exchange beside a document renamed under a new text", "banc", "ab", "abc", ""),
     ("three names that end on a lost page", "bna-", "ab", "ab", ""),
     ("a document put over another's", "-ac-", "a", "ac", "c"),
     ("a document put over another's, its old name taken", "ca--", "ac", "ac", "c"),
@@ -73,3 +73,4 @@ def test_the_kinds_stand_for_every_tree():
     # refs: ADR-5.2
     assert (len(one_of_each_kind(False)), len(every_tree(False))) == (130, 625)
     assert (len(one_of_each_kind(True)), len(every_tree(True))) == (160, 256)
+    assert len({*one_of_each_kind(False), *one_of_each_kind(False, 1)}) > 200, "each author has trees of his own"

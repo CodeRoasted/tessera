@@ -404,9 +404,9 @@ def test_ac591_over_seeded_entries_a_count_is_the_utf8_length_with_one_byte_per_
     draw = random.Random(591)
     repo = capped_repo(world, LAW, name="law")
     expected: list[tuple[str, str]] = []
-    for number in range(1, DRAWS + 1):
+    for number in range(2, DRAWS + 2):
         minted = world.tessr(repo, "mint", "notes", f"Drawn {number}", "--json")
-        assert minted.code == 0, minted.out
+        assert minted.code == 0 and minted.json()["number"] == number, minted.out
         rel = minted.json()["path"]
         text = drawn_entry(draw, minted.json()["number"])
         (repo / rel).write_bytes(text.encode("utf-8"))

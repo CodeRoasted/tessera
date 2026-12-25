@@ -8,51 +8,56 @@ import itertools
 
 import pytest
 
-from support.exchanged import ENDS, Names, at, document, exchanged, own, relink, relinks, with_its_lines
+from support.exchanged import (ENDS, HOMES, Names, answered, at, changed_or_right, document, exchanged,
+                               numbers, own, refused, relink, relinks, with_its_lines)
 
 HOWS = ("fast-forward", "rebase", "merge", "squash")
 
 
-def told(errors: list[dict]) -> list[tuple[str, str, str, str]]:
-    """Each finding: its code, its location, the end of its message that says where a document stands, its `next:`."""
-    return sorted((error["code"], error["location"], error["message"][error["message"].rfind("its document stands at"):]
-                   if "its document stands at" in error["message"] else error["message"], error["next"])
-                  for error in errors)
+def told(errors: list[dict], act: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+    """Each finding of `errors`, as `refused` has it; the end of its message says where a document of `act` stands."""
+    ends = {at(HOMES[int(entry[4:])]): f'its document, "{title}", stands at {path}'
+            for entry, (path, title) in ENDS[act].items()}
+    for error in errors:
+        end = ends[error["location"]] if error["code"] == "E-ENTRY-UNBOUND" else \
+            f"the file is DEC-6's document, moved from {at('other')}"
+        assert error["message"].endswith(end), error
+    found = {(error["code"], error["location"]): error["next"] for error in errors}
+    assert len(found) == len(errors), errors
+    return answered(found)
 
 
-def refused(act: str) -> list[tuple[str, str, str, str]]:
-    homes = {"DEC-5": at("old"), "DEC-6": at("other"), "DEC-7": at("last")}
-    found = [("E-ENTRY-UNBOUND", homes[entry], f"its document stands at {path}", f"tessr relink {entry} {path}")
-             for entry, (path, _) in ENDS[act].items()]
-    if act == "shift":
-        found.append(("E-ENTRY-UNREGISTERED", at("third"), f"the file is DEC-6's document, moved from {at('other')}",
-                      relink(6, "third")))
-    return sorted(found)
+def test_the_two_findings_of_an_exchange_ask_whether_the_files_changed_names(world):
+    # refs: AC-28, ADR-5.2
+    names = exchanged(world, "exchange")
+    assert names.lines() == {("E-ENTRY-UNBOUND", at("old")): changed_or_right(relink(5, "other"), "old", "other"),
+                             ("E-ENTRY-UNBOUND", at("other")): changed_or_right(relink(6, "old"), "old", "other")}
 
 
 @pytest.mark.parametrize("commits", [1, 2], ids=["one-commit", "two-commits"])
 @pytest.mark.parametrize("act", ["shift", "exchange", "turn"])
-def test_each_number_of_a_change_of_names_is_refused_with_its_own_relink(world, act, commits):
+def test_each_number_of_a_change_of_names_is_refused_with_its_own_relink_or_the_choice_that_holds_it(world, act, commits):
     # refs: AC-28, ADR-5.2
     """In the staged tree, in the working tree, where an unregistered file is unfinished work, and in `HEAD`."""
     names = exchanged(world, act, commits)
-    assert told(names.errors("staged")) == refused(act)
+    assert told(names.errors("staged"), act) == refused(act)
     worktree = names.answer("worktree")
-    assert told(worktree["errors"]) == [each for each in refused(act) if each[0] == "E-ENTRY-UNBOUND"]
-    assert told(worktree.get("unfinished", [])) == [each for each in refused(act) if each[0] != "E-ENTRY-UNBOUND"]
+    unbound = {key: line for key, line in refused(act).items() if key[0] == "E-ENTRY-UNBOUND"}
+    assert told(worktree["errors"], act) == unbound
+    assert told(worktree.get("unfinished", []), act) == {key: line for key, line in refused(act).items() if key not in unbound}
     names.commit()
-    assert told(names.errors("HEAD")) == refused(act)
+    assert told(names.errors("HEAD"), act) == refused(act)
 
 
 @pytest.mark.parametrize("act", ["shift", "exchange"])
 def test_with_changed_a_change_of_names_gets_the_same_findings(world, act):
     # refs: AC-28
     names = exchanged(world, act)
-    assert told(names.errors("staged", changed=True)) == refused(act)
+    assert told(names.errors("staged", changed=True), act) == refused(act)
     worktree = names.answer("worktree", changed=True)
-    assert told([*worktree["errors"], *worktree.get("unfinished", [])]) == refused(act)
+    assert told([*worktree["errors"], *worktree.get("unfinished", [])], act) == refused(act)
     names.commit()
-    assert told(names.errors("HEAD", changed=True)) == refused(act)
+    assert told(names.errors("HEAD", changed=True), act) == refused(act)
 
 
 @pytest.mark.parametrize("act, order", [(act, order) for act, count in (("shift", 2), ("exchange", 2), ("turn", 3))
@@ -69,10 +74,6 @@ def test_the_lines_clear_every_finding_in_either_order(world, act, order):
         answer = names.answer(tree)
         assert (answer["errors"], answer.get("unfinished", [])) == ([], [])
         assert names.ends(*numbers(act), tree=tree) == ENDS[act]
-
-
-def numbers(act: str) -> list[int]:
-    return [int(entry[4:]) for entry in ENDS[act]]
 
 
 def lands(names: Names, act: str, how: str) -> None:
@@ -114,7 +115,7 @@ def test_three_names_that_turn_land_each_number_on_its_own_document(world):
 def test_a_tree_that_drafts_lands_a_change_of_names_by_the_same_lines(world, act, remote, how):
     # refs: AC-28
     names = exchanged(world, act, remote=remote, drafting=True)
-    assert told(names.errors("staged")) == refused(act)
+    assert told(names.errors("staged"), act) == refused(act)
     for line in relinks(act):
         names.run(line)
     assert names.errors("staged") == []
@@ -153,7 +154,7 @@ def test_an_exchange_whose_links_or_line_endings_alone_changed_is_one(world, for
     held = {"old": texts["other"], "other": texts["old"]}
     names.holds({name: REFORMED[form](text) if name in changed else text for name, text in held.items()})
     assert names.held(at("old"), "staged") != texts["other"], "the premise: the file changed"
-    assert told(names.errors("staged")) == refused("exchange")
+    assert told(names.errors("staged"), "exchange") == refused("exchange")
     for line in relinks("exchange"):
         names.run(line)
     names.commit("the exchange")

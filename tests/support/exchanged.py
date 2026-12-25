@@ -6,6 +6,7 @@ path and title (`Names.ends`)."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -75,6 +76,11 @@ def title_of(text: str) -> str:
     return text.split("\n", 1)[0].removeprefix("# ")
 
 
+def line_of(number: int, name: str) -> str:
+    """The relink line of the moves file, as the contract writes it."""
+    return f"relink\tDEC-{number}\t{at(name)}"
+
+
 def relink(number: int, name: str) -> str:
     return f"tessr relink DEC-{number} {at(name)}"
 
@@ -94,6 +100,30 @@ def new_or_rewritten(first: str, number: int, stands: str) -> str:
     """The choice of a shift whose first name, `first`, holds another text, the document of `number` being at `stands`."""
     return (f"if {at(first)} is a new document: git mv {at(first)} <a new name>; if it is DEC-{number} rewritten: "
             f"git mv {at(stands)} <a new name>")
+
+
+_CHANGED_OR_RIGHT = re.compile(r"if the files changed names: (.+?); if each number is right where it stands: "
+                               r"give (.+) each a new title")
+
+
+def changed_or_right(first: str, *names: str) -> str:
+    """The choice of an exchange, `first` being what it says where the files changed names."""
+    one, other = names
+    return (f"if the files changed names: {first}; if each number is right where it stands: give {at(one)} and "
+            f"{at(other)} each a new title")
+
+
+def asked(line: str) -> tuple[str, list[str]] | None:
+    """What the choice of an exchange or a turn says where the files changed names, and the files it asks a new title
+    of; None of any other line."""
+    found = _CHANGED_OR_RIGHT.fullmatch(line)
+    return (found[1], re.split(r", and |, | and ", found[2])) if found else None
+
+
+def back_in_a_round(first: str, second: str) -> str:
+    """The one line that puts two exchanged names back through a free one."""
+    return (f"git mv {at(first)} <a new name> && git mv {at(second)} {at(first)} && "
+            f"git mv <that new name> {at(second)}")
 
 
 # -- what a `next:` offers -------------------------------------------------------------------------------------------
@@ -130,9 +160,18 @@ _BESIDE = re.compile(r"if it is (\S+), moved: (?:rename or delete (\S+), then: )
                      r"if it is a new document: (tessr adopt \S+) --plan")
 
 
+def _in_turn(line: str, fresh: str) -> list[str]:
+    return line.replace("<a new name>", fresh).replace("<that new name>", fresh).split(" && ")
+
+
 def actions(line: str, fresh: str) -> tuple[list[str], list[str]] | None:
-    """The commands of the first action of a choice of ADR-5.2, then those of the second, `<a new name>` being `fresh`;
-    None of a line that is none of its three choices, nor the `git mv` of a new document alone."""
+    """The commands of the first action of a choice of ADR-5.2, then those of the second, `<a new name>` being `fresh`
+    and `retitle <path>` an edit that `Names.run` makes; None of a line that is none of its four choices, nor the `git
+    mv` of a new document alone, nor the round that puts names back."""
+    if found := asked(line):
+        return _in_turn(found[0], fresh), [f"retitle {path}" for path in found[1]]
+    if re.fullmatch(r"git mv \S+ <a new name>( && git mv .+)+", line):
+        return _in_turn(line, fresh), _in_turn(line, fresh)
     if found := _PUT_OVER.fullmatch(line):
         return [found[1]], [found[2]]
     if found := _NEW_OR_REWRITTEN.fullmatch(line):
@@ -181,6 +220,7 @@ class Names:
                  texts: dict[str, str] | None = None, extra: dict[str, str] | None = None, drafting: bool = False,
                  at_root: str = "names"):
         self.world, self.remote = world, remote
+        self.numbers = list(range(5, 5 + len(texts))) if texts is not None else sorted(numbers)
         texts = texts if texts is not None else {HOMES[number]: document(number) for number in numbers}
         files = {at(name): text for name, text in {**texts, **(extra or {})}.items()}
         adopted = [at(name) for name in texts]
@@ -196,6 +236,14 @@ class Names:
         if drafting:
             self.service.draft_start()
             self.commit("Draft every act")
+
+    def colleague(self, name: str) -> Names:
+        """The same repository through a clone of `origin` that never saw a branch made here, on its own `work`."""
+        other = copy.copy(self)
+        other.repo = self.world.clone(self.root / "remote.git", name)
+        other.fetch()
+        other.branch("work")
+        return other
 
     # -- acts --------------------------------------------------------------------------------------------------------
 
@@ -233,6 +281,11 @@ class Names:
     def append(self, name: str, line: str = "\nOne more line of this document alone.\n") -> None:
         self.write(name, self.text(name) + line)
 
+    def retitle(self, name: str, title: str | None = None) -> None:
+        """The first line of `name` alone changed, to `title` or to its own with a word more."""
+        first, _, rest = self.text(name).partition("\n")
+        self.write(name, f"# {title}\n{rest}" if title else f"{first}, as numbered\n{rest}")
+
     def holds(self, files: dict[str, str | None]) -> None:
         """Each name written with its text, or deleted (None), and all staged: the act as one step."""
         for name, text in files.items():
@@ -253,8 +306,12 @@ class Names:
             self.commit("the last rename")
 
     def run(self, line: str) -> None:
-        """One `next:` run as printed; an adoption's plan is run as the adoption it plans."""
+        """One `next:` run as printed; an adoption's plan is run as the adoption it plans, and `retitle` is an edit."""
         words = shlex.split(line)
+        if words[0] == "retitle":
+            self.retitle(words[1])
+            self.git("add", "-A")
+            return
         if words[:2] == ["tessr", "relink"]:
             assert len(words) == 4, line
             self.service.relink(words[2], words[3])
@@ -345,6 +402,40 @@ class Names:
         self.push()
         self.git("checkout", "-q", "-B", "work")
 
+    def typed(self, *lines: tuple[int, str]) -> None:
+        """A relink line for each (number, name) added to the moves file by an editor, and staged."""
+        held = self.moves() + [line_of(number, name) for number, name in lines]
+        self.write(MOVES, "".join(f"{line}\n" for line in held))
+        self.git("add", "-A")
+
+    def untyped(self, *numbers: int) -> None:
+        """The relink lines of `numbers` deleted from the moves file by an editor, and staged."""
+        gone = tuple(f"relink\tDEC-{number}\t" for number in numbers)
+        self.write(MOVES, "".join(f"{line}\n" for line in self.moves() if not line.startswith(gone)))
+        self.git("add", "-A")
+
+    def told(self, kind: str, *arguments: str) -> list[str]:
+        """The lines `notice[<kind>]` that `tessr check` prints."""
+        ran = self.world.tessr(self.repo, "check", *arguments)
+        return [line for line in (ran.out + ran.err).splitlines() if line.startswith(f"tessr: notice[{kind}]")]
+
+    def folder(self, tree: str) -> dict[str, str]:
+        """The title of each file of the folder in `tree`."""
+        listed = self.git("ls-files", FOLDER) if tree == "staged" else self.git(
+            "ls-tree", "-r", "--name-only", "HEAD" if tree == "HEAD" else self.main, FOLDER)
+        return {path: title_of(self.held(path, tree)) for path in listed.splitlines()}
+
+    def wrong_offers(self, tree: str = "staged", titles: dict[int, str] | None = None) -> list[str]:
+        """Each `next:` of `check` and of `resolve` that offers a number a file ADR-5.2 withholds: another number's
+        document, or any file but its own document where that stands. `titles` holds the title each number was given
+        under, those of the documents `main` began with when absent."""
+        titles, held = titles or {number: SUBJECTS[number] for number in self.numbers}, self.folder(tree)
+        printed = [error["next"] for error in self.errors(tree)]
+        printed += [end[1] for end in self.ends(*titles, tree=tree).values() if end[0].startswith("E-")]
+        return [f"{entry} the file {path}, \"{held[path]}\": {line}"
+                for line in printed for entry, path in sorted(offers(line)) if held[path] != titles[int(entry[4:])]
+                and (held[path] in titles.values() or titles[int(entry[4:])] in held.values())]
+
     def moves(self) -> list[str]:
         path = self.repo / MOVES
         return path.read_text("utf-8").splitlines() if path.exists() else []
@@ -390,9 +481,35 @@ def exchanged(world, act: str, commits: int = 1, **options) -> Names:
     return names
 
 
+def refused(act: str) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+    """What `check` says of `act`, any file of it edited or not, as `answered` reads it: the relink of each number that
+    moved, and the files that the choice asks a new title of, none in a shift."""
+    homes = {"DEC-5": at("old"), "DEC-6": at("other"), "DEC-7": at("last")}
+    asks = () if act == "shift" else tuple(sorted(homes[entry] for entry in ENDS[act]))
+    found = {("E-ENTRY-UNBOUND", homes[entry]): (f"tessr relink {entry} {path}", asks)
+             for entry, (path, _) in ENDS[act].items()}
+    if act == "shift":
+        found["E-ENTRY-UNREGISTERED", at("third")] = (relink(6, "third"), ())
+    return found
+
+
+def answered(lines: dict[tuple[str, str], str]) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+    """Each line of `Names.lines` as its first action and the files it asks a new title of, in the order it names them."""
+    return {key: (choice[0], tuple(choice[1])) if (choice := asked(line)) else (line, ()) for key, line in lines.items()}
+
+
 def relinks(act: str) -> list[str]:
     """The line of each number `act` moved, in the numbers' order."""
     return [f"tessr relink {entry} {path}" for entry, (path, _) in ENDS[act].items()]
+
+
+def numbers(act: str) -> list[int]:
+    return [int(entry[4:]) for entry in ENDS[act]]
+
+
+def files(act: str) -> list[str]:
+    """The names that hold a document of `act` once it is made."""
+    return [Path(path).stem for path, _ in ENDS[act].values()]
 
 
 def with_its_lines(world, act: str, commits: int = 1, **options) -> Names:
