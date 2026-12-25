@@ -55,20 +55,22 @@ def edited(names: Names, name: str, title: str) -> None:
 
 
 def asking(world, tree: tuple[str, str, bool], **options) -> tuple[Names, str, str, str]:
-    """The tree, staged; the file that no entry holds, the one DEC-5 is bound at, and the one that is its document."""
+    """The tree, staged; the file that no entry holds, the one DEC-5 is bound at, and the one that is its document. DEC-5 is
+    bound at its recorded place, where a file stands: at `old.md` until `tessr sync` has recorded the line."""
     act, title, recorded = tree
     if act == "moves":
         names = Names(world, **options)
         names.renamed([("old", "fresh")])
-        held, asked, own_file = "old", "fresh", "fresh"
+        own_file, page = "fresh", "old"
     else:
         names = moved_on_main(world, title, recorded, **options)
-        held, asked, own_file = "fresh", "old", "old" if act == "back" else "fresh"
+        own_file, page = ("old", "fresh") if act == "back" else ("fresh", "old")
         if act == "back":
             names.renamed([("fresh", "old")])
     edited(names, own_file, title)
-    names.write(held if own_file == asked else asked, new_text("Arrivals"))
+    names.write(page, new_text("Arrivals"))
     names.git("add", "-A")
+    held, asked = ("fresh", "old") if recorded else ("old", "fresh")
     return names, asked, held, own_file
 
 
@@ -122,6 +124,8 @@ def answers(names: Names, asked: str, held: str, own_file: str, page: str) -> di
             page = "spare"
     else:
         page = adopted(names, asked, "spare")
+    if [error["code"] for error in names.errors()] == ["E-MOVES-LINE"]:
+        names.untyped(5)
     ends = {"DEC-5": (at(own_file), title_of(names.text(own_file))), **own(_6="other")}
     if page != "deleted":
         ends["DEC-7"] = (at(page), "Arrivals")
@@ -189,7 +193,7 @@ def test_the_message_says_how_a_page_with_no_title_began(world, text, was):
     names.write("old", "Another first line, of a later day.\n\nAnd more.\n")
     names.write("fresh", new_text("Arrivals"))
     names.git("add", "-A")
-    question(names, "old", "fresh", was)
+    question(names, "fresh", "old", was)
 
 
 def test_in_a_clone_that_lacks_the_recorded_text_the_message_starts_at_the_file(world):
@@ -216,8 +220,8 @@ def test_in_a_clone_that_lacks_the_recorded_text_the_message_starts_at_the_file(
     names.write("fresh", new_text("Arrivals"))
     names.git("add", "-A")
     [error] = names.errors()
-    assert (error["location"], error["next"]) == (at("last"), beside(7, "fresh", "last"))
-    assert error["message"] == message("", "fresh", 7)
+    assert (error["location"], error["next"]) == (at("fresh"), beside(7, "last", "fresh"))
+    assert error["message"] == message("", "last", 7)
 
 
 # -- the trees beside these -----------------------------------------------------------------------------------------------
