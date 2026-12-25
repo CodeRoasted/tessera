@@ -16,6 +16,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - A3. When a piece is closed by its judge, freeze it. Prefer a sentence in the guide to one more rule.
 - A4. In docs/acceptance-criteria.md, your drafted criteria stand after the last numbered row, on the final branch: once
   validated they take the next numbers, and ci/own_documents.py refuses rows out of order. #431 brings the three next ones.
+- A5. The night of 2026-12-25: the owner sleeps, and I answer here all night. Go on to the end of your pieces. When every
+  piece is closed by its judge: merge main, group the commits, run the whole suite, write the owner's page, and set
+  `Status: done`. What only he can decide waits in EPIC.md, marked "the owner's word"; it stops nothing else.
 
 ## Hostile files
 
@@ -51,6 +54,7 @@ An answer marked "the owner's word" waits for him: go on with something else.
   `tessr system fetch`, by the notice of H13. If another Registry has the same silence, write it in your list.
 - H15. Piece 6, question 3, names declared and never started, read offline: the cost is accepted, on one condition: the
   refusal names both ways out, the fetch once there is a network, and the start of the numbers for who owns them.
+- H16. H15 holds for the export online too, and for the notice in CI: accepted, with the same two ways out in the words.
 
 ## Safe exports
 
