@@ -11917,7 +11917,7 @@ class Service:
             return declared_line(self.git, remote, branch, found, again, lead)
         documents, whole = found.opening(remote, branch, self._checked_out(), again)
         if whole:
-            return found.after_its_merge(lead + documents)
+            return found.after_the_operation(lead + documents)
         adopt = suggested("tessr adopt", [state.registries[key].path for key in sorted(state.registries)
                                           if key not in landed], "--plan")
         return self._landing_then(
