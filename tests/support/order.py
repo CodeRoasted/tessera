@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import islice
 from typing import Protocol
 
@@ -35,7 +35,7 @@ LONGEST = {
 `--durations=25` of the six Linux parts of three hosted runs (51357412712, 51351911948 and 51309000232, 2026-12-23,
 the mean of the three), so that the order never depends on the machine or on the previous run. A parametrised test is
 named once, with the mean seconds of a case, or by its one long case, whose other cases are then not named. A test of a
-file in `WHOLE_FILES` is not named here: it goes with its file. The slow half runs serially and deals nothing. A name
+file in `WHOLE_FILES` is not named here: it goes with its file. The slow half has `SLOWEST`. A name
 that goes stale only loses its place in the order: which tests run does not depend on this list."""
 
 
@@ -61,13 +61,43 @@ each of its tests that `--durations=25` names, and for every test of the file 1.
 name."""
 
 
+SLOWEST = {
+    "tests/citations/test_scopes.py::test_ac428_a_slow_transfer_completes_in_system_fetch_and_a_lazy_check_stops_at_sixty_seconds": 194,
+    "tests/engine/test_engine_reader.py::test_ac307_a_reader_late_on_every_request_adds_at_most_one_line_a_minute": 125,
+    "tests/citations/test_scopes.py::test_ac428_an_engine_paused_mid_fetch_fails_engine_lost_ninety_seconds_after_its_last_interim_answer": 107,
+    "tests/engine/test_engine_interim_records.py::test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_the_mint_behind_it": 99,
+    "tests/engine/test_engine_interim_records.py::test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as_with_no_hold": 84,
+    "tests/recovery/test_restore_record.py::test_ac447_over_a_seeded_sequence_of_two_clones_each_number_keeps_one_locator_and_each_name_one_number": 62,
+    "tests/citations/test_scopes.py::test_ac426_a_scope_fetch_runs_beside_the_queue_and_a_check_does_not_wait_on_its_lock": 58,
+    "tests/engine/test_engine_interim.py::test_ac520_a_mint_that_retries_past_the_bound_is_answered_and_tells_the_mint_queued_behind_it": 48,
+    "tests/engine/test_engine_interim_records.py::test_ac587_a_judgement_stalled_after_rewriting_a_record_it_held_sends_nothing_and_is_lost_at_the_bound": 44,
+    "tests/engine/test_engine_interim_records.py::test_ac587_a_judgement_stalled_before_its_first_record_sends_nothing_and_is_lost_at_the_bound": 43,
+    "tests/engine/test_engine_pool_line.py::test_ac250_the_hook_s_check_sent_during_a_cold_full_build_blames_before_32_of_the_build_s_blames": 39,
+    "tests/citations/test_scopes.py::test_ac428_a_transfer_that_pauses_thirty_seconds_fails_as_a_failed_fetch": 37,
+    "tests/engine/test_engine_interim.py::test_ac520_a_mint_whose_push_never_ends_receives_no_interim_answer_and_is_lost": 33,
+    "tests/registries/test_allocator_concurrency.py::test_single_client_latency": 25,
+    "tests/registries/test_drafts_validation_time.py::test_the_validation_of_three_drafts_answers_within_the_engines_answer_bound": 24,
+    "tests/citations/test_scopes.py::test_adr3_4_an_interim_answer_comes_only_while_bytes_arrive": 23,
+    "tests/registries/test_allocator_concurrency.py::test_fairness_two_clones_sustained": 22,
+    "tests/engine/test_engine_interim.py::test_ac520_a_mint_that_wins_its_first_attempt_receives_no_interim_answer": 15,
+    "tests/doors/test_cli_system_graph.py::test_ac323_a_warm_graph_takes_at_most_3_times_a_warm_check": 14,
+    "tests/registries/test_drafted_pool.py::test_ac589_a_cold_validation_grants_and_writes_the_same_bytes_at_one_worker_and_at_one_per_cpu": 6,
+    "tests/doors/test_hint.py::test_ac559_the_door_waits_for_the_start_it_requests": 2,
+    "tests/citations/test_find_order.py::test_ac580_a_query_over_its_budget_is_refused_in_under_50_ms": 1,
+}
+"""The tests marked `slow`, with their seconds, a parametrised one by the mean of its cases: the mean of three hosted
+Linux runs (51652322355, 51644933058 and 51654994477, 2026-12-24, their artifact of the slow part). `--shard` deals
+them by these seconds. A slow test that is not here is dealt as the mean of those that are, so a new one joins with no
+edit; its seconds here only make the parts more even."""
+
+
 class Item(Protocol):
     nodeid: str
 
 
-def listed(nodeid: str) -> str | None:
-    """The name `LONGEST` holds for a test, its case's or its function's, or None."""
-    return next((name for name in (nodeid, nodeid.partition("[")[0]) if name in LONGEST), None)
+def listed(nodeid: str, among: Mapping[str, int] = LONGEST) -> str | None:
+    """The name `among` holds for a test, its case's or its function's, or None."""
+    return next((name for name in (nodeid, nodeid.partition("[")[0]) if name in among), None)
 
 
 def dealt(items: Sequence[Item], workers: int) -> list[Item]:
