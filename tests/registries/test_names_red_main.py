@@ -9,7 +9,7 @@ import re
 import pytest
 
 from support.exchanged import (ACTS, ENDS, EXCHANGE, HOMES, MOVES, SHIFT, SUBJECTS, Names, actions, answered, at,
-                               exchanged, files, new_text, numbers, outright, own, refused, relink, relinks)
+                               exchanged, files, new_name, new_text, numbers, outright, own, refused, relink, relinks)
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
 KEEP = "keep the one line that says where DEC-{} is: edit or delete the line in .tessera/moves"
@@ -284,7 +284,7 @@ def test_a_shift_of_unrecorded_lines_whose_last_file_is_deleted_runs_each_line_o
             done.append(error["next"])
             for each in actions(error["next"], at("fresh"))[0] if "<a new name>" in error["next"] else [error["next"]]:
                 names.run(each)
-    assert done == ["deleted DEC-6", f"git mv {at('other')} <a new name>", "deleted DEC-5", relink(5, "fresh")]
+    assert done == ["deleted DEC-6", new_name("other"), "deleted DEC-5", relink(5, "fresh")]
     names.run(f"git checkout {before} -- {at('other')}")
     ends = own(_5="fresh", _6="other")
     assert (names.errors(), names.ends(5, 6)) == ([], ends)

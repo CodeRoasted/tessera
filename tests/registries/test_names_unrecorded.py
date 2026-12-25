@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from support.exchanged import (ENDS, SHIFT, Names, actions, at, new_text, own, plan, relink,
+from support.exchanged import (ENDS, SHIFT, Names, actions, at, new_name, new_text, own, plan, relink,
                                relinks, with_its_lines)
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -66,7 +66,7 @@ def test_a_new_page_at_a_name_whose_lines_are_not_recorded_waits_for_the_sync_or
     # refs: AC-28, ADR-5.2
     names = landed_unrecorded(world)
     names.holds({"old": new_text("Arrivals")})
-    line = f"git mv {at('old')} <a new name>"
+    line = new_name("old")
     assert names.lines() == dict.fromkeys(((UNBOUND, at("old")), (UNBOUND, at("other")), (UNREGISTERED, at("third"))),
                                           line)
     page = "old"

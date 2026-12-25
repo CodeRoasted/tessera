@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import EXCHANGE, SHIFT, Names, answered, at, new_text, offers, own, refused, relink
+from support.exchanged import EXCHANGE, SHIFT, Names, answered, at, beside, new_text, offers, own, refused, relink
 
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
 
@@ -24,16 +24,16 @@ def on_side(names: Names) -> None:
     names.git("checkout", "-q", "-B", "work")
 
 
-@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside-a-retirement"])
-def test_a_document_moved_on_both_sides_waits_for_the_merge_then_takes_the_name_kept(world, beside):
+@pytest.mark.parametrize("beside_it", [False, True], ids=["alone", "beside-a-retirement"])
+def test_a_document_moved_on_both_sides_waits_for_the_merge_then_takes_the_name_kept(world, beside_it):
     # refs: AC-28, AC-30, ADR-5.2
     """The branch may also have retired DEC-6 and given its name to DEC-7's document."""
-    names = forked(world, (5, 6, 7) if beside else (5, 6))
+    names = forked(world, (5, 6, 7) if beside_it else (5, 6))
     names.on_main(lambda: [names.renamed([("old", "fourth")]), names.run(relink(5, "fourth"))])
     names.recorded()
     on_side(names)
     names.renamed([("old", "third")])
-    if beside:
+    if beside_it:
         names.service.retire("DEC-6", "", force=True)
         names.git("mv", "-f", at("last"), at("other"))
         names.git("add", "-A")
@@ -46,7 +46,7 @@ def test_a_document_moved_on_both_sides_waits_for_the_merge_then_takes_the_name_
     names.git("add", "-A")
     assert names.lines()[UNREGISTERED, at("third")] == relink(5, "third")
     names.run(relink(5, "third"))
-    if beside:
+    if beside_it:
         for line in [line for line in names.lines().values() if line == f"git mv {at('other')} {at('last')}"]:
             names.run(line)
         ends = own(_5="third", _7="last")
@@ -55,6 +55,42 @@ def test_a_document_moved_on_both_sides_waits_for_the_merge_then_takes_the_name_
     found = names.errors()
     assert (found, names.ends(*(int(entry[4:]) for entry in ends))) == ([], ends)
     names.commit("merged")
+    names.lands("squash", ends)
+
+
+@pytest.mark.parametrize("beside_it", [False, True], ids=["alone", "beside-a-retirement"])
+@pytest.mark.parametrize("answer", ["in-the-merge", "once-committed"])
+def test_a_document_moved_on_both_sides_and_edited_gets_a_choice_that_resolve_repeats(world, answer, beside_it):
+    # refs: AC-28, AC-30, ADR-5.2
+    """Its title alone says whose it is, so the merge is followed by a choice and by no line outright."""
+    names = forked(world, (5, 6, 7) if beside_it else (5, 6))
+    names.on_main(lambda: [names.renamed([("old", "fourth")]), names.run(relink(5, "fourth"))])
+    names.recorded()
+    on_side(names)
+    names.renamed([("old", "third")])
+    names.append("third")
+    if beside_it:
+        names.service.retire("DEC-6", "", force=True)
+        names.git("mv", "-f", at("last"), at("other"))
+    names.git("add", "-A")
+    assert names.lines()[UNREGISTERED, at("third")] == "git merge main"
+    names.commit("moved here, and edited")
+    names.world.git(names.repo, "merge", "-q", "--no-commit", "--no-ff", "main", check=False)
+    names.git("rm", "-q", "-f", "--ignore-unmatch", at("old"), at("fourth"))
+    names.git("add", "-A")
+    if answer == "once-committed":
+        names.commit("merged")
+    tree = "staged" if answer == "in-the-merge" else "HEAD"
+    assert names.lines(tree)[UNREGISTERED, at("third")] == beside(5, None, "third")
+    assert names.ends(5, tree=tree)["DEC-5"][1] == (
+        f"if this tree holds the document under another name: {relink(5, 'third')}")
+    names.run(relink(5, "third"))
+    if beside_it:
+        assert f"git mv {at('other')} {at('last')}" in names.lines().values()
+        names.run(f"git mv {at('other')} {at('last')}")
+    ends = own(_5="third", _7="last") if beside_it else own(_5="third", _6="other")
+    assert (names.errors(), names.ends(*(int(entry[4:]) for entry in ends))) == ([], ends)
+    names.commit("answered")
     names.lands("squash", ends)
 
 
