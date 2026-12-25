@@ -17349,11 +17349,20 @@ And:
   construct. On a line `ADR-1 <!-- tessr:ignore a --> <!-- tessr:ignore b -->`, `directives` holds two items: the first
   has one item in `unread`, and the second has `unread` empty and `same_as` the line and column of the first. Neither is
   `E-IGNORE-UNUSED`. On a line with two directives and nothing else, both are.
-- With `exclude = ["*a*a*a*a*a*a*a*a*a*a*a*a*b"]` in the staged configuration and a file whose name is 60 `a`, `tessr
-  check --tree staged` and `tessr setup validate --worktree` end, with at most 1 s of processor time more than with
-  `exclude = ["b"]`, and the next command is answered. A pattern of 48 stars beside a name of 240 `a` takes at most 32
-  times that of 12 and 60, twice the product of the two lengths. The same pattern in `citations.exclude`,
-  `citations.history` and `links.untracked` does the same. Each pattern of the present tests matches what it matched.
+- With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
+  `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
+  1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
+  `released` lines, and with drafted acts of one Entry at one generation.
+- With the pattern `*a*a*a*a*a*a*a*a*a*a*a*a*b` beside a name of 60 `a`, `tessr check` takes at most 1 s of processor
+  time more than with the pattern `b`, and the next command is answered. It is so in each key that holds patterns, where
+  `check` matches it:
+  - `exclude` of a Registry's storage, staged, with `--tree staged`, and landed on the Default branch: beside a file of
+    the Registry's folder whose name is the 60 `a` then `.md`;
+  - `citations.exclude` and `citations.history`, landed, since a staged one is read only where the change holds nothing
+    else: beside such a file that cites an id;
+  - `links.untracked`, landed: beside a relative link to a file of that name that the tree lacks.
+- A pattern of 48 stars beside a name of 240 `a` takes at most 32 times that of 12 and 60, twice the product of the two
+  lengths. Each pattern of the present tests matches what it matched.
 - Every file of this repository, and random texts made of the constructs above, 32 levels deep at most, give the
   citations, links, headings and anchors they gave before the bound.
 

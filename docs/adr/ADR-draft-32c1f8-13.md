@@ -45,7 +45,8 @@ since its Ledger was never fetched.
   backtracking.
 - **The answer** is linear too. Several directives can take out one line. The first of them, in line and column order,
   lists what the line holds in `unread`. Each later one has `unread` empty and `same_as`, the `<line>:<column>` of the
-  first. Its verdict is the one it would have alone (ADR-8.2).
+  first. Its verdict is the one it would have alone (ADR-8.2). An `E-MOVES-CONFLICT` names five other lines at most
+  (ADR-6.2).
 - **A bound is no time limit.** A file of many megabytes takes its time, and nothing here cuts it.
 
 ### 2.3. A number too long names no Entry
