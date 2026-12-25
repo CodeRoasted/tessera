@@ -23,8 +23,8 @@ COMPOSED = re.compile(r"[\x20-\x7f]?[^\x00-\x7f]+")
 """A run that composition may change: no character composes with an ASCII one before it, but that one."""
 WRITTEN_BREAK = re.compile(r"\\[ntr]")
 TAG = re.compile(r"</?[A-Za-z][^<>]*>")
-BRACKETS = re.compile(r"!?\[|\](?:\((?:[^()]++|\([^()]*\))*+\)|\[[^\[\]]*\])?")
-MARKS = re.compile(r"[*`~]")
+MARKUP = re.compile(r"[*`~]|!?\[|\](?:\((?:[^()]++|\([^()]*\))*+\)|\[[^\[\]]*\])?")
+"""A link's brackets and its destination, then a mark: one pass, as neither starts or ends inside the other."""
 CASED, UNCASED = (re.compile(f"[{character_class(codes)}]") for codes in ("LdN", "o"))
 """A digit, or a letter that has a case; and a letter that has none, which is a word by itself."""
 ZEROS = re.compile(r"0(?<![0-9]0)0*(?=[0-9])")
@@ -47,6 +47,8 @@ class Traced:
     def sub(self, pattern: re.Pattern[str], new: str | Callable[[str], str]) -> Traced:
         if self.lines is None:
             return Traced(pattern.sub(new if isinstance(new, str) else lambda match: new(match[0]), self.text))
+        if pattern.search(self.text) is None:
+            return self
         out: list[str] = []
         lines: list[int] = []
         at = 0
@@ -78,7 +80,7 @@ def decoded(read: Traced) -> Traced:
 
 def bare(read: Traced, tag: str) -> Traced:
     """`read` with its markup out, `tag` in place of each HTML tag."""
-    return read.sub(TAG, tag).sub(BRACKETS, "").sub(MARKS, "")
+    return read.sub(TAG, tag).sub(MARKUP, "")
 
 
 def readings(read: Traced) -> list[Traced]:
@@ -135,6 +137,12 @@ class Words:
     def numbered(self, at: int) -> bool:
         """Whether the word `at` is a number written after the one before it and a `-`."""
         return self.between(at) == "-" and self.exact[at].isdecimal() and self.exact[at].isascii()
+
+    def scoped(self, at: int, scope: str | None) -> bool:
+        """Whether the word `at` is written after this repository's `scope` and `::`."""
+        said = Words(Traced(scope or "")).exact
+        return bool(said) and self.exact[max(at - len(said), 0):at] == said and self.between(at) == "::" \
+            and not self.tied(at - len(said)) and not self.blank(at - len(said), at)
 
     def blank(self, first: int, end: int, but: int = 0) -> bool:
         """Whether a blank stands between two of the words `[first, end)`, before the `but`-th aside."""
@@ -201,14 +209,15 @@ class Thing:
         if self.kind not in PARTED_BY_ANY and not self.blank and words.blank(first, end, self.split):
             return False
         before, after = words.spans[first][0], words.spans[end - 1][1]
-        if self.kind in (NAME, ADDRESS) and foreign(words.text, before, scope) or self.starts and words.numbered(end):
+        if self.kind in (NAME, ADDRESS) and words.text.endswith("::", 0, before) and not words.scoped(first, scope) \
+                or self.starts and words.numbered(end):
             return False
         closed = end + words.numbered(end)
         anchor = words.text.endswith(("#", "#" + self.edges[0]), 0, before) and not words.tied(closed)
         if self.kind == ANCHOR and not anchor:
             return False
         if anchor and (closed == len(words.spans) or words.between(closed)) and any(
-                folded(words.text[:after]).endswith("#" + shown) for shown in self.shown):
+                folded(words.text[max(before - len(self.edges[0]) - 1, 0):after]).replace("_", "-").endswith("#" + shown) for shown in self.shown):
             return False
         if self.whole and (words.tied(first) or words.tied(end)):
             return False
@@ -220,13 +229,6 @@ class Thing:
         return not any(offset <= first and source[first - offset:first - offset + len(other)] == other
                        and (own_case or blank or not words.blank(first - offset, first - offset + len(other)))
                        for offset, other, blank in ((one.offset, one.words, one.blank) for one in self.longer))
-
-
-def foreign(text: str, start: int, scope: str | None) -> bool:
-    """Whether what starts at `start` is another repository's: written after `::`, and that not after this one's
-    `scope`."""
-    return text.endswith("::", 0, start) and not (
-        scope is not None and re.search(rf"(?<![A-Za-z0-9-]){re.escape(scope)}::\Z", text[max(start - 80, 0):start]))
 
 
 class Said:
@@ -263,8 +265,8 @@ class Gate:
         found: dict[tuple[int, str], Thing] = {}
         for number, words in enumerate(said.read if self.by_word else ()):
             source = words.lowered
-            for place, word in enumerate(source):
-                for at, sought, thing in self.by_word.get(word, ()):
+            for place, word in [(place, word) for place, word in enumerate(source) if word in self.by_word]:
+                for at, sought, thing in self.by_word[word]:
                     first = place - at
                     if first >= 0 and source[first:first + len(sought)] == sought and thing.stands(words, first, self.scope):
                         line = said.traced[number].lines[words.spans[first][0]]

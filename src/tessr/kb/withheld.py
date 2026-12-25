@@ -105,11 +105,11 @@ class Withheld:
         titles = {node["title"] for node in shown_nodes if node["title"]}
         read_titles = [read for title in titles for read in distinct(title)]
         self.anchors: dict[tuple[str, ...], tuple[str, ...]] = {}
-        """The anchors of the shown headings, by their words."""
+        """The anchors of the shown headings, by their words, each `_` in one read as a `-`."""
         for text in {read.text for read in read_titles}:
             for words in self.slugs(text):
                 held = self.anchors.get(words.lowered, ())
-                self.anchors[words.lowered] = (*held, *({folded(words.text)} - {*held}))
+                self.anchors[words.lowered] = (*held, *({folded(words.text).replace("_", "-")} - {*held}))
         names = [name for item in graph["names"] if item["address"] in shown for name in item["names"]]
         self.name_around = names_around(names)
         self.title_around = names_around([*names, *(kind["title"] for kind in shown_kinds)])

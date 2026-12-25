@@ -21,7 +21,8 @@ a shown thing; the configuration and the policy file."""
 @dataclass(frozen=True)
 class Residue:
     """A withheld thing standing in the file where no cut reaches it (ADR-30.2.5): the shown `root` it stands in, None
-    for the configuration's and the policy file's; its file and `line`, or the `field` that has no line; `literal`, the
+    for the configuration's and the policy file's; its file and `line`, or the `field` that has no line, `path` for a
+    shown file's path, which `path` then holds whole; `literal`, the
     thing as the repository writes it, or a title that a cut stands in and that cannot be cut; and the `group` it is
     listed under."""
 
@@ -103,23 +104,24 @@ OF_THE_FORMAT = frozenset({
 commit, a word of the configuration's own grammar; and a shown Registry's key, read once as that Registry's."""
 ELSEWHERE = frozenset({"title", "names", "declaration", "table_header", "superseded_by", "equal_titles", "fields"})
 """The keys of a root's line that `strings` reads for themselves, and the copies of what other nodes and its own text
-say."""
+say. Its `resolve` copies its path too."""
 KEYED = {"path": "storage.path", "file_name": "storage.file_name", "sections": "shape.sections",
          "fields": "shape.fields", "forms": "document.labels"}
 """Where `.tessera/registries.toml` declares what the graph gives of a Registry under another key."""
 
 
-def leaves(value: Any, key: str, but: frozenset[str] = OF_THE_FORMAT) -> Iterator[tuple[str, str]]:
-    """Each string of `value`, with its dotted key below `key`."""
+def leaves(value: Any, key: str, but: frozenset[str] = OF_THE_FORMAT,
+           keyed: dict[str, str] = KEYED) -> Iterator[tuple[str, str]]:
+    """Each string of `value`, with its dotted key below `key`, a key of `keyed` written as it says."""
     if isinstance(value, str):
         yield key, value
     elif isinstance(value, dict):
         for name, item in value.items():
             if name not in but:
-                yield from leaves(item, f"{key}.{KEYED.get(name, name)}", but)
+                yield from leaves(item, f"{key}.{keyed.get(name, name)}", but, keyed)
     elif isinstance(value, list):
         for item in value:
-            yield from leaves(item, key, but)
+            yield from leaves(item, key, but, keyed)
 
 
 def strings(read: Read) -> Iterator[Written]:
@@ -184,15 +186,14 @@ def _root(line: dict[str, Any], node: dict[str, Any], held: str, paths: set[str]
     for name, value in line.items():
         if name not in ELSEWHERE | OF_THE_FORMAT:
             said += ((field.removeprefix("resolve."), text) for field, text in
-                     leaves(value, name, OF_THE_FORMAT | {"superseded_by"}))
+                     leaves(value, name, OF_THE_FORMAT | {"superseded_by", "path"}, {}))
     for field, text in dict.fromkeys(said):
         if text == line.get("path"):
-            if text in paths:
-                continue
-            paths.add(text)
-        elif " ".join(text.split()) in held:
-            continue
-        yield at_field(address, field, HISTORY if field.partition(".")[0] in HISTORIES else NAME, text)
+            if text not in paths:
+                paths.add(text)
+                yield Written(address, text, "path", NAME, text, text)
+        elif " ".join(text.split()) not in held:
+            yield at_field(address, field, HISTORY if field.partition(".")[0] in HISTORIES else NAME, text)
 
 
 # -- the places ----------------------------------------------------------------------------------------------------

@@ -93,8 +93,9 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
     for group, listed in itertools.groupby(places, key=lambda place: place["group"]):
         out.append(f"{WAYS_OUT[group]}{WORDS_MAY_STAY if group == TEXT and dangling == 'redact' else ''}:\n")
         for place in listed:
-            where = f"{place['path']}:{place['line']}" if place["line"] is not None else place["field"]
-            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}  {escaped(place['literal'])}\n")
+            where = f"{place['path']}:{place['line']}  " if place["line"] is not None else \
+                f"{place['path']}  holds " if place["field"] == "path" else f"{place['field']}  "
+            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}{escaped(place['literal'])}\n")
     return "".join(out)
 
 
