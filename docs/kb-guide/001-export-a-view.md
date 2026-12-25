@@ -81,7 +81,12 @@ citations per Scope, and any residue (section 6.7). It reads any tree, the worki
 and writes nothing. Run it before the first export of a view, and after you change its policy. `--json` prints the
 same plan as one JSON object.
 
-Before you publish a file, read section 4.1: it says what no policy hides.
+Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1) and,
+under `redact`, names each withheld title your text may still show, with its count of lines. Where it names one, at a
+terminal, it then asks `write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is refused
+`E-KB-CONFIRM`. With no terminal it says the same on standard error and writes. With `--json` the record holds it, in
+`notice` and `unrefused`, a list that is empty when no title was seen, so a job can refuse by itself. Have a person read
+once what a job that publishes prints and the file it writes.
 
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
@@ -221,7 +226,9 @@ Each place is listed with its Entry, its file and line or its field, and what wa
 
 - a line of a file: rewrite it;
 - the history, such as a retirement's reason: set `history = false`, or exclude the Entry;
-- the name of a shown Entry or of its file: rename it, or exclude the Entry;
+- the name of a shown Entry or of its file: rename it, or exclude the Entry. With `011-ci.md` withheld and
+  `011-ci-action.md` shown, the list says that `011-ci-action.md` holds `011-ci`, since the shown name tells the
+  withheld one. Every such file is listed at once, so you can rename or exclude them all before you run it again;
 - the configuration: rewrite the line and land it, or leave the Registry out of the view. A Registry's path is changed
   by `tessr registry move`, which moves its files too, and its key by no command. For the view's own name, `repository`
   or `open`, rewrite the view.

@@ -719,7 +719,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     word before or after. So `release-notes.md` is not `notes.md`, and `old-001-acquire-initech.md` is a hit.
 
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
-    without: `2026.notes.md` shown is no hit of `notes.md`. Nor is a page or a slug just after a `#`, where a shown
+    without: `2026.notes.md` shown is no hit of `notes.md`. Where the withheld last name tells, only whole components of
+    that path shield it, the shown side's own folder or file: `001-acquire-initech.md` is a hit in a shown
+    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown
     heading has that anchor. The configuration file, which declares a Registry's own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
     `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
@@ -729,22 +731,23 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       each former one.
     - *Each name* of a withheld Global entry, an ended one included, and its slugs as anchors alone.
     - *The title* of each other withheld Entry, and of each withheld section of a shown one, in each of its readings
-      that holds two words or more and is no shown node's title, with the slugs of that reading. Of a title of one word,
-      the slugs are read, as anchors alone: GitHub's of `Node.js` is `nodejs`, and of `I/O` is `io`, which are words. An
+      that holds two words or more and is no shown node's title, with the slugs of that reading. A slug of one word
+      is read as an anchor alone: GitHub's of `Node.js` is `nodejs`, and of `I/O` is `io`, which are words. An
       Entry the tree no longer holds has its `last_title` (section 2.1).
-    - *A Registry the view shows nothing of*: its title as a title, its key and its folder each as a page. Written
-      whole, a longer title, key or folder of a shown Registry is no hit of one: `User guide in depth` does not say
-      `User guide`.
+    - *A Registry the view shows nothing of*: its title as a title, and as a page its key, and its folder, where it is
+      stored in one. Written whole, a longer title, key or folder of a shown Registry is no hit of one:
+      `User guide in depth` does not say `User guide`.
     - An Address or a name written after `::` is another repository's, and no hit, unless the scope before it is this
       one's. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address first
       (ADR-23.2.3).
     - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
       withheld, as the Citation grammar reads it. It shields a withheld title as it does a name, and no slug.
-  - **What the file says of itself is no hit.** A name, a title or a page that is, whole, one of these is not looked
-    for: the project's name, the scope, a scope of `open`; and of a shown Registry, its title, its key, its prefix, a
-    former one, and the section titles, field names and enum values it declares. `Architecture decision records` is
-    often a name and a title, and `Alternatives rejected` a section's: the default view of one Registry would be refused
-    for its own declaration. The title `Falcon Wing decisions` is still a hit of the withheld name `Falcon Wing`.
+  - **What the file says of itself is no hit.** A name or a title that is, whole, one of these is not looked for: the
+    project's name, the scope, a scope of `open`; and of a shown Registry, its key, its title, its prefix, a former one,
+    and the section titles, field names and enum values it declares. Nor is a page that is one of the first three or a
+    shown Registry's key; any other is a path, which no policy lets out. `Architecture decision records` is often a name
+    and a title, and `Alternatives rejected` a section's: the default view of one Registry would be refused for its own
+    declaration. The title `Falcon Wing decisions` is still a hit of the withheld name `Falcon Wing`.
   - **Under `block`, the words are read where no Citation is listed**: in the strings that stand in no root's text, a
     table's header, a reason, and in the text of an Entry that the tree no longer holds, whose citations the graph does
     not give. The refusal `block` promises would not see one there.
@@ -753,20 +756,22 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     or a withheld file however many entries it holds, is listed once a line or once a field, by the longest of its
     things that stands there, the first in the order of their code points where two are as long. The exporter never
     rewrites prose (RUL-147.1).
-  - **Under `redact`, `--plan` also names each withheld title that is not refused and that the view may still show**:
-    one whose words stand in the served text in any case, on lines where the gate finds no hit of it. It is a title of
-    one word, or one written with other capitals, and the owner alone knows which is a common word. Each is listed once,
-    after the places, with its Address and its count of such lines, and refuses nothing. In `--json` they are
-    `unrefused`, each `{"address", "title", "lines"}`, in the graph's order.
+  - **Under `redact`, `--plan` also names each withheld title whose words stand in the served text in any case, on lines
+    where the gate finds no hit of it**, unless it is a shown node's title or one the file says of itself. The owner
+    alone knows which is a common word. Each is listed once, after the places, with its Address and its count of such
+    lines, and refuses nothing. In `--json` they are `unrefused`, each `{"address", "title", "lines"}`, in the graph's
+    order. The export prints the same list before it writes (section 2.8).
   - **In `--json`, a place has six keys**, all present in each: `root`, the shown Entry's Address, `null` for the
-    configuration's and the policy file's; `path` and `line`, or `field` where the place has no line, the others `null`;
-    `literal`, the withheld thing as the repository writes it; and `group`, `text`, `history`, `name` or
-    `configuration`, in the order of the table below. The field of a string of the configuration or of the policy file
-    is its dotted key: `registries.adr.title`, `project.name`, `views.public.repository`, and `registries.adr` and
-    `views.public` for a Registry's key and the view's name.
-  - **The refusal says what to do, by kind of place.** The places are listed in four groups, in this order, each under
-    its way out, and `next:` is the one of the first place listed. `<again>` is `tessr kb export <view>`, with `--policy
-    <file>` and `--tree <rev>` when the command had them, `--tree` in the second and third groups alone:
+    configuration's and the policy file's; `path` and `line`, or `field` where the place has no line, the others `null`,
+    but for a shown file's path, whose `field` is `path` and whose `path` is that path, whole; `literal`, the withheld
+    thing as the repository writes it; and `group`, `text`, `history`, `name` or `configuration`, in the order of the
+    table below. The field of a string of the configuration or of the policy file is its dotted key:
+    `registries.adr.title`, `project.name`, `views.public.repository`, and `registries.adr` and `views.public` for a
+    Registry's key and the view's name.
+  - **The refusal says what to do, by kind of place.** The places are listed, all of them at once, in the refusal as in
+    `--plan`, in four groups, in this order, each under its way out, and `next:` is the one of the first place listed.
+    `<again>` is `tessr kb export <view>`, with `--policy <file>` and `--tree <rev>` when the command had them, `--tree`
+    in the second and third groups alone:
 
     | The group | The place | Its way out, over the group | `next:` |
     |---|---|---|---|
@@ -774,10 +779,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     | `history` | what nobody can rewrite: a reason, an ended name, a text the tree no longer holds | leave it out with `history = false`, or exclude the Entry | `write history = false under [views.<view>] in <policy file>, then run: <again> --plan` |
     | `name` | the name of a shown thing: a file's path, a row's key, a declared name, a refused `resolve` | rename it, or exclude the Entry | `add "<Address or name>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan`, and the Registry's key in place of an Address for the path of a file that holds several entries |
     | `configuration` | a Registry's title, what it declares, the project's name, the scope | rewrite it and land it, or leave the Registry out | `rewrite <the dotted key, down to its table> in .tessera/registries.toml and land it on the default branch, then run: <again> --plan` |
-    | | a Registry's path or its file-name template | the same | `move the files of <key> with tessr registry move and land it on the default branch, then run: <again> --plan`: edited by hand, the path would leave the files behind. The Global registry's, which that command does not move, is rewritten as a title is |
+    | | a Registry's path or its file-name template | the same, by `tessr registry move` | `move the files of <key> to another folder and land the move on the default branch, then run: <again> --plan`: edited by hand, the path would leave the files behind. The Global registry's, which that command does not move, is rewritten as a title is |
     | | a Registry's key, which no command renames | leave the Registry out | `add "<key>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan` |
     | | the policy file: the view's name, `repository` or `open` | rewrite the view | `rewrite [views.<view>] in <policy file>, then run: <again> --plan`, and for the view's name `rename [views.<view>] in <policy file>, then plan the view by its new name`, with no command |
 
+    - A shown file's path is listed whole, with the withheld name that stands in it,
+      `<root>  <path>  holds <literal>`: `UGD-11  docs/user-guide-depth/011-ci-action.md  holds 011-ci`, where
+      `011-ci.md` is withheld. Registries that number documents on the same subjects meet it often, and one run names
+      every file to rename or exclude.
     - Under `redact`, the first group also says that `dangling = "remove"` lets an Address, a name and a title stay,
       and never a path: the way out when the titles are commands or common phrases.
     - Under `block`, an Entry excluded so may leave citations that name it. The next plan lists them, and
@@ -792,18 +801,19 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 
     | Withheld | Every policy: a path | `redact` | Titles | Addresses | Names | The Registry's title, key, folder |
     |---|---|---|---|---|---|---|
-    | `acceptance` | 8 | 672 | 646 | 18 | 0 | 0 |
+    | `acceptance` | 8 | 675 | 649 | 18 | 0 | 0 |
     | `adr` | 0 | 1 051 | 6 | 867 | 0 | 326 |
     | `cases` | 0 | 49 | 6 | 38 | 0 | 5 |
-    | `examples` | 0 | 6 415 | 6 406 | 2 | 0 | 12 |
+    | `examples` | 0 | 6 541 | 6 532 | 2 | 0 | 12 |
     | `kb-guide` | 0 | 7 | 1 | 0 | 0 | 6 |
     | `rulings` | 28 | 50 | 11 | 14 | 0 | 27 |
-    | `user-guide` | 11 | 51 | 5 | 19 | 0 | 30 |
+    | `user-guide` | 34 | 74 | 5 | 19 | 0 | 30 |
     | `user-guide-depth` | 3 | 10 | 0 | 3 | 0 | 7 |
-    | `lexicon` | 60 | 1 054 | 0 | 53 | 965 | 49 |
+    | `lexicon` | 60 | 1 060 | 0 | 53 | 971 | 49 |
 
     The criteria's titles stand mostly in lists that copy them, which the gate is right to refuse. The examples' are
-    commands: `redact` is of no use there, and `remove` lets words stay.
+    commands: `redact` is of no use there, and `remove` lets words stay. Of the 34 lines for `user-guide`, 5 are the
+    paths of shown entries, `011-ci-action.md` for `011-ci.md`: a number and a word that two registries share.
   - **Alternatives rejected.**
     - One rule per form, a list of attributes and of places: each round of review found a form the list lacked.
     - What a markdown renderer shows: a test would need the product's parser to say what is right, and text in a
@@ -1340,6 +1350,25 @@ import them into the engine of a knowledge folder.
     `E-KB-SCOPE`, its `next:` `tessr system fetch`: an access failure is never an error to a fetch (ADR-33.2.3), so a CI
     job that cannot read the foreign repository would publish, green, a file whose foreign citations can never bind; a
     view that does not need them takes the scope out of `open`.
+  - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1; decided, not built). The export of
+    a view that withholds anything, once nothing refuses it and before it writes, prints a notice of two sentences, then
+    under `redact` the list of section 2.5 where it holds a title, under `withheld titles the text may still show:`, one
+    line each, its Address, title and count of lines:
+
+    ```
+    tessr: notice[export]: No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" its title, written as words, may stay.
+      A published file cannot be called back: read it before you send it.
+    ```
+
+    Where that list holds a title, and standard input and output are a terminal, it then asks `write the file? [y/N]`.
+    `y` or `yes`, in any case, writes it; any other answer, and the end of the input, write nothing and are refused
+    `E-KB-CONFIRM`, exit 1, `next:` the same command with `--plan`; an interrupt ends with status 130, as at every
+    question. Where the list is empty it asks nothing and writes. With no terminal it asks nothing either: the text goes
+    to standard error and the export goes on. With `--json` it asks nothing
+    and prints nothing more: the record holds the sentences in `notice` and the list in `unrefused`, present and
+    empty where no title was seen, so that a job can refuse by itself. A view that withholds nothing prints none of it,
+    and `--plan` never asks. **What breaks if this is wrong:** a person who never learnt of `--plan` publishes what they
+    think the policy hid.
   - `--plan` lists the links to files that are no Entry's document as a group of their own, "targets that are no
     Entry": a file carries Entries' documents alone, so a measurement's results beside its Entry are not in it.
   - **A foreign break stops publication unless the view allows it, and then the file marks it.** The judgement is the
@@ -1396,7 +1425,8 @@ therefore still tells:
   `docs/pub/notes.md` shown, stays even in an `href` that resolves to a withheld `docs/priv/notes.md`, unless a Citation
   covers it. So does a name that is one run, numbers alone, or a prefix and a number, `rulings`, `2026-12-23` or
   `ADR-002`, with no extension and no `/` or `\` beside it, or where a `-` or a `_` ties it to another word,
-  `old-rulings.md`. So does a path broken over two lines;
+  `old-rulings.md`. So does a page that is the project's name, the scope, a scope of `open` or a shown Registry's key.
+  So does a path broken over two lines;
 - **the gaps between shown numbers**: `ADR-12` and `ADR-14` shown say `ADR-13` exists, though the reader answers
   `ADR-13` as never allocated; and a section's number the same;
 - **that something was withheld, and at how many places**: each `[withheld]`, and anywhere in the file the stamp's
