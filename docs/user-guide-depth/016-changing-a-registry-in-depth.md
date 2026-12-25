@@ -340,12 +340,14 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 
 A copy can stand under the key of a declared Registry too. The line then starts with `ref`, and that Registry alone
 waits. Where the Ledger does not contain the copy, the line ends `at counter 4, which refs/tessera/alloc/dec does not
-contain`. Keep such a copy until you know whose numbers it holds: `tessr mint` passes over them while it stands. Two
-more acts wait for it: the start of a missing Ledger that it names, and the taking of a prefix that it records.
+contain`. Keep such a copy until you know whose numbers it holds. `tessr mint` passes over the numbers of the copies
+that its clone has fetched: one pushed since is not seen, which matters only where the Ledger was set back by hand. Two
+more acts wait for a copy: the start of a missing Ledger that it names, and the taking of a prefix that it records.
 
 `tessr ledger purge dec-bak --plan` deletes nothing, and prints the way out. Where nothing would be lost, that is `git
 push --force-with-lease=<ref>:<commit> origin :<ref>`, which git refuses if the ref moved since. No command brings a
-deleted ref back. Another repository's Ledger under its own key is no copy, and `tessr ledger purge` ends it (UG-18.3).
+deleted ref back. Another repository's Ledger under its own key is no copy: under a key that you do not declare, it
+stops every command that converges while it holds an active row, until `tessr ledger purge` ends it (UG-18.3).
 
 The refusal of an active row is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the
 first of them. Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:
@@ -415,7 +417,8 @@ converge` prints `converged: no action`.
 ### 2.3. What a Registry no longer declared keeps
 
 Its numbers stay granted. Declare the same key again, and the Ledger resumes. The next mint is above its counter, and
-its retired ids resolve as retired again.
+its retired ids resolve as retired again. Declaring a key under which a Ledger already stands resumes that Ledger,
+whoever pushed it, with no question.
 
 Its ids stop being citations. Its prefix is no longer declared, so `DEC-1` in your files is plain text that `tessr
 check` does not judge. Write such ids as code before you remove the declaration. That is a search and replace across
