@@ -21,11 +21,13 @@ the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: … passed over: …`
-(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
-adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
-(AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
-changes an exit code, and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by
-its code, the finding a commit of the same bytes refuses.
+(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's adoption,
+and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone (AC-627), and
+`notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460); and `notice[export]`
+(AC-draft-dce5e6-1; decided, not built) by `tessr kb export` alone, before it writes the file of a view that withholds
+something, on standard output at a terminal and on standard error elsewhere. No notice changes an exit code, and every
+notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by its code, the finding a commit of
+the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -17686,7 +17688,10 @@ the withheld things alone, each form below written at each place below gives equ
   `redact`.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
   in a sentence is refused, and `docs/notes.md` and `release-notes.md` export. A withheld `docs/priv/plan.md` beside a
-  shown `docs/pub/2026.plan.md`: `2026.plan.md` exports.
+  shown `docs/pub/2026.plan.md`: `2026.plan.md` exports. A withheld `docs/priv/001-acquire-initech.md` beside a shown
+  `docs/adr/draft-001-acquire-initech.md` is refused under every policy, in the group `name`, and exports once that
+  Entry is excluded or its file renamed. A withheld `release-notes.md` at the root beside a shown
+  `docs/release-notes.md` exports.
 - **What exports**:
   - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`, or the
     root's; `rulings` in a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where
@@ -17709,16 +17714,16 @@ the withheld things alone, each form below written at each place below gives equ
   `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
   once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
   too is not counted, and the export exits 0 where no place is refused. Under another policy the list is empty.
-- **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints that no
-  policy hides what a text says in its own words, and under `redact` that list with its counts. Where the list holds a
-  title, with standard input and output on a terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it
-  writes and exits 0; on `n`, another word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an
-  interrupt 130, no file written, neither the archive nor its manifest. Under `block`, `remove` and `allow`, and under
-  `redact` with an empty list, it asks nothing at a terminal and writes. With either one no terminal it asks nothing,
-  prints the same to standard error, standard output holding the record alone, and writes. With `--json`, at a terminal
-  too, it asks nothing, and the record holds `notice` and `unrefused`, an empty list where no title was seen. An export
-  that is refused, `--plan`, and a view that withholds nothing print no such sentence and ask nothing, and the record of
-  the last holds neither key.
+- **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints, under
+  `notice[export]`, that no policy hides what a text says in its own words, and under `redact` that list with its
+  counts. Where the list holds a title, with standard input and output on a terminal, it then asks
+  `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another word, an empty line or the end of
+  the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written, neither the archive nor its manifest.
+  Under `block`, `remove` and `allow`, and under `redact` with an empty list, it asks nothing at a terminal and writes.
+  With either one no terminal it asks nothing, prints the same to standard error, standard output holding the record
+  alone, and writes. With `--json`, at a terminal too, it asks nothing, and the record holds `notice` and `unrefused`,
+  an empty list where no title was seen. An export that is refused, `--plan`, and a view that withholds nothing print no
+  such sentence and ask nothing, and the record of the last holds neither key.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each
