@@ -643,6 +643,14 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onexc=writable)
 
 
+def deletable(path: Path) -> Path:
+    """`path`, a file that git made read-only, as POSIX lets the owner of its folder delete it: Windows refuses to delete
+    a read-only file. An absent path is no failure."""
+    if path.is_file() and not path.is_symlink():
+        os.chmod(path, 0o644)
+    return path
+
+
 LONG_PATHS = ("-c", "core.longpaths=true")
 """`git clone`'s option that lets Git for Windows check out a path past Windows' 260 characters, which a file of this
 repository and the depth of pytest's temporary directories reach together: the longest name under `docs/adr/` is 157
