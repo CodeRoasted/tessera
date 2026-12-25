@@ -524,13 +524,19 @@ follows the grammar of an Address (UGD-8.1). A match that follows `::` belongs t
 
 The rules at the token's edges:
 
-- The token starts where no letter, digit, `_` or `-` stands just before it, so neither `XDEC-12` nor `my-DEC-12`
-  cites anything.
+- The token starts where no letter, digit, `_` or `-` stands just before it, an underscore of emphasis aside (below), so
+  neither `XDEC-12` nor `my-DEC-12` cites anything.
 - The match is extended segment by segment only while the next `.` is followed by a character a segment can start
   with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
   segment: `see DEC-3.` cites `DEC-3`.
-- The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
-  follow: `DEC-1-use-postgres.md` cites `DEC-1`.
+- A number of more than 4,300 digits, leading zeros left out, is the number of no Entry: `E-CITE-UNKNOWN`.
+- In a markdown file's prose, an underscore that opens or closes emphasis is no part of a word: `_DEC-12_` and
+  `__see DEC-12__` cite `DEC-12`, as `*DEC-12*` does. A declared name follows the same rule (UGD-12.6). Only an
+  underscore that markdown shows as emphasis counts. `my_DEC-12_file`, `_DEC-12_file` and a lone `_DEC-12` cite nothing,
+  and neither does `_DEC-12_` in a file that is not markdown. To write the id in emphasis and cite nothing, put it in a
+  code span: ``_`DEC-12`_``.
+- The character after the match, such an underscore aside, must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never
+  yield `DEC-1`. A `-` may follow: `DEC-1-use-postgres.md` cites `DEC-1`.
 - A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
   `DEC-13`, exactly as `DEC-5 to DEC-13` is. The entries between them are not cited, since an Address is never
   inferred. Cite an Entry by its own Address when its citers matter. A hyphen is no range separator: `DEC-5-DEC-13`
@@ -874,7 +880,7 @@ and a commit hold what git records, and no untracked file.
 | a file matched by `citations.history` | yes, as history: listed and resolved, never a finding, never rewritten (section 2.10) |
 | a file `citations.debt` lists | yes, as debt: judged, its Citation and link findings counted apart and never blocking a commit (section 2.10) |
 | `.tessera/` and the Ledger refs | no: they are not text of the tree |
-| a binary file | no |
+| a binary file | no. One whose name ends in `.md` is refused, `E-CHECK-BINARY` (section 2.8.4) |
 
 A markdown file is read with the GitHub table extension. A table's cells are split first, with `\|` read as `|`, so
 an Address in a cell is a Citation, and one in a cell's code span is code.
@@ -942,7 +948,7 @@ A declared prefix is read in every tracked text file, source code, YAML and chan
 declares the prefix `RFC`, every `RFC-2119` written outside markdown code is a Citation, and `check` refuses each one
 whose number was never minted.
 
-Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-0*[1-9]'`. Each match that
+Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9-])RFC-0*[1-9]'`. Each match that
 Tessera reads (section 2.5) is a Citation once the prefix lands. The remedies are a code span in markdown,
 `citations.exclude` or `citations.history` for a whole file, or another prefix.
 
@@ -968,6 +974,20 @@ Citation, and `tessr brief` ends with `excluded from citation scope: 4 files`.
 
 To read a file again, first correct its citations that lead nowhere, since each one is refused once the pattern is
 gone. Then remove its pattern, and land that change on your Default branch.
+
+#### 2.8.3. A file nested very deep
+
+Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
+text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
+should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
+link destination holds at most 32 parentheses inside one another, unless `<` and `>` enclose it; past that it is no
+link.
+
+#### 2.8.4. A markdown file with a NUL byte
+
+A `.md` file with a NUL in its first 8,000 bytes is binary for git, and its citations are not read. `check` refuses it,
+`E-CHECK-BINARY`, at the line of the NUL, so that no broken Citation hides there. A file that an editor or a shell
+saved as UTF-16 is the usual case: save it as UTF-8. One that should cite nothing goes in `citations.exclude`.
 
 ### 2.9. The untracked files the working tree reads
 
@@ -1018,8 +1038,9 @@ never `"outside_policy": true`.
 A file `citations.debt` lists is debt, such as an older journal whose citations you mean to pay down. Its citations
 are judged as a normal file's.
 
-- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` aside, is a debt finding. `check`
-  counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a commit.
+- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL`, `E-CHECK-CONFLICT`, `E-CHECK-DEPTH` and `E-CHECK-BINARY`
+  aside, is a debt finding. `check` counts it and lists it apart from the verdict (UGD-7.2), and it never blocks a
+  commit.
 - Every other finding located in it, an Entry's (C2, C3) or a shape's (C6), is judged as in a normal file.
 - `sync`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one. `registry
   migrate` and `registry move` also rewrite a `debt` item naming a file they rename.
@@ -1419,11 +1440,12 @@ is `-`, it ends dropped.
 
 ### 3.6. Git settings that never change a verdict
 
-Each git input that changes the judgement's answer is fixed on the command line, or in the environment of the git
-processes Tessera starts, so a verdict depends on the repository alone, however you set yours: in a file git reads, by
-`GIT_CONFIG_COUNT`, or by `git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that
-lists your formatting commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms
-its Citation at that commit (section 3.2.1).
+Git blames in a directory of the engine's own, where it finds none of your settings, attributes or replace refs. The
+command line fixes each input that changes blame's answer, and the environment those of a command that needs your clone.
+So a verdict depends on the repository alone, however you set yours: in a file git reads, by `GIT_CONFIG_COUNT`, or by
+`git -c <setting> commit`, which reaches the commit hook. A `.git-blame-ignore-revs` file that lists your formatting
+commits is not read, and there is nothing to do: a commit that rewraps a citing line re-affirms its Citation at that
+commit (section 3.2.1).
 
 | Your setting | What the judgement does | Pinned by |
 |---|---|---|
@@ -1432,10 +1454,10 @@ its Citation at that commit (section 3.2.1).
 | `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
 | a `textconv` driver on the citing files | not applied | `--no-textconv` |
 | `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
-| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | `GIT_NO_REPLACE_OBJECTS=1` in its environment |
-| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the environment |
-| `log.diffMerges` | pinned to `separate`, git's default | the environment, and `--diff-merges` where a merge's files are listed |
-| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the environment |
+| replace refs, `git replace` | ignored by every git that Tessera starts (ADR-5.2) | the engine's own directory, which holds none, and `GIT_NO_REPLACE_OBJECTS=1` in the environment |
+| `log.showSignature` | pinned to `false`: `true` would print a signed commit's verification among the fields read | the engine's own directory, and the environment |
+| `log.diffMerges` | pinned to `separate`, git's default | the engine's own directory, the environment, and `--diff-merges` where a merge's files are listed |
+| `i18n.logOutputEncoding`, `i18n.commitEncoding` | pinned to `UTF-8`, git's default: another one changes the author's name a finding gives | the engine's own directory, and the environment |
 | the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also set | not applied | the environment, which holds none of them |
 | `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
 
@@ -1457,20 +1479,18 @@ first-parent chain of the last one judged, a change of the index's keys, or a de
   pull request's, is a miss: it is rebuilt,
   and is never an error. A restore speeds up only what it matches. The records that match turn that run's build
   into a range call (section 3.8.1).
-- A commit-graph with Bloom filters makes the full pass several times faster. Tessera never writes one. Write it
-  yourself, once, and git keeps it up to date during its own maintenance:
-  `git commit-graph write --reachable --changed-paths`.
+- Tessera reads no commit-graph and writes none, so `git commit-graph write` makes no pass faster.
 
 ### 3.8. The exact attribution
 
 #### 3.8.1. The invocation
 
-Every blame the engine runs is exactly:
+Every blame the engine runs is exactly this command, in the directory of section 3.6:
 
 <!-- replay: not run: the git command the engine runs, written with placeholders -->
 
 ```
-git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
+git -c diff.algorithm=myers -c diff.indentHeuristic=true \
     blame --porcelain --no-ignore-revs-file --no-textconv --no-root \
     -L <a>,<a> [-L <b>,<b> …] [^<floor>] <revision> -- <path>
 ```
@@ -1481,8 +1501,10 @@ git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
 |---|---|
 | `<tip>` | the full call |
 | `<last-seen>..<tip>` | the range call |
-| `HEAD..` | the working tree against `HEAD` |
-| `--contents - HEAD..`, with the staged blob on standard input | the staged tree against `HEAD` |
+| `^<head> <judged>` | the staged or the working tree against `<head>`, the commit of `HEAD` |
+
+`<judged>` is a commit that the engine makes for the call, outside your repository. It holds the index's tree, with the
+judged text of each file. Its parents are `<head>` and, during a merge, `MERGE_HEAD`'s commits.
 
 `^<floor>` is the commit no history behind which is read for the cited Registry (sections 3.2.5 and 3.2.6): the effective
 identity
@@ -1495,7 +1517,7 @@ that a branch forked before the adoption brought in. That line is blamed again b
 `--first-parent` added. It is introduced at the commit that call credits, which is where it entered the first-parent
 chain.
 
-Every git call of the engine that reads an object carries `--no-replace-objects`. That covers the calls that walk
+Every git call of the engine that reads an object by its id runs in that directory. That covers the calls that walk
 history and the others too: the walk that follows a moved file (UGD-9), the changed-set call, the meaning lookup
 (`cat-file --batch`) and rule 4's root test (`cat-file commit`). The files, the attributions and the meanings are
 judged on one history.
@@ -1517,7 +1539,7 @@ first rule that applies decides:
    - In a range call, S is an ancestor of L reached through a branch merged after L. An example is a branch forked
      before L that keeps a line its mainline changed before L, merged after L with the branch's version. The
      fallback applies.
-   - In the `HEAD..` forms during a merge (section 3.2.2), S is an ancestor of `HEAD` reached through a `MERGE_HEAD`
+   - In the call against `HEAD` during a merge (section 3.2.2), S is an ancestor of `HEAD` reached through a `MERGE_HEAD`
      commit: a line the merged branch keeps in the version `HEAD`'s side changed after the fork. The fallback
      applies.
    - In a full call this cannot occur (inferred: an unbounded blame stops only at roots and shallow cuts). If it
@@ -1528,9 +1550,8 @@ first rule that applies decides:
 The file is blamed again with the full call at the tip, and every Citation line of that file is taken from it, under
 rules 1, 3 and 4.
 
-For the staged tree and the working tree, the full call is the same blame with no revision: `--contents -` with the
-staged blob, or nothing for the working tree. Its parents are `HEAD` and, during a merge, `MERGE_HEAD`'s commits. A
-line it attributes to the zero id is the Judged tree's. It equals the full build.
+For the staged tree and the working tree, the full call is the same blame of `<judged>` alone. A line it attributes to
+`<judged>` is the Judged tree's. It equals the full build.
 
 #### 3.8.4. The changed set
 
@@ -1541,7 +1562,7 @@ parent:
 <!-- replay: not run: the git command the engine runs, written with placeholders -->
 
 ```
-git --no-replace-objects log -m --name-only --no-renames --format= <last-seen>..<tip>
+git log -m --name-only --no-renames --format= <last-seen>..<tip>
 ```
 
 intersected with the files holding Citation lines at the tip. `-m` lists a merge's files against each of its
@@ -1553,8 +1574,8 @@ tips and a new introducing commit.
 
 #### 3.8.5. The working tree and the staged tree
 
-- The changed set is `git diff-index --name-only --no-renames HEAD` (working tree) or the same with `--cached`
-  (staged), intersected with the files holding Citation lines in that tree.
+- The changed set is `git --no-replace-objects diff-index --ignore-submodules=none --name-only --no-renames HEAD`
+  (working tree) or the same with `--cached` (staged), intersected with the files holding Citation lines in that tree.
 - `HEAD`'s attributions are first brought current from the last-seen tip, for the lines of `HEAD`'s Citation table
   in the paths of the judged lines and no other. The judged lines are the judgement's own: for a `--changed` check,
   the citations `--changed` selects (`tessr help check`).
@@ -1565,17 +1586,17 @@ tips and a new introducing commit.
   lineage (the walk of UGD-9, then the steps `HEAD` to index to working tree) are read whole.
 - `HEAD`'s record keeps every line attributed there. A `--changed` check of the staged or working tree, which is the
   commit hook's and the diagnostics of the editor door (UG-5), pays for its judged files alone. It runs two blames
-  for a file on a record at `HEAD` that holds none of its lines (`HEAD`'s full call, then the tree's `HEAD..` call),
+  for a file on a record at `HEAD` that holds none of its lines (`HEAD`'s full call, then the tree's call against `HEAD`),
   and one on a record that holds them.
-- The call is the `HEAD..` form. A line whose commit is the zero id is not committed and is attributed to the Judged
+- The call is the one against `HEAD`. A line whose commit is `<judged>` is not committed and is attributed to the Judged
   tree. A line on the boundary at `HEAD` takes `HEAD`'s cached attribution (rule 2 with L = `HEAD`).
 - The rewrite of `tessr fix renumber` is recognised. It is a line attributed to the Judged tree that is a line of
   `HEAD`'s version of its file with one Citation or more rewritten from the source of a `section` line of the Judged
   tree's `.tessera/moves` to its target, every other character equal. Each Citation on it left as written takes that
   `HEAD` line's attribution, and each one the rewrite wrote stays the Judged tree's. When two lines of `HEAD` or
   more answer, as for a line written twice, every Citation of the line stays the Judged tree's.
-- During a merge, git gives the blamed contents `MERGE_HEAD`'s commits as further parents after `HEAD`, so `HEAD..`
-  reaches the merged branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
+- During a merge, `<judged>` has `MERGE_HEAD`'s commits as further parents after `HEAD`, so the call reaches the merged
+  branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
   attributed to the commit of that branch that introduced it (section 3.2.2), or falls back under rule 5. Each line
   present in `HEAD`'s version is attributed through `HEAD`, its first parent.
 

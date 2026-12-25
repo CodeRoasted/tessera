@@ -695,13 +695,14 @@ waiting for it. Claude Code gives the hook 3 s before it stops it. At a Tessera 
 | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
 | the hook reached its first line past the deadline | `tessr system hint: no hint for this prompt: tessr took more than 1 000 ms to start on this machine.` | `tessr: no hint, slow start` |
-| the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+| the engine refused the prompt, or `tessr` refuses the knowledge folder that it finds (KBG-3.1) | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
 | no request could reach an engine: the OS refused its start, no socket could be created, a directory stood in place of `engine.json`, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
 | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone and reads no knowledge folder (section 9).
+no Tessera clone and has no knowledge folder here or above (section 9). Where `tessr` refuses that folder, the session's
+start prints nothing.
 
 ### 8.5. The session's fetch
 
@@ -748,8 +749,8 @@ nothing is queued, or the engine has not answered by the deadline, the session p
 ## 9. Over an imported knowledge base
 
 Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
-`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `--kb` serves its folder
-inside a clone too; `TESSR_KB_DIR` is not read there.
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it, if it is yours or root's
+(KBG-3.1). `--kb` serves its folder inside a clone too; `TESSR_KB_DIR` is not read there.
 
 The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
 one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,

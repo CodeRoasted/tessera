@@ -15,9 +15,10 @@ that ref.
 A `git clone` does not bring the ledgers. Once `tessr init` or `tessr setup hooks` has run in a clone, `git fetch` and
 `git pull` bring them with your branches. Every command that mints, converges or syncs fetches them into your clone's
 view; one that gives a number fetches your Default branch too. `tessr check`, `tessr brief` and `tessr resolve` read
-that view, and fetch once when they meet a number above it. The commit hook fetches once, only before it refuses a
-commit for numbers above the view. Your editor never fetches. The MCP door fetches once, in a clone that has never
-fetched its ledgers. `tessr system fetch` fetches them on demand.
+that view, and fetch once when they meet a number above it, or no Ledger. `tessr find` fetches once where your clone
+lacks a Ledger that a fetch could bring. The commit hook fetches once, only before it refuses a commit for numbers above
+the view. Your editor never fetches. The MCP door fetches once, in a clone that has never fetched its ledgers. `tessr
+system fetch` fetches them on demand.
 
 A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
 is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as

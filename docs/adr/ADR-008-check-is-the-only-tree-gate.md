@@ -16,7 +16,9 @@ with, including on the commits that change the configuration itself.
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
     allowed in the working tree (drafting);
   - **C4 citations**: every Citation of the scope, exactly one verdict each, and every unresolved git conflict of a
-    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18);
+    markdown file of the scope, but one shown whole in a code block (`E-CHECK-CONFLICT`, in every tree, ADR-26.2.18),
+    and every markdown file of the scope nested too deep to be read whole (`E-CHECK-DEPTH`, ADR-draft-32c1f8-13.2.1) or
+    holding a NUL byte (`E-CHECK-BINARY`, ADR-draft-32c1f8-13.2.8);
   - **C5 links** (RUL-113): every relative markdown link and its `#anchor`,
     below;
   - **C6 shapes** (RUL-115): every Entry of a
@@ -75,7 +77,9 @@ with, including on the commits that change the configuration itself.
     them)`, each count written as the history line writes its own. `--json` carries `directives`, one item per
     directive in path and line order: its `path`, `line` and `column`, its `form`, `"line"` or `"next-line"`, the
     line it names, `target`, its `reason` as written, empty for none, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or
-    `"link"`, its `column` and its text as `written`. An unused directive's `unread` is empty. A tree with no
+    `"link"`, its `column` and its text as `written`. An unused directive's `unread` is empty. Where several
+    directives take out one line, the first alone lists it, and each later one names the first in `same_as`, so the
+    answer grows as the file does (AC-draft-32c1f8-3). A tree with no
     directive prints no such line. `<t>` counts what the named lines would cite were they read, each once, by its
     path, kind, line and column: a foreign name is one name, written as its span, and a declared name inside that span
     is no second one, since a read line cites none there (RUL-206).
@@ -695,6 +699,8 @@ with, including on the commits that change the configuration itself.
     - **three kinds of files, whole**: the changed ones; each that an ignore item or an entry of `citations.debt` names;
       and each that is an Entry's or a Draft's in one of the two trees and not the same one's in the other, as when a
       second file that stated the same number goes;
+    - **each file of the scope that a reader fails on**, touched or not: it is always reported
+      (ADR-draft-32c1f8-13.2.5);
     - **in every other file**, each Citation of a node the change adds, removes or edits: an Entry's, a Draft's under
       its Provisional id or under the number that its file or its row states (ADR-34.2.11.1), or a Global entry's
       declaring row (ADR-23.2.8); each link whose target is a changed path or a

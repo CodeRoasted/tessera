@@ -725,7 +725,7 @@ again, resolves both, `bound`.
 
 A clone that lacks an object says so too. With the file of `ADR-1` moved in one commit that also flips its line endings,
 and the blob of its earlier version deleted from the object store, `tessr resolve ADR-1` and `tessr check` exit 2 with
-`E-GIT` naming that blob, `next: check the objects of this clone: git fsck`, and no output holds `unbound`.
+`E-GIT` naming that blob, `next: fetch the object:` then a `git fetch` of it, and no output holds `unbound`.
 
 ## AC-42 — Template grammar
 
@@ -1190,6 +1190,8 @@ of the base, the commit the change is measured against, gives it there too. Two 
   wherever each is located;
 - of two findings of an Entry shape, for the same code, place and key of the shape;
 - of any others, for the same code at the same place.
+
+A finding that exits 2 is never old, `E-ENGINE-INTERNAL` at a file the change does not touch among them.
 
 The words are never compared. An `E-SHAPE-COUNT` is old only where the Registry holds no more entries than in the base,
 and an `E-IGNORE-STALE` only where its item matches no fewer findings. The base is judged on the branch of the judged
@@ -2058,7 +2060,7 @@ elsewhere:
   followed by a `section` line of the moves file for the shift, as `tessr fix renumber` with pairs writes.
 - **history this build cannot read.** On a fixture whose history holds a commit P declaring `spec` under schema 8,
   whose `docs/specs/SPEC-1.md` holds `## 2. Errors` and whose `NOTES.md` cites `SPEC-1.2`
-  in P, then the bump to schema 11, B, then a commit retitling nothing: `check --tree HEAD` exits 1 with
+  in P, then the bump to this build's schema, B, then a commit retitling nothing: `check --tree HEAD` exits 1 with
   `E-CITE-HISTORY` at that Citation, its message naming P and B and `at <B12>, SPEC-1.2 holds "Errors"`, its `next`
   `if it meant "Errors": tessr fix confirm SPEC-1.2; else cite the section it meant`, never resolving and never
   `E-CITE-SECTION`; `tessr fix confirm SPEC-1.2` appends `confirm\tSPEC-1.2\tErrors\tErrors\t<body>` to `.tessera/moves`,
@@ -2078,14 +2080,14 @@ elsewhere:
   P is readable the same way; with P's `[registries.spec.storage]` lacking its `path`, a key the arms read, the
   Citation is `E-CITE-HISTORY`. On a fixture whose first commits hold no
   `.tessera/`, one of which writes `## 2. Errors` in `docs/specs/SPEC-1.md` and `NOTES.md` citing `SPEC-1.2`, then
-  the adoption declaring `spec` under schema 11: the Citation, which the adoption commit holds, is followed from that
-  commit, resolving while nothing changes and `E-CITE-IDENTITY` once `## 2. Errors` is retitled and rewritten after it,
-  never `E-CITE-HISTORY` and
+  the adoption declaring `spec` under this build's schema: the Citation, which the adoption commit holds, is followed
+  from that commit, resolving while nothing changes and `E-CITE-IDENTITY` once `## 2. Errors` is retitled and rewritten
+  after it, never `E-CITE-HISTORY` and
   never resolving at the section that took the Address; retitled and rewritten before the adoption, it resolves; with
-  the adoption under schema 8 instead, followed by the bump to schema 11, it is `E-CITE-HISTORY`, the adoption commit
-  being older than the readable boundary. In every fixture of this criterion, the adoption commit is the first commit
-  whose configuration declares `spec`, whenever its Ledger was created, so a Ledger created after the bump changes no
-  verdict above.
+  the adoption under schema 8 instead, followed by the bump to this build's schema, it is `E-CITE-HISTORY`, the adoption
+  commit being older than the readable boundary. In every fixture of this criterion, the adoption commit is the first
+  commit whose configuration declares `spec`, whenever its Ledger was created, so a Ledger created after the bump
+  changes no verdict above.
 - **the boundary is read on the Entry's chain.** With `docs/specs/SPEC-1.md` renamed, bytes unchanged, in a commit
   after B, and `tessr sync` having recorded the move: the Citation of P is `E-CITE-HISTORY` naming B and `at <B12>,
   SPEC-1.2 holds "Errors"`, read at the file's name at B, never `holds no section`. With the rename at B's child
@@ -2094,18 +2096,18 @@ elsewhere:
   <R12>, SPEC-1.2 holds "Errors"`, and the line `tessr fix confirm SPEC-1.2` appends carries the body at R. A Citation
   of `SPEC-1.2` written after B and before R is never `E-CITE-HISTORY`: it resolves while `## 2. Errors` keeps its
   title at R, and is `E-CITE-IDENTITY` once it is retitled there.
-- **a boundary in your change.** With the bump from schema 8 to schema 11 staged, not committed, `check --tree
+- **a boundary in your change.** With the bump from schema 8 to this build's schema staged, not committed, `check --tree
   staged` reports the Citation of P `E-CITE-HISTORY`, its message `SPEC-1.2 was written at commit <P12>; this build
   reads no configuration older than your change; in your change, SPEC-1.2 holds "Errors"`, and `tessr fix confirm
   SPEC-1.2` appends the line whose `<body>` is that of `## 2. Errors` in the working tree.
-- **an identity baseline bounds the history read.** On a fixture under schema 11 whose `docs/specs/SPEC-1.md` holds `## 2.
-  Errors`, whose `NOTES.md` cites `SPEC-1.2` from a commit P, and whose default branch then holds a commit C changing
-  neither, a tree declaring `[identity] baseline` at C passes `check --tree staged`; landed as the commit L, `check
-  --tree default --json`'s `configuration.baseline` is `{"declared": "<C>", "effective": "<L>", "read_at": "<L>"}`,
-  the advance crossing L, a change of the configuration alone that leaves every node key equal, every attribution
-  call names `^<L>`, and the Citation's verdicts are those the fixture gives without the identity baseline: it resolves, and a later
-  commit retitling and rewriting `## 2. Errors` makes it `E-CITE-IDENTITY` naming that commit. The text stamp is
-  byte-identical to the stamp without the identity baseline.
+- **an identity baseline bounds the history read.** On a fixture under this build's schema whose `docs/specs/SPEC-1.md`
+  holds `## 2. Errors`, whose `NOTES.md` cites `SPEC-1.2` from a commit P, and whose default branch then holds a commit
+  C changing neither, a tree declaring `[identity] baseline` at C passes `check --tree staged`; landed as the commit L,
+  `check --tree default --json`'s `configuration.baseline` is `{"declared": "<C>", "effective": "<L>", "read_at":
+  "<L>"}`, the advance crossing L, a change of the configuration alone that leaves every node key equal, every
+  attribution call names `^<L>`, and the Citation's verdicts are those the fixture gives without the identity baseline:
+  it resolves, and a later commit retitling and rewriting `## 2. Errors` makes it `E-CITE-IDENTITY` naming that commit.
+  The text stamp is byte-identical to the stamp without the identity baseline.
 - **the identity baseline advances by itself.** With C declared by L and three default-branch commits after L, the first
   editing `README.md`, which cites `SPEC-1.2`, the second editing `docs/specs/SPEC-1.md`, the third editing
   `src/x.py`: `check --tree default --json`'s `configuration.baseline.effective` is the first commit, its `declared`
@@ -2143,9 +2145,9 @@ elsewhere:
   commit. A history file's line `SPEC-1.9`, `SPEC-1.9` never a section, does not stop C verifying, and once C is declared
   each history line credited to C is resolved by its Address alone.
 - **an identity baseline is carried over a bump.** On P's schema-8 fixture, the default branch's last commit L
-  declaring `[identity] baseline` at its parent, P's child, with the bump to schema 11 staged on L: `check --tree
-  staged` reports no `E-CITE-HISTORY`, its `configuration.baseline` `{"declared": "<P's child>", "effective": "<L>",
-  "read_at": "staged"}`, and the
+  declaring `[identity] baseline` at its parent, P's child, with the bump to this build's schema staged on L: `check
+  --tree staged` reports no `E-CITE-HISTORY`, its `configuration.baseline` `{"declared": "<P's child>", "effective":
+  "<L>", "read_at": "staged"}`, and the
   Citation of P resolves. With a commit changing `NOTES.md` between L and the bump, the advance crosses it and the
   bump passes the same way, `effective` that commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits
   1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
@@ -3794,12 +3796,14 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
   "commit": <C>, "counter": 1, "address": "CHORE-3", "next": <that command>}`; no ref moves;
 - `tessr system fetch` in B then exits 0, prints the default branch's move and `chores  ledger <old12>..<new12>`, and the
   next `tessr status` prints the counter 3 for `chores` and no view notice; `tessr system fetch --plan` prints `git fetch
-  --prune origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*'
-  '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'`
-  on one line and moves no ref; with the remote's `chores` Ledger rewound by a force-push, `tessr system fetch` exits 1 with
-  `E-ALLOC-REGRESSION` and B's high-water mark stays; in Local mode it prints `local mode: this clone's ledgers are
-  its own, nothing to fetch`, exit 0; no `next:` of any fixture in this file names `git fetch` with a
-  `refs/tessera/` refspec;
+  --prune --no-auto-maintenance --end-of-options origin '+refs/heads/main:refs/remotes/origin/main'
+  '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*'
+  '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'
+  '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
+  '+refs/tessera/identity*:refs/tessera/fetched-identity/origin*'` on one line and moves no ref; with the
+  remote's `chores` Ledger rewound by a force-push, `tessr system fetch` exits 1 with `E-ALLOC-REGRESSION` and B's
+  high-water mark stays; in Local mode it prints `local mode: this clone's ledgers are its own, nothing to fetch`,
+  exit 0; no `next:` of any fixture in this file names `git fetch` with a `refs/tessera/` refspec;
 - the same with `NOTE-2` landed in place of the two rows reads `notice[view]: notes:`, one line of the same form,
   with `NOTE-2` and the counter 1;
 - with an age, a links and a shape notice in the same run, the view notice comes after all three, and two view
@@ -5002,7 +5006,7 @@ file's citations alone. The engine runs with `GIT_TRACE` set to one file, which 
 in the order they start. The staged check exits as it does alone, its answer byte-identical to the same check sent
 alone to an engine with the index removed, and answers before the `tessr check --tree HEAD` answers; that check's
 answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. In the
-trace, the staged check's blame of the edited file, the one `git blame` run with `--contents -`, starts before 32
+trace, the staged check's blame of the edited file, the one `git blame` of a commit the clone lacks, starts before 32
 (16w) of the full check's blames have started after the staged check's first git process, its read of the index
 (`git ls-files -s`). No bound of the criterion reads a clock. The bound is one neither defect meets, each by
 hundreds on this corpus of 589 citing files: a staged check that blames every citing file of `HEAD` shares the line
@@ -7203,7 +7207,7 @@ second clone of it one commit behind `origin/main`, the commit it lacks adding `
   `next:` is the restore of that row alone; no `next:` of `check`, `resolve` or `brief` in either clone names a bare
   `tessr retire`, with neither `--by` nor `--force`, for an Entry `origin/main` binds.
 
-## AC-306 — A request reads git objects through at most one git cat-file --batch per replace view, started at its first read and ended with it
+## AC-306 — A request reads each object store of a clone that holds every object through at most one git cat-file --batch, started at its first read and ended with it
 
 On a fixture made by `tessr init --defaults --preset decisions` in a clone of a bare `origin` whose HEAD names its branch, the
 configuration pushed, `ADR-1` and `ADR-2` minted and pushed, and a second clone of that `origin` with its Ledgers
@@ -7213,14 +7217,14 @@ input:
   with one line appended to `docs/adr/ADR-1.md` and staged, `brief ADR-1`, `resolve ADR-1` and `status`, each served
   twice, the first time with the Derived index deleted, and `tessr system pre-commit` with that edit staged and
   `GIT_INDEX_FILE` set to the clone's index by absolute path:
-  - each starts at most one `git cat-file --batch` without `--no-replace-objects` and at most one with it;
+  - each starts at most one `git cat-file --batch`;
   - none starts `git cat-file` in any other mode (`--batch-check`, `-e`, `-t`, `-p`, or a type name), nor
     `git rev-parse` of a revision that begins with a full object id;
   - every line written to a `git cat-file --batch` begins with a full object id;
   - when the answer reaches the client, every git process started for the request has exited, its descendants
     included;
 - `tessr system engine status` starts no `git cat-file`;
-- the seven requests of the first item sent at once, the engine warm, start at most 14 `git cat-file --batch`, and
+- the seven requests of the first item sent at once, the engine warm, start at most 7 `git cat-file --batch`, and
   none is running once every answer has been received.
 
 ## AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
@@ -7234,8 +7238,8 @@ of AC-306's first item, and `tessr mint adr "x"`, sent from the CLI door:
   quoting `fatal: injected`; its standard output holds no verdict, no brief, no resolution and no status, and its JSON
   no field besides the error's;
 - the relay stops halfway through an object's bytes: the same;
-- the relay answers one question with a header that is neither `<id> <type> <size>`, `<question> missing` nor
-  `<question> ambiguous`: the same, `found` naming that header;
+- the relay answers one question with a header that is none of `<id> <type> <size>`, `<question> missing`,
+  `<question> ambiguous` and `<id> submodule`: the same, `found` naming that header;
 - the relay answers every question, then exits 1 once its input is closed: the same;
 - (amended on 2026-12-17) the relay answers every question, then does not exit once its input is
   closed: the request answers exactly what it answers with the real git, its exit code that answer's, received no
@@ -8160,9 +8164,10 @@ commit 3 adds `docs/notes/NOTE-108.md`; commit 4 deletes it; commit 5 adds `audi
   checked before its merge, judges it at its own tree, resolving, and its merge after a fourth commit retitling the
   section judges that line from the merge, the line's entry, so the retitle before the merge raises nothing and a
   retitle after it is `E-CITE-IDENTITY`;
-- the history read starts 2 git processes, whether the default branch holds 6 first-parent commits or 1 000 more
-  touching `docs/notes`, and an identity baseline declared after commit 4 changes none of the rows above; a second
-  `check --tree staged` at the same default-branch commit starts no `git log`;
+- the history read starts 2 git processes, the `git rev-parse` that says where an object store lies aside,
+  whether the default branch holds 6 first-parent commits or 1 000 more touching `docs/notes`, and an identity baseline
+  declared after commit 4 changes none of the rows above; a second `check --tree staged` at the same default-branch
+  commit starts no `git log`;
 - a File registry declared over a file whose history deleted a row records no removed row;
 - every message of this fixture names a removing commit by its first 12 hexadecimal digits, `brief`'s `(removed by
   <sha12>)` included, and `--json` by its 40; a Temporary registry's `E-CITE-REMOVED` and `E-RESOLVE-REMOVED`, as
@@ -8710,7 +8715,7 @@ block:
 - the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts
   no `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose
   refs the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one
-  batch reader and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of
+  batch reader, the `git rev-parse` that says where an object store lies aside, and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of
   S1 while the witness holds S1, the draft writes that ancestor, and `tessr setup converge`, which fetches, refuses
   `E-CONVERGE-START`, `next: tessr fix`; a second `tessr init --json` after the draft reads the key and starts no `git
   log`; in the clearing clone, the commit of each draft above passes the commit hook the draft
@@ -10375,6 +10380,11 @@ In `priv`:
   `next:` naming `tessr system fetch`; on a drafting branch, a Citation of an Entry `pub` granted after the store's
   last fetch is refused with that `next:`, and once that command has run, `tessr check --fetched` verifies it;
 - deleting the store and running `tessr system fetch` gives the same verdicts;
+- so do the first fetch and one after `pub`'s Ledger moved, with each of `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`,
+  `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_INDEX_FILE`, `GIT_GRAFT_FILE` and
+  `GIT_SHALLOW_FILE` naming the clone's own in the environment. The clone holds a commit that was never pushed and the
+  history of `pub`, and keeps every object. The test names each other variable that `git rev-parse --local-env-vars`
+  prints, so one that a later git adds fails it;
 - after a fetch that moves `pub`'s tip, the store's `refs/tessera/previous/` holds the tip and Ledger heads the
   store held before it, and the store holds no object that neither its refs nor those reach; after two fetches that
   each move the tip, however close together, no object reached only by the tip before the previous one remains;
@@ -12378,7 +12388,8 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
   rows, and no text. Every hit of `tessr find adr <word>` carries `registry` `adr`. The `find` tool's description
   says that a word matches as a substring, so a word is written as its stem, with the example that "sign" finds
   "signs" and "signing";
-- every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
+- in a clone that holds the four ledgers, every run leaves the tree, each Ledger's ref and the remote-tracking refs as
+  they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
 
@@ -15281,7 +15292,7 @@ and `max_sections = 3` over a baseline whose tree holds `NOTE-1` of 600 bytes:
   size at the baseline is its size in that tree. `tessr check --tree staged` reports no `E-SHAPE-BYTES` and no
   `E-SHAPE-SECTIONS` for it, and its findings are those of the same tree with the caps removed.
 
-## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with no more git processes
+## AC-595 — A configuration that declares no cap is judged as the build before the byte caps judged it, with at most one more git process
 
 The build before is the parent of the first commit that adds `max_bytes` to the configuration's schema file. The
 fixture declares no `max_bytes`, `section_max_bytes`, `max_sections` or `max_lines`: a directory registry of 40
@@ -15293,7 +15304,8 @@ staged. The build under test and the build before:
   and `--tree default`, and for `tessr status --json`, the build's stamp aside;
 - answer each request and each pass that `tools/measure/request_census.py` serves on the fixture with the same bytes in
   its answers file, the build's stamp aside. The build under test starts, for each subcommand of git, no more processes
-  than the build before.
+  than the build before, save one `git ls-tree -r <commit>` in a request, which proves the trees of the commit of
+  `HEAD`. No other `ls-tree` is added.
 
 ## AC-596 — With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
 
@@ -16849,8 +16861,7 @@ file of the working tree, no record of the Derived index and no object of git ho
 - With `core.hooksPath` a folder of the working tree and `pre-commit` in it such a link, so does `tessr setup hooks`, and
   no hook is written.
 - In a git working tree with no configuration, with `.tessera/kb/trust.toml` such a link, so do `tessr status` and `tessr
-  brief ADR-1`. Where `TESSR_KB_DIR` names that folder, `tessr brief ADR-1` reads the file through the link: that line
-  alone may print its text.
+  brief ADR-1`, and so where `TESSR_KB_DIR` names that folder.
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.
@@ -17051,3 +17062,533 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
 - **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
+
+## AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
+
+The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
+row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
+an older commit. The wanted ones come from a clone that holds every object.
+
+- **A partial clone**, made with `--filter=blob:none`, `tree:0`, `tree:1` or `tree:2`, gives the wanted answers. So it
+  does where the URL of `origin` is a relative path, in a linked worktree too, and with `log.follow=true`,
+  `log.showRoot=false` and a replace ref over a commit, a tree and a blob that it lacks. So does one that borrows with
+  `--reference` from a partial mirror, and holds no pack from its promisor remote.
+- **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
+  index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
+  each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
+  branch, with a commit of its own and an edit. So it is, for `check`, with each object of the store of a Scope that it
+  cites. Once the object is there, the same engine gives the wanted answers.
+- **An object that no remote gives** is `E-GIT` too, in a partial clone whose remote is gone and in a `git clone
+  --shared` of a partial clone.
+- **Nothing is remembered of it.** Once the object is there, a new engine that keeps the index gives the wanted answers,
+  and so does the one that refused.
+- **A ref that git cannot read.** The file of `HEAD`'s branch, of the Default branch, of a Ledger and of a Scope's tip
+  is left empty, then holds a word. `check` of each tree that reads it, and `status`, are `E-GIT`. So is the commit hook
+  where the staged tree and the working tree hold no configuration file and the commit of `HEAD`, its tree, or its
+  `.tessera` tree, was taken away or left as an empty file. A repository with no commit yet, a detached `HEAD` and a
+  remote's `HEAD` that names a pruned branch answer as before.
+- **Each `next:` repairs its case**, run as printed, and the wanted answers follow: for a blob, a tree and a commit in a
+  partial clone and in a whole one, `origin` being a path and a URL; in a `--shared` clone and in one with no remote,
+  with a repository that holds the object in the place that the line says; for an empty file of an object; for a lost
+  tree whose failure names only its commit; in a Scope's store; for each ref above; and for the commit hook, which then
+  says what it said before the loss. The clone's configuration is the same bytes as before.
+  So it is for a blob beside a branch whose commit no repository holds, in a clone of more than 50 old packs, each of
+  which stays. With `origin` a relative path, that line and the damaged pack's below also repair the clone when they are
+  run from a folder below the top, in the main working tree and in a linked one.
+- **A damaged pack is repaired in one turn**, by the line of `next:` run as printed. The pack is the only one of a clone
+  that has a linked worktree and `origin`. It is damaged near its start, in its middle and near its end, cut to two
+  thirds, changed in its last bytes, then deleted with its index left. Its index is left empty, damaged in its middle
+  and near its end, then deleted, then left empty with the pack damaged too, where the line says that no list of what
+  the pack held is left. The wanted answers follow, and `git fsck` finds no fault. So they do with a path or a URL in
+  the place of `origin`, with `origin` a relative path, in a SHA-256 clone, in one whose `objects` is a link to another
+  disk, and in a shallow one, which stays shallow.
+  - **In a `--shared` clone whose lender's pack is damaged**, the wanted answers follow, and each file of the lender's
+    git directory holds the same bytes. Once the clone's `objects/info/alternates` is taken away, `git fsck` finds no
+    fault.
+  - **Commits that were never pushed come through** where git can still read them. The clone has some, and what is
+    damaged is an object that `origin` holds, or the index alone. Each of their objects is then in the store.
+  - **No object leaves the store.** Each object that the packs held is in the store after the line. One pack has a
+    `.keep` file, and some objects have no name but in `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, the autostash of
+    a stopped rebase or merge, or nowhere, in the clone and in a linked worktree. Each operation then ends with every
+    change.
+  - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
+    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
+    `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
+    the last, without it, to the command that starts the engine. The line starts with `unset` of those that are set. Run
+    where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each object is
+    kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one object where a
+    ref names another that the store lacks. With none exported, no line holds `unset`.
+    - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
+      that it alone holds.
+    - The lines for a broken branch and for a broken `HEAD` start with the same `unset`. Two clones have a branch of one
+      name at two commits. `GIT_REFERENCE_BACKEND` names the other clone, in a linked worktree and in the main one, then
+      `GIT_COMMON_DIR` does while this clone's branch is broken. Run as printed, the line leaves each `HEAD` and each
+      healthy branch of both clones at its commit. What is still broken then has a line that repairs it.
+    - It is so in bash and zsh. In fish, the line as printed changes no file, and repairs with `set -e` in the place of
+      `unset`, as it says.
+  - **An object that git cannot read and no remote holds**, one that nothing names included, leaves the clone as it was:
+    the line exits with another status than 0, git's words name the object, and each file that was under `objects` holds
+    the same bytes. The line names the page of the guide. Its steps, done as written, end in a clone where `git fsck`
+    finds no fault and each file of the working tree has its bytes.
+  - **An index alone is written again with no fetch**, `origin` being out of reach.
+  - **In a partial clone**, made with `--filter=blob:none` and with `tree:0`, the line moves the pack that has a
+    `.promisor` file, and the wanted answers follow. For a pack that has none, `next:` names the guide alone.
+  - **No fetch is started for an object in a damaged pack.** A partial clone has fetched every blob that it lacked, each
+    in a pack of its own. The `.pack` file of one that `check` reads is then damaged. The request is `E-GIT`, `found`
+    names the blob, and no git process of the request fetches. The line of `next:` moves that pack, and the wanted
+    answers follow.
+  - **Beside a lacking object too, the request ends.** Each object of a small partial clone, a commit among them, is put
+    in a pack of its own and damaged, with another object taken away, or half of them. `check` answers as with every
+    object, or is `E-GIT` with the damaged pack's line, and starts fewer than 20 `git fetch`, those that git starts
+    included. So it is for `check --tree staged` and `status`, with the commit of `HEAD` or one of its trees damaged. So
+    it is in a clone whose working tree holds no configuration file, for `tessr check` and for the commit hook, with the
+    commit of `HEAD`, its tree or its `.tessera` tree damaged.
+  - **No upkeep is started.** In a partial clone of more than 50 packs, one of them damaged, neither a request nor
+    `tessr system fetch` nor a line of `next:` starts `git gc` or `git maintenance`.
+  - **Where git says nothing**, `next:` is the same line. A `git` first on `PATH` stops with status 139 and no word in
+    place of a command that reads the damaged pack.
+  - **Stopped at any moment, it loses nothing.** The line is stopped after each of its commands, and killed while it
+    fetches, packs and moves. The next request's `next:` then repairs the clone. With `origin` out of reach, the line
+    fails, and each file under `objects` holds the same bytes.
+    - One case is left to the reader: `objects` is a link to another disk, and the line is killed while its first `mv`
+      deletes the packs that it has copied. The next line can then fail. The old packs are whole in `.git/repair/pack`,
+      and the new one in `.git/objects/repair`. `mv .git/objects/pack .git/objects/pack.aside && mv .git/objects/repair
+      .git/objects/pack` then repairs the clone, and each object is kept.
+  - **It can be read**: each command of these lines is git, `cd`, `mkdir`, `mv` or `unset`.
+- **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
+  `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
+  taken away or left empty, and, with a git that writes them, for a chain of multi-pack-indexes.
+- **`next:` takes nothing away for good.** After each of these lines, every file that it took out of its place is in the
+  git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store. No
+  later line changes a file that is kept there:
+  - where the same object's file, ref, multi-pack-index or pack is damaged a second time after its repair, the second
+    line moves it to `<name>.aside-2` or into `repair-2`;
+  - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are `refs-heads-a-b.aside` and
+    `refs-heads-a-b.aside-2`.
+- **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space, in one whose path holds a
+  `:`, and in a linked worktree of each.
+- **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
+  too, and never `HEAD`'s own. Where `HEAD` holds `ref: refs/../config` or `ref: refs/heads/../../config`, it names no
+  file and gives `git symbolic-ref HEAD refs/heads/<branch>`. With no reflog of the branch, the id is the last of
+  `HEAD`'s.
+- **No object command runs in the clone.** A `git` first on `PATH` records each process that Tessera starts, and its git
+  directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
+  neither has the `git fetch` of a lacking object, with `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's in the
+  environment too. Once the request has ended, no folder made for a fetch is left.
+- **A long history takes few fetches.** The cited document has 200 versions, in a clone made with `--filter=blob:none`
+  and in one with `tree:0`. The first `check` starts at most 4 `git fetch` for each object command that fails.
+- **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
+  and one that holds a line feed are absent in a whole clone and in a partial one, and no command runs in the clone for
+  them.
+- **A parent.** Asked `<id>^` or `<id>~1` of the first commit, and of one that `shallow` lists, the clone answers that
+  there is none, and no command runs in the clone. Where the parent that a commit names was taken away, the request is
+  `E-GIT`.
+- **Whether a store holds an id** is asked by seven callers, and by no other: the write of uncommitted text; a plan or a
+  sync, after its fetch; the reads of a head that the clone may have pruned; those of a Horizon and of a floor; the
+  Derived index's earlier record and an id that the user gave; a refusal; and the reading of a released Entry's last
+  text. The test holds them, and reads the package's source. Nothing is fetched for it, save for the last one.
+- **A released Entry's last text that was never committed** is in no repository. `check` refuses a Citation of its
+  section `E-CITE-RELEASED`, and `tessr fix renumber` says `blob <id>, not in this clone`, in a whole clone and in a
+  partial one, never `E-GIT`. In a partial clone that lacks a text that its remote holds, the answers are those of a
+  whole clone. Once the text is there, the same engine gives them too.
+- **The working tree's text.** With `core.autocrlf=true`, an untracked file, an edited one and an editor's buffer have
+  ids that no store holds. `check` answers, and in a clone that holds every object no object command runs in the clone.
+- **A failure that a command only prints.** `git blame` exits 0 where it cannot read a commit, and `git merge-base` of
+  2.34.1 exits 1. With a commit taken away behind a citing line, and one on the way to the base, the request is `E-GIT`.
+  So it is where a `git` first on `PATH` adds a line that starts with `error:` or `fatal:` and names an object's id to
+  what an object command other than `cat-file --batch` prints on its standard error in the view. With a line that names
+  no id, or one whose only id is in the name of a pack, the answer is the wanted one.
+- **A whole clone with a stale alternate answers as without it.** `objects/info/alternates` names a folder that is gone,
+  by its path and by one relative to the store. `check` of each tree, `brief`, `find` and `status` give the same bytes
+  as before. So they do with a second pack of the same objects whose index is empty. With the alternate still stale and
+  an object taken away, the request is `E-GIT` and its `next:` repairs the clone.
+- **A commit-graph changes no answer, whatever it holds.** The clone's, then that of a repository that it borrows from,
+  is left empty, cut to two thirds, made of zeros, whole and by quarters, and has one byte changed at each of 100 places
+  spread from its first byte to its last. `check` of each tree, `brief`, `find` and `status` give the same bytes as with
+  none, from an empty Derived index, and so they do once the file is deleted and the index kept. With the clone's pack
+  damaged too, the line of `next:` repairs the clone.
+- All of it holds with git 2.34.1 and with the newest git.
+
+## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
+
+An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
+**object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each
+Scope's store. The test records each object command that an engine starts while it answers `check`, `find`, `brief` and
+the Prompt hint at one commit, then at a later one, then with text staged and text not staged. So a command added later
+is tried too.
+
+The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
+has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
+written in ISO-8859-1, a path with an accent, and a `.mailmap`. It cites a Scope that is fetched. The recorded commands,
+run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`,
+`log.showSignature=true`, `i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and
+`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect. Each command that
+lists a merge's files names the form itself, so `log.diffMerges` is only among the settings tried below.
+
+- **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
+  `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
+  the clone, the Scope's store, the user and the system, and in the environment. Each recorded command, run in the
+  object view, gives the same bytes and exit code as with none. One run may try many settings, since a value that git
+  refuses would fail it.
+- **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
+  environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
+  records each object command.
+- **A long path, on Windows.** `tessr check` of the Default branch answers in a clone whose path has 215 characters,
+  whole and partial, and in one of 200 characters that cites a Scope named `pub`, once `tessr system fetch` has run
+  there. So it does with the machine's `LongPathsEnabled` at 0 and at 1.
+- **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
+  Scope's store, the user or the system's git configuration, the object directories and the two folders of views, the
+  clone's and the Scope's, aside.
+- **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
+  over a cited document's blob and one over a commit, and the same in the Scope's store. Each record it shares with the
+  index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
+  With all of them removed, a new engine that keeps that index answers the same.
+- **Text not yet committed.** With a replace ref over the commit of `HEAD` and one over its tree, `tessr check` of the
+  staged tree and of the working tree answers as with none: after an edit, after a staged rename, beside a folder and a
+  file named `a` and `a.md`, and during a merge. So it does in a merge with unresolved files, one that both sides
+  changed and one that `HEAD` had deleted, while a new staged file holds the text of each and cites a section. A line
+  there has the commit that `git blame --contents` gives it in the clone. In a repository with no commit yet, no `git
+  blame` starts. After each check, the clone's object store holds the same files as before, and the folder of the commit
+  is gone.
+- **Several bases.** `HEAD` and the Default branch have two best common ancestors, whose configurations differ. `tessr
+  check` gives the same answer before and after `git commit-graph write --reachable`, which is that of the base with the
+  latest committer date, then the smallest id. It is tried where every commit has one committer date, where the dates
+  differ and one base is older than its own parent, and where the committer line of one base holds no date, which counts
+  as the date 0. In the first two, the test fails if `git merge-base` without `--all` names the same base before and
+  after the write.
+- **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
+  and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
+  in the object view, and every other command in the clone. The client's question whether `HEAD` holds the configuration
+  file runs in a view of the client's own, and the fetch of an object that the store lacks in a repository of its own. A
+  command that runs in the clone has `GIT_NO_REPLACE_OBJECTS=1` and the setting `core.commitGraph=false` in its
+  environment. A git command that the table does not name starts no process.
+- **A name.** `HEAD`, a branch and a tag each fail in the object view.
+- **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
+  Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
+  check` answers as with an empty Derived index, and no view holds any of these changes. So it answers where a file, or
+  a link to a folder, stands in the place of the folder of views. An engine that waits for the lock writes no view and
+  deletes none. When eight threads ask at once for a view that is not there, each finds all its files.
+- **After an upgrade.** An engine of another build, its package one byte apart, fills the Derived index of a clone with
+  the replace refs above, and the test puts false values in some records. That engine ends, and the refs are removed.
+  The first `tessr check` of this build refuses the bad citation, as with an empty index, and reads no record of the
+  other build.
+- **History that is cut.** With an id in `shallow`, then another id in its place, and again once the file is removed,
+  `tessr check`, `status`, `find`, `brief` and the Prompt hint answer as with an empty Derived index, the engine left
+  running as well as ended. The id is one of the Default branch's history, then one of a Ledger's. So they do with a
+  line in `info/grafts` that cuts the history behind the Horizon, its ids in small letters, then in capitals, and again
+  once the Horizon and the line are removed. One request that reads the history, runs `git fetch --unshallow` and reads
+  it again finds it whole. An empty `shallow` makes a clone shallow, as git says. A replace ref over a commit after the
+  Horizon, in a clone cut at the Horizon, changes no answer.
+- **Each record names its views.** No record is read under two of these histories, save of the kinds that the index
+  lists as made from texts alone. The test holds that list itself, and the index's list has no other kind. The test
+  fills each listed kind, and finds the same bytes with and without the cut. The key of a kind that the test adds, and
+  does not list, holds the digest of the clone's view, that of a Scope's, or both, as the index was opened for the
+  clone, the Scope's store or both. An index opened for none finds and keeps no record of that kind, and keeps the
+  listed ones.
+- **A record that stops the engine is made again.** In the record of a tip's first-parent history, one commit's id is
+  changed to one that no store holds. `tessr check` answers as with an empty Derived index, and the engine log says once
+  that the index was deleted. With a defect planted in the read itself, `tessr check` is `E-ENGINE-INTERNAL` after two
+  runs of the read, and the next one after a single run, with the index kept. With one planted in a mint after its
+  grant, one number is granted.
+
+## AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
+
+On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
+
+- `notes.md`, whose third line is 1,000 `>` then ` see ADR-1`: `tessr check` exits 1 with one finding, `E-CHECK-DEPTH`
+  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items inside one another`, and its `next:` `nest
+  it less, or, if nothing in the file should cite, list it in citations.exclude and land that change on main first`.
+  `tessr brief ADR-1` exits 0 and lists `notes.md:3` among its citers. `tessr brief ADR-2`, `tessr find adr <word>` and
+  `tessr mint adr "<title>"` exit 0.
+- The same line with `* ` 600 times, and with `> * ` 300 times, gives the same finding and the same answers.
+- 32 levels, of block quotes, of list items or of both, give no finding, and 33 give it. The line of the finding is the
+  first that passes the limit, and a file with ten such lines has one finding.
+- The same line with `ADR-999`, which no Ledger grants, gives `E-CITE-UNKNOWN` too.
+- With one backtick at the end of each of two lines nested past the limit, and `ADR-999` between them, `check` exits 1:
+  no pair of marks makes the file pass.
+- Inside a fenced code block, 1,000 `>` give no finding.
+- An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. In a file that
+  `citations.debt` lists it is an error. A file that `citations.exclude` matches gives no finding.
+- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
+  in its text is a Citation as before.
+
+## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
+
+For each construct below, a file of `n` bytes and one of `4n` bytes are made of it. `n` is large enough for the first to
+take 50 ms of processor time or more. Each time is the processor time of the engine process, the least of three runs,
+less that of the same command where the file is empty, so that the fixed work of a command hides no growth. The time of
+the second is at most 8 times that of the first: a linear reader gives 4, and a quadratic one gives 16. No clause reads
+the clock, so the load of the machine does not decide the verdict.
+
+- **In a markdown file**, each of these repeated to fill the file, on one line and on lines of its own where both are
+  possible:
+  - `[a](b`, `[`, `![`, `[a][`, `[a]: b`, and `[` as many times as links that follow them;
+  - `<!--a`, `a <?`, `<!A`, `<![CDATA[`, `<a b="`, `<` and `&`;
+  - runs of backticks of rising length, one backtick, and a line of backticks that opens no code block;
+  - `*a`, `_a`, `*a_`, `**a *b`, and one long run of `*`;
+  - a line of text then `=`; `# a` followed by a long run of spaces and a word; a long run of spaces before a line end;
+  - rows and cells of a table; items of a list, at one level and at 32; block quotes; and 32 levels followed by empty
+    lines;
+  - a code block never closed; the marker lines of a merge conflict, all of the first kind or in turn;
+  - `ADR-1`, `ADR-1.1.1` with as many segments as fill the file, `x::ADR-1`, `` `a` x::ADR-1 `` and `` `x::ADR-1` ``,
+    and `tessr:ignore a` on one line.
+- **The same texts as** a document of a directory Registry, a File registry of heading rows with an Entry shape, the
+  Lexicon, and a file that is not markdown, for `tessr check`.
+- **In TOML**: keys, tables, arrays, strings and comments, in `.tessera/registries.toml` and in `.tessera/ignore.toml`.
+- **In `.tessera/moves`**: lines of each kind, those that name one Address among them.
+- **In a Ledger**: a counter commit whose files hold as many lines, or as long a line, as fill them.
+
+And:
+
+- `check --json` of the file of `4n` bytes is at most 5 times as long as that of the file of `n` bytes, for each
+  construct. On a line `ADR-1 <!-- tessr:ignore a --> <!-- tessr:ignore b -->`, `directives` holds two items: the first
+  has one item in `unread`, and the second has `unread` empty and `same_as` the line and column of the first. Neither is
+  `E-IGNORE-UNUSED`. On a line with two directives and nothing else, both are.
+- With `exclude = ["*a*a*a*a*a*a*a*a*a*a*a*a*b"]` in the staged configuration and a file whose name is 60 `a`, `tessr
+  check --tree staged` and `tessr setup validate --worktree` end, with at most 1 s of processor time more than with
+  `exclude = ["b"]`, and the next command is answered. A pattern of 48 stars beside a name of 240 `a` takes at most 32
+  times that of 12 and 60, twice the product of the two lengths. The same pattern in `citations.exclude`,
+  `citations.history` and `links.untracked` does the same. Each pattern of the present tests matches what it matched.
+- Every file of this repository, and random texts made of the constructs above, 32 levels deep at most, give the
+  citations, links, headings and anchors they gave before the bound.
+
+## AC-draft-32c1f8-4 — A number of more than 4300 digits names no Entry, and fails no command
+
+`N` is a number of 5,000 digits that begins with 1. No command below ends in `E-ENGINE-INTERNAL`, and after each, `tessr
+brief ADR-1` exits 0 unless the clause says otherwise.
+
+- `ADR-N` and `ADR-N.2` in a markdown file and in a code file: `tessr check` exits 1 with `E-CITE-UNKNOWN` at each, and
+  so for the prefix of the Global registry.
+- Under the relaxed cite policy, `ADR-` followed by 5,000 zeros and `1` cites `ADR-1`.
+- A file of the Registry's folder whose heading is `# ADR-N — Title`, and one whose name holds `N`: `check` judges each
+  as a file that states no number.
+- A `relink`, a `retire`, a `restore` and a `section` line of `.tessera/moves` that hold `N`: `check` exits 1 with
+  `E-MOVES-LINE` at the line.
+- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch`, `check`
+  and `brief` exit 1 with `E-ALLOC-REGRESSION`, as for any commit that is not a Tessera Ledger commit.
+- An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
+  `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
+  each parse.
+- `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
+  `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`.
+
+## AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
+
+A test makes the reader of markdown raise an error for `bad.md` alone, inside the engine. The repository holds `ADR-1`
+and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` and in `good.md`.
+
+- `tessr check` exits 2. It prints `E-ENGINE-INTERNAL` at `bad.md:1:1` and the `E-CITE-UNKNOWN` of `other.md`.
+- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md` with the reason on standard
+  error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
+- `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
+- `tessr fix`, `tessr sync` and `tessr draft stop` with a draft to settle, `tessr registry move`, `tessr registry
+  migrate`, and the first `tessr mint` of a Registry that holds no number each exit 2 with `E-ENGINE-INTERNAL` at
+  `bad.md`. They write no file, and no Ledger moves.
+- **The hook.** With `bad.md` committed and unchanged, a commit of another file is refused: `tessr system pre-commit`
+  exits 2 with that finding.
+- When the file that fails is that of `ADR-2`, `tessr brief ADR-2` exits 2 with `E-ENGINE-INTERNAL` at that file, and
+  `tessr brief ADR-1` exits 0.
+- Once the reader no longer fails, with the file unchanged and the engine still running, the next `check` and `brief`
+  read it.
+- **A damaged record is no failure of the file.** With no reader that fails, the test changes the record of `good.md` in
+  the Derived index so that the read of it fails. The first `tessr check` of a new engine, and in another run its first
+  `tessr brief ADR-1`, answer as with an empty index, and neither names `good.md` as unread.
+
+## AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
+
+`OUT` is a folder outside the clone that holds one file. The account is not root. After each refused command, `OUT`
+holds what it held, `git status --porcelain` is as before, and no Ledger moved.
+
+- **A folder.** With `docs/adr` replaced by a link to `OUT`, `tessr mint adr "<title>"` and `tessr mint adr "<title>"
+  --provisional` each exit 2 with `E-ENGINE-UNREACHABLE`, `found` naming `docs/adr` and `next:` `make docs/adr a folder
+  of the clone, not a link, then run the command again`. So does `tessr registry move` into a folder below such a
+  link.
+- **A folder above.** With the link one folder higher, `docs`, the refusal is the same, its `next:` naming `docs`. So it
+  is with a link to a link.
+- **Into the git directory.** With `docs/adr` a link to `.git`, `tessr mint adr "<title>"` is refused alike.
+- **Inside the clone.** With `.claude/skills` a link to `../.agents/skills`, `tessr setup agents` exits 0, writes the
+  skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
+  printed, leaves no file of the command untracked.
+- **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
+  but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
+- **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
+  as before.
+- A clone whose own path goes through a link serves every command.
+
+## AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
+
+The account is not root. The Default branch holds `docs/kept` with the documents of `adr`, and `docs/adr`, a link to
+`kept`. The Registry declares `path = "docs/adr"`.
+
+- `tessr mint adr "<title>"` and `tessr mint adr "<title>" --provisional` each exit 1 with `E-CONVERGE-PATH`, `found`
+  naming `docs/adr` and `docs/kept`. The `next:` is `set path = "docs/kept" in [registries.adr.storage] of
+  .tessera/registries.toml, land that change on main, then run the command again`. The counter of `adr` is as before,
+  and no file is written.
+- After that line is done, `tessr check` exits 0, every Entry has the number it had, and `tessr mint adr "<title>"`
+  writes its file in `docs/kept`.
+- A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
+  `next:` naming the file to declare.
+
+## AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
+
+On a repository whose Registry `adr` holds `ADR-1` and `ADR-2`, in a markdown file:
+
+- `_ADR-999_`, `__ADR-999__`, `___ADR-999___`, `_ADR-999 is old_`, `_see ADR-999_` and `*_ADR-999_*` each give
+  `E-CITE-UNKNOWN` at the `A`, as `*ADR-999*` does: in a paragraph, a heading, a table cell, a list item, a block quote,
+  the text of a link, and where the emphasis ends on a later line.
+- `_ADR-1_` is among the citers of `tessr brief ADR-1`, in the editor's links and in the Prompt hint of a prompt that
+  holds it. `_ADR-1.9_` is `E-CITE-SECTION`.
+- `my_ADR-999_file`, `_ADR-999_file`, `my_ADR-999_`, `_ADR-999` with no underscore that closes it, `\_ADR-999\_`, and
+  `_ADR-999_` in a code span, in a code block, in a raw HTML block, in a link destination and in front matter cite
+  nothing, as before.
+- `_ADR-999_` in a file that is not markdown cites nothing, as before.
+- An id in a Former prefix, a Provisional id, a padded id, and an id of another Scope between underscores read as they
+  do between asterisks.
+- **The rewriters.** Where `tessr fix`, `tessr sync`, `tessr draft stop`, `tessr registry move` or `tessr registry
+  migrate` rewrites `*<id>*`, it rewrites `_<id>_` too, and leaves both underscores. After a validation, no
+  `_ADR-draft-<clone>-<k>_` whose draft took a number is left.
+
+## AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
+
+The clone is a fresh `git clone`, with the ledgers of `adr` and `rulings` on its remote and none in the clone. `ADR-1`
+and `RUL-1` hold the word `cache`.
+
+- `tessr find adr cache` exits 0 with the hit in `ADR-1`. A second run answers alike, and starts no fetch. So do
+  `tessr find --every-registry cache`, `tessr find adr --n 1` and `tessr find --plan`, each in a fresh clone.
+- **It can read none.** With the remote out of reach, each of them exits 2 with `E-CHECK-LEDGER`, prints no hit and no
+  count, and has the `next:` line `tessr system fetch && tessr status adr`. Within the 60 s that follow, a second one is
+  refused alike and starts no fetch. After `tessr system fetch` with the remote back, the query is answered.
+- **It can read one.** With the Ledger of `adr` in the clone, that of `rulings` absent though `RUL-1` landed after the
+  declaration of `rulings`, and the remote out of reach, `tessr find rulings cache` and `tessr find --every-registry
+  cache` are refused alike, their `next:` naming `rulings`, and `tessr find adr cache` exits 0 with the hit in `ADR-1`.
+- With every Ledger that the configuration declares in the clone, and in Local mode, `find` starts no fetch.
+
+## AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
+
+On the names fixture of AC-252, each line below, written alone in a paragraph of `docs/a.md`:
+
+- `_Ledger_`, `__Ledger__`, `___Ledger___`, `_the Ledger_`, `_Ledger holds it_`, `*_Ledger_*` and `_Ledger_'s head`: one
+  Citation of "Ledger" each, located at the `L`, its span `Ledger`. So it is in a heading, in a table cell, in a link's
+  text, and where the emphasis ends on a later line.
+- `_File registry_`: one Citation of "File registry" and none of "Registry". `_Knowledge` ending one line and `base_`
+  opening the next: one of "Knowledge base". `_File_ registry`: none.
+- `my_Ledger_file`, `_Ledger_file`, `my_Ledger_`, `_Ledger` with no underscore that closes it, `\_Ledger\_`, and
+  `_Ledger_` in a code span, in a code block, in an HTML block, in a block quote and in a link destination: no Citation.
+- `_ledger_`: no Citation, and `tessr brief Ledger` lists the line under its case variants, as it lists `*ledger*`.
+- With `__init__` declared and bound: `__init__` in prose is a Citation of it, as before.
+- **Its verdict** is the one the name has between asterisks: with "Ledger" retired, `_Ledger_` is `E-CITE-NAME-RETIRED`.
+- **The rewriter.** `tessr fix name "Ledger" "Register"` rewrites `_Ledger_` to `_Register_`, and `_the Ledger_` to
+  `_the Register_`.
+- The editor links the name, and the count that `tessr mint lexicon "<name>" --plan` prints holds it.
+- A text with no underscore that marks emphasis gives the name citations it gave before.
+
+## AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
+
+On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
+
+- `n.md`, whose first line cites `ADR-999` and whose second holds one NUL byte: `tessr check` exits 1 with one finding,
+  `E-CHECK-BINARY` at `n.md:2:1`. Its `next:` is `save the file as UTF-8 text with no NUL byte, or, if nothing in it
+  should cite, list it in citations.exclude and land that change on main first`. `tessr brief ADR-1` exits 0.
+- The same text saved as UTF-16 gives the same finding, at line 1. Saved as UTF-8 again, it gives `E-CITE-UNKNOWN`.
+- A NUL in the file of `ADR-2`, and in a file that `citations.debt` lists, gives the finding in the working tree, the
+  staged tree and a commit.
+- A NUL after the first 8,000 bytes gives no such finding, and the citations of the file are read.
+- A file that `citations.exclude` or `citations.history` matches, `logo.png`, `data.txt` with a NUL, and a link whose
+  name ends in `.md` give no finding.
+- An item of `.tessera/ignore.toml` that names `E-CHECK-BINARY` is refused `E-IGNORE-CODE`.
+- A file with 10,000 NUL bytes on 100 lines gives one finding.
+
+## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+
+A clone without a Tessera configuration tracks a knowledge folder whose `trust.toml` marks `x.kb.zip` as trusted.
+`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. Where a link below
+stands in a git working tree, no command prints `PRIVATE`, and no file it writes, its cache included, holds it.
+
+- With `.tessera/kb/x.kb.zip` a link to that file, outside the clone, `tessr brief ADR-1` is refused `E-KB-EMPTY`,
+  naming `x.kb.zip` with `E-ENGINE-UNREACHABLE`, and `tessr status` lists it so. The same holds with the file inside the
+  clone and ignored by git, and where `TESSR_KB_DIR` names the folder.
+- With a second file `y.kb.zip` that is no link, `tessr brief` of an Entry of it exits 0, and `knowledge_base.refused`
+  holds `x.kb.zip` with that code.
+- `tessr kb merge kb --out m.kb.zip`, with `kb/x.kb.zip` such a link, exits 2 with `E-ENGINE-UNREACHABLE`, `found`
+  naming the link and its text, and writes no file. So it does with the signature of a file such a link.
+- With `trust.toml` a link, or the folder itself, `.tessera/kb` or `kb`, or a folder above it, `tessr brief ADR-1` and
+  `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone. For `trust.toml`,
+  `next:` is that of AC-635. Once the text stands in the file itself and any command that `next:` gives is run, `tessr
+  brief ADR-1` answers from the folder.
+- **A file given by its path.** `<kb>` is a knowledge folder with no link, whose trust file pins the key that signed the
+  file of `PRIVATE`. With `x.kb.zip` a link to that file, then a file below a folder that is a link, `tessr kb text`,
+  `tessr kb verify` and `tessr kb import --kb <kb>` of it exit 2 with that code, `found` naming the link and its text.
+  The `import` of an MCP door started with `--kb <kb>` gives the same refusal. So do `verify --trust` and both imports
+  where the signature alone is a link, and `verify --trust` where the trust file is one. `tessr status` over `<kb>` then
+  lists the parts that it listed before. Where the link stands outside a git working tree, each command follows it.
+- **A link to another clone.** With `shared` a tracked link to a second clone, which holds the knowledge folder and no
+  link, `tessr kb merge shared/.tessera/kb`, and `tessr brief ADR-1` with `TESSR_KB_DIR` naming that path, exit 2 with
+  that code, `found` naming `shared`. So does `tessr brief ADR-1` with `.tessera` a tracked link to that of the second
+  clone.
+- The MCP door, started there and started with `--kb kb`, gives the same refusals.
+- With `--kb`, `TESSR_KB_DIR` or `tessr kb merge` naming the folder, each refusal is the same where git refuses the
+  working tree since another account owns it.
+- **Outside a git working tree**, a folder whose `trust.toml` and `x.kb.zip` are links to files elsewhere is served, and
+  `tessr kb merge` merges it.
+- In a git working tree, a folder with no link is served as before, its files ignored by git or not.
+
+## AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+
+On Linux and macOS. A and B are two accounts, and neither is root. `T` is root's folder that every account may write in,
+as `/tmp` is, and `T/a` is A's. No folder here lies in a Tessera clone. `WORD` is a word of the Entry `ADR-1` in a file
+that the `trust.toml` beside it marks as trusted. No refused command prints `WORD`, starts an engine or writes a file.
+
+- With `T/.tessera/kb/` B's, A's `tessr status`, `tessr brief ADR-1`, `tessr find`, `tessr system hint ADR-1` and `tessr
+  kb merge --out T/a/m.kb.zip`, run in `T/a` and in a folder below it, each exit 2 with `E-ENGINE-UNREACHABLE`. The
+  location is `T/.tessera`, and `found` is `T/.tessera, which belongs to B`. `next:` is `run it outside T, and leave it
+  to a person to name this knowledge folder in TESSR_KB_DIR`. Each path is whole.
+- `tessr brief ADR-1` is refused so in each case below, the location being the one named:
+  - A's `.tessera/kb/` in a folder of B's: that folder;
+  - `.tessera/` A's, then root's, and `kb/` in it B's: `kb`;
+  - `.tessera`, then `kb`, a link of B's to a folder of A's, and to nothing: that link;
+  - `kb` a link of A's to a folder of B's: `kb`, `found` being `<path of kb>, a link of A to <that folder>, which
+    belongs to B`;
+  - `kb` a link of A's to `T/x`, itself a link of B's to a folder of A's: `kb`, `found` naming `T/x` and B.
+- **Not passed over.** With `T/b/.tessera/kb/` B's and `T/.tessera/kb/` root's, `tessr brief ADR-1` in `T/b/c`, a folder
+  of A's, is refused the same.
+- **Passed over.** With `T/.tessera/kb/` root's, `tessr brief ADR-1` in `T/a` prints `WORD` where `T/a/.tessera` is a
+  folder with no `kb`, a link of A's to such a folder, and a link of A's to nothing. So it does in `T/b/c`, a folder of
+  A's, where `T/b/.tessera/` is a folder of B's with no `kb`.
+- With A's `.tessera/kb` a file, then a link of A's to nothing, `tessr brief ADR-1` is refused `E-CLI-USAGE`, and
+  nothing above is read.
+- **The system does not answer.** With `.tessera/` B's, then A's, of mode 0000, and in a folder of A's below one of B's
+  of mode 0700, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`. `found` holds the system's words, and `next:`
+  ends with `or have a person open it to this account`. With `.tessera/` root's, of mode 0711, and `kb/` in it root's,
+  of mode 0755, it prints `WORD`.
+- The MCP door started in `T/a` gives the refusal to each call. `tessr system hint --hook claude-code`, given a prompt
+  there, exits 0 and prints the note `tessr system hint: no hint for this prompt: tessr refused it with
+  E-ENGINE-UNREACHABLE.` and the notice `tessr: no hint, E-ENGINE-UNREACHABLE`. With `--session`, it exits 0
+  and prints nothing.
+- **What is read.** `tessr brief ADR-1` prints `WORD` where the three folders are A's, or root's; where `trust.toml` and
+  the file in them are B's; and where they are `T/a/.tessera/kb/`, with B's in `T`.
+- **Opened once.** A test puts B's folder at the path of A's after the owner is judged and before a file is read. The
+  command prints nothing of B's.
+- **A person names it.** With `TESSR_KB_DIR` naming B's folder, `tessr brief ADR-1` prints `WORD`. `tessr system mcp
+  --kb` and `tessr kb merge` of that folder read it too.
+- **Git's trust is not asked.** With A's `safe.directory` at `*`, each refusal is the same, B's folder in a git working
+  tree of B's included.
+- **An owner that the system does not tell.** On Linux, in a user namespace that maps A alone, to its own number, root's
+  folder is refused and A's is read. In one that maps A to the number that the system gives for every other account,
+  both are refused. There, with `TESSR_KB_DIR` naming A's folder and `XDG_CACHE_HOME` a folder of A's, `tessr brief
+  ADR-1` prints `WORD`.
+- **The cache folder.** With `XDG_CACHE_HOME` a folder of B's, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`,
+  whether the knowledge folder is found or named. The location is that folder, `found` names it and B, and `next:` is
+  `set XDG_CACHE_HOME to a folder of yours, then run the command again`. So it is with a folder of A's where `tessera/`
+  is B's, or a link of A's to a folder of B's, the location being `tessera`. In each, `tessr kb merge` of the named
+  folder exits 0. With a folder of root's that every account may write in, `tessr brief ADR-1` prints `WORD`.
+- **A running engine.** The engine of A's `kb/` has answered. That folder is renamed, and another of A's, where `ADR-1`
+  holds another word, takes its place. The next `tessr brief ADR-1` prints that word, and not `WORD`. With B's folder in
+  its place, it is refused.
+
+## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+
+Decided, not built: how the owner of a folder is read on Windows.
+
+On Windows, A and B are two accounts, and neither is an administrator. The clauses of AC-draft-bcb275-1 hold, with the
+system and its administrators in the place of root, `TrustedInstaller` among them, but those on closed folders and on
+accounts that the system maps.

@@ -266,9 +266,9 @@ The neighbours are the nodes the brief lists under `cites` and `cited by`.
   `.tessera/` and the files git deems binary.
 - A case-variant line inside a neighbour ends `(in <address>)`, the smallest neighbour that holds it. A line in a file
   outside the Citation scope ends `(excluded)`.
-- A whole word is one that no word character precedes or follows. A word character is `_`, or a letter, a mark or a
-  number of the Unicode 15.0 table, whatever your Python release. A mark counts, so that a decomposed accent continues
-  its word.
+- A whole word is one that no word character precedes or follows, an underscore of emphasis aside (UGD-12.6). A word
+  character is `_`, or a letter, a mark or a number of the Unicode 15.0 table, whatever your Python release. A mark
+  counts, so that a decomposed accent continues its word.
 - The text lists at most 50 locations per coverage line, sorted, then `and <k> more (--json lists every one)`.
 
 ## 5. A retired or removed node
@@ -391,6 +391,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `configuration` | the configuration that judged the tree (UGD-7.1) |
 | `ledger_digest` | the 12 hex digits of the stamp's ledgers part: the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the head the brief read, empty when the clone's view holds none |
 | `fetched` | `"run"` when this run fetched the ledgers, else `null` |
+| `unread` | the paths of the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), present only when there is one |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |
 | `entry` | in `node`, in each item of `cites` and in each group of `cited_by` and each of its citers: the Address of the Entry of the node the item names by `address`, equal to `address` when that node is an Entry, `null` where the item names no node, as a dangling Citation's item or a citer outside every Entry. A reader cites it as it cites an Address the brief returned, never one it derived by cutting a section's labels |
@@ -479,6 +480,9 @@ takes the same query and answers the bytes `tessr find --json` prints (UGD-6.3.1
   its Entry's.
 - A passage is a run of non-blank lines of one part, the lines of its child nodes left to them. A run over 4,000
   characters is split at line ends.
+- Where the clone lacks a Ledger that the query needs, and the fetch fails, as offline, the query is refused
+  `E-CHECK-LEDGER`, exit 2, `next: tessr system fetch && tessr status <key>`. A query that names no Registry needs every
+  Ledger. After a fetch that succeeds, an absent Ledger is read as `brief` reads it (UGD-7.1.19.6).
 - An Entry the tree holds no text of has no part: row 0 counts it by its state, and no later row does.
 - The operands are read wherever they are typed, the first as the Registry and the others as words; a word that begins
   with `-` goes after `--`.

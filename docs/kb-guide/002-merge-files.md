@@ -32,13 +32,17 @@ scopes = ["docs"]
   part of it unsigned, signed or not: it vouches for the file, never for a part of it. The key is the file's whole
   name, `tessera.kb.zip`, never `tessera`: a key that does not end `.kb.zip` is refused `E-KB-TRUST`. A key naming a
   file the folder does not hold does nothing, so taking a file out of the folder needs no edit of the trust file.
+- In a git working tree, the folder, the files in it and the folders above it are no links: a pull request could make
+  one lead to a private file, and mark that file trusted. The merge is then refused `E-ENGINE-UNREACHABLE`, exit 2: copy
+  the file in. A file that you give by its path to `tessr kb text`, `verify` or `import`, to `--trust`, or to the MCP
+  door's `import`, is refused in the same way. Outside a git working tree, links are followed.
 - `not_before = "YYYY-MM-DD"` refuses a part whose commit is older.
 - `home = "<scope>"` names the part a bare Address in a question goes to first; the merged file records it.
 
 With no folder named, the merge reads the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working directory or
-above. Inside a clone it finds none, and is refused `E-KB-IN-CLONE`: name the folder. The merged file is written to
-`--out`, `merged.kb.zip` by default, and never inside the folder, where the next merge, and the engine of that folder,
-would read it as one more input.
+above, if it is yours or root's (KBG-3.1). Inside a clone it finds none, and is refused `E-KB-IN-CLONE`: name the
+folder. The merged file is written to `--out`, `merged.kb.zip` by default, and never inside the folder, where the next
+merge, and the engine of that folder, would read it as one more input.
 
 ## 2. Parts and scopes
 
@@ -112,7 +116,8 @@ The engine serves a knowledge folder by this same merge, a merged file in it rea
 
 ## 5. Refusals
 
-Each refusal writes no file, exits 1, and ends with a `next:` line.
+Each refusal writes no file, exits 1, or 2 for a link or for another account's folder (section 1), and ends with a
+`next:` line.
 
 ### 5.1. `E-KB-MERGE`
 

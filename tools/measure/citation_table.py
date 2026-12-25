@@ -93,7 +93,7 @@ def main() -> int:
     parser.add_argument("prefixes", nargs="+")
     parser.add_argument("--exclude", nargs="*", default=[])
     args = parser.parse_args()
-    git = Git(Path(args.clone).resolve()).history()
+    git = Git(Path(args.clone).resolve())
     git_dir = git.git_dir()
     head = git.resolve("HEAD")
 
