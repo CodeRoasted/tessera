@@ -253,7 +253,7 @@ the door's next read asks again once 60 s have passed.
 (UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
 then judges. The door judges the view as it stands, and its refusal keeps the `next:` that names the fetch.
 
-The JSON says which answer you hold:
+The JSON of these three says which answer you hold (that of `find` has no `fetched`):
 
 - the door's answer carries `"fetched": null`, and `brief` and `resolve` carry `ledger_digest`, the digest of the
   ledger heads they read (UGD-4);
