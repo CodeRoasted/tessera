@@ -594,8 +594,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   .tessera/moves that says where it is`. With that line deleted, the choice is the first one.
 - **Two files for one Entry.** `main` holds the line of `ADR-5` to `docs/adr/fresh.md`, or `tessr sync` has recorded it,
   and the document was edited with that move. In each tree below, the file that no entry holds gets
-  `E-ENTRY-UNREGISTERED`, its message `the file may be ADR-5's document: ADR-5 is bound at <the other file>, whose text
-  and title are recorded for no entry`, with the choice of a text left beside its home:
+  `E-ENTRY-UNREGISTERED`, its message `the file may be ADR-5's document: ADR-5 was "Cold store", and its file <the other
+  file> holds another text`, with the choice of a text left beside its home. For a document with no title it reads
+  `ADR-5 began "<its first line>"`, the text being the last that the Ledger recorded, its front matter left out, and a
+  line of more than 60 characters cut there with `…`:
   - `ADR-5`'s document, with no title or retitled in the same commit, goes back to `old.md`, edited, and a new page is
     written at `fresh.md`. So it is where the document keeps its title and `tessr sync` had recorded the line;
   - the document stays at `fresh.md`, edited, with no title or retitled, and a new page is written at `old.md`;
