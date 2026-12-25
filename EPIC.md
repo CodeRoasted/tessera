@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H10
+Orders read: up to H11
 
 # Epic: hostile files, for dev7
 
@@ -12,11 +12,12 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, its guard tests being strengthened; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | small; tester at work | `--writes-tests` |
-| 6 | The owner of a folder on Windows | after 5, small; its contract is written, not tried on Windows | |
+| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; designer at work | `--names-contract` |
+| 7 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -35,12 +36,7 @@ The short branch names above begin with `epic/hostile-files`.
 
 ## Questions for the owner
 
-1. **`find` in the Global registry after a plain `git pull`.** Somebody declares the Global registry and binds two names,
-   then removes the row of the first. A clone that pulls, and fetches no Ledger, reads the names from the file alone:
-   `find` answers with the wrong number for one name and nothing for the other, exit 0, until the next `tessr system
-   fetch`. Main does it today. ADR-22.2.5 lets it, since a names row states no number, and yet says that the Global
-   registry is read the same. Recommendation: treat it as a Ledger that is missing, so that the query fetches first; a
-   small piece of its own, after piece 5 or after the release, as you choose. It stops nothing.
+None.
 
 ## Found beside the pieces, for the owner
 
