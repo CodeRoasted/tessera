@@ -18,17 +18,25 @@ What the agent sees is one archive this script builds from git objects: the know
 of each changed file, no link, nothing under `.claude`. The repository is not mounted in its session, because the
 platform loads the skills of a mounted repository as instructions, and a stranger may write the head. A pull request's
 title, text and comments are not given. What the agent can do is run commands in a container that reaches no network and
-holds no credential, then answer. Nothing it leaves there is fetched but its last message, which is posted as a code
-block: it mentions nobody, links nothing, and is never printed on the runner.
+holds no credential, then answer: a call is refused when the platform's environment lets the container out. Nothing it
+leaves there is fetched but its last message, which is posted as a code block: it mentions nobody and links nothing. The
+runner's log holds it only when GitHub took it from nobody (`Call.post`).
 
-What it may cost. Each session is created with a budget the platform enforces before each request it makes to the model
-(the request that crosses it completes, so a call may pass its cap by one request). The day's spending is not kept here:
-it is the sum the platform reports for every session of the workspace since midnight UTC, a session still running
-counted at its whole budget, and a call that could pass the day's cap is refused before anything is spent. One run goes
-at a time (`concurrency`), the next waits, and a head already read is not read again."""
+What it may cost. Each session is created with a budget the platform enforces before each request it makes to the model,
+and the request that crosses it completes. The platform has no setting that bounds what one request reads or writes, so
+the model's own limits do: CONTRIBUTING.md says what that makes in dollars. The day's spending is not kept here: it is
+the sum the platform reports for every session of the workspace since midnight UTC, a session still running counted at
+its whole budget, and a call whose cap does not fit in what is left is refused before anything is spent. One run goes at
+a time (`concurrency`), the next waits, and a head already read is not read again. The workspace's monthly limit, set in
+the Console, is the real ceiling.
+
+What was paid for is not lost, nor paid for in silence. An answer is written on the disk, then posted, the same text
+until GitHub takes it. A session is asked for under a title no other has, so one whose creation got no reply is found
+by it and stopped."""
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import io
 import json
@@ -44,6 +52,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -77,6 +86,8 @@ WIDTH = 110
 READING_SECONDS = 900
 DRAIN_SECONDS = 60
 POLL_SECONDS = 10
+ENDED = ("idle", "terminated")
+"""The states of a session that spends nothing more. `rescheduling` is none of them: the platform is about to retry."""
 BETA = "managed-agents-2026-04-01"
 VERSION = "2026-10-21"
 AUDIENCE = "https://api.anthropic.com"
@@ -108,6 +119,11 @@ def say(text: object) -> None:
 
 def money(cents: int) -> str:
     return f"${cents / 100:.2f}"
+
+
+def cap(name: str) -> int:
+    """A cap of the workflow's, in cents."""
+    return round(float(os.environ[name]) * 100)
 
 
 # -- who calls ----------------------------------------------------------------------------------------------------------
@@ -190,13 +206,17 @@ class Stay(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Unsure(Refusal):
+    """A write got no reply that says whether it was carried out."""
+
+
 class Platform:
     """The few requests a reading needs, over HTTP with the standard library: the job that may spend installs nothing."""
 
-    def __init__(self) -> None:
+    def __init__(self, asks: str) -> None:
         self.url = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
         self.open = urllib.request.build_opener(Stay).open
-        self.asked, self.asks = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL", ""), taken("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+        self.asked, self.asks = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL", ""), asks
         self.token, self.until = "", 0.0
 
     def once(self, method: str, url: str, headers: dict, data: bytes | None) -> tuple[int, Any]:
@@ -225,34 +245,38 @@ class Platform:
             "federation_rule_id": os.environ["ANTHROPIC_FEDERATION_RULE_ID"]}).encode())
         if status != 200:
             raise Refusal("Not read: the Claude Platform does not admit this run",
-                          "It answers every refusal of this kind alike, and keeps the reason for its owner. Nothing was"
-                          " spent.", ["Open the [authentication history](https://platform.claude.com/keys/workload-identity"
-                                      "?tab=history) and read why the last attempt was denied."], told(status, answer))
+                          "It answers every refusal of this kind alike, and keeps the reason for its owner.",
+                          ["Open the [authentication history](https://platform.claude.com/keys/workload-identity"
+                                      "?tab=history) and read why the last attempt was denied."], fault_shown(status, answer))
         SECRETS.append(answer["access_token"])
         self.token, self.until = answer["access_token"], time.monotonic() + max(int(answer["expires_in"]) - 60, 0)
         return self.token
 
-    def call(self, method: str, path: str, body: dict | None = None, form: tuple[str, bytes] | None = None) -> Any:
-        """What the platform answers. Only a reading is asked again when it fails: a session created twice is paid
-        twice."""
-        for pause in (*(validator.PAUSES if method == "GET" else ()), 0):
+    def call(self, method: str, path: str, body: dict | None = None, form: tuple[str, bytes] | None = None,
+             again: bool = False) -> Any:
+        """What the platform answers. Only a read, or a write that says `again`, is asked again when it fails: a session
+        created twice is paid twice."""
+        for pause in (*(validator.PAUSES if method == "GET" or again else ()), 0):
             headers = {"Authorization": f"Bearer {self.sign_in()}", "anthropic-version": VERSION, "anthropic-beta": BETA,
                        "Content-Type": form[0] if form else "application/json"}
             data = form[1] if form else None if body is None else json.dumps(body).encode()
             try:
                 status, answer = self.once(method, f"{self.url}/v1/{path}", headers, data)
-            except OSError as error:
+            except (OSError, http.client.HTTPException) as error:
                 status, answer = 0, error
-            if status == 200:
+            if status == 200 and isinstance(answer, dict):
                 return answer
             if not pause or status not in (0, 429, 500, 502, 503, 504, 529):
                 break
             say(f"{method} {path.split('?')[0]}: {status or answer}: asked again in {pause} s")
             time.sleep(pause)
-        raise Refusal("Not read: the Claude Platform refused a request",
-                      "Mnemosyne reads on the Claude Platform, which answered with an error.",
-                      ["Read its answer below: a credit balance, a limit of the workspace and an outage each say so.",
-                       f"Then comment `{WORD}` again."], f"{method} {path.split('?')[0]}: {told(status, answer)}")
+        unsure = method == "POST" and (status in (0, 200, 408) or status >= 500)
+        raise (Unsure if unsure else Refusal)(
+            "Not read: the Claude Platform refused a request",
+            " ".join(filter(None, ("Mnemosyne reads on the Claude Platform, which answered with an error.", reason_of(answer)))),
+            ["Look in the [Claude Console](https://platform.claude.com) for the cause: the credit balance, the workspace's"
+             " spend limit, or an outage.", f"Then comment `{WORD}` again."],
+            f"{method} {path.split('?')[0]}: {fault_shown(status, answer)}")
 
     def upload(self, name: str, data: bytes) -> str:
         """The archive, which the platform forgets after an hour."""
@@ -268,13 +292,61 @@ class Platform:
         return next(iter(self.call("GET", f"sessions/{session}/events?{query}")["data"]), {})
 
     def interrupt(self, session: str) -> None:
-        self.call("POST", f"sessions/{session}/events", {"events": [{"type": "user.interrupt"}]})
+        """Said twice, it stops a session once."""
+        self.call("POST", f"sessions/{session}/events", {"events": [{"type": "user.interrupt"}]}, again=True)
+
+    def wait(self, session: dict, seconds: float) -> dict:
+        """The session once it ended, or as it stands after `seconds`."""
+        until = time.monotonic() + seconds
+        while session["status"] not in ENDED and time.monotonic() < until:
+            time.sleep(POLL_SECONDS)
+            session = self.call("GET", f"sessions/{session['id']}")
+        return session
+
+    def today(self) -> Iterator[dict]:
+        """Every session of the workspace created since midnight UTC, the newest first."""
+        query = {"created_at[gte]": datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z"),
+                 "include_archived": "true", "limit": "100"}
+        while True:
+            answer = self.call("GET", f"sessions?{urllib.parse.urlencode(query)}")
+            yield from answer["data"]
+            if not answer.get("next_page"):
+                return
+            query["page"] = answer["next_page"]
+
+    def titled(self, title: str) -> list[dict]:
+        """The sessions of this title. The list may be a moment late, so an empty one is asked for again."""
+        for pause in (*validator.PAUSES, 0):
+            if found := [session for session in self.today() if session.get("title") == title]:
+                break
+            time.sleep(pause)
+        return found
 
 
-def told(status: int, answer: Any) -> str:
+def fault(answer: Any) -> dict:
     error = answer.get("error") if isinstance(answer, dict) else None
-    said = error.get("message") if isinstance(error, dict) else answer
-    return f"HTTP {status}: {said}" if status else f"no answer: {said}"
+    return error if isinstance(error, dict) else {}
+
+
+def fault_shown(status: int, answer: Any) -> str:
+    """What of the platform's error anybody may read: its status, its symbols and the request's number. Its message may
+    name the workspace or the organization, and the log and the comment are public."""
+    if not status:
+        return f"no answer ({type(answer).__name__})"
+    details = fault(answer).get("details")
+    symbols = [fault(answer).get("type"), details.get("error_code") if isinstance(details, dict) else None,
+               answer.get("request_id") if isinstance(answer, dict) else None]
+    return ", ".join([f"HTTP {status}", *(text for text in symbols if re.fullmatch(r"\w{1,80}", str(text or "")))])
+
+
+def reason_of(answer: Any) -> str:
+    """The two causes the owner can mend, in this file's words."""
+    said = str(fault(answer).get("message") or "").lower()
+    if "credit balance" in said:
+        return "The organization's credit balance is too low."
+    if "usage limit" in said or "spend limit" in said or "spend_limit" in json.dumps(fault(answer).get("details")):
+        return "A spend limit is reached."
+    return ""
 
 
 def cents(amount: Any) -> int | None:
@@ -286,20 +358,7 @@ def spent(session: dict) -> int:
     """What a session counts for in its day: its cost once it stopped, its whole budget until then or if none is told."""
     cost = cents((session.get("usage") or {}).get("list_cost"))
     whole = cents((session.get("budget") or {}).get("max_list_cost")) or 0
-    return cost if cost is not None and session.get("status") in ("idle", "terminated") else max(cost or 0, whole)
-
-
-def spent_today(platform: Platform) -> int:
-    """The cents every session of the workspace created since midnight UTC counts for."""
-    query = {"created_at[gte]": datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z"), "include_archived": "true",
-             "limit": "100"}
-    total = 0
-    while True:
-        answer = platform.call("GET", f"sessions?{urllib.parse.urlencode(query)}")
-        total += sum(spent(session) for session in answer["data"])
-        if not answer.get("next_page"):
-            return total
-        query["page"] = answer["next_page"]
+    return cost if cost is not None and session.get("status") in ENDED else max(cost or 0, whole)
 
 
 # -- what a person reads ------------------------------------------------------------------------------------------------
@@ -317,20 +376,26 @@ def quoted(answer: str) -> str:
     return validator.fenced(shown)
 
 
+class Unposted(Exception):
+    """GitHub did not take the answer. The log holds it."""
+
+
 class Call:
-    """One call: the comment that made it, the pull request, and what stands on the disk for `ended`."""
+    """One call: the comment that made it, the pull request, and what stands on the disk for `ended`: the head, the
+    session and the `title` it was asked for under, whether it is `running`, what was `paid`, and the `text` to post."""
 
     def __init__(self, event: dict) -> None:
         self.api = validator.Api(taken("GH_TOKEN"), os.environ["GITHUB_REPOSITORY"])
+        self.asks = taken("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
         self.id, self.number = int(event["comment"]["id"]), int(event["issue"]["number"])
         self.body, self.open = str(event["comment"]["body"]).strip(), event["issue"].get("state") == "open"
         self.signed: Platform | None = None
         self.state = Path(os.environ["RUNNER_TEMP"]) / "mnemosyne.json"
         self.held = json.loads(self.state.read_text("utf-8")) if self.state.exists() else {
-            "head": "0" * 40, "session": "", "running": False, "answered": False}
+            "head": "0" * 40, "title": "", "session": "", "running": False, "paid": "", "text": "", "answered": False}
 
     def platform(self) -> Platform:
-        self.signed = self.signed or Platform()
+        self.signed = self.signed or Platform(self.asks)
         return self.signed
 
     def keep(self, **facts: Any) -> None:
@@ -344,17 +409,42 @@ class Call:
                 and (mark := MARK.match(str(comment.get("body") or "")))]
 
     def answer(self, title: str, text: str, read: bool = False) -> None:
-        """The one comment that answers this call, written over if the run is started again."""
+        """The one comment that answers this call, written over if the run is started again. What it says is on the disk
+        before it is sent."""
         mark = f"<!-- mnemosyne: call {self.id}, head {self.held['head']}, {'read' if read else 'not read'} -->"
-        body = {"body": f"{mark}\n**{title}**\n\n{clean(text)}"}
-        mine = [comment for comment, found in self.answers() if int(found[1]) == self.id]
-        method, path = ("PATCH", f"issues/comments/{mine[0]['id']}") if mine else (
-            "POST", f"issues/{self.number}/comments")
-        status, answer = self.api.call(method, self.api.repo(path), body)
-        if status not in (200, 201):
-            raise RuntimeError(f"the answer was not posted: HTTP {status}: {answer}")
-        self.keep(answered=True)
+        self.keep(text=f"{mark}\n**{title}**\n\n{clean(text)}")
+        self.post()
         say(title)
+
+    def post(self) -> None:
+        """Have GitHub take the text on the disk. It may write a comment and fail to say so: each try looks for the
+        comment first and sends the same text, and the end is a look. A reading's answer is never written over by a failure's."""
+        text = self.held["text"]
+        for pause in (*validator.PAUSES, 0, None):
+            try:
+                mine = [(comment, found[3]) for comment, found in self.answers() if int(found[1]) == self.id]
+                if any(same(comment["body"], text) or state == "read" != MARK.match(text)[3] for comment, state in mine):
+                    return self.keep(answered=True)
+                if pause is None:
+                    break
+                method, path = ("PATCH", f"issues/comments/{mine[0][0]['id']}") if mine else (
+                    "POST", f"issues/{self.number}/comments")
+                status, answer = self.api.call(method, self.api.repo(path), {"body": text})
+                if status in (200, 201):
+                    return self.keep(answered=True)
+                why = f"HTTP {status}: {answer}"
+            except (RuntimeError, OSError, http.client.HTTPException) as error:
+                why = str(error)
+            say(f"the answer is not posted yet: {why}")
+            time.sleep(pause or 0)
+        say(f"GitHub did not take this answer. Here it is, whole. If it is a reading, it is paid for: read it here, and"
+            f" do not comment {WORD} again for the same commit.")
+        say(text)
+        raise Unposted
+
+
+def same(posted: str, text: str) -> bool:
+    return posted.replace("\r\n", "\n").strip() == text.strip()
 
 
 # -- the commands -------------------------------------------------------------------------------------------------------
@@ -390,51 +480,66 @@ def reading(call: Call) -> None:
     names, diff = changed(git_dir, base, head)
     if not names:
         raise Refusal("Nothing to read: this pull request changes no knowledge file",
-                      "Mnemosyne reads changes to " + ", ".join(f"`{path}`" for path in KNOWLEDGE) + ". Nothing was spent.")
+                      "Mnemosyne reads changes to " + ", ".join(f"`{path}`" for path in KNOWLEDGE) + ".")
     if len(diff) > DIFF_LIMIT:
         raise Refusal("Not read: the change is too large for one reading",
                       f"Its diff of the knowledge files holds {len(diff):,} characters, and a reading takes {DIFF_LIMIT:,}:"
-                      " beyond that, the cap would stop it before it answers. Nothing was spent.",
+                      " beyond that, the cap would stop it before it answers.",
                       [f"Comment `{WORD}` on the smaller pull requests this one gathers."])
-    most, day = (round(float(os.environ[name]) * 100) for name in ("USD_PER_CALL", "USD_PER_DAY"))
+    most, day = cap("USD_PER_CALL"), cap("USD_PER_DAY")
     platform = call.platform()
-    before = spent_today(platform)
+    before = sum(spent(session) for session in platform.today())
     if before + most > day:
         raise Refusal("Not read: the day's money is spent",
                       f"{money(before)} of {money(day)} is spent or held since midnight UTC, and a reading may take"
-                      f" {money(most)}. Nothing more was spent.",
+                      f" {money(most)}.",
                       [f"Comment `{WORD}` again after midnight UTC, or raise `USD_PER_DAY` in"
                        " `.github/workflows/mnemosyne.yml`."])
+    if not closed(platform.call("GET", f"environments/{os.environ['MNEMOSYNE_ENVIRONMENT_ID']}")):
+        raise Refusal("Not read: the agent's container could reach the network",
+                      "The environment of the Claude Platform that `MNEMOSYNE_ENVIRONMENT_ID` names is not limited, or it"
+                      " allows a host. The agent reads texts that strangers write, so its container reaches nothing.",
+                      ["Create the environment again with the command CONTRIBUTING.md gives, `--config` included, and put"
+                       " its id in the variable."])
     status, _ = call.api.call("POST", call.api.repo(f"issues/comments/{call.id}/reactions"), {"content": "eyes"})
     if status not in (200, 201):
         say(f"no reaction on the comment: HTTP {status}")
     packed = archive(git_dir, base, head, names, diff)
     say(f"{len(names)} files, {len(diff)} characters of diff, {len(packed)} bytes to send")
-    session = platform.call("POST", "sessions", {
+    file = platform.upload("pull.tgz", packed)
+    title = (f"{WORD} #{call.number} {head[:12]} run {os.environ['GITHUB_RUN_ID']}."
+             f"{os.environ.get('GITHUB_RUN_ATTEMPT') or 1}")
+    call.keep(title=title)
+    asked = {
         "agent": {"type": "agent_with_overrides", "id": os.environ["MNEMOSYNE_AGENT_ID"], "model": MODEL, "tools": TOOLS,
                   "system": Path(__file__).with_name("mnemosyne.md").read_text("utf-8"), "mcp_servers": [], "skills": []},
         "environment_id": os.environ["MNEMOSYNE_ENVIRONMENT_ID"],
-        "title": f"/mnemosyne #{call.number} {head[:12]}",
+        "title": title,
         "budget": {"type": "limit", "max_list_cost": {"amount": str(most), "currency": "USD"}},
-        "resources": [{"type": "file", "file_id": platform.upload("pull.tgz", packed), "mount_path": "/pull.tgz"}],
+        "resources": [{"type": "file", "file_id": file, "mount_path": "/pull.tgz"}],
         "initial_events": [{"type": "user.message", "content": [{"type": "text", "text":
-            "Read the pull request in /mnt/session/uploads/pull.tgz and answer as your instructions say."}]}]})
+            "Read the pull request in /mnt/session/uploads/pull.tgz and answer as your instructions say."}]}]}
+    try:
+        session = platform.call("POST", "sessions", asked)
+    except Refusal as refusal:
+        if not isinstance(refusal, Unsure):
+            call.keep(title="")
+        raise
     call.keep(session=session["id"], running=True)
     say(f"session {session['id']}, at most {money(most)}")
-    late, stop = False, time.monotonic() + READING_SECONDS
-    while session["status"] not in ("idle", "terminated"):
-        if time.monotonic() > stop:
-            if late:
-                break
-            platform.interrupt(session["id"])
-            late, stop = True, time.monotonic() + DRAIN_SECONDS
-        time.sleep(POLL_SECONDS)
-        session = platform.call("GET", f"sessions/{session['id']}")
-    call.keep(running=session["status"] not in ("idle", "terminated"))
+    session = platform.wait(session, READING_SECONDS)
+    late = session["status"] not in ENDED
+    if late:
+        platform.interrupt(session["id"])
+        session = platform.wait(session, DRAIN_SECONDS)
     cost = cents((session.get("usage") or {}).get("list_cost"))
     paid = f"It cost {money(cost)}." if cost is not None else "The platform has not told its cost yet."
+    call.keep(running=session["status"] not in ENDED, paid=paid)
     ended = platform.last(session["id"], "session.status_idle") if session["status"] == "idle" else {}
     reason = "too late" if late else (ended.get("stop_reason") or {}).get("type", session["status"])
+    if reason == "budget_reached":  # the request that crossed the cap may also have been the answer
+        thread = platform.last(session["id"], "session.thread_status_idle")
+        reason = "end_turn" if (thread.get("stop_reason") or {}).get("type") == "end_turn" else reason
     if reason != "end_turn":
         why = {"budget_reached": f"It reached the cap of a call, {money(most)}, before it answered.",
                "too late": f"It had not answered after {READING_SECONDS // 60} minutes, so it was stopped.",
@@ -460,45 +565,80 @@ def read() -> int:
     call = Call(event)
     call.keep()
     try:
-        reading(call)
-    except Refusal as refusal:
-        stop(call)
-        call.answer(refusal.what, refusal.told())
-    except Exception as error:  # noqa: BLE001: whatever stopped it, the caller is told
-        say(f"{type(error).__name__}: {error}")
-        stop(call)
-        call.answer("Not read: the command failed", failure(call))
+        try:
+            reading(call)
+        except Refusal as refusal:
+            spending = stop(call)
+            call.answer(refusal.what, refusal.told(*(() if spending in refusal.why else (spending,))))
+        except Unposted:
+            raise
+        except Exception as error:  # noqa: BLE001: whatever stopped it, the caller is told
+            say(f"{type(error).__name__}: {error}")
+            call.answer("Not read: the command failed", failure(call))
+            return 1
+    except Unposted:
         return 1
     return 0
 
 
-def stop(call: Call) -> None:
-    """End the reading this call left running, if it can: its budget ends it otherwise."""
-    if not call.held["running"]:
-        return
+def closed(environment: dict) -> bool:
+    """The platform's environment gives a container no way out."""
+    config = environment.get("config") or {}
+    network = config.get("networking") or {}
+    return config.get("type") == "cloud" and network.get("type") == "limited" and not any(
+        network.get(way) for way in ("allowed_hosts", "allow_package_managers", "allow_mcp_servers"))
+
+
+def stop(call: Call) -> str:
+    """End the reading this call may have left running, and say what the call spent or may have spent. A session whose
+    creation got no reply is looked for by its title."""
+    held, most = call.held, money(cap("USD_PER_CALL"))
+    if not held["running"] and (held["session"] or not held["title"]):
+        return held["paid"] or "This call spent nothing."
+    bound = f"it costs {most} at most, and what its last request adds"
     try:
-        call.platform().interrupt(call.held["session"])
-        call.keep(running=False)
-    except (Refusal, RuntimeError, OSError) as error:
-        say(f"the session was not stopped, its budget stops it: {error}")
+        platform = call.platform()
+        found = [held["session"]] if held["session"] else [session["id"] for session in platform.titled(held["title"])]
+        if not found:
+            return (f"The platform did not say whether it started a reading, and lists none by the name"
+                    f" {validator.code(held['title'])}. If one runs all the same, {bound}. Look for it in the Console,"
+                    " Managed Agents, Sessions, before you call again.")
+        for session in found:
+            platform.interrupt(session)
+        states = [platform.wait({"id": session, "status": "running"}, DRAIN_SECONDS) for session in found]
+    except Exception as error:  # noqa: BLE001: the caller is told that it may still run
+        say(f"the reading was not stopped: {type(error).__name__}: {error}")
+        return f"A reading had started, and the command could not make sure that it stopped: {bound}."
+    call.keep(session=found[0], running=any(state["status"] not in ENDED for state in states))
+    if call.held["running"]:
+        return f"A reading had started. It was told to stop, and had not yet: {bound}."
+    costs = [cents((state.get("usage") or {}).get("list_cost")) for state in states]
+    paid = (f"A reading had started. It was stopped, and it cost {money(sum(costs))}." if None not in costs else
+            f"A reading had started. It was stopped, and the platform has not told its cost yet: {bound}.")
+    call.keep(paid=paid)
+    return paid
 
 
 def failure(call: Call) -> str:
-    paid = "A reading had started: the day's money counts it." if call.held["session"] else "Nothing was spent."
-    return Refusal("", f"This is a fault of the command, not of the pull request. {paid}",
+    return Refusal("", f"This is a fault of the command, not of the pull request. {stop(call)}",
                    [f"Open [the run]({validator.run_url()}), whose log says what stopped it."]).told()
 
 
 def ended() -> int:
-    """Whatever `read` could not finish because it was killed: nothing, if it answered."""
+    """Whatever `read` could not finish: nothing, if it answered. An answer it could not post is posted now."""
     event = validator.event_read()
     if calls(event, dict(os.environ)):
         return 0
     call = Call(event)
     if call.held["answered"]:
         return 0
-    stop(call)
-    call.answer("Not read: the run was stopped before it answered", failure(call))
+    try:
+        if call.held["text"]:
+            call.post()
+        else:
+            call.answer("Not read: the run was stopped before it answered", failure(call))
+    except Unposted:
+        return 1
     return 0
 
 

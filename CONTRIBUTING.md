@@ -121,29 +121,86 @@ reads what the pull request changes in the knowledge files (`docs/`, `src/tessr/
 approves nothing, blocks nothing and writes nothing in the repository. An eye on the comment says that it reads, and the
 answer comes within a quarter of an hour. Anybody else's comment starts nothing and gets no answer.
 
-`.github/workflows/mnemosyne.yml` holds the caps, `USD_PER_CALL` and `USD_PER_DAY` (a day begins at midnight UTC), and
-`ci/mnemosyne.md` what the agent is told. A call that is refused, too dear or failed says so in the same comment, with
-what it cost. The same commit is not read twice.
+It reads the commit that is the head when the run starts, and the answer names it: a push made between the comment and
+that moment is read too. The same commit is not read twice. A call that is refused, too dear or failed says so in the
+same comment, with what it spent or may have spent. If GitHub takes no comment, the run's log holds the answer: read it
+there, and do not pay for it again.
 
-**To turn it off:** **Actions → mnemosyne → Disable workflow**. On the platform's side, archive the federation rule: no
-run is admitted from then on.
+`ci/mnemosyne.md` is what the agent is told. `.github/workflows/mnemosyne.yml` holds the two caps.
 
-**To set it up,** once, by the owner. No key exists: GitHub signs who runs, and the platform admits that run alone.
+**What it can cost.** The caps stop the next request to the model, never the one in flight, and the platform has no
+setting that bounds what one request reads or writes. A text written to make the agent spend could reach the worst case.
 
-1. In the Claude Console, create a workspace for this command alone, since the day's cap counts every session in it, and
-   give it a monthly spend limit.
-2. Create its agent and its environment, two empty shells: each call sends the prompt, the model and the tools this
-   repository holds. The environment reaches no network.
+| | The cap | The worst case |
+|---|---|---|
+| A call, `USD_PER_CALL` | $1.50 | $5.28: the cap, then one request that reads a whole context ($2.50) and writes the longest answer ($1.28) |
+| A day, `USD_PER_DAY` | $5.00 | $8.78: $3.50 already spent, then one call at its worst |
+
+These are the prices of Claude Sonnet 5.6 in December 2026; the time a session runs adds two or three cents. A day
+begins at midnight UTC, so two days' money can go in one hour. **The real ceiling is the monthly limit of step 1.**
+
+### Set it up
+
+Once, by the owner, in this order: the limit on the money comes first, the switch last. There is no key to keep: GitHub
+signs who runs, and the platform admits that run alone. Until step 4 is done, a call answers "turned off" and spends
+nothing.
+
+1. **A workspace of its own, with a monthly limit.** In the Claude Console, open
+   [Workspaces](https://platform.claude.com/settings/workspaces), **Create workspace**, and name it `mnemosyne`. Put
+   nothing else in it: the day's cap counts every session it holds. Copy its id, `wrkspc_…`.
+
+   Then open [Spend limits](https://platform.claude.com/spending/spend-limits). Under **Workspace limits**, select
+   `mnemosyne`, click **Set limit** beside **Monthly spend limit**, and give the most you accept to lose in a month.
+
+   *Right when:* you load that page again, select `mnemosyne`, and read your amount beside **Monthly spend limit**. **Do
+   not go on without it:** a workspace with no limit has the organization's.
+
+2. **The agent and its environment.** They are two empty shells: each call sends the prompt, the model and the tools
+   this repository holds. Use a terminal of your own, on a machine where no agent works. First see which profile is
+   active:
 
    ```bash
-   ant auth login --profile mnemosyne --workspace-id <wrkspc_...>
+   ant profile list
+   ```
+
+   *Right when:* it prints your profiles, a `*` before the active one, most often `default`, or says that there is none.
+   Remember that name. Then sign in, with the workspace's id in the place of `wrkspc_…`:
+
+   ```bash
+   ant auth login --profile mnemosyne --workspace-id wrkspc_…
    ant --profile mnemosyne beta:agents create --name mnemosyne-command --model claude-sonnet-5-6
    ant --profile mnemosyne beta:environments create --name mnemosyne-command --config '{type: cloud, networking: {type: limited}}'
    ```
 
-3. On the Console's [Workload identity](https://platform.claude.com/keys/workload-identity) page, connect a GitHub
-   Actions workload to that workspace alone, with the scope `workspace:developer`, a lifetime of 600 seconds and this
-   match. The numbers are the organization's, the repository's and the owner's:
+   *Right when:* the browser says that you are signed in, the second command prints an `id` that begins with `agent_`,
+   and the third one that begins with `env_`. Copy both. Without `--config`, the agent's container reaches the whole
+   network. Look at what you made:
+
+   ```bash
+   ant --profile mnemosyne beta:environments retrieve --environment-id env_…
+   ```
+
+   *Right when:* `networking` says `limited`, with no host in `allowed_hosts` and neither `allow_package_managers` nor
+   `allow_mcp_servers` true. Each call checks it again, and refuses to read otherwise.
+
+   **End the sign-in now.** It is the active one for every program of this machine that uses Claude's tools, and what it
+   spends counts in no cap but the monthly limit:
+
+   ```bash
+   ant auth logout --profile mnemosyne
+   ant profile activate default
+   ant profile list
+   ```
+
+   Write the name you remembered if it was not `default`. *Right when:* the first command says `Logged out of profile
+   "mnemosyne"` with no warning above it, and the last shows the `*` before your own profile. A warning that it `could
+   not revoke` means that the sign-in still lives on the platform: sign in and log out again. If you had no profile, the
+   second command says that `default` doesn't exist, and nothing more is needed.
+
+3. **The rule that admits the run.** On the Console's [Workload
+   identity](https://platform.claude.com/keys/workload-identity) page, click **Connect workload**, then **GitHub
+   Actions**. Give the workspace `mnemosyne` alone, the scope `workspace:developer`, a lifetime of 600 seconds and this
+   match, as it stands. The numbers are the organization's, the repository's and the owner's:
 
    ```json
    {
@@ -157,10 +214,49 @@ run is admitted from then on.
    }
    ```
 
-4. In the repository's settings, create the environment `mnemosyne`, whose deployment rule admits the branch `main`
-   alone, and give it four variables, none of them a secret: `ANTHROPIC_ORGANIZATION_ID`,
-   `ANTHROPIC_FEDERATION_RULE_ID`, `MNEMOSYNE_AGENT_ID` and `MNEMOSYNE_ENVIRONMENT_ID`. Add the owner as a required
-   reviewer to be asked before each reading too.
+   *Right when:* the rule, opened again, shows these five values, that scope and that one workspace. Copy its id,
+   `fdrl_…`, and the organization's, on the [Organization](https://platform.claude.com/settings/organization) page.
+
+4. **The switch.** In the repository on GitHub, **Settings → Environments**. If `mnemosyne` is not listed, **New
+   environment**, with that name. If it is, open it: a call made too early has GitHub create it, with no rule. Either
+   way, under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. Then,
+   under **Environment variables**, not secrets, add the four:
+
+   | Name | Value |
+   |---|---|
+   | `ANTHROPIC_ORGANIZATION_ID` | the organization's id |
+   | `ANTHROPIC_FEDERATION_RULE_ID` | `fdrl_…` |
+   | `MNEMOSYNE_AGENT_ID` | `agent_…` |
+   | `MNEMOSYNE_ENVIRONMENT_ID` | `env_…` |
+
+   They are names, not keys, and a public log may show them. *Right when:* the page, loaded again, shows `main` as the
+   one branch allowed, and the four variables.
+
+5. **A first call,** which is paid. Comment `/mnemosyne` on a small pull request that changes a file of `docs/`. *Right
+   when:* an eye appears on your comment, then an answer that says what it cost, and the Console shows one session in
+   the workspace. "Does not admit this run" means that step 3 is not right; the comment links the page that says why.
+
+### Turn it off
+
+The first line is enough to stop new calls. To stop everything, do all five, in this order:
+
+1. **The workflow:** on GitHub, **Actions → mnemosyne → Disable workflow**. *Right when:* the page says that the
+   workflow is disabled. The runs it had already started, or put in the queue, go on.
+2. **The runs:** on the same page, open each run that is queued or in progress, and **Cancel workflow**. A run that is
+   cancelled while it reads stops its session and says so in its comment. *Right when:* no run is queued or in progress.
+3. **The rule:** on the Console's [Workload identity](https://platform.claude.com/keys/workload-identity) page, archive
+   it. No run is admitted from then on; one admitted before keeps its access for ten minutes at most.
+4. **A session still running,** if the comment of a cancelled run does not say that it was stopped. It would go on to
+   its cap. Sign in as in step 2 of the setup, then:
+
+   ```bash
+   ant --profile mnemosyne beta:sessions list --status running --status rescheduling
+   ant --profile mnemosyne beta:sessions:events send --session-id sesn_… --event '{type: user.interrupt}'
+   ```
+
+   *Right when:* the first command, run again a minute later, lists nothing.
+5. **The sign-in:** log out and make your own profile active, with the three commands that end step 2 of the setup.
+   *Right when:* they show what they show there.
 
 ## Where the code lives, and how to run the tests
 

@@ -12,8 +12,8 @@
 # nothing of it runs here.
 #
 # Only a call of the owner's joins the queue `mnemosyne`, where one run goes at a time and none is cancelled: any other
-# comment has a group of its own, so a stranger's cannot fill the queue. To turn the command off, disable this workflow
-# in the Actions page.
+# comment has a group of its own, so a stranger's cannot fill the queue. Disabling this workflow in
+# the Actions page stops new calls; CONTRIBUTING.md says how to stop those already made.
 name: mnemosyne
 on:
   issue_comment:
