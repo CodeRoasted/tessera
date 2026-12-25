@@ -135,7 +135,7 @@ ENTRIES = {
     "docs/forge/002-zinc-works.md": entry("FORGE-2", "Zinc"),
     "docs/deals/001-nickel-mine.md": entry("DEAL-1", "Nickel"),
     "docs/archive/001-old-coal.md": entry("ARCH-1", "Coal"),
-    "docs/rulings.md": one_file("RULE", "Gravel"),
+    "docs/rulings.md": one_file("RULE", "Gravel") + "\n## RULE-2 — Shale\n\nText.\n",
     "docs/acquire-initech.md": one_file("FIRM", "Basalt"),
     "notes.md": one_file("MEMO", "Granite"),
     "docs/far/ledger.md": one_file("FAR", "Marble"),

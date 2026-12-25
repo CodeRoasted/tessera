@@ -67,8 +67,6 @@ FIELDS = (
           "registries.adr", "configuration", "rewrite registries.adr"),
     Field("a value a Registry declares", lambda answer, said: shaped(answer, said, value="of {said} here"), None,
           "registries.adr", "configuration", "rewrite registries.adr"),
-    Field("the Global registry's path", lambda answer, said: kind_of(answer, "lexicon").update(
-        path=f"docs/{said}/lexicon.md"), None, "registries.lexicon", "configuration", "rewrite "),
     Field("the project's name", lambda answer, said: answer.update(project=f"Of {said} here"), None, "project",
           "configuration", "rewrite project"),
     Field("a row's key", lambda answer, said: node_of(answer, "WORD-1")["resolve"].update(row=f"Of {said} here"), "WORD-1",
@@ -121,6 +119,13 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
     places, ways = judged(exporter, "redact", answer, public("redact"))
     assert [(place.root, place.field, place.group, place.literal) for place in places] == [
         ("ADR-1", "path", "name", "Secret plan")], places
+    lexicon = "docs/secret-plan/lexicon.md"
+    answer = graph("view")
+    node_of(answer, "WORD-1").update(path=lexicon)
+    kind_of(answer, "lexicon").update(path=lexicon)
+    globally = planned(exporter, public("redact"), answer).places
+    assert [(place.root, place.group) for place in globally] == [("WORD-1", "name"), (None, "configuration")], globally
+    assert globally[1].field.startswith("registries.lexicon"), globally
     assert ways == ['add "ADR-1" to exclude under [views.public] in views.toml, then run: tessr kb export public --plan']
 
 
@@ -162,6 +167,14 @@ def test_a_withheld_name_that_the_file_says_of_itself_is_not_looked_for(exporter
     ITSELF[said](answer)
     places, _ = judged(exporter, "redact", answer, public("redact"))
     assert not places, places
+
+
+def test_a_withheld_name_that_is_a_scope_the_view_opens_is_not_looked_for(exporter):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    answer = rewritten(graph("scoped-dec1"), {NAME: "lib"}, {"ADR-1": "\nThe `lib` holds.\n"})
+    closed, opened = (planned(exporter, public("redact", **more).replace(NAME, "lib"), answer).places
+                      for more in ({}, {"open": '["lib"]'}))
+    assert {place.literal for place in closed} == {"lib"} and not opened, (closed, opened)
 
 
 def test_a_title_that_holds_a_withheld_name_is_a_hit_of_it(exporter):

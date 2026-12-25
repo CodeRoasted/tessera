@@ -104,7 +104,7 @@ def test_the_places_the_export_refuses_are_the_places_a_second_computation_finds
     wrong = [said(min(map(str, place.roots)), f"{place.literal!r} at {place.where or place.line} let out")
              for place in meant if not any(one(place, other) for other in listed)]
     wrong += [said(other.root, f"refused, at {other}") for other in listed if not any(one(place, other) for place in meant)]
-    assert meant and not wrong, f"seed {seed}, {dangling}: {len(wrong)} of {len(meant)}:\n  " + "\n  ".join(wrong)
+    assert meant and not wrong, f"seed {seed}, {dangling}: {len(wrong)} of {len(meant)}:\n  " + "\n  ".join(sorted(wrong))
     assert len(listed) == len(meant), f"seed {seed}: a withheld node is listed once a line"
 
 

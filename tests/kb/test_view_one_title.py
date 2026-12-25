@@ -94,7 +94,7 @@ def test_under_allow_a_card_s_title_loses_the_destination_of_a_link_to_another_w
 
 
 def test_allow_keeps_an_address_and_a_name_whole_and_of_a_link_to_a_withheld_file_its_words_alone(exporter, small):
-    # refs: AC-329, ADR-30.2.5
+    # refs: AC-draft-dce5e6-1, AC-329, ADR-30.2.5
     """`PRIV-1` is named by a link alone, so it has no card; the link to the repository's `README.md`, no Entry's
     document, is unchanged."""
     held = committed(*small, "allowed", {
@@ -136,8 +136,19 @@ def test_no_place_in_a_source_file_stands_in_the_file_of_a_view_that_withholds(e
     assert not any(coordinates(run).values()), coordinates(run)
 
 
-def test_every_place_in_a_source_file_stands_in_the_file_of_a_view_that_withholds_nothing(exporter):
+@pytest.mark.parametrize(("policy_text", "view", "stated"), [(public("remove"), "public", None), (ALL, "all", "docs/old.md")],
+                         ids=["withholding", "whole"])
+def test_the_locator_a_moved_row_was_recorded_at_stands_in_the_file_of_a_whole_view_alone(exporter, policy_text, view, stated):
     # refs: AC-569
+    held = graph("view")
+    next(node for node in held["nodes"] if node["address"] == "WORD-1")["resolve"]["recorded_as"] = "docs/old.md"
+    run = exporter.run(policy_text, view, answer=held)
+    assert run.code == 0, run.err
+    assert next(node for node in run.nodes() if node["address"] == "WORD-1")["resolve"].get("recorded_as") == stated
+
+
+def test_every_place_in_a_source_file_stands_in_the_file_of_a_view_that_withholds_nothing(exporter):
+    # refs: AC-draft-dce5e6-1, AC-569
     run = exporter.run(ALL, "all", answer="view")
     assert run.code == 0 and run.manifest()["stamp"]["view"]["withholds"] is False, run.err
     meant, stated = graph("view"), coordinates(run)
@@ -152,7 +163,6 @@ def test_the_table_header_and_the_declaration_state_no_line_and_a_name_s_path_is
     held = graph("view")
     declared = {"lines": [4, 6], "text": '[global.entry]\nname = "Ledger"\n'}
     next(item for item in held["names"] if item["address"] == "WORD-1")["declaration"] = declared
-    next(node for node in held["nodes"] if node["address"] == "ADR-1")["resolve"]["recorded_as"] = "docs/adr/old.md"
     next(node for node in held["nodes"] if node["address"] == "WORD-2").update(path="docs/more.md", recorded="docs/more.md")
     next(kind for kind in held["kinds"] if kind["registry"] == "lexicon")["path"] = "docs/lexicon.md, docs/more.md"
     seen = {}
@@ -162,10 +172,10 @@ def test_the_table_header_and_the_declaration_state_no_line_and_a_name_s_path_is
         nodes = {node["address"]: node for node in run.nodes()}
         paths = {item["registry"]: item["path"] for item in run.manifest()["registries"]}
         seen[name] = (nodes["WORD-1"]["declaration"], nodes["WORD-1"]["table_header"]["lines"],
-                      nodes["ADR-1"]["resolve"].get("recorded_as"), paths["lexicon"])
+                      paths["lexicon"])
     header = next(node for node in held["nodes"] if node["address"] == "WORD-1")["table_header"]["lines"]
-    assert header and seen["all"] == (declared, header, "docs/adr/old.md", "docs/lexicon.md, docs/more.md"), seen
-    assert seen["public"] == ({**declared, "lines": None}, None, None, "docs/lexicon.md"), seen
+    assert header and seen["all"] == (declared, header, "docs/lexicon.md, docs/more.md"), seen
+    assert seen["public"] == ({**declared, "lines": None}, None, "docs/lexicon.md"), seen
 
 
 def test_an_ended_name_stands_in_the_file_only_when_the_view_shows_history(exporter):

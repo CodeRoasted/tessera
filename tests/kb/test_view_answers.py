@@ -77,8 +77,8 @@ def other_file(tmp_path_factory: pytest.TempPathFactory):
         box.stop()
 
 
-@pytest.mark.parametrize(("case", "dangling", "merged"), ANSWERED, ids=lambda value: getattr(
-    value, "name", {True: "merged", False: "alone"}.get(value, value)))
+@pytest.mark.parametrize(("case", "dangling", "merged"), ANSWERED, ids=lambda value: (
+    "merged" if value else "alone") if isinstance(value, bool) else getattr(value, "name", value))
 def test_the_answers_over_the_file_are_the_same_whatever_the_view_withholds(small_clone, other_file, tmp_path, case, dangling,
                                                                             merged):
     # refs: ADR-30.2.5, ADR-30.2.6, AC-569
