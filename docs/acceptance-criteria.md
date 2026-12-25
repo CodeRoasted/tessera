@@ -18043,3 +18043,50 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
 - **The cost.** In a clone that holds every Ledger, each command among the reads, `tessr status`, `tessr check` and
   `tessr system hint` start as many git processes as in a twin whose colleague never moved a name, with as many commits,
   files and rows.
+
+## AC-draft-b5b3dd-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
+
+On the fixture of AC-640, with `git merge --squash topic` on `main` and the hooks installed, unless a clause says
+otherwise.
+
+- **A title.** With `Say "go" \ now` in place of `Alpha.` and `New "one"` in place of `New.`, `tessr check --tree
+  staged` prints `  next: if you meant "Say \"go\" \\ now": tessr fix; if you meant "New \"one\"": ` and the command of
+  AC-642. The titles are written so:
+  - in the first line of that finding, and in the output of the `post-merge` hook and of `git commit`;
+  - in the line of AC-642 for several lines, after a rebase (AC-641) and after a `git reset`;
+  - in the two notices of a rewritten work that quote a title (AC-640, AC-642);
+  - in the `next:` of `E-CITE-HISTORY`, `if it meant "<title>": tessr fix confirm <address>; else cite the section it
+    meant`, and on the line under `did you mean:`.
+- **Each command that a `next:` of these findings and notices names**, split as a shell does, is the same words for
+  these titles as for those of AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word,
+  equal to the name of the file.
+- **A control character.** With U+001B, U+0007, U+009B, U+2028 or U+202E in a title, and with U+001B, a line feed or, on
+  Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one but the line feeds
+  that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\u009b`, `\u2028`, `\u202e`, `\n` or
+  `\x9b`. A no-break space and an emoji are printed as they are. `--json`, once parsed, holds the location unchanged.
+- **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`, its
+  `next:` is `rename a\x1bb.md to a name with none of the characters written here as an escape, then run the command
+  again`.
+- **A file's name.** On Linux, for each byte from 1 to 255 but `/`, first, inside and last in the name of the citing
+  file, the finding is the one that `notes.md` gets: in `tessr check --tree staged` after the squash, in `tessr check
+  --was <O>` after a rebase, and in the `post-rewrite` hook. So it is where the history of `topic` holds a merge, and
+  where the line is one that git brought back (AC-640). No command ends in `E-ENGINE-INTERNAL`.
+- **Time.** By the measure of AC-draft-32c1f8-3, four times the size takes at most 8 times the processor time, that of
+  the git processes included, for:
+  - a squash of 5,000 commits and of 20,000;
+  - a `SQUASH_MSG` that names 25,000 ids that the clone lacks, and 100,000;
+  - the commit hook after a `git reset`, over a packed commit with a message of 4 MB, and of 16 MB.
+- **Git processes.** `tessr check --tree staged` starts as many for a squash of 5,000 commits as for one of 5.
+- **Heads.** A squash of 32 branches is judged. For one of 33, `check` and the hooks print `tessr: notice[squash]: this
+  squash lists 33 separate works, more than 32: what it moved in the citations of those works is not checked`, and the
+  exit code is that of a check told nothing. So it is with that text in `MERGE_MSG`.
+- **Commits that the clone lacks.** With seven, the notice of AC-642 names the first five, in the order of the list,
+  then `and 2 more`. With five it names each.
+- **The way out stays.** The `mv` line of AC-642 does what that criterion says, under each title and name above.
+- **A message that opens as a squash does**, in `MERGE_MSG` with no `SQUASH_MSG`: every finding of the same tree with no
+  `MERGE_MSG` is given, with the same exit code or a greater one.
+- **What stands at `SQUASH_MSG`, or at `MERGE_MSG` alone.** For an account that is not root, a link, whatever it leads
+  to, a folder and a pipe are each refused at once `E-GIT`, exit 2, and what the link leads to is not read.
+- **A date.** After a `git reset` of three commits, one of them with a date of 5,000 digits, the commit hook tells the
+  moved line as with an ordinary date, and prints no `what a git reset may have moved is not checked`. The git processes
+  stay within the counts of AC-642.

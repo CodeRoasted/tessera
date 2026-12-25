@@ -3,8 +3,9 @@
 ## 1. Context
 
 Whoever opens a pull request chooses the bytes of every file in it: markdown, code, `.tessera/registries.toml`,
-`.tessera/moves`, the names of files, and links in the place of folders. A reviewer, an agent and a CI job then run
-`tessr` on that tree. A person who can push a ref of a Ledger chooses its lines too.
+`.tessera/moves`, the names of files, links in the place of folders, and the messages and dates of its commits. A
+reviewer, an agent and a CI job then run `tessr` on that tree. A person who can push a ref of a Ledger chooses its lines
+too.
 
 Three things went wrong, on small files, measured on 2026-12-24 on a loaded Linux machine:
 
@@ -49,6 +50,13 @@ since its Ledger was never fetched.
   lists what the line holds in `unread`. Each later one has `unread` empty and `same_as`, the `<line>:<column>` of the
   first. Its verdict is the one it would have alone (ADR-8.2). An `E-MOVES-CONFLICT` names five other lines at most
   (ADR-6.2).
+- **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
+  (ADR-6.2), in its size and in the commits it names.
+- **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
+  head is a commit listed that is the parent of no other one listed, and git gives one for each branch squashed. Past
+  32, none is judged, no exit code changes, and `check` and the hooks print `tessr: notice[squash]: this squash lists
+  <n> separate works, more than 32: what it moved in the citations of those works is not checked`.
+- **The commits that the clone does not hold** are named in their notice (ADR-6.2) five at most, then `and <n> more`.
 - **A bound is no time limit.** A file of many megabytes takes its time, and nothing here cuts it.
 
 ### 2.3. A number too long names no Entry
@@ -66,6 +74,7 @@ has for a number never granted, or for a line it cannot read:
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
 | an integer of a TOML file | the file does not parse |
 | an integer in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
+| the date of a commit | none: git is asked about that commit, and the others are read as before |
 | an option, such as `--n` of `tessr find` | the refusal of a value that does not parse, `E-FIND-RANGE` there |
 
 ### 2.4. A TOML file is read by one reader
@@ -89,6 +98,9 @@ A reader can still hold a defect that nobody has met. Where one file of the Cita
 - no item of `citations.debt` or of the ignore list is stale for that file: nobody read whether its findings are gone;
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
+
+A file's name is no such failure. Each name that git gives is read whole, whatever bytes it holds, and the file is
+judged as any other.
 
 A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
 again, as ADR-29.2.5 says, and the rules above hold for what still fails. An object that the clone lacks is no such
@@ -238,6 +250,36 @@ rule that a person writes the trust file holds nothing off there.
   whatever it is and wherever it stands. The engine has none of it, so `import` refuses these paths.
 - **A refusal names a path as it was given**, with no `..` taken out.
 
+### 2.10. What a stranger wrote is no part of a command that Tessera prints
+
+An agent does what a `next:` says. These rules hold for every line of a finding, a refusal or a notice, of every
+command, and for the text of a document, of a commit or of a file's name.
+
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. No title
+  stands there.
+- **A title is said outside the command**, between double quotes, with a backslash before each double quote and each
+  backslash that it holds. So nothing in it closes the quotes: `if you meant "Say \"go\"": tessr fix`.
+- **No control character is printed.** Each one is written as its escape: `\n`, `\r`, `\t`, `\x1b`, `\u009b`. So are a
+  separator of lines or paragraphs and a mark that turns the direction of the text, `\u2028`, and a byte that is no
+  UTF-8, `\xff`. Any other character is printed as it is.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename <the name, escaped>
+  to a name with none of the characters written here as an escape, then run the command again`. For a ref, ADR-29.2.4
+  holds.
+- **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
+  `--json`, which has JSON's own escapes.
+
+**The text of a squash** is read from `SQUASH_MSG`, or from `MERGE_MSG` where its author keeps the lines (ADR-6.2).
+
+- **One reader gives both files, to every account and to every part of Tessera.** No link is followed at the file's
+  name, and only an ordinary file is read. The answer is its bytes, or that nothing stands there. Anything else is
+  refused `E-GIT` (ADR-29.2.5), and for root by the rule of ADR-3, as in section 2.6.
+- **A commit's message that opens as a squash does is taken for one in `MERGE_MSG`.** Git can leave such a message
+  there, and nothing in the file tells it from the text that the author moved. It can add a notice, or the finding of a
+  number's document. It takes no finding away, since the lines it keeps have the verdict of a check told nothing.
+
+**The commits after a `git reset`** are read from the clone's files for every account but root, since a git process for
+each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone.
+
 ## 3. Why
 
 - **Why 32.** The deepest of 4,953 markdown files, of this repository and of ten public ones, nests 7 deep. The time of
@@ -250,6 +292,9 @@ rule that a person writes the trust file holds nothing off there.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
+- **Why `MERGE_MSG` is read at all.** Left unread, a squash whose lines are kept would lose the finding of a number's
+  document, and pass.
+- **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
@@ -297,6 +342,10 @@ read, an agent works from documents that this account wrote.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-39.3 gives.
 
+- **Taking the quotes out of a title.** Two titles would read as one.
+- **Naming a file by its escape in a command.** `git diff` prints nothing for a name that no file has, which reads as no
+  difference.
+
 ## 6. Acceptance criteria
 
 - AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
@@ -310,5 +359,6 @@ read, an agent works from documents that this account wrote.
 - AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+- AC-draft-b5b3dd-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 - AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 - AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
