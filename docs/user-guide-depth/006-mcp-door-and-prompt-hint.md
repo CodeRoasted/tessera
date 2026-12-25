@@ -714,14 +714,14 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   whether or not the hook still waits.
   The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
   the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
-  that gained a numbered document since its declaration. On one engine, a fetch that succeeded is queued again only once
-  the Default branch has moved in the clone.
+  that gained a numbered document since its declaration. On one engine, for commands of the same environment, a fetch that
+  succeeded is queued again only once the Default branch has moved in the clone.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/` alone.
 - **Never waited on.** The engine answers before the fetch runs, and the fetch runs on the engine's serial queue within
   5 s of its queuing. A fetch that fails or runs out of time starts the lazy fetch's pause (UGD-7.1): for 60 s neither
-  the session's fetch nor a command's lazy fetch runs, and `tessr system fetch` still fetches.
+  the session's fetch nor a command's lazy fetch runs in that environment, and `tessr system fetch` still fetches.
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
   Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
   you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.
@@ -730,9 +730,10 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
 - **The cold build beside it.** With the fetch, the engine starts the work the first read would otherwise do, and
   waits for none of it: the citation scan of the working tree, the row keys of every version of each file Registry's
   file, and the name matcher of the names the working tree declares; once the fetch ends, the address table of every
-  entry. A read that needs one of them waits for it, and nothing is derived twice. The scan runs in a pool of worker
-  processes, one per engine worker. A worker the system refuses to start fails the read `E-ENGINE-EXHAUSTED`; one that
-  dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and the next read scans the rest.
+  entry. A read of the same environment that needs one of them waits for it, and does not derive it again. The
+  scan runs in a pool of worker processes, one per engine worker. A worker the system refuses to start fails the read
+  `E-ENGINE-EXHAUSTED`; one that dies during a read fails it `E-ENGINE-INTERNAL`, naming the files already scanned, and
+  the next read scans the rest.
 
 When the fetch is queued, the session prints one note and one notice; `<remote>` is the remote's name, cut at 32 bytes,
 never its URL:

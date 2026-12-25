@@ -68,7 +68,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   head, each `--include` commit; RUL-54), pushed atomically with a create-only
   `refs/tessera/reset/<registry>/<k>` ref, both or neither, judged by an `ls-remote` read-back, never
   by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
-  from it (ADR-2.2, never twice).
+  from it (ADR-2.2, never twice). It then moves this clone's High-water mark to that commit, and never back from a head
+  that a read told meanwhile (ADR-2.2, rule 2).
 - **The rows rule** (RUL-53): across those histories, whose `map` lines the reset commit all carries, a retired number
   stays retired, and one that an earlier reset released in any of them stays released. An active number is **released**
   in two cases alone: its document does not state it, or two histories gave it to two documents. Every other is kept. A

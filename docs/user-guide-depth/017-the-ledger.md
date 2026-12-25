@@ -479,7 +479,7 @@ its own refspec, as `git pull origin main` does, brings none of them.
   before the `git fetch` command it would run, `--end-of-options` written before the remote as the run writes it.
 - **Your High-water mark**, in `.git/tessera/high-water.json`, is the newest Ledger head this clone read. No git command
   moves it. The next command that reads a head a `git fetch` brought, descending from the mark, moves the mark there
-  once it has answered, a plan, the MCP door and the language server excepted. No command reads a Ledger behind its
+  before it answers, a plan, the MCP door and the language server excepted. No command reads a Ledger behind its
   mark: a view a fetch wrote back, an ancestor of the mark, is read at the mark. So a rewind a pull brings in leaves
   `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code

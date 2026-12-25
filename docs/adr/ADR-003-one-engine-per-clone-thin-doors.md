@@ -502,17 +502,19 @@ wrong.
   refresh, only in the same environment. In another, it does its own, and never receives the other's result or failure.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
   the ledgers. No file holds them.
-- **Files have one writer at a time.** The serial queue orders the writers of the clone, and one lock those of a Scope's
-  store (ADR-33.2.3), whatever their environments: with a lock for each, two `git fetch` would write one store at once.
-  A command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
-  as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
-  that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
-  writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
+- **Files have one writer at a time**, whatever the environments. The serial queue orders the writers of the clone, a
+  lock of their own those of the High-water marks (ADR-2.2), and one lock those of a Scope's store (ADR-33.2.3): with a
+  lock for each environment, two `git fetch` would write one store at once. A command can wait there for its turn, one
+  that must fetch behind another's fetch for example. Then it reads the files as they stand, and does its own work if
+  any is left: an MCP door that finds the ledgers there fetches nothing. One that has nothing to write or to fetch does
+  not wait there. Nor does the fetch of an object that a store lacks, nor the writing of an object view (ADR-29.2.5):
+  each adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
-- **The files are the clone's.** Refs, the index and what lies under `$GIT_DIR/tessera/` are read as they stand,
-  whichever command wrote them, as git reads them.
+- **The files are the clone's.** Refs, git's logs, the index and what lies under `$GIT_DIR/tessera/`, the High-water
+  marks and the lost Ledger heads found (ADR-2.2) among it, are read as they stand, whichever command wrote them, as git
+  reads them.
 - **The memory is bounded.** The engine keeps the memories of 16 environments. To make room for another, it drops the
   one that asked least recently among those that sent one request only, or none for 10 minutes. Where there is none, it
   drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8,
@@ -551,6 +553,10 @@ argument and a variable alike everywhere.
 **A write is its own environment's.** The queue serves the environment whose request waits first, with every mint that
 then waits in it. One push serves the entries among them. Each name makes its own, since the commit that binds it is
 signed by one author, at one date.
+
+**A refusal that comes after an act has landed names what landed**, as far as the clone knows it. So it is for a file
+that cannot be written (AC-631), for a High-water mark that cannot (AC-633), and for a mark that another command moved
+to another history meanwhile (ADR-2.2). Its `next:` never sends a mint again, which would take a second number.
 
 **Another account**, on Linux and macOS. A command is root's where its effective account is root, as git reads it. So a
 setuid program of root's runs root's commands, whichever account started it.
@@ -833,8 +839,8 @@ setuid program of root's runs root's commands, whichever account started it.
     - uncommitted and ignored files, and each submodule with its own commits;
     - the configuration, the hooks and `info/exclude`;
     - where the repository has no remote, its Ledgers, which are nowhere else;
-    - what lies under `tessera/`: the High-water marks, the next provisional number and the MCP door's state. The copy
-      draws a clone id of its own (section 2).
+    - what lies under `tessera/`: the High-water marks, the lost Ledger heads found (ADR-2.2), the next provisional
+      number and the MCP door's state. The copy draws a clone id of its own (section 2).
   - **What `cp` leaves out is not lost in silence.** An object that the remote holds comes back by the `next` of
     ADR-29.2.5, and a Ledger's view by the next fetch. `git restore` brings back a committed file of the working tree.
     The rest is in `<clone>`, and its owner alone can read it.

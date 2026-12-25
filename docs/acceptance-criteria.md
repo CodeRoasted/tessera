@@ -127,19 +127,18 @@ view that is absent or carries another history is read by no command (AC-628).
 
 ## AC-12 — Provisional
 
-With the remote unreachable, `mint` exits 2 without `--provisional`. With `--provisional`, `mint` returns a
-Provisional id `<PREFIX>-draft-<clone6>-<k>` in each of three modes: the remote unreachable, the remote reachable,
-and Local mode, each in two fixtures: one whose declared Registries are converged, and one whose default branch
-declares three Registries and whose remote, or repository in Local mode, holds no ref under `refs/tessera/`. In
-each, nothing is granted and no Ledger is created, published or stamped: the set of Ledger, reset and floor refs
-(`refs/tessera/alloc/*`, `refs/tessera/reset/*`, `refs/tessera/floor/*`) and each of their values are byte-unchanged
-on the remote, and in Local mode in the repository. The mint reads nothing from the remote, reachable or not: the
-clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fetched-reset/<remote>/*`,
-`refs/tessera/fetched-floor/<remote>/*`) and its high-water marks are byte-unchanged in every mode, and a Ledger the
-clone saw rewound on the remote is refused by the validation, as AC-534 states. A directory Registry's draft is written at `<storage>/<id>.md`,
-whatever the file-name template. Without `--provisional`, the same mint with the
-remote reachable, and in Local mode, returns a final id where the Registry has its Ledger; where it has none, it is
-refused `E-ALLOC-ABSENT` (AC-627).
+With the remote unreachable, `mint` exits 2 without `--provisional`. With `--provisional`, `mint` returns a Provisional
+id `<PREFIX>-draft-<clone6>-<k>` in each of three modes: the remote unreachable, the remote reachable, and Local mode,
+each in two fixtures: one whose declared Registries are converged, and one whose default branch declares three
+Registries and whose remote, or repository in Local mode, holds no ref under `refs/tessera/`. In each, nothing is
+granted and no Ledger is created, published or stamped: the set of Ledger, reset and floor refs (`refs/tessera/alloc/*`,
+`refs/tessera/reset/*`, `refs/tessera/floor/*`) and each of their values are byte-unchanged on the remote, and in Local
+mode in the repository. The mint reads nothing from the remote, reachable or not: the clone's view of the remote
+(`refs/tessera/fetched/<remote>/*`, `refs/tessera/fetched-reset/<remote>/*`, `refs/tessera/fetched-floor/<remote>/*`)
+and its high-water marks are byte-unchanged in every mode, and a Ledger the clone saw rewound on the remote is refused
+by the validation, as AC-534 states. A directory Registry's draft is written at `<storage>/<id>.md`, whatever the
+file-name template. Without `--provisional`, the same mint with the remote reachable, and in Local mode, returns a final
+id where the Registry has its Ledger; where it has none, it is refused `E-ALLOC-ABSENT` (AC-627).
 
 ## AC-13 — Mint output
 
@@ -301,12 +300,12 @@ grants them; a file that states one is still adopted at it`; `--json` lists them
 "to": "ADR-2"}]` and `[{"from": "ADR-12", "to": "ADR-18"}]`; once `ADR-19` is adopted, a file `0015-d.md` is adopted at
 `ADR-15` and the next mint grants `ADR-20`; a plan that skips no number prints no such line.
 
-A number may be a timestamp. In a Registry `zk` (`file_name = "{PREFIX}-{n}.md"`) whose counter is 1, `tessr adopt
-docs/zk/ZK-202612231507.md` exits 0, adopts `ZK-202612231507`, and prints one line, `skipped ZK-2 to ZK-202612231506:
-tessr mint never grants them; a file that states one is still adopted at it`, as its plan does with `would skip`. It
-reads as many Ledger rows, and runs as many git processes, as the adoption of `ZK-3.md`, whose line is `skipped ZK-2`.
-It fails if a step of either run is taken once per skipped number. The convergence that creates a Ledger over that file
-does the same.
+A number may be a timestamp. In a Registry `zk` (`file_name = "{PREFIX}-{n}.md"`) whose counter is 1,
+`tessr adopt docs/zk/ZK-202612231507.md` exits 0, adopts `ZK-202612231507`, and prints one line,
+`skipped ZK-2 to ZK-202612231506: tessr mint never grants them; a file that states one is still adopted at it`, as its
+plan does with `would skip`. It reads as many Ledger rows, and runs as many git processes, as the adoption of `ZK-3.md`,
+whose line is `skipped ZK-2`. It fails if a step of either run is taken once per skipped number. The convergence that
+creates a Ledger over that file does the same.
 
 ## AC-24 — Recorded, never recomputed
 
@@ -315,10 +314,9 @@ are unchanged; `adopt --plan` against an unchanged head prints exactly the ids t
 
 ## AC-25 — Adoption refusals
 
-Each of a symlink, a known path, a taken number, a duplicate number,
-a case-colliding pair, an excluded file and a name the template refuses is refused with its own
-code (`E-ADOPT-SYMLINK`, `E-ADOPT-KNOWN`, `E-ADOPT-NUMBER-TAKEN`, `E-ADOPT-DUPLICATE`,
-`E-ADOPT-CASE`, `E-ADOPT-OUTSIDE`, and `E-FORM-NAME` for `03-x.md`), and the Ledger head is
+Each of a symlink, a known path, a taken number, a duplicate number, a case-colliding pair, an excluded file and a name
+the template refuses is refused with its own code (`E-ADOPT-SYMLINK`, `E-ADOPT-KNOWN`, `E-ADOPT-NUMBER-TAKEN`,
+`E-ADOPT-DUPLICATE`, `E-ADOPT-CASE`, `E-ADOPT-OUTSIDE`, and `E-FORM-NAME` for `03-x.md`), and the Ledger head is
 unchanged. One run given several of them prints every refusal, a taken number's included, and adopts nothing.
 
 Each `next:` is true of the file it names. On a Registry `spec` (prefix `SPEC`, `file_name = "{PREFIX}-{n}-{title}.md"`,
@@ -417,12 +415,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   before the relink.
 - **Squash-proof.** On a branch that moves `docs/adr/old.md` to `docs/adr/new.md` in one commit and edits it in the
   next, `tessr sync --plan` lists `would relink ADR-5 docs/adr/new.md` and `tessr sync` appends that line, printing
-  `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path":
-  "docs/adr/new.md"}` under its JSON `"relinks"`; the branch
-  squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose move needs no line gets none: its moved
-  file is the same Entry as its file on `main`, and `main` holds no file at the new path. Squashed without the line,
-  `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and `tessr relink ADR-5 docs/adr/new.md` on `main`
-  writes the line whose commit binds it.
+  `relinked ADR-5 docs/adr/new.md (line in .tessera/moves)` and listing `{"id": "ADR-5", "path": "docs/adr/new.md"}`
+  under its JSON `"relinks"`; the branch squash-merged onto `main` binds `ADR-5` at `docs/adr/new.md`. A branch whose
+  move needs no line gets none: its moved file is the same Entry as its file on `main`, and `main` holds no file at the
+  new path. Squashed without the line, `main` reads `ADR-5` unbound and `docs/adr/new.md` unregistered, and
+  `tessr relink ADR-5 docs/adr/new.md` on `main` writes the line whose commit binds it.
 - **Two branches.** Two branches relinking `ADR-5` to `docs/adr/new.md` and to `docs/adr/other.md`, merged into one
   tree, make `check` exit 1 with two `E-MOVES-CONFLICT`, at `.tessera/moves:<line>:1` of each line, and `ADR-5`
   judged as with neither line; two identical lines count as one. `tessr relink ADR-5 docs/adr/other.md` on a tree
@@ -452,11 +449,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   order of their Registry's prefix (UTF-8 bytes), then of the number.
 - **Moved to a name `main` still holds.** `main` holds `docs/adr/other.md`, which is no Entry. A branch deletes it in
   one commit and moves `docs/adr/old.md` there, unedited, in the next: `tessr check --tree staged` exits 0 and prints
-  `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it
-  until tessr sync writes its relink line` then `  next: tessr sync`, and its item of `"unfollowed"` also holds
-  `"held": true`. Landed without the line by a merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr
-  sync` on the branch, or the validation of a branch that drafts, the notice is gone and both bind `ADR-5` at
-  `docs/adr/other.md`. A fast-forward or a rebase needs no line.
+  `tessr: notice[move]: branch refactor moves ADR-5 to a name main still holds: a merge or a squash will not follow it until tessr sync writes its relink line`
+  then `  next: tessr sync`, and its item of `"unfollowed"` also holds `"held": true`. Landed without the line by a
+  merge or a squash, `ADR-5` is refused `E-ENTRY-UNBOUND`. After `tessr sync` on the branch, or the validation of a
+  branch that drafts, the notice is gone and both bind `ADR-5` at `docs/adr/other.md`. A fast-forward or a rebase needs
+  no line.
 - **Left pending by an earlier build.** In a repository whose Ledger records `ADR-5` at `docs/adr/new.md`, a file
   `main` never held (a relink written to the Ledger from a branch since abandoned), `check --tree default` refuses
   each Citation of `ADR-5` `E-CITE-PENDING`, its message naming `docs/adr/new.md` and saying it was minted or
@@ -543,9 +540,9 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
 - the file of an Entry moved to the folder of another Registry. On a fixture that also declares `notes` at `docs/notes`,
   `git mv docs/spec/four.md docs/notes/four.md`, byte-unchanged, and the commit: the hook prints `withheld`,
   `docs/notes/four.md` and `(the file of SPEC-3, moved from docs/spec/four.md)`, and no Ledger moves. The check refuses
-  the commit, `E-ENTRY-UNBOUND` for `SPEC-3` and `E-ENTRY-UNREGISTERED` at `docs/notes/four.md`, whose `next:` is `git
-  mv docs/notes/four.md docs/spec/four.md`. That line, run as printed, clears both. With `SPEC-3` retired the reason
-  keeps the word `retired`. A copy that leaves `docs/spec/four.md` in place is adopted;
+  the commit, `E-ENTRY-UNBOUND` for `SPEC-3` and `E-ENTRY-UNREGISTERED` at `docs/notes/four.md`, whose `next:` is
+  `git mv docs/notes/four.md docs/spec/four.md`. That line, run as printed, clears both. With `SPEC-3` retired the
+  reason keeps the word `retired`. A copy that leaves `docs/spec/four.md` in place is adopted;
 - in a shallow clone, every candidate of a Registry holding an Entry whose state or move needs history the clone lacks
   is withheld, its reason `(git cannot prove which entry it is: this clone is shallow)`, and `(git cannot prove which
   entry it is: this repository holds info/grafts)` in a repository holding `info/grafts`; its `--json` item is
@@ -600,11 +597,11 @@ landed, on a branch where `tessr mint decisions "Shard"` granted `DEC-2` and its
 - that line, run as printed, then the commit of the file with `.tessera/moves`, passes the hook: `DEC-2` is relinked,
   and the Ledger's counter is still 2;
 - renamed to `docs/decisions/DEC-2-sharding.md`, its first line removed, or changed to `# DEC-2 — Partition`, its
-  `next:` is `if it is DEC-2, "Shard": tessr relink DEC-2 docs/decisions/DEC-2-sharding.md; if it is a new document:
-  take DEC-2 out of its name and its first line, then adopt it: tessr adopt <its path> --plan`;
+  `next:` is
+  `if it is DEC-2, "Shard": tessr relink DEC-2 docs/decisions/DEC-2-sharding.md; if it is a new document: take DEC-2 out of its name and its first line, then adopt it: tessr adopt <its path> --plan`;
 - in a second clone, where the first one minted `DEC-2` and has not landed it, a file `DEC-2-cache.md` written by hand,
-  `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled `# DEC-2 —
-  Shard` there; with `DEC-2` an adoption in the first clone, the choice names no title;
+  `# DEC-2 — Cache`, gets that choice, and the second action, done, adopts it as `DEC-3`; so does one titled
+  `# DEC-2 — Shard` there; with `DEC-2` an adoption in the first clone, the choice names no title;
 - `docs/decisions/cache.md`, whose name and first line state no id, staged beside it, keeps `next: tessr adopt
   docs/decisions/cache.md` alone, its message ending `; adopting it gives it a number for good`, with `DEC-2` pending
   and with six entries pending alike; no `next:` of the run offers a relink of an Entry the file does not state;
@@ -964,14 +961,8 @@ with the remote unreachable too; committed with the change, it covers the break 
 reverted with its commit, the break is `E-CITE-IDENTITY` again. With the working tree relocating a Registry, `fix confirm` judges with that configuration and writes its line, as
 `fix renumber` does. Its text is `would append to .tessera/moves: <line>` under `--plan`, and `appended to .tessera/moves:
 <line>` then `wrote .tessera/moves (not committed)` when applied; its JSON is `{"plan", "registry", "address",
-"lines"}`, with `"configuration"` on a plan. A confirmation whose line would share an Address, title and body with a
-`section` or `confirm` line of the file and name another target Address exits 1 with `E-MOVES-CONFLICT` before any
-write. One section retitled twice within its Entry, `One` to `Uno` then `Uno` to `Ein`, may hold two lines from `One`
-with one body, one to each title: no conflict, and each covers only the step that gives its title. Two `section` lines
-that move one section to one Address of another Entry under two titles, read through the Ledger's `map`, are still
-`E-MOVES-CONFLICT` at both.
-A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`: an empty body has a
-hash too.
+"lines"}`, with `"configuration"` on a plan. A confirmation whose line would share an Address, title and body with a `section` or `confirm` line of the file and name another target Address exits 1 with `E-MOVES-CONFLICT` before any write. One section retitled twice within its Entry, `One` to `Uno` then `Uno` to `Ein`, may hold two lines from `One` with one body, one to each title: no conflict, and each covers only the step that gives its title. Two `section` lines that move one section to one Address of another Entry under two titles, read through the Ledger's `map`, are still `E-MOVES-CONFLICT` at both. A `confirm` or `section` line whose `<body>` field is empty is `E-MOVES-LINE`:
+an empty body has a hash too.
 
 (Amended on 2026-12-16) **A branch writes the lines its landing needs.** On `main`, `DEC-2` cites
 `DEC-1.keep`, titled `Retention`. Branch `edit-then-rename` edits that section's body in one commit and renames it
@@ -987,13 +978,13 @@ commit and edits its body in the next:
   on `main` is refused `E-CITE-IDENTITY`; after `tessr sync` on the branch, which appends one `confirm` line whose
   `<body>` is the section's body on `main`, the notice is gone, and that merge commit and the squash each exit 0;
 - on a third branch, drafting, that renames the section in place, then edits its body to cite a Provisional id
-  `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites
-  it in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
-  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when
-  the new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever
-  number the grant gives, and the same merge commit exits 0;
-- (amended on 2026-12-24) a branch that renames a cited section, writes its line with `tessr sync` or `tessr fix
-  confirm`, then moves the section to another Address: `tessr sync` exits 0, rewrites the Citation, writes no
+  `DEC-draft-<clone>-1` it minted, the validation of the draft (`tessr draft stop --digest`) grants the id, rewrites it
+  in that body and appends the one `confirm` line whose `<body>` is the section's body on `main`; the commit
+  `git merge --no-ff` makes of the validated branch on `main` then exits 0, with no `fix confirm` run anywhere; when the
+  new title cites that id too, the line's `<to-title>` holds the Provisional id, never the final one, whatever number
+  the grant gives, and the same merge commit exits 0;
+- (amended on 2026-12-24) a branch that renames a cited section, writes its line with `tessr sync` or
+  `tessr fix confirm`, then moves the section to another Address: `tessr sync` exits 0, rewrites the Citation, writes no
   `section` line, and the merge commit is clean; a Citation of the old Address that `main` added meanwhile is refused
   `E-CITE-IDENTITY` there;
 - a branch that renames no cited section, or edits one without renaming it, gets no notice and no line from `sync`;
@@ -1210,8 +1201,8 @@ entry or item that judged the base and that the change removes, or whose count i
   file;
 - a file is added whose name differs from an Entry file's by case alone: `E-FORM-PORTABLE` at the Entry file;
 - a row is added that declares a name a later declaring file already declares: `E-NAME-DUPLICATE` at the later file;
-- a row that declares a name is removed, while another file holds a directive on a line whose one Citation is that
-  name: `E-IGNORE-UNUSED` at the directive, beside `E-ENTRY-UNBOUND` and `E-NAME-UNBOUND` at the declaring file;
+- a row that declares a name is removed, while another file holds a directive on a line whose one Citation is that name:
+  `E-IGNORE-UNUSED` at the directive, beside `E-ENTRY-UNBOUND` and `E-NAME-UNBOUND` at the declaring file;
 - on a branch, a Draft is removed, or a section of it, while an unchanged file cites it: `E-CITE-PROVISIONAL`, or
   `E-CITE-SECTION`, at the citing file;
 - on a branch, a section is removed of a drafted adoption that an unchanged file cites by the number that the adopted
@@ -1221,9 +1212,9 @@ entry or item that judged the base and that the change removes, or whose count i
   change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
   of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
   `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
-- one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml`
-  is added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`,
-  or of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
+- one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml` is
+  added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`, or
+  of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
 - an item of `.tessera/ignore.toml`, or an entry of `citations.debt`, accepts a finding, and the change clears it from
   the file it names, or from another file, by adding the section it cites: `E-IGNORE-STALE`, or `E-DEBT-STALE`. The
   entry of `citations.debt` is stale too when the change adds the file its file links to;
@@ -1235,8 +1226,8 @@ entry or item that judged the base and that the change removes, or whose count i
 From a `HEAD` where two files state the one number of a Registry, so that neither is its Entry's, a change that removes
 one of them is refused with the `E-SHAPE-LINES` of the other, unchanged and over its cap, by both checks.
 
-**What was there before is left out.** From a `HEAD` whose `README.md` holds an `E-CITE-UNKNOWN`, `check --tree staged
---changed` leaves that finding out:
+**What was there before is left out.** From a `HEAD` whose `README.md` holds an `E-CITE-UNKNOWN`,
+`check --tree staged --changed` leaves that finding out:
 - of a commit that edits another file, which exits 0;
 - of a commit that adds a key to the configuration, which exits 0;
 - of a commit that adds a required field to a Registry's shape, which exits 1 with the findings of that field alone,
@@ -1926,18 +1917,16 @@ its tip, reached from it by configuration-only commits (AC-125), so no Citation 
   no other change, is a bump alone and passes; the same tree with a pattern changed in the rename, or with a
   `citations.debt` entry added, is refused `E-CHECK-BUMP`; and the same tree that still holds `citations.record` is
   refused `E-CONFIG-SCHEMA` at `citations.record`, a key schema N + 1 does not know.
-- In that repository with `tessr setup hooks` run and the
-  default branch's `policy.adopt_on_commit = true`, `git commit` of a staged tree holding only the bump exits
-  0, the hook's adoption prints nothing on standard output or standard error, writes no
-  Ledger ref, and its request, `POST /v1/adopt` with `staged_if_policy` sent alone, answers `{"plan": false,
-  "policy": false, "registries": []}`; the same commit with one unregistered Entry file also staged is refused
-  by the hook with `E-CHECK-BUMP` before C2, the file being a change to a judged path that the bump's identity
-  baseline does not cross, where no release has carried schema N (AC-614 states a released one), and no
-  Ledger ref moves; with the default branch's
-  `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding the bump is judged as a repair
-  is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX` at the default branch's line
-  and column, and passes, the hook's adoption reading `policy.adopt_on_commit` from the newest first-parent commit
-  whose configuration validated (decided, not built).
+- In that repository with `tessr setup hooks` run and the default branch's `policy.adopt_on_commit = true`, `git commit`
+  of a staged tree holding only the bump exits 0, the hook's adoption prints nothing on standard output or standard
+  error, writes no Ledger ref, and its request, `POST /v1/adopt` with `staged_if_policy` sent alone, answers
+  `{"plan": false, "policy": false, "registries": []}`; the same commit with one unregistered Entry file also staged is
+  refused by the hook with `E-CHECK-BUMP` before C2, the file being a change to a judged path that the bump's identity
+  baseline does not cross, where no release has carried schema N (AC-614 states a released one), and no Ledger ref
+  moves; with the default branch's `.tessera/registries.toml` replaced by bytes that are not TOML, the commit holding
+  the bump is judged as a repair is (AC-381), by its own configuration, with `notice[config]` naming `E-CONFIG-SYNTAX`
+  at the default branch's line and column, and passes, the hook's adoption reading `policy.adopt_on_commit` from the
+  newest first-parent commit whose configuration validated (decided, not built).
 
 ## AC-120 — The door's two protocol eras
 
@@ -1987,9 +1976,9 @@ On a fixture whose default branch holds `.tessera/ignore.toml` with one entry ig
   under `ignored`, not `errors`;
 - a second Citation of the same Address added in the same file makes `check` exit 1 with one
   `E-CITE-UNKNOWN`, the one beyond the count;
-- a branch commit that fixes the Citation and removes the entry exits 0 under `check --tree <rev>`; one
-  that fixes it and keeps the entry exits 1 with `E-IGNORE-STALE` at the entry's line in its own list, and so it does
-  under `check --tree <rev> --changed`, and under the commit hook with the fix staged alone;
+- a branch commit that fixes the Citation and removes the entry exits 0 under `check --tree <rev>`; one that fixes it
+  and keeps the entry exits 1 with `E-IGNORE-STALE` at the entry's line in its own list, and so it does under
+  `check --tree <rev> --changed`, and under the commit hook with the fix staged alone;
 - a branch commit that removes the entry and keeps the Citation exits 1 with that `E-CITE-UNKNOWN`;
 - on a default branch holding a second unknown Citation and no entry for it: a branch commit whose tree
   differs from the default branch only at `.tessera/ignore.toml`, adding an entry for it, exits 0 and
@@ -2142,17 +2131,16 @@ elsewhere:
   default branch's commit as `baseline_candidate` when it would verify, and `null` on that `E-CITE-IDENTITY`
   commit. A history file's line `SPEC-1.9`, `SPEC-1.9` never a section, does not stop C verifying, and once C is declared
   each history line credited to C is resolved by its Address alone.
-- **an identity baseline is carried over a bump.** On P's schema-8 fixture, the default branch's last commit L
-  declaring `[identity] baseline` at its parent, P's child, with the bump to schema 11 staged on L: `check --tree
-  staged` reports no `E-CITE-HISTORY`, its `configuration.baseline` `{"declared": "<P's child>", "effective": "<L>",
-  "read_at": "staged"}`, and the
-  Citation of P resolves. With a commit changing `NOTES.md` between L and the bump, the advance crosses it and the
-  bump passes the same way, `effective` that commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits
-  1 with `E-CHECK-BUMP`, its `next:` `declare [identity] baseline = <the default branch's tip> and land it alone, then
-  stage the bump on it`; so does a bump that also changes the identity baseline, and a bump staged on a default
-  branch that declares no identity baseline, before C2, with no `E-CITE-HISTORY` reported. No release has
-  carried schema 8. AC-614 states the bump of a released schema, and for this one the `next:` of each of
-  these refusals in its new words (decided, not built).
+- **an identity baseline is carried over a bump.** On P's schema-8 fixture, the default branch's last commit L declaring
+  `[identity] baseline` at its parent, P's child, with the bump to schema 11 staged on L: `check --tree staged` reports
+  no `E-CITE-HISTORY`, its `configuration.baseline`
+  `{"declared": "<P's child>", "effective": "<L>", "read_at": "staged"}`, and the Citation of P resolves. With a commit
+  changing `NOTES.md` between L and the bump, the advance crosses it and the bump passes the same way, `effective` that
+  commit; with one changing `docs/specs/SPEC-1.md` instead, the bump exits 1 with `E-CHECK-BUMP`, its `next:`
+  `declare [identity] baseline = <the default branch's tip> and land it alone, then stage the bump on it`; so does a
+  bump that also changes the identity baseline, and a bump staged on a default branch that declares no identity
+  baseline, before C2, with no `E-CITE-HISTORY` reported. No release has carried schema 8. AC-614 states the bump of a
+  released schema, and for this one the `next:` of each of these refusals in its new words (decided, not built).
 
 During the relocation, before it
 lands, `resolve --tree staged` of a moved Entry answers bound at its new path, and `brief` and the LSP
@@ -2351,19 +2339,16 @@ and a second clone that has fetched `plan`'s Ledger:
   counter is 7: its first mint returns `PLN-8`, and adopting a file the template numbers 3 is refused
   `E-ADOPT-FLOOR`; in the second clone, whose high-water mark names the purged head, the same mint
   succeeds and `E-ALLOC-REGRESSION` is not raised;
-- a stale mark is judged by its counter, never by ancestry. In a third clone whose high-water
-  mark names an earlier head of `plan` at counter 5, which never fetched the purged head, the fetch after the purge
-  drops the mark, exits 0, and no output names `refs/tessera/alloc/plan`; so does a mark at counter 7. With the
-  clone's objects of both heads present and the mark's head on another history of `plan` at counter 6, the same. A
-  mark of `plan` at counter 9, written as a clone that saw a head the remote was rewound from before the purge would
-  hold it, is refused on every fetch `E-ALLOC-REGRESSION`, the mark kept, with the lines `tessr:
-  error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a
-  descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave
-  it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
-  expected <the mark's head> or a descendant, found no ref.` and `  next: raise the floor to this clone's mark: tessr
-  ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
-  one of a deleted Ledger (AC-628); in each case no line of the output holds `git push` or
-  `git update-ref` with `refs/tessera/alloc/plan`;
+- a stale mark is judged by its counter, never by ancestry. In a third clone whose high-water mark names an earlier head
+  of `plan` at counter 5, which never fetched the purged head, the fetch after the purge drops the mark, exits 0, and no
+  output names `refs/tessera/alloc/plan`; so does a mark at counter 7. With the clone's objects of both heads present
+  and the mark's head on another history of `plan` at counter 6, the same. A mark of `plan` at counter 9, written as a
+  clone that saw a head the remote was rewound from before the purge would hold it, is refused on every fetch
+  `E-ALLOC-REGRESSION`, the mark kept, with the lines
+  `tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9; expected <the mark's head> or a descendant, found no ref.`
+  and `  next: raise the floor to this clone's mark: tessr ledger purge plan --plan`; a mark of another Registry, absent
+  from every `purged` line, is refused, its `next:` the one of a deleted Ledger (AC-628); in each case no line of the
+  output holds `git push` or `git update-ref` with `refs/tessera/alloc/plan`;
 - a refused fetch moves no mark to a head that it brought. The mark it refuses is kept. Each other one is as it was, or
   at the head that the clone's view held before the fetch, where that head descends from it or where the Registry had no
   mark: with the mark of another Registry in place of `plan`'s, `plan`'s is written at the head its view still holds;
@@ -2427,10 +2412,10 @@ file, whose README also links an Entry's path), an image in the storage director
   `docs/registries/user-guide-002-forms.md#storage` rewritten to
   `docs/user-guide/registries/002-forms.md#storage` (its file, line and column in `links`), and the README line
   naming the old path in prose (listed, never rewritten, in `mentions`), and writes nothing;
-- an old path the move rewrites is no mention. With `docs/registries/user-guide-002-forms.md`
-  listed in `citations.debt`, in `citations.history` or in `citations.exclude`, the plan and the move rewrite it and
-  `mentions` does not list its line. With the same path also in a comment at the end of that line, or in a comment of
-  its own, which the move leaves as it was, `mentions` lists that line;
+- an old path the move rewrites is no mention. With `docs/registries/user-guide-002-forms.md` listed in
+  `citations.debt`, in `citations.history` or in `citations.exclude`, the plan and the move rewrite it and `mentions`
+  does not list its line. With the same path also in a comment at the end of that line, or in a comment of its own,
+  which the move leaves as it was, `mentions` lists that line;
 - without `--plan`, it does exactly that in the working tree and the git index, the README staged with the moves, commits
   nothing and touches no Ledger ref; the prose line is unchanged;
 - The link is rewritten, and the links arm C5 judges the commit: the commit
@@ -2516,17 +2501,18 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   `tessr system fetch`, the one the view notice names (AC-216); after the Ledger step, the same run exits 0. After a reset on the remote,
   the Action's job holds `refs/tessera/fetched-reset/<remote>/*` and judges as a clone that fetched them does. Its
   judge step then runs `tessr check --tree <tree> --fetched`.
-- (amended on 2026-12-07, to sign) On a fixture with a remote whose `main` declares one registry, `ercs` (prefix
-  `ERC`, `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and whose remote holds no Ledger:
+- (amended on 2026-12-07, to sign) On a fixture with a remote whose `main` declares one registry, `ercs` (prefix `ERC`,
+  `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and whose remote holds no Ledger:
   `tessr check --tree default --verbose`, run from the command line, fetches once, exits 0, and its stamp's lines read
-  `ledgers: fetched by this run` and `  ercs absent, judged as its initialisation: counter 721, adopted ERC-20,
-  ERC-721`; with `ERCS/notes.md` added to `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found`
-  names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run
-  is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
-  run; in a fresh clone, `tessr check --tree default --fetched` exits 2 with
-  `E-CHECK-LEDGER` and `next: tessr system fetch`, its stamp without `(stated fetched)` and its `"fetched"` null, and so
-  after a `tessr system fetch` that failed; run after that `next:`, it exits 0 with the first run's Ledger line, its
-  stamp ending `(stated fetched)`, and so does the Action's sequence `remote`, `ledgers`, `judge`.
+  `ledgers: fetched by this run` and
+  `  ercs absent, judged as its initialisation: counter 721, adopted ERC-20, ERC-721`; with `ERCS/notes.md` added to
+  `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found` names `ERCS/notes.md` and whose `next:` is
+  `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run is the `next:` `tessr system fetch`; the
+  commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first run; in a fresh clone,
+  `tessr check --tree default --fetched` exits 2 with `E-CHECK-LEDGER` and `next: tessr system fetch`, its stamp without
+  `(stated fetched)` and its `"fetched"` null, and so after a `tessr system fetch` that failed; run after that `next:`,
+  it exits 0 with the first run's Ledger line, its stamp ending `(stated fetched)`, and so does the Action's sequence
+  `remote`, `ledgers`, `judge`.
 - (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
   Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
   fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
@@ -2804,44 +2790,42 @@ undeclared key is refused `E-CONFIG-SEMANTIC`. `brief` marks each refused Citer 
 
 ## AC-162 — Required fields and their values
 
-Fields are part of the Entry shape, for every Registry, and a value continues over the lines of its
-paragraph. On a temporary heading-row
-registry `tasks` and a directory registry `notes`, each declaring in `shape.fields` `Owner` (text), `Minted`
-(`value = "granted"`), `Due` (`value = "date"`, `required = false`), `Size` (`value = "enum"`, `values = ["S",
-"M"]`, `required = false`), `After` (`value = "addresses"`, `cites = ["tasks"]`, `required = false`), `Done when`
-(text, `cites = ["acceptance"]`) and `Words` (text, `required = false`): `tessr mint tasks "Ship it"` appends
-the row heading, a blank line, then `**Owner:**`, `**Minted:** <the grant date>` and `**Done when:**` lines in
-that order, and `tessr mint notes "Ship it"` writes the same lines after the title; each unfilled Entry is
-refused `E-SHAPE-FIELD` twice (`Owner`, `Done when`: empty) in a staged tree and allowed in the working tree;
-filled, it passes. Each of these is refused `E-SHAPE-FIELD` naming the field, expected and found, located at
-the field line (or at the root when absent): a missing `Done when`; `Owner` twice; a `Minted` value other
-than the Ledger's grant date; `**Due:** 2026-02-30`; `**Size:** XL`; `**After:** JOB-1 and JOB-2`;
-`**After:** NOTE-1`; `**Done when:** NOTE-1 passes`; a `**Done when:** AC-1 passes with` line followed by a
-`NOTE-1 too` line (a Citation on the wrapped line is in the value); a `**Due:** 2026-10-28` line followed by an
-`or later` line (found `"2026-10-28 or later"`); a `**Size:** S` line followed by a `M` line. These pass: `**Due:** 2026-10-28.`, `**After:** JOB-1,
-JOB-2.`, `**After:** JOB-01`, `**After:** JOB-001, JOB-2` (padded, under the default cite policy;
+Fields are part of the Entry shape, for every Registry, and a value continues over the lines of its paragraph. On a
+temporary heading-row registry `tasks` and a directory registry `notes`, each declaring in `shape.fields` `Owner`
+(text), `Minted` (`value = "granted"`), `Due` (`value = "date"`, `required = false`), `Size` (`value = "enum"`,
+`values = ["S", "M"]`, `required = false`), `After` (`value = "addresses"`, `cites = ["tasks"]`, `required = false`),
+`Done when` (text, `cites = ["acceptance"]`) and `Words` (text, `required = false`): `tessr mint tasks "Ship it"`
+appends the row heading, a blank line, then `**Owner:**`, `**Minted:** <the grant date>` and `**Done when:**` lines in
+that order, and `tessr mint notes "Ship it"` writes the same lines after the title; each unfilled Entry is refused
+`E-SHAPE-FIELD` twice (`Owner`, `Done when`: empty) in a staged tree and allowed in the working tree; filled, it passes.
+Each of these is refused `E-SHAPE-FIELD` naming the field, expected and found, located at the field line (or at the root
+when absent): a missing `Done when`; `Owner` twice; a `Minted` value other than the Ledger's grant date;
+`**Due:** 2026-02-30`; `**Size:** XL`; `**After:** JOB-1 and JOB-2`; `**After:** NOTE-1`;
+`**Done when:** NOTE-1 passes`; a `**Done when:** AC-1 passes with` line followed by a `NOTE-1 too` line (a Citation on
+the wrapped line is in the value); a `**Due:** 2026-10-28` line followed by an `or later` line (found
+`"2026-10-28 or later"`); a `**Size:** S` line followed by a `M` line. These pass: `**Due:** 2026-10-28.`,
+`**After:** JOB-1, JOB-2.`, `**After:** JOB-01`, `**After:** JOB-001, JOB-2` (padded, under the default cite policy;
 refused under `cite_policy = "strict"` on `tasks`), `**Done when:** AC-1 passes`, `**Done when:** it ships`, a
 `Done when` value whose only Address `NOTE-1` stands in a code span (an example, not a Citation), a `**Words:**` line
 with an empty rest followed by a paragraph, a `**After:** JOB-1,` line followed by a `JOB-2.` line (the value
 `JOB-1, JOB-2`), a `**Done when:** it ships` line followed by a blank line and a paragraph naming `NOTE-1`, and a
 `**Done when:** it ships` line directly followed by a `**Size:** S` line or by an undeclared `**Note:** NOTE-1` line (a
 field-shaped line ends the value above it), and a `**Done when:**` line with an empty rest followed by an `AC-1 passes`
-line and an undeclared `**Note:** NOTE-1` line (it ends a block value too). A field line
-inside a child heading of the Entry, in a code block or in a block quote does not count. A `**Size:**` line with
-nothing after its label is refused with `found no value`, its `next:` `write one of S, M after the field's name:
-**Size:** S`; followed by an `S` line, its `found` adds `; the lines below are read only for a text field`; an
-`**Owner:**` line with nothing after it and no block is `found no value`, its `next:` naming the label; no message
-of `E-SHAPE-FIELD` holds `an empty rest of the line`. `tessr mint tasks --provisional "Ship it"` writes `**Minted:**`
-with nothing after the label; `tessr sync` grants it and writes `**Minted:** <the grant day>` on that line, the day
-the Ledger's `granted` file records for the row, and the commit of its output passes `check --tree staged`;
-`sync --plan` lists `would write Minted: <day> docs/tasks.md:<line>`; a `**Minted:**` line the author filled before
-the sync is left as written. With `**Minted:**` empty, or holding another day, on a granted row, `fix --plan`
-prints the diff rewriting that line to `**Minted:** <the grant day>`, exits as `check --tree worktree` does (0 on
-this fixture, every other line filled), and `git apply` of it makes `check --tree staged` pass once staged; for
-`**Due:** 2026-02-30` and `**Size:** XL` it plans nothing, lists each in `--json`'s `fix_plan.shapes`, counted in
-`fix_plan.not_planned`, and prints
-`(each offers a choice or no rewrite: tessr check lists them, tessr check --tree staged the 1 shape finding)`. Declaring `values`
-without `value = "enum"`, `cites` on a `date` field, or a `cites` key that is not declared is refused
+line and an undeclared `**Note:** NOTE-1` line (it ends a block value too). A field line inside a child heading of the
+Entry, in a code block or in a block quote does not count. A `**Size:**` line with nothing after its label is refused
+with `found no value`, its `next:` `write one of S, M after the field's name: **Size:** S`; followed by an `S` line, its
+`found` adds `; the lines below are read only for a text field`; an `**Owner:**` line with nothing after it and no block
+is `found no value`, its `next:` naming the label; no message of `E-SHAPE-FIELD` holds `an empty rest of the line`.
+`tessr mint tasks --provisional "Ship it"` writes `**Minted:**` with nothing after the label; `tessr sync` grants it and
+writes `**Minted:** <the grant day>` on that line, the day the Ledger's `granted` file records for the row, and the
+commit of its output passes `check --tree staged`; `sync --plan` lists `would write Minted: <day> docs/tasks.md:<line>`;
+a `**Minted:**` line the author filled before the sync is left as written. With `**Minted:**` empty, or holding another
+day, on a granted row, `fix --plan` prints the diff rewriting that line to `**Minted:** <the grant day>`, exits as
+`check --tree worktree` does (0 on this fixture, every other line filled), and `git apply` of it makes
+`check --tree staged` pass once staged; for `**Due:** 2026-02-30` and `**Size:** XL` it plans nothing, lists each in
+`--json`'s `fix_plan.shapes`, counted in `fix_plan.not_planned`, and prints
+`(each offers a choice or no rewrite: tessr check lists them, tessr check --tree staged the 1 shape finding)`. Declaring
+`values` without `value = "enum"`, `cites` on a `date` field, or a `cites` key that is not declared is refused
 `E-CONFIG-SEMANTIC`.
 
 ## AC-163 — The Entry cap
@@ -3109,32 +3093,31 @@ refused `E-CONFIG-SEMANTIC`.
 
 ## AC-180 — A shape enforced on new entries, and its notice
 
-On a default branch whose history is commit P (registry `notes`, entries `NOTE-1` and `NOTE-2`, neither
-holding the field `Owner`, and `README.md` citing `NOTE-1`), then commit B declaring `[registries.notes.shape]`
-with `enforce = "new"`, the field `Owner` and `cited_from = ["notes"]`, then commit N adding `NOTE-3` without
-`Owner` and a line `see NOTE-2` to `README.md`: `check --tree staged` of N's tree refuses `NOTE-3`
-(`E-SHAPE-FIELD`) and the new `README.md` line (`E-CITE-FROM`) and nothing else: `NOTE-1`, `NOTE-2` and the
-older `README.md` line are grandfathered. A later commit changing `NOTE-1`'s bytes keeps it grandfathered, and
-an exact move of `NOTE-2` keeps it grandfathered. Two clones at the same coordinate give byte-identical output.
-`tessr status` prints one notice, `notice[shape]: notes: 2 grandfathered entries and 1 citation would be
-refused`, with the `next:` setting `enforce = "all"`, and exits 0; its `--json` names P, the commit before B, as
-that notice's `baseline` and lists the three findings under it; with `NOTE-1` and `NOTE-2` given an `Owner` line and
-the old Citation removed, the head reads `notice[shape]: notes: no grandfathered entry or citation would be refused`. With `enforce = "all"` landed after B, every
-one of those entries and citations is judged and no notice is printed. A configuration with `enforce` set to
-any other value is refused `E-CONFIG-SCHEMA`. `E-SHAPE-COUNT` is the same with and without `enforce = "new"`.
-In one commit: B's configuration and `NOTE-3` staged together on P, `check --tree staged` refuses `NOTE-3` and
-grandfathers `NOTE-1` and `NOTE-2`, its `--json` naming P as the baseline, `"baselines": {"notes": "<P>"}`; landed,
-`check --tree default` gives the same findings with the same baseline. In a repository whose root commit declares
-`notes` under `enforce = "new"`, that root commit is the adoption: the entries its first adoption adopts are
-grandfathered,
+On a default branch whose history is commit P (registry `notes`, entries `NOTE-1` and `NOTE-2`, neither holding the
+field `Owner`, and `README.md` citing `NOTE-1`), then commit B declaring `[registries.notes.shape]` with
+`enforce = "new"`, the field `Owner` and `cited_from = ["notes"]`, then commit N adding `NOTE-3` without `Owner` and a
+line `see NOTE-2` to `README.md`: `check --tree staged` of N's tree refuses `NOTE-3` (`E-SHAPE-FIELD`) and the new
+`README.md` line (`E-CITE-FROM`) and nothing else: `NOTE-1`, `NOTE-2` and the older `README.md` line are grandfathered.
+A later commit changing `NOTE-1`'s bytes keeps it grandfathered, and an exact move of `NOTE-2` keeps it grandfathered.
+Two clones at the same coordinate give byte-identical output. `tessr status` prints one notice,
+`notice[shape]: notes: 2 grandfathered entries and 1 citation would be refused`, with the `next:` setting
+`enforce = "all"`, and exits 0; its `--json` names P, the commit before B, as that notice's `baseline` and lists the
+three findings under it; with `NOTE-1` and `NOTE-2` given an `Owner` line and the old Citation removed, the head reads
+`notice[shape]: notes: no grandfathered entry or citation would be refused`. With `enforce = "all"` landed after B,
+every one of those entries and citations is judged and no notice is printed. A configuration with `enforce` set to any
+other value is refused `E-CONFIG-SCHEMA`. `E-SHAPE-COUNT` is the same with and without `enforce = "new"`. In one commit:
+B's configuration and `NOTE-3` staged together on P, `check --tree staged` refuses `NOTE-3` and grandfathers `NOTE-1`
+and `NOTE-2`, its `--json` naming P as the baseline, `"baselines": {"notes": "<P>"}`; landed, `check --tree default`
+gives the same findings with the same baseline. In a repository whose root commit declares `notes` under
+`enforce = "new"`, that root commit is the adoption: the entries its first adoption adopts are grandfathered,
 `check --json` gives `"baselines": {"notes": "<the root commit>"}`, and `"tree"` before it lands, and `tessr status`
 prints the notice with `"baseline"` that commit. A `README.md` line of P citing `NOTE-1` and a section `DEC-1.decision`
-of another Registry, `decisions`, whose heading and text a change then rewrites, stays grandfathered once `tessr fix
-renumber DEC-1.decision=DEC-1.outcome` has rewritten that line: `check --tree staged` then exits 0.
-With the horizon moved to a commit S after P, S is the baseline of the citations as of the
-entries: where `cited_from` is tightened after S, a line of `README.md` that S holds and that cites `NOTE-1` is
-grandfathered, `check --tree default --json` names S under `"baselines"`, `tessr status` counts that Citation in its
-notice, and the same line written after S is refused `E-CITE-FROM`.
+of another Registry, `decisions`, whose heading and text a change then rewrites, stays grandfathered once
+`tessr fix renumber DEC-1.decision=DEC-1.outcome` has rewritten that line: `check --tree staged` then exits 0. With the
+horizon moved to a commit S after P, S is the baseline of the citations as of the entries: where `cited_from` is
+tightened after S, a line of `README.md` that S holds and that cites `NOTE-1` is grandfathered,
+`check --tree default --json` names S under `"baselines"`, `tessr status` counts that Citation in its notice, and the
+same line written after S is refused `E-CITE-FROM`.
 
 **An unedited text is never refused for `cited_from`.** P also holds, each citing `NOTE-1` on one line:
 `docs/pages/a.md`, an Entry of another Registry; `docs/free.md`, in no Registry; and `JOB-1`, a row of the heading-row
@@ -3144,11 +3127,11 @@ in one commit and `a.md` moved to its name in the next, with the line `tessr syn
 or a rebase; `a.md` deleted, then its bytes put back in a later commit; `JOB-1` moved below `JOB-2`; `docs/free.md`
 moved onto `docs/held.md` in one commit; an exact copy of `docs/free.md` at `docs/copy.md`; and the squashed move and
 the copy again, with `\r\n` line endings or two blank lines added at the end. `tessr status` counts each such Citation
-in the notice of `notes`, and `enforce = "all"` refuses it. Refused `E-CITE-FROM`: the squashed move, the file put
-back, the moved row, the page moved onto `docs/held.md` and the copy, each with one word changed on the line that
-cites; the line alone copied into `docs/held.md`; and a page first written after B, then deleted and put back. `JOB-1`
-copied within its file is refused `E-FORM-ROWS`. Where blame leaves no Citation refused, `check` starts as many git
-processes as without this rule.
+in the notice of `notes`, and `enforce = "all"` refuses it. Refused `E-CITE-FROM`: the squashed move, the file put back,
+the moved row, the page moved onto `docs/held.md` and the copy, each with one word changed on the line that cites; the
+line alone copied into `docs/held.md`; and a page first written after B, then deleted and put back. `JOB-1` copied
+within its file is refused `E-FORM-ROWS`. Where blame leaves no Citation refused, `check` starts as many git processes
+as without this rule.
 
 ## AC-181 — detect proposes an Entry shape
 
@@ -3665,9 +3648,9 @@ cannot be named, so no chain closes on itself.
 - **Retired by a line.** So is a successor that a `retire` line ends, the line landed and not recorded, or in the
   working tree alone. After the drafted `tessr retire DEC-4 --by DEC-9`, committed or not,
   `tessr retire DEC-9 --by DEC-4`, with `--plan` too, is refused `E-RETIRE-BY`, and `.tessera/moves` is byte-unchanged.
-  So is the third of `DEC-4` by `DEC-9`, `DEC-9` by `DEC-12` and `DEC-12` by `DEC-4`. The `next:` is `if DEC-4 was
-  replaced: name the entry that replaced it; if DEC-4 stays: delete its retire line from .tessera/moves`. That line
-  deleted, the refused command exits 0. For a line that landed, the deletion lands first.
+  So is the third of `DEC-4` by `DEC-9`, `DEC-9` by `DEC-12` and `DEC-12` by `DEC-4`. The `next:` is
+  `if DEC-4 was replaced: name the entry that replaced it; if DEC-4 stays: delete its retire line from .tessera/moves`.
+  That line deleted, the refused command exits 0. For a line that landed, the deletion lands first.
 - **Correction.** Then `tessr retire DEC-4 --by DEC-12` writes one Ledger commit, its message `Supersede DEC-4`, its
   `op` `supersede 4 DEC-12`, whose `superseded` file holds the line `4\tDEC-12` and no line naming `DEC-9`, while its
   parent's still holds `4\tDEC-9`. `resolve DEC-4` then answers the chain `DEC-12` alone, and `brief DEC-4` prints
@@ -3680,8 +3663,7 @@ cannot be named, so no chain closes on itself.
   `unchanged`.
 - **No live document retired.** No refusal of `retire --by`, and no `next:` of one, tells the user to retire a
   successor: a wrong successor is corrected by the correction above, and for a successor that is not bound,
-  `E-RETIRE-BY`'s `next:` is `land the
-  successor on the default branch first, or correct its address`.
+  `E-RETIRE-BY`'s `next:` is `land the successor on the default branch first, or correct its address`.
 - **Plan.** With `DEC-9` recorded, `tessr retire DEC-4 --by DEC-12 --plan` prints exactly `would record DEC-4
   superseded by DEC-12 "<title of DEC-12>" (was DEC-9 "<title of DEC-9>")` and exits 0. On the active `DEC-6`,
   `tessr retire DEC-6 --reason "obsolete" --plan` prints `would retire DEC-6 "<title of DEC-6>"`, a tab, then
@@ -4653,10 +4635,11 @@ holds no stop (AC-245): a `shutdown` sent while it is open is answered, and the
 engine releases its lock without waiting for that connection, which it closes unanswered; and an engine whose idle
 period passes while it is open exits.
 
-## AC-238 — A client waits for an engine's answer no longer than the bound its engine names, and a stop reports only a released lock
+## AC-238 — A client waits for an engine's answer no longer than its bound, the longer of its engine's and its own, and a stop reports only a released lock
 
 A client waits at most the answer bound its engine names in `engine.json`, `answer_seconds`, twice the sum of the
-engine's mint retry budget and 15 s, for each byte of an answer, the first included. An engine that accepts a
+mint retry budget it was started with and 15 s, or the same sum for the budget in the client's own environment where
+that is longer, for each byte of an answer, the first included. An engine that accepts a
 connection and never answers fails a mint once that bound has passed, and within it plus a stated margin, with
 `E-ENGINE-LOST`, exit 2, its `found` naming the seconds waited and its `next` naming `tessr system engine stop` before
 `tessr system fetch`, `tessr status <registry>` and `git status`; the mint is not sent again, and a read
@@ -5000,7 +4983,7 @@ On Linux, an engine whose attribution pool is sized to 2 workers (w = 2), servin
 check --tree HEAD` alone takes at least 5 s (a generated corpus of python/peps' size, 589 citing files): with the Derived index removed,
 a `tessr check --tree HEAD` is sent, and 0.3 s after it, a line added at the end of one citing file whose sections no
 Citation names, and staged, `tessr check --tree staged --changed`, the pre-commit hook's check, so that it judges that
-file's citations alone. The engine runs with `GIT_TRACE` set to one file, which records each git process it starts,
+file's citations alone. Both checks run with `GIT_TRACE` set to one file, which records each git process started,
 in the order they start. The staged check exits as it does alone, its answer byte-identical to the same check sent
 alone to an engine with the index removed, and answers before the `tessr check --tree HEAD` answers; that check's
 answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. In the
@@ -5555,8 +5538,8 @@ the row marked `"global": true`, `"Names"`. Then, each change made alone on that
 - one Provisional id of `tasks` pending: a `PENDING` column stands between `COUNTER` and `PATH`, right-aligned,
   reading 0 for `adr`, 1 for `tasks` and 0 for `lexicon`, and every other column is as above;
 - in a clone whose fetches never found `adr`'s Ledger, so that neither its view nor its High-water file holds one:
-  `adr`'s `COUNTER` reads 2, its initialisation's, and the line `  adr absent, judged as its initialisation` follows
-  the `tasks` row; with an unnumbered `docs/adr/draft.md` also on C, it reads `-` (amended on 2026-12-08, to sign);
+  `adr`'s `COUNTER` reads 2, its initialisation's, and the line `  adr absent, judged as its initialisation` follows the
+  `tasks` row; with an unnumbered `docs/adr/draft.md` also on C, it reads `-` (amended on 2026-12-08, to sign);
 - `[global]` removed from the configuration: the `global registry:` line and its row are absent, and `KEY` and
   `PATH` narrow to their widest remaining cells (`tasks`, `docs/tasks.md`);
 - `tessr setup validate --worktree` exits 1 with one `E-CONFIG-SCHEMA` at the key for each of these, made alone:
@@ -5564,15 +5547,16 @@ the row marked `"global": true`, `"Names"`. Then, each change made alone on that
   `global.title` set to `"Names "`; one of `registries.tasks.names` ending in U+00A0; and it exits 0 with
   `registries.tasks.title = "Tâches à faire"`;
 - `allocator.remote = ""` (Local mode): the first line reads `mode: local`. The clone holds no local Ledger, and its
-  marks show that each one existed: every `COUNTER` reads `-`, no row is said absent, and the last line is `next: git
-  fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr`, `adr` the first in key order (AC-628);
+  marks show that each one existed: every `COUNTER` reads `-`, no row is said absent, and the last line is
+  `next: git fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr`, `adr` the first in key order (AC-628);
 - in Local mode, the command of that `next:` run, and of each that follows, until the counters read 2, 12 and 3 again;
-  then `adr` reset once with its floor raised, so that the reset is not empty (`tessr ledger reset adr --floor 10
-  --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
-  column, right-aligned, then a `RESETS` column, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`
-  column; they read `1` and `1` for `adr`, `0` and `-` for `tasks` and for `lexicon`, and `adr`'s `COUNTER` reads 10;
-  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`; every other cell is as in
-  Local mode before the reset;
+  then `adr` reset once with its floor raised, so that the reset is not empty
+  (`tessr ledger reset adr --floor 10 --plan`, then
+  `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH` column,
+  right-aligned, then a `RESETS` column, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING` column; they
+  read `1` and `1` for `adr`, `0` and `-` for `tasks` and for `lexicon`, and `adr`'s `COUNTER` reads 10; reset a second
+  time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`; every other cell is as in Local mode before the
+  reset;
 - `tasks` declaring `[registries.tasks.shape]` with `enforce = "new"` and a required field two of its entries,
   landed before the declaration, lack: the output ends with exactly two more lines, `notice[shape]: tasks: 2
   grandfathered entries would be refused` and `  next: list them: tessr status --json; fix each, then set enforce
@@ -5883,42 +5867,41 @@ minted once in each, so that C has seen both heads:
 
 **A file that states a released number.** After a reset that released `ADR-3` as granted twice, with
 `docs/adr/ADR-3-cache.md` whose first line is `# ADR-3 — Cache`: `check --tree default` refuses the file
-`E-ENTRY-UNREGISTERED`, its `next:` `rename it to a name stating no number, then adopt it there: git mv
-docs/adr/ADR-3-cache.md <new path> && tessr adopt <new path> --plan`, never `tessr adopt docs/adr/ADR-3-cache.md`; that
-adopt run anyway is refused `E-ADOPT-NUMBER-TAKEN` with the same `next:`. Renamed `docs/adr/cache.md`, `tessr adopt
-docs/adr/cache.md --plan` lists `would leave docs/adr/cache.md:1 citing ADR-3, released by reset 1: rewrite it to
-ADR-<n>`, `<n>` the number it would give, and
-writes nothing; after the apply the heading is `E-CITE-RELEASED` until rewritten, and the file is otherwise bound. The
-adopt plan also prints `next: tessr fix renumber ADR-3=ADR-<n> --plan`. After that adoption, with `docs/plan.md` citing
-`ADR-3` and `ADR-3.decision`, `tessr fix renumber ADR-3=ADR-<n>` rewrites both, to `ADR-<n>` and
+`E-ENTRY-UNREGISTERED`, its `next:`
+`rename it to a name stating no number, then adopt it there: git mv docs/adr/ADR-3-cache.md <new path> && tessr adopt <new path> --plan`,
+never `tessr adopt docs/adr/ADR-3-cache.md`; that adopt run anyway is refused `E-ADOPT-NUMBER-TAKEN` with the same
+`next:`. Renamed `docs/adr/cache.md`, `tessr adopt docs/adr/cache.md --plan` lists
+`would leave docs/adr/cache.md:1 citing ADR-3, released by reset 1: rewrite it to ADR-<n>`, `<n>` the number it would
+give, and writes nothing; after the apply the heading is `E-CITE-RELEASED` until rewritten, and the file is otherwise
+bound. The adopt plan also prints `next: tessr fix renumber ADR-3=ADR-<n> --plan`. After that adoption, with
+`docs/plan.md` citing `ADR-3` and `ADR-3.decision`, `tessr fix renumber ADR-3=ADR-<n>` rewrites both, to `ADR-<n>` and
 `ADR-<n>.decision`, the heading `decision` keeping its title in the same form, appends `released\tADR-3\tADR-<n>` to
-`.tessera/moves`, and moves no Ledger ref; with that heading retitled in the adopted file, `ADR-3.decision` is left
-as written and listed with the choice `tessr fix renumber ADR-3.decision=<address>`. A branch citing `ADR-3`, once it
-merges the change, reads that Citation `E-CITE-STALE` naming `ADR-<n>`, and `tessr sync` rewrites it. `tessr fix renumber
-ADR-3=ADR-1`, `ADR-1` bound to another document, exits 1 with `E-RENUMBER-SOURCE` and writes nothing; `tessr
-fix renumber ADR-3=ADR-99`, `ADR-99` never allocated, and `ADR-3=ADR-x`, exit 1 with `E-RENUMBER-TARGET`, its `next:` the
-adoption, and write nothing.
-The `decision` section exists only in the document as the default branch held it when the reset was planned, its
-minted skeleton holding none: the released row's blob is that document's, so `ADR-3.decision` is rewritten, never
-listed as a choice. `tessr fix renumber ADR-3.decision=ADR-<n>.context` appends a `section` line keyed by
-`decision`'s title in that blob. Two `released` lines with `ADR-3` and different targets are refused
-`E-MOVES-CONFLICT` at both lines. The reset plan lists `step: git mv docs/adr/ADR-3-cache.md <a name stating no
-number>` (`--json` `{"path", "rename"}`) and `step: docs/adr/ADR-3-cache.md:1: rewrite ADR-3 or remove it`
-(`{"path", "line", "cites"}`), for every released row's document of either history; for a File registry `tasks`
-whose heading row `## JOB-2 — Ship` is released, it lists `step: docs/tasks.md:<line>: change the row's key so it
-states no released number, then adopt the row under its new key` (`{"path", "line", "rekey"}`). In Local mode, a
-local Ledger ref set back to a commit outside the last-seen head's history makes the next `mint` exit 1 with
-`E-ALLOC-REGRESSION`, its `next:` `tessr ledger reset <key> --plan`, never `git update-ref`; the ref deleted gives a `next:`
-that names no `git update-ref` (AC-628). A reset whose remote ref was rewound to an ancestor of
-the last-seen head plans two parents, never an empty plan.
-The released row `JOB-5` of `tasks`, keyed by slug as `#ship-it` and adopted again under its key as `JOB-<m>`,
-is bound: `tessr fix renumber JOB-5=JOB-<m>` rewrites `JOB-5` to `JOB-<m>`, and lists `JOB-5.notes` with the
-choice `rewrite JOB-5.notes by hand to an address of JOB-<m>, or remove it`; `tessr fix renumber JOB-5.notes=-`
-exits 1 with `E-RENUMBER-SOURCE`, its `found:` naming a File registry's row. The row `## JOB-2 — Ship`, rekeyed
-and adopted, binds nothing: `tessr fix renumber JOB-2=JOB-<m>` exits 1 with `E-RENUMBER-SOURCE`, its `next:` the hand
-rewrite. A released row of `adr` whose default branch held no file at the reset, its recorded blob's bytes never
-committed, makes `tessr fix renumber ADR-4.decision=-` exit 1 with `E-RENUMBER-SOURCE`, its `found:` `blob <oid>, not
-in this clone`, never "holds no node", and the choice for `ADR-4.decision` the hand rewrite.
+`.tessera/moves`, and moves no Ledger ref; with that heading retitled in the adopted file, `ADR-3.decision` is left as
+written and listed with the choice `tessr fix renumber ADR-3.decision=<address>`. A branch citing `ADR-3`, once it
+merges the change, reads that Citation `E-CITE-STALE` naming `ADR-<n>`, and `tessr sync` rewrites it.
+`tessr fix renumber ADR-3=ADR-1`, `ADR-1` bound to another document, exits 1 with `E-RENUMBER-SOURCE` and writes
+nothing; `tessr fix renumber ADR-3=ADR-99`, `ADR-99` never allocated, and `ADR-3=ADR-x`, exit 1 with
+`E-RENUMBER-TARGET`, its `next:` the adoption, and write nothing. The `decision` section exists only in the document as
+the default branch held it when the reset was planned, its minted skeleton holding none: the released row's blob is that
+document's, so `ADR-3.decision` is rewritten, never listed as a choice.
+`tessr fix renumber ADR-3.decision=ADR-<n>.context` appends a `section` line keyed by `decision`'s title in that blob.
+Two `released` lines with `ADR-3` and different targets are refused `E-MOVES-CONFLICT` at both lines. The reset plan
+lists `step: git mv docs/adr/ADR-3-cache.md <a name stating no number>` (`--json` `{"path", "rename"}`) and
+`step: docs/adr/ADR-3-cache.md:1: rewrite ADR-3 or remove it` (`{"path", "line", "cites"}`), for every released row's
+document of either history; for a File registry `tasks` whose heading row `## JOB-2 — Ship` is released, it lists
+`step: docs/tasks.md:<line>: change the row's key so it states no released number, then adopt the row under its new key`
+(`{"path", "line", "rekey"}`). In Local mode, a local Ledger ref set back to a commit outside the last-seen head's
+history makes the next `mint` exit 1 with `E-ALLOC-REGRESSION`, its `next:` `tessr ledger reset <key> --plan`, never
+`git update-ref`; the ref deleted gives a `next:` that names no `git update-ref` (AC-628). A reset whose remote ref was
+rewound to an ancestor of the last-seen head plans two parents, never an empty plan. The released row `JOB-5` of
+`tasks`, keyed by slug as `#ship-it` and adopted again under its key as `JOB-<m>`, is bound:
+`tessr fix renumber JOB-5=JOB-<m>` rewrites `JOB-5` to `JOB-<m>`, and lists `JOB-5.notes` with the choice
+`rewrite JOB-5.notes by hand to an address of JOB-<m>, or remove it`; `tessr fix renumber JOB-5.notes=-` exits 1 with
+`E-RENUMBER-SOURCE`, its `found:` naming a File registry's row. The row `## JOB-2 — Ship`, rekeyed and adopted, binds
+nothing: `tessr fix renumber JOB-2=JOB-<m>` exits 1 with `E-RENUMBER-SOURCE`, its `next:` the hand rewrite. A released
+row of `adr` whose default branch held no file at the reset, its recorded blob's bytes never committed, makes
+`tessr fix renumber ADR-4.decision=-` exit 1 with `E-RENUMBER-SOURCE`, its `found:` `blob <oid>, not in this clone`,
+never "holds no node", and the choice for `ADR-4.decision` the hand rewrite.
 
 ## AC-274 — A mint never finalises a draft, and a draft never blocks a mint
 
@@ -5971,13 +5954,13 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   After it, the moves file holds neither line and every other line of it is byte-unchanged. A moves file left
   holding no byte is deleted; one left with any byte, blank and `#` lines included, is kept.
 - **A fresh Ledger.** In a fixture whose default branch declares `adr`, after `tessr setup converge` has created its
-  Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of
-  `adr` and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the
-  first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no Ledger of
-  `adr`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
-  hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
-  --tree staged` exits 0. `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started
-  (AC-627), it gives the first line the same `DEC-<counter_start>`.
+  Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of `adr`
+  and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the first line of
+  the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no Ledger of `adr`, the same
+  commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the hook's own fetch finds no
+  Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check --tree staged` exits 0.
+  `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started (AC-627), it gives the
+  first line the same `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -6488,11 +6471,11 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
   tessr init`; with that commit on a branch `feature` checked out instead, its `next:` is `land the commit of .tessera
   on main (merge or pull request), and set up this clone: git fetch origin && tessr init` (amended on 2026-12-07); in
   each, the `next` of its `--json` refusal is the same;
-- once the file is on `main`, `tessr init` exits 0 and prints, in this order, the line `unchanged
-  .tessera/registries.toml`, then the output of the validation, of the convergence (each declared Registry's Ledger
-  ref created on the remote, its storage folder created) and of the hook's installation; afterwards
-  `.git/hooks/pre-commit` exists; run again, it exits 0, and no ref and no file changes. This and each clause below
-  that creates a Ledger are read with the word given (AC-627);
+- once the file is on `main`, `tessr init` exits 0 and prints, in this order, the line
+  `unchanged .tessera/registries.toml`, then the output of the validation, of the convergence (each declared Registry's
+  Ledger ref created on the remote, its storage folder created) and of the hook's installation; afterwards
+  `.git/hooks/pre-commit` exists; run again, it exits 0, and no ref and no file changes. This and each clause below that
+  creates a Ledger are read with the word given (AC-627);
 - with a configuration on `main` that `tessr setup validate` refuses, `tessr init` exits 1 with that refusal's code
   and `next:`, creates no Ledger ref and writes no hook;
 - with a `.git/hooks/pre-commit` that Tessera did not write and that holds no line running the gate, `tessr init`
@@ -6728,14 +6711,14 @@ In a working tree holding one `E-CITE-STALE` with its proven Address, one `E-CIT
   leaves it, so the next `check` holds no `E-CITE-UNKNOWN`; in a clone of a remote whose view of the Ledger stops
   below that number, the finding says the number stands above the view and may have been granted, its `next:` names
   `tessr system fetch` before `tessr fix`, and under `--fetched` it reads as never granted;
-- `tessr fix renumber <from>=<to>` writes what `tessr fix renumber --plan <from>=<to>` prints, and records the move
-  the plan names;
-- `git apply` applies the diff that `tessr fix --plan`, `tessr fix renumber --plan` and `tessr fix
-  name --plan` each print, and leaves every file, byte for byte, as the command without `--plan` leaves it: where the
-  rewritten line is the file's last and has no line ending, each side of it followed by `\ No newline at end of file`;
-  where a line of the file holds a form feed, U+2028 or U+0085, none of which ends a line; and where its lines end in
-  CR LF. In a file that holds bytes that are not UTF-8, the command writes the same rewrites and keeps those bytes, and
-  the diff, which shows each as U+FFFD, is to be read, not applied.
+- `tessr fix renumber <from>=<to>` writes what `tessr fix renumber --plan <from>=<to>` prints, and records the move the
+  plan names;
+- `git apply` applies the diff that `tessr fix --plan`, `tessr fix renumber --plan` and `tessr fix name --plan` each
+  print, and leaves every file, byte for byte, as the command without `--plan` leaves it: where the rewritten line is
+  the file's last and has no line ending, each side of it followed by `\ No newline at end of file`; where a line of the
+  file holds a form feed, U+2028 or U+0085, none of which ends a line; and where its lines end in CR LF. In a file that
+  holds bytes that are not UTF-8, the command writes the same rewrites and keeps those bytes, and the diff, which shows
+  each as U+FFFD, is to be read, not applied.
 
 ## AC-290 — A command writes by default and --plan writes nothing; only ledger reset, ledger purge and setup clear ask for a typed key
 
@@ -6882,12 +6865,12 @@ commit:
   staged commit editing only a file outside every Registry reads no grandfathering history;
 - with a shape held on a branch (an edit that loosens it), `notice[shape]` lists the same entries whatever the
   commit changes;
-- a staged commit that only adds a required field to `adr`'s shape, the tightening read from the tree: `check --tree
-  staged --changed` exits 1 with the shape findings of that field at every Entry of `adr` that lacks it, byte for byte
-  the full check's, without the findings `HEAD` already gives, and its stamp's `configuration:` line under `--verbose`
-  ends `; tightened by the staged tree: registries.adr.shape`;
-  the same holds for `check_links = false` removed and for a pattern removed from `citations.history`, each with the
-  full check's findings that `HEAD` does not already give;
+- a staged commit that only adds a required field to `adr`'s shape, the tightening read from the tree:
+  `check --tree staged --changed` exits 1 with the shape findings of that field at every Entry of `adr` that lacks it,
+  byte for byte the full check's, without the findings `HEAD` already gives, and its stamp's `configuration:` line under
+  `--verbose` ends `; tightened by the staged tree: registries.adr.shape`; the same holds for `check_links = false`
+  removed and for a pattern removed from `citations.history`, each with the full check's findings that `HEAD` does not
+  already give;
 - a staged commit adding `docs/adr/a:b.md`: `check --tree staged --changed` reports its `E-FORM-PORTABLE`, located at
   `docs/adr/a:b.md`, as the full check does;
 - over AC-74's scripted sequence of 30 edits, `check --changed`'s errors equal the full check's restricted, byte for
@@ -6951,8 +6934,8 @@ its `next:`, as AC-480 states.
 
 On a fixture declaring `adr` (title "Architecture decision records") and `design-notes` (title "Design notes"), no
 Global registry, `tessr setup agents` writes:
-- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the thirteen rules of the
-  decision, in order, the last five AC-480's, then the table; with a Global registry declared, its rule stands second;
+- in `AGENTS.md`, between the markers, after the heading and the intro line, exactly the thirteen rules of the decision,
+  in order, the last five AC-480's, then the table; with a Global registry declared, its rule stands second;
 - in `.claude/skills/tessera/SKILL.md`, the front matter's `description` the double-quoted YAML scalar `"Create,
   cite and check this repository's numbered documents (Architecture decision records, Design notes) through tessr.
   Use whenever a new entry is needed, before citing an id, and when a tessr command refuses."`, then the body of the
@@ -6985,8 +6968,8 @@ On a fixture with a directory Registry `adr`:
 - the commit hook, on a refused commit, prints the verdict as its first line.
 
 No tick, and no exit 0, over a finding a commit refuses, but for what the commit alone shows of a candidate the commit
-hook adopts: its Document form, its Entry shape, a number another clone granted since the last fetch, and, as
-amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the same fixture:
+hook adopts: its Document form, its Entry shape, a number another clone granted since the last fetch, and, as amended on
+2026-12-24, a Ledger that waits for a person's word (AC-627). On the same fixture:
 
 - an Unregistered file in `docs/adr`, untracked, and no other defect: `tessr check` exits 1, its first line `1
   unfinished finding in 1 file, which a commit refuses (1 untracked file checked)`, the finding printed as its notice;
@@ -7000,10 +6983,10 @@ amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the 
   first line `✓ 0 findings (1 untracked file checked)`; it prints `tessr: notice[adopt]: the commit hook adopts 1
   candidate of this tree (policy.adopt_on_commit)` and no Unfinished notice, and the commit then passes and prints its
   `adopted` line;
-- with that policy, a candidate the hook would not adopt is an Unfinished finding: two untracked
-  files that state one number, a file that states a number an Entry holds, a file whose name states an id of another
-  numbering, and any candidate of a tree that drafts. `tessr check` exits 1 with no tick, whether the files are staged
-  or not, `notice[adopt]` does not count them, and the commit is refused;
+- with that policy, a candidate the hook would not adopt is an Unfinished finding: two untracked files that state one
+  number, a file that states a number an Entry holds, a file whose name states an id of another numbering, and any
+  candidate of a tree that drafts. `tessr check` exits 1 with no tick, whether the files are staged or not,
+  `notice[adopt]` does not count them, and the commit is refused;
 - `tessr check --tree staged`, `--tree default` and `--tree <commit>` print neither line on any fixture, and their exits
   are unchanged.
 
@@ -7063,14 +7046,14 @@ amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the 
   --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
   command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
-  declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
-  push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
-  `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
-  setup agents`. That declaration, which creates the configuration file, writes the three hooks, and its `next:` still
-  ends `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
-  further declaration's `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose hook
-  Tessera wrote, and `&& tessr setup converge && tessr adopt <path> --plan; then, once adopted: tessr init` in a clone
-  with no hook.
+  declaration's `next:` reads
+  `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init`
+  (amended on 2026-12-07); run as one shell command, it exits 0, `.git/hooks/pre-commit` and
+  `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr setup agents`. That
+  declaration, which creates the configuration file, writes the three hooks, and its `next:` still ends `&& tessr init`,
+  since the default branch holds no configuration (AC-421); once the configuration has landed, a further declaration's
+  `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose hook Tessera wrote, and
+  `&& tessr setup converge && tessr adopt <path> --plan; then, once adopted: tessr init` in a clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
   `technical_docs/adr/002-b.md` and `notes/todo.md`, and `build/adr/001-x.md` ignored by `.gitignore`'s `build/`,
   `tessr init --defaults` before any `git add` drafts `adr` at `technical_docs/adr`, prints `drafted adr at technical_docs/adr: 2
@@ -7437,12 +7420,11 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
 - `tessr setup declare docs/specs` exits 1 with `E-DECLARE-PREFIX`, its `next:` `choose the key and the prefix, the
   key permanent and the prefix taken for good once the ledger exists: tessr setup declare docs/specs --key specs
   --prefix SPECS`, and writes nothing;
-- `tessr setup declare docs/specs --prefix SPEC --title Specifications` exits 0, appends to
-  `.tessera/registries.toml` one empty line and the table `[registries.specs]` with `prefix = "SPEC"`, `title =
-  "Specifications"`, `counter_start = 1` and its storage table `kind = "directory"`, `path =
-  "docs/specs"`, changes no other byte of any file, prints as its first line `declared specs at docs/specs: prefix
-  SPEC, title "Specifications"` and as its last `next: git add .tessera/registries.toml && git commit -m "Declare
-  Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan`;
+- `tessr setup declare docs/specs --prefix SPEC --title Specifications` exits 0, appends to `.tessera/registries.toml`
+  one empty line and the table `[registries.specs]` with `prefix = "SPEC"`, `title = "Specifications"`,
+  `counter_start = 1` and its storage table `kind = "directory"`, `path = "docs/specs"`, changes no other byte of any
+  file, prints as its first line `declared specs at docs/specs: prefix SPEC, title "Specifications"` and as its last
+  `next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan`;
 - that `next:` line, run as one shell command and followed by the apply its plan names, exits 0 and prints `adopted
   SPEC-1` and `adopted SPEC-2`, and `tessr check` then exits 0;
 - in Local mode the `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
@@ -7491,11 +7473,11 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
 - in a working tree holding no `.tessera/registries.toml`, `tessr setup declare docs/specs --prefix SPEC` exits 0 and
   writes the file with the `schema`, `[project]` and `[allocator]` lines `tessr init` drafts, then the Registry's
   tables;
-- a folder `docs/rfcs` holding `0001-one.md`, `0003-three.md` and `loose.md` gets `file_name = "{n:04}-{title}.md"`,
-  and its `next:` line starts the Ledger, which adopts `RFC-1` and `RFC-3`, and ends on the plan that names `RFC-4` for
+- a folder `docs/rfcs` holding `0001-one.md`, `0003-three.md` and `loose.md` gets `file_name = "{n:04}-{title}.md"`, and
+  its `next:` line starts the Ledger, which adopts `RFC-1` and `RFC-3`, and ends on the plan that names `RFC-4` for
   `loose.md`;
-- run again before the commit, it exits 1 with `E-DECLARE-KNOWN` and the same `next:`; after the commit and before
-  the push, its `next:` is `git push origin main && tessr setup converge && tessr adopt docs/specs --plan`; once landed,
+- run again before the commit, it exits 1 with `E-DECLARE-KNOWN` and the same `next:`; after the commit and before the
+  push, its `next:` is `git push origin main && tessr setup converge && tessr adopt docs/specs --plan`; once landed,
   `tessr status specs`;
 - a second folder declared before the commit makes one declaration: the `next:` names both storage paths after
   `tessr adopt`, in key order; in a repository whose default branch holds no `.tessera/registries.toml`, a second
@@ -8318,49 +8300,51 @@ to a missing file:
 - with `technical_docs/adr/notes.md` also on the default branch, a name the template does not number, so that the
   projection decides nothing and the Ledger is read as it stands, that commit, with or without the policy, is refused
   `E-ENTRY-UNREGISTERED` at `001-a.md`, `002-b.md`, `003-c.md` and `notes.md`, by the full check and by the hook alike.
-  The `next:` of each is `commit the patterns "notes.md" added to registries.adr.storage.exclude alone and push it to
-  origin main, then commit this change and push it`; in Local mode `commit the patterns "notes.md" added to
-  registries.adr.storage.exclude alone, then this change`; on another branch `land the patterns "notes.md" added to
-  registries.adr.storage.exclude alone on main (merge or pull request), then this change`, and in Local mode `(merge or
-  cherry-pick)`. Followed on another branch, each of the two commits passes the hook, and the merge commit of each
-  passes `tessr check --tree HEAD` before it lands; the convergence then adopts `ADR-1` to `ADR-3`;
+  The `next:` of each is
+  `commit the patterns "notes.md" added to registries.adr.storage.exclude alone and push it to origin main, then commit this change and push it`;
+  in Local mode `commit the patterns "notes.md" added to registries.adr.storage.exclude alone, then this change`; on
+  another branch
+  `land the patterns "notes.md" added to registries.adr.storage.exclude alone on main (merge or pull request), then this change`,
+  and in Local mode `(merge or cherry-pick)`. Followed on another branch, each of the two commits passes the hook, and
+  the merge commit of each passes `tessr check --tree HEAD` before it lands; the convergence then adopts `ADR-1` to
+  `ADR-3`;
 - a storage change that the tree alone makes too wide. On a default branch that declares `dec` at `docs/dec`, whose
   Ledger holds `DEC-1` at `docs/dec/a.md`, with `exclude = ["notes.md"]`, and that holds `docs/dec/notes.md` and
   `docs/other/guide.md`, a commit on another branch that sets `path = "docs"` is refused `E-ENTRY-UNREGISTERED` at the
-  two files, by the full check and by the hook alike, each with the `next:` `land the patterns "dec/notes.md",
-  "other/guide.md" added to registries.dec.storage.exclude alone on main (merge or pull request), then this change`;
-  `tessr check --tree <that commit>`, made with `--no-verify`, gives the same findings and
-  the same `next:`. Followed, both commits pass the hook, and both merge commits pass `tessr check --tree HEAD` before
-  they land, `DEC-1` bound throughout. A new `docs/dec/new.md` staged in the same change is refused with the same
-  `next:`, and, once the patterns have landed, with the route that unstages it. A pattern later removed, landed alone,
-  passes the hook, and `tessr adopt` then numbers its file;
+  two files, by the full check and by the hook alike, each with the `next:`
+  `land the patterns "dec/notes.md", "other/guide.md" added to registries.dec.storage.exclude alone on main (merge or pull request), then this change`;
+  `tessr check --tree <that commit>`, made with `--no-verify`, gives the same findings and the same `next:`. Followed,
+  both commits pass the hook, and both merge commits pass `tessr check --tree HEAD` before they land, `DEC-1` bound
+  throughout. A new `docs/dec/new.md` staged in the same change is refused with the same `next:`, and, once the patterns
+  have landed, with the route that unstages it. A pattern later removed, landed alone, passes the hook, and
+  `tessr adopt` then numbers its file;
 - the same change, on a default branch that also holds `docs/a.md`, which the new path gives the place of `DEC-1`, is
-  refused `E-ENTRY-UNREGISTERED` at `docs/dec/a.md` too, and the `next:` of each finding is `land the rename of
-  docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run tessr sync, then make this
-  change again`. It fails if a `next:` names `dec/a.md` as a pattern. Followed to the end, each commit passes the hook,
-  and `tessr resolve DEC-1` answers the renamed file;
+  refused `E-ENTRY-UNREGISTERED` at `docs/dec/a.md` too, and the `next:` of each finding is
+  `land the rename of docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run tessr sync, then make this change again`.
+  It fails if a `next:` names `dec/a.md` as a pattern. Followed to the end, each commit passes the hook, and
+  `tessr resolve DEC-1` answers the renamed file;
 - a File registry `rules`, whose storage changes from `docs/rules.md` to `docs/more.md`, which holds its rows and one
   more, `RL-2`, is refused at that row, its `next:` on another branch `land this change without the row RL-2 of
   docs/more.md on main (merge or pull request), then write it back and adopt it: git fetch origin && tessr adopt
   docs/more.md#RL-2 --plan`, which, followed, passes the hook at each commit; in Local mode, the same with `(merge or
   cherry-pick)` and no `git fetch`.
 - (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
-  `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
-  `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
-  check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
-  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook, since `HEAD`
-  already gives that finding, and plans the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
-  and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
-  && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
-  With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
-  says nothing of an adoption. Run as printed, it passes the commit hook, though the message `HEAD` gives for that file
-  names one. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
-  restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
-  docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
-  `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
-  the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
-  tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
-  staged bytes are `HEAD`'s.
+  `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on `main`
+  and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged,
+  `tessr check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with
+  `next: git commit -m "Change the storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed,
+  passes the commit hook, since `HEAD` already gives that finding, and plans the adoption; with a remote,
+  `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited and staged, the `next:` is
+  `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec" && tessr adopt docs/dec/notes.md --plan`,
+  which unstages the edit, so that the commit hook does not judge that file. With `exclude = ["notes.md"]` instead, the
+  `next:` is `git commit -m "Change the storage of dec"` and the message says nothing of an adoption. Run as printed, it
+  passes the commit hook, though the message `HEAD` gives for that file names one. With a new `docs/dec/draft2.md`
+  staged beside the first change, both findings give
+  `git restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt docs/dec/draft2.md docs/dec/notes.md --plan`.
+  On a branch `topic` holding `docs/dec/new.md` from a commit made with `--no-verify`, the first change staged gives
+  `docs/dec/new.md` and `docs/dec/notes.md`
+  `next: git commit -m "Change the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again: tessr adopt docs/dec/new.md docs/dec/notes.md --plan`.
+  No `next:` names in `git restore --staged --` a path whose staged bytes are `HEAD`'s.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -8467,12 +8451,11 @@ On a fixture with a remote, `main` checked out, where `tessr setup agents` has w
   hook; at that commit, the files name `technical_docs/adr` and the configuration declares it;
 - with the working tree's configuration invalid, `tessr setup agents` refuses with `tessr setup validate --worktree`'s
   code and `next:`, and writes nothing;
-- `tessr setup declare docs/specs --prefix SPEC`, whose write leaves the three files stale, ends with `next: tessr setup
-  agents && git add .tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git commit -m
-  "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs
-  --plan`; run as printed and followed by the apply its plan names, it makes one commit holding the declaration and the
-  three files, which passes the commit hook, and adopts `docs/specs`; at that commit, the files name `specs`; `tessr status` then prints no
-  `notice[agents]`;
+- `tessr setup declare docs/specs --prefix SPEC`, whose write leaves the three files stale, ends with
+  `next: tessr setup agents && git add .tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan`;
+  run as printed and followed by the apply its plan names, it makes one commit holding the declaration and the three
+  files, which passes the commit hook, and adopts `docs/specs`; at that commit, the files name `specs`; `tessr status`
+  then prints no `notice[agents]`;
 - `tessr setup detect`, writing a change that leaves a file stale, starts its `next:` with `tessr setup agents && ` and
   adds the stale files after `.tessera/registries.toml` in its `git add`, the rest of its line unchanged; a write that
   leaves every file equal adds nothing;
@@ -8707,21 +8690,22 @@ block:
   `refs/tessera/cleared`, by `tessr check --tree HEAD` on that merge and by the commit hook the draft installs,
   `found` naming that ancestor and S1, the start read from the default branch's history;
 - the second clone, whose high-water marks name the deleted heads, drops them on its next fetch, reading
-  `refs/tessera/cleared`, and mints with no `E-ALLOC-REGRESSION`; a mark that the witness does not cover is refused
-  with that code and kept, and the refused fetch writes no other mark than those of AC-130: that of the reinstalled
-  `adr`, where the clone has none, at the head that `git pull` brought to its view;
-- the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts
-  no `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose
-  refs the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one
-  batch reader, the `git rev-parse` that says where an object store lies aside, and finds S1 too; with the configuration's history rewritten so that its newest start is an ancestor of
-  S1 while the witness holds S1, the draft writes that ancestor, and `tessr setup converge`, which fetches, refuses
-  `E-CONVERGE-START`, `next: tessr fix`; a second `tessr init --json` after the draft reads the key and starts no `git
-  log`; in the clearing clone, the commit of each draft above passes the commit hook the draft
-  installed, the rewritten history's included, and after the clear no ref under `refs/tessera/` is in that clone
-  until a convergence or `tessr system fetch` fetches; in a third clone that fetched the
-  Ledgers before the clear and then pulled the clear with `git pull` alone, holding Ledger heads and no view of the
-  witness, the merge of a branch carrying `.tessera/` with `start` at an ancestor of S1 is refused through the
-  commit hook, `E-CHECK-START`, `found` naming that ancestor and S1;
+  `refs/tessera/cleared`, and mints with no `E-ALLOC-REGRESSION`; a mark that the witness does not cover is refused with
+  that code and kept, and the refused fetch writes no other mark than those of AC-130: that of the reinstalled `adr`,
+  where the clone has none, at the head that `git pull` brought to its view;
+- the reinstall in the second clone, whose view holds the witness after its fetch, reads the witness's start, starts no
+  `git log` and opens no connection to the remote, its remote unreachable included; in the clearing clone, whose refs
+  the clear removed, as with the witness deleted by hand, the newest-start read starts one `git log` and one batch
+  reader, the `git rev-parse` that says where an object store lies aside, and finds S1 too; with the configuration's
+  history rewritten so that its newest start is an ancestor of S1
+  while the witness holds S1, the draft writes that ancestor, and `tessr setup converge`, which fetches, refuses
+  `E-CONVERGE-START`, `next: tessr fix`; a second `tessr init --json` after the draft reads the key and starts no
+  `git log`; in the clearing clone, the commit of each draft above passes the commit hook the draft installed, the
+  rewritten history's included, and after the clear no ref under `refs/tessera/` is in that clone until a convergence or
+  `tessr system fetch` fetches; in a third clone that fetched the Ledgers before the clear and then pulled the clear
+  with `git pull` alone, holding Ledger heads and no view of the witness, the merge of a branch carrying `.tessera/`
+  with `start` at an ancestor of S1 is refused through the commit hook, `E-CHECK-START`, `found` naming that ancestor
+  and S1;
 - the plan's last line is `to also free the numbers behind this commit: tessr setup horizon <C>`, C the
   default-branch commit it read, in full, and that command, run as printed before the apply, writes the move and
   prints its `notice[horizon]` lines; the apply prints no such line;
@@ -9287,10 +9271,10 @@ On a fixture registry `adr` whose Document form labels headings by number with `
 - once the heading is labelled `9`, `ADR-1.9` resolves; once it is labelled `3`, `ADR-1.9` is `E-CITE-SECTION`
   without the clause;
 - the finding count with the form refused is the count without it plus one per Citation this criterion names;
-- with the heading of section `1` written `## 1. Context [x](http://a.example)`, every clause above
-  gives the same findings, whether a label is missing or held twice, and none is `E-ENGINE-INTERNAL`. Once that refused
-  form has landed, the commit that repairs it and retitles the cited section, its body unchanged, passes: the history
-  read across the refused form keeps the nodes the form still reads.
+- with the heading of section `1` written `## 1. Context [x](http://a.example)`, every clause above gives the same
+  findings, whether a label is missing or held twice, and none is `E-ENGINE-INTERNAL`. Once that refused form has
+  landed, the commit that repairs it and retitles the cited section, its body unchanged, passes: the history read across
+  the refused form keeps the nodes the form still reads.
 
 ## AC-379 — The marker lines of a merge conflict are read as blank lines, so a conflict gives E-CHECK-CONFLICT and no finding made of git's markers
 
@@ -9340,20 +9324,20 @@ then a commit pushed without the hook that sets `registries.adr.title = 7`:
 - `tessr mint adr "X"` is refused until the repair lands, its `next:` naming the repair and its landing; after `git
   push origin main`, it mints;
 - a commit that adds an ignore entry beside the repair has that entry not applied to its own judgement;
-- decided, not built: with `main`'s configuration then replaced, by a commit pushed without the hook, by bytes that
-  are not TOML, line 4 holding `title = "x`: a commit restoring valid TOML passes the commit hook, which prints
-  `tessr: notice[config]: the default branch's configuration is refused (E-CONFIG-SYNTAX at 4:9), and this tree
-  repairs it: land it` and the same landing `next:`; the accepted finding of `docs/old.md` is still accepted, the
-  ignore list read from the newest first-parent commit whose configuration validated; a commit whose own bytes are no
-  TOML either is refused `E-CONFIG-SYNTAX` at its own file, line and column, the default branch's refusal located
+- decided, not built: with `main`'s configuration then replaced, by a commit pushed without the hook, by bytes that are
+  not TOML, line 4 holding `title = "x`: a commit restoring valid TOML passes the commit hook, which prints
+  `tessr: notice[config]: the default branch's configuration is refused (E-CONFIG-SYNTAX at 4:9), and this tree repairs it: land it`
+  and the same landing `next:`; the accepted finding of `docs/old.md` is still accepted, the ignore list read from the
+  newest first-parent commit whose configuration validated; a commit whose own bytes are no TOML either is refused
+  `E-CONFIG-SYNTAX` at its own file, line and column, the default branch's refusal located
   `origin/main:.tessera/registries.toml:4:9`; and `tessr mint adr "X"` is refused until the repair lands, its `next:`
   naming the repair;
-- with the repair staged, and `docs/plan.md` citing `ADR-88`, a number above the clone's Ledger
-  view that the Ledger never granted, `tessr check --tree staged` and the commit hook each give one finding,
-  `E-CITE-UNKNOWN` at that Citation, beside the notice, whether the lazy fetch succeeds, fails or was made before
-  (`--fetched`). With `ADR-2` granted by another clone since the last fetch and cited in its place, both pass;
-- `tessr system fetch` exits 0 on that repair, in this clone and in a fresh one, where `tessr
-  check` then judges the tree with the ledgers it brought.
+- with the repair staged, and `docs/plan.md` citing `ADR-88`, a number above the clone's Ledger view that the Ledger
+  never granted, `tessr check --tree staged` and the commit hook each give one finding, `E-CITE-UNKNOWN` at that
+  Citation, beside the notice, whether the lazy fetch succeeds, fails or was made before (`--fetched`). With `ADR-2`
+  granted by another clone since the last fetch and cited in its place, both pass;
+- `tessr system fetch` exits 0 on that repair, in this clone and in a fresh one, where `tessr check` then judges the
+  tree with the ledgers it brought.
 
 ## AC-382 — Moving from Local mode to a remote, and back, is one commit that passes the commit hook in the order the guide gives
 
@@ -9373,11 +9357,11 @@ installed by `tessr init`:
 - the reverse change, from the remote back to Local mode, made in one commit with `project.default_branch` naming the
   remote's HEAD branch, passes the hook;
 - no `next:` of this criterion starts with `git checkout refs/remotes/origin/main -- .tessera`;
-- with the reverse change staged, and a file citing `ADR-88`, which the remote's Ledger never
-  granted, `tessr check --tree staged` gives one finding, `E-CITE-UNKNOWN` at that Citation, with `--fetched` or
-  without; with `ADR-2` granted by another clone since the last fetch and cited in its place, it exits 0;
-- on the reverse change, `tessr system fetch` exits 0 and brings the ledgers of the remote it
-  leaves, in this clone and in a fresh one; on the change from Local mode to the remote, it exits 0 and moves no ref.
+- with the reverse change staged, and a file citing `ADR-88`, which the remote's Ledger never granted,
+  `tessr check --tree staged` gives one finding, `E-CITE-UNKNOWN` at that Citation, with `--fetched` or without; with
+  `ADR-2` granted by another clone since the last fetch and cited in its place, it exits 0;
+- on the reverse change, `tessr system fetch` exits 0 and brings the ledgers of the remote it leaves, in this clone and
+  in a fresh one; on the change from Local mode to the remote, it exits 0 and moves no ref.
 
 ## AC-383 — The working tree judges an entry moved in the index and edited in the working tree as git commit -a records it, and names the order that passes
 
@@ -9428,9 +9412,9 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
 
 On the fixture of the criterion whose title begins "A first adoption records each number its folder's history
 removed", with `notes` declared and landed and no Ledger created:
-- `tessr setup converge --plan` prints `would adopt NOTE-1` and `would adopt NOTE-2`, then `would record NOTE-13
-  docs/notes/NOTE-13.md (removed by <commit 2 sha12>, at ledger creation)` and the same line for `NOTE-108` with
-  commit 4, ascending, the fields separated by tabs;
+- `tessr setup converge --plan` prints `would adopt NOTE-1` and `would adopt NOTE-2`, then
+  `would record NOTE-13 docs/notes/NOTE-13.md (removed by <commit 2 sha12>, at ledger creation)` and the same line for
+  `NOTE-108` with commit 4, ascending, the fields separated by tabs;
 - `--json` lists them under `removed`, each `{"id", "commit", "path"}`, the commit at 40 hexadecimal digits;
 - `tessr adopt --plan docs/notes` is refused `E-ALLOC-ABSENT`;
 - the Ledger `tessr setup converge` then writes records exactly the numbers the plan listed.
@@ -9599,10 +9583,10 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 
 ## AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 
-On a fixture with a remote, the commit hook installed, whose default branch declares `notes` and holds `old.md`
-citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1. Each verdict below is that of the full
-check, `tessr check --tree staged`, but where the hook is named; the hook leaves out a finding that `HEAD` already
-gives in a file the commit does not change (AC-74):
+On a fixture with a remote, the commit hook installed, whose default branch declares `notes` and holds `old.md` citing a
+never-allocated `NOTE-9`, so `tessr check --tree default` exits 1. Each verdict below is that of the full check,
+`tessr check --tree staged`, but where the hook is named; the hook leaves out a finding that `HEAD` already gives in a
+file the commit does not change (AC-74):
 - a staged commit changing only `.tessera/registries.toml`, by `citations.debt = ["old.md"]`, passes the hook and
   `tessr check --tree staged` exits 0 with its `debt:` line counting 1; the same change staged beside an edit of
   `clean.md` is judged with the default branch's lists: `tessr check --tree staged` exits 1 on `old.md`'s finding, and
@@ -9611,21 +9595,22 @@ gives in a file the commit does not change (AC-74):
 - a staged commit adding only `"clean.md"`, a file holding no finding, to `citations.debt` is refused `E-DEBT-STALE`;
 - a staged commit that declares `specs` (prefix `SPEC`) over `docs/specs`, where `new.md` cites a never-allocated
   `SPEC-7` and `old.md` also cites `SPEC-8`, with `citations.debt = ["new.md", "old.md"]` added in the same commit, is
-  not refused `E-CHECK-DECLARE`; `new.md`'s and `old.md`'s `SPEC` findings, `E-CITE-UNKNOWN`, decided by the
-  declaration and never `E-CHECK-LEDGER`, are debt; `old.md`'s `NOTE-9` stays an
-  error, so the check exits 1, and passes once `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
+  not refused `E-CHECK-DECLARE`; `new.md`'s and `old.md`'s `SPEC` findings, `E-CITE-UNKNOWN`, decided by the declaration
+  and never `E-CHECK-LEDGER`, are debt; `old.md`'s `NOTE-9` stays an error, so the check exits 1, and passes once
+  `old.md`'s `NOTE-9` is accepted as debt by an earlier landed commit;
 - a declaring commit that adds `"other.md"`, which holds only a `NOTE` finding, to `citations.debt` gets the `NOTE`
   finding as an error and no `E-DEBT-STALE`: the entry counts that finding once it lands (amended on 2026-11-30);
 - a staged change adding `"old.md"` to `citations.debt` beside an edit of `clean.md`, and the same entry staged alone on
   a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
   `E-DEBT-STALE`; the hook passes each commit and prints nothing;
 - `tessr check --tree staged`, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before
-  the findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's
-  lists judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push
-  it to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
-  each of its commits passes the hook; the hook prints the same two lines before the finding when it refuses the commit,
-  as where `"old.md"` is added beside an edit of `old.md` itself that keeps `NOTE-9`; an outcome-only change, and a
-  mixed one that refuses nothing, print no such notice;
+  the findings
+  `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists judge it until .tessera/registries.toml lands alone`
+  and
+  `  next: commit .tessera/registries.toml alone and push it to origin main, then commit the other files and push it`,
+  and `--json` carries it as `"outcome_held"`; followed, each of its commits passes the hook; the hook prints the same
+  two lines before the finding when it refuses the commit, as where `"old.md"` is added beside an edit of `old.md`
+  itself that keeps `NOTE-9`; an outcome-only change, and a mixed one that refuses nothing, print no such notice;
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 
@@ -9859,9 +9844,9 @@ entry writes them, each starting from the state the steps before it left:
   names, e-mails and dates, `TZ=UTC`, `LC_ALL=C.UTF-8`, no terminal on any stream, and `PATH` naming the build's
   `tessr` and the system's `git`, each line of the entry's Setup and of each example's `sh` block, run by `sh -e` in
   that folder, exits 0;
-- the one question that is answered is the one a new Ledger asks (AC-627): in each step and each command that
-  asks it at a terminal, the replay answers `y`, on every system, and no page gives the word itself. Under an example's
-  command, the question and the `y` after it are one line of its `stderr` block;
+- the one question that is answered is the one a new Ledger asks (AC-627): in each step and each command that asks it at
+  a terminal, the replay answers `y`, on every system, and no page gives the word itself. Under an example's command,
+  the question and the `y` after it are one line of its `stderr` block;
 - each example's command exits 0, or the `<n>` of its `  # exits <n>`;
 - each example's standard output equals its `console` block's lines after the first, and its standard error the
   `stderr` block or nothing, byte for byte, once `<root>`, `<version>` and `<build>` are written in place of the
@@ -10340,11 +10325,10 @@ In `priv` of the scopes fixture AC-423 describes, whose own `ADR-1` exists:
 - `pub::ADR-1.` ends at `ADR-1`; `pub::ADR-1x` is no Citation; `x::ADR-1` names scope `x`;
   `UNKNOWN::ADR-1` is no Citation, foreign or local;
 - `priv::ADR-1`, the repository's own scope written, is a local Citation of `ADR-1`;
-- an id after it gets the finding the bare id gets, located at the id, after `::`. With
-  `cite_policy = "strict"` and a template that pads to three digits, `priv::ADR-001` is `E-CITE-PADDED` and
-  `priv::ADR-0001.2` `E-CITE-WIDTH`; under the default policy both cite `ADR-1`. `priv::ADR-draft-3f9a1c-1` is
-  `E-CITE-PROVISIONAL` in a staged tree. `tessr fix` of the first and `tessr sync` of the last rewrite the id and keep
-  `priv::`;
+- an id after it gets the finding the bare id gets, located at the id, after `::`. With `cite_policy = "strict"` and a
+  template that pads to three digits, `priv::ADR-001` is `E-CITE-PADDED` and `priv::ADR-0001.2` `E-CITE-WIDTH`; under
+  the default policy both cite `ADR-1`. `priv::ADR-draft-3f9a1c-1` is `E-CITE-PROVISIONAL` in a staged tree. `tessr fix`
+  of the first and `tessr sync` of the last rewrite the id and keep `priv::`;
 - in markdown code, `pub::ADR-1` cites nothing; in a link destination it is a foreign Citation;
 - with a declared name `adrs`, `adrs::ADR-1` cites no name, and in prose `adrs` still cites its name;
 - the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address;
@@ -10421,8 +10405,9 @@ In `priv`, with `[scopes.pub] url` naming an unreachable URL that holds a user a
   pub: 4 citations unverified: fetching failed (…)`;
 - with a store fetched before the URL broke, the verdicts are those of that store's coordinate, the stamp names it,
   and the notice reads `notice[scope]: pub: fetching failed (…); judged at its last fetch, <that tip, 12 hex>`;
-- a second `tessr check` within ten minutes of the failed fetch makes no fetch attempt for `pub`,
-  its notice adding `not fetched again until <time>`; `tessr system fetch` then tries again at once;
+- a second `tessr check` in the same environment, on the same engine, within ten minutes of the failed fetch makes no
+  fetch attempt for `pub`, its notice adding `not fetched again until <time>`; `tessr system fetch` then tries again at
+  once;
 - an attempt whose remote gives no first byte within 5 s fails then; with a remote that answers at
   once and then sends `pub`'s tip slowly, a transfer of 120 s in all, never pausing 30 s, past the engine's 90 s
   answer bound: `tessr system fetch` completes and the store holds the tip, its client having received a `102
@@ -10640,11 +10625,11 @@ created by the first convergence:
 For every chapter of `docs/user-guide/`, run against the build under test as a person typing it from the
 top would, from a new empty folder `<root>/work` under AC-400's fixed environment, its hidden steps (`<!-- replay`
 blocks, run by `sh -e`) and its examples in page order, on one state:
-- **A `$` block**: each line starting `$ ` is a command, run in the current folder (`<!-- replay: in <folder> -->`
-  sets it); each exits 0, or the `<n>` of its `  # exits <n>`. Here and in a hidden step, the question a new Ledger asks
-  is answered as AC-400 states. Under a command each of whose pipelines runs `tessr`,
-  the lines up to the next command or the fence equal what it printed, standard output and standard error as one
-  terminal shows them; under any other command, `git` or `cat`, the block shows nothing;
+- **A `$` block**: each line starting `$ ` is a command, run in the current folder (`<!-- replay: in <folder> -->` sets
+  it); each exits 0, or the `<n>` of its `  # exits <n>`. Here and in a hidden step, the question a new Ledger asks is
+  answered as AC-400 states. Under a command each of whose pipelines runs `tessr`, the lines up to the next command or
+  the fence equal what it printed, standard output and standard error as one terminal shows them; under any other
+  command, `git` or `cat`, the block shows nothing;
 - **A `shows` marker**: the block after `<!-- replay: shows <command> -->` (`  # exits <n>` after the command when it
   exits other than 0) opens on its one command line, `$ <command>` exactly as the marker states it, its filter and
   exit included, and its other lines equal what that command printed, run there as an example's command is, whatever
@@ -10945,10 +10930,10 @@ minted `TERM-9` "Portal", bound `Gates` to `TERM-7`, and bound the alias `Wall` 
 
 ## AC-449 — A Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset takes it as a parent it reads no row from
 
-On a repository with a remote and a Registry `decisions` whose Ledger holds two rows, for each of these commits
-pushed by hand as a child of the Ledger's head: one whose `entries` file holds the line `garbage`; one whose
-`entries` line holds a state that is none of the four; one whose active row holds an empty locator; one whose `names`,
-`superseded` or `map` file does not parse; one with rows and no `granted` file:
+On a repository with a remote and a Registry `decisions` whose Ledger holds two rows, for each of these commits pushed
+by hand as a child of the Ledger's head: one whose `entries` file holds the line `garbage`; one whose `entries` line
+holds a state that is none of the four; one whose active row holds an empty locator; one whose `names`, `superseded` or
+`map` file does not parse; one with rows and no `granted` file:
 
 - `tessr mint decisions`, `tessr sync`, `tessr sync --plan` and `tessr check` exit 1 with `E-ALLOC-REGRESSION`
   located at `refs/tessera/alloc/decisions`, in the clone that saw the Ledger and in a fresh clone; no output
@@ -10965,9 +10950,9 @@ pushed by hand as a child of the Ledger's head: one whose `entries` file holds t
 On a repository where `decisions`, holding one active row, one retired row with its successor and one reset
 epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
 
-- the confirmed purge's output names, after its other lines and before its `next:`, the last line, `tessr ledger
-  reset decisions --plan --include <deleted head> --floor <counter>`, the head and the counter being the ones its floor
-  records;
+- the confirmed purge's output names, after its other lines and before its `next:`, the last line,
+  `tessr ledger reset decisions --plan --include <deleted head> --floor <counter>`, the head and the counter being the
+  ones its floor records;
 - with `decisions` declared again and landed, `tessr setup converge` and `tessr check` name the same command
   first in the `next:` of `E-ADOPT-FLOOR` and of `E-CHECK-LEDGER`;
 - that plan lists every row of the deleted head with its state, and ends on `next: git push <remote> <deleted
@@ -10976,13 +10961,13 @@ epoch, was withdrawn and purged by mistake, in the clone that ran the purge:
   the purge, `tessr check --tree default` exits 0, the floor's ref is unchanged, and the next mint takes the
   counter plus one;
 - in a clone that does not hold the deleted commit, the `next:` lines do not name the command;
-- **a clear**: in a repository with two ledgers, one of them the Global registry's, each confirmed run of `tessr setup
-  clear` prints its own way back, as AC-462 gives it. The first run, which deletes no ref, prints the restore of the
-  tree and of the hooks. The second prints one `git push` without force that names each deleted ref with the head its
-  witness records, then the revert of the clearing commit and its push. The first way back, run as printed before the
-  clearing commit, leaves `tessr status`, `tessr status <each registry>` and `tessr check --tree default` printing what
-  they printed before the clear, below their stamps. The second, run as printed, puts each deleted ref back at its
-  head, and the next mint takes the counter plus one.
+- **a clear**: in a repository with two ledgers, one of them the Global registry's, each confirmed run of
+  `tessr setup clear` prints its own way back, as AC-462 gives it. The first run, which deletes no ref, prints the
+  restore of the tree and of the hooks. The second prints one `git push` without force that names each deleted ref with
+  the head its witness records, then the revert of the clearing commit and its push. The first way back, run as printed
+  before the clearing commit, leaves `tessr status`, `tessr status <each registry>` and `tessr check --tree default`
+  printing what they printed before the clear, below their stamps. The second, run as printed, puts each deleted ref
+  back at its head, and the next mint takes the counter plus one.
 
 ## AC-451 — A High-water file that does not read is refused by name and rebuilt from the clone's view by one command
 
@@ -11126,9 +11111,9 @@ fetched it:
   finding from `tessr check`, which fetches once for it, as for a Citation above the view (AC-287). Where the remote
   does not answer, the finding says `ADR-8 is above this clone's view of the adr ledger`, never `was never allocated`,
   and its `next:` is `tessr system fetch && tessr check --fetched`. That `next:` ends the matter: once the remote
-  answers, run as printed, it gives no finding of `ADR-8`, and for `ADR-99` the finding says `ADR-99 was never
-  allocated`. Those words are said only after a fetch, under `--fetched`, or in Local mode. The same holds for a line
-  whose successor is `ADR-8`;
+  answers, run as printed, it gives no finding of `ADR-8`, and for `ADR-99` the finding says
+  `ADR-99 was never allocated`. Those words are said only after a fetch, under `--fetched`, or in Local mode. The same
+  holds for a line whose successor is `ADR-8`;
 - two merged branches whose lines retire one Entry with two successors are each refused `E-MOVES-CONFLICT`, and
   neither line is read;
 - while one of these findings stands, `tessr sync --plan` lists it and `tessr sync` writes nothing in that
@@ -11205,10 +11190,10 @@ and never committed, and a fork made by `git clone --bare` of the upstream, whic
 in a clone F of the fork:
 
 - `tessr mint adr "Three"` prints exactly the two lines of `E-ALLOC-ABSENT`, naming `ADR-2`, the commit that added it
-  and D, each as 12 hexadecimal digits, and `if origin is no fork, tessr explain E-ALLOC-ABSENT gives the other ways
-  out`, with `next: git remote rename origin fork && git remote add origin <the URL of
-  the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch`, and exits
-  1; no ref of either remote moves, and F's working tree, index and refs are byte-unchanged;
+  and D, each as 12 hexadecimal digits, and
+  `if origin is no fork, tessr explain E-ALLOC-ABSENT gives the other ways out`, with
+  `next: git remote rename origin fork && git remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch`,
+  and exits 1; no ref of either remote moves, and F's working tree, index and refs are byte-unchanged;
 - `tessr setup converge`, `tessr adopt` of a new file, and `tessr sync` where F holds a draft of `adr`, each refuse with
   the same lines, and write nothing; with nothing drafted, `tessr sync` and its `--plan` exit 0, and no ref of either
   remote moves; `tessr init` prints those lines as `notice[ledger]`, writes the hooks and exits 0;
@@ -11221,17 +11206,16 @@ in a clone F of the fork:
   `tessr check` refuses `E-CHECK-LEDGER`, exit 2, its `next:` the mint's, and `tessr status`, which fetches nothing
   there, ends `next: tessr system fetch && tessr check`;
 - the Action's steps `remote`, `ledgers` and `judge`, run in a fresh clone of the fork, and of the upstream once its
-  Ledger is deleted, exit 0 under either `on-findings`, and print once `::warning title=missing ledger::adr: this job
-  found no ledger of adr, though ADR-2 landed at <12 hex> after its declaration: it judged the files alone, where a
-  retired entry reads as bound; see tessr explain E-ALLOC-ABSENT`, one per entry of `missing`, escaped as an `::error`
-  is, and none where `--json` holds no `missing`;
+  Ledger is deleted, exit 0 under either `on-findings`, and print once
+  `::warning title=missing ledger::adr: this job found no ledger of adr, though ADR-2 landed at <12 hex> after its declaration: it judged the files alone, where a retired entry reads as bound; see tessr explain E-ALLOC-ABSENT`,
+  one per entry of `missing`, escaped as an `::error` is, and none where `--json` holds no `missing`;
 - the mint's `next:`, its placeholder replaced by the upstream's path, runs as printed: `tessr status` then prints `adr`
   at counter 3, `tessr check` passes, and the branches of F track `fork`;
 - with a remote `upstream` added to F that holds the Ledger, and a remote `zzz` that does not answer, the `next:` is
   `git remote rename origin fork && git remote rename upstream origin && tessr system fetch`, which runs as printed;
-- `tessr explain E-ALLOC-ABSENT` names that `next:` first, then `git push fork <branch>`, `tessr draft start`, `tessr
-  setup converge` in the clone that saw the greatest number, and for the owner of a lost one `tessr setup converge
-  --help`, never `--new-ledger` (AC-627);
+- `tessr explain E-ALLOC-ABSENT` names that `next:` first, then `git push fork <branch>`, `tessr draft start`,
+  `tessr setup converge` in the clone that saw the greatest number, and for the owner of a lost one
+  `tessr setup converge --help`, never `--new-ledger` (AC-627);
 - `tessr mint adr --provisional "Three"` and `tessr draft start` exit 0 in F, before and after the rename, and write no
   ref of either remote;
 - `tessr setup converge --new-ledger adr` creates the fork's Ledger, prints `created ledger` then `tessr:
@@ -11246,9 +11230,10 @@ in a clone F of the fork:
   `refs/tessera/alloc/adr` and `next: git fetch --unshallow`, ask nothing and move no ref; `tessr init` prints that
   refusal as `notice[ledger]` and exits 0. So it is where `adr` is a File registry, and with a remote `upstream` that
   holds the Ledger. Once the `next:` has run, each answers as in a full clone;
-- in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with `this clone holds no ledger of registry
-  adr`, `if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out` and `next: work in the clone
-  that holds this repository's ledgers`.
+- in Local mode, a second clone of the repository refuses `E-ALLOC-ABSENT` with
+  `this clone holds no ledger of registry adr`,
+  `if no clone holds them, tessr explain E-ALLOC-ABSENT gives the other ways out` and
+  `next: work in the clone that holds this repository's ledgers`.
 
 No evidence where no Ledger granted a number since the declaration: a first install whose configuration lands before any
 document, a first install whose documents were committed before the configuration, a configuration that lands with its
@@ -11266,11 +11251,11 @@ clear's order) and installs it again:
   3`, and lists `ADR-3 pending, its file never on main: the number stays taken; once its file lands after a reinstall:
   tessr adopt docs/adr/ADR-3.md --plan` among the rows a reinstall cannot rebuild;
 - with a Global registry `lexicon` (prefix `WORD`, file `docs/names.md`) whose `WORD-1` stays active as `Portal`, its
-  name `Gate` retired by it, and whose `Alcove`, `WORD-6`, was minted and never landed, that plan lists `the name "Gate"
-  of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, has no line that begins with
-  `WORD-1 retired`, and lists `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its
-  row lands after a reinstall, it takes a new number: tessr adopt docs/names.md#Alcove --plan`. In its `--json`, the
-  first item holds `"id": "WORD-1"` and `"name": "Gate"`;
+  name `Gate` retired by it, and whose `Alcove`, `WORD-6`, was minted and never landed, that plan lists
+  `the name "Gate" of WORD-1 retired, it can be granted again; its successor "Portal" is forgotten`, has no line that
+  begins with `WORD-1 retired`, and lists
+  `WORD-6 pending, its name "Alcove" never on main: the number stays taken; once its row lands after a reinstall, it takes a new number: tessr adopt docs/names.md#Alcove --plan`.
+  In its `--json`, the first item holds `"id": "WORD-1"` and `"name": "Gate"`;
 - the witness commit holds a file `counters` of exactly one line, `ADR`, a tab, `3`, a tab, and the 40 hexadecimal
   digits of the default-branch commit that run read; it is byte-deterministic;
 - after the reinstall, the convergence prints `created ledger adr refs/tessera/alloc/adr, counter 3 from
@@ -11457,9 +11442,8 @@ with a section `2` and a label `decision`, and `ADR-12`, and whose `docs/notes.m
 - `ADR-007` is `E-CITE-UNKNOWN`, its message naming `ADR-007` as written and `ADR-7`; `ADR-000` cites nothing;
   `ADR-5.02` is `E-CITE-SECTION`; `ADR-012.md` in prose is `E-CITE-SECTION`, as `ADR-12.md` is; `ADR-012-use-x.md` in
   prose cites `ADR-12`;
-- every finding on a padded token names the token as written and the Address it reads: after the
-  prefix changes, the `E-CITE-STALE` of `ADR-005.2` names `ADR-005.2` and `ADR-5.2`, and so it does where two ledgers
-  own the former prefix;
+- every finding on a padded token names the token as written and the Address it reads: after the prefix changes, the
+  `E-CITE-STALE` of `ADR-005.2` names `ADR-005.2` and `ADR-5.2`, and so it does where two ledgers own the former prefix;
 - `tessr fix --plan` plans no rewrite; after the prefix changes from `ADR` to `DR`, `ADR-005` is `E-CITE-STALE` and
   `tessr fix` rewrites it to `DR-005`; `tessr fix renumber` of section `2` to `3` rewrites `ADR-005.2` to `ADR-005.3`;
 - with `cite_policy = "strict"` on `adr`, every verdict above is today's: `ADR-005` is `E-CITE-PADDED` with `next:
@@ -11651,8 +11635,8 @@ commands the engine runs are traced by the test. `tessr mint adr "<title>"` in `
   push;
 - is granted the next number, prints the lines and writes the Entry file that a mint which fetches first prints and
   writes, and the parent of its Ledger commit is the head `a` held;
-- with several requests waiting together in the engine's queue, grants them in one Ledger commit, by that one push
-  (AC-9).
+- with several requests of one environment waiting together in the engine's queue, grants them in one Ledger commit, by
+  that one push (AC-9).
 
 Each of these, alone, makes the mint fetch first, then push, then read back, as a mint did before:
 
@@ -11881,17 +11865,16 @@ tree, two branches `cache` and `other`, and a checkout of `main`:
   validate; this repository drafts every act, as policy.draft says`, writes nothing and exits 0;
 - with a Registry declared on a branch and landed, which has no Ledger: `tessr setup converge` is refused
   `E-DRAFT-SHARED`; `tessr init`, at a terminal too, asks nothing, writes the hooks, names the Registry in its
-  `notice[ledger]` (AC-627) and exits 0; on a branch that holds a draft of that Registry, `tessr draft stop
-  --plan` lists the Ledger it would create, in the words `tessr setup converge --plan` prints for it in a tree that does
-  not draft, and `tessr draft stop`, on the word given, creates it; with no draft of it, neither asks, and none is
-  created;
-- the same with the Global registry, declared over a file that holds two rows: on a branch, `tessr mint <its key>
-  "<name>"` drafts a third, `tessr check` finds nothing, and `tessr draft stop`, on the word given, creates the Ledger,
-  binds the two rows, then the drafted name, each to the next number;
-- with no Ledger of a Registry and a number of it landed since its declaration, where nobody is asked (AC-460): `tessr
-  setup converge --new-ledger <key>` is refused `E-DRAFT-SHARED`. The commit that sets `policy.draft = "endings"` passes
-  the hook. Once it has landed, the same command creates the Ledger and exits 0. Once `"all"` has landed again, `tessr
-  draft stop` grants a draft of that Registry;
+  `notice[ledger]` (AC-627) and exits 0; on a branch that holds a draft of that Registry, `tessr draft stop --plan`
+  lists the Ledger it would create, in the words `tessr setup converge --plan` prints for it in a tree that does not
+  draft, and `tessr draft stop`, on the word given, creates it; with no draft of it, neither asks, and none is created;
+- the same with the Global registry, declared over a file that holds two rows: on a branch,
+  `tessr mint <its key> "<name>"` drafts a third, `tessr check` finds nothing, and `tessr draft stop`, on the word
+  given, creates the Ledger, binds the two rows, then the drafted name, each to the next number;
+- with no Ledger of a Registry and a number of it landed since its declaration, where nobody is asked (AC-460):
+  `tessr setup converge --new-ledger <key>` is refused `E-DRAFT-SHARED`. The commit that sets `policy.draft = "endings"`
+  passes the hook. Once it has landed, the same command creates the Ledger and exits 0. Once `"all"` has landed again,
+  `tessr draft stop` grants a draft of that Registry;
 - `tessr draft start` writes nothing, prints `drafting: this repository drafts every act, as policy.draft says` and
   exits 0;
 - in a working tree whose `.tessera/registries.toml` sets `policy.draft = "endings"`, and in one that removes the
@@ -12062,18 +12045,21 @@ the file `E\..\..\bin\git.exe`. In git's trace, **a git the engine started** is 
 it: a git that another git starts, the `upload-pack` of a fetch among them, is not judged below.
 
 On the machine of AC-188, where L is Git for Windows' launcher (`<root>\cmd\git.exe` on a desk install,
-`<root>\bin\git.exe` on the hosted runner, `<root>` being `E\..\..\..`), with `GIT_TRACE2_EVENT` naming a
-directory, one engine serves 50 requests of `tessr resolve` and one `tessr system fetch` against a `file://` origin:
+`<root>\bin\git.exe` on the hosted runner, `<root>` being `E\..\..\..`), with each command's `GIT_TRACE2_EVENT`
+naming one directory, one engine serves 50 requests of `tessr resolve` and one `tessr system fetch` against a
+`file://` origin:
 
 - every git the engine started for a `clone` subcommand names the engine's interpreter first in its `cmd_ancestry`,
   and no `git.exe`: the engine started R itself;
 - every git the engine started for a `remote` subcommand names `git.exe` first in its `cmd_ancestry`: the launcher
   started it;
 - no git the engine started runs a subcommand the catalog does not declare;
-- the trace holds one `--exec-path` question of L and one of R, and the engine's log names both files;
+- the trace holds one `--exec-path` question of L and one of R. The engine's log says that git is started by its own
+  binary, and holds the path of neither file. A request with
+  another `GIT_EXEC_PATH` then adds one question of each file that it finds, and the first environment's next adds none;
 - in a clone whose root holds a file `git.exe` that is not git, `tessr status` exits 0 and that file is never
   started;
-- with the engine started from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
+- with the commands run from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
   and none of Git for Windows' other folders, AC-184's scenario of a clean filter passes, and a clean filter that
   records its `MSYSTEM` and its `PATH` records the `MSYSTEM`, and the same set of `PATH` entries, that it records
   when `git` runs it from that environment outside the engine.
@@ -12937,11 +12923,12 @@ other moment, and `b` mints before a stated number of `a`'s pushes, each of whic
   Entry file those of an unrefused mint; a hook that refuses every push so: `a` pushes twice, makes no third push,
   and is refused `E-ALLOC-REMOTE` quoting the second refusal's words, no Entry file written; a hook that refuses every
   push with words holding `GH013`: `a` pushes once and is refused `E-ALLOC-REMOTE-RULESET`;
-- (amended on 2026-12-15) each of these three hooks with `a`'s engine started with `TESSR_MINT_RETRY_SECONDS` set to
+- (amended on 2026-12-15) each of these three hooks with `a`'s mint sent with `TESSR_MINT_RETRY_SECONDS` set to
   `0`: the same pushes and the same outcome, so a hook refusing the first push only gives two pushes and exit 0.
 
-A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
-set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
+A write that goes on after a lost attempt tells its clients. `a`'s commands and its engine have
+`TESSR_MINT_RETRY_SECONDS` set to `0`, so the answer bound is 30 s (AC-238), and the engine serves requests over its
+socket; the test holds each
 of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
 
 - the client of `a`'s mint receives the interim answer `102 Processing`, carrying the engine's proof, after a lost
@@ -14053,8 +14040,8 @@ hook with "see DOC-1".
   git fetch; so does a session start in a clone in Local mode.
 - **Silent failure, stated by the hint.** With the remote unreachable, the session hook prints its note and notice,
   exits 0, and the next prompt's answer is `"partial_reason": "unfetched"` with its line naming `tessr system fetch`;
-  within the next 60 s on the same engine, a session start queues nothing and prints nothing, and `tessr check` runs
-  no git fetch.
+  within the next 60 s, on the same engine and in the same environment, a session start queues nothing and prints
+  nothing, and `tessr check` runs no git fetch.
 - **Nothing interactive.** With the remote requiring a credential, neither the askpass program nor the credential
   helper is called in an interactive mode, `GCM_INTERACTIVE` reads `never` in the fetch's environment, and the fetch
   fails silently.
@@ -14141,7 +14128,7 @@ system fetch` and `tessr system pre-commit`.
 - **A remote the clone lists and cannot name is skipped.** With `origin` committed and a second remote `-y` added to
   the clone by `git remote add -- -y`, `tessr check` and `tessr system pre-commit` answer as they do
   without it, no recorded argument list holds `-y` outside an argument that begins with `remote.` or `refs/`, and the
-  engine's log holds one line naming the remote `"-y"` as skipped.
+  engine's log holds one line that says that a remote was skipped, and not its name.
 - **The spawn point refuses an unchecked operand.** Asked to start `git ls-remote` with a repository operand that is
   a plain string and was not checked, the engine's git layer starts no process and raises an internal error.
 - **It fails on the code before it.** On the build this criterion amends, `tessr check` with `--tessr-test-option`
@@ -15014,15 +15001,15 @@ constant changed) and the commit hook installed:
 - **Once landed, the advance crosses it.** Landed by a merge commit L whose first parent is T, `check --tree default
   --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
   makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
-- **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
-  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2, where
-  no release has carried schema N. AC-614 states a released one.
+- **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or `.tessera/moves`,
+  is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2, where no release has
+  carried schema N. AC-614 states a released one.
 - **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
   `citations.history` and `src/x.py` moves `effective` past it.
 - **A read point of a schema no release has carried covers nothing.** With that refused commit landed on the Default
   branch by a merge that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`,
-  and so does a check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and
-  never passes with no finding.
+  and so does a check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never
+  passes with no finding.
 - **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
   "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
   advances to; and the fifth clause reports neither code on the Citation.
@@ -15050,8 +15037,8 @@ constant changed) and the commit hook installed:
 
 A request whose judgement writes Derived-index records it did not hold tells its client, and a
 judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
-files, each citing the next, with an empty Derived index. Its engine is started with `TESSR_MINT_RETRY_SECONDS` set
-to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
+files, each citing the next, with an empty Derived index. The check and its engine have `TESSR_MINT_RETRY_SECONDS` set
+to `0`, so the answer bound is 30 s (AC-238), and the engine serves requests over its socket. The test holds, for a
 stated time of the wall clock, each write of a record the index did not hold:
 
 - each new record held for 0.5 s, so that the check lasts longer than the bound (amended on 2026-12-14: 2 s held
@@ -15254,13 +15241,13 @@ With a build reading schema 15:
   schema = 15`. The same configuration with `schema = 15` validates, and every key schema 14 accepts is accepted.
 - **The bump with no cap under `"new"`.** The shapes of a default branch at schema 14 declare no cap under
   `enforce = "new"` and no `section_max_bytes`. Each Entry of the Registry is one of two kinds. It stands where the
-  Ledger records it, and was the same Entry there in the baseline. Or the baseline holds no document with its number, its
-  text or a text recorded for it, and none at a place recorded for it. The bump of AC-119, the `schema` line alone
+  Ledger records it, and was the same Entry there in the baseline. Or the baseline holds no document with its number,
+  its text or a text recorded for it, and none at a place recorded for it. The bump of AC-119, the `schema` line alone
   changed to 15, then passes, and `tessr check --tree default --json` lists the same findings, by code and location,
   before and after it lands.
 - **The bump where an Entry changed place or number since the baseline** is judged by who is old under schema 15
-  (AC-612). With a required field `Owner` that no document holds, an unchanged document adopted under a new
-  number, refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
+  (AC-612). With a required field `Owner` that no document holds, an unchanged document adopted under a new number,
+  refused `E-SHAPE-FIELD` on the build before the bump, passes on it.
 - **The bump over an old Entry that grew.** On a default branch at schema 14 whose history is P and B of AC-592,
   then a commit C that grows `NOTE-1` from 600 to 650 bytes, which the build before the bump passes, since a build
   of schema 14 grandfathers an old Entry whole and the ratchet lands in the bump's own commit, the bump
@@ -15388,8 +15375,8 @@ and names every finding it gives, each a new Entry's (AC-597), with no size at t
 - **A larger cap refuses nothing more.** Each tree above that passes also passes at each cap from 100 to 309.
 - **New entries, drafts and `"all"`.** `NOTE-3`, added after B with the text of `NOTE-1` under a title of its own, and a
   draft holding the same, are each refused at Alpha and at the two `### Why`: a new Entry has no text in the baseline to
-  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-612). Under
-  `enforce = "all"`, `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
+  excuse its own. An exact copy of `NOTE-1`'s file, title included, passes in both (AC-612). Under `enforce = "all"`,
+  `NOTE-1` is refused at the same three headings, and `NOTE-2` at line 1.
 
 ## AC-599 — No address-shaped span makes the Prompt hint fail or changes its other items
 
@@ -15583,7 +15570,7 @@ document whole and closes it.
   `docs/adr`, in name order and starting again at the first, and one of the three is asked. The engine at rest, its
   resident memory (`VmRSS`) is at most 256 MiB above that of an engine started with `TESSR_KEPT_STATE_BYTES=0` and given
   the same run, and its highest (`VmHWM`) at most 512 MiB above. `TESSR_KEPT_STATE_BYTES`, read when the engine starts,
-  bounds one kept state, 268 435 456 by default.
+  bounds the kept states of all environments together, 268 435 456 by default.
 - **Processor time.** After one question, a writer saves a document of 90 KB every 50 ms for 9 minutes and nobody asks.
   The engine's processor time (`utime` and `stime` of `/proc/<pid>/stat`, its children's included) is at most 60 s in
   the first minute, and at most 12 % of one core over the 8 minutes after it.
@@ -15735,9 +15722,9 @@ On a remote whose clone has converged and holds a granted number, a ref whose na
 Linux, the byte 0xFF is pushed, at each of three places: a commit of the default branch under `refs/tessera/alloc/`, one
 under `refs/tessera/floor/`, and the head of a Ledger that granted no number under `refs/tessera/alloc/`:
 
-- `tessr system fetch`, `status`, `status --json`, `check`, `mint` and `setup clear --plan` in that clone, and `setup
-  converge` as the first command of a new one, each exit 0 with no refusal, as they do with the same commit pushed under
-  the name `x;y` in its place;
+- `tessr system fetch`, `status`, `status --json`, `check`, `mint` and `setup clear --plan` in that clone, and
+  `setup converge` as the first command of a new one, each exit 0 with no refusal, as they do with the same commit
+  pushed under the name `x;y` in its place;
 - `status` names the ref as often as it names `x;y`, and every character it prints is printable;
 - the ref is on the remote after them, at the commit pushed.
 
@@ -15745,13 +15732,12 @@ under `refs/tessera/floor/`, and the head of a Ledger that granted no number und
 
 Decided, not built.
 
-In the fixture of AC-614, from schema 14 to 15, the bump waits: it is in the working tree, in the index, or
-committed on a branch that has not landed. A route is closed when it is refused only because the bump waits. Three
-kinds are:
+In the fixture of AC-614, from schema 14 to 15, the bump waits: it is in the working tree, in the index, or committed on
+a branch that has not landed. A route is closed when it is refused only because the bump waits. Three kinds are:
 
-- a command refused `E-CONFIG-SCHEMA` at the Default branch: `tessr sync`, `tessr status`, `tessr mint`, `tessr
-  adopt`, `tessr relink`, `tessr retire`, `tessr draft`, `tessr setup converge`, `tessr setup horizon` and the `tessr
-  ledger` commands;
+- a command refused `E-CONFIG-SCHEMA` at the Default branch: `tessr sync`, `tessr status`, `tessr mint`, `tessr adopt`,
+  `tessr relink`, `tessr retire`, `tessr draft`, `tessr setup converge`, `tessr setup horizon` and the `tessr ledger`
+  commands;
 - a change to a key of `.tessera/registries.toml` refused `E-CHECK-BUMP` or `E-CHECK-RELOCATE` beside the bump;
 - an item of `.tessera/ignore.toml` landed alone, whose tree is still of schema 14.
 
@@ -15759,8 +15745,8 @@ Each clause holds for the text and `--json` of `tessr check`, the commit hook an
 Local mode.
 
 - **A closed route says when it opens.** The parts of a `next:` are what `; ` separates. A part whose route is closed
-  begins `once the schema bump has landed, `, or `once the schema bump has landed: ` where the part is a command
-  alone. A part whose route is open is unchanged. So:
+  begins `once the schema bump has landed, `, or `once the schema bump has landed: ` where the part is a command alone.
+  A part whose route is open is unchanged. So:
 
   | Finding or notice | `next:` |
   |---|---|
@@ -15772,19 +15758,20 @@ Local mode.
   | `E-CITE-SCOPE` | `once the schema bump has landed, declare this repository's scope as project.scope in …` |
 
 - **An alternative in the configuration leaves the line.** Where one part offers a change to such a key or another
-  repair, the other repair alone stands: `E-SHAPE-SECTION` of a closed shape gives `rename the heading to a declared
-  section, or make it a heading below one`, and `E-CITE-FROM` gives `move the citation`.
-- **Every line is walked.** The states planted are those of the table, a file moved and edited, a deleted Entry, a
-  loose file, a name with no Ledger row, a Registry with no Ledger, a dead link, an ignored finding and each code of
+  repair, the other repair alone stands: `E-SHAPE-SECTION` of a closed shape gives
+  `rename the heading to a declared section, or make it a heading below one`, and `E-CITE-FROM` gives
+  `move the citation`.
+- **Every line is walked.** The states planted are those of the table, a file moved and edited, a deleted Entry, a loose
+  file, a name with no Ledger row, a Registry with no Ledger, a dead link, an ignored finding and each code of
   `E-SHAPE-*`. The command or the edit of each part that does not hold the words is made, with the bump waiting, and
-  none is refused for one of the three reasons above. Each part that holds them is followed once the bump has landed,
-  by a merge in one repository and by a squash in another, and none is refused so. It fails if a part of a planted
-  line is neither run nor made by the test, nor listed in it as prose.
-- **It is a detour, never a loop.** With any one of those defects already on the Default branch, but an `E-SHAPE-*` or
-  a Registry with no Ledger, the hook passes the one-line bump. An `E-SHAPE-*` is repaired beside the bump. With the
+  none is refused for one of the three reasons above. Each part that holds them is followed once the bump has landed, by
+  a merge in one repository and by a squash in another, and none is refused so. It fails if a part of a planted line is
+  neither run nor made by the test, nor listed in it as prose.
+- **It is a detour, never a loop.** With any one of those defects already on the Default branch, but an `E-SHAPE-*` or a
+  Registry with no Ledger, the hook passes the one-line bump. An `E-SHAPE-*` is repaired beside the bump. With the
   defect new in the bump's commit, the hook passes the bump without it.
-- **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no `once the schema
-  bump has landed`.
+- **Landed, the words are gone.** `tessr check --tree default` once the bump has landed prints no
+  `once the schema bump has landed`.
 
 ## AC-612 — Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
 
@@ -15809,20 +15796,19 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 - **Old by its number.** `NOTE-1` and `NOTE-2`, edited to 600 bytes, pass. At 601, each is refused `E-SHAPE-BYTES`
   naming 400, 600 and 601. So it is once its file was moved with its bytes unchanged and `tessr sync` recorded the move.
   So it is for `NOTE-1` deleted in one commit and put back, edited, in a later one.
-- **Old by a recorded text.** `loose.md` moved to `m.md`, adopted there as it was, then edited, passes at
-  600 and is refused at 601 naming 600. So are `NOTE-9` and the exact copy of `NOTE-1`, and a copy committed with
-  `\r\n` line endings. A copy adopted with two blank lines added at its end is refused as new once edited.
-  Not edited, it passes, and `tessr status` counts it in the notice of `notes`, among the entries that `"all"` would
-  refuse.
-- **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is
-  refused at 601 naming 600.
-- **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document put
-  back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `n.md`. Each of the first two passes
-  once its text is put back as it was.
+- **Old by a recorded text.** `loose.md` moved to `m.md`, adopted there as it was, then edited, passes at 600 and is
+  refused at 601 naming 600. So are `NOTE-9` and the exact copy of `NOTE-1`, and a copy committed with `\r\n` line
+  endings. A copy adopted with two blank lines added at its end is refused as new once edited. Not edited, it passes,
+  and `tessr status` counts it in the notice of `notes`, among the entries that `"all"` would refuse.
+- **Old by its place.** `loose.md`, edited where it stands and then adopted, passes at 600 and is refused at 601 naming
+  600.
+- **Everything else is new.** Refused as new: `loose.md` moved to `m.md` and edited, then adopted; `NOTE-1`'s document
+  put back as `NOTE-9.md` with a heading that states 9; a new document of 401 bytes at `n.md`. Each of the first two
+  passes once its text is put back as it was.
 - **In a draft.** On a branch that drafts, each of the two clauses on `loose.md` at its place and at `m.md` gives before
-  the validation, under the Provisional id, the findings it gives after it. The edited one at `m.md` makes `tessr draft
-  stop --plan` refuse `E-DRAFT-FINDINGS`. With its text put back, the plan prints. Once it is validated, an edit to 600
-  bytes passes. A draft that `tessr mint` wrote, of 401 bytes, is refused at 400.
+  the validation, under the Provisional id, the findings it gives after it. The edited one at `m.md` makes
+  `tessr draft stop --plan` refuse `E-DRAFT-FINDINGS`. With its text put back, the plan prints. Once it is validated, an
+  edit to 600 bytes passes. A draft that `tessr mint` wrote, of 401 bytes, is refused at 400.
 - **The baseline moved.** From the tree where `m.md` is refused, a commit that removes the shape and the next one that
   declares it again are each landed with no finding of the shape. `m.md` is then old at the size it has there.
 - **What it lets pass.** Another text of 600 bytes written over the file of `NOTE-1` passes, and one of 601 is refused
@@ -15840,9 +15826,9 @@ adopted, and each edit keeps every heading's own text as the baseline held it or
 
 In the directory registry `notes`, `NOTE-1` is adopted at `a.md`, then edited to another text of 600 bytes. `loose.md`,
 of 500 bytes and no number, stands beside it. The next commit, P, changes no document. Commit B, after it, declares the
-shape of AC-612, so P is the baseline. A move is "recorded" once it has landed and `tessr sync` has run. "Old
-at 600" means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400
-and no size at the baseline, and passing with its text put back.
+shape of AC-612, so P is the baseline. A move is "recorded" once it has landed and `tessr sync` has run. "Old at 600"
+means that an Entry passes at 600 bytes and is refused at 601 naming 600. "New" means refused at 401, naming 400 and no
+size at the baseline, and passing with its text put back.
 
 - **By the place of its grant.** `NOTE-1` is old at 600, also once moved to `c.md` and recorded.
 - **By the text of its grant.** Never edited, and moved to `b.md` before P with no record, `NOTE-1` is old at 600.
@@ -15852,8 +15838,8 @@ and no size at the baseline, and passing with its text put back.
 - **By the place of a move.** Moved to `b.md`, recorded, then edited to 600 bytes, all before P, `NOTE-1` is old at 600.
   With that move not recorded, and the file moved again and edited after B, then relinked and recorded, it is new.
 - **Another document takes the number.** After B, `a.md` is deleted and `tessr relink` gives `NOTE-1` the file
-  `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once `tessr
-  sync` has recorded `loose.md`.
+  `loose.md`. `NOTE-1` is old at 600 on the branch that then edits it, once that branch has landed, and once
+  `tessr sync` has recorded `loose.md`.
 - **A name that another document had.** After B, `loose.md` is deleted, and the next commit moves `a.md` to `loose.md`.
   `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. A merge or a
   squash needs the relink line that `tessr sync` writes on that branch (AC-28). An Entry adopted after B at `n.md`, then
@@ -15868,8 +15854,8 @@ and no size at the baseline, and passing with its text put back.
   with that file of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P, `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
   after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
-- **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is old
-  at 600.
+- **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is
+  old at 600.
 - **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
   the reset recorded that move. A reset keeps a number only where every history records it at one place, whose name
   states it. So after B the file is moved to `NOTE-1.md` with another text, and each parent records that place: the
@@ -15896,22 +15882,21 @@ and no size at the baseline, and passing with its text put back.
 A released schema is one that a version of `tessr` on the package index has carried: schema 14, in 0.1.0.dev1 to
 0.1.0.dev6. In the fixture, the Default branch's configuration is of a released schema N and declares no identity
 baseline. Its directory Registry `spec` labels a heading `{label}. ` and holds `docs/spec/SPEC-1.md`, granted, with
-`## 1. Errors` and `## 2. Limits`. `README.md` cites `SPEC-1.1` since the commit W, older than the tip. The commit
-hook is installed. The tool reads a schema T, later than N, and no other build runs. Each clause holds for every
-released schema N, in Remote mode and in Local mode.
+`## 1. Errors` and `## 2. Limits`. `README.md` cites `SPEC-1.1` since the commit W, older than the tip. The commit hook
+is installed. The tool reads a schema T, later than N, and no other build runs. Each clause holds for every released
+schema N, in Remote mode and in Local mode.
 
-- **The sequence ends.** `tessr check` exits 1 with one finding, `E-CONFIG-SCHEMA` at
-  `.tessera/registries.toml#schema`, its `next:` `set schema = <T>`. With that line changed and nothing else, the
-  hook passes the commit, `tessr check --tree HEAD` exits 0 before it lands, and `tessr check --tree default` exits 0
-  after. Before the bump lands, `tessr status` and `tessr mint` are refused with the `next:` `the default branch is at
-  schema <N> and this tool reads schema <T>: land the schema bump alone, judged by its own configuration: tessr check
-  --tree staged`. It fails if a step names an identity baseline, needs `--no-verify`, or names or needs a build of
-  schema N.
+- **The sequence ends.** `tessr check` exits 1 with one finding, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`,
+  its `next:` `set schema = <T>`. With that line changed and nothing else, the hook passes the commit,
+  `tessr check --tree HEAD` exits 0 before it lands, and `tessr check --tree default` exits 0 after. Before the bump
+  lands, `tessr status` and `tessr mint` are refused with the `next:`
+  `the default branch is at schema <N> and this tool reads schema <T>: land the schema bump alone, judged by its own configuration: tessr check --tree staged`.
+  It fails if a step names an identity baseline, needs `--no-verify`, or names or needs a build of schema N.
 - **A protected Default branch.** The bump is committed on a branch. The Default branch then gains a commit that edits
-  the body of `## 2. Limits`. The merge commit of the two passes `tessr check --tree HEAD` before it lands and `tessr
-  check --tree default` after. It fails if the bump must be made again because the Default branch moved.
-- **A baseline already declared.** `[identity] baseline` is declared at W, and a later commit of schema N edits the
-  body of `## 2. Limits`. The one-line bump passes the hook. It fails if the bump is refused `E-CHECK-BUMP` because the
+  the body of `## 2. Limits`. The merge commit of the two passes `tessr check --tree HEAD` before it lands and
+  `tessr check --tree default` after. It fails if the bump must be made again because the Default branch moved.
+- **A baseline already declared.** `[identity] baseline` is declared at W, and a later commit of schema N edits the body
+  of `## 2. Limits`. The one-line bump passes the hook. It fails if the bump is refused `E-CHECK-BUMP` because the
   identity baseline does not reach it.
 - **No meaning changes in silence.** A commit retitles `## 1. Errors` and rewrites its body. It stands in one of three
   places: a commit of schema N before the bump, made with `--no-verify`; the bump itself; or a commit after the bump.
@@ -15929,52 +15914,53 @@ released schema N, in Remote mode and in Local mode.
   landed are, by code and location, the list that a release of schema N gives at the commit before the bump. The test
   holds that list, taken from the release. It fails if the reader of N drops or changes a storage path or a label rule.
 - **A document the new schema refuses is repaired beside the bump.** From schema 14 to 15: `[registries.spec.shape]`
-  declares `enforce = "new"` and `max_lines`, and `SPEC-1`, over that cap at the shape's baseline, grew after it. `tessr
-  check --tree HEAD` of the one-line bump, committed with `--no-verify`, gives `E-SHAPE-LINES`. With `SPEC-1` back to
-  its size at the baseline in the bump's own commit, the hook passes the commit and `tessr check --tree HEAD` exits 0.
-  So it is with `SPEC-1` shortened in the commit after that one-line bump. It fails if the shortening is refused
-  `E-CHECK-BUMP`.
-- **No line of a cap loops.** From schema 14 to 15, `[registries.spec.shape]` declares `enforce = "new"`, `max_lines =
-  12` and a section with a `max_lines` of its own. `SPEC-1`, of 22 lines at the shape's baseline, grew to 24 after it,
-  its section too. With the one-line bump in the working tree, in the index, and committed on a branch, the `next:` of
-  each `E-SHAPE-LINES` is `shorten SPEC-1 back to 22 lines or fewer`, or the same words for the section and its size,
-  and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap, `max_bytes`,
-  `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A new Entry
-  over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is refused
-  `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names a
-  key, ends `, or raise <the cap's key> in [registries.spec.shape]` as before, `its <key>` for a section's cap.
-- **A Registry with no Ledger does not loop.** A release of schema N declared the Registry `note`, over `docs/note`,
-  and landed it with `NOTE-1.md` and `auth.md`, which no other file links. Nothing converged it. `tessr check --tree
-  staged` of the one-line bump, the same with `--changed`, and the hook exit 2 with one finding, `E-CHECK-LEDGER`, its
-  `next:` `take docs/note/auth.md out of the tree and land the schema bump; then put it back and adopt it: tessr setup
-  converge && tessr adopt docs/note/auth.md --plan`. Followed, the hook passes the bump's commit without the file,
-  `tessr check --tree default` exits 0 once it has landed, and the last command, run as printed, plans the file's
-  number. It fails if the line opens on `tessr setup converge`, refused until the landing. In the same state:
-  - a File registry's unnumbered rows give `take the unnumbered rows of <file> out of the tree and land the schema
-    bump; then put them back and adopt them: tessr setup converge && tessr adopt <file> --plan`;
-  - a Citation of `NOTE-9`, which the initialisation does not adopt, gives `cite a number that the initialisation of
-    note adopts, then land the schema bump`;
-  - a history that gave `NOTE-1` to two documents, the first deleted by the commit D, gives `set
-    registries.note.reused.1 = "<D, 40 hex>" in the commit of the schema bump`, in place of `tessr setup horizon <D>`,
-    which waits for the landing; `found` is unchanged. For several numbers one line sets each, ascending: `set
-    registries.note.reused.1 = "<D>" and registries.note.reused.2 = "<E>" in the commit of the schema bump`. Followed,
-    the hook passes the commit, and once it has landed `tessr setup converge` adopts `NOTE-1` for the document that
-    states it now (AC-513). A commit that did not delete the number's earlier document is refused there,
+  declares `enforce = "new"` and `max_lines`, and `SPEC-1`, over that cap at the shape's baseline, grew after it.
+  `tessr check --tree HEAD` of the one-line bump, committed with `--no-verify`, gives `E-SHAPE-LINES`. With `SPEC-1`
+  back to its size at the baseline in the bump's own commit, the hook passes the commit and `tessr check --tree HEAD`
+  exits 0. So it is with `SPEC-1` shortened in the commit after that one-line bump. It fails if the shortening is
+  refused `E-CHECK-BUMP`.
+- **No line of a cap loops.** From schema 14 to 15, `[registries.spec.shape]` declares `enforce = "new"`,
+  `max_lines = 12` and a section with a `max_lines` of its own. `SPEC-1`, of 22 lines at the shape's baseline, grew to
+  24 after it, its section too. With the one-line bump in the working tree, in the index, and committed on a branch, the
+  `next:` of each `E-SHAPE-LINES` is `shorten SPEC-1 back to 22 lines or fewer`, or the same words for the section and
+  its size, and nothing after. Followed, the hook passes the commit. So it is for the finding of every other cap,
+  `max_bytes`, `max_sections` and `section_max_bytes`: its `next:` is the shortening it names today and nothing after. A
+  new Entry over its cap gets `shorten <its id>`. It fails if a line names the cap's key: that change beside the bump is
+  refused `E-CHECK-BUMP`. Once the bump has landed, the line of each cap but `section_max_bytes`, whose line never names
+  a key, ends `, or raise <the cap's key> in [registries.spec.shape]` as before, `its <key>` for a section's cap.
+- **A Registry with no Ledger does not loop.** A release of schema N declared the Registry `note`, over `docs/note`, and
+  landed it with `NOTE-1.md` and `auth.md`, which no other file links. Nothing converged it. `tessr check --tree staged`
+  of the one-line bump, the same with `--changed`, and the hook exit 2 with one finding, `E-CHECK-LEDGER`, its `next:`
+  `take docs/note/auth.md out of the tree and land the schema bump; then put it back and adopt it: tessr setup converge && tessr adopt docs/note/auth.md --plan`.
+  Followed, the hook passes the bump's commit without the file, `tessr check --tree default` exits 0 once it has landed,
+  and the last command, run as printed, plans the file's number. It fails if the line opens on `tessr setup converge`,
+  refused until the landing. In the same state:
+  - a File registry's unnumbered rows give
+    `take the unnumbered rows of <file> out of the tree and land the schema bump; then put them back and adopt them: tessr setup converge && tessr adopt <file> --plan`;
+  - a Citation of `NOTE-9`, which the initialisation does not adopt, gives
+    `cite a number that the initialisation of note adopts, then land the schema bump`;
+  - a history that gave `NOTE-1` to two documents, the first deleted by the commit D, gives
+    `set registries.note.reused.1 = "<D, 40 hex>" in the commit of the schema bump`, in place of
+    `tessr setup horizon <D>`, which waits for the landing; `found` is unchanged. For several numbers one line sets
+    each, ascending:
+    `set registries.note.reused.1 = "<D>" and registries.note.reused.2 = "<E>" in the commit of the schema bump`.
+    Followed, the hook passes the commit, and once it has landed `tessr setup converge` adopts `NOTE-1` for the document
+    that states it now (AC-513). A commit that did not delete the number's earlier document is refused there,
     `E-HISTORY-REUSED`, as without a bump.
 - **A bump never moves the horizon.** A commit of schema N rewrote `## 1. Errors`, so that the bump alone gives
   `E-CITE-IDENTITY`. A bump that moves `[horizon] start` forward, a first declaration included, is refused
   `E-CHECK-START` at `.tessera/registries.toml#horizon.start`, before C2, by `tessr check --tree staged`, with
-  `--changed` and by the hook. Its `next:` lands the bump first: `commit the schema bump alone and push it to origin
-  main, then commit the move of the horizon and push it`, in the words of where the user stands (AC-343). A start
-  removed or moved back gives the refusal of AC-352. The bump of a branch that keeps the older start its merge base
-  declares passes, with the Default branch's start moved since. It fails if a bump with a start passes with the
-  `E-CITE-IDENTITY` gone.
+  `--changed` and by the hook. Its `next:` lands the bump first:
+  `commit the schema bump alone and push it to origin main, then commit the move of the horizon and push it`, in the
+  words of where the user stands (AC-343). A start removed or moved back gives the refusal of AC-352. The bump of a
+  branch that keeps the older start its merge base declares passes, with the Default branch's start moved since. It
+  fails if a bump with a start passes with the `E-CITE-IDENTITY` gone.
 - **A draft waits, and says so.** The Default branch, at schema N, declares `policy.draft = "all"`. A branch holds one
   Entry drafted by a release of schema N, and no line `drafting`. Whether the bump is in its working tree or not,
-  `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:`
-  that of `tessr mint` in the first clause. Every ref and every tracked file is unchanged. Once the bump has landed
-  and is merged into the branch, `tessr draft stop --plan` plans the draft. It fails if a command says that
-  `.tessera/moves` holds no line `drafting`.
+  `tessr draft stop --plan` and `tessr draft stop` exit 1 with `E-CONFIG-SCHEMA` at the Default branch, the `next:` that
+  of `tessr mint` in the first clause. Every ref and every tracked file is unchanged. Once the bump has landed and is
+  merged into the branch, `tessr draft stop --plan` plans the draft. It fails if a command says that `.tessera/moves`
+  holds no line `drafting`.
 - **The number already set is not asked for again.** With the bump in the working tree, or committed on a branch,
   `tessr init` and `tessr setup validate` exit 1 with `E-CONFIG-SCHEMA` and that same `next:`. It fails if the line is
   `set schema = <T>`, which the file already holds. With the working tree still at N, it is.
@@ -15986,13 +15972,14 @@ released schema N, in Remote mode and in Local mode.
 - **The identity baseline still lands apart.** A bump that also adds, changes or removes `[identity] baseline` is
   refused with one finding, `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`. Its `next:` is, where the
   user stands (AC-343):
-  - on the Default branch, in Remote mode: `commit the schema bump alone and push it to origin main, then commit the
-    change to identity.baseline and push it`;
-  - there, with the bump committed and not pushed, and the change to the baseline staged on it: `land the schema bump,
-    already committed: git push origin main; commit the change to identity.baseline and push it`;
+  - on the Default branch, in Remote mode:
+    `commit the schema bump alone and push it to origin main, then commit the change to identity.baseline and push it`;
+  - there, with the bump committed and not pushed, and the change to the baseline staged on it:
+    `land the schema bump, already committed: git push origin main; commit the change to identity.baseline and push it`;
   - on the Default branch, in Local mode: `commit the schema bump alone, then the change to identity.baseline`;
-  - on another branch: `land the schema bump alone on main (merge or pull request), then the change to
-    identity.baseline`, with `(merge or cherry-pick)` in Local mode.
+  - on another branch:
+    `land the schema bump alone on main (merge or pull request), then the change to identity.baseline`, with
+    `(merge or cherry-pick)` in Local mode.
 
   Followed with a baseline at the landed bump, each commit passes the hook. A baseline at a commit of schema N, declared
   after the bump, is `E-CHECK-BASELINE`. It fails if the `next:` asks for a commit at schema N, or if one mode prints
@@ -16000,16 +15987,17 @@ released schema N, in Remote mode and in Local mode.
 - **A schema no release has carried keeps its baseline.** The Default branch is at such a schema U, older than T. A bump
   is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, before C2, in two cases:
   - No identity baseline of the Default branch reaches the bump, whether or not the bump also changes the baseline. The
-    `next:` is `with a tessr that reads schema <U>, set baseline = "<the default branch's tip>" under [identity] and
-    land it alone, then stage the bump on it`. The assignment, pasted there as printed, parses.
+    `next:` is
+    `with a tessr that reads schema <U>, set baseline = "<the default branch's tip>" under [identity] and land it alone, then stage the bump on it`.
+    The assignment, pasted there as printed, parses.
   - One reaches it, and the bump also changes the baseline. The `next:` is the one of the clause above.
 
   It fails if the value is printed bare, if the build that must commit it is not named, or if the bump made as the
   `next:` says is refused `E-CHECK-BUMP` again.
 - **Every reader of history reads N.** Two readers look for one configuration in the history:
-  - the repair of a refused Default branch (AC-381). Schema N declares `citations.exclude = ["fix/**"]`, and
-    `fix/a.md` cites `SPEC-1.9`. The commit that lands the bump also adds an unknown key. The commit that removes that
-    key passes the hook, with that exclusion. So it is with the file in `citations.debt`, and with its finding in
+  - the repair of a refused Default branch (AC-381). Schema N declares `citations.exclude = ["fix/**"]`, and `fix/a.md`
+    cites `SPEC-1.9`. The commit that lands the bump also adds an unknown key. The commit that removes that key passes
+    the hook, with that exclusion. So it is with the file in `citations.debt`, and with its finding in
     `.tessera/ignore.toml`;
   - the second run of `tessr setup clear` (AC-462). A release of schema N made the first run, and its commit landed.
     `tessr setup clear --plan` lists what that release lists there.
@@ -16029,14 +16017,14 @@ located at the tree, `.tessera/registries.toml#schema`, or at the Default branch
 `<ref>:.tessera/registries.toml#schema`, where `<ref>` is `origin/main` in Remote mode and `main` in Local mode. The
 checkout is a branch other than the Default branch. Each clause holds in both modes.
 
-- **A newer file.** With the working tree and the index at K, and the Default branch at M or at K, `tessr check`, `tessr
-  check --tree staged` and `tessr setup validate --worktree` each give R at the tree, and no second finding for the
-  Default branch. It fails if the `next:` holds `set schema`.
+- **A newer file.** With the working tree and the index at K, and the Default branch at M or at K, `tessr check`,
+  `tessr check --tree staged` and `tessr setup validate --worktree` each give R at the tree, and no second finding for
+  the Default branch. It fails if the `next:` holds `set schema`.
 - **A newer Default branch refuses every command that reads it.** With the Default branch at K and the working tree at
   M:
-  - `tessr check`, `tessr status`, `tessr brief`, `tessr resolve`, `tessr find`, `tessr mint`, `tessr adopt`, `tessr
-    sync`, `tessr draft stop --plan`, `tessr setup converge` and `tessr system fetch` each give R at the Default branch,
-    whether or not a draft or `policy.draft` stands there;
+  - `tessr check`, `tessr status`, `tessr brief`, `tessr resolve`, `tessr find`, `tessr mint`, `tessr adopt`,
+    `tessr sync`, `tessr draft stop --plan`, `tessr setup converge` and `tessr system fetch` each give R at the Default
+    branch, whether or not a draft or `policy.draft` stands there;
   - `tessr check --tree default` and `tessr setup validate`, which judge the Default branch's own file, give R at
     `.tessera/registries.toml#schema`;
   - no Ledger and no tracked file changes.
@@ -16045,41 +16033,41 @@ checkout is a branch other than the Default branch. Each clause holds in both mo
   schema bump or of a tool of schema K until it lands.
 - **A fetch that brings the newer schema says so.** In Remote mode, the clone's `origin/main` is at M and the remote's
   `main` at K. `tessr system fetch` moves `origin/main` to the remote's commit, then gives R at the Default branch.
-- **The number is never lowered.** With the Default branch at K, a tree at M gives R at the Default branch under `tessr
-  check --tree staged`, `tessr check` and, committed with `--no-verify`, `tessr check --tree HEAD`; the commit hook
-  refuses the commit. It is so whether the tree lowered the number or its branch was forked before the bump, and whether
-  or not the Default branch declares an identity baseline. It fails if one of the four trees is judged as a schema bump,
-  or as a repair of the Default branch's configuration.
+- **The number is never lowered.** With the Default branch at K, a tree at M gives R at the Default branch under
+  `tessr check --tree staged`, `tessr check` and, committed with `--no-verify`, `tessr check --tree HEAD`; the commit
+  hook refuses the commit. It is so whether the tree lowered the number or its branch was forked before the bump, and
+  whether or not the Default branch declares an identity baseline. It fails if one of the four trees is judged as a
+  schema bump, or as a repair of the Default branch's configuration.
 - **An older file is still raised.** With the working tree at a schema below M, and the Default branch there too or at
   M, the `next:` of `tessr check` is `set schema = <M>`.
 - **An older file under a newer Default branch gets one instruction.** With the working tree and the index at a schema
   below M, and the Default branch at K, `tessr check`, `tessr check --tree staged` and the commit hook each give R at
-  the Default branch, and no second finding. It fails if a `next:` holds `set schema`. `tessr setup validate
-  --worktree`, which reads the tree's file alone, keeps `set schema = <M>`.
+  the Default branch, and no second finding. It fails if a `next:` holds `set schema`.
+  `tessr setup validate --worktree`, which reads the tree's file alone, keeps `set schema = <M>`.
 - **It fails on the build before it.** On that build, the first clause's `next:` is `set schema = <M>`, and a tree that
   lowered the number over a Default branch whose identity baseline reaches it passes `tessr check --tree staged`.
 
 ## AC-616 — A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
 
-On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-614). The tool
-reads a schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the
-release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
+On the scopes fixture AC-423 describes, with `pub` and `priv` both at a released schema N (AC-614). The tool reads a
+schema T, later than N. The test holds the finding that a release of schema N gives in `priv`, taken from the release:
+`E-CITE-UNKNOWN` at `pub::ADR-9`.
 
 - **The citing repository upgrades first.** `priv` lands its bump to T, and `pub` stays at N. The tool's `tessr check`
   gives that finding alone, with the same code and location, in the clone whose store the release fetched and in a fresh
   clone. The three other Citations of `pub` are `verified` in `--json`, and no `notice[scope]` is printed. It fails if
   `check` exits 0, or if one Citation is `unverified`.
 - **The reads answer.** In both clones, `tessr resolve pub::ADR-1.2` and `tessr brief pub::ADR-1` answer at `pub`'s tip,
-  `tessr resolve pub::ADR-9` is refused `E-RESOLVE-UNKNOWN` naming scope `pub`, and `tessr system fetch` prints `scope
-  pub: fetched`.
+  `tessr resolve pub::ADR-9` is refused `E-RESOLVE-UNKNOWN` naming scope `pub`, and `tessr system fetch` prints
+  `scope pub: fetched`.
 - **The Scope upgrades first, in a fresh clone.** `pub`'s tip is at a schema K that the tool does not read, newer than
   T, and `priv` is at T. In a fresh clone of `priv`, `tessr check` exits 0 with the four Citations unverified. Each of
-  these is followed by the line `next: upgrade tessr to a build that reads schema <K>; then see whether this project
-  needs a schema bump too: tessr check`:
-  - `check`'s notice, `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not
-    read; 4 citations unverified`;
-  - the line of `tessr system fetch`, and the same line of `tessr sync`, `scope pub: its configuration at <tip, 12 hex>
-    is schema <K>, which this build does not read`;
+  these is followed by the line
+  `next: upgrade tessr to a build that reads schema <K>; then see whether this project needs a schema bump too: tessr check`:
+  - `check`'s notice,
+    `notice[scope]: pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not read; 4 citations unverified`;
+  - the line of `tessr system fetch`, and the same line of `tessr sync`,
+    `scope pub: its configuration at <tip, 12 hex> is schema <K>, which this build does not read`;
   - `tessr resolve pub::ADR-1` and `tessr brief pub::ADR-1`, refused `E-SCOPE-UNFETCHED`.
 
   In `check --json` and `system fetch --json`, the scope's `unread` is `{"tip", "schema", "next"}`, its `next` that
@@ -16096,14 +16084,15 @@ release: `E-CITE-UNKNOWN` at `pub::ADR-9`.
   names `pub`'s tip at T. It fails if the notice says that the build does not read schema T.
 - **An upgrade whose fetch fails.** In the same two clones, with `pub`'s URL unreachable, no command says that the build
   does not read schema T, and `unread` is `null`. Over the store at N, `check` gives the finding at `pub::ADR-9`,
-  `resolve pub::ADR-1.2` and `brief pub::ADR-1` answer at that tip, and each prints `notice[scope]: pub: fetching failed
-  (…); judged at its last fetch, <held tip, 12 hex>`. Over the empty store, `check` exits 0 with the four Citations
-  unverified, and `resolve` and `brief` are refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`.
-- **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T, `tessr
-  check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build fetched at
-  that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:` is `move
-  pub's configuration to schema <T> in its own repository, then fetch it: tessr system fetch`. It fails if the line of
-  the fetch names one commit twice.
+  `resolve pub::ADR-1.2` and `brief pub::ADR-1` answer at that tip, and each prints
+  `notice[scope]: pub: fetching failed (…); judged at its last fetch, <held tip, 12 hex>`. Over the empty store, `check`
+  exits 0 with the four Citations unverified, and `resolve` and `brief` are refused `E-SCOPE-UNFETCHED`,
+  `next: tessr system fetch`.
+- **An older schema no release has carried stays unverified.** With `pub`'s tip at such a schema U, older than T,
+  `tessr check` exits 0 with the four Citations unverified, in a fresh clone and in one whose store another build
+  fetched at that tip. The notice and the line of the fetch are those of the third clause, with U for K. Their `next:`
+  is `move pub's configuration to schema <T> in its own repository, then fetch it: tessr system fetch`. It fails if the
+  line of the fetch names one commit twice.
 - **It fails on the build before it.** On that build, the first clause's `check` exits 0 with the four Citations
   unverified, and the `next:` of each notice is `tessr system fetch`.
 
@@ -16114,16 +16103,16 @@ File registry's file renamed, and an author named `José`, and whose tree holds 
 author's commit. The reference is `tessr check --json` with none of the settings below, its exit code included.
 
 - **The settings.** With `log.showSignature = true`, `log.diffMerges` at `off`, `first-parent` and `combined`,
-  `i18n.logOutputEncoding` at `ISO-8859-1` and `UTF-16`, and `i18n.commitEncoding = ISO-8859-1`, each alone, `tessr
-  check --json` gives the reference byte for byte, from an empty Derived index and from one that an earlier commit
-  filled.
+  `i18n.logOutputEncoding` at `ISO-8859-1` and `UTF-16`, and `i18n.commitEncoding = ISO-8859-1`, each alone,
+  `tessr check --json` gives the reference byte for byte, from an empty Derived index and from one that an earlier
+  commit filled.
 - **However set**: in the clone's `.git/config`, in the user's `~/.gitconfig`, by `GIT_CONFIG_COUNT` with its key and
   value, beside a pair of the user's there too, and by `GIT_CONFIG_PARAMETERS`.
 - **The pathspec modes.** The same holds with `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
   `GIT_ICASE_PATHSPECS`, each set to `1` alone.
-- **Through the hook.** `git -c <setting> commit` for each setting, `git --literal-pathspecs commit`, `git
-  --glob-pathspecs commit`, `git --noglob-pathspecs commit` and `git --icase-pathspecs commit` each pass a commit that
-  `git commit` passes, and refuse with the same findings one that it refuses.
+- **Through the hook.** `git -c <setting> commit` for each setting, `git --literal-pathspecs commit`,
+  `git --glob-pathspecs commit`, `git --noglob-pathspecs commit` and `git --icase-pathspecs commit` each pass a commit
+  that `git commit` passes, and refuse with the same findings one that it refuses.
 - **The engine keeps none of it.** With the engine started by a command that ran under one of them, a `tessr check` run
   without it gives the reference, and the reverse.
 - **What is the user's stays.** A `credential.helper` given by `git -c`, or by `GIT_CONFIG_COUNT`, to the command that
@@ -16148,12 +16137,12 @@ lines, `<<<<<<<`, `=======` and `>>>>>>>`, each at column 1:
   - one side shows a whole conflict in a fenced block: the outer conflict is the finding, its message naming the outer
     three lines, and the shown one gives none;
   - it stands in the front matter.
-- **Its `next:`**, where one of the three lines stands in a code block of the file as written, begins `if the markers
-  are text, show all three in one code block, or indent each by one space; else keep what each side means`, and ends on
-  the same command. In prose alone it is as before.
+- **Its `next:`**, where one of the three lines stands in a code block of the file as written, begins
+  `if the markers are text, show all three in one code block, or indent each by one space; else keep what each side means`,
+  and ends on the same command. In prose alone it is as before.
 - **Text**, no finding, where one fenced block, or one raw HTML block such as `<pre>` or a comment, holds the three
-  markers, the fence closed after them or running to the end of the file. A whole conflict in prose after such a
-  block is still one finding.
+  markers, the fence closed after them or running to the end of the file. A whole conflict in prose after such a block
+  is still one finding.
 - **Two markers in one fenced block and the third in another**, or each in a block of its own, are refused. The same
   lines indented by one space are not.
 - **The hook.** A merge that conflicts on the line opening a fence, in a file that shows no marker line of its own, the
@@ -16193,21 +16182,22 @@ Entry. Each clause holds whichever of the two keys sorts first:
 ## AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 
 A remote's `main` no longer declares `adr`, by a commit whose revert a colleague holds unpushed. The Ledger of `adr`
-stands at the head `H`, counter 3, `ADR-1` retired by `ADR-2` in it, `ADR-3` never landed. Each clause runs for `tessr
-setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `E-CLEAR-MOVED` for the first and
+stands at the head `H`, counter 3, `ADR-1` retired by `ADR-2` in it, `ADR-3` never landed. Each clause runs for
+`tessr setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `E-CLEAR-MOVED` for the first and
 `E-PURGE-MOVED` for the second.
 
 - **A landing after the plan.** With the revert landed between the plan and the apply, or between the apply's own reads
   and its push, the apply exits 1 with the code, and no ref of the remote or of the clone moves. So it is for a landing
-  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the revert
-  landed before the apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the clear
-  `E-CLEAR-MOVED`, never exit 0 with `nothing to clear`.
+  that changes `README.md` alone. Planned again after that one, the apply exits 0. Where the revert landed before the
+  apply reads the branch, the purge is refused `E-PURGE-DECLARED` in place of its code, and the clear `E-CLEAR-MOVED`,
+  never exit 0 with `nothing to clear`.
 - **In Local mode**, a commit made on the default branch at any moment before the transaction that deletes the refs
   makes the command exit 1 with the code, and no ref has moved.
-- **The way back is printed.** The plan and the apply of the purge each print `if this purge was a mistake: declare adr
-  again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset adr --plan
-  --include <H> --floor 3`, and those of the clear, `if main declares adr again: git pull origin main && tessr ledger
-  reset adr --plan --include <H> --floor 3`. Neither line is in the digest. In Local mode neither holds `git pull`.
+- **The way back is printed.** The plan and the apply of the purge each print
+  `if this purge was a mistake: declare adr again and land it; then, in a clone that holds this Ledger: git pull origin main && tessr ledger reset adr --plan --include <H> --floor 3`,
+  and those of the clear,
+  `if main declares adr again: git pull origin main && tessr ledger reset adr --plan --include <H> --floor 3`. Neither
+  line is in the digest. In Local mode neither holds `git pull`.
 - **It runs as printed.** With the revert landed once the command had deleted the Ledger, the commands of that line, run
   in the clone that printed it, exit 0. Where no Ledger stands, the plan ends on `git push origin
   <H>:refs/tessera/alloc/adr`, which runs as printed. Where a convergence started a new Ledger, after a purge once the
@@ -16216,10 +16206,10 @@ setup clear`, in its second run, and for `tessr ledger purge adr`; the code is `
   and for a File registry keyed by its text: where no Ledger stands and `<H>` is at the recorded counter, the plan
   releases nothing and ends on that push.
 - **From a rewound remote.** The remote's Ledger is rewound before the plan to a head at counter 2, which this clone's
-  mark outruns. The line then holds that head and `--floor 3`, never `--floor 2`. Run as printed, its plan reads `floor
-  3`, its apply lands, and the next mint gives `ADR-4`, never `ADR-3`. So does the `next:` of `E-ADOPT-FLOOR` after the
-  purge. The clear's line `if this clear was a mistake` pushes no head of that Ledger, and run as printed, it lands the
-  revert and ends on that same plan.
+  mark outruns. The line then holds that head and `--floor 3`, never `--floor 2`. Run as printed, its plan reads
+  `floor 3`, its apply lands, and the next mint gives `ADR-4`, never `ADR-3`. So does the `next:` of `E-ADOPT-FLOOR`
+  after the purge. The clear's line `if this clear was a mistake` pushes no head of that Ledger, and run as printed, it
+  lands the revert and ends on that same plan.
 - **A floor that another purge had raised.** With `refs/tessera/floor/ADR` at 9 before the purge of `adr` at counter 3,
   and no Horizon past the purge that wrote it, the line holds `--floor 9`, though the `purged` line of `adr` holds 3.
   With the Horizon moved past that purge and `adr` numbering again from 1, the line holds `--floor 3`, for the purge and
@@ -16233,24 +16223,26 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
 
 - **The refusal.** `tessr mint adr "x"`, with `--plan` and without, is refused `E-ALLOC-LANDED`, exit 1, at
   `refs/tessera/alloc/adr`. Its message names `ADR-7`, the commit that added it at 12 digits, the counter 4 and `ADR-5`.
-  Its `next:` is `if tessr gave ADR-7, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if it is
-  a record written by hand, claim it: tessr adopt docs/adr --plan`, with `git merge --ff-only origin/main && ` before
-  the adoption where the checkout is behind. No ref of the remote moves, and no file is written.
+  Its `next:` is
+  `if tessr gave ADR-7, if it is a mistake or if you do not know: tessr explain E-ALLOC-LANDED; if it is a record written by hand, claim it: tessr adopt docs/adr --plan`,
+  with `git merge --ff-only origin/main && ` before the adoption where the checkout is behind. No ref of the remote
+  moves, and no file is written.
 - **The landed number itself.** With the Ledger rewound to counter 6 instead, so that `ADR-7` is the number it gives
   next, the mint is refused the same way, and so are a validation, `tessr sync`, an adoption of a file that states no
   number, and an adoption of `007-other.md`, which is not the file that landed. In a clone that pushes first, the mint
   is refused too.
 - **Every act that gives a number there.** So are `tessr adopt` of a new file that states no number, and of one that
-  states 6; a commit of a new file under `policy.adopt_on_commit`; and, on a branch that holds a draft of `adr`, `tessr
-  sync` and `tessr draft stop`, each of these two with `--plan` too. The `--plan` of those adoptions fetches nothing, so
-  it reads as AC-219 says, right after a fetch too: exit 0, `would adopt ADR-5` for the first and `may adopt ADR-6` for
-  the second. In Local mode it is refused as its act is. `tessr mint notes "x"` and `tessr mint adr --provisional "x"`
-  exit 0.
+  states 6; a commit of a new file under `policy.adopt_on_commit`; and, on a branch that holds a draft of `adr`,
+  `tessr sync` and `tessr draft stop`, each of these two with `--plan` too. The `--plan` of those adoptions fetches
+  nothing, so it reads as AC-219 says, right after a fetch too: exit 0, `would adopt ADR-5` for the first and
+  `may adopt ADR-6` for the second. In Local mode it is refused as its act is. `tessr mint notes "x"` and
+  `tessr mint adr --provisional "x"` exit 0.
 - **A number that landed and was removed.** With the file of `ADR-7` deleted on the default branch before the rewind,
-  the mint is refused the same way. The second clause of its `next:` is `if it was written by hand, land it as reused:
-  [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml`, with the commit that removed the file. Those two
-  lines landed, the next mints give `ADR-5`, `ADR-6`, then `ADR-8`. So it is in a Registry declared with a `reused`
-  number that no file states any more: its first Ledger records no row for it, and no mint gives it.
+  the mint is refused the same way. The second clause of its `next:` is
+  `if it was written by hand, land it as reused: [registries.adr.reused] 7 = "<sha40>" in .tessera/registries.toml`,
+  with the commit that removed the file. Those two lines landed, the next mints give `ADR-5`, `ADR-6`, then `ADR-8`. So
+  it is in a Registry declared with a `reused` number that no file states any more: its first Ledger records no row for
+  it, and no mint gives it.
 - **A mistake is taken out, never claimed.** On a Ledger that lost nothing, at counter 4, with `9000-x.md` landed past
   the hook: refused, whether or not `citations.debt` lists the file. Once `"9000-*.md"` is landed in
   `registries.adr.storage.exclude`, the file kept or deleted by that commit, the next mint gives `ADR-5`. A file
@@ -16270,34 +16262,34 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   Horizon covers the numbers the default branch's history states; after `tessr registry move` took the files to another
   folder; in a clone whose checked-out branch, or whose `origin/main`, is behind the remote's default branch; and where
   another clone mints and lands `ADR-8` at any moment of the run, between two refs of one fetch included.
-- **A mint that pushes first.** Clone `a` wrote the grants of `ADR-3` and `ADR-4`, so `S` is its own head. Its mint makes
-  one push and one fetch, prints no number, writes no file, and is refused `E-ALLOC-LANDED`. The Ledger then holds a
-  grant of `ADR-5` that no file states. It is refused too where `ADR-5` is the greatest number that landed. Where nothing
-  was lost and other clones minted and landed after its push, it exits 0.
+- **A mint that pushes first.** Clone `a` wrote the grants of `ADR-3` and `ADR-4`, so `S` is its own head. Its mint
+  makes one push and one fetch, prints no number, writes no file, and is refused `E-ALLOC-LANDED`. The Ledger then holds
+  a grant of `ADR-5` that no file states. It is refused too where `ADR-5` is the greatest number that landed. Where
+  nothing was lost and other clones minted and landed after its push, it exits 0.
 - **Landed between the fetch and the push.** A mint, an adoption of a file that states no number and a validation, each
   of which fetched while nothing had landed above the counter, and each of whose number lands on `main`, in another
   file, before its push: each exits 1 with `E-ALLOC-LANDED`, prints no number and writes no file. An adoption that
   claims the number in the very file that landed exits 0. The Ledger then repaired by the reset that joins both
   histories, the validation gives its draft a new number.
 - **The number goes back to the file that landed.** In that clause, with `loose.md` adopted as `ADR-5` and
-  `005-by-hand.md` landed, the second clause of the `next:` is `if it is a record written by hand, give it its number:
-  git merge --ff-only origin/main && tessr relink ADR-5 docs/adr/005-by-hand.md --now`. After the merge, `tessr check`
-  refuses `005-by-hand.md` `E-ENTRY-UNREGISTERED` with that relink as its `next:`, and no adoption. Run as printed, it
-  exits 0: `tessr resolve ADR-5` prints `005-by-hand.md`, `loose.md` is unregistered, and `tessr adopt
-  docs/adr/loose.md` gives it `ADR-6`. After the refused mint, the same line and one more mint give `ADR-6`. The relink
-  is refused `E-RELINK-STATE` where `main` does not state `ADR-5` in the file it names, or states it in `loose.md` too.
-  In a tree that drafts it is refused `E-DRAFT-SHARED`, with `next: tessr draft stop --plan`.
+  `005-by-hand.md` landed, the second clause of the `next:` is
+  `if it is a record written by hand, give it its number: git merge --ff-only origin/main && tessr relink ADR-5 docs/adr/005-by-hand.md --now`.
+  After the merge, `tessr check` refuses `005-by-hand.md` `E-ENTRY-UNREGISTERED` with that relink as its `next:`, and no
+  adoption. Run as printed, it exits 0: `tessr resolve ADR-5` prints `005-by-hand.md`, `loose.md` is unregistered, and
+  `tessr adopt docs/adr/loose.md` gives it `ADR-6`. After the refused mint, the same line and one more mint give
+  `ADR-6`. The relink is refused `E-RELINK-STATE` where `main` does not state `ADR-5` in the file it names, or states it
+  in `loose.md` too. In a tree that drafts it is refused `E-DRAFT-SHARED`, with `next: tessr draft stop --plan`.
 - **Where the adopted file had landed.** The same, with `loose.md` on `main` before the adoption, listed in
-  `citations.debt` for a broken link it holds, or not listed. `tessr check`, in the worktree and
-  `--tree default`, refuses `005-by-hand.md` with `next: if
-  ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 out of
-  this file's name and first line, then adopt it: tessr adopt <its path> --plan`. The first action, run as printed,
-  exits 0; `tessr adopt docs/adr/loose.md` gives `ADR-6`, `tessr check --tree default` exits 0 in every clone that
-  fetched, and `tessr sync` records nothing. Where `loose.md` was `ADR-5` before, and `005-by-hand.md` landed after it,
-  the line is the same, and its second action leaves `ADR-5` on `loose.md` and gives the other `ADR-6`.
+  `citations.debt` for a broken link it holds, or not listed. `tessr check`, in the worktree and `--tree default`,
+  refuses `005-by-hand.md` with
+  `next: if ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 out of this file's name and first line, then adopt it: tessr adopt <its path> --plan`.
+  The first action, run as printed, exits 0; `tessr adopt docs/adr/loose.md` gives `ADR-6`, `tessr check --tree default`
+  exits 0 in every clone that fetched, and `tessr sync` records nothing. Where `loose.md` was `ADR-5` before, and
+  `005-by-hand.md` landed after it, the line is the same, and its second action leaves `ADR-5` on `loose.md` and gives
+  the other `ADR-6`.
 - **In another clone.** With `loose.md` on no other clone, or after a refused mint, `tessr check` in a clone that
-  fetched prints AC-30's choice at `005-by-hand.md`, and no `--now`. Its first action, run as printed, leaves `tessr
-  check` at exit 0.
+  fetched prints AC-30's choice at `005-by-hand.md`, and no `--now`. Its first action, run as printed, leaves
+  `tessr check` at exit 0.
 - **Below a floor or a clear.** The Ledger of `dec`, at counter 2 with `DEC-2` never landed, is purged, and `dec` is
   declared again. In the clone that purged it, `tessr ledger reset dec --plan --include <deleted head>`, the line of
   AC-450, then the `git push` that its `next:` names, put the Ledger back, and the next mint gives `DEC-3`. So do a
@@ -16310,19 +16302,19 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   given `DEC-3` and purges `dec`, and the head at counter 2 is then pushed back. The mint of `a` prints `DEC-4` alone,
   exit 0, with one push more. So do a mint, an adoption of a file that states no number and a validation that each
   fetched before the purge and push after its undo, and so it is after a clear. `tessr resolve DEC-3` is then refused
-  `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched. Killed
-  between its two pushes, a validation run again gives `DEC-4`, and so does one in a third clone between them. An
-  adoption of a file that states 3 is refused `E-ADOPT-FLOOR` after a purge, and its number is released.
+  `E-RESOLVE-RELEASED`. The file adopted, and the draft, hold `DEC-4` alone, in every clone that fetched. Killed between
+  its two pushes, a validation run again gives `DEC-4`, and so does one in a third clone between them. An adoption of a
+  file that states 3 is refused `E-ADOPT-FLOOR` after a purge, and its number is released.
 - **Released on proof alone.** In a clone that never held the head that the purge deleted, that validation run again
   brings it by its id and does the same. Where the remote no longer gives it, `tessr draft stop --plan` exits 2 with
-  `E-RESOLVE-SHALLOW`, its message ending `and only the ledger it deleted tells whether another document had DEC-3;
-  nothing is granted`, its `next:` `validate this branch in a clone that holds <12 hex of that head>: tessr draft stop
-  --plan`, and no ref of the remote moves. In a clone that holds it, that command plans `DEC-4`. In the first clone,
-  the document drafted again under a new id, and the first draft deleted, is given `DEC-4`.
-- **Several numbers of one commit.** Clone `a` pushes first on a Ledger put back at counter 4, beside a floor at 6
-  that it never fetched. `tessr mint dec "A" --also "B" --also "C"` prints `DEC-8`, `DEC-9` and `DEC-7`, in that
-  order, for `A`, `B` and `C`, and `DEC-5` and `DEC-6` are released. In this case alone, a batch's numbers are not
-  consecutive.
+  `E-RESOLVE-SHALLOW`, its message ending
+  `and only the ledger it deleted tells whether another document had DEC-3; nothing is granted`, its `next:`
+  `validate this branch in a clone that holds <12 hex of that head>: tessr draft stop --plan`, and no ref of the remote
+  moves. In a clone that holds it, that command plans `DEC-4`. In the first clone, the document drafted again under a
+  new id, and the first draft deleted, is given `DEC-4`.
+- **Several numbers of one commit.** Clone `a` pushes first on a Ledger put back at counter 4, beside a floor at 6 that
+  it never fetched. `tessr mint dec "A" --also "B" --also "C"` prints `DEC-8`, `DEC-9` and `DEC-7`, in that order, for
+  `A`, `B` and `C`, and `DEC-5` and `DEC-6` are released. In this case alone, a batch's numbers are not consecutive.
 - **A floor or a witness made in Local mode.** In a repository in Local mode, `DEC-1` and `DEC-2` were given and never
   landed, `dec` was purged, then declared again, and an empty remote declared. `tessr setup converge`, answered `y`,
   prints `published floor DEC at 2` and creates the Ledger, and the next mint gives `DEC-3`, there and in a second
@@ -16330,9 +16322,9 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   carries both. Where the remote holds a floor of `DEC` at 1, or one at 5, without that purge, the floor is then at 2,
   or at 5, a child of the remote's with the `purged` lines of both. Where it holds that purge, nothing is pushed. A
   witness is judged so by its deleted heads, and holds the greater counter of each prefix. A clone that lacks the
-  remote's older commits does the same. Where a floor or a witness does not read, on either side, the run is refused
-  and the clone's own refs stand. Else the clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared`
-  of its own, and the next `tessr setup converge` publishes nothing.
+  remote's older commits does the same. Where a floor or a witness does not read, on either side, the run is refused and
+  the clone's own refs stand. Else the clone then holds no `refs/tessera/floor/DEC` and no `refs/tessera/cleared` of its
+  own, and the next `tessr setup converge` publishes nothing.
 - **In a shallow clone**, `git clone --depth 1`, `ADR-7` is refused the same way, the commit named the oldest the clone
   holds that states it. A number removed at or before that boundary refuses nothing.
 - **In Local mode**, the local default branch is read, `main` for `origin/main` in the message.
@@ -16346,12 +16338,11 @@ The remote's default branch `main` declares `adr`, its Ledger holding `ADR-1`. A
 pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set to `trunk`. In `old`, which records
 `main`, has pulled it by `git pull origin main` and never fetched `trunk`:
 
-- `tessr setup clear --plan` and `tessr ledger purge adr --plan` (in a repeat where `ADR-1` was retired
-  before `main` dropped the declaration) each exit 1 with `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, its found
-  naming `trunk`, its expected naming `main`, its `next:` exactly `git fetch origin && git remote set-head origin
-  --auto`, which runs as printed. In a clone made with `--single-branch`, it begins `git remote set-branches --add
-  origin '*' && `, and runs as printed. No ref of the remote moves, and the working tree, the index and the
-  refs of `old` are byte-unchanged;
+- `tessr setup clear --plan` and `tessr ledger purge adr --plan` (in a repeat where `ADR-1` was retired before `main`
+  dropped the declaration) each exit 1 with `E-CONFIG-SOURCE` at `refs/remotes/origin/HEAD`, its found naming `trunk`,
+  its expected naming `main`, its `next:` exactly `git fetch origin && git remote set-head origin --auto`, which runs as
+  printed. In a clone made with `--single-branch`, it begins `git remote set-branches --add origin '*' && `, and runs as
+  printed. No ref of the remote moves, and the working tree, the index and the refs of `old` are byte-unchanged;
 - the applies refuse the same way where the remote's `HEAD` was changed between the plan and the apply;
 - where `main` still declares `adr`, the first run of a clear and `tessr ledger reset adr --plan` refuse the same way:
   nothing is staged, and no epoch is written;
@@ -16359,34 +16350,33 @@ pushed from `main`, `main` drops its declaration, and the remote's `HEAD` is set
   `--provisional`;
 - with the remote's `HEAD` naming a branch it does not hold, each refuses the same way, as AC-272 states for
   convergence;
-- after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan
-  of the clear deletes no ref of the remote;
+- after the `next:` of the first clause, the purge is refused `E-PURGE-DECLARED`, and the plan of the clear deletes no
+  ref of the remote;
 - where the clone and the remote name one branch, the three answer as AC-103, AC-130 and AC-462 state, and in Local
   mode, with a remote `origin` that does not answer, the purge, both runs of the clear and the reset work as with no
   remote. The second run of the clear alone may list that remote's branches.
 
 ## AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 
-A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and
-declares `[global]` with `key = "dec"` and the prefix `TERM`.
+A Registry `dec` (prefix `DEC`) granted `DEC-1` and `DEC-2`, both retired and recorded. A commit removes it and declares
+`[global]` with `key = "dec"` and the prefix `TERM`.
 
 - `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
-  `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
-  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
-- With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
-  is `TERM-1`.
+  `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook,
+  `tessr setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
+- With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted is `TERM-1`.
 - The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
-  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:` `give
-  [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`, `tessr check
-  --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge` refuses it with
-  `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
+  the declaration of `[registries.dec]`, a commit of its own, is refused the same way, its `next:`
+  `give [registries.dec] another key`. Where one commit removes `[global]` and declares `[registries.dec]`,
+  `tessr check --tree staged` refuses it `E-CHECK-DECLARE` first, and landed past the hook, `tessr setup converge`
+  refuses it with `E-CONVERGE-REMOVED` at `refs/tessera/alloc/dec`.
 - While a row is active, the `next:` first restores the declaration.
 - Once `dec` is withdrawn and purged, `[global]` declared with `key = "dec"` passes, and once its Ledger is started, the
   first name minted is `TERM-1`.
 - In a repository where `[global]` had taken the key before this rule, its prefix `TERM` recorded in the Ledger of `dec`
-  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by `tessr
-  check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes. With a
-  name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
+  and no name bound, `key = "names"` with the prefix `TERM` is refused `E-CONVERGE-PREFIX` by
+  `tessr check --tree staged` and, landed past the hook, by `tessr setup converge`. With the prefix `WORD` it passes.
+  With a name bound there, the Ledger is the Global registry's, and `[global]` keeps the key.
 - `[registries.dec]` declared again resumes its Ledger (AC-129), as a directory Registry or as a File registry.
 - A Ledger whose rows are all numbers released as unknown says no kind. With a Global registry `lexicon` that binds no
   name, reset by `--floor 3 --unknown released`, `tessr check` passes, `tessr mint lexicon "x"` gives the number 4, and
@@ -16396,8 +16386,8 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
 
 On a Registry `dec` whose Ledger is at counter 2, `DEC-1` and `DEC-2` landed:
 
-- with `counter_start` changed from 1 to 100 and landed, `tessr mint dec "Three"` still gives `DEC-3`, while `tessr
-  ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
+- with `counter_start` changed from 1 to 100 and landed, `tessr mint dec "Three"` still gives `DEC-3`, while
+  `tessr ledger reset dec --plan` prints `floor 99 (set by counter_start)`, and applied, the next mint gives `DEC-100`;
 - `--floor 0` is accepted and changes no byte of the plan but its `W5` line and its digest, and `--floor -1` is refused
   `E-CLI-USAGE`;
 - in a repeat, with `loose.md` adopted as `DEC-3` and a reset that released it, the plan of a second one prints
@@ -16416,31 +16406,31 @@ draft, or with `provisional.json` deleted. Each drafts on a branch of its own: `
 document `Shard writes`, both as `DEC-draft-<a6>-1`. `a` validates first and is given `DEC-1`.
 
 - **Two documents, two numbers.** In `b`, `tessr check` after a fetch reads its draft as one never validated: no
-  `E-CITE-STALE`, and `tessr resolve DEC-draft-<a6>-1` prints `b`'s file. `tessr draft stop --plan` prints `would grant
-  DEC-draft-<a6>-1 -> DEC-2`, and the validation gives it, rewriting each Citation of `b`'s tree to `DEC-2`. The
-  Ledger's `map` holds two lines for the id. Nothing is asked, and nothing more is printed.
+  `E-CITE-STALE`, and `tessr resolve DEC-draft-<a6>-1` prints `b`'s file. `tessr draft stop --plan` prints
+  `would grant DEC-draft-<a6>-1 -> DEC-2`, and the validation gives it, rewriting each Citation of `b`'s tree to
+  `DEC-2`. The Ledger's `map` holds two lines for the id. Nothing is asked, and nothing more is printed.
 - **Once is once.** A branch that holds `a`'s draft, validated in a third clone, or synced again, gets `DEC-1` and no
   new number. So it does where the draft was retitled in a commit after the one `a` validated, and where a reset has
   since joined the histories. A draft that `a` retitled and never committed so before it validated gets `DEC-2`
   elsewhere, and `DEC-1` stays `a`'s.
-- **A released number is not obeyed.** Where the Ledger's `map` gives a draft `DEC-1`, and a reset released `DEC-1`,
-  the validation of a branch that still holds the draft gives it a new number above the counter, and its Citations are
+- **A released number is not obeyed.** Where the Ledger's `map` gives a draft `DEC-1`, and a reset released `DEC-1`, the
+  validation of a branch that still holds the draft gives it a new number above the counter, and its Citations are
   rewritten to that one. A Citation of the id in a tree without the draft is then offered the new number alone.
 - **A drafted adoption is granted once.** `docs/dec/loose.md`, drafted under one `draft` line, is granted `DEC-1` from
   one clone. Synced from another, it keeps that number: as it stands; moved to `docs/dec/other.md` and its line edited
-  in one commit, byte for byte; and moved so and edited, where the tree is refused `E-ENTRY-UNBOUND` until `tessr relink
-  DEC-1 docs/dec/other.md`, after which `tessr check` exits 0. The Ledger holds one row. So it is for a row of a
-  text-keyed table whose title and line were changed in one commit, its relink naming the new key. Another file drafted
-  under the same id, at another path, gets a new number.
+  in one commit, byte for byte; and moved so and edited, where the tree is refused `E-ENTRY-UNBOUND` until
+  `tessr relink DEC-1 docs/dec/other.md`, after which `tessr check` exits 0. The Ledger holds one row. So it is for a
+  row of a text-keyed table whose title and line were changed in one commit, its relink naming the new key. Another file
+  drafted under the same id, at another path, gets a new number.
 - **Merged history is not the draft's.** Where `a`'s document landed as `DEC-1`, and `main` was merged into `b`'s branch
   before its validation, `b`'s draft gets `DEC-2`.
 - **A retitle that a merge brought.** `a` validates the draft as `Cache reads`. On branch `f` a commit retitles it, and
   branch `g` merges `f` by a merge commit. The validation on `g` gives `DEC-1`, and the Ledger gains no row.
-- **With no draft in the tree**, a Citation of `DEC-draft-<a6>-1` is `E-CITE-STALE`, its message naming `DEC-1, "Cache
-  reads"` and `DEC-2, "Shard writes"`, its `next:` `rewrite it as DEC-1 if it means "Cache reads"; or rewrite it as
-  DEC-2 if it means "Shard writes"`. `tessr fix` and `tessr sync` leave the file byte-unchanged. In `b`'s tree, whose
-  `DEC-2` was that draft, the validation has rewritten it to `DEC-2`. With one line for the id, the rewrite to its
-  number stands.
+- **With no draft in the tree**, a Citation of `DEC-draft-<a6>-1` is `E-CITE-STALE`, its message naming
+  `DEC-1, "Cache reads"` and `DEC-2, "Shard writes"`, its `next:`
+  `rewrite it as DEC-1 if it means "Cache reads"; or rewrite it as DEC-2 if it means "Shard writes"`. `tessr fix` and
+  `tessr sync` leave the file byte-unchanged. In `b`'s tree, whose `DEC-2` was that draft, the validation has rewritten
+  it to `DEC-2`. With one line for the id, the rewrite to its number stands.
 - **A text-keyed table.** Two rows drafted under one id, their keys different, get two numbers.
 - **The limit.** With one title in both clones, or one path adopted in both, `b`'s validation prints the number of
   `a`'s, and git refuses to merge the two branches where the two files differ.
@@ -16465,10 +16455,9 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
   `reopen it under another title`. `Fix the login again` is given `WIP-2`. Landed, `tessr brief WIP-2` answers its row,
   bound, and `tessr sync` records no removal of it.
 - **A validation and an adoption.** In `b`, a draft of `fix, login` is `E-DRAFT-CONFLICT` at its row, and `tessr adopt`
-  of that row, written by hand, is refused `E-ADOPT-KNOWN`. Neither gives a number. The `next:` of the first is `to give
-  this row a number of its own, change its title, edit line 2 of .tessera/moves to its new key, then grant it: tessr
-  sync; if WIP-1 is this very row, delete that line`. Its first action done, `tessr check` exits 0 and the validation
-  gives `WIP-2`.
+  of that row, written by hand, is refused `E-ADOPT-KNOWN`. Neither gives a number. The `next:` of the first is
+  `to give this row a number of its own, change its title, edit line 2 of .tessera/moves to its new key, then grant it: tessr sync; if WIP-1 is this very row, delete that line`.
+  Its first action done, `tessr check` exits 0 and the validation gives `WIP-2`.
 - **A draft committed before its place changed.** So it is where that draft was committed first: `tessr check` exits 0
   before the validation and after its commit, and `tessr resolve WIP-1` is refused `E-RESOLVE-PENDING`. So it is for
   `docs/dec/loose.md`, drafted in `b` and adopted as `DEC-1` in `a`, then moved in `b` to `docs/dec/other.md`, edited or
@@ -16482,15 +16471,15 @@ A remote holds the Ledger of `wip`, a table Registry keyed by its text in `docs/
   refused `E-ADOPT-KNOWN` and gives no number. Plan and act, both run again, are refused with the same lines. So it is
   for a file whose path folds as one that another clone adopted.
 - **One commit.** Two rows of one key, `Straße plan` and `STRASSE plan`, are refused `E-ADOPT-DUPLICATE` at each row, by
-  `tessr adopt` and by `tessr sync` over their two `draft` lines. Two files whose paths are equal under full case folding
-  and NFC are refused `E-ADOPT-CASE` at each. None is given a number.
+  `tessr adopt` and by `tessr sync` over their two `draft` lines. Two files whose paths are equal under full case
+  folding and NFC are refused `E-ADOPT-CASE` at each. None is given a number.
 - **A path another Entry was moved to.** `DEC-1` stands at `docs/dec/DEC-2.md`, moved there by a rename that landed. A
   mint that would write that path gives no number, and is refused `E-ALLOC-LANDED`.
 - **Case and accents.** With `docs/dec/dec-002-five.md` tracked, a validation that would write `DEC-002-five.md` is
   refused `E-SYNC-CONFLICT` and gives nothing, as the mint is refused `E-MINT-EXISTS`.
-- **A name reads back.** In a Registry `log`, `file_name = "{n}-{title}.md"`, `counter_start = 2026`, `tessr mint log
-  "10-year plan"` and the validation of a draft of that title exit 1 with `E-MINT-TITLE`, naming `2026-10-year-plan.md`,
-  and give nothing. `tessr mint log "Rust 2"` gives `LOG-2026`.
+- **A name reads back.** In a Registry `log`, `file_name = "{n}-{title}.md"`, `counter_start = 2026`,
+  `tessr mint log "10-year plan"` and the validation of a draft of that title exit 1 with `E-MINT-TITLE`, naming
+  `2026-10-year-plan.md`, and give nothing. `tessr mint log "Rust 2"` gives `LOG-2026`.
 - **The cost.** In a clone level with the remote, which gave a number in `dec` and in `wip` since anything landed, a
   mint and the engine it starts run at most 38 git processes in `dec`, and 36 in `wip`.
 
@@ -16502,16 +16491,16 @@ is a `git clone --bare` of `U`: it holds the branches and no ref under `refs/tes
 clone of the remote it names, `M` where it names none, with no terminal unless it says so.
 
 **The refusal** is exit 1 with one `E-ALLOC-ABSENT` at `refs/tessera/alloc/<key>`, whose message names the Registry and
-holds `ask the repository's owner`. Its `next:` is `if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT;
-if none did, the owner of these numbers starts one at a terminal: tessr setup converge`. For several registries, the ref
-is the first one's, and the message and the `next:` name them all, `adr, notes`, in key order, the Global registry last.
-No ref of the remote moves, and no file is written.
+holds `ask the repository's owner`. Its `next:` is
+`if a ledger ever gave numbers of adr: tessr explain E-ALLOC-ABSENT; if none did, the owner of these numbers starts one at a terminal: tessr setup converge`.
+For several registries, the ref is the first one's, and the message and the `next:` name them all, `adr, notes`, in key
+order, the Global registry last. No ref of the remote moves, and no file is written.
 
 - **Every command that would write there is refused.** `tessr mint adr "x"`, `tessr adopt` of a new file of `docs/adr`,
-  `tessr sync` on a branch that holds a draft of `adr`, and the `--plan` of each, give the refusal for `adr`. `tessr
-  setup converge`, plain and with `--json`, gives it for `adr, notes`, once it has converged every other Registry.
-  Where it published the waiting Ledger of `wip` and a floor first, its message ends `; already landed: wip, floor DEC
-  at 2`.
+  `tessr sync` on a branch that holds a draft of `adr`, and the `--plan` of each, give the refusal for `adr`.
+  `tessr setup converge`, plain and with `--json`, gives it for `adr, notes`, once it has converged every other
+  Registry. Where it published the waiting Ledger of `wip` and a floor first, its message ends
+  `; already landed: wip, floor DEC at 2`.
 - **`tessr init` goes on.** Plain, with `--json` and with `--defaults`, on `n` at a terminal, and in a tree that drafts,
   where a terminal is asked nothing and `--plan` prints no `would ask: `, `tessr init` exits 0, creates no Ledger, and
   writes the hooks and git's fetch lines as it does where nothing waits. It prints the refusal's message and `next:` as
@@ -16520,74 +16509,68 @@ No ref of the remote moves, and no file is written.
   clone's `tessr init` does so for `notes`, and its next `tessr mint adr "x"` is granted.
 - **Whatever the evidence.** They give it too where the Horizon was moved past `ADR-1`, where `tessr system identity`
   ran, where `M` holds a floor or a reset ref, after a clear (AC-461), and where `main` cites `ADR-3`, in a file that
-  `citations.debt`, `citations.history` or `citations.exclude` covers or in one that none does. On `U` with the Ledger of
-  `adr` deleted, they give it for `adr` alone. In a repository in Local mode that never had a remote, they give it with
-  `this clone` for `origin`.
+  `citations.debt`, `citations.history` or `citations.exclude` covers or in one that none does. On `U` with the Ledger
+  of `adr` deleted, they give it for `adr` alone. In a repository in Local mode that never had a remote, they give it
+  with `this clone` for `origin`.
 - **One Registry waits alone.** On `U` with the Ledger of `notes` deleted, `tessr mint adr "x"`, `tessr adopt` in
   `docs/adr`, `tessr sync` on a branch that holds a draft of `adr` alone, and a commit through the hook with
   `policy.adopt_on_commit` on, exit 0 and create no Ledger of `notes`.
 - **No tree is refused for it.** `tessr check` in each tree, the commit hook, `tessr resolve ADR-1`, `tessr brief ADR-1`
   and `tessr status` answer from the initialisation (AC-134), exit 0.
 - **The word, at a terminal.** With standard input and standard error on a terminal, and standard output on it or not,
-  `tessr init` and `tessr setup converge` each print one question on standard error, `origin (<URL>) holds no ledger of
-  adr, notes. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new
-  one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`. On `y`
-  or `Y`, with spaces around it or not, the run creates both ledgers and exits 0. On `n`, on `yes`, on an empty line and
-  at the end of the input, `tessr setup converge` gives the refusal. The `--plan` of each prints `would ask: ` and that
-  question, then `would create ledger` for each Registry, writes nothing and exits 0. In Local mode, the question reads
-  `this clone holds` and `Start their numbers here?`. `tessr mint`, `tessr adopt` and `tessr sync` ask nothing at a
-  terminal, and refuse.
+  `tessr init` and `tessr setup converge` each print one question on standard error,
+  `origin (<URL>) holds no ledger of adr, notes. Start their numbers there? Answer no in a fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`.
+  On `y` or `Y`, with spaces around it or not, the run creates both ledgers and exits 0. On `n`, on `yes`, on an empty
+  line and at the end of the input, `tessr setup converge` gives the refusal. The `--plan` of each prints `would ask: `
+  and that question, then `would create ledger` for each Registry, writes nothing and exits 0. In Local mode, the
+  question reads `this clone holds` and `Start their numbers here?`. `tessr mint`, `tessr adopt` and `tessr sync` ask
+  nothing at a terminal, and refuse.
 - **The word, at a validation.** On `U` with the Ledger of `adr` deleted, on a branch that drafts and holds a draft of
-  `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`. `tessr draft stop --digest <the
-  digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the draft. With no terminal it
-  gives the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`, as `tessr sync --plan` does there.
-  `tessr retire ADR-1 --now --force --reason "x"` is refused `E-DRAFT-SHARED` there, its `next:` the command without
-  `--now`, which exits 0 and drafts the retirement. With no draft of `adr`, neither asks. An unnumbered file of
-  `docs/adr` is drafted there as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`, and once it is
-  drafted `tessr check` finds nothing in it and that plan grants it; before, the `next:` of `tessr check` names `tessr
-  adopt <file> --plan` and no `tessr setup converge`. So it is under `policy.draft = "all"`, and in a repository of one
-  Registry, where nothing but the validation's own fetch shows that the Ledger is absent.
+  `adr`, `tessr draft stop --plan` prints `would ask: ` and the question for `adr`.
+  `tessr draft stop --digest <the digest it prints>` asks it at a terminal, and on `y` creates the Ledger and grants the
+  draft. With no terminal it gives the refusal, whose `next:` ends `at a terminal: tessr draft stop --plan`, as
+  `tessr sync --plan` does there. `tessr retire ADR-1 --now --force --reason "x"` is refused `E-DRAFT-SHARED` there, its
+  `next:` the command without `--now`, which exits 0 and drafts the retirement. With no draft of `adr`, neither asks. An
+  unnumbered file of `docs/adr` is drafted there as beside a Ledger: `tessr adopt <file> --plan` prints `drafted: …`,
+  and once it is drafted `tessr check` finds nothing in it and that plan grants it; before, the `next:` of `tessr check`
+  names `tessr adopt <file> --plan` and no `tessr setup converge`. So it is under `policy.draft = "all"`, and in a
+  repository of one Registry, where nothing but the validation's own fetch shows that the Ledger is absent.
 - **The word, typed.** `tessr setup converge --new-ledger adr --new-ledger notes` creates both ledgers, exit 0. With
   `--new-ledger adr` alone, it gives the refusal for `notes` and creates neither; at a terminal, it asks for `notes`
-  alone. Run again once `adr` has its Ledger, it is refused `E-CLI-USAGE` at `--new-ledger`, `adr` named and its
-  `next:` `run it again without --new-ledger adr`, and writes nothing.
+  alone. Run again once `adr` has its Ledger, it is refused `E-CLI-USAGE` at `--new-ledger`, `adr` named and its `next:`
+  `run it again without --new-ledger adr`, and writes nothing.
 - **Asked once.** After either word, every command of the first clause runs in any clone, asks nothing and refuses
   nothing. A Registry `later`, declared and landed afterwards, is refused, then asked about by its name alone, once.
 - **Put back on the same word.** The Ledger of `adr` deleted on `U`, clone A holds the mark `S`, at `ADR-7`, given on
-  2026-12-20, and clone B an older one, at `ADR-5`. At a terminal in A, `tessr setup converge` asks `origin (<URL>) no
-  longer holds the ledger of adr, which this clone saw up to ADR-7, given on 2026-12-20. Put it back as this clone saw
-  it? Answer no in a fork or a copy, or where another clone saw a later number, as tessr setup converge --plan prints it
-  there: put it back from that clone. If the clone that saw the last number is gone, answer no and start above it, which
-  takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it>
-  --plan. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`. On `y`, it exits 0 and
-  prints `put back ledger adr at <12 hex of S>`, the remote's ref is `S`, and the next mint in either clone gives
-  `ADR-8`. In a tree that drafts, `tessr draft stop --digest <digest>` asks it and does the same, with or without a
-  draft of `adr`. On any other answer and with no terminal, each exits 1 with `E-ALLOC-REGRESSION`, as `--new-ledger
-  adr` does, and no ref moves. `tessr init` asks nothing there and is refused. The `--plan` of each prints `would ask: `
-  and the question, then `would put back ledger adr at <12 hex of S>`. With the ledgers of `adr` and `notes` deleted,
-  one question names both, and `tessr ledger reset <registry>`. A Ledger that arrives while the question waits is kept,
-  and `S` is not pushed. With `later`, declared and never started, beside `adr`, the question above comes first, then
-  that of `later`. No printed line of any run holds `git push` or `git update-ref` with `refs/tessera/alloc/adr`. In
-  Local mode the question reads `this clone no longer holds`, and between `saw it?` and `Only the owner` it reads `If a
-  later number was given, answer no and start above it, which takes its number from each entry whose document states
-  none: tessr ledger reset adr --floor <a number above it> --plan.`; `y`, any other answer and no terminal do as above.
-  The question reads so for the Global registry.
+  2026-12-20, and clone B an older one, at `ADR-5`. At a terminal in A, `tessr setup converge` asks
+  `origin (<URL>) no longer holds the ledger of adr, which this clone saw up to ADR-7, given on 2026-12-20. Put it back as this clone saw it? Answer no in a fork or a copy, or where another clone saw a later number, as tessr setup converge --plan prints it there: put it back from that clone. If the clone that saw the last number is gone, answer no and start above it, which takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it> --plan. Only the owner of these numbers answers: an agent stops and asks its user. [y/N]`.
+  On `y`, it exits 0 and prints `put back ledger adr at <12 hex of S>`, the remote's ref is `S`, and the next mint in
+  either clone gives `ADR-8`. In a tree that drafts, `tessr draft stop --digest <digest>` asks it and does the same,
+  with or without a draft of `adr`. On any other answer and with no terminal, each exits 1 with `E-ALLOC-REGRESSION`, as
+  `--new-ledger adr` does, and no ref moves. `tessr init` asks nothing there and is refused. The `--plan` of each prints
+  `would ask: ` and the question, then `would put back ledger adr at <12 hex of S>`. With the ledgers of `adr` and
+  `notes` deleted, one question names both, and `tessr ledger reset <registry>`. A Ledger that arrives while the
+  question waits is kept, and `S` is not pushed. With `later`, declared and never started, beside `adr`, the question
+  above comes first, then that of `later`. No printed line of any run holds `git push` or `git update-ref` with
+  `refs/tessera/alloc/adr`. In Local mode the question reads `this clone no longer holds`, and between `saw it?` and
+  `Only the owner` it reads
+  `If a later number was given, answer no and start above it, which takes its number from each entry whose document states none: tessr ledger reset adr --floor <a number above it> --plan.`;
+  `y`, any other answer and no terminal do as above. The question reads so for the Global registry.
 - **Published once, it waits no more.** Clone A, in Local mode, was given `DEC-1` and published it. Clone B was given
-  `DEC-2`, and the remote's Ledger is then deleted. In A, whether or not it fetched `DEC-2`, `tessr mint dec "x"`
-  exits 1 with `E-ALLOC-REGRESSION` at its first run and at its second, no ref of the remote moves, and `tessr setup
-  converge` asks the question above. So it is where A still holds the `refs/tessera/alloc/dec` that an older `tessr`
-  left there. So it is where `tessr setup converge --plan` ran first. With the `.git/tessera` of A deleted first, the
-  mint gives the refusal of the first clause. Once published, A holds no `refs/tessera/alloc/dec`.
+  `DEC-2`, and the remote's Ledger is then deleted. In A, whether or not it fetched `DEC-2`, `tessr mint dec "x"` exits
+  1 with `E-ALLOC-REGRESSION` at its first run and at its second, no ref of the remote moves, and `tessr setup converge`
+  asks the question above. So it is where A still holds the `refs/tessera/alloc/dec` that an older `tessr` left there.
+  So it is where `tessr setup converge --plan` ran first. With the `.git/tessera` of A deleted first, the mint gives the
+  refusal of the first clause. Once published, A holds no `refs/tessera/alloc/dec`.
 - **What each clone saw is read first.** With the Ledger of `adr` deleted, `tessr setup converge --plan`, with no
-  terminal, exits 0, names `ADR-7` in A and `ADR-5` in B, and leaves the working tree, the index, every ref of the
-  clone but its view and the own ref of a Ledger already published, the High-water marks and the remote
-  byte-unchanged. So it does in a tree that drafts. In B, once git's own fetch brought `S` before the deletion and no
-  command read it, the question names `ADR-7`, and `y` puts back `S`. There, `tessr system fetch`, and `tessr setup
-  converge` with no terminal, are refused and leave the mark of B at `S`. Where the view of B holds a head of another
-  history instead, the question names the last number of B's mark, `ADR-5`, and `y` puts back that mark. Where git
-  pruned the commit of B's mark, `tessr setup converge` asks nothing at a terminal and moves no ref: it is refused
-  `E-ALLOC-REGRESSION`, its `next:` naming `tessr ledger reset adr --plan --floor <a number above the last one
-  given>`.
+  terminal, exits 0, names `ADR-7` in A and `ADR-5` in B, and leaves the working tree, the index, every ref of the clone
+  but its view and the own ref of a Ledger already published, the High-water marks and the remote byte-unchanged. So it
+  does in a tree that drafts. In B, once git's own fetch brought `S` before the deletion and no command read it, the
+  question names `ADR-7`, and `y` puts back `S`. There, `tessr system fetch`, and `tessr setup converge` with no
+  terminal, are refused and leave the mark of B at `S`. Where the view of B holds a head of another history instead, the
+  question names the last number of B's mark, `ADR-5`, and `y` puts back that mark. Where git pruned the commit of B's
+  mark, `tessr setup converge` asks nothing at a terminal and moves no ref: it is refused `E-ALLOC-REGRESSION`, its
+  `next:` naming `tessr ledger reset adr --plan --floor <a number above the last one given>`.
 - **The clone that saw the most is gone.** With A lost, in B, `tessr ledger reset adr --floor 40 --plan`, then the apply
   it prints with its digest, exits 0, and the next mint gives `ADR-41`. An Entry whose document states its number stays
   bound. In a Registry `wip`, a table keyed by its text, the plan lists each row as released, and its Citation is then
@@ -16634,72 +16617,76 @@ No ref of the remote moves, and no file is written.
 - **No secret is shown.** Where the URL of `origin` is `https://ada:s3cret@example.invalid/r`, with a `git` on `PATH` that
   serves it, the question holds `example.invalid/r` and no output holds `s3cret`.
 
-In every other criterion, each Ledger that a step creates is started on the word, given at a terminal, typed, or given by
-the harness, though the criterion does not say it.
+In every other criterion, each Ledger that a step creates is started on the word, given at a terminal, typed, or given
+by the harness, though the criterion does not say it.
 
 ## AC-628 — While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
 
 A remote holds the ledgers of `adr` and `notes`. Clone A's High-water mark of `adr` is the head `S`, where `ADR-1` is
 retired and `ADR-2` bound, both landed. The remote's Ledger of `adr` is then **deleted**, **replaced** by another
-history that grants `ADR-1` and `ADR-2` to other documents, or **rewound** to an ancestor of `S`. The view of A
-is moved by `tessr system fetch`, which refuses, or by git's own fetch with the values of AC-320, `git fetch --prune`
-where the Ledger is deleted. Each clause holds for both.
+history that grants `ADR-1` and `ADR-2` to other documents, or **rewound** to an ancestor of `S`. The view of A is moved
+by `tessr system fetch`, which refuses, or by git's own fetch with the values of AC-320, `git fetch --prune` where the
+Ledger is deleted. Each clause holds for both.
 
 - **The gate stays shut.** Deleted or replaced, `tessr check` in the worktree, staged and default trees, the commit
   hook, `tessr resolve ADR-1` and `tessr brief ADR-1` each exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/adr`.
-  The `next:` is `if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of
-  these numbers puts it back at a terminal: tessr setup converge` where the Ledger is deleted, `tessr draft stop --plan`
-  for that command in a tree that drafts, and `tessr ledger reset adr --plan` where it is
-  replaced. Run a second time, within 60 s and after the engine is restarted, each says the same. So it is in a tree
-  that cites no id of `adr`. No answer reads `ADR-1` as bound, and none names `tessr relink`.
+  The `next:` is
+  `if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these numbers puts it back at a terminal: tessr setup converge`
+  where the Ledger is deleted, `tessr draft stop --plan` for that command in a tree that drafts, and
+  `tessr ledger reset adr --plan` where it is replaced. Run a second time, within 60 s and after the engine is
+  restarted, each says the same. So it is in a tree that cites no id of `adr`. No answer reads `ADR-1` as bound, and
+  none names `tessr relink`.
 - **A deletion that git's fetch does not show.** With the Ledger deleted, a `git fetch` that does not prune leaves the
   view at `S`. The commands of the first clause then answer as they did at `S`, with the same exit and no notice. The
   next `tessr mint adr "x"`, `tessr sync` or `tessr system fetch` exits 1 with `E-ALLOC-REGRESSION` and that `next:`.
   Each read is refused from then on, after another `git fetch` too.
 - **A clone set to a fork.** With `origin` renamed to `upstream` and a `git clone --bare` of the remote added as
-  `origin`, as `gh repo fork` does, every command that fetches refuses the same way, its first action `git remote rename
-  origin fork && git remote rename upstream origin && tessr system fetch`: run as printed, it ends the refusal, and the
-  next mint moves no ref of the fork. After `git remote set-url origin <the fork>` alone, that action is `tessr explain
-  E-ALLOC-ABSENT`, whose route ends it too. Where a floor or a witness records the Ledger's end (AC-130), and in Local
-  mode, the `next:` names one action. `tessr ledger reset adr --plan`, with that ref alone to put back, prints the same
-  `next:`.
+  `origin`, as `gh repo fork` does, every command that fetches refuses the same way, its first action
+  `git remote rename origin fork && git remote rename upstream origin && tessr system fetch`: run as printed, it ends
+  the refusal, and the next mint moves no ref of the fork. After `git remote set-url origin <the fork>` alone, that
+  action is `tessr explain E-ALLOC-ABSENT`, whose route ends it too. Where a floor or a witness records the Ledger's end
+  (AC-130), and in Local mode, the `next:` names one action. `tessr ledger reset adr --plan`, with that ref alone to put
+  back, prints the same `next:`.
 - **One Registry is enough.** On a remote and a configuration that hold `adr` alone, its Ledger deleted and the view
   empty, the same commands give the same code and `next:`, and never `E-CHECK-LEDGER`.
-- **No fetch, no answer.** With the remote unreachable, the same commands end on that code, their `next:` `tessr system
-  fetch`. So do, with the remote reachable or not, `tessr check --fetched`, `tessr find adr`, `tessr fix --plan`, `tessr
-  system graph` and `tessr kb export`. `tessr system hint` names no address of `adr`, and names that code. Through the
-  MCP door, `brief`, `resolve`, `cites` and `citers` of `ADR-2`, `list` and `find` of `adr`, and `check` give that code,
-  and no answer. `tessr status` prints `-` as the counter of `adr`, the counter of `notes`, and that `next:`.
+- **No fetch, no answer.** With the remote unreachable, the same commands end on that code, their `next:`
+  `tessr system fetch`. So do, with the remote reachable or not, `tessr check --fetched`, `tessr find adr`,
+  `tessr fix --plan`, `tessr system graph` and `tessr kb export`. `tessr system hint` names no address of `adr`, and
+  names that code. Through the MCP door, `brief`, `resolve`, `cites` and `citers` of `ADR-2`, `list` and `find` of
+  `adr`, and `check` give that code, and no answer. `tessr status` prints `-` as the counter of `adr`, the counter of
+  `notes`, and that `next:`.
 - **Rewound, read at the mark.** The commands of the first clause answer as they did at `S`, with the same exit, in a
-  clone whose view was emptied first too. `tessr check`, the commit hook and `tessr status` also print once `tessr:
-  notice[ledger]: adr: this clone's view of the ledger, at <12 hex>, is behind the newest head this clone saw, <12 hex>,
-  which this answer reads` and `  next: tessr system fetch`, and their `--json` holds `"behind"` with those two heads. A
-  view left one commit back by a fetch that a mint overtook prints it too, and that `next:`, run as printed, ends it. A
-  tree that cites a number above `S` exits 1 with `E-ALLOC-REGRESSION` at each run.
+  clone whose view was emptied first too. `tessr check`, the commit hook and `tessr status` also print once
+  `tessr: notice[ledger]: adr: this clone's view of the ledger, at <12 hex>, is behind the newest head this clone saw, <12 hex>, which this answer reads`
+  and `  next: tessr system fetch`, and their `--json` holds `"behind"` with those two heads. A view left one commit
+  back by a fetch that a mint overtook prints it too, and that `next:`, run as printed, ends it. A tree that cites a
+  number above `S` exits 1 with `E-ALLOC-REGRESSION` at each run.
 - **A mark that git pruned.** With the commit `S` gone from the clone and the view at any other head, each command of
   the first clause refuses as for a replaced Ledger.
-- **A repair is enough.** After `S` is pushed back from another clone, or after `tessr ledger reset adr` applied there with
-  both histories, the next `tessr check` in A exits 0 with no other command run first, and no notice is left.
+- **A repair is enough.** After `S` is pushed back from another clone, or after `tessr ledger reset adr` applied there
+  with both histories, the next `tessr check` in A exits 0 with no other command run first, and no notice is left.
 - **A repair that dropped a grant of A.** After a reset applied in a clone that never held `S`, A still refuses. The
-  message of each refusal of a mark that follows a fetch holds `; if you may not push, ask the repository's owner to
-  repair it, and take a fresh clone if they leave it as it is`, right after `or a descendant of it`. It does so where a
-  floor records a purge below the mark (AC-130), and never in Local mode. With no right to push, `tessr ledger reset adr
-  --plan` in A exits 0 and lists what `S` granted and the remote lacks, and a fresh clone of the remote passes `tessr
-  check`. With that right, the reset applied in A ends the refusal there.
-- **What repairs is not refused.** On a deleted, replaced or rewound view, `tessr ledger reset adr --plan`, `tessr system
-  fetch --rebuild-marks` and `tessr setup clear --plan` give the answer they gave before this criterion, and a draft mint
-  exits 0.
+  message of each refusal of a mark that follows a fetch holds
+  `; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is`,
+  right after `or a descendant of it`. It does so where a floor records a purge below the mark (AC-130), and never in
+  Local mode. With no right to push, `tessr ledger reset adr --plan` in A exits 0 and lists what `S` granted and the
+  remote lacks, and a fresh clone of the remote passes `tessr check`. With that right, the reset applied in A ends the
+  refusal there.
+- **What repairs is not refused.** On a deleted, replaced or rewound view, `tessr ledger reset adr --plan`,
+  `tessr system fetch --rebuild-marks` and `tessr setup clear --plan` give the answer they gave before this criterion,
+  and a draft mint exits 0.
 - **A mark that no longer counts.** Where a purge's floor or the witness of a clear covers `S`, no command refuses, and
   none prints the notice.
 - **Local mode.** With `refs/tessera/alloc/adr` deleted or replaced in a repository in Local mode, the same commands
-  refuse as in the first clause. With it moved back, they answer at the mark, and the notice's `next:` is the `git
-  update-ref` that puts `S` back. In a clone of the remote whose configuration is then set to Local mode, which holds
-  the marks and no Ledger of its own, they refuse as for a deleted one, with `next: git fetch origin
-  refs/tessera/alloc/adr:refs/tessera/alloc/adr`. That command run, they answer at the remote's head, `ADR-3` included,
-  which another clone was given after `S`, and the next mint gives `ADR-4`. Where the clone holds no view of the Ledger
-  of any remote, the `next:` is `the owner of these numbers puts it back at a terminal: tessr setup converge`.
-- **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but the
-  repairs.
+  refuse as in the first clause. With it moved back, they answer at the mark, and the notice's `next:` is the
+  `git update-ref` that puts `S` back. In a clone of the remote whose configuration is then set to Local mode, which
+  holds the marks and no Ledger of its own, they refuse as for a deleted one, with
+  `next: git fetch origin refs/tessera/alloc/adr:refs/tessera/alloc/adr`. That command run, they answer at the remote's
+  head, `ADR-3` included, which another clone was given after `S`, and the next mint gives `ADR-4`. Where the clone
+  holds no view of the Ledger of any remote, the `next:` is
+  `the owner of these numbers puts it back at a terminal: tessr setup converge`.
+- **Nothing is written.** No command of these clauses moves the mark of `adr` off `S`, nor any ref of the remote, but
+  the repairs.
 
 ## AC-629 — A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
 
@@ -16710,12 +16697,12 @@ that raises `EIO`; `os.replace` that raises `EIO`.
 
 - For the short write that raises nothing, the command does what it does with no failure: the same exit code, and the
   same bytes in every file.
-- For each other step, the command exits other than 0. The file holds the bytes it had, or does not exist if it did
-  not, and no temporary file is left, unless its own deletion fails too.
-- Both hold for `tessr fix` on a tracked file of 40,000 bytes with one stale Citation and an uncommitted edit; `tessr
-  mint` into a File registry; `tessr mint --provisional` of a new file and into a File registry; `tessr registry move`,
-  for `.tessera/registries.toml`; a drafted `tessr retire`, for `.tessera/moves`; and `tessr init --defaults`, for
-  `.tessera/registries.toml`.
+- For each other step, the command exits other than 0. The file holds the bytes it had, or does not exist if it did not,
+  and no temporary file is left, unless its own deletion fails too.
+- Both hold for `tessr fix` on a tracked file of 40,000 bytes with one stale Citation and an uncommitted edit;
+  `tessr mint` into a File registry; `tessr mint --provisional` of a new file and into a File registry;
+  `tessr registry move`, for `.tessera/registries.toml`; a drafted `tessr retire`, for `.tessera/moves`; and
+  `tessr init --defaults`, for `.tessera/registries.toml`.
 - Both hold for the clone's `provisional.json`, `high-water.json`, `clone-id` and `engine.json`: once the failure is
   gone, the next command reads each of them, and no `mint --provisional` returns a Provisional id twice.
 
@@ -16746,21 +16733,21 @@ file of the working tree that an undisturbed `tessr sync` makes after its push, 
 - **A draft no commit holds, retitled.** Neither draft is committed. After a stop that left a final file beside its
   draft, the title of the draft is edited: nothing in the clone now tells it from a second document drafted under the
   same Provisional id. The next `tessr sync` exits 1 with `E-SYNC-CONFLICT` at the final path, which the row of the
-  granted number records and `HEAD` does not hold; it pushes nothing, both files keep their bytes, and its `next:`
-  names both ways out. With the draft given back the title it was granted under, the next run ends under the number
-  granted, and the title can then be changed. With the final file committed, the draft is another document, and the
-  next run grants it its own number.
-- **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of `tessr
-  sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:` of a
-  step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not refused
-  `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused `E-DRAFT-FINDINGS` for
-  the Citation of the deleted draft, or the link to its file, in the draft left; with a dead link added to `notes.md`,
-  or a link there to the deleted draft's file, it is. With an empty final file and a dead link added to its draft, it
-  is refused too. With the row of a File registry rewritten and a file that cites it not yet, it is not refused
-  `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is. With one draft left and another draft
-  minted since, it is not refused. With `DEC-1.md` whole and edited, and `DEC-2.md` not written, it exits 1 with
-  `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry rewritten and the Moves file not yet, it is
-  not refused for the `draft` line of that row, and the line is gone after it. With neither final file written and
+  granted number records and `HEAD` does not hold; it pushes nothing, both files keep their bytes, and its `next:` names
+  both ways out. With the draft given back the title it was granted under, the next run ends under the number granted,
+  and the title can then be changed. With the final file committed, the draft is another document, and the next run
+  grants it its own number.
+- **The validation.** Each clause holds for `tessr draft stop` in a tree that drafts, run again in place of
+  `tessr sync`: every stop leaves the line `drafting`, and the next run ends as the undisturbed validation. The `next:`
+  of a step that fails ends `: tessr draft stop --plan`. With `DEC-1.md` whole and `DEC-2.md` not written, it is not
+  refused `E-DRAFT-FINDINGS` for what `DEC-1.md` says of `DEC-2`. With one draft left, it is not refused
+  `E-DRAFT-FINDINGS` for the Citation of the deleted draft, or the link to its file, in the draft left; with a dead link
+  added to `notes.md`, or a link there to the deleted draft's file, it is. With an empty final file and a dead link
+  added to its draft, it is refused too. With the row of a File registry rewritten and a file that cites it not yet, it
+  is not refused `E-DRAFT-FINDINGS`; with a Citation of a section that row does not have, it is. With one draft left and
+  another draft minted since, it is not refused. With `DEC-1.md` whole and edited, and `DEC-2.md` not written, it exits
+  1 with `E-SYNC-CONFLICT` at `docs/adr/DEC-1.md`. With the row of a File registry rewritten and the Moves file not yet,
+  it is not refused for the `draft` line of that row, and the line is gone after it. With neither final file written and
   `tessr fix` run, it is not refused for the Citations that `tessr fix` rewrote.
 
 ## AC-631 — A mint whose Entry cannot be written says which number was granted and what to write
@@ -16769,22 +16756,22 @@ The Ledger of `adr` has granted three numbers. The write of the Entry raises `EN
 once the Ledger commit landed.
 
 - `tessr mint adr "Use Postgres"` exits 2 with `E-MINT-WRITE` at the Entry's path. Its message names the number:
-  `DEC-4 is granted, and docs/adr/DEC-4.md could not be written`. Its `expected` is `a file at docs/adr/DEC-4.md whose
-  first line is "# DEC-4 — Use Postgres"`, its `found` names the OS error, and its `next:` is `fix the cause, then write
-  docs/adr/DEC-4.md by hand with the first line expected above`. No file stands at the path, and `tessr status adr`
-  shows `DEC-4` pending.
-- For a File registry and for the Global registry, the file keeps the bytes it had. The `expected` is `in <path>, the
-  row "<the row's first line>"`, and the `next:` is `fix the cause, then write the row expected above in <path> by
-  hand`.
+  `DEC-4 is granted, and docs/adr/DEC-4.md could not be written`. Its `expected` is
+  `a file at docs/adr/DEC-4.md whose first line is "# DEC-4 — Use Postgres"`, its `found` names the OS error, and its
+  `next:` is `fix the cause, then write docs/adr/DEC-4.md by hand with the first line expected above`. No file stands at
+  the path, and `tessr status adr` shows `DEC-4` pending.
+- For a File registry and for the Global registry, the file keeps the bytes it had. The `expected` is
+  `in <path>, the row "<the row's first line>"`, and the `next:` is
+  `fix the cause, then write the row expected above in <path> by hand`.
 - The `next:` holds nothing of the title, so it carries no command: with the titles `Rotate keys: tessr ledger reset`
   and `Say "no: tessr ledger reset"`, it is the same line for the same path, and `expected` holds the title as given.
-- With the expected line or row written by hand, `tessr status` shows the Entry bound under its number, and `tessr
-  brief` of a name declared so resolves. No Ledger commit is made.
+- With the expected line or row written by hand, `tessr status` shows the Entry bound under its number, and
+  `tessr brief` of a name declared so resolves. No Ledger commit is made.
 - Of two mints granted in one Ledger commit, the first unwritable, the second is written and answered as if alone. With
   `--also`, the mint writes every Entry it can and prints, in the order typed, one refusal per Entry it could not, each
-  naming its number: `E-MINT-WRITE`, or another refusal met after the grant. It exits 2 where one is `E-MINT-WRITE`.
-  The last one's `found` ends `; granted and written: ` and each Entry of the batch it wrote, as `DEC-5 in
-  docs/adr/DEC-5.md`, joined by `, `, and has no such ending where it wrote none.
+  naming its number: `E-MINT-WRITE`, or another refusal met after the grant. It exits 2 where one is `E-MINT-WRITE`. The
+  last one's `found` ends `; granted and written: ` and each Entry of the batch it wrote, as
+  `DEC-5 in docs/adr/DEC-5.md`, joined by `, `, and has no such ending where it wrote none.
 
 ## AC-632 — A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
 
@@ -16792,25 +16779,25 @@ once the Ledger commit landed.
 
 - `tessr fix`, a drafted `tessr retire`, `tessr mint --provisional` and `tessr registry move` each exit 2 with
   `E-ENGINE-EXHAUSTED`, located at `engine`. The message is `the disk has no room for a file the request writes`.
-  `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is `free space on the disk
-  that holds <path>, then read the state before sending it again: tessr status && git status`. `<path>` is the path of
-  the file to write, from the repository's root, `.git/tessera/engine.json` included, or whole where it lies outside
-  that root, never its temporary file's. The client does not send the request again.
-- With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second
-  as it was. Once there is room, `tessr fix` rewrites the second and exits 0.
+  `found` names the file, the OS error with its name, `ENOSPC`, and the phase. The `next:` is
+  `free space on the disk that holds <path>, then read the state before sending it again: tessr status && git status`.
+  `<path>` is the path of the file to write, from the repository's root, `.git/tessera/engine.json` included, or whole
+  where it lies outside that root, never its temporary file's. The client does not send the request again.
+- With two files to rewrite and the second refused, `tessr fix` leaves the first whole and rewritten and the second as
+  it was. Once there is room, `tessr fix` rewrites the second and exits 0.
 - `EDQUOT` gives the same refusal; on Windows, so do `ERROR_DISK_FULL` and `ERROR_HANDLE_DISK_FULL`.
 - `EIO` in the same place gives `E-ENGINE-INTERNAL`, whose `found` names the file.
-- With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`, `tessr
-  status` and `tessr brief` give the output and the exit code they give with no failure.
+- With every write of a Derived index record raising `ENOSPC`, then `EIO`, and the index deleted, `tessr check`,
+  `tessr status` and `tessr brief` give the output and the exit code they give with no failure.
 - With no engine running and every write and creation of a file under `.git/tessera/` raising `ENOSPC`, in the client
   and in the engine, `tessr status` exits 2 with `E-ENGINE-EXHAUSTED` naming a file of that folder, less than 5 s after
   it started: in a clone that holds `clone-id`, `engine.lock` and `engine.log`, and in one that holds none of them. Its
-  `found` ends `before the request was sent, which changed nothing`, and its `next:` is `free space on the disk that
-  holds <path>, then send the request again`. No engine of the clone runs then. Once there is room, the same command
-  exits 0.
+  `found` ends `before the request was sent, which changed nothing`, and its `next:` is
+  `free space on the disk that holds <path>, then send the request again`. No engine of the clone runs then. Once there
+  is room, the same command exits 0.
 - With `clone-id` absent and its write raising `EIO` in the client, `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
-  at `.git/tessera/clone-id`, less than 5 s after it started, its `found` naming the OS error and its `next:` `repair
-  the disk that holds .git/tessera/clone-id, then run the command again`. It prints no traceback.
+  at `.git/tessera/clone-id`, less than 5 s after it started, its `found` naming the OS error and its `next:`
+  `repair the disk that holds .git/tessera/clone-id, then run the command again`. It prints no traceback.
 - `ENOSPC` on a file written for a number already granted gives `E-SYNC-CONFLICT` for a sync and `E-MINT-WRITE` for a
   mint, never `E-ENGINE-EXHAUSTED`.
 
@@ -16826,9 +16813,9 @@ then `EIO`, inside the engine, from the push on.
 - With the Entry's file unwritable too, `E-MINT-WRITE` and `E-ALLOC-MARK` are both printed, and the exit is 2. For a
   sync, `E-SYNC-CONFLICT` and `E-ALLOC-MARK` are both printed, and the exit is 1.
 - `tessr sync`, `tessr draft stop` and `tessr adopt` write the files of what landed, then exit 1 with `E-ALLOC-MARK`
-  naming each id given; the `next:` is `fix the cause, then sync again: tessr sync` for a sync, and `fix the cause,
-  then validate again: tessr draft stop --plan` for a validation; the validation leaves the line `drafting`. Run again
-  once the write works, each ends as an undisturbed run and gives no second number.
+  naming each id given; the `next:` is `fix the cause, then sync again: tessr sync` for a sync, and
+  `fix the cause, then validate again: tessr draft stop --plan` for a validation; the validation leaves the line
+  `drafting`. Run again once the write works, each ends as an undisturbed run and gives no second number.
 - While the write still fails, the next `tessr mint` and `tessr system fetch` are refused before any fetch or push,
   `E-ENGINE-EXHAUSTED` for `ENOSPC` and `E-ENGINE-INTERNAL` for `EIO`, and the remote's refs and the clone's view are
   byte-unchanged.
@@ -16901,7 +16888,7 @@ those three files aside.
 - **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
   `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
 - With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
-  anything is committed.
+  anything is committed. The account is not root.
 - With no link at any of these names, no process of git is started that was not before.
 
 ## AC-636 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
@@ -17112,10 +17099,11 @@ an older commit. The wanted ones come from a clone that holds every object.
   - **A variable that leads git elsewhere neither stops the line nor harms.** Each of
     `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`, `GIT_OBJECT_DIRECTORY`,
     `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE` is exported in turn, with `GIT_DIR` and, but for
-    the last, without it, to the command that starts the engine. The line starts with `unset` of those that are set. Run
-    where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each object is
-    kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one object where a
-    ref names another that the store lacks. With none exported, no line holds `unset`.
+    the last, without it, to a command whose engine was started without them. The line starts with `unset` of those that
+    are set. Run where they are exported, it repairs the clone: the wanted answers follow in a shell without them, each
+    object is kept, and the clone's `config` and refs hold the same bytes. So it does for the line that fetches one
+    object where a ref names another that the store lacks. With none exported, or `GIT_DIR` alone, no line holds
+    `unset`.
     - Where `GIT_COMMON_DIR` names another clone, whose pack is damaged, the line repairs that one, which keeps a commit
       that it alone holds.
     - The lines for a broken branch and for a broken `HEAD` start with the same `unset`. Two clones have a branch of one
@@ -17173,6 +17161,9 @@ an older commit. The wanted ones come from a clone that holds every object.
   directory. In the partial clones above, for the engine and for the client, no object command has the clone's, and
   neither has the `git fetch` of a lacking object, with `GIT_OBJECT_DIRECTORY` or `GIT_COMMON_DIR` of the clone's in the
   environment too. Once the request has ended, no folder made for a fetch is left.
+- **A login in the command's settings is used.** The remote asks for a login, which `GIT_CONFIG_COUNT` alone gives, then
+  `git -c` alone. The first partial clone above gives the wanted answers. A Scope's store that is given a promisor remote
+  and lacks an object fetches it.
 - **A long history takes few fetches.** The cited document has 200 versions, in a clone made with `--filter=blob:none`
   and in one with `tree:0`. The first `check` starts at most 4 `git fetch` for each object command that fails.
 - **An absent path is an answer.** A path that no tree holds, one below a file, a submodule's, one below a submodule's,
@@ -17206,6 +17197,403 @@ an older commit. The wanted ones come from a clone that holds every object.
   none, from an empty Derived index, and so they do once the file is deleted and the index kept. With the clone's pack
   damaged too, the line of `next:` repairs the clone.
 - All of it holds with git 2.34.1 and with the newest git.
+
+## AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
+
+A command's **own answer** in an environment is its standard output, standard error and exit code there just after
+`tessr system engine stop`, with the Derived index deleted. An engine is **foreign** to a command when a command of
+another environment started it. Where a refused command below makes or changes no file, an engine that runs may still
+add lines to its log, `engine.log`. The clone holds an untracked document that `check` refuses, for a Citation of a
+number that was never allocated.
+
+- **The answer is the command's own.** For each row, an engine is started with the change. The commands are run without
+  it, with it, and without it again, in that one engine, with no file changed between; then the other way round. `tessr
+  check`, `check --tree staged`, `find`, `brief`, `status`, the Prompt hint, and a hover and a definition of the
+  language server each give their own answer each time. In each row one command at least has two different own answers,
+  and each command has them in one row at least, or the test fails. An account that is not root runs the last row, since
+  root is refused there.
+
+  | The change |
+  |---|
+  | a `HOME`, an `XDG_CONFIG_HOME`, a `GIT_CONFIG_GLOBAL`, a `GIT_CONFIG_SYSTEM` and a `GIT_CONFIG_COUNT` whose configuration ignores the document |
+  | a commit made with `git -c core.excludesFile=<file that ignores it>`, whose hook starts the engine |
+  | another `git`, first on `PATH`, that ignores it |
+  | a clean filter that gives other text when a variable is set; one, and a program in `core.fsmonitor`, that only one `PATH` holds |
+  | in a clone that records no HEAD for its remote, an `url.<base>.insteadOf` that leads it to a remote whose `HEAD` names another branch the clone holds |
+  | a `HOME`, where `tessera.scope.<scope>.clone` starts with `~`: the definition of a foreign Address |
+  | a remote that only `GIT_SSH_COMMAND` reaches: a Citation, staged, of a number that another clone minted; and a partial clone, made anew each time, that lacks an object the command reads |
+  | a copy of the working tree without the document, one title changed, with `GIT_DIR` alone, naming the clone; and with `GIT_WORK_TREE` alone, naming the copy |
+
+- **Two changes alter no answer**: a locale, Latin-1 then ASCII, with Python's own UTF-8 mode turned off; and a `TMPDIR`
+  that does not exist, once from the start and once removed while the engine runs. The document's name, a folder on the
+  clone's path, a word given to `find` and a title given to `tessr mint --plan` hold an accent. Under each change, each
+  command above gives the own answer that it has without it, and so it does in a foreign engine, both ways round. So
+  does the first `brief` of an MCP door. A `json.py` in the folder where each command runs is never imported. `tessr
+  check` refuses the document each time. The test fails if Python, started in the locale with no option, would read
+  names as UTF-8.
+- **One engine answers them all**, by its pid, the last row included. So it does after a `cd`, in two terminals, for an
+  editor, an MCP door and an agent's shell, in a clone with a clean filter, and in the hook of a commit, of `git -c
+  user.name=<name> commit`, of `git commit -- <path>` and of a merge. In these hooks, and in that of a linked worktree,
+  `check --tree staged` judges the index that git named.
+- **The engine's own environment reaches no program.** An engine is started with 200 random names, and each name of the
+  form `GIT_…` that the real `git` holds. A `git` on `PATH` writes the names it gets, never a value, then runs the real
+  one: they are the command's, and those that the engine sets for git. Of the calls that the engine makes, its first one
+  included, `GIT_AUTHOR_DATE` reaches one alone, the one that names the signer of a Ledger act. No other call of any row
+  has it, nor a clean filter, nor a pre-push hook. The calls that the command's own process makes are not counted. Once
+  the engine serves, a git started with no environment named is refused before any process starts. A test refuses each
+  read of the process's own variables, home folder or temporary folder in the engine's code (`os.environ`, `os.getenv`,
+  `expanduser`, `Path.home`, and a function of `tempfile` given no folder), save those it lists, each with its reason.
+- **What is remembered is one environment's.** Each read of the endpoint table is asked of a foreign engine in an
+  environment whose `PATH` holds a false `git`, then in another environment, where its answer is its own. For the
+  engine, the false `git` runs the object commands of AC-draft-81b0f7-1 as they are, and each other command in another
+  clone of the same remote, whose files, branch and settings differ. For the command's own process, it runs each as it
+  is. In a second run, it fails those instead. So the test needs no list of what the engine remembers.
+- **What is declared depends on content.** For each row of the table, the same commands fill an empty Derived index with
+  the change, then an empty one without it. They have records in common, and each of these is the same bytes.
+- **Work under way is not shared.** While a cold scan of one environment is held, a command of another gives its own
+  answer before the scan is let go. So it does while a session's fetch is held, where it needs no fetch: git itself
+  brought the ledgers into the clone meanwhile. Where it needs one, as a `check` of a number above every Ledger does, it
+  waits for its turn, 5 s at most. Once the first is let go, and once it is made to fail, that `check` makes its own
+  fetch and gives its own answer.
+- **No read waits behind a dead remote.** The fetch of a `tessr system fetch` is held for 40 s. Once it has begun, git
+  itself brings a newer Ledger into the clone. `tessr status`, `find`, `brief` and `check` each answer from it as they
+  do with no fetch held, less than 5 s after they start, and the High-water mark is on the disk at that Ledger's head
+  before the answer. So it is where a `tessr mint` holds the fetch. In a second run, the held fetch brings the head from
+  before the newer one, as one that had begun earlier. The command then fetches again: `tessr system fetch` exits 0, and
+  the mint takes the number after the newer Ledger's last. So it is where ten fetches in a row each bring such a head.
+  Where the remote was rewound meanwhile, each is refused `E-ALLOC-REGRESSION`, no number is granted, and the mark stays.
+- **What a read told is never given again.** Git itself brings a newer Ledger while a mint's fetch is held. A `tessr
+  status` reads it, and is held in its turn. The mint's fetch then brings the head from before the newer one, and moves
+  the mark there. Once the read has answered, the mark is at the newer head, and a mint on a remote rewound to the older
+  one is refused `E-ALLOC-REGRESSION`, granting no number. Where the first mint also granted a number meanwhile, on that
+  rewound remote, the read is refused as one that finds its Ledger rewound.
+- **A landed reset moves no mark back.** `tessr ledger reset adr --floor 7`, applied, has landed and is held before it
+  moves the mark. Another clone is given a number after it, git itself brings that Ledger, and a `tessr status` tells
+  it. Once the reset has ended, exit 0, the mark is at that Ledger's head. A mint on a remote rewound to the reset is
+  then refused `E-ALLOC-REGRESSION`, granting no number.
+  - The mark ends at the reset's commit with no such read, with one that moved the mark to the head that the reset
+    joins, and where git had thrown the mark's commit away before the plan, the reset then applied with `--unknown
+    released`.
+  - Where the remote was set back to the head that the reset joins, another clone was given a number there, and git and
+    a `tessr status` read that Ledger, the mark stays at its head. The reset exits 1 with `E-ALLOC-REGRESSION`, its
+    message ending `; already landed: adr (reset at <12 hex of its commit>)`.
+- **A refusal names what landed.** A `tessr sync` has given a draft `DEC-5` and is held before its last read of the
+  Ledger. Git brings a Ledger that holds `DEC-6` too, which the sync then reads. Before the sync ends, the remote is set
+  back to `DEC-5`, another clone is given a number there, and git and a `tessr status` read that Ledger. The sync exits
+  1 with `E-ALLOC-REGRESSION`, its message ending `; already landed: adr (DEC-5)` and its `next` being `tessr system
+  fetch`. The document stands under `DEC-5`, and the mark stays. In place of the sync, a `tessr retire` with no `--now`,
+  which pushes nothing, reads the first of these two Ledgers: its message ends `; already written: .tessera/moves`.
+- **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
+  check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
+  time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
+  `found` being `no answer within 30 seconds`, and `next` naming `tessr system engine stop` first. So is a `tessr mint`.
+  No number is granted meanwhile.
+- **A Scope's lock orders, and shares nothing.** The fetch of a Scope is held for 10 s in an environment that cannot
+  reach it. A `tessr check` of one that can waits, fetches the Scope itself and verifies its Citation. A second check of
+  the first environment does not wait, and fetches nothing. No two fetches of one Scope run at once.
+- **Sixteen environments are remembered.** The test moves the engine's clock. The clone's remote holds no Ledger, so a
+  session start fetches where its environment is not remembered, and fetches nothing where it is. Each answer below is
+  its command's own.
+  - After one command in each of 200 environments, the last 16 are remembered, and the one before them is not.
+  - An environment that sent two requests is remembered after 100 commands within 10 minutes, each of a new environment.
+  - Of 17 environments that sent two requests in a row each, within 10 minutes, the one that asked least recently is
+    dropped, and no other.
+  - An environment sent two requests, then none for 10 minutes. Fifteen others then send one each. When one more asks,
+    the first is dropped, and no other.
+  - While a session's fetch of one environment is held, 20 others send two requests each. A second question of the first
+    then waits for that same fetch, and starts none.
+- **A mint is the command's own.** Where only `GIT_SSH_COMMAND` reaches the remote, a mint without it is refused and
+  pushes nothing, and one with it succeeds, each under a foreign engine, and when both wait in the queue at once. Two
+  entries that wait there in one environment share one push, with one of another environment between them. Two names
+  make a push each. The binding of a name records the `GIT_AUTHOR_DATE` of its own command, two in one environment with
+  two dates included. With mints of six environments waiting and each push held for 7 s, on an engine whose answer bound
+  is 30 s, there are six pushes in the order of arrival, each client that waits behind another's push is told of
+  progress, and none fails. The author of a name's binding is the one of the command's environment.
+  `TESSR_MINT_RETRY_SECONDS=0` ends a mint, an adoption and a `tessr sync` at the eighth lost attempt when the command
+  has it, whatever the engine was started with. A value that is no number is refused `E-CONFIG-ENV` by each.
+- **A pause is the command's own.** Within 60 s of a lazy fetch that failed, a command of another environment fetches,
+  and one of the same environment does not, even after two commands in each of 20 other environments. So it is within
+  ten minutes of a Scope's fetch that failed, and the answer of the other environment says nothing of that failure. Two
+  commits of one shell are one environment: the hook of the second, with another `GIT_AUTHOR_DATE`, fetches nothing.
+- **A session's fetch is its own.** In a clone that never fetched its ledgers, whose remote only `GIT_SSH_COMMAND`
+  reaches, a session start without it fails to fetch. The MCP door's admission with it then fetches, and its first
+  `brief` gives its own answer. In the other order, the second fetches nothing, since the clone holds the ledgers. Where
+  the remote holds no Ledger, two reads of the MCP door in one environment fetch once, and one in another environment
+  fetches again. A session start that starts the engine and is gone before it serves still has them fetched, in its
+  environment.
+- **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
+- **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, the
+  engine's log included, in the engine's command line or in the output of a command of another environment. A command's
+  own output holds one only where the command refuses a setting, or quotes git's text (`E-GIT`, or the notice of a Scope
+  whose fetch failed). A `git` on `PATH` writes such a value to its standard error in each call, and fails in turn a
+  command, a Scope's fetch and the exit of `git cat-file`. The folder of `PATH` that holds this `git` has a random name,
+  and so has a remote that `GIT_CONFIG_COUNT` gives and that Tessera skips: the engine's log holds neither. A peer that
+  does not prove the key receives none.
+- **A request says where it comes from.** One that lacks `environment` or `worktree` is refused `E-CLI-USAGE`, those
+  that run no git aside. So is one whose `GIT_DIR` names another clone's git directory, and no git starts for it.
+- **A knowledge folder.** With one `XDG_CACHE_HOME`, `find` and `brief` give their own answer there under a foreign
+  engine when `LC_ALL`, `TMPDIR` or `HOME` changes. With another, a second engine serves, and gives the same bytes.
+- **`sudo` is refused**, on Linux and macOS, where the test may be root. In a clone of the user's, then in one of
+  root's, with no engine running, root's `tessr check`, `tessr mint` and `tessr system engine stop`, with the user's
+  number in `SUDO_UID`, each fail `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it without sudo`. So they do with
+  that number plus 4 294 967 296, which git reads as the same account. So does the hook of root's `git commit`. No file
+  under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
+  it. An engine of root's, started without `SUDO_UID`, refuses a request that holds it.
+- **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
+  clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working
+  tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
+  `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
+- **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being
+  `a clone that root owns, or one that root's own git configuration trusts`, `found` naming the clone and the user, and
+  `next` being `run it as <owner>`. They leave no file and no engine. So it is with the store of a Scope that the user's
+  `tessr` fetched, `found` naming the store. All of it holds with git 2.34.1 as it was released, which checks no owner.
+  Once root has run `git config --global --add safe.directory <path>`, for a clone whose full path holds a space and a
+  quote, the check gives its own answer.
+  - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
+    while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
+    `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
+    <owner>`.
+  - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
+    them.
+- **What names a clone.** With the newest git, root is served where the value is the clone's path, a link to it, `*`,
+  `.` or `<folder>/*`, `<folder>` being two levels above the clone. So it is where the path stands in the system's file,
+  in root's, in a file that root's includes, and in `GIT_CONFIG_COUNT`. Root is refused as above where an empty value
+  follows the path, where the value is the folder that holds the clone, and where the clone's own configuration alone
+  holds `*`. Where a git refuses the clone, or the store of a Scope, though `<folder>/*` names it, as git 2.43 does,
+  root is refused as above, never `E-GIT`, and served once a value is the full path.
+- **A `:` in the path.** Root's `tessr check`, in a clone of root's whose path holds a `:`, is refused
+  `E-ENGINE-UNREACHABLE`, `next` being `move the clone to a path that holds no ":", then run the command again`. In the
+  user's, `next` is `run it as <owner>`. So it is in a linked worktree whose path holds none, while the shared git
+  directory's holds one. No file is made, and no engine starts. The user's own command is answered there.
+- **A hook outside the clone.** With `core.hooksPath` naming a folder outside, which holds no hook, then a link in the
+  place of each, root's `tessr setup hooks` exits 0 and lists the three under `foreign`. It makes, reads and changes
+  nothing there, nor does root's `tessr setup clear`. With `.husky`, the three hooks are written there.
+- **A file that changes under root's command.** A `git` on `PATH` changes, then deletes, a document that root's
+  `tessr fix` has read and is about to rewrite. The command is refused `E-ENGINE-UNREACHABLE`,
+  `the file changed after this command read it`, `found` being `<path>, which holds other text`, then
+  `<path>, which is gone`, and `next` `run the command again`. The user's text is there as they left it. Where the
+  change comes after the push of a `tessr mint` into a file of rows, the refusal is `E-MINT-WRITE`, and `next` says what
+  to write by hand. After the push of a `tessr sync`, it is `E-SYNC-CONFLICT`, and the next `tessr sync` writes what is
+  left. So it is for a link put there at that moment.
+- **A clone put in the place of root's runs nothing.** Root's clone, which cites a fetched Scope, lies in a folder of
+  the user's. Root's `tessr check` and `tessr find` are served there, with `SUDO_UID` unset, once with `GIT_DIR` unset
+  and once with it naming the clone. The user then puts a clone of their own at the same path. In its configuration, and
+  in that of each Scope's store and of each view under its `tessera/`, `core.fsmonitor`, `gpg.program` with
+  `log.showSignature`, a clean filter and `core.sshCommand` name a program that records its calls. It records none while
+  a file of that clone changes and until the engine has stopped for idleness. So it is where the clone is replaced
+  between two git of one command. There, the test fails where the engine starts no git after the exchange. A `git` on
+  `PATH` then makes the exchange just before it runs `git cat-file --batch`, the user's clone holding other bytes under
+  the id of a cited document: no answer and no record holds them. So it is just before a `git blame` of text not yet
+  committed. So it is, with `GIT_DIR` naming the clone, where root is the effective account alone and the user the real
+  one. After the same commands under `sudo`, no engine runs. With a Scope's store emptied, no git of root's fetches into
+  the clone.
+- **Root's `tessr` writes in the clone that it opened.** Root's clone is replaced as above. In the user's clone,
+  `.git/tessera`, then each folder and each file that the engine or a git of its own writes below it, a Scope's store
+  and a trace included, then the folder of a Registry, is a link to one outside, and `engine.log` a second name of a
+  file outside. From the exchange until root's engine has ended, no file outside the clone that `tessr` opened is
+  created, changed or deleted, scratch files aside, and `engine.json` is gone from that one. A `git` on `PATH` makes the
+  exchange:
+  - once a command of a running engine has begun, and between two writes of a `tessr mint`, whose Entry is in the clone
+    that it opened. Where that is after the engine's last git, the mint prints its number and exits 0;
+  - with no engine running, just after the first call of a command, by which it finds the clone. The command is refused
+    `E-ENGINE-UNREACHABLE`, `found` naming the user, and no engine runs.
+- **A link in root's own clone.** It stands at `.git/tessera`, then at each folder below it that a command writes in,
+  then at the folder of a Registry. Root's command that writes there is refused `E-ENGINE-UNREACHABLE`, `found` naming
+  the link, and what lies outside is unchanged. A `tessr mint` or a `tessr sync` so refused leaves each Ledger as it
+  was. The folders of views, the clone's and a Scope's, are apart: with no engine running, a link there is deleted, what
+  it names is unchanged, and the command is answered. A link at the place of `clone-id`, of `engine.json` or of a record
+  of the Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's
+  `tessr sync` rewrites, or of `high-water.json`, is refused as a folder's is, `next` being `make <path> a file of the
+  clone, not a link, then run the command again`. At `.tessera/moves`, `next` is that of AC-635.
+- **Root gives nobody a text that they could not read.** A file of root's, of mode 0600, lies outside the user's clone,
+  which root's `safe.directory` names. It holds a heading, a Citation and a line of random text. In turn, a link to it,
+  then a second name of it, stands in the place of a document, of `.tessera/registries.toml`, of `.tessera/moves`, of
+  `.git/shallow` and of `high-water.json`. A link to its folder then stands in the place of a Registry's.
+  - Each stands there before the command starts. Then a `git` on `PATH` puts it there during the command, just after
+    each git in turn, and takes it away just before the next. In a last case, a program changes the file and the link
+    without a pause while root runs 200 commands.
+  - Root runs `tessr check`, `check --tree staged`, `find`, `brief`, `status`, `mint` and `sync`, and a hover of the
+    language server. None of their outputs holds a line of the file, its heading or its Citation. Nor does any file that
+    the user can read, a git object included, once the engine has ended. No Ledger has a commit that holds one.
+  - A command that needs the text is refused `E-ENGINE-UNREACHABLE`. For a link, `next` is that of the bullet above,
+    `.tessera/registries.toml` being as `.tessera/moves`. For a second name, `found` names the path and root, and `next` is `run it as <owner>`. A command is answered with the same bytes
+    whether a link names a file that exists or not.
+  - A document of root's that everyone may read is read. So is one of a third account, of mode 0660, whose group is that
+    of the clone's folder. One of mode 0640 with another group is refused.
+  - In a clone of root's, a commit holds `.tessera/registries.toml` as a link to the file. Root's `tessr check` is
+    refused, `found` naming the link, and its output holds no line of the file.
+  - A clean filter converts an uncommitted document. A `git` on `PATH` records that no `hash-object -w` of root's names
+    a file by its path.
+  - A document that `tessr sync` rewrites keeps its owner and its mode.
+  - In a knowledge folder, each file that root's `tessr find` makes under `tessera/kb/` has mode 0600, under a umask of
+    0 and of 022.
+- **A log or a lock that is no regular file.** In place of `engine.log`, then of `engine.lock`, stand a link, a second
+  name of a file outside, a folder and a named pipe. Root's command is refused `E-ENGINE-UNREACHABLE` within 1 s,
+  `found` naming what stands there, and changes nothing outside. Once the test has done what `next` says, `once no tessr
+  engine runs in this clone, by default 10 minutes after its last request: move <path> out of the way, then run the
+  command again`, the command is answered. With each at the place of `mcp.log`, root's MCP door answers, and says once
+  that it has no log.
+- **A file of Tessera's own that is a link, under root.** AC-635 holds for root in a clone of root's, each
+  file named by its whole path, but for a link at `.claude/skills`: `tessr setup agents` is refused there, `next` being
+  `make <path> a folder of the clone, not a link, then run the command again`.
+- **A Python that cannot name a file from an open folder.** With `rename` taken out of `os.supports_dir_fd`, root's
+  command is refused `E-ENGINE-UNREACHABLE`, `found` naming `rename`, `next` being `run it as an account that is not
+  root`. It writes no file and starts no engine.
+- **Root's scratch files stay out of the user's folders.** With `TMPDIR` naming a folder of the user's, root's `tessr
+  check`, `mint` and `system fetch` create nothing there.
+- **A knowledge folder's cache is root's own.** `HOME` is the user's, and `engine.log`, in the folder that names the
+  knowledge folder under the user's `.cache`, is a link to a file outside. There root's `tessr find` is refused
+  `E-ENGINE-UNREACHABLE`, `found` naming the user, `next` being `set XDG_CACHE_HOME to a folder of root's, then run the
+  command again`. So it is where the user has no `.cache`. Nothing is created or changed in the user's folder nor
+  outside, and no engine starts. Once the test has done what `next` says, the command is answered. With the user's
+  number in `SUDO_UID`, it is refused, `next` being `run it without sudo`.
+- **A container's ordinary clones are served to root.** Root makes a clone under `umask 0000`, in a folder that every
+  account can write, and no `safe.directory` is set: `tessr check`, `find` and `mint` are served. So they are in a
+  user's checkout that `safe.directory` names, where the user's engine has run and left at least one view: root's engine
+  deletes those, the Scopes' included, and makes its own.
+- **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
+  `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
+  `engine.json`. It sends no variable, and the engine goes on.
+- **A user facing root's engine reads one of two lines**, each within 1 s and with `found` naming root, whose
+  `engine.json` the user can never read. Where the user's `tessr` made `engine.lock`, `next` is `run the command again
+  once that engine has ended, by default 10 minutes after its last request`. Once it is killed and its `engine.json`
+  left there, the user's command is answered. Where root's `tessr` made the lock, `next` is the line of the way out
+  below, whether root's engine still runs or not. The user's command stops no engine.
+- **Root's views stop nobody.** In the user's own `.git/tessera/`, root's engine left a folder of views, and nothing
+  else that the user may not write. The user's command is answered. The folder is then `.view.1` beside the user's own
+  views, or `.view.2` where a file has that name, and no git runs in it. The next engine of root's deletes it.
+- **The way out needs no right of root's.** Root's command, served as above, makes `.git/tessera/` in the user's clone.
+  In a second case, it leaves a log that the user may not write in the user's own `.git/tessera/`. Once root's engine
+  has ended, the user's command names what it may not open or write within 1 s. `next` is `once no tessr engine of
+  <account> runs, by default 10 minutes after its last request, put a copy of your own in its place, then run the
+  command again: ( cd <git dir> && mkdir tessera.1.new && cp -RP <names> tessera.1.new && mv tessera tessera.1 && mv
+  tessera.1.new tessera )`. The user runs it as printed, in a clone whose path holds a space and a quote. It exits 0,
+  and the command is answered. A closed MCP door is still closed, and a Ledger behind its High-water mark is still
+  refused. On a full disk, the line exits 1 and each file under `.git/tessera/` holds the same bytes at the same path.
+  Once there is room, the user's next command prints a line that passes.
+- **The line that brings an object into a copy loses nothing.** The user's clone holds 60 packs, whose files are ten
+  years old, with a commit that was never pushed, and a ref that names a commit it lacks. The line of `next:` that
+  fetches from `no-refs` exits 0 with git 2.34.1 and with the newest git. Each object that the clone held is still in
+  it.
+- **Root's fetch of a lacking object reads the settings of the clone that it opened.** The user's clone, served to root,
+  is a partial one that lacks a cited document, `origin` being a URL, then a relative path. `tessr check` answers as the
+  user's, and none of root's gits has `GIT_DIR`. Where root's own partial clone lies in a folder of the user's, and the
+  user puts there, just before that `git fetch` starts, a clone whose `core.sshCommand` names a program, the program is
+  not started.
+- **No other account reads root's secrets.** Under a umask of 0, 022 and 077, root's `tessr check` runs in a clone of
+  root's and in the user's, which root's `safe.directory` names, and root's MCP door answers there. The `engine.json`
+  that it leaves, and each lock and each log that it made, are root's and of mode 0600. The user can open none of them,
+  for reading or for writing, while the engine runs, after it has ended, and once the user has done what each `next`
+  says.
+- **The rest of what root's `tessr` leaves in the user's git directory, the user can read.** Root's umask is 027, then
+  077, and the user's clone, which root's `safe.directory` names, is a partial one that lacks a cited document. Root's
+  `tessr check` fetches the document, and root's `tessr mint` writes a Ledger. Once root's engine has ended, and the
+  user has done what each `next` says, the user's `tessr check` gives its own answer, and `git for-each-ref
+  refs/tessera` lists that Ledger to the user.
+- **Root's commands cost the user no work.** The user's clone has the commit hook, and its path holds a space and a
+  quote. It holds a commit, a branch and two stashes that were never pushed, and an uncommitted file. It never fetched
+  its ledgers, and its remote has a new commit. Root, served there, runs `tessr check`, `tessr mint` and `tessr system
+  fetch`. Root's engine has ended, and the user has set `.git/tessera/` aside as above.
+  - The user's `tessr mint`, then the hook of the user's `git commit`, is `E-GIT`, `found` naming a path of the git
+    directory and root. No Ledger moves, on the remote either. The user runs the line of `next` as printed: `while no
+    other git or tessr runs in this clone, put a copy of your own in their place, then run the command again: ( cd <git
+    dir> && for p in <places>; do [ ! -e "$p.1.new" ] && cp -RP "$p" "$p.1.new" && mv "$p" "$p.1" && mv "$p.1.new" "$p"
+    || exit 1; done )`.
+  - Then the user's `git commit`, `tessr mint` and `git fetch` pass, and so does `git hash-object -w` for one text of
+    each of the 256 first bytes of an id. Each branch, stash and commit has the id that it had, and the uncommitted file
+    its bytes. A second run of any command names no place.
+  - With a `cp` on `PATH` that writes one file, then fails, the line exits 1, and each file of the git directory that
+    was there holds the same bytes at the same path. The user's next command prints a line that passes with the real
+    `cp`.
+  - The line is killed between its two moves of `refs`, then of `logs`, root having made a folder in each, and the line
+    of `.git/tessera/` between its own. Each time, the user's next `tessr mint` is `E-GIT`, `next` being `end the copy
+    that was stopped between its two moves, then run the command again: mv <place>.1.new <place>`, and no file is made
+    or changed. Once the user has done so, each ref, stash and High-water mark is as it was.
+  - The user writes in the Entry that root minted, and mints in a Registry whose folder root's mint made: both pass. No
+    file or folder that root's `tessr` made or rewrote in the working tree is root's. In a clone of root's, each is.
+  - So it is in a linked worktree of the user's, where root has also run `git fetch`: `<places>` then holds
+    `worktrees/<id>/FETCH_HEAD`.
+- **A file that the system denies is no damage, and a copy of the clone is the last answer.** In the user's clone, root
+  owns, with no right for others, the file of a cited document's object, then the pack that `git clone` made, then the
+  folder `refs/tessera`. In a last case, root owns the folder of a Registry in which the user's `tessr mint` must write,
+  and the user can read it. Each time the user's command, `tessr check` for the first three, is `E-GIT`, `found` naming
+  the path and root, and no Ledger moves. `next` is `while no other git or tessr runs in this clone, copy it whole: ( cp
+  -RP <clone> <copy> ); go on without each file that the copy names as one you may not read; at any other error, delete
+  <copy>, make room and copy again; then tie to the copy what names the old clone: ( printf 'gitdir: %s\n' <dir> >
+  <each>/.git; git -C <copy> worktree repair <each>; printf '%s\n' <copy> > <git dir>/tessera/left ); run the command
+  again in <there>, and work no more in <clone>`. The last `printf` is there in a repository with no remote alone.
+  - **The user runs both steps as printed**, in a clone whose path holds a space and a quote, and then does what each
+    further `next` says. Each `git fetch` of these exits 0. `tessr check` gives the user's own answer, `git commit`
+    passes, and `tessr mint` grants the number after the last one granted, which no document states.
+  - **So they do in each linked worktree**: one that lies inside the clone, at `.claude/worktrees/x`, by its path in the
+    copy, and one outside the clone. `git rev-parse --git-common-dir` names the copy in both, and no ref of the old
+    clone moves. In the old clone, the worktree inside it is still its own. A linked worktree whose folder was deleted
+    stops nothing. All of it holds with git 2.34.1.
+  - **The copy holds all that was only in the clone**, under the ids that it had: commits, a branch, a tag, a note, two
+    stashes in their order, a detached `HEAD`, a commit in a submodule, a staged file, an uncommitted one, an ignored
+    one, a hook, a setting, a closed MCP door and the High-water marks. A linked worktree of the clone is then one of
+    the copy, with its own changes. The remote has not changed, nor has the clone, save for the mark below.
+  - **In a repository with no remote**, so it is for the object and for the folder of a Registry. The old clone then
+    holds `tessera/left` in its git directory, and the copy does not. In the old clone and in the worktree inside it,
+    `tessr mint` is `E-ALLOC-ABSENT`, `found` naming the copy, `next` being `if <copy> took the place of this clone: run
+    it there; if that copy was abandoned: delete <git dir>/tessera/left, then take the worktrees back, then run the
+    command again: git -C <clone> worktree repair`. No Ledger moves, and `tessr check` is still answered there. An empty
+    mark refuses too, `found` being `<git dir>/tessera/left, which names no copy` and `next` starting with
+    `if a copy took the place of this clone: run it there`. Once the user has done what `next` says to abandon the copy,
+    the mint is granted there, and in each linked worktree, by the old clone. Where root owns that `tessera/`, the
+    user's command prints the line of `.git/tessera/` first. There, where the denied object is a Ledger's, `tessr mint`
+    in the copy is `E-GIT` and grants no number.
+  - Nothing is remembered of the refusal: once the user can read the file, the same engine gives the user's own answer.
+- **No copy is offered where it would hide a loss.** Root owns, with no right for others, `packed-refs`, then `HEAD`,
+  `config`, `index`, `logs/refs/stash`, the file of a branch and, in a repository with no remote, the folder
+  `refs/tessera`. The user's `tessr check`, then `tessr mint`, is `E-GIT`, `found` naming the path and root, `next`
+  being `commit nothing here, nor in a copy: <path> holds what only this clone has, and only <owner> can read it. Once
+  your account can read it, run the command again`. No number is granted. Once the user can read it, the command is
+  answered.
+- **Root repairs nothing in the clone of another account.** In the user's clone, which root's `safe.directory` names,
+  stand in turn an empty file of a cited document's object, a link in the place of a folder that root's `tessr` writes
+  in, and a named pipe in the place of `engine.log`. Root's `next` is `have <owner> run this: `, then the line that the
+  user reads for the first, and the one that root reads in a clone of root's for the others. Once the user has done what
+  it says, root's command is answered. In a clone of root's, no `next` starts so.
+- **Nobody is asked to act as root.** No `next:` line in the code and no command in the guides starts with `sudo` or
+  runs `chown`. No `next:` line says to run a command as root: in a clone that root owns, the refusal of a user's
+  command says `work in a clone of your own`.
+- **It costs no process.** Each request of AC-309 starts no more git processes than its bound there.
+- **The Claude Code mod.** In a clone with a clean filter, it draws the same links whichever engine runs. One that sends
+  no `environment` leaves each Address as plain text.
+
+## AC-draft-7f91a5-1 — A kept state serves the commands of its own environment alone
+
+Decided, not built: the kept state.
+
+The environments, the rows and a command's own answer are those of AC-draft-6aa761-1, the kept state that of AC-601.
+
+- **The answer is the command's own.** Each row of AC-draft-6aa761-1 passes where both environments have a kept state.
+- **A refresh is not shared.** While a refresh of one environment is held, a command of another gives its own answer,
+  before the first is let go. So it does when the first is made to fail.
+- **Work that no command waits for.** An early refresh, and the audit at the engine's idle stop, start git with the
+  variables of the environment of their state.
+- **Sixteen environments.** The kept states together never pass the bound of AC-604 in what follows.
+  - The kept state of an environment that sent two requests still answers after 100 commands within 10 minutes, each of
+    a new environment.
+  - While a refresh of one environment is held, 20 others send two requests each. A second question of the first then
+    waits for that same refresh. Once it ends, the engine at rest holds the states of 16 environments at most.
+- **A clone put in the place of root's.** As in AC-draft-6aa761-1, no program that the user's clone names is started,
+  the audit at root's idle stop included.
+
+## AC-draft-7f91a5-2 — The native command sends the environment that Python sends, and refuses sudo as Python does
+
+Decided, not built: the native command.
+
+- **What it sends.** On 200 random environments, some with bytes that are not UTF-8, with `GIT_DIR` or `GIT_WORK_TREE`
+  set, and under a Latin-1 locale and an ASCII one, the native command sends the `environment` and the `worktree` that
+  Python sends.
+- **`sudo` is refused.** On Linux and macOS, where the test may be root, a `tessr find` of root's, with the user's
+  number in `SUDO_UID`, fails `E-ENGINE-UNREACHABLE` within 1 s, `next` being `run it without sudo`. So it does with the
+  user's engine running and with none. It sends no variable, and writes no file.
+- **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
+  gives what Python gives, with the user's engine running and with root's.
 
 ## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
 
