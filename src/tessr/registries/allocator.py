@@ -604,24 +604,25 @@ class Allocator:
         found = [copy for copy in self.copies(listed).values() if key is None or copy.of == key]
         if not found:
             return []
-        covering = self._covering(listed)
-        return sorted((copy for copy in found if not self._copy_ended(copy, *covering)),
+        ended = self._copy_ended(listed)
+        return sorted((copy for copy in found if not ended(copy)),
                       key=lambda copy: (-copy.counter, copy.ref.encode("utf-8", "surrogateescape")))
 
-    @staticmethod
-    def _copy_ended(copy: ledger.Copy, floors: list[ledger.Floor], cleared: ledger.Cleared | None) -> bool:
-        """Whether a purge or a clear recorded the end of the Ledger that `copy` names at its counter or above, for each
-        prefix it records (ADR-13.2)."""
-        witness = cleared if _listed_deleted(copy.of, cleared) or cleared is not None and any(
-            head == copy.value for _, head in cleared.deleted) else None
+    def _copy_ended(self, listed: dict[str, str]) -> Callable[[ledger.Copy], bool]:
+        """Whether a purge or a clear of `listed` recorded the end of the Ledger that a copy names at the copy's counter or
+        above, for each prefix it records (ADR-13.2), as the horizon reads it: past it, the key may have a later Ledger at a
+        lower counter, whose copy that end says nothing of."""
+        floors, cleared = self.floors(listed), self._covering(listed)[1]
+        behind = ledger.behind(self.git, self.state.horizon)
 
-        def recorded(prefix: str) -> bool:
-            if any(floor.prefix == prefix and key == copy.of and copy.counter <= counter
-                   for floor in floors for key, _, counter, _ in floor.purged):
+        def recorded(copy: ledger.Copy, prefix: str) -> bool:
+            floor = floors.get(prefix)
+            if floor is not None and self._purged(copy.of, copy.counter, [floor]):
                 return True
-            return witness is not None and copy.counter <= (witness.counter(prefix) or (0, ""))[0]
+            return cleared is not None and copy.counter <= (cleared.in_force(prefix, behind) or 0) and (
+                _listed_deleted(copy.of, cleared) or any(head == copy.value for _, head in cleared.deleted))
 
-        return bool(copy.prefixes) and all(recorded(prefix) for prefix in copy.prefixes)
+        return lambda copy: bool(copy.prefixes) and all(recorded(copy, prefix) for prefix in copy.prefixes)
 
     def copy_refusal(self, copy: ledger.Copy, own: bool = False, listed: dict[str, str] | None = None) -> TesseraError:
         """`E-ALLOC-REGRESSION` at the ref of `copy`, its `next:` the one way out of it (ADR-1.2): the deletion alone where
@@ -637,7 +638,7 @@ class Allocator:
         else:
             deletion = f"git push {operand(lease(ref, copy.value))} {operand(self.remote)} {operand(f':{ref}')}"
         why = ""
-        if ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(copy, *self._covering(listed)):
+        if ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(listed)(copy):
             then = f"delete that copy: {deletion}"
         else:
             if head is None:
