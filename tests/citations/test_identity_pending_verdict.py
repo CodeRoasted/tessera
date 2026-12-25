@@ -104,3 +104,52 @@ def test_two_rows_of_a_merge_with_the_same_bytes_are_asked_about_together(world,
     scene.write("list.md", bare(1, 1))
     scene.add()
     assert [(one.line, one.asks) for one in scene.found("staged")] == [(3, True), (4, True)]
+
+
+def merging(world, first: str, main: tuple[int, ...], side: tuple[tuple[str, ...], tuple[int, ...]]) -> Scene:
+    """A merge in progress on `first`: `main` inserts `New.` above the items of rows 1, 2 and repairs them to `main`;
+    `side` holds the items and the rows of `side`. The caller writes the merged files."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.git("switch", "-q", "-c", "side")
+    scene.items(*side[0])
+    scene.write("list.md", bare(*side[1]))
+    assert scene.found() == [], "the side's one change, repaired"
+    scene.commit("the side's change")
+    scene.git("switch", "-q", "main")
+    scene.items(NEW, ALPHA, BETA, GAMMA)
+    scene.write("list.md", bare(*main))
+    assert scene.found() == [], "an item inserted on main, repaired"
+    scene.commit("an item inserted")
+    scene.git("switch", "-q", first)
+    scene.world.git(scene.repo, "merge", "--no-ff", "--no-commit", "side" if first == "main" else "main", check=False)
+    return scene
+
+
+@pytest.mark.parametrize("first", ["main", "side"])
+def test_a_row_taken_out_on_one_side_leaves_the_other_repaired_row_where_it_is(world, first):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The author keeps Alpha's row, which `main` repaired to 2, and Beta's is out: right in the merge, as in its commit."""
+    scene = merging(world, first, (2, 3), ((ALPHA, BETA, GAMMA), (1,)))
+    scene.items(NEW, ALPHA, BETA, GAMMA)
+    scene.write("list.md", bare(2))
+    scene.add()
+    assert scene.found("staged") == []
+    assert not scene.fix()
+    scene.git("commit", "-q", "-m", "the merge")
+    assert scene.found("HEAD") == []
+
+
+@pytest.mark.parametrize("first", ["main", "side"])
+def test_no_repair_of_a_merge_moves_a_row_that_each_side_repaired(world, first):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """Each side inserts an item on top and repairs the rows; the author writes the right rows, 3 and 4. Whatever is asked,
+    before the commit or after it, nothing offers to move a right row."""
+    scene = merging(world, first, (2, 3), (("Two.", ALPHA, BETA, GAMMA), (2, 3)))
+    scene.items(NEW, "Two.", ALPHA, BETA, GAMMA)
+    scene.write("list.md", bare(3, 4))
+    scene.add()
+    assert all(one.asks for one in scene.found("staged"))
+    assert not scene.fix()
+    scene.git("commit", "-q", "--no-verify", "-m", "the merge")
+    assert all(one.asks for one in scene.found("HEAD"))
+    assert not scene.fix()
