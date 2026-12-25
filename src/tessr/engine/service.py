@@ -2568,7 +2568,7 @@ class Service:
         """Whether the engine's last fetch of the ledgers answers for a Ledger of `state` that `refs`, the view, lacks
         (`Runtime.answers`), a state read with no default branch located included, whose coordinate is none of a default
         branch's. A view that shows a fetch and lacks none has nothing to answer for: git is not asked for the address."""
-        if checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys()):
+        if state.local_mode or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys()):
             return False
         return self.runtime.answers(state.remote, self.git.fetch_address(state.remote),
                                     state.coordinate if state.default_branch else None)
