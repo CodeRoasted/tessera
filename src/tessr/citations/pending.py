@@ -132,9 +132,11 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
     as_were, as_repaired = reads(free - kept)
     if moved and not as_were and not as_repaired and repairs <= free and not (free - repairs).keys() & was.keys():
         as_repaired, kept = True, kept & (free - repairs)
-    if as_repaired and not as_were and kept.keys() & repairs.keys():
-        as_repaired, gone = False, [row for row in gone if row.addresses not in repairs]
-    if not moved or as_were != as_repaired:
+    entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
+    unplaced = bool(kept.keys() & repairs.keys() & (free - kept).keys())
+    if unplaced:
+        gone = [row for row in gone if not entries.intersection(map(entry_of, row.addresses))]
+    if not moved or as_were != as_repaired and not unplaced:
         goes = {id(row): to for row, to in moved}
         for row in old:
             to = goes.get(id(row))
@@ -151,7 +153,6 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
     for row in gone:
         stands(row)
     rest = sorted(at for held in places.values() for at in held)
-    entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
     positions = sorted({at for row, to in moved for at, pair in enumerate(zip(row.addresses, to)) if pair[0] != pair[1]})
     for at in rest:
         asked = tuple(position for position in positions if entry_of(new[at].addresses[position]) in entries)
