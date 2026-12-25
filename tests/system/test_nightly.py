@@ -147,7 +147,7 @@ def test_a_red_run_opens_one_issue_that_says_since_when_how_many_and_which(repos
     for run in (green, first, last):
         assert run["html_url"] in body and run["head_sha"][:8] in body, body
     assert f"/compare/{green['head_sha']}...{first['head_sha']}" in body
-    new, old = body.split("**2 tests new since the run before**")[1].split("**1 test red in the run before too:**")
+    new, old = body.split("**2 tests new since the run before:**")[1].split("**1 test red in the run before too:**")
     assert "- `tests/system/test_a.py::test_new` (2 cases)\n" in new and "test_old" not in new, body
     assert "- `tests/system/test_a.py::test_old`\n" in old and "test_new" not in old and "test_fine" not in body, body
 
@@ -157,7 +157,7 @@ def test_the_next_red_run_edits_the_issue_and_a_green_one_closes_it_and_the_next
     second = repository.ran("failure", "test_two", hours=3)
     repository.tell(second)
     [issue] = repository.open()
-    assert "2 runs in a row" in issue["body"] and "**1 test new since the run before**" in issue["body"], issue["body"]
+    assert "2 runs in a row" in issue["body"] and "**1 test new since the run before:**" in issue["body"], issue["body"]
     repository.tell(second)
     assert repository.open() == [issue], "the same run told twice changes nothing"
     green = repository.ran("success", hours=2)
@@ -169,6 +169,12 @@ def test_the_next_red_run_edits_the_issue_and_a_green_one_closes_it_and_the_next
     assert repository.state["writes"] == writes, "a green system writes nothing"
     repository.tell(repository.ran("failure", "test_one"))
     assert len(repository.state["issues"]) == 2 and len(repository.open()) == 1
+
+
+def test_a_run_red_by_the_hundred_names_the_files_of_its_tests(repository):
+    repository.tell(repository.ran("failure", *(f"test_{n}" for n in range(300))))
+    [issue] = repository.open()
+    assert "**300 tests failed:**\n- `tests/system/test_a.py`: 300 tests\n" in issue["body"], issue["body"]
 
 
 def test_each_system_has_its_issue(repository):

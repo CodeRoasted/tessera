@@ -39,7 +39,7 @@ WHOLE = "{}: all, Python 3.12"
 """The `run-name` of a whole run, the same in both workflows."""
 AUTHOR = "github-actions[bot]"
 SHOWN = 40
-"""The test functions one list of the issue names."""
+"""The lines of one list of the issue: past as many test functions, it names their files."""
 FUNCTION = re.compile(r"tests/[A-Za-z0-9_/]+\.py(::[A-Za-z0-9_]+)+")
 JOB = re.compile(r"[A-Za-z0-9 _-]+")
 PAUSES = (2, 10)
@@ -136,12 +136,19 @@ def function(case: str) -> str:
 
 
 def names(cases: set[str]) -> list[str]:
-    """One line for each test function of `cases`, `SHOWN` of them at most."""
+    """One line for each test function of `cases`, or for each of their files, the reddest first, when they are many."""
     held = collections.Counter(map(function, cases))
     nameless = held.pop("", 0)
     lines = [f"- `{name}`" + (f" ({count} cases)" if count > 1 else "") for name, count in sorted(held.items())]
-    more = lines[SHOWN:]
-    return [*lines[:SHOWN], *([f"- and {counted(len(more), 'more test function')}"] if more else []),
+    rest = 0
+    if len(lines) > SHOWN:
+        files: collections.Counter[str] = collections.Counter()
+        for name, count in held.items():
+            files[name.partition("::")[0]] += count
+        ranked = sorted(files.items(), key=lambda each: (-each[1], each[0]))
+        lines = [f"- `{path}`: {counted(count, 'test')}" for path, count in ranked[:SHOWN]]
+        rest = sum(count for _, count in ranked[SHOWN:])
+    return [*lines, *([f"- and {counted(rest, 'test')} in other files"] if rest else []),
             *([f"- and {counted(nameless, 'test')} whose name is not shown here"] if nameless else [])]
 
 
@@ -154,7 +161,7 @@ def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict
     title = f"{LEGS[workflow]} is red on {repository.branch} since {since}: {failing}"
     row = "| {} | {} | [{}]({}) |".format
     lines = [mark(workflow),
-             f"`{workflow}` is red on `{repository.branch}` since {since}: {counted(len(red), 'run')} in a row.", "",
+             f"`{workflow}` is red on `{repository.branch}` since {since}: {counted(len(red), 'run')}{' in a row' if len(red) > 1 else ''}.", "",
              "| | Commit | Run |", "|---|---|---|"]
     if green:
         lines.append(row("Last green", repository.commit(green), said(green), green["html_url"]))
@@ -164,17 +171,19 @@ def issue_of(repository: Repository, workflow: str, red: list[dict], green: dict
     if green and green["head_sha"] != first["head_sha"]:
         lines += ["", "[What landed between the last green run and the first red one]"
                       f"({repository.url}/compare/{green['head_sha']}...{first['head_sha']})"]
-    before: set[str] | None = set()
+    before: set[str] | None = None
     if last is not first:
         before, unsaid = repository.failed(red[1])
         if unsaid or not before:
             before = None
-    if cases and before is None:
+    if cases and last is first:
+        lines += ["", f"**{counted(len(cases), 'test')} failed:**", *names(cases)]
+    elif cases and before is None:
         lines += ["", f"**{counted(len(cases), 'test')} failed.** The run before left no whole list, so which are new "
                       "is not known.", *names(cases)]
     elif cases:
         new = cases - before
-        lines += ["", f"**{counted(len(new), 'test')} new since the run before**" + (":" if new else "."), *names(new)]
+        lines += ["", f"**{counted(len(new), 'test')} new since the run before{':' if new else '.'}**", *names(new)]
         if old := cases & before:
             lines += ["", f"**{counted(len(old), 'test')} red in the run before too:**", *names(old)]
     if silent:
