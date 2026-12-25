@@ -56,7 +56,7 @@ from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
 from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
-from . import baseline as baselines, pending
+from . import baseline as baselines, neighbours, pending
 from .citations import Citation, CitationTable, citation_table, tokens_of
 
 GIT_FLOOR = (2, 34, 1)
@@ -2027,13 +2027,14 @@ class CitationJudge:
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
                 attributed: list[tuple[Citation, str, _Entry]], verdicts: list[Verdict]) -> list[Verdict]:
         """`verdicts`, blame's, each Citation of a line in which Addresses alone changed, or of one alike to another that
-        blame refuses, read by `pending` instead (ADR-6.2). Nothing is read where no line is uncommitted or refused."""
+        blame refuses or can give to its neighbour (`_neighbours`), read by `pending` instead (ADR-6.2)."""
         tree = sections.tree
         if tree.commit is None or tree.label == LANDING:
             return verdicts
         uncommitted = {(citation.path, citation.line) for citation, attribution, _ in attributed
                        if attribution == TREE and floors[citation] != TREE}
         refused = {(verdict.citation.path, verdict.citation.line) for verdict in verdicts if verdict.diagnostic is not None}
+        refused |= self._neighbours(sections, table, attributed)
         if not uncommitted and not refused:
             return verdicts
         found = pending.read(self.git, sections, tree, table.blobs, uncommitted, refused)
@@ -2050,6 +2051,20 @@ class CitationJudge:
                 origin = sections.origin(entry, credit, TREE) if _is_commit(credit) else None
                 out.append(self._verdict(citation, credit, entry, origin, sections.moved))
         return out
+
+    def _neighbours(self, sections: "_Sections", table: CitationTable, attributed: list[tuple[Citation, str, _Entry]]
+                    ) -> set[tuple[str, int]]:
+        """The lines that blame can give to a row beside them (`neighbours`)."""
+        cited = [(citation.path, citation.line, self.state.as_declared(citation.address), introducing(attribution), entry)
+                 for citation, attribution, entry in attributed if _is_commit(attribution)]
+        if not cited:
+            return set()
+        entries = {entry.entry_id: entry for *_, entry in cited}
+        reader = [(entry_id, self._facts_key("", entry_id, entry.registry)) for entry_id, entry in sorted(entries.items())]
+        files = {entry_id: sections.files(entry) for entry_id, entry in entries.items()}
+        return sections.neighbours.among([(path, line, address, credit, files[entry.entry_id])
+                                          for path, line, address, credit, entry in cited],
+                                         table.blobs, sections.tree.read_many, reader)
 
     def kept(self, tree: Tree, table: CitationTable, attributor: Attributor, uncommitted: list[Citation]
              ) -> dict[Citation, str]:
@@ -2725,6 +2740,8 @@ class _Sections:
         self._attributors = attributors
         self._leads: dict[tuple[str, str, str], str | None] = {}
         self._floors: dict[str, str | None] = {}
+        self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), REGISTRIES_FILE,
+                                                judge_.shallow.digest, self._reformed, self._held)
 
     # -- files
 
@@ -2828,6 +2845,54 @@ class _Sections:
         labelled = self.judge._read_steps(entry, (commit, state[1], owner, reader), steps)
         lineage = self.judge._lineage(entry, start, (commit, reader), labelled, self.moved)
         return lineage.address if lineage.followed else None
+
+    # -- neighbours
+
+    @staticmethod
+    def files(entry: _Entry) -> frozenset[str]:
+        """The paths of the document of `entry`, along its timeline."""
+        states = [state for change in entry.timeline.changes for state in (change.before, change.after)]
+        return frozenset(state[0] for state in (*states, entry.timeline.tip_state) if state is not None)
+
+    def stood(self, path: str, shape: pending.Shape, address: str, credit: str, at: str) -> bool:
+        """Whether a credit of blame in the version `at` is the row's own, never its neighbour's (`neighbours`)."""
+        credit = self.introduced(address, credit, at)
+        if not _is_commit(credit):
+            return True
+        address = self.judge.state.as_declared(address)
+        entry = self._entry(pending.entry_of(address), at)
+        return entry is None or not self.neighbours.can_be(neighbours.Row(
+            path, neighbours.shape_between(shape), address, introducing(credit), self.files(entry)))
+
+    def _reformed(self, address: str, commits: set[str]) -> bool:
+        entry = self._entry(pending.entry_of(address), TREE)
+        if entry is None or not commits:
+            return False
+        self.judge._configured.update(registries_at_many(self.judge.git, sorted(commits)))
+        readers = [self.judge._reader(entry.registry, self.judge._configured[commit]) for commit in commits]
+        return len({form_key(reader.form, reader.slugs, row=reader.is_file) for reader in (entry.registry, *readers)}) > 1
+
+    def _held(self, row: neighbours.Row, blobs: set[tuple[str, str]], commits: set[str]
+              ) -> list[list[tuple[str, tuple[Any, ...]]]]:
+        entry_id = pending.entry_of(row.address)
+        entry = self._entry(entry_id, TREE) or self._entry(entry_id, self.tree.commit)
+        if entry is None:
+            return []
+        owners = [owner for owner in (*entry.timeline.owners, entry.registry) if owner is not None]
+        out = []
+        self.judge._read(sorted(blob for _, blob in blobs))
+        for path, blob in sorted(blobs):
+            owner = next((owner for owner in owners if path == owner.path or path.startswith(f"{owner.path}/")), entry.registry)
+            document: str | None = blob
+            if owner.is_file:
+                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], owner.id_number(entry_id))
+                document = None if key is None else row_id(blob, key)
+            readers = {form_key(reader.form, reader.slugs, row=reader.is_file): reader for reader in (
+                self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
+            out += [[(fact.address, (("title", fact.identity), *(() if fact.empty else (("body", fact.rooted_body),))))
+                     for fact in self.judge.read_facts(document, entry_id, reader) or []]
+                    for reader in readers.values() if document is not None]
+        return out
 
     def _read(self, entry: _Entry, commit: str) -> bool:
         """Whether this build reads the configuration of `commit`, in which a line's meaning is read."""

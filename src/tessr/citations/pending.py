@@ -34,7 +34,7 @@ Node = tuple[str, str]
 """A version of a file: its commit and the file's name there."""
 BATCH = 32
 """How many versions of a file are read from git at once."""
-_SECTION = rb"[A-Z][A-Z0-9]{0,7}-(?:draft-[0-9a-f]{6}-)?[0-9]+(?:\.[A-Za-z0-9_-]+)+"
+_SECTION = rb"[A-Z][A-Z0-9]{0,7}-(?:draft-[0-9a-f]{6}-)?[0-9]+(?:\.[A-Za-z0-9_\x80-\xff-]+)+"
 
 
 @dataclass(frozen=True)
@@ -110,31 +110,47 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
             out[at] = replace(row, number=new[at].number, before=row.credits[0])
 
     moved: list[tuple[Line, tuple[str, ...]]] = []
+    gone: list[Line] = []
     for row in old:
-        to = tuple(leads(address, credit) or address for address, credit in zip(row.addresses, row.credits, strict=True))
-        if to == row.addresses:
-            stands(row)
-        else:
+        led = [leads(address, credit) for address, credit in zip(row.addresses, row.credits, strict=True)]
+        to = tuple(now or address for now, address in zip(led, row.addresses))
+        if to != row.addresses:
             moved.append((row, to))
-    if not moved:
-        return out
-    rest = sorted(at for held in places.values() for at in held)
-    have = Counter(new[at].addresses for at in rest)
-    was, repairs = Counter(row.addresses for row, _ in moved), Counter(to for _, to in moved)
-    unread = [at for at in rest if new[at].addresses in was]
-    as_were, as_repaired = was == Counter(new[at].addresses for at in unread), repairs <= have
-    if as_were and not as_repaired:
-        for row, _ in moved:
+        elif None in led:
+            gone.append(row)
+        else:
             stands(row)
-        return out
-    if as_repaired and not as_were:
-        for row, to in moved:
-            if places.get(to):
+
+    was, repairs = Counter(row.addresses for row, _ in moved), Counter(to for _, to in moved)
+    free = Counter({addresses: len(held) for addresses, held in places.items()})
+    kept = Counter(row.addresses for row in gone) & free
+
+    def reads(held: Counter[tuple[str, ...]]) -> tuple[bool, bool]:
+        """Whether every row of `moved` is there as it was, and whether every one is as its repair writes it."""
+        return was == Counter({addresses: count for addresses, count in held.items() if addresses in was}), repairs <= held
+
+    as_were, as_repaired = reads(free - kept)
+    if moved and not as_were and not as_repaired and repairs <= free and not (free - repairs).keys() & was.keys():
+        as_repaired, kept = True, kept & (free - repairs)
+    if as_repaired and not as_were and kept.keys() & repairs.keys():
+        as_repaired, gone = False, [row for row in gone if row.addresses not in repairs]
+    if not moved or as_were != as_repaired:
+        goes = {id(row): to for row, to in moved}
+        for row in old:
+            to = goes.get(id(row))
+            if to is None or as_were:
+                if to is not None or row in gone and kept[row.addresses] > 0:
+                    kept.subtract([row.addresses] if to is None else ())
+                    stands(row)
+            elif places.get(to):
                 at = places[to].popleft()
                 credits = tuple(before if keep and address == now else credit for address, now, before, credit
                                 in zip(row.addresses, to, row.credits, new[at].credits, strict=True))
                 out[at] = replace(row, number=new[at].number, addresses=to, credits=credits, before=row.credits[0])
         return out
+    for row in gone:
+        stands(row)
+    rest = sorted(at for held in places.values() for at in held)
     entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
     positions = sorted({at for row, to in moved for at, pair in enumerate(zip(row.addresses, to)) if pair[0] != pair[1]})
     for at in rest:
@@ -265,10 +281,10 @@ class Versions:
             if held is not None:
                 self._objects[(commit, name)] = held[0]
             self._cut[(commit, name)] = None if held is None else tuple(
-                line for line in re.split(rb"\r\n|\n|\r", held[1]) if _WRITES.search(line))
+                line for line in re.split(rb"\r\n|\n|\r", held[1]) if WRITES.search(line))
 
 
-_WRITES = re.compile(_SECTION)
+WRITES = re.compile(_SECTION)
 
 
 class Lists:
@@ -344,6 +360,7 @@ class Sections(Protocol):
     def behind(self, commit: str, address: str) -> bool: ...
     def leads(self, at: str) -> Leads: ...
     def title(self, address: str, at: str) -> str | None: ...
+    def stood(self, path: str, shape: Shape, address: str, credit: str, at: str) -> bool: ...
     def since(self, address: str) -> str: ...
     def step(self, commit: str) -> str: ...
 
@@ -400,6 +417,12 @@ class _File:
         if alone and refused and not uncommitted and not merging:
             row = replace(self._committed(beneath[0], shape)[0], number=held[0][0])
             return self._readings(held, [row], lambda row, _: self._alike([row], row, 1))
+        if len(held) == 1 and beneath and merging and refused and not uncommitted:
+            address = tuple(token.address for token in held[0][1])
+            parents = [self._committed(commit, shape) for commit in beneath]
+            own = next((rows[0] for rows in parents if len(rows) == 1 and rows[0].addresses == address), None)
+            if own is not None:
+                return self._readings(held, [replace(own, number=held[0][0])], lambda row, _: self._alike([row], row, 1))
         if not beneath or alone and not uncommitted or not alone and (
                 merging and not refused or len(held) == 1 and (merging or self.tree.kind == "commit")):
             return {}
@@ -413,9 +436,23 @@ class _File:
                 self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
         parents = [old, *(self._committed(commit, shape) for commit in beneath[1:])]
         against = partial(read_merge, parents) if merging else partial(read_rows, old)
-        rows = settled(lambda lines: against(lines, leads, judged, True), new, leads, judged)
+        rows = against(new, leads, judged, True)
+        if (gone := self._before_repair(rows, leads)) is None:
+            rows = settled(lambda lines: against(lines, leads, judged, True), new, leads, judged)
         counts = Counter(row.since for row in rows if row.asked)
+        if gone is not None:
+            rows = [row if row.asked else replace(row, asked=tuple(
+                at for at, pair in enumerate(zip(row.addresses, repaired(row, leads))) if pair[0] != pair[1])) for row in rows]
+            return self._readings(held, rows, lambda row, at: self._alike(old, row, counts[row.since]) if row.since in counts
+                                  else partial(waits, to=repaired(row, leads)[at], line=gone))
         return self._readings(held, rows, lambda row, _: self._alike(old, row, counts[row.since]))
+
+    @staticmethod
+    def _before_repair(rows: list[Line], leads: Leads) -> int | None:
+        """The first line whose section is gone and whose bytes the repair of another row would write."""
+        writes = {repaired(row, leads) for row in rows if not row.asked and repaired(row, leads) != row.addresses}
+        return next((row.number for row in rows if not row.asked and row.addresses in writes
+                     and None in map(leads, row.addresses, row.credits)), None)
 
     def _readings(self, held: list[tuple[int, list[Citation]]], rows: list[Line],
                   asks: Callable[[Line, int], Callable[[Citation], Diagnostic]]) -> Readings:
@@ -466,7 +503,8 @@ class _File:
         credited = self.sections.blamed(commit, self.path, [(numbers[number], addresses) for number, addresses in lines])
         rows = [Line(number, addresses, credits) for (number, addresses), credits in zip(lines, credited)]
         leads = self.sections.leads(commit)
-        if all(leads(address, credit) == address for row in rows for address, credit in zip(row.addresses, row.credits)):
+        if all(leads(address, credit) == address and self.sections.stood(self.path, shape, address, credit, commit)
+               for row in rows for address, credit in zip(row.addresses, row.credits)):
             return rows
         node = self.versions.newest(commit, self.path)
         if node is None:
@@ -524,6 +562,13 @@ def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnost
                       "tells which one it means", to, address,
                       f'if you meant "{was}": write {to}; if you meant "{title}": add to this line a word that no such '
                       "line holds", path=citation.path)
+
+
+def waits(citation: Citation, to: str, line: int) -> Diagnostic:
+    """A row whose list is repaired once `line`, whose section is gone, no longer has the bytes that a repair writes."""
+    return Diagnostic("E-CITE-STALE", citation.location, f"{citation.address} cites a section that is at {to} now, and line "
+                      f"{line}, alike to it, cites one that Tessera cannot follow", to, citation.address,
+                      f"answer line {line} first", path=citation.path)
 
 
 def rows_question(citation: Citation, title: str | None, lines: int, step: str | None) -> Diagnostic:
