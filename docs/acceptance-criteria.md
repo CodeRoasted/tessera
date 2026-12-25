@@ -17345,11 +17345,20 @@ And:
   construct. On a line `ADR-1 <!-- tessr:ignore a --> <!-- tessr:ignore b -->`, `directives` holds two items: the first
   has one item in `unread`, and the second has `unread` empty and `same_as` the line and column of the first. Neither is
   `E-IGNORE-UNUSED`. On a line with two directives and nothing else, both are.
-- With `exclude = ["*a*a*a*a*a*a*a*a*a*a*a*a*b"]` in the staged configuration and a file whose name is 60 `a`, `tessr
-  check --tree staged` and `tessr setup validate --worktree` end, with at most 1 s of processor time more than with
-  `exclude = ["b"]`, and the next command is answered. A pattern of 48 stars beside a name of 240 `a` takes at most 32
-  times that of 12 and 60, twice the product of the two lengths. The same pattern in `citations.exclude`,
-  `citations.history` and `links.untracked` does the same. Each pattern of the present tests matches what it matched.
+- With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
+  `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
+  1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
+  `released` lines, and with drafted acts of one Entry at one generation.
+- With the pattern `*a*a*a*a*a*a*a*a*a*a*a*a*b` beside a name of 60 `a`, `tessr check` takes at most 1 s of processor
+  time more than with the pattern `b`, and the next command is answered. It is so in each key that holds patterns, where
+  `check` matches it:
+  - `exclude` of a Registry's storage, staged, with `--tree staged`, and landed on the Default branch: beside a file of
+    the Registry's folder whose name is the 60 `a` then `.md`;
+  - `citations.exclude` and `citations.history`, landed, since a staged one is read only where the change holds nothing
+    else: beside such a file that cites an id;
+  - `links.untracked`, landed: beside a relative link to a file of that name that the tree lacks.
+- A pattern of 48 stars beside a name of 240 `a` takes at most 32 times that of 12 and 60, twice the product of the two
+  lengths. Each pattern of the present tests matches what it matched.
 - Every file of this repository, and random texts made of the constructs above, 32 levels deep at most, give the
   citations, links, headings and anchors they gave before the bound.
 
@@ -17594,8 +17603,28 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
 
 ## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
-Decided, not built: how the owner of a folder is read on Windows.
+Decided, not built: the last piece of its epic.
 
-On Windows, A and B are two accounts, and neither is an administrator. The clauses of AC-draft-bcb275-1 hold, with the
-system and its administrators in the place of root, `TrustedInstaller` among them, but those on closed folders and on
-accounts that the system maps.
+The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
+group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
+
+One elevated account proves it, that of a hosted runner. A is that account. Only the owner of a folder is B's: `icacls
+<folder> /setowner *S-1-5-32-546` gives it to the Guests group, and changes no right, so A could still read each file.
+
+- **A's own.** With the three folders given to A by its own number, `tessr brief ADR-1` prints `WORD`.
+- **In the place of root.** So it does with the three folders as the elevated account made them, the Administrators
+  group's, then given to LocalSystem, then to TrustedInstaller. Given to the Users group, to `Everyone` and to another
+  account that is a member of the Administrators group, they are refused. A test makes that account and deletes it.
+- **Links.** Each clause on a link holds with a symbolic link and with a junction.
+- **Opened once.** While the owner is judged and until the files are read, a rename of `kb`, of `.tessera`, of the
+  folder that holds it and of one above each fails. Once `tessr brief` has answered, with its engine still running, each
+  succeeds.
+- **The system does not answer.** With `.tessera/` B's and `icacls /inheritance:r /grant *S-1-5-18:F` run on it, so that
+  A has no right there, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`, `found` holding the system's words. So
+  it does where a test makes `GetSecurityInfo` fail, and where a test makes it give no owner.
+- **A volume that keeps no owner.** On a FAT32 volume of a virtual disk that the test makes with `diskpart`, the found
+  folder is refused with that code. With `TESSR_KB_DIR` naming it, `tessr brief ADR-1` prints `WORD`.
+- **The cache folder.** With `tessera/` the Administrators group's, `tessr brief ADR-1` prints `WORD`. With it B's, the
+  command is refused, `next:` being `set LOCALAPPDATA to a folder of yours, then run the command again`.
+- `found` names an owner as `<domain>\<name>`, and one that no account has, such as `S-1-5-21-1-2-3-1001`, by that
+  number.

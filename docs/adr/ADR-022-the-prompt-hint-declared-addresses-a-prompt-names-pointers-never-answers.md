@@ -977,8 +977,8 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every
   side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`.
 - **The answer.** The read is judged at the view the fetch left, as a read sent after a `tessr system fetch` is. It is
-  no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
-  ADR-8.2's precondition reads the view alone.
+  no lazy fetch: `"fetched"`, in an answer that has the key, which `find`'s has not, stays `null`, and its texts are
+  those of a read that fetched nothing (ADR-26.2.8), and ADR-8.2's precondition reads the view alone.
 - **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
   the view as it was, and the next read of the door asks again once the 60 s pause has passed.
   - **No read answers from a view that lacks it.** A read that needs a Ledger that a fetch could bring is refused

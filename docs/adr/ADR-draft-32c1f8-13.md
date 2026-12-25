@@ -45,7 +45,8 @@ since its Ledger was never fetched.
   backtracking.
 - **The answer** is linear too. Several directives can take out one line. The first of them, in line and column order,
   lists what the line holds in `unread`. Each later one has `unread` empty and `same_as`, the `<line>:<column>` of the
-  first. Its verdict is the one it would have alone (ADR-8.2).
+  first. Its verdict is the one it would have alone (ADR-8.2). An `E-MOVES-CONFLICT` names five other lines at most
+  (ADR-6.2).
 - **A bound is no time limit.** A file of many megabytes takes its time, and nothing here cuts it.
 
 ### 2.3. A number too long names no Entry
@@ -164,7 +165,26 @@ above the place where somebody works, as in `/tmp`.
   container without root's rights, is never taken for the account's own.
 - **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
   these rules.
-- **On Windows** the rule is the same, and AC-draft-bcb275-2 states it: how an owner is read there waits for a decision.
+- **On Windows** the rule is the same (AC-draft-bcb275-2), with what the system has in the place of a number. Python
+  gives no owner there, so `tessr` asks the system through `ctypes`, with no new dependency.
+  - **How.** `CreateFileW` opens the folder with the rights `READ_CONTROL` and `FILE_TRAVERSE` and the flag
+    `FILE_FLAG_BACKUP_SEMANTICS`, and a link itself with `FILE_FLAG_OPEN_REPARSE_POINT` too. `GetSecurityInfo` then
+    reads the owner from that handle, never from a path. A junction is a link, though `os.path.islink` says no.
+  - **Opened once.** Python opens no file from a folder's handle there. So the handle of each folder and link judged is
+    shared for reading and writing and not for deletion, which stops a rename, and is closed once the files are read.
+    With `READ_CONTROL` alone, the system would not count how a handle is shared.
+  - **The account** is the user of the process's token (`TokenUser`), not the owner that the token gives to new files.
+  - **For root stand** LocalSystem (`S-1-5-18`), the Administrators group (`S-1-5-32-544`) and TrustedInstaller
+    (`S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464`), compared by these numbers, since names are
+    translated. An administrator's own account does not, nor does any other group.
+  - **An elevated command's folders belong to the Administrators group**, so every account of the machine reads them, as
+    it does root's. For the same reason, the folders of the cache from `tessera/` down may belong to one of the three:
+    else a command that ran elevated once would shut the account out of its own cache.
+  - **Where the call fails**, the system does not answer, as above. A folder with no owner, or with another, is refused.
+    So a volume that keeps none, such as FAT, is refused whichever way the system says it, and a person names the
+    folder.
+  - **What is printed.** An owner is `<domain>\<name>`, or its `S-1-…` number where the system finds no name. The
+    refusal of the cache folder names `LOCALAPPDATA`, which stands before `XDG_CACHE_HOME` there (ADR-30.2.7).
 - **The cache folder** (ADR-30.2.7) is asked by each command that reaches the engine of a knowledge folder, named or
   not; `tessr kb merge` uses none. It belongs to the account or to root, or, where it is not there, the nearest folder
   above it does. Each folder from `tessera/` down belongs to the account. Links are judged as above, and the files are
@@ -215,6 +235,8 @@ rule that a person writes the trust file holds nothing off there.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
+- **Why the Administrators group stands for root.** Each of its members can take any folder of the machine, and Windows
+  gives it what an elevated command makes: refused, an administrator's own knowledge folder would not be read.
 - **Why the cache folder may be root's.** A container platform mounts an empty volume as root's, for every account to
   write in.
 - **Why the account names a folder, and does not trust it in git.** `safe.directory` also lets the owner's programs run,
