@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, numbers_of
+from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, numbers_of, sentences
 from support.pendingmerges import MAIN, SIDE, START, Merge, Merges, differing
 
 INSERTED = (NEW, *START)
@@ -156,11 +156,62 @@ def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
     """The other side's repair gave one of these rows the bytes of its neighbour, and neither side told the author."""
     scenes = {name: scene for name, (scene, _) in OLD_ROWS.items()}
+    merges = Merges(world, scenes)
     wrong = [f"{name}: {where}: row {row + 1} of {numbers_of(scenes[name].merged)} is left on {left}, not {right}"
-             for where, told in Merges(world, scenes).everywhere().items() for name, (_, meant) in OLD_ROWS.items()
+             for where, told in merges.everywhere().items() for name, (_, meant) in OLD_ROWS.items()
              for row, (left, right) in enumerate(zip(told[name].rows, meant, strict=True))
              if left != right and told[name].said[row] != ASKED]
     assert not wrong, "\n".join(wrong)
+    merges.begin(MAIN)
+    merges.repo.fix()
+    merges.repo.add()
+    asked = {(name, row) for name, found in merges.read("staged").items() for row, one in found if one.asks}
+    lost = [f"{name}: once `tessr fix` has run, row {row + 1} stands on {left}, not {right}, and nothing is asked"
+            for name, (_, meant) in OLD_ROWS.items()
+            for row, (left, right) in enumerate(zip(numbers_of(merges.repo.text(merges.file(name))), meant, strict=True))
+            if left != right and (name, row) not in asked]
+    assert not lost, "\n".join(lost)
+
+
+def written_again(line: str) -> dict[str, Merge]:
+    """One side takes `line` out with its item, and writes the same bytes again for the item that took its number."""
+    again = (((BETA, GAMMA), "Nothing.\n"), ((BETA, GAMMA), line))
+    return {
+        "by main, the side did nothing": Merge(line, again, (), (BETA, GAMMA), line, (None,)),
+        "by the side, main did nothing": Merge(line, (), again, (BETA, GAMMA), line, (None,)),
+        "by main, the side added an item": Merge(
+            line, again, (((ALPHA, BETA, GAMMA, TWO), line),), (BETA, GAMMA, TWO), line, (None,)),
+        "by main, the side changed a line beside": Merge(
+            line, again, ((START, line + "\nA line more.\n"),), (BETA, GAMMA), line + "\nA line more.\n", (None,)),
+        "chosen anew by main, away and back": Merge(
+            line, ((START, line.replace("DEC-1.1", "DEC-1.2")), ((BETA, ALPHA, GAMMA), line)), (), (BETA, ALPHA, GAMMA),
+            line, (None,)),
+    }
+
+
+@pytest.mark.parametrize("line", [bare(1), sentences(1)], ids=["a list", "a sentence"])
+def test_a_line_that_one_side_writes_again_means_what_that_side_says(world, line):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The bytes are those of the old line, which the other side still holds: that side did not go on."""
+    scenes = written_again(line)
+    assert differing(scenes, Merges(world, scenes).everywhere()) == []
+
+
+def test_a_repair_that_would_ask_about_more_rows_of_a_merge_is_not_written(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The list is asked about at once: what `tessr fix` writes gives no other row a question."""
+    merges = Merges(world, {name: scene for name, (scene, _) in OLD_ROWS.items()})
+    merges.begin(MAIN)
+
+    def asked() -> dict[str, set[int]]:
+        return {name: {row for row, one in found if one.asks} for name, found in merges.read("staged").items()}
+
+    before = asked()
+    merges.repo.fix()
+    merges.repo.add()
+    more = [f"{name}: rows {sorted(before[name])} asked about, then {sorted(after)} once `tessr fix` has run"
+            for name, after in asked().items() if after - before[name]]
+    assert not more, "\n".join(more)
 
 
 def renamed(merge: Merge, branch: str) -> Merge:
