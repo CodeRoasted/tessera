@@ -17317,7 +17317,14 @@ rulings "x"`.
   - `status` prints `ref refs/tessera/alloc/notes: it holds the ledger of dec`, and gives no counter of `dec` as that of
     `notes`.
 - **The purge of a copy's name**, `tessr ledger purge dec-bak --plan`, exits 1 with `E-ALLOC-REGRESSION` at its ref and
-  that `next:`, for `dec-bak`.
+  that `next:`, for `dec-bak`. So it does for `x;y`, `dec.bak`, `DEC-BAK` and `v/dec`.
+- **A copy forced over a Ledger.** `notes` has a Ledger, at `NOTE-1`, and the head of `dec`'s is forced over its ref. In
+  the clone that saw it, `mint dec "x"` exits 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes` and that
+  `next:`, for `notes`. Once that is run, `setup converge` asks to put the Ledger of `notes` back (AC-627).
+- **A copy whose end is recorded.** `dec` is withdrawn at `DEC-3`, its files deleted, and purged, and `dec-bak` holds
+  its last head. With `dec` declared again, in a new clone, `setup converge --new-ledger dec` starts its Ledger, `mint
+  dec "x"` gives `DEC-4`, and the purge of `dec-bak` has the deletion alone as its `next:`. Where the copy is at
+  `DEC-4`, the start is refused at its ref.
 - **A copy that the Ledger does not contain.** `dec` is set back from `DEC-4`, which never landed, to `DEC-3`, and
   `dec-bak` holds the head at `DEC-4`. In a new clone, `status` ends its line `at counter 4, which
   refs/tessera/alloc/dec does not contain`, `"contained"` is false, and `check` and the other mint exit 0.
@@ -17329,6 +17336,8 @@ rulings "x"`.
     document that the copy records, exits 1 with `E-ADOPT-NUMBER-TAKEN`.
   - **The limit.** A clone that gave `DEC-1` to `DEC-3` alone, and so pushes first (AC-475), and that has fetched
     nothing since the copy was pushed, gives `DEC-4`. Its next mint gives `DEC-5`.
+  - Once the Default branch declares no Registry, a clear in a new clone deletes both refs, its witness records `DEC 4`,
+    and no output holds `tessr ledger reset dec-bak`.
   - `tessr ledger purge dec-bak --plan` has the `next:` `if those numbers are this repository's: tessr ledger reset dec
     --include <head> --plan; if they are not: git push --force-with-lease=refs/tessera/alloc/dec-bak:<head> origin
     :refs/tessera/alloc/dec-bak`. Once that reset is applied, `"contained"` is true and `next:` is the deletion alone.

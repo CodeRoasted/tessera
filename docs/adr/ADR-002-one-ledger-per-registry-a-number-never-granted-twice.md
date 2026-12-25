@@ -1102,7 +1102,8 @@ discover it at merge.
       remote's refs, or in Local mode its own. It counts whatever git's log says, whoever wrote it, and whether or not
       it shares a grant with the Ledger, since it may be all that is left of a lost history. So a mint passes over its
       numbers, and by the rules above an adoption is refused a number that it gave to another document, a question to
-      put a Ledger back counts it, and a reset asks. Read from the ref, it is not written in `held.json`. Deleted, it
+      put a Ledger back counts it, and a reset asks. Read from the ref, it adds nothing to `held.json`, where a search
+      still writes each head it finds, a copy's commit or not, so that no copy weakens the rules above. Deleted, it
       counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In a partial
       clone, its files are fetched as those of any ref are (ADR-29.2.5), so it is never left out as unread. In Local
       mode, the notice says `this clone's ledger` for `origin's ledger`, and its `"remote"` is null.

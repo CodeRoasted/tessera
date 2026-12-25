@@ -53,10 +53,13 @@ about which registries exist, and so about which numbers they own.
     given at the one with the greatest counter, then the first ref in byte order. They come after a refusal of the
     High-water mark and of the Registry's own Ledger, and before a floor, a history cut short, a number that landed and
     any question (ADR-2.2). So nobody is asked, and `--new-ledger` lifts none.
+
+    A copy whose end a floor or a clear's witness records (ADR-13.2), at its counter or above for each prefix that it
+    records, stops only the Registry whose key its ref has, counts for nothing, and its way out is the deletion alone.
   - *Every read answers as if the ref were absent*: `check`, `resolve` and `brief` judge a declared Registry whose ref
     holds a copy as one whose Ledger is missing (ADR-8.2), and no Citation is judged by a copy. So a push shuts no
     commit hook, and nothing passes that a deleted Ledger would not let pass. `check` gives none of the refusals above.
-    `tessr init` alone still refuses a prefix that a copy records, and `tessr status` names each copy.
+    `tessr init` alone still refuses a prefix that a copy records or its ref's key, and `tessr status` names each copy.
   - *A copy leaves no High-water mark*, and a mark on a head that names another key, as an earlier build left it, is
     read as none. Otherwise, the owner who deletes a copy would stop every clone that had fetched it. A mark whose
     commit git pruned counts as before, since nothing says what it names.
@@ -79,9 +82,9 @@ about which registries exist, and so about which numbers they own.
     withdrawn Registry's: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
     prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
-    that Ledger: a clone that saw it refuses, and any other judges it missing. If it was a withdrawn Registry's, the
-    guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger** at a declared key keeps its answers
-    (item 6 of the compatibility code, below).
+    that Ledger: a clone that saw it refuses, its `next:` the way out above, and any other judges it missing. If it was
+    a withdrawn Registry's, the guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger** at a
+    declared key keeps its answers (item 6 of the compatibility code, below).
   - *Rejected*: that a copy stops every command until someone deletes it, since whoever is stopped may not be allowed to
     push; and that the history of the Default branch tells another repository's Ledger under its own key from a
     withdrawn Registry's, since a shallow clone, a rewritten history or a moved Horizon would each let through a
