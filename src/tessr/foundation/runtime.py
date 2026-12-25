@@ -77,7 +77,10 @@ def rename(source: Path, target: Path) -> None:
     """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes."""
     def replace() -> None:
         with spot(source) as (old, above), spot(target) as (new, folder):
-            os.replace(old, new, src_dir_fd=above, dst_dir_fd=folder)
+            if folder is None:
+                os.replace(old, new)
+            else:
+                os.replace(old, new, src_dir_fd=above, dst_dir_fd=folder)
 
     _retried(replace)
 
