@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from support.scopes import CITING, landed, scopes_fixture, spelled
+from support.scopes import CITING, ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import run_bounded, write_lf
 
@@ -43,7 +43,7 @@ def test_ac431_check_refuses_the_moved_section_with_its_rewrite_and_fix_writes_i
     stale = [error for error in found.json()["errors"] if error["code"] == "E-CITE-STALE"]
     assert [(error["location"], error["found"]) for error in stale] == [
         (f"{CITING}:3:17", spelled("pub::@-1.2"))], found.out
-    assert spelled("pub::@-3.1") in stale[0]["next"], stale[0]
+    assert spelled("pub::@-3.1") in stale[0]["expected"] and stale[0]["next"] == "tessr fix", stale[0]
     fixed = world.tessr(scopes.priv, "fix")
     assert f"wrote {CITING}" in fixed.out, fixed.out
     assert spelled("pub::@-3.1,") in (scopes.priv / CITING).read_text("utf-8")
@@ -120,6 +120,9 @@ def rewritten(world, scopes, cited: str) -> str:
 def test_a_foreign_section_that_moved_again_is_followed_as_far_as_the_same_section_went(world, moves, held, expected):
     # refs: ADR-33.2.6
     scopes = scopes_fixture(world)
+    if "Example" in moves:  # both stood in `pub` before they moved: the first is its `@-1.2` renamed with its body kept
+        landed(world, scopes.pub, {"docs/adr/@-1.md": ENGINE.replace("## 2. Second", "## 2. Example")
+                                   + "\n## 3. Example\n\nThe words under Example.\n"}, "pub: two sections of one title")
     landed(world, scopes.pub, {"docs/adr/@-1.md": sections(*held), ".tessera/moves": moves}, "pub: sections move")
     assert rewritten(world, scopes, "@-1.2") == spelled(expected)
 

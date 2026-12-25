@@ -136,7 +136,8 @@ def cited(world, steps: Sequence[Step | Callable], notes: str = "See pub::@-1.2.
     return scopes
 
 
-MOVED = Step([Section(3, "Second", SECOND.words)], [goes(SECOND, 3)], {"docs/aside.md": "# Aside\n\nA file no one cites.\n"})
+MOVED = Step([Section(3, "Second", SECOND.words)], [goes(SECOND, 3)],
+             {"docs/aside.md": "# Aside\n\nA file no one cites.\n"})
 """`Second` moved from `@-1.2` to `@-1.3` with its line: a rewrite the history proves."""
 FIRST = Section(2, "First")
 REPLACED = (Step([Section(4, "Fourth")]), Step([FIRST, Section(4, "Fourth")]),
@@ -157,7 +158,7 @@ def in_debt(world, scopes: Scopes, *paths: str) -> None:
 
 # -- every git Tessera starts --------------------------------------------------------------------------------------
 
-SHIM = APPEND + "import json, os, subprocess, sys, time\n\n\n" + inspect.getsource(subcommand_at) + '''
+SHIM = APPEND + "import json, os, sys, time\n\n\n" + inspect.getsource(subcommand_at) + '''
 
 DIRECTORY, REAL = {directory!r}, {real!r}
 argv = sys.argv[1:]
@@ -188,6 +189,8 @@ if told["history"] and told["history"] == act.get("at"):
     while act["does"] == "hang" or not os.path.exists(os.path.join(DIRECTORY, "go")):
         time.sleep(0.05)
 if told["history"] and at is not None and argv[at] == "fetch" and act.get("lists"):
+    import subprocess
+
     def ran(*args, **options):
         return subprocess.run([REAL, *argv[:at], *args], env={{**os.environ, "GIT_NO_LAZY_FETCH": "1"}},
                               stdin=options.pop("stdin", subprocess.DEVNULL), **options)
@@ -211,6 +214,8 @@ if told["history"] and at is not None and argv[at] == "fetch" and act.get("lists
     _append(os.path.join(DIRECTORY, "objects.jsonl"), json.dumps(listed.stdout.decode().split("\\n")[:-1]) + "\\n")
     sys.exit(code)
 if os.name == "nt":
+    import subprocess
+
     sys.exit(subprocess.run([REAL, *argv]).returncode)
 os.execv(REAL, [REAL, *argv])
 '''
@@ -226,7 +231,9 @@ class Shim:
         self.directory = world.root / name
         real = shutil.which("git", path=world.env["PATH"])
         assert real is not None, "no git on the test's PATH"
-        command_shim(self.directory / "bin", "git", SHIM.format(directory=str(self.directory), real=real))
+        program = command_shim(self.directory / "bin", "git", SHIM.format(directory=str(self.directory), real=real))
+        launched, _, rest = program.read_text("utf-8").partition("\n")
+        write_lf(program, f"{launched} -IS\n{rest}")  # the standard library alone: twice as fast to start
         self.env = {"PATH": path_first(self.directory / "bin", world.env["PATH"])}
         self.acts()
 
@@ -301,19 +308,11 @@ def bytes_under(directory: Path) -> dict[str, bytes]:
             if path.is_file()}
 
 
-def commits_of(world, repo: Path) -> set[str]:
-    return set(world.git(repo, "rev-list", "--all").split())
-
-
 def versions(world, repo: Path, *paths: str) -> set[str]:
     """The blob id of every version of `paths` in the commits of `repo`'s Default branch."""
-    asked = "".join(f"{commit}:{spelled(path)}\n" for commit in world.git(repo, "rev-list", "HEAD").split()
-                    for path in paths)
-    out = set()
-    for spec in asked.splitlines():
-        found = world.git(repo, "rev-parse", "--verify", "-q", spec, check=False)
-        out |= {found} if found else set()
-    return out
+    listed = world.git(repo, "log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-m", "--root", "HEAD", "--",
+                       *map(spelled, paths))
+    return {line.split()[3] for line in listed.splitlines() if line.startswith(":")} - {"0" * 40}
 
 
 def object_ids(world, repo: Path) -> set[str]:
@@ -349,7 +348,7 @@ def notes_of(scopes: Scopes) -> str:
 
 def counted(rewritten: int, left: int, unproved: int = 0, planned: bool = False) -> str:
     """The line `tessr fix` counts its work on (ADR-26.2.5)."""
-    said = (f"fix: {rewritten} planned, {left} not planned" if planned else f"fixed: {rewritten} rewritten, {left} left")
+    said = f"fix: {rewritten} planned, {left} not planned" if planned else f"fixed: {rewritten} rewritten, {left} left"
     return said + (f", {unproved} not proved (each is printed below)" if unproved else "")
 
 
@@ -390,7 +389,8 @@ def _git_at_work(root: Path, sessions: set[int]) -> list[str]:
     return found
 
 
-def nothing_runs(world, shims: Sequence[Shim], when: str, sessions: set[int] = frozenset(), seconds: float = 5.0) -> None:
+def nothing_runs(world, shims: Sequence[Shim], when: str, sessions: set[int] = frozenset(),
+                 seconds: float = 5.0) -> None:
     """No git process that `shims` saw read a history still runs, nor, on Linux, any git below the world's root, those
     of `sessions` (a test's own server) aside: read for `seconds`, for a process that was ended to be gone."""
     deadline = time.monotonic() + seconds
@@ -414,7 +414,8 @@ def redirected(world, scopes: Scopes, url: str) -> None:
 def shallow_remote(world, scopes: Scopes) -> Path:
     """A mirror of `pub`'s remote at depth 1, its Ledgers held, as a remote made by a shallow clone is."""
     path = world.root / "shallow.git"
-    world.git(world.root, "clone", "-q", "--mirror", "--depth", "1", f"file://{scopes.pub_remote.as_posix()}", str(path))
+    world.git(world.root, "clone", "-q", "--mirror", "--depth", "1", f"file://{scopes.pub_remote.as_posix()}",
+              str(path))
     assert world.git(path, "rev-parse", "--is-shallow-repository") == "true", "the mirror is whole"
     return path
 

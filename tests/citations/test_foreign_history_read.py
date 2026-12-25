@@ -98,12 +98,19 @@ def test_no_command_but_fix_no_hook_and_no_door_reads_a_scope_s_history(world):
 
 def test_fix_reads_no_history_where_no_rewrite_of_its_scope_is_offered(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
-    """A moved section cited outside the paths of the run, then in a debt file alone, then nowhere. Between the two, a
-    path that names the debt file: that run reads the history, so the instrument sees one here."""
+    """No moved section cited, then one outside the paths of the run, then one in a debt file alone. Last, a path that
+    names the debt file: that run reads the history, so the instrument sees one here."""
     scopes = cited(world, [MOVED])
     write_lf(scopes.priv / "docs/other.md", spelled("# Other\n\nSee pub::@-1.\n"))
     world.commit_all(scopes.priv, "priv: another file")
     shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
+    write_lf(scopes.priv / CITING, spelled(REWRITTEN))
+    done = world.tessr(scopes.priv, "fix")
+    assert (done.code, done.out) == (0, counted(0, 0) + "\n"), done.out + done.err
+    reads_none(shim, kept, "tessr fix where no moved section is cited")
+
+    write_lf(scopes.priv / CITING, spelled(CITED))
+    shim.acts()
     outside = world.tessr(scopes.priv, "fix", "docs/other.md", "--json")
     assert outside.json()["fix_plan"]["outside_left"] == 1, outside.out + outside.err
     reads_none(shim, kept, "tessr fix of a path that cites no moved section")
@@ -116,11 +123,6 @@ def test_fix_reads_no_history_where_no_rewrite_of_its_scope_is_offered(world):
     world.tessr(scopes.priv, "fix", "--plan", CITING)
     assert shim.history(), "tessr fix of the debt file read no history before it planned its rewrite"
 
-    write_lf(scopes.priv / CITING, spelled("See pub::@-1.3.\n"))
-    shim.acts()
-    done = world.tessr(scopes.priv, "fix")
-    assert (done.code, done.out) == (0, counted(0, 0) + "\n"), done.out + done.err
-    reads_none(shim, kept, "tessr fix where no moved section is cited")
 
 
 # -- what is asked of the remote -----------------------------------------------------------------------------------
@@ -236,8 +238,8 @@ def test_each_git_process_of_the_read_that_fails_leaves_the_rewrite_unproved(wor
 @pytest.mark.slow
 def test_each_git_process_of_the_read_that_hangs_ends_within_the_bound(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
-    """The bound is the product's own, 60 s, and no contract names a way to shorten it: every process hangs at once, each
-    in the engine of a copy of `priv` of its own, so that the test waits it out once."""
+    """The bound is the product's own, 60 s, and no contract names a way to shorten it: every process hangs at once,
+    each in the engine of a copy of `priv` of its own, so that the test waits it out once."""
     scopes = cited(world, [MOVED])
     world.git(scopes.pub_remote, *PARTIAL, "true")
     number = reads_of(world, scopes, fh.shimmed(world, scopes))
@@ -248,6 +250,7 @@ def test_each_git_process_of_the_read_that_hangs_ends_within_the_bound(world):
         shutil.copytree(scopes.priv, clone, symlinks=True)
         world.clones.append(clone)
         copy, shim = Scopes(scopes.pub, clone, scopes.pub_remote, scopes.priv_remote), Shim(world, f"git-{at}")
+        ok(world.tessr(clone, "status", env=shim.env), "the copy's engine started")
         shim.acts(at, "hang")
         copies.append((copy, shim, Kept(world, copy)))
     found: dict[int, tuple] = {}
@@ -313,11 +316,12 @@ def test_a_remote_still_sending_after_sixty_seconds_proves_nothing_and_the_run_e
 
 @pytest.mark.parametrize("how, why", [
     ("gone", "pub's history cannot be read whole (fatal: "),
-    ("asks for a credential", "pub's history cannot be read whole (fatal: could not read Username for 'http://127.0.0.1:"),
+    ("asks for a credential",
+     "pub's history cannot be read whole (fatal: could not read Username for 'http://127.0.0.1:"),
     ("a clone of depth 1", "pub's history cannot be read whole (its remote is a shallow clone)"),
     ("no longer gives the fetched commit", "pub's history cannot be read whole ("),
     ("rewritten", "pub's history was rewritten after "),
-])
+], ids=["gone", "asks for a credential", "a clone of depth 1", "no longer gives the fetched commit", "rewritten"])
 def test_a_history_that_the_remote_does_not_give_whole_proves_nothing(world, how, why):
     # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
     """`pub`'s remote is changed once `priv` has fetched it and judged its Citation. `rewritten` is the one that changes
@@ -391,8 +395,8 @@ def test_a_mint_sent_while_the_history_is_read_is_answered_before_the_read_ends(
 
 def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_answered(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
-    """The engine dies with the last process of its read hung, the history fetched. That process, which no engine is left
-    to end, is ended here."""
+    """The engine dies with the last process of its read hung, the history fetched. That process, which no engine is
+    left to end, is ended here."""
     scopes = cited(world, [MOVED])
     shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
     shim.acts(reads_of(world, scopes, shim), "hang")

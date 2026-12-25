@@ -1,8 +1,8 @@
 """What `check` and `fix` say of a rewrite of a foreign section that is not proved (ADR-33.2.6.3, ADR-26.2.5): the
 candidate, its title, why its history does not prove it, and one command that reads it and writes nothing.
 
-`pub` deleted the section `Second` from `@-1.2` with no line, wrote `First` there, then moved `First` to `@-1.3` with its
-line; `priv` cites `pub::@-1.2` twice, from a tip that held `Second` there (`support.foreign_history`)."""
+`pub` deleted the section `Second` from `@-1.2` with no line, wrote `First` there, then moved `First` to `@-1.3` with
+its line; `priv` cites `pub::@-1.2` twice, from a tip that held `Second` there (`support.foreign_history`)."""
 
 from __future__ import annotations
 
@@ -125,8 +125,9 @@ def test_the_error_of_git_is_given_with_the_user_and_the_password_of_a_url_remov
     world.tessr(scopes.priv, "fix", "--plan")
     fetches = [told["history"] for told in shim.started() if told["history"] and "fetch" in told["argv"]]
     assert fetches, "tessr fix fetched no history"
-    shim.acts(fetches[0], "fail", says="fatal: unable to access 'https://someone:s3cret@example.invalid/pub.git/': no route\n"
-                                       "fatal: a second line")
+    shim.acts(fetches[0], "fail",
+              says="fatal: unable to access 'https://someone:s3cret@example.invalid/pub.git/': no route\n"
+                   "fatal: a second line")
     found = world.tessr(scopes.priv, "fix")
     unproved(found, 1)
     said = "pub's history cannot be read whole (fatal: unable to access 'https://example.invalid/pub.git/': no route)"
