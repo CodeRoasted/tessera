@@ -17352,9 +17352,10 @@ it and citing `pub::ADR-1.2`, with each git process recorded:
   file's.
 - A history with 200 more commits, each a version of the document, makes `tessr fix` start no more git processes.
 - With a remote that refuses them, or a git that does not obey, the same rewrite is written.
-- After `tessr fix`, every file of `$GIT_DIR/tessera/scopes/pub.git` has the bytes it had, its `shallow` file included,
-  no object of `pub`'s history is in the clone's store, and `$GIT_DIR/tessera/histories/` is absent or empty. The same
-  holds after a run whose engine was killed during the read, once another `tessr fix` has answered.
+- After `tessr fix`, every file of `$GIT_DIR/tessera/scopes/pub.git`, its object views aside, has the bytes it had, its
+  `shallow` file included, no object of `pub`'s history is in the clone's store, and `$GIT_DIR/tessera/histories/` is
+  absent or empty. The same holds after a run whose engine was killed during the read, once another `tessr fix` has
+  answered.
 - Nothing is proved, and no file is written, where `pub`'s remote is gone, asks for a credential, is a clone of depth 1,
   no longer gives the fetched commit, or is still sending after 60 s, and where any git process of the read fails. The
   run then ends within 70 s, with the answer of a rewrite that is not proved, and no git process it started is left.
