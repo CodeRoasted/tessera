@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
-| 5 | Writes through links | not begun, small | |
+| 5 | Writes through links | small; tester at work | `--writes-tests` |
 | 6 | The owner of a folder on Windows | after 5, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
