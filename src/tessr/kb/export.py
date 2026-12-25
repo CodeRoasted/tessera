@@ -99,10 +99,9 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
 
 
 MAY_SHOW = "withheld titles the text may still show:"
-NOTICE = """\
-No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact"
-its title, written as words, may stay. A published file cannot be called back: read it before you send it.
-"""
+NOTICE = ('No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" '
+          "its title, written as words, may stay.",
+          "A published file cannot be called back: read it before you send it.")
 """What who publishes is told before a file is written (ADR-30.2.8)."""
 
 
@@ -276,7 +275,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     if result.withholds and not args.json:
         asking = is_terminal(sys.stdin) and is_terminal(sys.stdout)
         told = sys.stdout if asking else sys.stderr
-        told.write(NOTICE + unrefused_text(result.unrefused))
+        told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused)}")
         if asking and result.unrefused:
             print("write the file? [y/N] ", end="", flush=True)
             answer = typed()
@@ -295,7 +294,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
               "ledger_digest": the_stamp["ledger_digest"], "tessera_version": graph["engine_version"],
               "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
               "counts": json.loads(files[MANIFEST])["counts"],
-              **({"notice": NOTICE, "unrefused": result.unrefused} if result.withholds else {})}
+              **({"notice": " ".join(NOTICE), "unrefused": result.unrefused} if result.withholds else {})}
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                      else record_text(record, sidecar(out)))
     return 0

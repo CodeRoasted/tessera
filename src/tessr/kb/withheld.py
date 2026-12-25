@@ -7,6 +7,8 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Iterable, Iterator
+from functools import partial
+from itertools import accumulate
 from typing import Any
 
 from .gate import ADDRESS, ANCHOR, LETTER, NAME, PATH, RUN, SEEN, SLUG, TITLE, Longer, Thing, Traced, Words, decoded, \
@@ -47,27 +49,32 @@ def served_folder(path: str) -> str | None:
 
 
 class Around:
-    """Shown things, by the words each holds: a withheld one is no hit inside a longer one."""
+    """Shown things, by the words each holds: a withheld one is no hit inside a longer one. Each is its words, whether it
+    holds a blank, and of a path the word each of its components starts at, and the count of them all."""
 
-    def __init__(self, shown: Iterable[tuple[tuple[str, ...], bool]]):
-        self.held: dict[str, list[tuple[tuple[str, ...], bool]]] = {}
-        for words, blank in dict.fromkeys(shown):
-            for word in {*words}:
-                self.held.setdefault(word, []).append((words, blank))
+    def __init__(self, shown: Iterable[tuple[tuple[str, ...], bool, tuple[int, ...]]]):
+        self.held: dict[str, list[tuple[tuple[str, ...], bool, tuple[int, ...]]]] = {}
+        for item in dict.fromkeys(shown):
+            for word in {*item[0]}:
+                self.held.setdefault(word, []).append(item)
 
-    def __call__(self, words: tuple[str, ...]) -> tuple[Longer, ...]:
+    def __call__(self, words: tuple[str, ...], whole: bool = False) -> tuple[Longer, ...]:
+        """The longer things around `words`; with `whole`, those of which they are whole components."""
         rarest = min((self.held.get(word, []) for word in words), key=len)
-        return tuple(Longer(at, other, blank) for other, blank in rarest for at in range(len(other) - len(words) + 1)
-                     if len(other) > len(words) and other[at:at + len(words)] == words)
+        return tuple(Longer(at, other, blank) for other, blank, starts in rarest
+                     for at in range(len(other) - len(words) + 1)
+                     if len(other) > len(words) and other[at:at + len(words)] == words
+                     and (not whole or at in starts and at + len(words) in starts))
 
 
 def names_around(names: Iterable[str]) -> Around:
-    return Around((words.exact, True) for name in names for words in distinct(name))
+    return Around((words.exact, True, ()) for name in names for words in distinct(name))
 
 
 def paths_around(paths: Iterable[str]) -> Around:
-    read = [Words(decoded(Traced(path))) for path in paths]
-    return Around((words.lowered, words.blank(0, len(words.spans))) for words in read)
+    return Around((words.lowered, words.blank(0, len(words.spans)),
+                   (0, *accumulate(map(len, components(path))))) for path in paths
+                  for words in (Words(decoded(Traced(path))),))
 
 
 class Withheld:
@@ -97,7 +104,12 @@ class Withheld:
 
         titles = {node["title"] for node in shown_nodes if node["title"]}
         read_titles = [read for title in titles for read in distinct(title)]
-        self.anchors = {words.lowered for text in {read.text for read in read_titles} for words in self.slugs(text)}
+        self.anchors: dict[tuple[str, ...], tuple[str, ...]] = {}
+        """The anchors of the shown headings, by their words."""
+        for text in {read.text for read in read_titles}:
+            for words in self.slugs(text):
+                held = self.anchors.get(words.lowered, ())
+                self.anchors[words.lowered] = (*held, *({folded(words.text)} - {*held}))
         names = [name for item in graph["names"] if item["address"] in shown for name in item["names"]]
         self.name_around = names_around(names)
         self.title_around = names_around([*names, *(kind["title"] for kind in shown_kinds)])
@@ -155,12 +167,12 @@ class Withheld:
         tells = self._tells(name)
         written = Words(decoded(Traced(name)))
         edges = (written.text[:written.spans[0][0]], written.text[written.spans[-1][1]:]) if written.spans else ("", "")
-        around = longer or self.path_around
+        around = longer or partial(self.path_around, whole=tells)
         for words, name_words in zip(words_of(Traced(said)), words_of(Traced(name))):
             if words.exact:
                 yield Thing(node, said, words.lowered, PATH, blank=words.blank(0, len(words.spans)), whole=not tells,
                             last=len(words.exact) - len(name_words.exact) if page and not tells else None, edges=edges,
-                            shown=page and words.lowered in self.anchors, longer=around(words.lowered))
+                            shown=self.anchors.get(words.lowered, ()) if page else (), longer=around(words.lowered))
 
     def _page(self, node: str, path: str, longer: Around | None = None) -> Iterator[Thing]:
         """Where a site publishes a file, or a folder, by the shortest tail no shown page ends with."""
@@ -230,7 +242,7 @@ class Withheld:
                 for words in self.slugs(read.text):
                     if len(words.exact) > 1:
                         yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""),
-                                    shown=words.lowered in self.anchors)
+                                    shown=self.anchors.get(words.lowered, ()))
             yield from self._anchors(node, title, read.text)
 
     def seen(self) -> Iterator[Thing]:

@@ -14,12 +14,8 @@ from string import ascii_lowercase, ascii_uppercase
 from typing import Any
 from urllib.parse import unquote
 
-from .edits import MARKER
 from ..foundation.slug import casefold, character_class, nfc
 
-MARKED = re.compile(re.escape(MARKER.decode("ascii")))
-PARTED = "\0"
-"""What the marker is read as: it parts two words and is none."""
 REFERENCE = re.compile(r"&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)")
 PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
 FORMAT = re.compile(f"[{character_class('f')}]+")
@@ -72,7 +68,6 @@ def referred(written: str) -> str:
 def decoded(read: Traced) -> Traced:
     """Step 1: character references and percent-escapes undone until none is left, the format characters dropped, then
     the text composed."""
-    read = read.sub(MARKED, PARTED)
     while "&" in read.text or "%" in read.text:
         after = read.sub(REFERENCE, referred).sub(PERCENT, unquote)
         if after.text == read.text:
@@ -179,7 +174,7 @@ class Thing:
     stand. Of a path: `blank`, whether it holds one; `whole`, whether a word tied to it makes it another name; `last`, the
     word its last name starts at, where it is a place only beside a slash, `edges` what that name writes before its first
     word and after its last. `split`, the word of an Address before which a blank may stand; `starts`, whether a name is
-    also a prefix, and so may start an Address; `shown`, whether a shown heading has it as its anchor; `longer`, the
+    also a prefix, and so may start an Address; `shown`, each anchor of a shown heading that has its words; `longer`, the
     shown things it is no hit inside."""
 
     node: str
@@ -192,7 +187,7 @@ class Thing:
     edges: tuple[str, str] = ("", "")
     split: int = 0
     starts: bool = False
-    shown: bool = False
+    shown: tuple[str, ...] = ()
     longer: tuple[Longer, ...] = ()
 
     def stands(self, words: Words, first: int, scope: str | None) -> bool:
@@ -208,9 +203,12 @@ class Thing:
         before, after = words.spans[first][0], words.spans[end - 1][1]
         if self.kind in (NAME, ADDRESS) and foreign(words.text, before, scope) or self.starts and words.numbered(end):
             return False
-        anchor = words.text.endswith(("#", "#" + self.edges[0]), 0, before) \
-            and not words.tied(end + words.numbered(end))
-        if self.kind == ANCHOR and not anchor or self.shown and anchor:
+        closed = end + words.numbered(end)
+        anchor = words.text.endswith(("#", "#" + self.edges[0]), 0, before) and not words.tied(closed)
+        if self.kind == ANCHOR and not anchor:
+            return False
+        if anchor and (closed == len(words.spans) or words.between(closed)) and any(
+                folded(words.text[:after]).endswith("#" + shown) for shown in self.shown):
             return False
         if self.whole and (words.tied(first) or words.tied(end)):
             return False

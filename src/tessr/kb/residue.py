@@ -4,10 +4,10 @@ or the policy file wrote, and the places where a withheld thing stands in one, i
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from .edits import Edit, applied
+from .edits import MARKER, Edit, applied
 from .gate import Gate, Said, Thing, longest
 from .policy import View
 from .withheld import Withheld
@@ -81,6 +81,12 @@ class Written:
         return out
 
 
+def parted(edits: list[Edit]) -> list[Edit]:
+    """The edits as the gate reads them: the marker the format writes parts two words and is none, where one that an
+    author wrote is a word."""
+    return [replace(edit, new=edit.new.replace(MARKER, b"\0")) for edit in edits]
+
+
 def at_field(root: str | None, field: str, group: str, text: str) -> Written:
     return Written(root, None, field, group, text, text)
 
@@ -149,7 +155,7 @@ def strings(read: Read) -> Iterator[Written]:
 
 def _body(read: Read, node: dict[str, Any], gone: bool) -> Written:
     address = node["address"]
-    source, edits, cuts = read.source(address), read.edits.get(address, []), read.cuts.get(address, [])
+    source, edits, cuts = read.source(address), *(parted(made.get(address, [])) for made in (read.edits, read.cuts))
     words, paths = (applied(source, made)[0].decode("utf-8") for made in (edits, cuts))
     return Written(address, None if gone else node["path"], "text" if gone else None, HISTORY if gone else TEXT, words,
                    paths, not gone, node["line"] or 1, (source, edits, cuts))
@@ -158,7 +164,7 @@ def _body(read: Read, node: dict[str, Any], gone: bool) -> Written:
 def _title(read: Read, node: dict[str, Any], held: str | None, gone: bool) -> Iterator[Written]:
     """The title of a card, or one that its root's text does not hold as it is."""
     root = read.withheld.roots_of[node["address"]]
-    words, paths = (read.titled(node, made.get(root, [])) for made in (read.edits, read.cuts))
+    words, paths = (read.titled(node, parted(made.get(root, []))) for made in (read.edits, read.cuts))
     if words and not (held is not None and " ".join(words.split()) in held):
         yield Written(root, None if gone else node["path"], "title" if gone else None, HISTORY if gone else TEXT, words,
                       paths or "", held is not None and not gone, node["line"] or 1)
