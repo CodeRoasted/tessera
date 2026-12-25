@@ -55,6 +55,10 @@ refuses root `E-GIT-VERSION` there, and no option or setting changes that. Updat
 that owns the checkout. Git has the check since 2.34.4, 2.35.4, 2.36.2 and 2.37.1. Your system can have added it to an
 older one: `tessr` tries that git, and serves root if it has the check.
 
+`tessr` asks this when a command begins, not each time that it starts git. So change root's git only when no `tessr`
+command of root's runs: let each one end, run `tessr system engine stop` in each clone where root used `tessr`, then
+change git. With an unsafe git put in place under a command, root could run somebody else's program.
+
 - In a container that runs as root, install the security updates of its image. `tessr` cannot try an older git where
   root may not give a file to another account: such a container needs one of the versions above.
 - In an automated job that runs as root, update git in an earlier step. `git commit` is refused there too, by the commit
