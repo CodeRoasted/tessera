@@ -156,10 +156,13 @@ def free(git: Git, path: str) -> bool:
         above = git.worktree / folder
         if os.path.lexists(above) and (above.is_symlink() or not above.is_dir()):
             return False
-    if os.path.lexists(place):
-        return False
+    return not os.path.lexists(place) and not uncommitted(git, path)
+
+
+def uncommitted(git: Git, path: str) -> bool:
+    """Whether the index holds at `path` a version that `HEAD` does not."""
     shown = git.run("diff-index", "--cached", "--name-status", "--no-renames", "-z", "HEAD", "--", literal(path))
-    return shown.returncode == 0 and all(status == b"D" for status in shown.stdout.split(b"\0")[:-1:2])
+    return shown.returncode != 0 or any(status != b"D" for status in shown.stdout.split(b"\0")[:-1:2])
 
 
 def undone(paths: Iterable[str], tree: str, commit: str) -> str:

@@ -9673,7 +9673,9 @@ class Service:
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         moved_from = {move.source for move in planned}
         configs = [label for label in rewritten if rewritten[label] != files[label]]
-        touched = [*(move.source for move in planned), *(path for path in edited if path not in moved_from), *configs]
+        touched = [*(move.source for move in planned), *(path for path in edited if path not in moved_from)]
+        if not self._moved_only(state):
+            touched += configs
         typed = " ".join(["tessr registry move", operand(key), *(
             f"{flag} {operand(value)}" for flag, value in (("--path", path), ("--template", template))
             if value is not None), *(["--plan"] if plan_only else [])])
@@ -9717,21 +9719,48 @@ class Service:
                               "next": self._moved_next(state, registry, target, [*written, *sorted(moved_from)])
                               if written else None}, dirty)
 
+    def _uncommitted_configuration(self) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]] | None:
+        """`HEAD`'s configuration and the working tree's, None before the first commit."""
+        commit = head_commit(self.git)
+        return None if commit is None else (checking.plain_config(self.git, commit), {
+            REGISTRIES_FILE: tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))})
+
+    def _moved_only(self, state: DesiredState) -> bool:
+        """Whether the working tree's configuration differs from `HEAD`'s by relocations alone (UGD-7.1), or by
+        redeclarations of registries whose Ledger holds no row alone (ADR-8.2): then its uncommitted changes are an
+        earlier move's, and a further move may add to them."""
+        compared = self._uncommitted_configuration()
+        if compared is None:
+            return False
+        before, after = compared
+        keys = checking.relocated_keys(before, after)
+        if keys and not checking.relocation_changes(before, after, keys):
+            return True
+        redeclared = checking.redeclared_keys(before, after, checking.tightened_keys(before, after), self._view(state))
+        return bool(redeclared) and not [change for change in checking.declaration_changes(before, after, [])
+                                         if not checking.redeclarable(change, redeclared)]
+
     def _move_in_flight(self) -> bool:
         """Whether the working tree's configuration moves a Registry against `HEAD`'s, as an earlier move leaves it until
         its commit (ADR-26.2.9)."""
-        commit = head_commit(self.git)
-        return commit is not None and bool(checking.relocated_keys(checking.plain_config(self.git, commit), {
-            REGISTRIES_FILE: tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))}))
+        compared = self._uncommitted_configuration()
+        return compared is not None and bool(checking.relocated_keys(*compared))
 
     def _moved_next(self, state: DesiredState, registry: Registry, target: str, staged: list[str]) -> str:
         """The `next` of `tessr registry move` (ADR-26.2.24.2): the commit of what it `staged`, the old names among it,
         with each agent file the move leaves stale, which `tessr setup agents` rewrites first (ADR-26.2.21), then that
-        commit's landing (`_named_next`)."""
+        commit's landing (`_named_next`). Beside an earlier move of another Registry, the commit of the two is words,
+        since git does not say which staged files are that move's."""
+        stale = self._stale_agents()
+        before, after = (documents.get(REGISTRIES_FILE, {}).get("registries", {})
+                         for documents in self._uncommitted_configuration() or ({}, {}))
+        moved = sorted({registry.key, *(key for key in after if after[key] != before.get(key))})
+        if len(moved) > 1:
+            together = f"commit the moves of {', '.join(moved[:-1])} and {moved[-1]} together"
+            return f"{AGENTS_NEXT} && {landings.stage(stale)}; {together}" if stale else together
         folders = {"" if place == ROOT else place for place in (registry.path, target)}
         held = landings.Files(tuple(landings.grouped(staged, folders, landings.changes(self.git))), frozenset(staged))
         message = f"Move {registry.key} to {target}" if target != registry.path else f"Rename the files of {registry.key}"
-        stale = self._stale_agents()
         line = self._named_next(state, stale, message, landed=False, holding="it", held=held)
         return f"{AGENTS_NEXT} && {line}" if stale else line
 

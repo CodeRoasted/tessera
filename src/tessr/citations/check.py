@@ -79,7 +79,7 @@ from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, adoption, operand, quoted, renaming)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, commit_staged, land, stage, under_way
+from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -774,12 +774,14 @@ class Landing:
     """Where the user stands, for the `next:` of a refusal that splits a configuration change (ADR-8.2, the rows of
     ADR-26.2.19's table): the allocator `remote` ("" in Local mode), the default `branch`, whether it is checked out,
     and the configuration of the commit beneath the judged tree, flattened (`_flat`), empty for a commit judged
-    itself or for none: a part that commit holds is committed, and lands by its push alone."""
+    itself or for none: a part that commit holds is committed, and lands by its push alone; and the git `operation`
+    under way whose commit a staged tree would be (ADR-26.2.24.2), empty for none."""
 
     remote: str
     branch: str
     on_default: bool
     head: dict[tuple[str, ...], Any]
+    operation: str = ""
 
 
 def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
@@ -788,7 +790,8 @@ def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     checked_out = current.text.strip() if current.returncode == 0 else None
     beneath = tree.commit if tree.kind in ("index", "worktree") and tree.commit is not None else None
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
-    return Landing(remote, branch, checked_out == branch, head)
+    return Landing(remote, branch, checked_out == branch, head,
+                   index_changes(git).operation if tree.kind == "index" else "")
 
 
 def _changed_key(change: str) -> str:
@@ -846,7 +849,13 @@ def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]
                judged: dict[str, dict[str, Any]]) -> str:
     """The `next:` of a refusal that splits a configuration change (ADR-8.2): `parts` in their order, each but the last
     alone, and what landing is where the user stands (`lands_as`). A first part the commit beneath the judged tree
-    already holds is landed by its push alone, since a part lands once the Desired state holds it."""
+    already holds is landed by its push alone, since a part lands once the Desired state holds it. git commits no part
+    of an operation under way, so the way out of it comes before those words (ADR-26.2.24.2)."""
+    if where.operation:
+        operation = where.operation
+        return (f"if you staged a change of your own in this {operation}: take it out of the index, keep what the "
+                f"{operation} brought, finish the {operation}, then commit that change alone; if the {operation} "
+                f"brought it all: undo the {operation}, then {split_next(replace(where, operation=''), parts, judged)}")
     names = [name + (" alone" if position < len(parts) - 1 else "") for position, (name, _) in enumerate(parts)]
     if not where.on_default or not where.remote:
         return ", then ".join([lands_as(where, names[0]), *names[1:]])
@@ -1309,9 +1318,10 @@ def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[s
 def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
     """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
     so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
-    where the user stands (`split_next`), the other files after it."""
-    return tuple(listed), split_next(where, [(REGISTRIES_FILE, frozenset()), ("the other files", frozenset())],
-                                     {REGISTRIES_FILE: {}})
+    where the user stands (`split_next`), the other files after it, whatever git operation is under way, since the
+    notice refuses nothing."""
+    return tuple(listed), split_next(replace(where, operation=""), [
+        (REGISTRIES_FILE, frozenset()), ("the other files", frozenset())], {REGISTRIES_FILE: {}})
 
 
 TREE_NAMES = {"index": "staged", "worktree": "worktree", "commit": "commit"}

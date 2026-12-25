@@ -19,7 +19,7 @@ from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KE
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_operation, folder_documents, free, land,
-                                  literal)
+                                  literal, uncommitted)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
 from ..foundation.runtime import leads_to_file
@@ -1830,6 +1830,12 @@ RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
 (ADR-37.2.1), where nothing stands at its path (`free`)."""
 RESTAGE_NEXT = f"restore the file: put {REGISTRIES_FILE} back as you staged it"
 """That `next:` where the index holds a change of the file that no commit holds (ADR-26.2.24.2)."""
+RESTORE_ASIDE_NEXT = ("restore the file, once the folder at its path is moved aside: "
+                      f"git checkout HEAD -- {REGISTRIES_FILE}")
+"""`RESTORE_NEXT` where a folder stands at the file's path."""
+RESTAGE_ASIDE_NEXT = ("restore the file: move the folder at its path aside, then "
+                      f"put {REGISTRIES_FILE} back as you staged it")
+"""`RESTAGE_NEXT` where a folder stands at the file's path."""
 UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
                    "if this repository is the project: tessr init")
 """`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
@@ -1846,9 +1852,14 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     refused `E-CONFIG-SOURCE` then, its `next:` read from what `git`'s `HEAD` commit holds (ADR-37.2.1)."""
     if data is None:
         held = git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+        if not held:
+            following = UNDECLARED_NEXT
+        elif (git.worktree / REGISTRIES_FILE).is_dir():
+            following = RESTAGE_ASIDE_NEXT if uncommitted(git, REGISTRIES_FILE) else RESTORE_ASIDE_NEXT
+        else:
+            following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", UNDECLARED_NEXT if not held else
-                   RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT, path=REGISTRIES_FILE)
+                   "a file", "nothing", following, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 
