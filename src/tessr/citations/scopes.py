@@ -1259,8 +1259,8 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
                  entry: EntryState, fetched: bool) -> Diagnostic | None:
     """The finding of a section the scope's moves file records as moved (ADR-33.2.6): `E-CITE-STALE` with its rewrite,
     the scope written, which `tessr fix` writes in this repository's text alone once it proved it (`foreign_history`),
-    where every line that can speak of it leads to one Address that is verified; else `E-CITE-SECTION`, with where the lines are lost and no rewrite. None
-    for a section that stands at the tip (ADR-33.2.4), but for the one of a retired Entry given to another (AC-431);
+    where every line that can speak of it leads to one Address that is verified; else `E-CITE-SECTION`, with where the
+    lines are lost and no rewrite. None for a section that stands at the tip (ADR-33.2.4), but for the one of a retired Entry given to another (AC-431);
     where the tip's document holds a form error, so that no section of it can be told gone; and where no line speaks
     of the Address, or each says it was dropped."""
     if not parsed.segments:

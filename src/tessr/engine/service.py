@@ -3123,7 +3123,8 @@ class Service:
         --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan.
 
         A rewrite of a foreign section is planned once the history of its Scope proves it (ADR-33.2.6.1): where one is
-        offered in the run's scope and no `proofs` are given, the answer is the `Proofs` to read and to give. The refusals of those not proved are `unproved`, `debt` true for one in a debt file."""
+        offered in the run's scope and no `proofs` are given, the answer is the `Proofs` to read and to give. The
+        refusals of those not proved are `unproved`, `debt` true for one in a debt file."""
         named = [self._fix_path(path) for path in paths or []]
         judged = checking.run(self.git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
                               _buffers(None), None, False, plan_shapes=True, first=True)

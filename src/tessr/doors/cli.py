@@ -4807,7 +4807,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
     (AC-368), and both exit with the judgement's code; `check` prints its verdict first, written before any finding
     (ADR-26.2.13), and with a `selection` (`--code`, `--path`) only the findings it selects, the verdict counting them
-    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5), and prints those whose rewrite it could not prove."""
+    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5), and prints
+    those whose rewrite it could not prove."""
     if command == "fix" and "error" not in payload and not payload["plan"]:
         if as_json:
             print(canonical_json(payload).decode("utf-8"))
