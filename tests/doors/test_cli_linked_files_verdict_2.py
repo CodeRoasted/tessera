@@ -129,7 +129,7 @@ def test_the_hooks_folder_of_the_git_directory_may_be_the_accounts_link_out_of_t
     (clone.path / ".git/hooks").symlink_to(shared)
     result = clone.run("setup", "hooks")
     assert (result.code, sorted(hook.name for hook in shared.iterdir())) == \
-        (0, ["post-merge", "pre-commit", "pre-merge-commit"]), outcome(result)
+        (0, ["post-merge", "post-rewrite", "pre-commit", "pre-merge-commit"]), outcome(result)
 
 
 def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_read(world):
