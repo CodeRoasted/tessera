@@ -2336,6 +2336,8 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     if payload.get("counter", payload["floor"]) != payload["floor"]:
         lines.append(f"counter {payload['counter']}: the numbers the join gives above the floor")
     lines.append(f"kept {len(payload['kept'])}" + (": " + ", ".join(payload["kept"]) if payload["kept"] else ""))
+    lines += [f"kept {item['id']}: its path holds {item['number']} ({item['path']})"
+              for item in payload.get("kept_by_path", ())]
     lines.append(f"retired {len(payload['retired'])}" + (": " + ", ".join(payload["retired"]) if payload["retired"] else ""))
     if payload["removed"]:
         lines.append(f"removed, unchanged: {', '.join(payload['removed'])}")
@@ -4167,6 +4169,29 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
 
 
+def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
+    holds records them (ADR-2.2); a validation's are its sync's."""
+    lines = []
+    for item in payload.get("sync", payload).get("passed_over", ()):
+        key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
+        several = first != last
+        passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
+        joins = f"tessr ledger reset {operand(key)} --include {head} --plan"
+        then = (f"if the ledger lost {them}, its owner joins {them}: {joins}; if {were} taken back on purpose, nothing is left "
+                "to do")
+        if item.get("beyond"):
+            greater = ", ".join(run["first"] if run["first"] == run["last"] else f"{run['first']} to {run['last']}"
+                                for run in item["beyond"])
+            them = f"{them} and {greater}"
+            then = (f"if the ledger lost them all, its owner joins them: {joins}; if some were taken back on purpose, its owner "
+                    "joins the last commit before those, which this lists: git log --oneline "
+                    f"{head}; if all were, nothing is left to do")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: {passed} passed over: {head[:12]}, a ledger head this clone "
+                     f"holds, records {them}, and {item['remote']}'s ledger does not\n{paint.next(then, '  ')}")
+    return lines
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4858,6 +4883,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                        if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
+        for line in passed_lines(payload, colour.err):
+            print(colour.errors(line), file=sys.stderr)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK

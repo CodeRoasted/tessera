@@ -453,7 +453,24 @@ def _read_or_none(path: Path) -> bytes | None:
 
 
 HIGH_WATER_FILE = "high-water.json"
+HELD_FILE = "held.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+
+
+def _is_commit(found: Any) -> bool:
+    return is_hex(found, 40) or is_hex(found, 64)
+
+
+def _is_held(found: Any) -> bool:
+    if not (isinstance(found, dict) and isinstance(found.get("log"), str | None) and type(found.get("at", 0)) in (int, float)
+            and isinstance(found.get("heads"), list) and isinstance(found.get("unread", []), list)):
+        return False
+    return all(map(_is_commit, found.get("unread", []))) and all(
+        isinstance(head, dict) and _is_commit(head.get("head"))
+        and type(head.get("counter")) is int and isinstance(head.get("numbers"), list)
+        and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
+
+
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
@@ -579,6 +596,23 @@ class Runtime:
         if self.high_water_found() is not None:
             return None
         return self._read_json(HIGH_WATER_FILE, {})
+
+    def held_read(self) -> dict[str, dict[str, Any]]:
+        """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
+        the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
+        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
+        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        gives a number searches again."""
+        try:
+            read = self._read_json(HELD_FILE, {})
+        except (OSError, ValueError):
+            return {}
+        return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
+
+    def held_write(self, ref: str, found: dict[str, Any]) -> None:
+        """Record `found` (`held_read`) for `ref`. A file that cannot be written refuses nothing: the next run searches."""
+        with suppress(OSError):
+            self._write_json(HELD_FILE, {**self.held_read(), ref: found})
 
     def high_water_found(self) -> str | None:
         """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the
