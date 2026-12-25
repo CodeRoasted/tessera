@@ -41,7 +41,7 @@ def records(directory: Path) -> dict[str, bytes]:
 
 def walked(git: Git, registry, tip: str, directory: Path) -> dict[str, bytes]:
     """The three walks of the file's history from a fresh index, and the records they write."""
-    index = DerivedIndex(directory, build="history-keys")
+    index = DerivedIndex(directory, build="history-keys", through=(git,))
 
     def walk() -> None:
         entries.keys_seen(git, registry, tip, index)

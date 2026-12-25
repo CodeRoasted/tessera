@@ -562,7 +562,7 @@ guessing which file a vanished one became.
   under the masked form (`E-MOVE-IDENTITY` otherwise); a cited node's title is compared under the same mask
   (ADR-6.2). Citation identity's backward reading of a move uses the same two forms.
 - **A blob that the comparison needs and the clone cannot read** is refused `E-GIT`, exit 2, naming the blob, its
-  `next:` `check the objects of this clone: git fsck` (AC-40). It is never read as no move: the Entry would read
+  `next:` the line that repairs the clone (ADR-29.2.5, AC-40). It is never read as no move: the Entry would read
   unbound, and the user would be offered its retirement.
 - **Supersession is an edge the Ledger records**. `tessr retire <id> --by <address>
   [--reason <text>]` retires an Entry and names its successor in one Ledger commit. On an Entry already retired,

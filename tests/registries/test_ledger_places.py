@@ -5,7 +5,7 @@ directory; clones `a` and `b` are level with the remote unless a test says so.""
 from __future__ import annotations
 
 import re
-import sys
+import os
 from pathlib import Path
 
 import pytest
@@ -425,9 +425,18 @@ def test_in_a_tree_that_drafts_neither_the_mint_nor_its_plan_is_refused(world):
 
 # One key, `strasse-plan`: the key of a row is folded already, so no two keys differ and fold alike.
 FOLDED = ("Straße plan", "STRASSE plan")
-FILES_ALIKE = [("docs/dec/Straße.md", "docs/dec/STRASSE.md"),
-               pytest.param(("docs/dec/caf\u00e9.md", "docs/dec/cafe\u0301.md"),
-                            marks=pytest.mark.skipif(sys.platform == "darwin", reason="one file on a file system that normalises"))]
+FILES_ALIKE = [("docs/dec/Straße.md", "docs/dec/STRASSE.md"), ("docs/dec/caf\u00e9.md", "docs/dec/cafe\u0301.md")]
+
+
+def both_tracked(world, repo: Path, paths: tuple[str, str]) -> None:
+    """The two files of `paths` in `repo`. On macOS their disk holds one file under both names, so the index alone holds
+    the two, as the checkout of a commit made on Linux leaves it."""
+    for path in paths:
+        write_lf(repo / path, f"# A document\n\nAt {path}.\n")
+    if os.path.samefile(*(repo / path for path in paths)):
+        for path in paths:
+            blob = world.git(repo, "hash-object", "-w", str(repo / path))
+            world.git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
 
 
 @pytest.mark.parametrize("act", ["adoption", "validation"])
@@ -451,8 +460,7 @@ def test_two_files_of_one_commit_whose_paths_fold_alike_are_given_no_number(worl
     # refs: AC-626
     remote, _, b = two_clones(world)
     before = ledgers(world, remote)
-    for path in paths:
-        write_lf(b / path, f"# A document\n\nAt {path}.\n")
+    both_tracked(world, b, paths)
     if act == "validation":
         world.git(b, "switch", "-qc", "work")
         write_lf(b / MOVES, "".join(f"draft\tDEC-draft-abcdef-{k}\t{path}\n" for k, path in enumerate(paths, 1)))

@@ -33,7 +33,7 @@ from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import landing as landings
+from ..foundation import landing as landings, objectview
 from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
@@ -50,7 +50,7 @@ TESSERA_DIR = ".tessera"
 HOOKS = tuple(HOOK_CHECKS)
 ENGINE_FILES = frozenset({"engine.json", "engine.lock", "engine.log", "clone-id", "clone-id.lock"})
 """The files any engine writes in `$GIT_DIR/tessera/` when it starts, the plan's own included, beside the Derived
-index's `PRUNED` file, which its age pass writes at that start (`index.PRUNED_FILE`): no state of Tessera, so a
+index's `PRUNED` file, which its age pass writes at that start (`index.PRUNED_FILE`), and the object views (`objectview.FOLDER`): no state of Tessera, so a
 directory holding these alone is nothing to clear."""
 REMOTE_PREFIXES = (ledger.REF_PREFIX, ledger.RESET_PREFIX, ledger.FLOOR_PREFIX)
 """The refs of the remote part: every Ledger, reset ref and floor."""
@@ -372,7 +372,8 @@ class Clear:
     def _engine_file(self, path: Path) -> bool:
         parts = path.relative_to(self.runtime_dir).parts
         return ((len(parts) == 1 and parts[0] in ENGINE_FILES)
-                or (len(parts) == 3 and parts[0] == "index" and parts[2] == PRUNED_FILE))
+                or (len(parts) == 3 and parts[0] == "index" and parts[2] == PRUNED_FILE)
+                or parts[0] == objectview.FOLDER[-1])
 
     def _remote(self) -> tuple[dict[str, str], str | None]:
         """The remote part's refs, by name, and the witness's head: from `ls-remote`, the objects of each this clone
