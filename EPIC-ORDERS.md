@@ -32,6 +32,11 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H10. 2026-12-25, 20:40: the owner agreed to the words of H5. Write them on your branch, in RUL-212, point 3, first
   sentence, and change nothing else there. The sentence then ends: "else `.tessera/kb/` in the working directory or its
   nearest ancestor holding one, refused where it belongs neither to the account nor to root." It cites no draft record.
+- H11. `find` in the Global registry after a plain `git pull`: in this release: an ordinary act that ends on a wrong
+  number, with nothing said, is always closed. As you recommend: where the names file moved and the clone cannot know the
+  numbers, it is a Ledger that is missing: the query fetches first, and offline it is refused. Look at the same time at
+  every other reader of that file (`brief` by name, `list`, `resolve`, the hint, `check`), not at `find` alone. A piece
+  of its own, after piece 5 and before H1. It costs nothing to who has the ledgers: prove it by counting git's processes.
 
 ## Safe exports
 
