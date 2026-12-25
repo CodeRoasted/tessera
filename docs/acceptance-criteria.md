@@ -17512,7 +17512,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
 - **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
   DEC-1.1 being "New." now: ` and the same command, with each line's own Address and title, or for a title that is not
-  plain the words of ADR-draft-32c1f8-13.2.10, here as in every `next:` of this criterion. One notice follows: `tessr:
+  plain the words of AC-draft-b5b3dd-1, here as in every `next:` of this criterion. One notice follows: `tessr:
   notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
   expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
   commit` names the second alone, in the words for one line, and the pasted line then commits `- DEC-1.2` twice;
@@ -18052,9 +18052,10 @@ otherwise.
 - **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
   "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
   80 code points, one of letters with their marks in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
-- **A title that is not.** Such are one of 81 code points, and one that holds a printable mark outside the list of
-  ADR-draft-32c1f8-13.2.10, each ASCII one in turn and one that is not ASCII, a space that is not the ASCII one, a
-  letter of U+02B0 to U+02FF, `''`, `&&`, or a colon before a space or at the end. No `next:` holds the title:
+- **A title that is not.** Such are one of 81 code points, and one that holds a space that is not the ASCII one, a
+  letter of U+02B0 to U+02FF, `''`, `&&`, a colon before a space or at the end, or a printable mark that is none of `,`,
+  `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`: each other ASCII one in turn, and one that is not ASCII. No
+  `next:` holds the title:
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
     is as before. After a rebase (AC-641) and after a `git reset`, so it is;
