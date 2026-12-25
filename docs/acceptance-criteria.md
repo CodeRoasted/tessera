@@ -17153,3 +17153,21 @@ the withheld things alone, each form below written at each place below gives equ
   an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space, and from
   `--tree HEAD` on a branch, whose second and third groups keep that `--tree`.
 - **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
+
+## AC-draft-0815be-1 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
+
+Decided, not built: the refusal of a name that is no UTF-8.
+
+On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with the byte 0xFF in each name below:
+
+- **A document.** With `docs/adr/a\xffb.md` untracked, `tessr adopt` of it, with `--plan` and without, and of the folder
+  `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`. Committed, `tessr check --tree HEAD`
+  exits 1 with it, and so does `tessr setup converge` where `adr` has no Ledger yet.
+- **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without, each
+  exit 1 with `E-DECLARE-PATH`.
+- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`.
+- **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
+  answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
+  `docs/adr/ab.md`, the document is adopted under the next number.
+- **A link.** `[x](a%FFb.txt)` in an Entry resolves to the file `a\xffb.txt` beside it where git tracks that file, and
+  is `E-LINK-TARGET` where none is.

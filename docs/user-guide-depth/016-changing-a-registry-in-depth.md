@@ -297,7 +297,8 @@ passes on a stale slug.
 Every name Tessera admits works on Linux, macOS and Windows alike, whatever OS checks it. A path is portable when none
 of its `/`-separated components:
 
-- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, or a control character (U+0000 to U+001F);
+- holds `<`, `>`, `:`, `"`, `|`, `?`, `*`, a backslash, a control character (U+0000 to U+001F), or a byte that is no
+  UTF-8;
 - ends with `.` or a space;
 - has a stem equal, ASCII case ignored, to a Windows device name.
 
@@ -312,6 +313,7 @@ compares candidates the same way (`E-ADOPT-CASE`).
 | What | Refused as |
 |---|---|
 | a storage path | `E-CONFIG-SCHEMA` at its key; two storage paths that collide, `E-CONFIG-SEMANTIC` under rule S3 (UGD-15) |
+| a folder or a file given to `tessr setup declare`, its path holding a byte that is no UTF-8 | `E-DECLARE-PATH`, before anything is written |
 | a template | `E-CONFIG-SCHEMA`, naming T5 (section 1.1) |
 | a minted Locator | `E-MINT-TITLE` when not portable, `E-MINT-EXISTS` when it collides with a tracked path, before any number is allocated (section 1.3) |
 | a candidate or a bound Entry | `E-FORM-PORTABLE`, by `tessr check`, `tessr adopt`, and `tessr setup converge` when it creates a Ledger over files already there |
