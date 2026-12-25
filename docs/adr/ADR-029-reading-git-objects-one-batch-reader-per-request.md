@@ -25,11 +25,10 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 
 ### 2.1. One object reader per request and replace view
 
-- **What reads through it.** Every read of a git object that an engine request makes, but those of a Scope's history
-  (ADR-33.2.6.2): an object's bytes, its type, its id, whether it exists, a commit's parent. It is one `git cat-file
-  --batch` process per request and per replace view (with or without `--no-replace-objects`, ADR-6.2), the object
-  reader. It starts at the request's first object read and never before, and it ends with the request. A request that
-  reads no object starts none.
+- **What reads through it.** Every read of a git object that an engine request makes: an object's bytes, its type,
+  its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request and per replace
+  view (with or without `--no-replace-objects`, ADR-6.2), the object reader. It starts at the request's first object
+  read and never before, and it ends with the request. A request that reads no object starts none.
 - **What it is asked: object names alone.** A question is a full object id in the repository's object format,
   followed by any sequence of `^{<type>}`, `^<n>` and `~<n>` (`<n>` optional, as git reads it), then optionally by
   `:<path>`: `<id>^^{commit}`, the commit a parent names, is one. It is never a ref name, `HEAD`, an abbreviated id
