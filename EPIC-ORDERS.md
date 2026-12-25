@@ -14,6 +14,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - A2. Your questions are well asked: each with a recommendation. Go on so. A question that stops nothing waits in
   EPIC.md: I read it from there.
 - A3. When a piece is closed by its judge, freeze it. Prefer a sentence in the guide to one more rule.
+- A4. In docs/acceptance-criteria.md, your drafted criteria stand after the last numbered row, on the final branch: once
+  validated they take the next numbers, and ci/own_documents.py refuses rows out of order. #431 brings the three next ones.
 
 ## Hostile files
 
@@ -37,6 +39,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   numbers, it is a Ledger that is missing: the query fetches first, and offline it is refused. Look at the same time at
   every other reader of that file (`brief` by name, `list`, `resolve`, the hint, `check`), not at `find` alone. A piece
   of its own, after piece 5 and before H1. It costs nothing to who has the ledgers: prove it by counting git's processes.
+- H12. For your linear readers: `test_the_links_of_a_paragraph_of_four_times_the_lines…` (tests/documents/
+  test_markdown_time.py) turned red twice today on GitHub, on branches that do not touch it: 8.5 and 9.45 for a limit of
+  8. Either the reader still has a part that is not linear, and your piece removes it, or the test reads the load of the
+  machine: then measure as your criterion says, in processor time, the least of three runs. Say which in EPIC.md.
 
 ## Safe exports
 
