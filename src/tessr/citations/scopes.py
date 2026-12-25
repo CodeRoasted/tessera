@@ -243,7 +243,7 @@ class Slot:
         """Whether a fetch of another environment than `mine` holds the lock, found held: one that has just taken it is
         given `NAMED_SECONDS` to be named. A store being deleted is held by no fetch (`undeclared_stores`)."""
         until = time.monotonic() + NAMED_SECONDS
-        while (holder := self.holder) is None and self.lock.locked() and time.monotonic() < until:
+        while (holder := self.holder) is None and time.monotonic() < until:
             time.sleep(NAMED_SECONDS / 10)
         return holder not in (None, mine)
 

@@ -759,7 +759,7 @@ def _judge_own_texts(cap: int, outline: Outline, entry_id: str, shift: int, base
     out = []
     for text in over:
         if text.heading:
-            named = f'"{one_line(text.text)}"' if text.text is not None else f"the title of {entry_id}"
+            named = f'"{one_line(text.text, " ")}"' if text.text is not None else f"the title of {entry_id}"
             what = f"the own text of {named}" + (f" in {entry_id}" if text.text is not None else "")
             shorten = f"{named} and the text under it"
         else:

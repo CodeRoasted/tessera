@@ -1486,12 +1486,12 @@ class Diagnostic:
         return "\n".join(lines)
 
 
-def one_line(text: str) -> str:
+def one_line(text: str, between: str = " | ") -> str:
     """`text` on one line: as it is when it holds no line break; else each of its lines stripped, the blank ones left
-    out, the rest joined by ` | `, as git's words are (UGD-20.1). A line ends at a line feed or a carriage return, as git's do; a run of blanks
-    inside a line is kept as written."""
+    out, the rest joined by `between`, ` | ` as git's words are (UGD-20.1). A line ends at a line feed or a carriage
+    return, as git's do; a run of blanks inside a line is kept as written."""
     lines = text.replace("\r", "\n").split("\n")
-    return text if len(lines) == 1 else " | ".join(line.strip() for line in lines if line.strip())
+    return text if len(lines) == 1 else between.join(line.strip() for line in lines if line.strip())
 
 
 _SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
