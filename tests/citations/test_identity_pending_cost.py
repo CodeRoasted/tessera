@@ -13,15 +13,22 @@ from support.world import index_root, removed
 CHECK = ("check", "--tree", "HEAD")
 
 
+REV_PARSES = 8
+"""Every check runs these. On a loaded machine it runs one more now and then, before the rule too, so that they are held
+apart and the counts below are without them."""
+
+
 def counted(scene: Scene) -> Counter:
-    """The git processes of `check --tree HEAD`, by subcommand, in an engine of its own."""
+    """The git processes of `check --tree HEAD`, by subcommand, in an engine of its own, `rev-parse` left out."""
     env, log = recording(scene.world, f"recording-{len(list(scene.world.root.glob('recording-*')))}")
     done = scene.tessr(*CHECK, env=env)
     assert done.code == 0, done.out + done.err
     commands = [argv[place] for argv in recorded(log) if (place := subcommand_at(argv)) is not None]
     assert commands, "the recording git was never run"
     scene.tessr("system", "engine", "stop")
-    return Counter(commands)
+    found = Counter(commands)
+    assert found.pop("rev-parse") <= REV_PARSES + 1, "a `rev-parse` more than a slow start runs"
+    return found
 
 
 def citing(world, commits: int) -> Scene:
@@ -37,7 +44,7 @@ def citing(world, commits: int) -> Scene:
     return scene
 
 
-FIRST, AGAIN = 30, 20
+FIRST, AGAIN = 22, 12
 """The git processes before the rule, on this scene: of the first check of a clone, and of the same check again. Counted
 on acf6caae, on Linux, the same with 4 commits and with 200."""
 
@@ -84,7 +91,7 @@ def with_rows_out(scene: Scene) -> None:
     scene.commit("a row out of every list")
 
 
-HISTORIES = {once: (24, 20), then_renamed: (24, 20), on_a_merged_branch: (26, 22), with_rows_out: (24, 20)}
+HISTORIES = {once: (16, 12), then_renamed: (16, 12), on_a_merged_branch: (18, 14), with_rows_out: (16, 12)}
 """How every list was once repaired, and the git processes before the rule: of the first check, beside one `blame` for
 each list, and of the same check again. Counted on 3f8fe2c0, on Linux, the same with 2 lists and with 8."""
 
