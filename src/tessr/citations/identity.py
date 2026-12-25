@@ -36,7 +36,7 @@ import threading
 import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import cached_property, partial
 from typing import Any, Callable, Iterable
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
@@ -1664,6 +1664,13 @@ class _Entry:
     meets the judged tree, the commit the index becomes."""
     index_owner: Registry | None = None
     """The declaration `index_state` is read under: the index's own."""
+    walked: dict[tuple[str, str], list[tuple[str, str, Registry]]] = field(default_factory=dict)
+    """The steps to the judged tree from each commit and document id already read (`CitationJudge._read_steps`)."""
+
+    @cached_property
+    def nodes(self) -> dict[str, NodeFacts]:
+        """`tree_nodes` by Address."""
+        return {fact.address: fact for fact in self.tree_nodes or []}
 
 
 @dataclass(frozen=True)
@@ -1718,6 +1725,8 @@ class CitationJudge:
         self.history = History(git, index, self.shallow)
         self.prefixes = {registry.prefix: registry for registry in state.registries.values()}
         self._bytes: dict[str, bytes] = {}
+        self._by_address: dict[int, tuple[list[NodeFacts], dict[str, NodeFacts]]] = {}
+        """The nodes of each list `read_facts` keeps, by Address."""
         self._written: dict[str, tuple[Tree, str]] = {}
         """The working tree and the path that each blob id `_tree_blob` gave for it names."""
         self._facts: dict[tuple[str, str, str, str | None], list[NodeFacts] | None] = {}
@@ -1889,12 +1898,17 @@ class CitationJudge:
         return numbered[0].key if len(numbered) == 1 else None
 
     def _read(self, oids: list[str]) -> None:
-        """The bytes of each of `oids`, kept: git's, or for a text of the working tree that git does not hold, the tree's
-        (`_tree_blob`). An object that neither holds is refused, so that no record is made of a text nobody read."""
-        missing = sorted({oid for oid in oids if oid not in self._bytes})
-        if missing:
-            for oid, found in self.git.read_objects(missing).items():
-                self._bytes[oid] = found[1] if found is not None else self._uncommitted(oid)
+        """The bytes of each of `oids`, kept."""
+        self._bytes.update(self.texts([oid for oid in oids if oid not in self._bytes]))
+
+    def texts(self, oids: list[str]) -> dict[str, bytes]:
+        """The bytes of each of `oids`: those kept, git's, or for a text of the working tree that git does not hold, the
+        tree's (`_tree_blob`). An object that neither holds is refused, so that no record is made of a text nobody read."""
+        out = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
+        missing = sorted({oid for oid in oids if oid not in out})
+        for oid, found in self.git.read_objects(missing).items() if missing else ():
+            out[oid] = found[1] if found is not None else self._uncommitted(oid)
+        return out
 
     def _uncommitted(self, oid: str) -> bytes:
         tree, path = self._written.get(oid, (None, ""))
@@ -2402,8 +2416,7 @@ class CitationJudge:
                 f"{address}: the citation's line was introduced before this clone's shallow boundary (commit "
                 f"{boundary[:12]}), so its meaning cannot be known", "the full history", "a shallow clone",
                 SHALLOW_NEXT, path=citation.path))
-        nodes = {fact.address: fact for fact in entry.tree_nodes or []}
-        now = nodes.get(address)
+        now = entry.nodes.get(address)
         if attribution == TREE:
             return Verdict(citation, RESOLVES if now is not None else OUTSIDE, now.title if now else None,
                            now.title if now else None, uncommitted=now is None)
@@ -2595,8 +2608,10 @@ class CitationJudge:
                        held.body if held is not None else None)
 
     def _node_at(self, document: str, entry: _Entry, reader: Registry, address: str) -> NodeFacts | None:
-        return next((fact for fact in self.read_facts(document, entry.entry_id, reader) or []
-                     if fact.address == address), None)
+        facts = self.read_facts(document, entry.entry_id, reader) or []
+        if id(facts) not in self._by_address:
+            self._by_address[id(facts)] = (facts, {fact.address: fact for fact in reversed(facts)})
+        return self._by_address[id(facts)][1].get(address)
 
     def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, Registry],
                  labelled: list[tuple[str, str, Registry]], moved: tuple[SectionMove | Confirmation, ...]) -> Lineage:
@@ -2677,7 +2692,14 @@ class CitationJudge:
         document id it leaves unchanged, so a form that changes alone is a step. A commit tree judged in a form its tip
         does not declare ends with the tip read in the judged form. `origin`: the introducing commit, its document
         id, the declaration that document id is read under (`_start`) and that declaration in the form the commit
-        declares."""
+        declares. Read once for every Citation of the Entry that one commit introduced."""
+        slot = origin[:2]
+        if slot not in entry.walked:
+            entry.walked[slot] = self._steps_from(entry, origin, steps)
+        return entry.walked[slot]
+
+    def _steps_from(self, entry: _Entry, origin: tuple[str, str, Registry, Registry],
+                    steps: list[tuple[str, tuple[str, str], Registry]]) -> list[tuple[str, str, Registry]]:
         introduced, document, owner, reader = origin
         tip = entry.timeline.tip
         chain = self.history.first_parent(tip) if tip is not None else []
@@ -2757,19 +2779,47 @@ class _Sections:
         self._attributors = attributors
         self._leads: dict[tuple[str, str, str], str | None] = {}
         self._floors: dict[str, str | None] = {}
+        self._decided: dict[frozenset[str], str] = {}
         self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), REGISTRIES_FILE,
-                                                judge_.shallow.digest, self._reformed, self._held)
+                                                judge_.shallow.digest, judge_.texts, self._reformed, self._held)
 
     # -- files
 
     def beneath(self, commit: str) -> Tree:
         return self.judge._beneath_tree(CommitTree, commit)
 
+    def texts(self, blobs: list[str]) -> dict[str, bytes]:
+        return self.judge.texts(blobs)
+
     def graph(self, path: str) -> neighbours.Graph:
         return self.neighbours.graph(path)
 
     def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
         return tokens_of(self.judge.index, self.judge.state, path, oid, data)
+
+    def kept(self, kind: str, commit: str, path: str, shape: pending.Shape, addresses: Iterable[str]) -> pending.Kept:
+        return pending.Kept(self.judge.index, kind, {
+            "commit": commit, "path": path, "shape": hashlib.sha256(canonical_json(list(shape))).hexdigest(),
+            "by": self._decides(frozenset(address.split("-", 1)[0] for address in addresses))})
+
+    def _decides(self, prefixes: frozenset[str]) -> str:
+        """What the credit of a line that cites `prefixes` depends on beside its commit: the declarations, the floors, the
+        moves file's lines, and the Ledgers of the Registries cited with what every Ledger granted a Provisional id."""
+        if prefixes not in self._decided:
+            judge_, state = self.judge, self.judge.state
+            cited = {self.judge.prefixes[prefix].key for prefix in {
+                state.as_declared(f"{prefix}-1").split("-", 1)[0] for prefix in prefixes} & judge_.prefixes.keys()}
+            floors = []
+            for prefix in sorted(prefixes):
+                floor = self._floor(f"{prefix}-1")
+                bound = judge_._bound(self.tree, floor) if floor not in (None, TREE) else None
+                floors.append([prefix, floor, bound is not None and bound.adopted])
+            self._decided[prefixes] = hashlib.sha256(canonical_json([
+                floors, [_declaration(registry) for _, registry in sorted(state.registries.items())], state.slugs, state.scope,
+                state.relaxed(), judge_.shallow.digest, [move.line() for move in self.moved],
+                sorted(drafts.granted_all(state, judge_.heads).items()),
+                [_ledger(judge_.heads.get(key)) for key in sorted(cited)]])).hexdigest()
+        return self._decided[prefixes]
 
     # -- credits
 
@@ -2860,7 +2910,7 @@ class _Sections:
         start = self.judge._node_at(state[1], entry, reader, address)
         if start is None:
             return None
-        if any(fact.address == address and fact.title == start.title for fact in entry.tree_nodes or []):
+        if (now := entry.nodes.get(address)) is not None and now.title == start.title:
             return address
         labelled = self.judge._read_steps(entry, (commit, state[1], owner, reader), steps)
         lineage = self.judge._lineage(entry, start, (commit, reader), labelled, self.moved)
@@ -2931,8 +2981,8 @@ class _Sections:
         """The title of the section at `address` in the version `at`, None where it holds none."""
         address = self.judge.state.as_declared(address)
         entry = self._entry(pending.entry_of(address), at)
-        return None if entry is None else next((fact.title for fact in entry.tree_nodes or []
-                                                if fact.address == address), None)
+        found = None if entry is None else entry.nodes.get(address)
+        return None if found is None else found.title
 
     def step(self, commit: str) -> str:
         return self.judge._step_name(commit)
@@ -2984,6 +3034,20 @@ class _Sections:
         timeline = Timeline(commit, history.positions(commit), [change for change, _ in steps], state, [],
                             [after for _, after in steps], owner)
         return _Entry(self.judge._reading(owner), entry_id, timeline, self.judge.read_facts(state[1], entry_id, owner), state[1])
+
+
+def _declaration(registry: Registry) -> list[Any]:
+    """What a declaration says of where its Entries are and of how their documents are read."""
+    return [registry.key, registry.prefix, registry.former, registry.peers, registry.kind, registry.path,
+            registry.template.source, registry.exclude, registry.include, registry.candidates, registry.reused, registry.horizon,
+            form_key(registry.form, registry.slugs, row=registry.is_file),
+            registry.rows.key_text() if registry.rows is not None else None]
+
+
+def _ledger(head: LedgerHead | None) -> list[Any] | None:
+    """What a Ledger says of its Entries: each number's state and place."""
+    return None if head is None else [head.commit, head.projected, sorted(head.shielded),
+                                      [[row.number, row.state, row.locator, row.blob] for row in head.rows]]
 
 
 def redeclared(former: Registry, registry: Registry) -> bool:

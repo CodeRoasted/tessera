@@ -18,7 +18,6 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable, Iterator
 
-from ..foundation.errors import fail
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
@@ -200,14 +199,14 @@ class Graph:
 class Neighbours:
     """Which of the lines blame credits can be another row's, under one or more `tips`. `sections(row, blobs, commits)` gives
     what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
-    of `commits` declares; `declares`, the file whose writes can change that form, and `reformed(address, commits)` whether
+    of `commits` declares; `texts`, the bytes of blobs; `declares`, the file whose writes can change that form, and `reformed(address, commits)` whether
     `commits` declare the Entry of `address` in several."""
 
     def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], declares: str, shallow: str,
-                 reformed: Callable[[str, set[str]], bool],
+                 texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
                  sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[list[tuple[str, tuple[Any, ...]]]]]) -> None:
         self.git, self.index, self.tips, self.declares, self.shallow = git, index, tips, declares, shallow
-        self.reformed, self.sections = reformed, sections
+        self.texts, self.reformed, self.sections = texts, reformed, sections
         self._written: Written | None = None
         self._rows: dict[str, dict[Alike, str]] = {}
         self._kept: dict[str, Any] | None = None
@@ -352,12 +351,8 @@ class Neighbours:
             wanted = [blob for blob in wanted if blob not in self._rows]
             pieces: dict[bytes, tuple[tuple[Alike, str], ...]] = {}
             for at in range(0, len(wanted), BATCH):
-                for blob, read in self.git.read_objects(wanted[at:at + BATCH]).items():
-                    if read is None:
-                        raise fail("E-GIT", "git cat-file", "a version of a file that this clone's history names cannot be read",
-                                   f"blob {blob}", "no such object",
-                                   "see why git cannot read the objects of this clone: git fsck")
-                    found[blob] = self._rows[blob] = _alike(read[1], pieces)
+                for blob, data in self.texts(wanted[at:at + BATCH]).items():
+                    found[blob] = self._rows[blob] = _alike(data, pieces)
         if found:
             self._kept = {**self._kept, **{blob: [[*alike, rows] for alike, rows in sorted(held.items())]
                                            for blob, held in found.items()}}

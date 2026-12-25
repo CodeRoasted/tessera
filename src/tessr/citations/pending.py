@@ -18,11 +18,12 @@ from collections import Counter, deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Protocol
+from typing import Any, Protocol
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic
 from ..foundation.gitio import Git
+from ..registries.index import DerivedIndex
 from ..registries.trees import Tree
 from .citations import Citation
 
@@ -225,11 +226,11 @@ class Graph(Protocol):
 
 
 class Versions:
-    """The versions of one file reachable from a commit (`graph`, by path), followed across a rename of the whole file. Of
+    """The versions of one file reachable from a commit (`graph`, by path; `texts`, the bytes of blobs), followed across a rename of the whole file. Of
     each, the lines that write an Address of a section are kept, never the text."""
 
-    def __init__(self, git: Git, graph: Callable[[str], Graph]) -> None:
-        self.git, self.graph = git, graph
+    def __init__(self, git: Git, graph: Callable[[str], Graph], texts: Callable[[list[str]], dict[str, bytes]]) -> None:
+        self.git, self.graph, self.texts = git, graph, texts
         self._cut: dict[Node, tuple[bytes, ...]] = {}
 
     def newest(self, commit: str, path: str) -> Node | None:
@@ -274,9 +275,9 @@ class Versions:
                 if (commit, path) not in self._cut and (commit, path) not in wanted:
                     wanted.append((commit, path))
                     pending.append((commit, path))
-        found = self.git.read_objects(sorted({self.blob(node) for node in wanted}))
+        found = self.texts(sorted({self.blob(node) for node in wanted}))
         for node in wanted:
-            self._cut[node] = tuple(line for line in re.split(rb"\r\n|\n|\r", found[self.blob(node)][1]) if WRITES.search(line))
+            self._cut[node] = tuple(line for line in re.split(rb"\r\n|\n|\r", found[self.blob(node)]) if WRITES.search(line))
 
 
 WRITES = re.compile(_SECTION)
@@ -285,21 +286,36 @@ WRITES = re.compile(_SECTION)
 class Lists:
     """The lines of one shape in the versions of a file, each credited (`at`). `written`, the lines of the shape a
     version holds, each credited to it; `leads`, those of the version named
-    first; `ends`, whether no older version is read."""
+    first; `ends`, whether no older version is read; `kept`, what an earlier judgement recorded of a version."""
 
     def __init__(self, versions: Versions, shape: Shape, written: Callable[[Node], list[Line]],
-                 leads: Callable[[str], Leads], ends: Callable[[Node], bool]) -> None:
-        self.versions, self.written, self.leads, self.ends = versions, written, leads, ends
+                 leads: Callable[[str], Leads], ends: Callable[[Node], bool], kept: Callable[[Node], "Kept"]) -> None:
+        self.versions, self.written, self.leads, self.ends, self.kept = versions, written, leads, ends, kept
         self._line = re.compile(_SECTION.join(re.escape(text.encode("utf-8", "surrogateescape")) for text in shape))
         self._credited: dict[Node, list[Line]] = {}
+        self.several = False
+        """Whether a version read holds more than one line of the shape."""
 
     def at(self, node: Node) -> list[Line]:
         """The lines of the shape in `node`, credited."""
+        self._follow(node)
+        lines = self.written(node)
+        found = self._credited[node]
+        if [line.addresses for line in found] == [line.addresses for line in lines]:
+            return [replace(line, number=now.number) for line, now in zip(found, lines)]
+        return read_rows(found, lines, self.leads(node[0]), node[0], False)
+
+    def _follow(self, node: Node) -> None:
+        """Every version up to `node` credited, from the newest that is kept; `node`'s then kept."""
         pending = [node]
         while pending:
             top = pending[-1]
             if top in self._credited:
                 pending.pop()
+                continue
+            if (held := self.kept(top).read()) is not None:
+                self._credited[top], several = held
+                self.several = self.several or several
                 continue
             parents = [] if self.ends(top) else self.versions.parents(top)
             before = [parent for parent in parents if parent not in self._credited]
@@ -307,17 +323,10 @@ class Lists:
                 pending += before
                 continue
             self._credited[top] = self._read(top, parents)
+            self.several = self.several or len(self._credited[top]) > 1
             pending.pop()
-        lines = self.written(node)
-        found = self._credited[node]
-        if [line.addresses for line in found] == [line.addresses for line in lines]:
-            return [replace(line, number=now.number) for line, now in zip(found, lines)]
-        return read_rows(found, lines, self.leads(node[0]), node[0], False)
-
-    @property
-    def several(self) -> bool:
-        """Whether a version read holds more than one line of the shape."""
-        return any(len(lines) > 1 for lines in self._credited.values())
+            if top == node:
+                self.kept(node).write(self._credited[node], self.several)
 
     def _cut(self, node: Node) -> list[bytes]:
         return [line for line in self.versions.lines(node) if self._line.fullmatch(line)]
@@ -341,6 +350,23 @@ class Lists:
 
 # -- one judgement ---------------------------------------------------------------------------------------------
 
+class Kept:
+    """The record of the lines of one shape, credited, in one version of a file or in one commit: a function of what `key`
+    names, all of it committed but the declarations, the floors, the moves file's lines and the Ledgers `key` holds."""
+
+    def __init__(self, index: DerivedIndex, kind: str, key: dict[str, Any]) -> None:
+        self.index, self.kind, self.key = index, kind, key
+
+    def read(self) -> tuple[list[Line], bool] | None:
+        held = self.index.get(self.kind, self.key)
+        return None if held is None else ([Line(number, tuple(addresses), tuple(credits), tuple(asked), since, before)
+                                           for number, addresses, credits, asked, since, before in held["lines"]], held["several"])
+
+    def write(self, lines: list[Line], several: bool) -> None:
+        self.index.put(self.kind, self.key, {"several": several, "lines": [
+            [line.number, list(line.addresses), list(line.credits), list(line.asked), line.since, line.before] for line in lines]})
+
+
 class Sections(Protocol):
     """What the citation judge knows of the sections cited (`identity._Sections`): `uncommitted` is the credit of the
     judged tree's own lines, and the name of its version."""
@@ -359,6 +385,8 @@ class Sections(Protocol):
     def since(self, address: str) -> str: ...
     def step(self, commit: str) -> str: ...
     def graph(self, path: str) -> Graph: ...
+    def texts(self, blobs: list[str]) -> dict[str, bytes]: ...
+    def kept(self, kind: str, commit: str, path: str, shape: Shape, addresses: Iterable[str]) -> Kept: ...
 
 
 @dataclass(frozen=True)
@@ -396,7 +424,7 @@ class _File:
 
     def __init__(self, git: Git, sections: Sections, tree: Tree, path: str) -> None:
         self.git, self.sections, self.tree, self.path = git, sections, tree, path
-        self.versions = Versions(git, sections.graph)
+        self.versions = Versions(git, sections.graph, sections.texts)
         self._older: dict[tuple[str, str], Addressed] = {}
         self._cited: dict[str, Addressed] = {}
         self._git_lines: dict[tuple[str, str], dict[int, int]] = {}
@@ -493,6 +521,16 @@ class _File:
         return self._older[(commit, path)].get(shape, [])
 
     def _committed(self, commit: str, shape: Shape) -> list[Line]:
+        """The lines of the shape in `commit`, credited, and kept (`_credited`)."""
+        cited = [address for _, addresses in self._lines(commit, shape) for address in addresses]
+        kept = self.sections.kept("credited-lines", commit, self.path, shape, cited)
+        held = kept.read()
+        if held is None:
+            held = self._credited(commit, shape), False
+            kept.write(*held)
+        return held[0]
+
+    def _credited(self, commit: str, shape: Shape) -> list[Line]:
         """The lines of the shape in `commit`, credited: by blame, or by the history of the file where blame leaves
         one refused there that is, or was in an older version, alike to another."""
         lines, numbers = self._lines(commit, shape), self._git_lines[(commit, self.path)]
@@ -515,7 +553,8 @@ class _File:
         def ends(node: Node) -> bool:
             return all(self.sections.behind(node[0], address) for address in addresses) and all(
                 credit != node[0] for line in self._written(shape, node) for credit in line.credits)
-        return Lists(self.versions, shape, partial(self._written, shape), self.sections.leads, ends)
+        return Lists(self.versions, shape, partial(self._written, shape), self.sections.leads, ends, lambda node: (
+            self.sections.kept("credited-versions", *node, shape, addresses)))
 
     def _written(self, shape: Shape, node: Node) -> list[Line]:
         """The lines of the shape in the version `node`, each credited to it; a floor (ADR-6.2) that stands after it is
@@ -538,7 +577,7 @@ class _File:
 
     def _cites(self, shape: Shape, node: Node, oid: str) -> list[tuple[int, tuple[str, ...]]]:
         if oid not in self._cited:
-            data = self.git.read_objects([oid])[oid][1]
+            data = self.sections.texts([oid])[oid]
             self._cited[oid] = _addressed(shaped(data, self.sections.tokens(node[1], oid, lambda: data)[0]))
         return self._cited[oid].get(shape, [])
 
