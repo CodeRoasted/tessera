@@ -53,30 +53,35 @@ def generated(tmp_path_factory: pytest.TempPathFactory):
     return seed, all_cases, graphs
 
 
+PLACED = ("text_at", "line_at")
+
+
 @pytest.mark.parametrize("history", [False, True], ids=["no history", "history"])
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entry_writes_it(exporter, generated,
                                                                                              dangling, history):
     # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-569
-    """The cases that either tree's plan refuses are excluded from both; the two files of the others are equal."""
+    """The cases that either tree's plan refuses are excluded from both; the two files of the others are equal. Each case
+    is first compared less its place in `text.md`, which every longer text before it moves."""
     seed, all_cases, graphs = generated
     questions_asked = asked(all_cases, dangling)
     viewed = policy(dangling, history, tables())
     refused = set().union(*(planned(exporter, viewed, graph).roots for graph in graphs))
     judged = [item for item in questions_asked if item.judged]
     kept = [item for item in judged if not refused & set(item.roots)]
-    assert 0 < len(kept) < len(judged), (f"seed {seed}", len(kept), len(judged))
+    assert 0 < len(kept) < len(judged), (f"TESSERA_GATE_SEED={seed}", len(kept), len(judged))
     left = tuple(root for item in questions_asked if item not in kept for root in item.roots)
     runs = [exporter.run(policy(dangling, history, tables(), left), "public", answer=graph, out=f"{at}.kb.zip")
             for at, graph in enumerate(graphs)]
-    assert [run.code for run in runs] == [0, 0], (f"seed {seed}", [run.err[:2000] for run in runs])
-    first, second = ({node["address"]: (node, run.served(node["address"]) if node["text_at"] is not None else b"")
+    assert [run.code for run in runs] == [0, 0], (f"TESSERA_GATE_SEED={seed}", [run.err[:2000] for run in runs])
+    first, second = ({node["address"]: ({key: node[key] for key in node if key not in PLACED},
+                                        run.served(node["address"]) if node["text_at"] is not None else b"")
                       for node in run.nodes() if node["parent"] is None} for run in runs)
     told = [f"{item.name}: {[key for key in first[root][0] if first[root][0][key] != second[root][0].get(key)]}"
             for item in kept for root in item.roots if first[root] != second[root]]
-    assert not told, (f"seed {seed}, {dangling}: {len(told)} entries of the {len(kept)} exported cases tell the two trees apart "
+    assert not told, (f"TESSERA_GATE_SEED={seed}, {dangling}: {len(told)} entries of the {len(kept)} exported cases tell the two trees apart "
                       f"({len(judged)} judged):\n  " + "\n  ".join(told))
-    assert outside_coordinates(runs[0]) == outside_coordinates(runs[1]), f"seed {seed}"
+    assert outside_coordinates(runs[0]) == outside_coordinates(runs[1]), f"TESSERA_GATE_SEED={seed}"
 
 
 @pytest.mark.parametrize("history", [False, True], ids=["no history", "history"])
@@ -104,8 +109,8 @@ def test_the_places_the_export_refuses_are_the_places_a_second_computation_finds
     wrong = [said(min(map(str, place.roots)), f"{place.literal!r} at {place.where or place.line} let out")
              for place in meant if not any(one(place, other) for other in listed)]
     wrong += [said(other.root, f"refused, at {other}") for other in listed if not any(one(place, other) for place in meant)]
-    assert meant and not wrong, f"seed {seed}, {dangling}: {len(wrong)} of {len(meant)}:\n  " + "\n  ".join(sorted(wrong))
-    assert len(listed) == len(meant), f"seed {seed}: a withheld node is listed once a line"
+    assert meant and not wrong, f"TESSERA_GATE_SEED={seed}, {dangling}: {len(wrong)} of {len(meant)}:\n  " + "\n  ".join(sorted(wrong))
+    assert len(listed) == len(meant), f"TESSERA_GATE_SEED={seed}: a withheld node is listed once a line"
 
 
 # -- the smallest cases -------------------------------------------------------------------------------------------
