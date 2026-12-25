@@ -135,8 +135,8 @@ def test_ac589_a_worker_killed_during_the_scan_fails_the_table_naming_what_was_s
     scan = scanpool.ScanPool.scan
     killed: list[int] = []
 
-    def killing(self, inputs, jobs, between=None):
-        for path, result in scan(self, inputs, jobs, between):
+    def killing(self, inputs, jobs):
+        for path, result in scan(self, inputs, jobs):
             if not killed:
                 workers = list(self._executor._processes.values())
                 killed.extend(worker.pid for worker in workers)

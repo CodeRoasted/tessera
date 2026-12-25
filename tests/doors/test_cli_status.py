@@ -115,13 +115,14 @@ def test_ac265_a_registry_with_no_ledger_in_the_view_reads_its_initialisations_c
     world.unseen(clone, "adr")
     assert text(world, clone) == nine_lines(head(world, clone)).replace(
         "Tasks\n", "Tasks\n  adr absent, judged as its initialisation\n") + (
-        "tessr: notice[ledger]: adr: origin holds no ledger of adr, though ADR-2 landed after its declaration: this "
-        "answer reads the files alone, where a retired entry reads as bound\n  next: tessr explain E-ALLOC-ABSENT\n")
+        "tessr: notice[ledger]: adr: this clone holds no ledger of adr, though ADR-2 landed after its declaration: this "
+        "answer reads the files alone, where a retired entry reads as bound\n  next: fetch the ledgers: tessr system "
+        "fetch; if this notice stays: tessr explain E-ALLOC-ABSENT\n")
 
 
 def test_ac265_a_registry_whose_initialisation_does_not_decide_reads_a_dash(world):
-    """ADR-2 landed after `adr` was declared, so the last line is the route to the ledgers, not a convergence
-    (ADR-2.2: where the initialisation does not decide the tree, `E-ALLOC-ABSENT`'s `next:`)."""
+    """ADR-2 landed after `adr` was declared and `status` fetches nothing, so the last line is the fetch, neither a
+    convergence nor the rename of the remote (ADR-2.2)."""
     _, clone = status_fixture(world)
     write_lf(clone / "docs/adr/draft.md", "# A draft\n\nNo number.\n")
     land(world, clone, "a draft")
@@ -130,9 +131,7 @@ def test_ac265_a_registry_whose_initialisation_does_not_decide_reads_a_dash(worl
     expected = nine_lines(head(world, clone)).replace(
         "  adr      ADR           2  docs/adr", "  adr      ADR           -  docs/adr")
     assert shown.startswith(expected), f"actual:\n{shown}expected to start with:\n{expected}"
-    assert shown.splitlines()[-1] == (
-        "next: git remote rename origin fork && git remote add origin <the URL of the repository you forked> && git fetch "
-        "origin && git remote set-head origin --auto && tessr system fetch"), shown
+    assert shown.splitlines()[-1] == "next: tessr system fetch && tessr check", shown
 
 
 def test_ac265_with_no_global_registry_its_block_is_absent_and_the_columns_narrow(world):

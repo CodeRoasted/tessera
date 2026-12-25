@@ -41,7 +41,7 @@ def test_the_index_beneath_a_judged_tree_reuses_its_listing(staged_repo, monkeyp
         judged = trees.open_tree(git, kind, "")
         judged.list_under(["notes.md"])
         first = trees.index_beneath(git, judged).read_many(["notes.md", "absent.md"])
-        second = trees.index_beneath(git.history(), judged).read("notes.md")
+        second = trees.index_beneath(git, judged).read("notes.md")
         assert first == {"notes.md": b"staged\n", "absent.md": None} and second == b"staged\n", (first, second)
         return second
 

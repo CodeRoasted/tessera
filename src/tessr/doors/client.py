@@ -492,7 +492,7 @@ def declares(worktree: Path) -> bool:
 
 def _committed(worktree: Path) -> bool:
     """Whether `worktree`'s `HEAD` commit holds the configuration file."""
-    return Git(worktree).run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+    return Git(worktree).head_holds(REGISTRIES_FILE)
 
 
 def clones_below(folder: Path) -> list[str] | None:
@@ -790,7 +790,7 @@ class Client:
         a pipe cannot be waited on beside a socket, the wait looks every `POLL_SECONDS`.
 
         `session`: the engine is started with `--session`, the session start's request, and queues the session's fetch
-        of a clone that never fetched its ledgers once it serves, by the rule the session's request follows (ADR-22.2.5)."""
+        of a clone that lacks a Ledger a fetch could bring once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         engine_settings(os.environ)
         self._room()

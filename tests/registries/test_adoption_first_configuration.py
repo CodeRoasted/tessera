@@ -985,7 +985,7 @@ def test_ac299_the_e_init_empty_route_commits_the_documents_it_adopts(world, tmp
     declared = run_line(world, repo, tmp_path, "tessr setup declare notes --prefix NOTE")
     assert declared.returncode == 0, declared.stdout + declared.stderr
     line = last_next(declared.stdout + declared.stderr)
-    assert line.startswith("git add .tessera/registries.toml notes && "), line
+    assert line.startswith("git add .tessera/registries.toml notes/a.md && "), line
     ran = run_route(line, lambda command: run_line(world, repo, tmp_path, command))
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "notes/a.md" in world.git(repo, "ls-files").split()
@@ -998,15 +998,15 @@ def test_ac299_the_e_init_empty_route_commits_the_documents_it_adopts(world, tmp
         status.out
 
 
-def test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untracked_document(world, tmp_path):
+def test_ac299_with_history_a_declaration_commits_each_untracked_document_that_it_brings(world, tmp_path):
     repo = landed_clone(world, tmp_path, "acme")
     (repo / "docs/notes").mkdir(parents=True)
-    write_lf(repo / "docs/notes/a.md", "# A\n")
+    write_lf(repo / "docs/notes/NOTE-1.md", "# A\n")
     write_lf(repo / "docs/adr/003-draft.md", "# Draft\n")
     declared = world.tessr(repo, "setup", "declare", "docs/notes", "--prefix", "NOTE")
     assert declared.code == 0, declared.out + declared.err
-    assert last_next(declared.out).startswith("git add .tessera/registries.toml docs/notes && git commit "), \
-        "the commit names a folder only the declaration adds: " + declared.out
+    assert last_next(declared.out).startswith("git add .tessera/registries.toml docs/notes/NOTE-1.md && git commit "), \
+        "the commit names the document that the declaration brings, and no other: " + declared.out
 
 
 # -- AC-286: a clone whose ledgers were never fetched says so (ADR-26.2.4) ---------------------------------------------

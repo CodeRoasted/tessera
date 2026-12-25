@@ -6,7 +6,7 @@ It never blocks a prompt: it exits 0 in every case, writes nothing to standard e
 where the system reports none. A door that reaches its first line past that deadline requests an engine start, when
 none runs, without waiting for it, and says so (`notes.SLOW`). When no engine runs it requests a start and waits for
 it within the deadline (`Client.within`). `--session` (`SessionStart`) waits for it the same way to ask for the session's fetch of
-a clone that never fetched its ledgers (`POST /v1/session`, ADR-22.2.5), the start it requests carrying that request,
+a clone that lacks a Ledger a fetch could bring (`POST /v1/session`, ADR-22.2.5), the start it requests carrying that request,
 so the engine queues the fetch once it serves whether or not the door still waits; it says so when one is queued, and at a folder
 that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard
 input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, at a clone's working tree or, outside a

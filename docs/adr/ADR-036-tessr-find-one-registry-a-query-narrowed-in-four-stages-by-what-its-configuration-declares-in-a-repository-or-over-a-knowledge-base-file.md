@@ -98,7 +98,7 @@ Built over an imported Knowledge base too (section 2.10). Not built: `--follow`.
   about why something was dropped finds nothing, and nothing says a filter ran.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
   and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, writes
-  no file, no Ledger and no ref, and never fetches.
+  no file and no Ledger, and fetches only as ADR-22.2.5 says.
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;

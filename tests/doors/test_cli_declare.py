@@ -244,12 +244,12 @@ def test_ac318_on_another_branch_the_next_names_the_landing_on_the_default_branc
     world.git(repo, "switch", "-q", "-c", "topic")
     result = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert result.code == 0, shown(result)
-    how = "merge or pull request" if remote else "merge or cherry-pick"
-    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
+    how, fetch = ("merge or pull request", "git fetch origin && ") if remote else ("merge or cherry-pick", "")
+    assert last_line(result) == (f"next: {COMMIT}; then land that commit on main ({how}), and adopt its documents: {fetch}tessr setup converge && tessr adopt "
                                  "docs/specs --plan"), shown(result)
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
-    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: tessr setup converge && tessr adopt "
+    assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main ({how}), and adopt its documents: {fetch}tessr setup converge && tessr adopt "
                                                  "docs/specs --plan"), shown(again)
 
 
@@ -301,7 +301,9 @@ def test_ac318_with_a_rename_proposed_the_next_runs_each_rename_line_first_and_t
     renames = [line.removeprefix("  rename: ") for line in result.out.splitlines() if line.startswith("  rename: ")]
     assert renames == ["git mv -- docs/specs/SPEC-4-retry-budget.md docs/specs/0004-retry-budget.md"], shown(result)
     lead = "next: run each rename: line above; then: "
-    assert last_line(result) == f"{lead}{COMMIT} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan", shown(result)
+    renamed = COMMIT.replace(CONFIG, f"{CONFIG} docs/specs/0004-retry-budget.md", 1)
+    assert last_line(result) in [f"{lead}{commit} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan"
+                                 for commit in (COMMIT, renamed)], shown(result)  # git mv has staged the new name
     ran = run_next(world, repo, tmp_path, " && ".join([*renames, last_line(result).removeprefix(lead)]))
     assert numbers(world, repo, "specs") == ["1", "2", "4"], ran
     checked = world.tessr(repo, "check")
@@ -812,7 +814,7 @@ def test_a_declaration_committed_off_the_default_branch_with_no_hook_names_init_
     run_next(world, repo, tmp_path, COMMIT)
     again = declare(world, repo, tmp_path, "docs/specs", "--prefix", "SPEC")
     assert refused(again, "E-DECLARE-KNOWN") == (f"land the commit of {CONFIG} on main (merge or pull request), and "
-                                                 f"adopt its documents: tessr setup converge && tessr adopt docs/specs --plan{ONCE_INIT}"), \
+                                                 f"adopt its documents: git fetch origin && tessr setup converge && tessr adopt docs/specs --plan{ONCE_INIT}"), \
         shown(again)
 
 

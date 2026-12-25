@@ -298,10 +298,13 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   a file name is matched (UGD-16.1), matches that storage's first component below it. So `adr` at `.` with
   `adr-{n:03}-{title}.md` and `rulings`
   at `docs/rulings` both validate, and `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` is refused. A storage at
-  `.` declares `candidates = "named"`.
+  `.` declares `candidates = "named"`. No path `include` lists is a candidate of another directory Registry (section 6),
+  its folder compared as this rule compares it: what that Registry leaves out, by its `exclude`, by the four names or
+  by its template under `"named"`, the outer one may list (UG-15.4).
 - S5. `file_name`, `exclude`, `candidates` and `include` are refused on a file storage.
 - S6. A Registry has a `rows` table if and only if its storage is a file.
-- S8. A File registry's path is not a candidate of any directory Registry.
+- S8. A File registry's path is not a candidate of any directory Registry, by its folder or by `include`, compared as in
+  S3.
 - S9. A `rows` table carries only the keys its `on` allows and requires (`title_column` exactly when `key = "id"`). A
   Registry of table rows declares no `document` table.
 - S10. Every key a `shape.cited_from` or a field's `cites` names is declared (`cited_from` also takes
@@ -314,8 +317,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   `label` only when the Registry's Document form declares a heading label rule whose shape admits it.
 - S14. The Global registry's key is no Registry's key (the two would share one Ledger). Each Declaring file is a `.md`
   file, named once under case folding and NFC. It equals no Registry's storage path and sits inside none. For this
-  rule, a storage with `candidates = "named"` holds only the files its template names. The Global registry's
-  `rows.aliases` is not its `rows.column`.
+  rule, a storage with `candidates = "named"` holds only the files its template names and those `include` lists. The
+  Global registry's `rows.aliases` is not its `rows.column`.
 - S15. `citations.debt` names each file once.
 - S21. No path `storage.include` lists is covered by a pattern of the same storage's `exclude`.
 - S22. A label rule carries only what its `on` allows:

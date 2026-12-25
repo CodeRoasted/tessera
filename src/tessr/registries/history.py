@@ -4,7 +4,7 @@ history, restricted to a registry's storage path (and, across a relocation, its 
 The walk is the one measured on python/peps at `018ddd7` (2026-10-24, 10 951 first-parent commits, Linux under WSL2:
 about half a second for the whole history, literal folder pathspec): `git log --first-parent
 --reverse --raw --no-renames --no-abbrev -r -z` over a literal folder pathspec, with
-`--no-replace-objects` and `--root` (a user's `log.showRoot = false` would hide the root
+`--root` (a user's `log.showRoot = false` would hide the root
 commit's additions), parsed here. Blobs are matched here, never by git's rename detection:
 a row follows a step only when exactly one new candidate path is added that is the same entry under the first of two
 forms that finds a copy: its canonical id, the blob id of the bytes with every CR LF and bare CR written as LF
@@ -25,7 +25,6 @@ from dataclasses import dataclass
 from typing import Callable, Iterable
 
 from ..documents.markdown import canonical_body, masked_form
-from ..foundation.errors import fail
 from ..foundation.gitio import Git
 
 @dataclass
@@ -56,8 +55,8 @@ _DESTINATION = re.compile(rb"\](?=[(:])")
 class BlobForms:
     """Each blob's ids under the two forms a move is proven under, memoised by blob id: its canonical id, the
     blob id of its bytes under `canonical_body`, and its masked id, the blob id of `masked_form` (None for a blob
-    that has none). The blobs one call of `ids` reads come from one `cat-file --batch`; a blob the object store does
-    not hold (an untracked file's, hashed and never written) is read through `unstored`, blob ids to bytes. A blob
+    that has none). The blobs one call of `ids` reads come from one `cat-file --batch`, less those that `unstored`,
+    blob ids to bytes, gives: the text of the working tree, whose id no object store need hold. A blob
     holding no NUL and neither `](` nor `]:` is its own masked form, known when it is read; any other is parsed only
     when `masked_ids` asks for it, from the bytes the last `ids` call read."""
 
@@ -71,7 +70,7 @@ class BlobForms:
         self._outlines: dict[str, tuple[bytes, int]] = {}
 
     def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
-        """The same memos, reading the blobs the object store does not hold through `unstored`."""
+        """The same memos, reading first through `unstored`."""
         return BlobForms(self.git, self._canonical, self._masked, unstored)
 
     def ids(self, blobs: list[str], keep: frozenset[str] = frozenset()) -> dict[str, str]:
@@ -81,14 +80,11 @@ class BlobForms:
                          | {blob for blob in keep if blob not in self._masked})
         self._held = {}
         if missing:
-            found = {blob: item[1] for blob, item in self.git.read_objects(missing).items() if item is not None}
-            absent = [blob for blob in missing if blob not in found]
-            if absent and self._unstored is not None:
-                found.update(self._unstored(absent))
+            found = {} if self._unstored is None else dict(self._unstored(missing))
+            stored = [blob for blob in missing if blob not in found]
+            if stored:
+                found.update((blob, item[1]) for blob, item in self.git.read_objects(stored).items())
             for blob in missing:
-                if blob not in found:
-                    raise fail("E-GIT", blob, "a blob the move walk compares cannot be read",
-                               "the blob in the object store", "no such blob", "check the objects of this clone: git fsck")
                 data = found[blob]
                 if blob not in self._canonical:
                     self._canonical[blob] = self.git.object_oid("blob", canonical_body(data))
@@ -210,7 +206,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
 
 
 def log_steps(git: Git, revision_range: str, storage_paths: tuple[str, ...]) -> list[tuple[str, str | None, Step]]:
-    result = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+    result = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                        "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %P",
                        revision_range, "--", *storage_paths)
     return _parse_log(result.stdout)
@@ -250,7 +246,7 @@ def first_parent_reaches(git: Git, ancestor: str, tip: str) -> bool:
     (ADR-6.2, AC-31)."""
     if not git.has_commit(ancestor):
         return False
-    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--reverse", "--parents",
+    out = git.check("rev-list", "--first-parent", "--reverse", "--parents",
                     f"{ancestor}..{tip}").text.split("\n", 1)[0]
     fields = out.split()
     return len(fields) >= 2 and fields[1] == ancestor

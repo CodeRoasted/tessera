@@ -285,7 +285,7 @@ def test_ac203_ac559_a_refusal_or_an_internal_error_is_said(world, status, code)
     ("reading", ["title", "near", "unresolved"], "tessr: partial, still reading",
      "- partial: tessr is still reading this tree's documents, so matches by name or title may be missing"),
     ("unfetched", ["address", "name", "title", "near", "unresolved"], "tessr: partial, ledgers never fetched",
-     "- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch")],
+     "- partial: this clone lacks ledgers, so no address of their registries is read here: tessr system fetch")],
     ids=["reading", "unfetched"])
 def test_ac559_a_partial_answer_with_no_item_is_printed(world, reason, missing, notice, line):
     """A partial answer with no item, as the engine gives one while it reads the tree's documents or before any fetch
@@ -319,7 +319,7 @@ def test_ac203_bad_input_and_a_missing_configuration(world):
     for case, stdin in (("invalid JSON", b"{not json"), ("not UTF-8", b'{"prompt": "DEC-2 \xff\xfe"}'),
                         ("a lone surrogate", b'{"prompt": "DEC-2 \\ud800"}'), ("no prompt", b'{"other": 1}'),
                         ("a prompt that is not a string", b'{"prompt": 7}'), ("no input", b"")):
-        proc, _ = hook(world, repo, stdin)
+        proc, _ = hook(world, repo, stdin, env=unhurried_hint(world))  # the engine is asked of the lone surrogate
         assert_silent(proc, case)
     proc, _ = hook(world, repo, prompt_json(PROMPT), "--extra")
     assert_silent(proc, "an unknown flag")

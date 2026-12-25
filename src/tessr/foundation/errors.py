@@ -7,7 +7,7 @@ import json
 import re
 import shlex
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Iterable
 
 EXIT_OK = 0
 EXIT_REFUSED = 1
@@ -430,7 +430,8 @@ CATALOG: dict[str, Code] = {
     "E-GIT": Code(
         EXIT_ENVIRONMENT,
         (
-         "A git command failed for a reason no other code names. Git's own words are quoted."),
+         "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
+         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,
@@ -840,7 +841,7 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A declared Registry's Ledger ref is absent from this clone and its initialisation does not decide "
-         "the tree, so check cannot judge, nor resolve and brief a number of it. Fetch the ledgers, or "
+         "the tree, so check cannot judge, and no read answers what needs it. Fetch the ledgers, or "
          "decide what the next: line names."),
         "docs/user-guide/007-a-commit-refused.md#1-reading-a-finding"),
     "E-CHECK-SHALLOW": Code(
@@ -1492,6 +1493,15 @@ def operand(word: str) -> str:
     """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
     return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
+
+
+def command(verb: str, operands: Iterable[str], *options: str) -> str:
+    """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
+    `-`, which `tessr` else reads as an option."""
+    named = list(operands)
+    words = [operand(word) for word in named]
+    return " ".join([verb, *options, "--", *words] if any(word.startswith("-") for word in named) else
+                    [verb, *words, *options])
 
 
 def quoted(word: str) -> str:

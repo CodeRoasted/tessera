@@ -79,6 +79,7 @@ from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
+from ..foundation.landing import after_fetch, land
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -370,7 +371,7 @@ class Outcome:
     the wire only when it holds one."""
     unobserved: bool = False
     """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
-    fetched (`STOP_UNFETCHED`): the run's own fetch is then an input of the verdict, so a lazy fetch that moved no ref
+    fetched (`STOP_UNFETCHED`), or because it shows that it lacks one (`Projection.lacks`): the run's own fetch is then an input of the verdict, so a lazy fetch that moved no ref
     judges again, never `as_fetched` (ADR-8.2). Never on the wire."""
     """The debt files whose debt the judged tree grows against its base (ADR-8.2, `debt_growth`): `{"base", "files"}`.
     None when there is no base or no debt; on the wire whenever it is not None, and never stored."""
@@ -842,7 +843,7 @@ def lands_as(where: Landing, name: str) -> str:
     committed in Local mode, merged into it from another branch."""
     branch = operand(where.branch)
     if not where.on_default:
-        return f"land {name} on {branch} {'(merge or pull request)' if where.remote else '(merge or cherry-pick)'}"
+        return land(name, where.remote, where.branch)
     return f"commit {name} and push it to {operand(where.remote)} {branch}" if where.remote else f"commit {name}"
 
 
@@ -1416,8 +1417,8 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     merge comes first; landing that relocation, which the default branch already holds, cannot pass. None otherwise."""
     if tree.commit is None or state.coordinate is None:
         return None
-    shared = git.run("merge-base", tree.commit, state.coordinate).text.strip()
-    if not shared:
+    shared = git.merge_base(tree.commit, state.coordinate)
+    if shared is None:
         return None
     before, judged = _storage(plain_config(git, shared)), _storage(documents)
     if any(before.get(key) != judged.get(key) for key in keys):
@@ -1940,7 +1941,7 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
     elif where.on_default:
         landed = f"commit it on {branch}, which lands it"
     else:
-        landed = f"land it on {branch} {'(merge or pull request)' if refused.remote else '(merge or cherry-pick)'}"
+        landed = land("it", refused.remote, refused.branch)
     return replace(tightened(state, documents, tight, kind), repair=replace(repair, next=landed))
 
 
@@ -2122,6 +2123,9 @@ class LedgerView:
     undo: dict[str, str] = field(default_factory=dict)
     """For each declared registry whose ledger the view lacks, the way back from the purge of it this clone can put
     back (`ledger.held_purge`, ADR-34.2.6), which its refusals name first."""
+    answered: bool = False
+    """Whether the engine's last fetch of the ledgers answers for this view (`Runtime.answers`, ADR-22.2.5): a Ledger absent
+    from it is absent on the remote. Never for a run that makes its own fetch."""
 
 
 @dataclass
@@ -2152,6 +2156,9 @@ class Projection:
     """Each drafted grant of the judged tree in conflict (ADR-34.2.9), by the file, the row or the declaring row its
     `draft` line names: the line, its Provisional id and the Entry the Ledger records there; `heads` reads none of
     them as that Entry's (`shield_drafts`)."""
+    lacks: bool = False
+    """Whether a landed number shows that the view lacks a Ledger its remote may hold (ADR-22.2.5): no fetch of the
+    run's own (`observed`) says otherwise yet, so nothing says that any Ledger absent from the view does not exist."""
 
     def missing(self, state: DesiredState) -> list[dict[str, str]]:
         """`landed` as `check` and `status` answer it: each Registry, the Entry that landed and the commit that added
@@ -2178,6 +2185,9 @@ class Undecided:
     """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
     for a candidate or a citation left undecided (ADR-26.2.25.2)."""
     bump: str | None = None
+    unfetched: str | None = None
+    """The fetch, then the check it lets judge, where a landed number shows that the remote may hold the Ledger: what
+    `landed` says of it before the run's own fetch (ADR-2.2). None elsewhere."""
 
 
 def _reused_next(key: str, history: dict[str, Any]) -> str:
@@ -2278,6 +2288,30 @@ def fetched(state: DesiredState, refs: dict[str, str]) -> bool:
     return state.local_mode or any(key in refs for key in state.registries)
 
 
+def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> dict[str, Evidence]:
+    """By key, the number that landed after the declaration of each Registry with no Ledger in `view`, which shows that
+    one may be missing (`absent_evidence`, ADR-2.2); none of a Registry whose prefix another Ledger guards."""
+    if state.coordinate is None:
+        return {}
+    guarded = prefix_guards(git, state, view.refs)
+    found = {key: absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                  cleared_counter(git, state, registry.prefix))
+             for key, registry in state.registries.items()
+             if key not in view.refs and prefix_error(key, registry.prefix, guarded) is None}
+    return {key: evidence for key, evidence in found.items() if evidence is not None}
+
+
+def never_fetched(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> frozenset[str]:
+    """The key of each Ledger absent from `view` that a fetch could bring (ADR-22.2.5): every one where the clone holds
+    none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`), and none once a fetch
+    answered (`LedgerView.answered`), as `Reach.never_fetched` tells a read that projects; read here before any
+    projection."""
+    absent = frozenset(state.ledger_keys()) - view.refs.keys()
+    if state.local_mode or view.answered or not absent:
+        return frozenset()
+    return absent if not fetched(state, view.refs) or landed_evidences(git, index, state, view) else frozenset()
+
+
 def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry) -> frozenset[str]:
     """The candidates of `registry` the default branch's tree holds, as `judge` lists them (files, or a file
     registry's rows `<file>#<key>`): none without a coordinate."""
@@ -2294,7 +2328,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     caller holds it, refused as it refuses, or None while the caller has not read it, the Global registry's head then
     None and undecided by nothing (the Prompt hint's, ADR-22.2.4); and each absent ledger
     judged as its initialisation, once the clone shows the ledgers were fetched (another declared registry's
-    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2): the initial commit convergence would write on a working tree equal to `tree`,
+    ledger is present, or local mode) or a fetch of the ledgers found it absent, the run's own (`observed`, ADR-8.2) or
+    the engine's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
     `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
@@ -2310,9 +2345,11 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     its initialisation, the fetch shown or not (ADR-26.2.25.2). A temporary registry's head reads each removal on the
     default branch as `sync` would record it (`entries.landed_removals`): no verdict waits for `sync`.
     Where a number that landed after the declaration shows that a Ledger may be missing (`absent_evidence`, ADR-2.2), the
-    Registry is projected all the same and that number is `landed`; left undecided, its `next:` is `E-ALLOC-ABSENT`'s. A
+    Registry is projected all the same and that number is `landed`; left undecided, its `next:` is the fetch while the
+    view may only lack one (`Projection.lacks`), then `E-ALLOC-ABSENT`'s. A
     candidate that a `draft` line of the tree names is decided, since the validation grants it (ADR-34.2.9).
     Nothing is written."""
+    observed = observed or view.answered
     heads = {key: landed_removals(git, state.registries[key], head, state.coordinate, index)
              if key in state.registries else head for key, head in view.heads.items()}
     projected: dict[str, Initial | Creation] = {}
@@ -2337,7 +2374,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     projecting = bool(absent) and (drafting or observed or fetched(state, view.refs))
     base = adoption_base(git, state.coordinate, tree.commit) if projecting else None
     shallow: Diagnostic | None = None
-    evidences: dict[str, Evidence] = {}
+    evidences = landed_evidences(git, index, state, view) if projecting and not drafting else {}
     drafts_acts = projecting and (state.draft_all or moves.drafting or tree.kind in ("worktree", "index")
                                   and moving.head_line(git) is not None)
     guarded = prefix_guards(git, state, view.refs) if projecting else {}
@@ -2348,10 +2385,6 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             undecided[key] = _refusal(refusal)
             continue
         cleared = cleared_counter(git, state, registry.prefix)
-        evidence = None if drafting or state.coordinate is None else absent_evidence(
-            git, index, state, registry, view.floors.get(registry.prefix), cleared)
-        if evidence is not None:
-            evidences[key] = evidence
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
                             cleared=cleared)
@@ -2415,12 +2448,15 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     for key in undecided:
         if projected.pop(key, None) is not None:
             heads[key] = None
+    lacks = bool(evidences) and not observed and not state.local_mode
     for key in undecided.keys() & evidences.keys():
-        brought = absent_refusal(git, state, state.registries[key], evidences.pop(key)).diagnostics[0].next
-        undecided[key] = replace(undecided[key], landed=brought)
+        evidence = evidences.pop(key)
+        unfetched = None if state.local_mode else f"{fetch_next(state)} && tessr check"
+        undecided[key] = replace(undecided[key], unfetched=unfetched, landed=unfetched if lacks else absent_refusal(
+            git, state, state.registries[key], evidence).diagnostics[0].next)
     return Projection(heads, projected, undecided, judgements, table,
                       {key: members for key, members in held.items() if members and key not in undecided}, shallow,
-                      evidences, overlay, shielded)
+                      evidences, overlay, shielded, lacks)
 
 
 def drafted_acts(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
@@ -2618,13 +2654,14 @@ class Reach:
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
-        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does
+        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does the
+        engine's last fetch where it answers for the view (`LedgerView.answered`), and
         `--fetched` where Tessera ever fetched in this clone. `read`, a read verb's reading, which judges the tree by its
         own configuration where the default branch cannot be located (`configuration`). `base`, the base of
         `--changed` (`configuration`)."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
-        self.drafting, self.first_allowed, self.observed, self.read, self.base = drafting, first, observed, read, base
+        self.drafting, self.first_allowed, self._observed, self.read, self.base = drafting, first, observed, read, base
         self._viewed: tuple[tuple[Any, ...], LedgerView] | None = None
 
     def _view(self, state: DesiredState) -> LedgerView:
@@ -2681,6 +2718,12 @@ class Reach:
         """The ledgers of the judged tree's configuration; read only where C1 reads it."""
         return self._view(self.configured[1])
 
+    @property
+    def observed(self) -> bool:
+        """Whether a fetch shows that a Ledger absent from the view is absent on the remote: the run's own, or the
+        engine's last where it answers for the view (`LedgerView.answered`)."""
+        return self._observed or self.ledgers.answered
+
     @kept_property
     def projection(self) -> Projection:
         tree, state, _, _, bump = self.configured
@@ -2711,19 +2754,25 @@ class Reach:
         (`fetched`); an absent Ledger is then never projected."""
         return not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs))
 
+    def never_fetched(self, key: str) -> bool:
+        """Whether a fetch could bring the Ledger of `key`, absent from the view (ADR-22.2.5): the clone holds none
+        (`unfetched`), or its view lacks one a landed number shows (`Projection.lacks`), and no fetch answered."""
+        return self.unfetched or key not in self.ledgers.refs and self.projection.lacks
+
     def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:
-        """The finding `check` gives for the Ledger of `key`, the Registry of the one Address a read asks for, where
-        no Ledger of it is in the view and none is projected (ADR-8.2 as amended on 2026-12-08): `resolve` and `brief`
-        refuse with it, never `E-RESOLVE-UNKNOWN`, since nothing has decided the number. Where nothing shows the
+        """The finding `check` gives for the Ledger of `key`, a Registry a read's answer needs, where no Ledger of it
+        is in the view and none is projected (ADR-8.2 as amended on 2026-12-08, ADR-22.2.5): the read refuses with it,
+        never with `E-RESOLVE-UNKNOWN` nor an empty answer, since nothing has decided its numbers. Where nothing shows the
         ledgers were fetched (`unfetched`: the MCP door, a lazy fetch that failed), `E-CHECK-LEDGER` whose `next:` is
         the fetch and then `read`, the read as typed, which makes its own fetch, so the line never leads back to
         itself; else, the projection leaving the Ledger undecided, `check`'s own `E-CHECK-LEDGER`, its `found` and its
-        `next:` (`undecided_error`). None where the Ledger is in the view or projected."""
+        `next:` (`undecided_error`). A view a landed number shows to lack a Ledger (`Projection.lacks`) is read as one
+        that fetched none, for every Ledger absent from it (ADR-22.2.5). None where the Ledger is in the view or projected."""
         tree, state, _, _, bump = self.configured
         if key in self.ledgers.refs:
             return None
         undo = self.ledgers.undo.get(key)
-        if self.unfetched:
+        if self.never_fetched(key):
             message = f"the ledger of registry {key} is not in this clone"
             return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
                               ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
@@ -3251,7 +3300,7 @@ class Placed:
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
                     left_out: Callable[[Registry, str], bool], placed: Placed | None = None,
-                    ahead: Mapping[str, str] = {}) -> list[Diagnostic]:
+                    ahead: Mapping[str, str] = {}, remote: str = "") -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
     rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
@@ -3265,7 +3314,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
     change, say) is no candidate once it lands, so its route ends at the landing: `tessr adopt` would refuse it
     (ADR-26.2.24.7). `ahead`, by Registry, is the one `next:` of every such finding of it while the change makes a
-    candidate of a file `HEAD` holds as none (`landed_ahead`). Each message then says whether its `next:` adopts
+    candidate of a file `HEAD` holds as none (`landed_ahead`). `remote`, the remote a commit's route lands on. Each message then says whether its `next:` adopts
     (`adoption_said`)."""
     named: dict[str, list[str]] = {}
     registries: dict[str, Registry] = {}
@@ -3282,7 +3331,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         members = sorted(set(members), key=lambda member: member.encode("utf-8", "surrogateescape"))
         adopted = [member for member in members if not left_out(registry, member)]
         if where is None or placed is None:
-            routes[key] = committed_route(key, members, adopted)
+            routes[key] = committed_route(key, members, adopted, remote)
             continue
         staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
         restored = ([registry.path] if staged else []) if registry.is_file else staged
@@ -3355,9 +3404,10 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         if registry.is_file:
             rows = ", ".join(registry.locator(member)[1:] for member in alone)
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
-            change = lands_as(where, f"this change without the {noun} {rows} of {operand(registry.path)}")
-            out[key] = (f"{change}, then write {them} back and adopt {them}: tessr adopt "
-                        f"{' '.join(map(operand, alone))} --plan")
+            change = f"this change without the {noun} {rows} of {operand(registry.path)}"
+            said, adopt = f"then write {them} back and adopt {them}", f"tessr adopt {' '.join(map(operand, alone))} --plan"
+            out[key] = f"{lands_as(where, change)}, {said}: {adopt}" if where.on_default else \
+                land(change, where.remote, where.branch, adopt, said)
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
         out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
@@ -3378,13 +3428,13 @@ def _undeciding(registry: Registry, judgement: Judgement, members: list[str]) ->
     return [member for member in members if (number := stated(member)) is None or numbers[number] > 1]
 
 
-def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
+def committed_route(key: str, members: list[str], adopted: list[str], remote: str) -> str:
     """The route of `in_flight_nexts` for Registry `key` in a commit, as CI judges one (ADR-8.2): nothing to unstage,
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
-    land = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
-    return (f"{land} first, then adopt again: tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
-            if adopted else land)
+    route = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
+    adopt = f"tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
+    return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
 
 def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
@@ -3397,14 +3447,15 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     commit = f'{restore}git commit -m "Change the storage of {key}"'
     adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
     if carried:
-        land = (f"{commit}; land the change to registries.{key}.storage without "
-                f"{', '.join(operand(member) for member in carried)} first")
-        return f"{land}, then adopt again: {adopt}" if adopt else land
+        route = (f"{commit}; land the change to registries.{key}.storage without "
+                 f"{', '.join(operand(member) for member in carried)} first")
+        if adopt and not where.on_default:
+            adopt = after_fetch(where.remote, adopt)
+        return f"{route}, then adopt again: {adopt}" if adopt else route
     branch = operand(where.branch)
     if not where.on_default:
-        how = "(merge or pull request)" if where.remote else "(merge or cherry-pick)"
-        landing = f"land that commit on {branch} {how}"
-        return f"{commit}; then {landing}, and adopt again: {adopt}" if adopt else f"{commit}; {landing}"
+        landing = land("that commit", where.remote, where.branch, adopt or "", "and adopt again")
+        return f"{commit}; then {landing}" if adopt else f"{commit}; {landing}"
     landed = commit if not where.remote else f"{commit} && git push {operand(where.remote)} {branch}"
     return f"{landed} && {adopt}" if adopt else landed
 
@@ -4473,7 +4524,7 @@ def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
     """The judged tree's bytes over `base`: the tree a merge commit or a squash of its branch makes on the default
     branch, the branch's commits entering it there as one step."""
     if isinstance(tree, IndexTree):
-        return IndexTree(tree.git, identity.LANDING, base, tree.index_entries())
+        return IndexTree(tree.git, identity.LANDING, base, tree.index_listing())
     return WorktreeTree(tree.git, identity.LANDING, base, tree.overlay, tree.proposed)
 
 
@@ -5301,7 +5352,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         declares = bump.declares if isinstance(bump, Declaration) else ()
         refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump))
                    for key, item in projection.undecided.items()]
-        return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken)
+        return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken,
+                       unobserved=projection.lacks)
     heads = projection.heads
     memo: dict[tuple[str, int], Judgement] = {}
     base_tree: Tree | None = None
@@ -5501,7 +5553,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                  placed_in(git, index, tree) if staged else None,
                                  landed_ahead(git, index, state, tree, judgements, [
                                      flown[error.location] for error in errors
-                                     if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown]))
+                                     if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown]),
+                                 state.remote)
     planned_shapes = shaped if allows_unfinished and plan_shapes else []
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)
@@ -5990,9 +6043,10 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
     gone = [path for path in listed if not os.path.exists(root / path)]
-    if not gone or head_commit(git) is None:
+    head = head_commit(git) if gone else None
+    if head is None:
         return {}
-    at_head = git.check("ls-tree", "-r", "-z", "HEAD").stdout
+    at_head = git.check("ls-tree", "-r", "-z", head).stdout
     head_blobs: dict[str, str] = {}
     for record in at_head.split(b"\0"):
         if record:
@@ -6192,8 +6246,7 @@ def landing_drafting(git: Git, state: DesiredState, tree: Tree, branch: str | No
 
 def ending_next(state: DesiredState) -> str:
     """The `next:` of the commit that ends drafting (ADR-34.2.11.3): its landing on the Default branch."""
-    how = "(merge or pull request)" if state.remote else "(merge or cherry-pick)"
-    return f"land that commit on {operand(state.default_branch)} {how}"
+    return land("that commit", state.remote, state.default_branch)
 
 
 def allowed_unfinished(error: Diagnostic, drafted: Callable[[], Drafts]) -> bool:

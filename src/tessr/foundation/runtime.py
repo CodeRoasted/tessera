@@ -221,6 +221,16 @@ def _created(path: Path, mode: int) -> int:
     return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
 
 
+def extended(path: Path) -> Path:
+    """`path` as Windows takes one of 260 characters or more whatever the machine's settings, in full and after a mark of
+    its own; `path` itself on every other system."""
+    full = str(path)
+    if os.name != "nt" or full.startswith("\\\\?\\"):
+        return path
+    full = os.path.abspath(path)
+    return Path(f"\\\\?\\UNC\\{full[2:]}" if full.startswith("\\\\") else f"\\\\?\\{full}")
+
+
 def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bool = True,
                 place: Callable[[Path, Path], None] = rename) -> None:
     """`data` at `path`, whole or not at all: every byte in a temporary file beside it, which `create` opens, synced and
@@ -243,6 +253,28 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
     `path` open (`rename`)."""
     write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+
+
+def move(source: Path, target: Path, prefix: str) -> None:
+    """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
+    `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
+    import shutil  # as in `remove_tree`
+
+    try:
+        try:
+            rename(source, target)
+        except OSError as refusal:
+            if refusal.errno != errno.EXDEV:
+                raise
+            beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
+            try:
+                shutil.copy(source, beside)
+                rename(beside, target)
+            except BaseException:
+                _discard(beside)
+                raise
+    except OSError as refusal:
+        raise unwritten(target, refusal) from refusal
 
 
 def write_new(path: Path, data: bytes) -> bool:
@@ -483,6 +515,10 @@ def held_clone_id(git_dir: Path) -> str | None:
 
 
 class Runtime:
+    answered: tuple[str, str, str | None] | None = None
+    """In memory alone (ADR-22.2.5): the remote of the last fetch of the ledgers that succeeded, and the commit of the
+    default branch it was read with, None where the clone locates none."""
+
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -648,6 +684,20 @@ class Runtime:
         it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
         if not self.high_water_path.exists():
             self._write_marks({})
+
+    def fetch_answered(self, remote: str, address: str | None, commit: str | None) -> None:
+        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; `address`, the one the
+        remote had before that fetch began (`Git.fetch_address`), so that one moved meanwhile is asked again. Not kept
+        without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+        from .gitio import failed  # gitio.py imports this module, so it is imported here
+
+        if address is not None and not failed():
+            self.answered = remote, address, commit
+
+    def answers(self, remote: str, address: str | None, commit: str | None) -> bool:
+        """Whether that fetch still answers for `remote` at `address`, and a default branch at `commit`: a Ledger it did not
+        bring does not exist yet (ADR-22.2.5). The remote's name counts too, since the clone holds one view per name."""
+        return self.answered == (remote, address, commit)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
