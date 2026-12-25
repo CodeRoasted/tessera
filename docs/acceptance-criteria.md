@@ -512,7 +512,10 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     line: each Citation from before the exchange is `E-CITE-IDENTITY`, and none of the later ones is a finding. Once
     `tessr fix confirm ADR-5.1 ADR-6.1` has landed, `check` finds nothing, before `tessr sync` and after it. With the
     two lines in place of the titles, no Citation from before the exchange is a finding. It is the same where a rebase
-    lands the exchange and the titles as two commits.
+    lands the exchange and the titles as two commits. It is the same for a second exchange, after a first one that
+    landed with its two lines, whether `tessr sync` runs before the second, between it and the titles, or after. Where
+    the second exchange undoes the first, by two lines of its own, or by the deletion of the first two before `sync`
+    records them, no Citation is a finding.
   - **Again and again.** The two files exchange again, each exchange landed with its two lines, `tessr sync` run between
     two of them or not. At the second, the third and the fourth, `check` gives the two choices, or finds nothing where
     the tree still holds the lines of an earlier exchange that say the same. Each number stays with its document.
