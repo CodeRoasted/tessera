@@ -563,6 +563,7 @@ class DerivedIndex:
                               registry.former)
             value = {"rows": [_row_json(row) for row in table.rows],
                      "duplicates": [_row_json(row) for row in table.duplicates],
+                     "headers": _headers([*table.rows, *table.duplicates]),
                      "errors": [_error_json(error) for error in table.errors], "tables": table.tables}
             self.put("rows", key, value, table)
         return table
@@ -708,21 +709,31 @@ IN_FLIGHT = InFlight()
 """The records being derived in this process, of every index."""
 
 
+def _headers(rows: list[FileRow]) -> dict[str, list[str]]:
+    """The names of the columns of each table of a file, by its header's line, as many as its longest row fills: kept
+    once, since a header repeated for each row would make the record grow as the square of the file."""
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        if len(row.fields) > len(out.get(str(row.header_line), ())):
+            out[str(row.header_line)] = [name for name, _ in row.fields]
+    return out
+
+
 def _row_json(row: FileRow) -> list:
     return [row.key, row.number, row.title, row.line, row.last_line, row.start, row.end, row.key_line,
-            row.key_column, row.kind, [list(pair) for pair in row.fields], row.key_end, row.header_line]
+            row.key_column, row.kind, [value for _, value in row.fields], row.key_end, row.header_line]
 
 
-def _row_from(item: list) -> FileRow:
-    return FileRow(*item[:10], tuple(tuple(pair) for pair in item[10]), *item[11:])
+def _row_from(item: list, headers: dict[str, list[str]]) -> FileRow:
+    return FileRow(*item[:10], tuple(zip(headers.get(str(item[12]), ()), item[10])), *item[11:])
 
 
 def _table_from(value: dict[str, Any]) -> RowTable:
     """A `rows` record's table as its objects, the form the cache holds it in."""
     errors = tuple(FormError(**{name: error[name] for name in ("code", "line", "column", "message", "expected", "found",
                                                                "next")}) for error in value["errors"])
-    return RowTable(tuple(_row_from(item) for item in value["rows"]),
-                    tuple(_row_from(item) for item in value["duplicates"]), errors, value["tables"])
+    return RowTable(tuple(_row_from(item, value["headers"]) for item in value["rows"]),
+                    tuple(_row_from(item, value["headers"]) for item in value["duplicates"]), errors, value["tables"])
 
 
 def _error_json(error: FormError) -> dict[str, Any]:
