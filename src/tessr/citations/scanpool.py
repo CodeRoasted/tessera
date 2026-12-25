@@ -184,16 +184,14 @@ class ScanPool:
                 self._executor = None
         executor.shutdown(wait=False, cancel_futures=True)
 
-    def scan(self, inputs: Inputs, jobs: list[Job], between: Callable[[], None] | None = None
-             ) -> Iterator[tuple[str, Result]]:
+    def scan(self, inputs: Inputs, jobs: list[Job]) -> Iterator[tuple[str, Result]]:
         """Each file's path and scan (`derive` of `_scan_chunk`)."""
-        return self.derive(_scan_chunk, inputs, jobs, between)
+        return self.derive(_scan_chunk, inputs, jobs)
 
-    def derive(self, task: Callable[[Any, list[tuple[str, Any]]], list[Any]], inputs: Any, jobs: list[tuple[str, Any]],
-               between: Callable[[], None] | None = None) -> Iterator[tuple[str, Any]]:
+    def derive(self, task: Callable[[Any, list[tuple[str, Any]]], list[Any]], inputs: Any, jobs: list[tuple[str, Any]]
+               ) -> Iterator[tuple[str, Any]]:
         """Each job's name and what `task` derived of it in a worker, chunk by chunk in the order the chunks finish,
-        `inputs` shared by every job. `between`, when given, runs before each one is yielded. Raises `Lost`, naming the
-        jobs already yielded, when a worker dies."""
+        `inputs` shared by every job. Raises `Lost`, naming the jobs already yielded, when a worker dies."""
         if not jobs:
             return
         executor = self._running()
@@ -209,8 +207,6 @@ class ScanPool:
                 for future in done:
                     chunk = pending.pop(future)
                     for (name, _), result in zip(chunk, future.result()):
-                        if between is not None:
-                            between()
                         derived.append(name)
                         yield name, result
         except BrokenProcessPool:

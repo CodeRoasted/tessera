@@ -669,13 +669,14 @@ the note is the header and that line, and the notice that part alone.
 
 | Reason | When | Note's last line | Notice's last part |
 |---|---|---|---|
-| `unfetched` | the clone has a remote and no declared Registry's Ledger: its ledgers were never fetched | `- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch` | `partial, ledgers never fetched` |
+| `unfetched` | the clone lacks a declared Ledger that a fetch could bring | `- partial: this clone lacks ledgers, so no address of their registries is read here: tessr system fetch` | `partial, ledgers never fetched` |
 | `reading` | the engine has not yet read every document of the tree: the title table, or, where the Global registry has no Ledger, its creation | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` | `partial, still reading` |
 
-An `unfetched` answer holds no item. A `reading` one holds the address and name classes while the title table is
-built, and the address class alone, without the Global registry's Addresses, while its creation is read. The engine
-builds both in the background, the creation first, and the prompts after it get the whole answer. `tessr brief`, on
-the command line or through the MCP door, has no deadline.
+An `unfetched` answer holds the items of the registries whose Ledger is here, so none in a fresh clone. Once a fetch
+succeeds and brings no Ledger of a Registry, that Registry is read from its files. A `reading` one holds the address and
+name classes while the title table is built, and the address class alone, without the Global registry's Addresses, while
+its creation is read. The engine builds both in the background, the creation first, and the prompts after it get the
+whole answer. `tessr brief`, on the command line or through the MCP door, has no deadline.
 
 `tessr system hint --json` carries `"partial"`, `"partial_reason"`, the reason or `null`, and `"missing"`, the classes
 the answer lacks in class order: `["address", "name", "title", "near", "unresolved"]` under `unfetched`, `["title",
@@ -711,9 +712,10 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
 - **When.** The hook waits for the clone's engine within its deadline of 1 000 ms, counted as a prompt's is, and asks
   it with `POST /v1/session`. An engine the hook starts queues the fetch itself once it serves, by the same rules,
   whether or not the hook still waits.
-  The engine queues the fetch only in remote mode, when no declared Registry's Ledger is in the clone, and when the
-  configuration's `[allocator] remote` names a remote of the clone's own git configuration. In Local mode, and in a
-  clone whose ledgers were fetched, nothing is queued. On one engine, a fetch that succeeded is never queued again.
+  The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
+  the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
+  that gained a numbered document since its declaration. On one engine, a fetch that succeeded is queued again only once
+  the Default branch has moved in the clone.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/` alone.
@@ -737,7 +739,7 @@ never its URL:
 
 | | `additionalContext` | `systemMessage` |
 |---|---|---|
-| in the clone | `tessr: this clone has never fetched its ledgers; tessr is fetching them from its remote <remote> in the background. Until that ends, the prompt hint names no address and says so.` | `tessr: fetching this clone's ledgers from <remote>` |
+| in the clone | `tessr: this clone lacks ledgers; tessr is fetching them from its remote <remote> in the background. Until that ends, the prompt hint names no address of their registries and says so.` | `tessr: fetching this clone's ledgers from <remote>` |
 | at a folder above it (UGD-6.8.3) | the folder's note, one space, then the note above | `tessr: reading the Tessera clone <clone>, below this folder; fetching its ledgers from <remote>` |
 
 The notice above the clone holds at most 96 bytes: the remote's name is cut first, down to `…`, then the clone's. When

@@ -2073,7 +2073,7 @@ def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
             [], "unfetched", ["address", "name", "title", "near", "unresolved"]), answer
         context = json.loads(hook_hint(world, fresh, "DEC-1 and the ledger"))["hookSpecificOutput"]
         assert context["additionalContext"].endswith(
-            "\n- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch"), \
+            "\n- partial: this clone lacks ledgers, so no address of their registries is read here: tessr system fetch"), \
             context
     finally:
         assert session.close() == 0
