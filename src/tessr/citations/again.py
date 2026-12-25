@@ -8,6 +8,8 @@ never for the commits left:
 - **Held** (`_held`): those of them that a tip holds byte for byte, in the file or under the name it had there.
 - **Moved** (`_unmoved`): whether `.tessera/` or a Registry's storage differs between the staged tree and one of the
   tip's own commits; where none does, no section moved, and the tip settles its lines.
+- **Whole** (`_documents`): whether the clone still holds each document those commits hold otherwise; where it lacks
+  one, nobody knows what a line cited, and nothing is judged.
 - **Judged**: one judgement of these files, told that tip alone. A line it matches is settled, whatever it finds; one it
   does not is asked of the tip left before it. Once lines alike are said not to be checked, an older tip is judged for
   them only where it holds as many (`_as_many`)."""
@@ -15,7 +17,7 @@ never for the commits left:
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any
@@ -31,6 +33,7 @@ Place = tuple[str, int]
 """A line of the staged tree: its file and its number."""
 _ADDRESS = rb"[A-Z][A-Z0-9]*-[\w.-]+"
 _FOLDER, _SUBMODULE = b"40000", b"160000"
+_NO_FILE = frozenset({"000000", "160000"})
 
 
 @dataclass
@@ -46,7 +49,8 @@ class WrittenAgain:
     _changed: set[str] = field(default_factory=set)
     _texts_of: dict[tuple[str, str], bytes | None] = field(default_factory=dict)
     """By tip and name, each file read."""
-    _unmoved_from: dict[tuple, bool] = field(default_factory=dict)
+    _moved_from: dict[tuple, dict[str, str]] = field(default_factory=dict)
+    """By what a tip holds at each stored path, its documents that the staged tree holds otherwise (`_moved`)."""
 
     def said(self, tips: list[str]) -> dict[str, Any]:
         """What the commit hook is told of the tips, the last one left first: `left`, the lines that cite another section
@@ -81,6 +85,7 @@ class WrittenAgain:
             if alike_to in judged:
                 continue
             judged.add(alike_to)
+            self._documents(tip, own, work, {held[tip][place] for place in due})
             found = self.judge(Told((tip,), BY_HAND, left=True), files)
             left += [item for item in found.get("left", ()) if _place(item["location"]) not in settled]
             for item in found.get("alike", ()):
@@ -163,18 +168,13 @@ class WrittenAgain:
         if not absent:
             return {}
         asked = "".join(f"{tip} {self.tree.commit}\n" for tip in absent).encode("ascii")
-        fields = self.git.check("diff-tree", "--stdin", "-r", "--raw", "--no-renames", "--no-abbrev", "-z",
-                                input_bytes=asked).stdout.split(b"\0")
+        raw = self.git.check("diff-tree", "--stdin", "-r", "--raw", "--no-renames", "--no-abbrev", "-z",
+                             input_bytes=asked).stdout
         staged = self.tree.index_entries()
         sources = {tip: {name for name in self._changed if name not in staged} for tip in absent}
-        records, tip = iter(fields), ""
-        for record in records:
-            if record.startswith(b":"):
-                name = next(records).decode("utf-8", "surrogateescape")
-                if name not in staged:
-                    sources[tip].add(name)
-            elif record:
-                tip = record.split()[0].decode("ascii")
+        for tip, name, _, _ in _records(raw):
+            if name not in staged:
+                sources[tip].add(name)
         asked_of = [(tip, name) for tip, names in sources.items() for name in sorted(names)]
         texts = self.git.read_paths([f"{tip}:{name}" for tip, name in asked_of])
         lines: dict[str, set[bytes]] = {}
@@ -225,16 +225,54 @@ class WrittenAgain:
         """Whether the staged tree and each of the tip's own commits hold the same documents and configuration."""
         count, ids = work
         size = len(self.stored)
-        first = ids[:size]
-        if any(ids[at * size:(at + 1) * size] != first for at in range(count)):
-            return False
-        if first not in self._unmoved_from:
-            args = ("diff-index", "--cached", "--quiet", tip, "--", *(f":(top,literal){path}" for path in self.stored))
-            read = self.git.run(*args)
-            self._unmoved_from[first] = read.returncode == 0
-            if read.returncode not in (0, 1):
-                self.git.check(*args)
-        return self._unmoved_from[first]
+        return all(ids[at * size:(at + 1) * size] == ids[:size] for at in range(count)) and not self._moved(tip, work)
+
+    def _moved(self, tip: str, work: tuple) -> dict[str, str]:
+        """By name, the object of each document and configuration file of `tip` that the staged tree does not hold as it
+        is there."""
+        first = work[1][:len(self.stored)]
+        if first not in self._moved_from:
+            read = self.git.check("diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", tip, "--",
+                                  *_literal(self.stored)).stdout
+            self._moved_from[first] = {name: old for _, name, old, _ in _records(read) if old is not None}
+        return self._moved_from[first]
+
+    def _documents(self, tip: str, own: list[str], work: tuple, names: Iterable[str]) -> None:
+        """Refuses a work that the clone does not hold whole: each version, in `tip` and in its `own` commits, of a
+        document, of the configuration and of the files `names`, but those the staged tree holds, is read. The judgement
+        takes one that is not there for a file that holds no section."""
+        versions = {old: f"{name} of commit {tip[:12]}" for name, old in self._moved(tip, work).items()}
+        read = self.git.check("diff-tree", "--stdin", "--root", "-m", "-r", "--raw", "--no-renames", "--no-abbrev", "-z", "--",
+                              *_literal([*self.stored, *names]), input_bytes="".join(f"{each}\n" for each in own).encode("ascii"))
+        changes = list(_records(read.stdout))
+        for commit, name, _, new in changes:
+            if new is not None:
+                versions.setdefault(new, f"{name} of commit {commit[:12]}")
+        for commit, name, old, _ in changes:
+            if old is not None:
+                versions.setdefault(old, f"{name} before commit {commit[:12]}")
+        for what, found in zip(versions.values(), self.git.objects(list(versions)), strict=True):
+            if found is None:
+                raise _absent(what)
+
+
+def _literal(paths: Iterable[str]) -> list[str]:
+    return [f":(top,literal){path}" for path in paths]
+
+
+def _records(raw: bytes) -> Iterator[tuple[str, str, str | None, str | None]]:
+    """The changes that git lists under `--raw -z`: the commit it names above each, empty where it names none, the file,
+    and its object before and after, None where that side holds no file."""
+    fields, commit = iter(raw.split(b"\0")), ""
+    for each in fields:
+        if each.startswith(b":"):
+            modes_and_ids = each[1:].decode("ascii").split()
+            name = next(fields).decode("utf-8", "surrogateescape")
+            before, after = (None if mode in _NO_FILE else oid
+                             for mode, oid in zip(modes_and_ids[:2], modes_and_ids[2:4], strict=True))
+            yield commit, name, before, after
+        elif each:
+            commit = each.decode("ascii").split()[0]
 
 
 def _lines(text: bytes | None) -> list[bytes]:
