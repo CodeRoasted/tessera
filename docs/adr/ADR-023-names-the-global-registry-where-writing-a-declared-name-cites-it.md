@@ -1017,6 +1017,44 @@ order:
     hook does not fetch for it, since a commit that passes never fetches (ADR-26.2.8), and adds no notice: it cannot
     know whether the creation exists, and a notice on every commit that adds a row in that window would be noise once it
     closes.
+  - **Without a Ledger, a name's number is a count of the rows** (AC-draft-636865-1). It is the Ledger's only where
+    nobody added, moved or removed a row, and nothing in the clone tells.
+    - *Remote mode*: the absent Ledger is one that a fetch could bring (ADR-22.2.5). A read that needs a name's number
+      fetches first, and offline it is refused `E-CHECK-LEDGER`. `tessr brief` of an Entry whose `--json` holds the
+      number of a name it cites fetches too, and offline answers.
+    - *A fetch answered without it, Local mode, or a declaration that has not landed* (ADR-1.2), a colleague's branch
+      for instance: the read answers from the rows. Every answer that holds such a count lists the Registry in `--json`
+      and through the MCP door under `missing`, `{"registry": "words", "landed": null, "commit": null}`. A hint lists it
+      under `missing_ledgers`, since `missing` names classes there, and an `unfetched` one, which holds no count, does
+      not. A command whose text prints such a number, and a `find --n` of that Registry that finds nothing, print on
+      standard error, once:
+
+      ```
+      tessr: notice[ledger]: words: this clone holds no ledger of words: its numbers here only count the rows
+        next: tessr explain E-ALLOC-ABSENT
+      ```
+
+      The `next:` is `tessr system fetch` where a fetch could bring the Ledger, and `if the declaration has landed:
+      tessr system fetch; if not, land it` where the Default branch does not declare it. A text that prints no number
+      prints no notice (RUL-174.2). `brief` and `resolve` of a number that no row reaches are refused `E-CHECK-LEDGER`,
+      never as one that was never allocated.
+    - *`tessr check`* fetches once where the Default branch declares the Global registry and its Ledger is absent
+      (ADR-26.2.8): the files alone do not show a bound name that lost its row. Where that fetch fails, it judges, exits
+      as its findings say, and prints `tessr: notice[ledger]: words: this clone holds no ledger of words: this answer
+      reads the files alone, where a retired name reads as bound`, then `  next: tessr system fetch`. Once a fetch
+      answered without the Ledger, and in Local mode, `--json` alone says it, under `missing`. A declaration that has
+      not landed is not listed, so CI does not warn on the pull request that brings a glossary. The commit hook judges,
+      fetches and prints as before.
+    - *`tessr system graph` and `tessr kb export`* are refused `E-CHECK-LEDGER` wherever they would only count, a view
+      that shows no name included: a file outlives its notice.
+    - *In a clone with no ref of the Default branch*, the tree's `[global]` counts as landed, so a read fetches.
+    - **What breaks if this is wrong.** After a plain `git pull`, `tessr find` gives a name the number of another, exit
+      0, with nothing said. **What it costs**: a project that declared names and never converged loses these reads
+      offline, and its export and its graph everywhere, until its owner runs `tessr setup converge`. There each new
+      engine fetches once, each `check`, `brief` or `resolve` of a name in a shell too, and the hint names no name
+      before an engine's fetch. Whoever holds the Ledger pays nothing.
+    - **Rejected**: telling from the history whether the names moved. A `git pull` that merges, once pushed, hides the
+      declaration behind the second parent, and a clone that pulled before the numbers were started sees nothing move.
   - **The declaring commit signs these bindings** (ruled, RUL-146; for the rows, RUL-178.1). The creation's
     author is Tessera's fixed identity. The person who signs is the author of the commit that declared the registries,
     reviewed and judged by its own configuration (ADR-8.2), and the creation binds exactly what that commit declares,
@@ -1544,3 +1582,4 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - AC-432 — A name's number written outside markdown code is refused, and its next line names the name
 - AC-433 — What a person reads names a declared name by the name, never by its number
 - AC-438 — The Global registry's first Ledger binds every declaring row the declaring commit holds, after its registries, and a row the tree refuses keeps its own finding
+- AC-draft-636865-1 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows

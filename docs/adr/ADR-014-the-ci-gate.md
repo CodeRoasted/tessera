@@ -35,7 +35,8 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   judge (exit 2) always fails; any other value fails before installing; ignored findings are never
   counted, and a stale ignore entry is a finding.
 - **A missing Ledger warns**: each `missing` entry of `check`'s `--json` (ADR-2.2) is printed as a `::warning`, and the
-  job's result stays `check`'s. A green job would else hide that it read the files alone.
+  job's result stays `check`'s. A green job would else hide that it read the files alone. One sentence serves a
+  Registry and the Global registry, so it names no landed number, which a names file never states.
 - **Read-only**: it never pushes, converges, adopts or mints; `contents: read` suffices, and it runs
   unchanged on pull requests from forks.
 - **Branch protection on this repository** (RUL-81, RUL-89): the default branch requires the

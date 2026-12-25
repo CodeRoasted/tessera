@@ -673,15 +673,17 @@ the note is the header and that line, and the notice that part alone.
 | `reading` | the engine has not yet read every document of the tree: the title table, or, where the Global registry has no Ledger, its creation | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` | `partial, still reading` |
 
 An `unfetched` answer holds the items of the registries whose Ledger is here, so none in a fresh clone. Once a fetch
-succeeds and brings no Ledger of a Registry, that Registry is read from its files. A `reading` one holds the address and
-name classes while the title table is built, and the address class alone, without the Global registry's Addresses, while
-its creation is read. The engine builds both in the background, the creation first, and the prompts after it get the
-whole answer. `tessr brief`, on the command line or through the MCP door, has no deadline.
+succeeds and brings no Ledger of a Registry, that Registry is read from its files. While your clone lacks the Global
+registry's Ledger, the first answer of each new engine is `unfetched`. A `reading` one holds the address and name
+classes while the title table is built, and the address class alone, without the Global registry's Addresses, while its
+creation is read. The engine builds both in the background, the creation first, and the prompts after it get the whole
+answer. `tessr brief`, on the command line or through the MCP door, has no deadline.
 
 `tessr system hint --json` carries `"partial"`, `"partial_reason"`, the reason or `null`, and `"missing"`, the classes
 the answer lacks in class order: `["address", "name", "title", "near", "unresolved"]` under `unfetched`, `["title",
 "near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
-registry's creation is read, and `[]` when whole.
+registry's creation is read, and `[]` when whole. An answer that counts the rows of names, for want of their Ledger
+(UGD-12.5.2), adds `"missing_ledgers"`; an `unfetched` one never does.
 
 The deadline of 1,000 ms counts from the hook process's creation, as the system reports it, or from the hook's first
 line where the system reports none. With no engine running, the hook starts one and waits for it within that
@@ -715,8 +717,8 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   whether or not the hook still waits.
   The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
   the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
-  that gained a numbered document since its declaration. On one engine, a fetch that succeeded is queued again only once
-  the Default branch has moved in the clone.
+  that gained a numbered document since its declaration, or that of the Global registry. On one engine, a fetch
+  that succeeded is queued again only once the Default branch has moved in the clone.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/` alone.

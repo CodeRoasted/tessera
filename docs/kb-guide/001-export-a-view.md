@@ -143,6 +143,9 @@ An export without `--plan` of the working tree or the staged tree: a file names 
 `tessr check` refuses the commit exported, under the same Ledgers and fetched scopes. Run `tessr check --tree <commit>`
 and fix what it lists.
 
+An export from a clone that lacks its ledgers, or the Global registry's alone, is refused `E-CHECK-LEDGER`, exit 2,
+even for a view that shows no name. Run its `next:`.
+
 ### 6.4. `E-KB-IDENTITY`
 
 The repository has no fingerprint, so its file could not name it. Run `tessr system identity` once, then export again.

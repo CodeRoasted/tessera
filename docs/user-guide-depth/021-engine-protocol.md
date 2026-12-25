@@ -619,7 +619,8 @@ The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clo
 engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
 hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
 `{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut", "anchor",
-"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
+"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing", "missing_ledgers"?}`
+(`tessr help system hint`, UGD-6.8.4).
 `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
 Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
 `null` when no Registry has that prefix or `/v1/list` gives none of it.
