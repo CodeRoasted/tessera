@@ -155,6 +155,14 @@ def test_no_door_of_root_s_opens_with_a_git_that_checks_no_owner(two):
             assert (told["code"], told["location"], told["message"], told["next"]) == ("E-GIT-VERSION", str(program), OPENED, NEXT), said
 
 
+def beside(two: Accounts, program: Path) -> Path:
+    """The folder of git's own programs, with `program` as its `git`: git puts that folder first on the `PATH` of a hook."""
+    folder = two.root / "exec-path"
+    two.as_root("sh", "-c", 'mkdir "$3" && ln -s "$("$1" --exec-path)"/* "$3" && rm -f "$3/git" && cp "$2" "$3/git" && chmod -R a+rX "$3"',
+                "sh", str(two.git_program), str(program), str(folder))
+    return folder
+
+
 def test_the_hook_of_root_s_commit_is_refused_with_a_git_that_checks_no_owner(two):
     # refs: AC-draft-6aa761-1
     clone, program = two.clone(ROOT), released(two)
@@ -165,7 +173,8 @@ def test_the_hook_of_root_s_commit_is_refused_with_a_git_that_checks_no_owner(tw
     two.write(ROOT, clone / "docs/notes.md", "# Notes\n\nNo citation.\n")
     two.ok(ROOT, two.git_program, "add", "-A", cwd=clone)
     head = two.ok(ROOT, two.git_program, "rev-parse", "HEAD", cwd=clone)
-    said = two.run(ROOT, str(program), "commit", "-m", "refused", cwd=clone, env=two.environment(ROOT, PATH=first(two, program)))
+    said = two.run(ROOT, str(program), "commit", "-m", "refused", cwd=clone,
+                   env=two.environment(ROOT, PATH=first(two, program), GIT_EXEC_PATH=str(beside(two, program))))
     assert said.code != 0 and b"error[E-GIT-VERSION]" in said.err and NEXT.encode() in said.err, said
     assert (two.ok(ROOT, two.git_program, "rev-parse", "HEAD", cwd=clone), two.engines()) == (head, []), said
     said = two.run(ROOT, two.git_program, "commit", "-m", "taken", cwd=clone)

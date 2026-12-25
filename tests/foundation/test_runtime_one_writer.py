@@ -21,6 +21,7 @@ OUTSIDE_THE_RULE = {
     "foundation/gitio.py:Git.write_object.stored": "the last step of `write_atomic`, for an object git keeps read-only",
     "foundation/gitio.py:ignored_paths": "a scratch directory",
     "foundation/gitio.py:_Reader._start": "a scratch file",
+    "foundation/ownercheck.py:_clones": "two clones in a scratch folder of root's, for the trial of its git",
 }
 WRITING_FLAGS = {"O_WRONLY", "O_RDWR", "O_TRUNC"}
 WRITING_METHODS = {"write_text", "write_bytes", "touch", "rename", "replace", "truncate", "ftruncate", "copy",
