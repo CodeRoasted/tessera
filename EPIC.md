@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`, c596b154), its red tests green; judge at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
@@ -34,8 +34,10 @@ The short branch names above begin with `epic/hostile-files`.
 - Piece 6 (H13 to H17): where no fetch can bring the names' Ledger, the answer says beside each number, in JSON too,
   that it is not certain; an older Ledger is said in a notice; the cost for a project that never started its numbers is
   accepted, each refusal naming both ways out; RUL-174.2 and the commands that print a name's number stay as they are.
-- H12, the older measure of a paragraph's links that turned red twice on GitHub: the builder of the markdown readers
-  finds out whether the reader or the measure is at fault. Not known yet.
+- H12, the older measure of a paragraph's links that turned red twice on GitHub: the test is at fault, not the reader.
+  Processor time from 1,000 to 64,000 lines grows 3.7 to 4.6 times for 4 times the lines, on main and on the new reader.
+  The test times the two sizes one after the other; it is being changed to the criterion's measure.
+- Images inside one another take the limit of 32 too.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
