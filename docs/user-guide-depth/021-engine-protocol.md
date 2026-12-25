@@ -407,7 +407,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--shape] [--plan] [--verbose]` |
 | `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]… [--record <file>]… [--candidates named\|all] [--reused <id>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
-| `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--pushed <id>@<commit>]… [--plan]` |
+| `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
 | `POST /v1/fetch` | plan | | `tessr system fetch [--plan \| --rebuild-marks]` |
 | `POST /v1/sync` | effect | | `tessr sync [--plan \| --digest <digest>]` |
@@ -848,14 +848,10 @@ wrote the configuration, and `next`, the commit that lands the move alone (UG-18
 
 ### 14.9. `POST /v1/mint`
 
-The request is `{"registry", "title", "also"?: [..], "provisional": bool, "aliases"?: [..], "in"?, "pushed"?: [..],
-"plan": bool}`.
+The request is `{"registry", "title", "also"?: [..], "provisional": bool, "aliases"?: [..], "in"?, "plan": bool}`.
 
 - `aliases` and `in` on a Registry other than the global one are `E-CLI-USAGE`, or `E-MINT-REGISTRY` when the project
   declares no Global registry.
-- `pushed` is a list of `<id>@<commit>`, one per push of this mint whose outcome is unknown. A mint refused
-  `E-ALLOC-REMOTE` after its push gives the value in its `next:` (UGD-20). If the Ledger holds one of these commits, the
-  mint writes the document of its number and grants nothing. With `provisional` it has no effect.
 - `also` on the Global registry is `E-CLI-USAGE`: a declaration binds one name, with its aliases, to one number.
 - `plan` is taken on every Registry. With `provisional` it is `E-CLI-USAGE`.
 

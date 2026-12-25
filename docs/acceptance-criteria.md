@@ -697,7 +697,8 @@ the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636),
+`E-NAME-TAKEN` of a name that this clone bound and that no row it reads declares, and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -13395,15 +13396,14 @@ injected by the test; the git commands of `a`'s engine are traced.
   the push and before its read-back.
   - A `tessr mint adr "x"` whose push landed `DEC-5` is so refused, and changes no file. Its message ends `; DEC-5 may
     be taken, by commit <12 hex>`, and its `next` is `if this clone should reach the remote, once it answers: tessr mint
-    adr "x" --pushed DEC-5@<12 hex>; if you work offline: run the command again with --provisional`. `b` then mints
-    `DEC-6`, and another worktree of `a` mints `x` too, as `DEC-7`. The first of these commands writes the document of
-    `DEC-5`, grants nothing and exits 0. Run again, it changes nothing.
-  - Where the push never landed, that command grants the next number, and one alone. So it does where the test holds the
-    push, lets the command build its own commit, then lets the push land: the command writes `DEC-5` and grants nothing.
-  - Where its own read-back fails too, its `next` holds both `--pushed`, in the order they were made.
-  - So it is for `tessr mint adr "x" --also "y"`, which writes the documents it lacks, and for `tessr mint lexicon "x"
-    --alias "y"`, which writes the one row.
-  - With a commit of another clone, another id or another title, it is refused `E-CLI-USAGE`, and nothing changes.
+    adr "x"; if you work offline: run the command again with --provisional`. `b` then mints `DEC-6`. The first of these
+    commands writes the document of `DEC-7` and exits 0. No file states `DEC-5` or `DEC-6` in `a`, and both are pending
+    there. Where the push never landed, it takes the number after the last one granted.
+  - A `tessr mint lexicon "x" --alias "y"` whose push landed `TERM-5` has the same message and `next`. Run again, it is
+    refused `E-NAME-TAKEN`, `next` being `if another branch or worktree of this clone declares it: cite TERM-5 once the
+    default branch declares it; if none does: write its row by hand in <file>: <the row>`, the row being the one that
+    the mint would have written. Once it is written, `tessr status lexicon` shows `TERM-5` bound, and `tessr check`
+    passes. In `b`, the same mint is refused with the `next` that it has for a name of another clone.
 - **The next attempt after those three.** With the cause removed (the push from `E-ALLOC-REGRESSION`'s `next:`, the
   remote reachable, the engine started again), the next attempt runs no push. After the regression, it changes no file.
   After the two others, it renames each draft to the number its Ledger's `map` records, deletes the `adopt` line as

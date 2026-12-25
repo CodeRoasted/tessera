@@ -221,32 +221,22 @@ discover it at merge.
       - **What is named as landed is written, and nothing else is**, save a file that cannot be (AC-631). So it is where
         the read-back finds a regression, of the Ledger pushed or of another. The number is taken, and a mint has no
         next attempt: with no file, its document would be lost, title and all.
-      - **After a read-back that fails, nothing is written and nothing is named**, since a file could then stand under a
-        number that another clone was given. The next `tessr sync`, validation or adoption finds what landed, as below.
-        A mint has none, so its refusal gives one. Its message names what it pushed, `; <id> may be taken, by commit <12
-        hex>`, with each id where `--also` gave several. Its `next:` is `if this clone should reach the remote, once it
-        answers: <the mint as typed> --pushed <id>@<12 hex>; if you work offline: run the command again with
-        --provisional`, `<id>` being the first of them.
-      - **`--pushed` finishes that mint.** It fetches before it pushes. On each head that it would build on, it looks in
-        the Ledger for the commit it names. Where the Ledger holds it, and the number is active still, the mint grants
-        nothing: it writes the document under that number, or prints it where the document stands already. Where the
-        Ledger does not hold it, the mint grants a number as any mint does. A name of the Global registry is finished
-        the same way, its row written in the declaring file. A commit that this clone did not make for that id and that
-        title is refused `E-CLI-USAGE`.
-        - **Each commit in doubt stays named.** Where the read-back of the finishing mint fails too, the new `next:`
-          repeats the `--pushed` it was given and adds its own.
-        - **Why it never gives two numbers.** A push lands only on the head that it was built on. So a push that arrives
-          late lands first, and the finishing mint loses and looks again; or it never lands. In a model of up to three
-          commits in doubt, two mints of a colleague and a stop at any moment, no order gave two numbers, a number of
-          the colleague's, or a mint with no document. With the last commit alone named, one did.
-        - **Nothing is kept for it.** The line holds the id and the commit, and the Ledger holds the title and the
-          clone. Where the user drops the line, or takes the offline way after a push that landed, the number stays
-          pending for ever: a gap.
-        - **Not chosen: the same mint, run again, finds its commit by itself.** The title and the clone also fit a mint
-          of another worktree or of another branch, whose document is not in this tree. Two documents would have one
-          number. The High-water mark does not tell them apart, since any read in between moves it.
-        - **Not chosen: to look for a pending number.** A colleague's is pending too, and `tessr status` shows no title
-          and no path for either.
+      - **After a read-back that fails, nothing is written and nothing is named as landed**, since a file could then
+        stand under a number that another clone was given. The next `tessr sync`, validation or adoption finds what
+        landed, as below. A mint has none: it is run again, and takes a new number. So its message names what the push
+        may have taken, `; <id> may be taken, by commit <12 hex>`, with each id where `--also` gave several. Its `next:`
+        is `if this clone should reach the remote, once it answers: <the mint as typed>; if you work offline: run the
+        command again with --provisional`.
+        - **What it leaves: a number with no document.** Where the first push landed, its number stays pending. Nobody
+          else is given it, and no line asks for its document. The promise is that a number never has two documents, and
+          the mint run again keeps it: it writes under the number that its own push took, never under a pending one.
+        - **A name is not given twice.** Where the first push bound it, the mint run again is refused `E-NAME-TAKEN`.
+          Where the Ledger says that this clone bound the name, and neither this tree nor the default branch declares
+          it, the `next:` of that refusal gives the row to write: `if another branch or worktree of this clone declares
+          it: cite <id> once the default branch declares it; if none does: write its row by hand in <file>: <the row>`.
+          Its aliases are those that the Ledger bound.
+        - **Not chosen: to look for the pending number and write its document by hand.** A colleague's is pending too,
+          and `tessr status` shows no title and no path for either, so one number could have two documents.
     - **The next attempt keeps what landed.** It is the command run again: `tessr sync`, or the validation's plan
       and its digest. It reads each Ledger as every sync reads one. A draft that a `map` file records keeps its
       number, and is renamed to it. An `adopt` line whose candidate a row binds is consumed. An act the Ledger holds
