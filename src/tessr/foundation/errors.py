@@ -893,13 +893,13 @@ CATALOG: dict[str, Code] = {
         (
          "A markdown file opens more than 32 block quotes and list items inside one another. The rest of such a "
          "line is read as plain text, not as a page shows it, so a Citation could hide there. Nest it less."),
-        "docs/user-guide-depth/008-citing-in-depth.md#2-the-citation-scope"),
+        "docs/user-guide-depth/008-citing-in-depth.md#283-a-file-nested-very-deep"),
     "E-CHECK-BINARY": Code(
         EXIT_REFUSED,
         (
          "A markdown file holds a NUL byte in its first 8,000 bytes, so git calls it binary and its citations are "
          "not read. Save it as UTF-8 text with no NUL byte."),
-        "docs/user-guide-depth/008-citing-in-depth.md#2-the-citation-scope"),
+        "docs/user-guide-depth/008-citing-in-depth.md#284-a-markdown-file-with-a-nul-byte"),
     "E-DEBT-STALE": Code(
         EXIT_REFUSED,
         (
