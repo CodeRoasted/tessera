@@ -9,7 +9,7 @@ or makes a command write outside the clone.
 
 | # | Piece | State | Branch |
 |---|---|---|---|
-| 1 | Join of `contract/hostile-files` with main | contract merged; newer main and piece 4's contract being merged in | `epic/hostile-files--join` |
+| 1 | Join of `contract/hostile-files` with main | merged with main 1eff65ff and piece 4's contract; its judge asked for nine text corrections, being made | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; tester at work | `--kb-contract`, `--kb-tests` |
