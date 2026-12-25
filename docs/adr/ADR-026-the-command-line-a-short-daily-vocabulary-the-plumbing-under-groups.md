@@ -717,8 +717,8 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
   |---|---|
   | on the default branch, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents" && git push <remote> <branch>` |
   | on the default branch, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents"` |
-  | on another branch or a detached `HEAD`, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents", then land that commit on <branch> (merge or pull request)` |
-  | on another branch or a detached `HEAD`, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents", then land that commit on <branch> (merge or cherry-pick)` |
+  | on another branch or a detached `HEAD`, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents"; then land that commit on <branch> (merge or pull request)` |
+  | on another branch or a detached `HEAD`, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents"; then land that commit on <branch> (merge or cherry-pick)` |
 
   `<path>…` is each path it printed that git reports untracked, staged or changed against `HEAD`, whichever run wrote
   it, in the order printed, one space apart, each written as an operand of a suggested command is (UG-20.1);
@@ -1192,7 +1192,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     `MERGE_HEAD` present; one row deleted, `git commit` completed it; a union merge of two minted rows completed,
     exit 0. A merge that passes is made, since git lets no `post-merge` hook undo it. Then, on a finding, the
     `post-merge` hook prints `check`'s findings, the line `tessr: CI will refuse this merge commit; undo or repair
-    it before you push`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the
+    it before you push`, and `next: undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the
     repair`. Git ignores its exit status. A merge holding no finding prints nothing more. The hook warns and enforces
     nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is pushed as it
     is. What the hook guarantees is that the user hears CI's verdict on their own machine before pushing, never
@@ -1218,7 +1218,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       pull` among them, since the hook cannot tell which ones the history verdict changes.
     - **Refusing, in `pre-merge-commit`, a Citation that names no node of the merged tree.** Every history refuses
       it, so the merge would stop on a true finding; but the hook would name it with a code of its own reading, and
-      the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --merge
+      the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --keep
       ORIG_HEAD` undoes the merge.
   - **Each hook is recognised by its own marker**, by section 2.11's rule: its first line `#!/bin/sh`, its second
     beginning `# Tessera pre-commit hook`, `# Tessera pre-merge-commit hook` or `# Tessera post-merge hook`; the rest
@@ -2309,14 +2309,30 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **`tessr setup agents` commits its own files alone.** Where the working tree's configuration differs from `HEAD`'s
     by more than the `[mcp]` table, its `next:` is `git add <path>…`, and the commit of that change takes them. So no
     commit holds agent files that name another configuration than its own.
-  - **While a merge or a cherry-pick waits for its commit**, git refuses a commit by paths. The line is then `git add
-    <path>…` alone, and the commit under way takes the files.
+  - **No act of ours enters a merge that its reader is making.** While a merge waits for its commit, the line is
+    `finish the merge first: git commit --no-edit; then: <the same line>`, or `finish the cherry-pick first: …`. A
+    horizon moves alone, and a declaration may need two commits: neither fits in that one commit. `registry move` and
+    `setup clear`, which stage what they write, refuse there as over an uncommitted change (`E-REWRITE-DIRTY`): `finish
+    the merge first: git commit --no-edit; then run it again: <the command as typed>`. A line that answers a refused
+    merge commit, `tessr fix`'s or a conflict's, keeps its `git add`.
   - **A line that answers a refused commit** commits what the reader had staged for it: `E-ENTRY-UNBOUND`'s exact move
     and a storage change (ADR-8.2) keep `git commit -m "…"`.
   - **The limit:** `git push <remote> <branch>` publishes the branch, so a commit that the reader made earlier and never
     pushed goes with it.
   - **What breaks if this is wrong.** After `git add notes.txt`, `tessr sync`'s line published `notes.txt` under
     `Record what tessr sync wrote`.
+- **An undo names the files that its command touched, and nothing else.** The first run of `setup clear` ends `if this
+  clear was a mistake: git restore --staged --worktree -- .tessera/registries.toml CLAUDE.md llms.txt && tessr setup
+  hooks`: each tracked file that the run removed or edited, by its name however many they are, since a folder or a
+  pattern takes its neighbours.
+  - **`setup clear` refuses `E-REWRITE-DIRTY`**, as `registry move` does, where one of those files holds an uncommitted
+    change: its commit would take that change, and its undo would lose it. An untracked agent file that it deletes is
+    written again by `tessr setup agents`.
+  - **The other undos.** A move between modes ends `to undo the change: git checkout refs/remotes/origin/main --
+    .tessera/registries.toml`, never `.tessera`, whose Moves file holds drafted acts. The `post-merge` hook prints `undo
+    the merge: git reset --keep ORIG_HEAD`, which keeps a file staged since; `--merge` deleted it.
+  - **What breaks if this is wrong.** `git restore --staged --worktree .` deleted a new file that was staged, wiped an
+    unfinished edit of a document, and from a subfolder restored that folder alone.
 - **A printed command runs from the folder where its reader stands.** Every path of a command that Tessera prints is
   written from the top of the working tree. Run anywhere else, `tessr` opens each command line it prints with `cd <top>
   && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line
@@ -2325,9 +2341,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **The client writes it, in one place**, on every command line of a text answer: `next:`, `rename:`, and the lines
     of `setup agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each
     command starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
-  - **Where the reader stands** is the folder the client was run in. Git runs a hook at the top and puts the folder of
-    `git commit` in `GIT_PREFIX`, so the hook reads it there. In a folder above its clone (ADR-37.2.3), the top is the
-    clone's.
+  - **Where the reader stands** is the folder the client was run in. Git runs a hook, and an alias such as `!tessr
+    status`, at the top, and puts the folder where its command was typed in `GIT_PREFIX`: the client reads it there. In
+    a folder above its clone (ADR-37.2.3), the top is the clone's.
   - **An operand that the client repeats**, as an adoption's plan does, is written from the top too.
   - **Rejected:** `cd ../..`, which leaves the clone when the line runs twice. Rejected too: each path rewritten from
     the reader's folder, which every producer would have to do for every operand, and `git show <commit>:<path>` reads
@@ -3015,7 +3031,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
     | | Code | Before | Ruled |
     |---|---|---|---|
-    | 1 | the landing line of `setup agents` and `setup converge` | `git add AGENTS.md && git commit -m "Set up Tessera for agents" && git push origin main` | unchanged: a command line, whole. On another branch, `git add AGENTS.md && git commit -m "Set up Tessera for agents", then land that commit on main (merge or pull request)` reads `git add AGENTS.md && git commit -m "Set up Tessera for agents"; then land that commit on main (merge or pull request)` |
+    | 1 | the landing line of `setup agents` and `setup converge` | `git add AGENTS.md && git commit -m "Set up Tessera for agents" && git push origin main` | unchanged: a command line, whole. On another branch, `git add AGENTS.md && git commit -m "Set up Tessera for agents"; then land that commit on main (merge or pull request)` reads `git add AGENTS.md && git commit -m "Set up Tessera for agents"; then land that commit on main (merge or pull request)` |
     | 2 | `E-MCP-CLIENT` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then git fetch` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then fetch it: git fetch`; with no `[mcp]` table, `add an [mcp] table with clients = ["claude-code"] to .tessera/registries.toml on the default branch, then fetch it: git fetch` |
     | 3 | `E-MCP-CLOSED` | `a human runs tessr system mcp open, then the agent host starts the server again` | `a human opens the MCP door, then the agent host starts the server again` |
     | 4 | `E-CHECK-CONFLICT`, in a File registry of heading rows | `before you edit it, show each side whole with git checkout --conflict=diff3 -- docs/tasks.md; keep both sides' rows, each heading with its own lines, delete the marker lines, then git add docs/tasks.md` | `keep both sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md` |

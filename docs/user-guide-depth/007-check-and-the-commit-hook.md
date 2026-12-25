@@ -2019,7 +2019,7 @@ own, which runs no `pre-commit` hook, and the `post-merge` hook once that merge 
 - `tessr system post-merge` gives those verdicts. When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, it
   judges `HEAD` as `tessr check --tree HEAD` does, which is what CI judges. On a finding it prints the findings, then
   `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
-  --merge ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
+  --keep ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
   made until you undo it. A merge with no finding, and a fast-forward, which makes no merge commit, print nothing.
 
 No hook judges `git rebase` or a cherry-pick, and `git merge --no-verify` skips `pre-merge-commit` but still runs

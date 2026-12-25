@@ -712,7 +712,8 @@ error result holds one item a line, each written as its tool call.
 - the refusal of a second change of the configuration reads `see the configuration change in flight: cd <top> && git
   diff origin/main -- .tessera/registries.toml; …`, which shows the change;
 - `git commit` there, and `git -C docs commit` at the top, refused by the hook, print the same `cd`, and at the top the
-  same commit prints none. Each `rename:` line runs there as printed;
+  same commit prints none; `git st` there, with `alias.st` set to `!tessr status`, prints it too. Each `rename:` line
+  runs there as printed;
 - on a line of two clauses that each hold a command, both open with the `cd`, and run twice they do the same;
 - from the folder above the clone, `tessr status` prints its `next:` with the clone's top;
 - with `<top>` holding a space, a `$` and a `'`, the line runs; with `--json`, `next` and `apply` are the lines of the
@@ -4782,7 +4783,7 @@ on `main`, the three hooks `tessr setup hooks` writes in place. The `pre-merge-c
 section's identity, `E-CITE-IDENTITY` among them, and the merge is made. The `post-merge` hook then prints
 `E-CITE-IDENTITY` at the branch's line, the codes and addresses `tessr check --tree HEAD` gives Citation by Citation,
 the line `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git
-reset --merge ORIG_HEAD; or repair the finding and commit the repair`. `git reset --merge ORIG_HEAD` then restores
+reset --keep ORIG_HEAD; or repair the finding and commit the repair`. `git reset --keep ORIG_HEAD` then restores
 `main`'s commit. A clean merge of a branch adding a line that cites a section no node of the merged tree holds is
 made too, and the `post-merge` hook prints the code `tessr check --tree HEAD` gives at that line. In case (a), made
 the same way, the `post-merge` hook prints nothing. A fast-forward merge runs it and it prints nothing. A clean merge
@@ -6952,7 +6953,11 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
 - with `keys.txt` staged, the `git commit` of its `next:` ends with ` -- ` and the files its `git add` names, and
   `keys.txt` stays staged. The same holds of the `next:` of `tessr sync`, `tessr draft start`, `tessr draft stop`, a
   drafted `tessr ledger restore`, `tessr setup converge`, `tessr setup horizon` and `tessr setup clear`. During a merge
-  that waits for its commit, each of them that writes a file is `git add` and its files, and names no `git commit`.
+  that waits for its commit, each of them that writes a file prints `finish the merge first: git commit --no-edit; then:
+  <that line>`, and the merge commit holds no file of theirs; `setup clear` and `registry move` are refused
+  `E-REWRITE-DIRTY`, their `next:` `finish the merge first: git commit --no-edit; then run it again: <the command>`.
+  Followed, `setup horizon` and a declaration of a folder with an unnumbered document land as they do outside a merge;
+  so during a cherry-pick.
 
 Where the repository holds no `CLAUDE.md` at the first setup, `tessr setup agents` creates one that imports
 `AGENTS.md`, printed and named in the `next:` after `AGENTS.md`, and prints the line that an agent should draft before
@@ -9385,7 +9390,7 @@ installed by `tessr init`:
   `next:` naming `git remote set-head origin --auto`;
 - the reverse change, from the remote back to Local mode, made in one commit with `project.default_branch` naming the
   remote's HEAD branch, passes the hook;
-- no `next:` of this criterion starts with `git checkout refs/remotes/origin/main -- .tessera`;
+- no `next:` of this criterion starts with `git checkout`;
 - with the reverse change staged, and a file citing `ADR-88`, which the remote's Ledger never
   granted, `tessr check --tree staged` gives one finding, `E-CITE-UNKNOWN` at that Citation, with `--fetched` or
   without; with `ADR-2` granted by another clone since the last fetch and cited in its place, it exits 0;
@@ -10858,7 +10863,7 @@ On a repository with a remote and a directory Registry `decisions`, where `DEC-3
 A drafted restore ends with its commit. `tessr ledger restore ADR-3`, without `--now`, on the
 Default branch `main` of a clone with the remote `origin`, prints after its `drafted in .tessera/moves (not committed):`
 line `next: git add .tessera/moves && git commit -m "Restore ADR-3" && git push origin main`; on another branch, `next:
-git add .tessera/moves && git commit -m "Restore ADR-3", then land that commit on main (merge or pull request)`. Pasted
+git add .tessera/moves && git commit -m "Restore ADR-3"; then land that commit on main (merge or pull request)`. Pasted
 whole on `main`, the first commits and pushes the line, and `tessr status` then prints AC-265's `notice[moves]`. A
 restore of a name writes the message `Restore "<name>"`. With `--now`, no such line is printed.
 
@@ -11311,13 +11316,16 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - confirmed, it stages every removal and removes the three hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs
   under `refs/tessera/` and A's `$GIT_DIR/tessera/` are byte-unchanged; its first line is `clear: staged`, since nothing
   has landed, and its last lines are `if this clear was a mistake: git
-  restore --staged --worktree . && tessr setup hooks` and `next: git commit -m "Clear Tessera" && git push origin main
-  && tessr setup clear --plan`;
+  restore --staged --worktree -- ` with each tracked file it removed or edited, then ` && tessr setup hooks`, and `next:
+  git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan`;
 - before that commit lands, N's `tessr mint adr "Seven"` grants `ADR-7` on the Ledger that still stands, never
   `ADR-6`, and a second `tessr setup clear --plan` in A prints `nothing to clear until main declares no registry: the
   commit that removes .tessera/ has not landed`, exits 0 and writes nothing;
 - the undo line, run as printed before the landing, puts back the tree and the hooks: `git status` is clean and
-  `tessr check` passes;
+  `tessr check` passes; with `new.txt` staged and an edit of `docs/adr/ADR-1.md` left unstaged before the clear, both
+  stand unchanged after it, and so they do when it runs from `docs/`; with an uncommitted edit of `CLAUDE.md`, whose
+  block it would remove, the clear is refused `E-REWRITE-DIRTY` naming it, after its plan with `--plan`, and writes
+  nothing;
 - the `next:` line, run as printed, lands the commit and prints the second plan: every ref of the remote with its
   head, the witness with its counters, A's refs and `$GIT_DIR/tessera/`; confirmed with the folder's name and its
   digest, it makes one atomic push, each deletion leased to the head the plan read, and ends with `if this clear was a
@@ -11379,9 +11387,10 @@ repository root, and `notes/dec-003-cache.md` and `notes/dec-004-queue.md`, reco
   (dec-001-use-git.md …); 1 padded id in 1 file (DEC-001 in dec-002-use-markdown.md).` and `  next: number those
   records in dec, each under the number its name states: mkdir -p docs/dec && git mv dec-001-use-git.md
   dec-002-use-markdown.md notes/dec-003-cache.md notes/dec-004-queue.md docs/dec/ && tessr setup detect dec && git add
-  .tessera/registries.toml docs/dec && git commit -m "Number the DEC records in dec" && git push origin main && tessr
-  setup converge`, and no ref of the remote moves; records all in one folder, the root included, are routed to the
-  move of the Registry there (AC-465);
+  .tessera/registries.toml && git commit -m "Number the DEC records in dec" && git push origin main && tessr
+  setup converge`, and no ref of the remote moves; with `keys.txt` staged, the `git commit` names
+  the configuration and each moved file, by its new name and its old one; records all in one folder, the root included,
+  are routed to the move of the Registry there (AC-465);
 - that command, run as printed, exits 0: the move lands with `file_name = "dec-{n:03}-{title}.md"` and
   `citations.debt` naming `docs/dec/dec-002-use-markdown.md`, the convergence prints `adopted 4 in dec`, the existing
   records resolve as `DEC-1` to `DEC-4` at their new paths, and the next `tessr mint dec "Use Postgres"` grants `DEC-5`
@@ -14001,12 +14010,11 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
 - **Ledgers never fetched.** In a fresh clone of the fixture, while no fetch of its ledgers has succeeded, none
   run yet or the one run failed, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
-  "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
-  fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
-  never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
-  answer. Through the MCP door, whose first admission starts the fetch
-  and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
-  answers as above.
+  "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone lacks
+  ledgers, so no address of their registries is read here: tessr system fetch`; the notice reads `tessr: partial,
+  ledgers never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the
+  whole answer. Through the MCP door, whose first admission starts the fetch and whose reads wait for a fetch in flight,
+  this state is reached with a remote whose fetch fails: its `hint` then answers as above.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
   `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
   note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
@@ -14049,12 +14057,12 @@ second remote, `mirror`, holding the same commits and no ledger. A test askpass 
 each record every call. The hook is `tessr system hint --hook claude-code --session`, run in the clone, then the prompt
 hook with "see DOC-1".
 - **Queued once, never waited on.** With the clone fresh, the session hook exits 0 within its 1 000 ms deadline plus
-  the time to print, with empty standard error, and prints the note `tessr: this clone has never fetched its ledgers;
-  tessr is fetching them from its remote origin in the background. Until that ends, the prompt hint names no address
-  and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that answers the
-  fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds the
-  remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once the
-  hint is whole.
+  the time to print, with empty standard error, and prints the note `tessr: this clone lacks ledgers; tessr is
+  fetching them from its remote origin in the background. Until that ends, the prompt hint names no address of their
+  registries and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that
+  answers the fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds
+  the remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once
+  the hint is whole.
 - **Only the ledgers, only from the clone's own remote.** After the fetch, the clone holds no ref of `other`, no tag
   `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
   naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
@@ -14110,9 +14118,21 @@ hook with "see DOC-1".
   refused `E-CHECK-LEDGER` with the `next:` of the offline bullet; `brief` of `DOC-1` answers. In a shell, `tessr brief
   Keel` fetches, and `tessr brief SPEC-2` answers `E-RESOLVE-PENDING`. The same holds in a clone set up by `tessr setup
   hooks` after `git pull origin main`. With a Citation of `SPEC-2` in the tree, no `next:` of the door or of `tessr
-  status` names `git remote rename`. `hint` of a text that names `Keel` and `DOC-1`, the door's first request included,
-  is answered `"partial_reason": "unfetched"` with no item, and `kinds` gives `specs` and `aaa` `counter` and `highest`
-  `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`.
+  status` names `git remote rename`. `hint` of a text that names `Keel`, `SPEC-1` and `DOC-1`, the door's first request
+  included, is answered `"partial_reason": "unfetched"` with the one item `DOC-1`, and `kinds` gives `specs` and `aaa`
+  `counter` and `highest` `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`. These refusals are those
+  of a remote that does not answer: online, the door's first read, or `tessr find` in a shell, waits for the fetch and
+  answers.
+- **A Ledger that nobody started.** In a clone that fetched its ledgers, `git pull` brings `specs`, declared and never
+  converged, and `SPEC-1` landed after it. `hint` of a text that names `DOC-1` and `SPEC-1` answers the one item
+  `DOC-1`, `"unfetched"`. After `tessr system fetch`, which prints `specs  ledger absent`, it answers both, whole; the
+  door's `brief` of `SPEC-1`, `list` of `specs` and `find` with `words` alone answer, and so do `tessr find specs` and
+  `tessr find --every-registry Quay`. On a new engine, `hint` answers `DOC-1` alone again, one read of the door makes
+  one fetch and answers, and `hint` is whole after it; offline, `find` of `doc` answers and `find` of `specs` is
+  refused. The same holds in a fork that holds the Ledger of `doc` alone. Once a colleague has converged `specs` and
+  landed `SPEC-2`, a pull that leaves the Ledger behind is judged as the bullet above.
+- **A remote that holds no Ledger.** In a fresh clone of a project that never converged, the door's `brief` of `DOC-1`
+  makes one fetch and answers from the files, `check` gives no `E-CHECK-LEDGER`, and `hint` then names `DOC-1`.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
