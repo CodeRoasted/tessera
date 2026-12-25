@@ -22,6 +22,8 @@ INTERNAL, UNKNOWN = "E-ENGINE-INTERNAL", "E-CITE-UNKNOWN"
 BAD, GOOD, OTHER = "bad.md", "good.md", "other.md"
 BAD_TEXT = f"See DEC-1. {UNREADABLE}\n"
 AT_BAD = (INTERNAL, f"{BAD}:1:1")
+BOTH = [(UNKNOWN, f"{OTHER}:1:5"), AT_BAD]
+"""The findings of `with_a_bad_file`'s repository, sorted."""
 NOTICE = f"tessr: notice[unread]: {BAD}"
 
 
@@ -38,7 +40,7 @@ def with_a_bad_file(world, error: str = "RuntimeError", citations: str = "") -> 
 def test_check_says_the_failure_at_its_file_beside_every_other_finding(world, error):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
     repo, _ = with_a_bad_file(world, error)
-    assert judged(world, repo) == (2, [AT_BAD, (UNKNOWN, f"{OTHER}:1:5")])
+    assert judged(world, repo) == (2, BOTH)
 
 
 def test_each_tree_says_it_and_no_finding_of_it_is_old(world):
@@ -47,15 +49,14 @@ def test_each_tree_says_it_and_no_finding_of_it_is_old(world):
     put(world, repo, {"later.md": "See DEC-2.\n"})
     changed = {argv: judged(world, repo, *argv, "--changed") for argv in ((), ("--tree", "staged"))}
     assert changed == dict.fromkeys(changed, (2, [AT_BAD]))
-    assert in_each_tree(world, repo) == dict.fromkeys(("worktree", "staged", "commit"),
-                                                      (2, [AT_BAD, (UNKNOWN, f"{OTHER}:1:5")]))
+    assert in_each_tree(world, repo) == dict.fromkeys(("worktree", "staged", "commit"), (2, BOTH))
 
 
 def test_two_files_that_fail_are_two_findings_and_both_are_named(world):
     # refs: ADR-draft-32c1f8-13.2.5
     repo, _ = with_a_bad_file(world)
     put(world, repo, {"docs/worse.md": BAD_TEXT})
-    assert judged(world, repo) == (2, [AT_BAD, (INTERNAL, "docs/worse.md:1:1"), (UNKNOWN, f"{OTHER}:1:5")])
+    assert judged(world, repo) == (2, [*BOTH, (INTERNAL, "docs/worse.md:1:1")])
     answer = ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief").json()
     assert sorted(answer["unread"]) == [BAD, "docs/worse.md"]
 
@@ -237,5 +238,4 @@ def test_no_item_of_the_ignore_list_accepts_the_failure(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
     repo, _ = with_a_bad_file(world)
     put(world, repo, {IGNORE: f'schema = 1\n\n[[ignore]]\ncode = "{INTERNAL}"\npath = "{BAD}"\nreason = "Kept."\n'})
-    assert judged(world, repo) == (2, [(UNKNOWN, f"{OTHER}:1:5"), AT_BAD,
-                                       ("E-IGNORE-CODE", f"{IGNORE}#ignore[0].code")])
+    assert judged(world, repo) == (2, [*BOTH, ("E-IGNORE-CODE", f"{IGNORE}#ignore[0].code")])

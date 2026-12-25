@@ -112,18 +112,21 @@ def citers(world, repo: Path, address: str) -> list[str]:
                   for citer in cited["citers"])
 
 
-def held(world, *repos: Path) -> list[tuple[str, ...]]:
-    """What a refused command leaves as it was: each repository's refs, and in a clone the index and every file."""
-    out = []
+def held(world, *repos: Path) -> dict[str, str]:
+    """What a refused command leaves as it was: each ref of each repository, and in a clone each file of the index and
+    of the working tree."""
+    out = {}
     for repo in repos:
-        refs = world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
+        for line in world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)").splitlines():
+            ref, _, commit = line.partition(" ")
+            out[f"{repo.name} {ref}"] = commit
         if not (repo / ".git").is_dir():
-            out.append((refs,))
             continue
-        files = "\n".join(f"{path.relative_to(repo).as_posix()} {path.read_bytes()!r}"
-                          for path in sorted(repo.rglob("*")) if path.is_file()
-                          and path.relative_to(repo).parts[0] != ".git")
-        out.append((refs, world.git(repo, "ls-files", "-s"), files))
+        for line in world.git(repo, "ls-files", "-s").splitlines():
+            entry, _, path = line.partition("\t")
+            out[f"{repo.name} index {path}"] = entry
+        out.update((f"{repo.name} {path.relative_to(repo).as_posix()}", repr(path.read_bytes()))
+                   for path in repo.rglob("*") if path.is_file() and path.relative_to(repo).parts[0] != ".git")
     return out
 
 
