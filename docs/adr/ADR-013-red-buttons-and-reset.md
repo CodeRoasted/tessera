@@ -200,12 +200,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       the `# <project>` heading `setup agents` wrote above its block, being deleted; every file `tessr setup agents`
       writes whole (`.claude/skills/tessera/`, `.claude/skills/tessera-map/`, the plugin's files under
       `.claude/plugins/`) whose bytes are those this build writes; each change to a tracked file staged;
-    - in the clone: the `pre-commit`, `pre-merge-commit` and `post-merge` hooks whose bytes are the fixed script `tessr
-      setup hooks` writes, every ref under `refs/tessera/` but, in Local mode, the witness, and `$GIT_DIR/tessera/` (the
-      Derived index, the runtime state, the high-water marks), the engine stopped first. That directory is listed only
-      when it holds more than the files any engine writes when it starts (its pid, lock and log files, the clone id and
-      its lock, the Derived index's prune mark): the plan's own engine writes those, so without that rule no second run
-      could plan `nothing to clear`;
+    - in the clone: the `pre-commit`, `pre-merge-commit`, `post-merge` and `post-rewrite` hooks whose bytes are the
+      fixed script `tessr setup hooks` writes, every ref under `refs/tessera/` but, in Local mode, the witness, and
+      `$GIT_DIR/tessera/` (the Derived index, the runtime state, the high-water marks), the engine stopped first. That
+      directory is listed only when it holds more than the files any engine writes when it starts (its pid, lock and log
+      files, the clone id and its lock, the Derived index's prune mark): the plan's own engine writes those, so without
+      that rule no second run could plan `nothing to clear`;
     - on the remote, in one atomic push read back by `ls-remote`: every `refs/tessera/alloc/*`, `refs/tessera/reset/*`
       and `refs/tessera/floor/*` ref, and the creation of `refs/tessera/cleared`, or a child of it without force after
       an earlier clear: a commit whose `cleared` file lists each deleted ref and its head, so that another clone whose

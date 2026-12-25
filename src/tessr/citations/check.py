@@ -111,6 +111,7 @@ from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignC
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
 from .held import Held
 from .links import Untracked, judge_links, unjudged
+from .rewritten import Rewriting, Told
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
@@ -283,6 +284,9 @@ class Snapshot:
     scopes: dict[str, str | None] = field(default_factory=dict)
     """Each foreign scope the judgement cited, by the coordinate of its store it read (`scopes.coordinate`, ADR-33.2.4),
     None for one never fetched: a lazy fetch that leaves each equal moved nothing of them."""
+    reach: "Reach | None" = None
+    """What the judgement read before its citations: a second one of the same tree in the same request reads it no second
+    time."""
 
 
 STATED = "stated"
@@ -399,6 +403,10 @@ class Outcome:
     `policy.adopt_on_commit` outside a schema bump (ADR-26.2.13): neither counted nor listed, as `check --propose` reads
     them; on the wire as `adopt`, `{"count"}`, only when it counts one."""
 
+    rewritten: dict[str, Any] = field(default_factory=dict)
+    """What the judgement of a rewritten work says beside its findings (`rewritten.Rewriting.notices`, ADR-6.2); on the
+    wire only when it says something."""
+
     @property
     def findings_exit(self) -> int:
         """The findings' greatest exit code, the Unfinished ones aside: `tessr fix`'s, which keeps its own exit
@@ -487,6 +495,8 @@ class Outcome:
             out["outcome_lists"] = self.outcome_lists
         if self.outcome_held is not None:
             out["outcome_held"] = self.outcome_held
+        if self.rewritten:
+            out["rewritten"] = self.rewritten
         return out
 
 
@@ -4671,19 +4681,21 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
                     tree: Tree, table: CitationTable, judgements: dict[str, Judgement],
                     judge_tree: Callable[[Registry, Tree], Judgement], routed: list[Citation],
                     located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                    behind: list[Citation] | None = None) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
+                    behind: list[Citation] | None = None, rewriting: Rewriting | None = None
+                    ) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
     """The refusals the identity of cited sections gives the `ROUTED` citations of `table` (`entry_verdict`):
     `E-CITE-SECTION` for an address no node of the judged tree holds and that did not resolve where its line was
     introduced, the judge's own verdict otherwise, and the judge's run-level errors; and the same refusals of each
     citation of `behind`, a section citation whose one verdict is `E-CITE-FROM` (ADR-8.2), kept apart, by citation:
     the verdicts after it in order, its `E-CITE-STALE` rewrite `tessr fix`'s, and what an ignore entry accepting the
-    `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`)."""
+    `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`);
+    `rewriting`, the old tips of a work git rewrote, whose lines are read where they were written (ADR-6.2)."""
     behind = behind or []
     if not routed and not behind:
         return [], {}
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     keep = set(routed) | set(behind)
-    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located)
+    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located, rewriting)
     report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
     after: dict[Citation, list[Diagnostic]] = {}
@@ -4707,6 +4719,25 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
         else:
             out += found
     return out, after
+
+
+def second_document(state: DesiredState, judgements: dict[str, Judgement], errors: list[Diagnostic]) -> str | None:
+    """The first id that a document `errors` refuses `E-ENTRY-UNREGISTERED` states while another document holds it."""
+    refused = {error.path for error in errors if error.code == "E-ENTRY-UNREGISTERED"}
+    for key, registry in state.registries.items():
+        judgement = judgements[key]
+        for member in judgement.unregistered:
+            if (registry.path if registry.is_file else member) not in refused:
+                continue
+            if registry.is_file:
+                row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
+                number = row.number if row is not None else None
+            else:
+                number = registry.template.parse(registry.locator(member)).number
+            entry = judgement.entries.get(number) if number is not None else None
+            if entry is not None and entry.resolves:
+                return entry.entry_id
+    return None
 
 
 def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
@@ -4748,7 +4779,8 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                       historic: bool = False, lasting: bool | None = None, named: NamesJudgement | None = None,
                       branch: Callable[[], bool] = lambda: False, fetched: bool = False,
                       located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                      ignoring: bool = False, skipped: set[tuple[str, str]] | None = None) -> list[Diagnostic]:
+                      ignoring: bool = False, skipped: set[tuple[str, str]] | None = None,
+                      rewriting: Rewriting | None = None) -> list[Diagnostic]:
     """C4: one verdict per address citation of `table`, `entry_verdict`'s, the routed ones judged by
     `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had: a
     provisional id is one in every tree, and no cite-from policy judges. `lasting` (by default, a staged tree or a
@@ -4764,7 +4796,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     rewrite among them (ADR-8.2). With `skipped`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
     get no verdict and are added to it, each its path and its Address: every verdict the identity of cited sections gives
     reads the commit that wrote a line, a Citation naming no node of the tree among them, whose code depends on when its
-    line was written."""
+    line was written. `rewriting`, as `routed_verdicts` reads it."""
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     out: list[Diagnostic] = []
     routed: list[Citation] = []
@@ -4889,7 +4921,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
         out += name_verdicts(table, named, lasting, chain)
     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
-                                    list(behind)) if skipped is None else ([], {})
+                                    list(behind), rewriting) if skipped is None else ([], {})
     if skipped is not None:
         skipped |= {(citation.path, citation.address) for citation in [*routed, *behind]}
     for citation, then in after.items():
@@ -5209,7 +5241,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         plan_shapes: bool = False, gate: bool = True, snapshot: Snapshot | None = None,
         reach: "Reach | None" = None, only: frozenset[str] | None = None, first: bool = False,
         refreshed: bool = False, validating: bool = False, history: bool = True, editor: bool = False,
-        asked: "Asked | None" = None, looked: bool = False) -> Outcome:
+        asked: "Asked | None" = None, looked: bool = False, was: Told | None = None) -> Outcome:
     """`check` over one judged tree; without `history`, the merge hook's judgement (ADR-26.2.18), no verdict that reads
     the commit that wrote a line: neither the identity of cited sections (`citation_verdicts`) nor the landing step
     (`landing_lines`); `validating`, the validation's own judgement of the working tree
@@ -5242,7 +5274,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     the tree a caller already made (`POST /v1/graph`, ADR-30.2.1), is judged in place of a new one, so the verdicts
     are of the tree, configuration and Ledger view the caller read. `only`, the reading of whole files of `debt_growth`
     and `given_before`, judges the citations and links located in those paths alone, with no growth of its own, and no
-    stale entry but where `asked`."""
+    stale entry but where `asked`. `was`, the old tips of a work git rewrote (`--was`, the `post-rewrite` hook), in
+    place of those a squash not yet committed names (ADR-6.2, `rewritten`); read with `history` alone."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
                       snapshot.tree if snapshot is not None else None, first=first, observed=refreshed or fetched and looked)
@@ -5257,7 +5290,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         coordinate = stamp(git, tree, state) if tree is not None else {"tree": "commit", "commit": None}
         if proposed is not None and tree is not None:
             coordinate["proposed"] = {"path": proposed, "blob": tree.blobs([proposed])[proposed]}
-    taken = Snapshot(tree, coordinate, state) if tree is not None and state is not None else None
+    taken = Snapshot(tree, coordinate, state, reach=reach) if tree is not None and state is not None else None
     said = STATED if fetched else None
     if reach.stop == STOP_CONFIGURATION:
         return Outcome(coordinate, {}, _sorted(errors), arms, fetched=said, snapshot=taken)
@@ -5299,7 +5332,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     memo.update({(key, id(tree)): judgement for key, judgement in judgements.items()})
     if projection.table is None:
         table = citation_table(git, tree, state, index, judgements,
-                               list(state.former_prefixes()))
+                               list(state.former_prefixes()), within=only if asked is None else None)
+    rewriting = Rewriting(git, tree, table, was) if asked is None and history else None
     table = foreign_scopes.with_foreign_names(git, index, state, table)
     changed: set[str] | None = None
     touched: frozenset[str] | None = None
@@ -5513,7 +5547,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
-                                skipped=skipped)
+                                skipped=skipped, rewriting=rewriting)
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
@@ -5574,6 +5608,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                and error not in foreign_findings]
     kept = [error for error in kept if not (allows_unfinished and allowed_unfinished(error, drafted))
             or error in foreign_findings]
+    if rewriting is not None:
+        kept = rewriting.settled(kept, second_document(state, judgements, kept))
     listing = None if not lists.present else (ignore.TREE if lists.list_only else ignore.INTERSECTION)
     counted = len(drafted().stated - set(drafted().granted) - drafted().lined) + len(adopting) + drafted_names \
         if branch is not None else 0
@@ -5604,6 +5640,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
                    foreign=foreign, adopts=len(hooked or ()), directives=directed, missing=projection.missing(state),
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
+                   rewritten=rewriting.notices(kept) if rewriting is not None else {},
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)
                    and projected_only(git, state, named))
