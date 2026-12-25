@@ -41,9 +41,13 @@ def test_a_file_saved_as_utf_16_is_refused_until_it_is_saved_as_utf_8(world, enc
 
 def test_every_tree_refuses_a_nul_in_an_entry_and_in_a_debt_file(world):
     # refs: AC-draft-32c1f8-11, ADR-draft-32c1f8-13.2.8, ADR-7.2
+    """No item of either list is stale for a file whose text nobody read."""
     repo = odd_repo(world, 'debt = ["old.md"]')
-    put(world, repo, {TWO: FILES[TWO].encode() + b"\0\n", "old.md": HIDDEN})
+    items = "".join(f'\n[[ignore]]\ncode = "{UNKNOWN}"\npath = "{path}"\naddress = "DEC-999"\nreason = "Kept."\n'
+                    for path in (TWO, "old.md"))
+    put(world, repo, {TWO: FILES[TWO].encode() + b"\0\n", "old.md": HIDDEN, IGNORE: f"schema = 1\n{items}"})
     for tree, (code, findings) in in_each_tree(world, repo).items():
+        assert not {"E-DEBT-STALE", "E-IGNORE-STALE"} & set(dict(findings)), (tree, findings)
         assert code == 1 and [found for found in findings if found[0] == BINARY] == [
             (BINARY, f"{TWO}:4:1"), (BINARY, "old.md:2:1")], (tree, findings)
 

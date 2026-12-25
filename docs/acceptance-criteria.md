@@ -17308,7 +17308,8 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   no pair of marks makes the file pass.
 - Inside a fenced code block, 1,000 `>` give no finding.
 - An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. In a file that
-  `citations.debt` lists it is an error. A file that `citations.exclude` matches gives no finding.
+  `citations.debt` lists it is an error. A file that `citations.exclude` or `citations.history` matches gives no
+  finding.
 - A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
   in its text is a Citation as before.
 
@@ -17358,19 +17359,22 @@ And:
 brief ADR-1` exits 0 unless the clause says otherwise.
 
 - `ADR-N` and `ADR-N.2` in a markdown file and in a code file: `tessr check` exits 1 with `E-CITE-UNKNOWN` at each, and
-  so for the prefix of the Global registry.
+  with `E-CITE-NAME-NUMBER` for the prefix of the Global registry (AC-432).
 - Under the relaxed cite policy, `ADR-` followed by 5,000 zeros and `1` cites `ADR-1`.
 - A file of the Registry's folder whose heading is `# ADR-N — Title`, and one whose name holds `N`: `check` judges each
-  as a file that states no number.
+  as a file that states no number. No file system takes that name, so it is judged in the index and in a commit.
 - A `relink`, a `retire`, a `restore` and a `section` line of `.tessera/moves` that hold `N`: `check` exits 1 with
   `E-MOVES-LINE` at the line.
-- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch`, `check`
-  and `brief` exit 1 with `E-ALLOC-REGRESSION`, as for any commit that is not a Tessera Ledger commit.
+- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch` answers as
+  for any commit that is not a Tessera Ledger commit, and the clone's High-water mark stays. `check`, `brief` and `mint`
+  in that Registry then exit 1 with `E-ALLOC-REGRESSION`.
 - An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
-  `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`.
+  `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
+  refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
+  `E-RETIRE-STATE`.
 
 ## AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
 
@@ -17382,8 +17386,11 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
 - `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
 - `tessr fix`, `tessr sync` and `tessr draft stop` with a draft to settle, `tessr registry move`, `tessr registry
-  migrate`, and the first `tessr mint` of a Registry that holds no number each exit 2 with `E-ENGINE-INTERNAL` at
-  `bad.md`. They write no file, and no Ledger moves.
+  migrate`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and `retire --name` of a
+  declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write no file, and no
+  Ledger moves.
+- With `bad.md` in `citations.debt` and in an item of the ignore list, `check` gives neither `E-DEBT-STALE` nor
+  `E-IGNORE-STALE` for it.
 - **The hook.** With `bad.md` committed and unchanged, a commit of another file is refused: `tessr system pre-commit`
   exits 2 with that finding.
 - When the file that fails is that of `ADR-2`, `tessr brief ADR-2` exits 2 with `E-ENGINE-INTERNAL` at that file, and
@@ -17491,7 +17498,7 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   should cite, list it in citations.exclude and land that change on main first`. `tessr brief ADR-1` exits 0.
 - The same text saved as UTF-16 gives the same finding, at line 1. Saved as UTF-8 again, it gives `E-CITE-UNKNOWN`.
 - A NUL in the file of `ADR-2`, and in a file that `citations.debt` lists, gives the finding in the working tree, the
-  staged tree and a commit.
+  staged tree and a commit, with neither `E-DEBT-STALE` nor `E-IGNORE-STALE` for an item that names the file.
 - A NUL after the first 8,000 bytes gives no such finding, and the citations of the file are read.
 - A file that `citations.exclude` or `citations.history` matches, `logo.png`, `data.txt` with a NUL, and a link whose
   name ends in `.md` give no finding.

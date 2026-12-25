@@ -4,6 +4,7 @@ fails on it."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -36,13 +37,12 @@ def test_a_citation_of_a_long_number_is_unknown_in_every_file_and_tree(world, nu
 
 
 def test_a_long_number_of_the_global_registry_is_refused_at_each_place(world):
-    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
-    """As an unknown id, or as any number of that Registry is, whose names are cited and never its numbers."""
+    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3, AC-432
+    """As any number of that Registry is: its names are cited, never its numbers."""
     repo = odd_repo(world)
     put(world, repo, {NOTES: f"See WORD-{LONG}.\n", "tool.py": f"# WORD-{LONG}\n"})
-    code, findings = judged(world, repo)
-    assert code == 1 and [place for _, place in findings] == [f"{NOTES}:1:5", "tool.py:1:3"], findings
-    assert {found for found, _ in findings} in ({UNKNOWN}, {"E-CITE-NAME-NUMBER"}), findings
+    assert in_each_tree(world, repo) == dict.fromkeys(("worktree", "staged", "commit"), (
+        1, [("E-CITE-NAME-NUMBER", f"{NOTES}:1:5"), ("E-CITE-NAME-NUMBER", "tool.py:1:3")]))
     answers(world, repo)
 
 
@@ -164,12 +164,13 @@ def test_an_argument_with_a_long_number_is_unknown_and_suggests_nothing(world, c
 
 
 @pytest.mark.parametrize("argv", [
-    ("retire", "{id}", "--force"), ("retire", "DEC-2", "--by", "{id}"), ("relink", "{id}", "docs/adr/DEC-1.md"),
+    ("retire", "{id}", "--force"), ("retire", "{id}", "--reason", "obsolete"),
+    ("retire", "DEC-2", "--by", "{id}"), ("relink", "{id}", "docs/adr/DEC-1.md"),
     ("ledger", "restore", "{id}"), ("fix", "confirm", "{id}"), ("fix", "renumber", "{id}=DEC-1"),
     ("fix", "renumber", "DEC-1={id}")], ids=" ".join)
 def test_a_command_given_a_long_number_refuses_it_as_an_unknown_one(world, argv):
     # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
-    """Its refusal is that of an id never granted, or that of the argument itself, and it writes nothing."""
+    """Its refusal is that of an id never granted, and it writes nothing."""
     repo = odd_repo(world)
     before = held(world, repo)
     said = []
@@ -177,7 +178,8 @@ def test_a_command_given_a_long_number_refuses_it_as_an_unknown_one(world, argv)
         refused = world.tessr(repo, *(word.format(id=entry) for word in argv), "--json")
         assert refused.code == 1, (refused.out + refused.err)[-400:]
         said.append(refused.json()["error"]["code"])
-    assert said[1] in (said[0], "E-RESOLVE-UNKNOWN"), said
+    assert said[0] == said[1], said
+    assert "--reason" not in argv or said[1] == "E-RETIRE-STATE", said
     assert held(world, repo) == before
 
 
@@ -207,6 +209,12 @@ LEDGER_FILES = {
 """Each file of a Ledger commit, and what it holds once a number of it is too long."""
 
 
+def marked(clone: Path) -> object:
+    """What the High-water file of `clone` holds of the Registry, None for nothing."""
+    marks = clone / ".git/tessera/high-water.json"
+    return json.loads(marks.read_text("utf-8")).get("decisions") if marks.is_file() else None
+
+
 @pytest.mark.parametrize("name", LEDGER_FILES)
 def test_a_ledger_commit_that_holds_a_long_number_is_no_ledger_commit(world, name):
     # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
@@ -219,13 +227,15 @@ def test_a_ledger_commit_that_holds_a_long_number_is_no_ledger_commit(world, nam
     longer = LEDGER_FILES[name](world.ledger_file(saw, head, name) or "")
     world.git(saw, "push", "-q", "origin", f"{hand_commit(world, saw, head, {name: longer}, 'by hand')}:{REMOTE_REF}")
     fresh = world.clone(remote, "fresh")
-    said = {}
+    said, mark = {}, marked(saw)
+    assert mark is not None, "the clone that minted holds no mark"
     for clone in (saw, fresh):
-        fetched = world.tessr(clone, "system", "fetch")
-        assert "E-ENGINE-INTERNAL" not in fetched.out + fetched.err, fetched.err[-400:]
+        ok(world.tessr(clone, "system", "fetch"), f"fetch in {clone.name}, as of any commit that is no Ledger commit")
+        assert marked(clone) == (mark if clone == saw else None)
         for argv in (("check",), ("brief", "DEC-1"), ("mint", "decisions", "Two")):
             refused = world.tessr(clone, *argv, "--json")
             error = refused.error()
             error = error[0] if isinstance(error, list) else error
             said[(clone.name, *argv)] = (refused.code, error["code"], error["location"])
     assert said == dict.fromkeys(said, (1, "E-ALLOC-REGRESSION", REMOTE_REF)), str(said)[-900:]
+    assert marked(saw) == mark
