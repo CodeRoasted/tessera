@@ -395,6 +395,19 @@ def test_ac307_a_reader_late_on_every_request_adds_at_most_one_line_a_minute(wor
     assert problems == [], "\n".join(problems) + "\n" + "\n".join(lines)
 
 
+def failed_mint(world, clone: Path, gitlog: GitLog, mode: str, k: int) -> tuple[int, Served]:
+    """The numbers granted before a mint whose reader fails as `mode` says, and that mint. One mint asks fewer questions
+    than another now and then (a loaded runner, run 51790359923): a reader that dies after `k` answers fails nothing where
+    no reader was asked more, so the mint is sent again."""
+    gitlog.case(mode, k)
+    for _ in range(3):
+        before = granted(world, clone, gitlog)
+        served = Served(world, clone, gitlog, MINT)
+        if mode != "die" or served.result.code != 0 or max(map(len, served.asked.values())) > k:
+            return before, served
+    raise AssertionError(f"three mints asked no reader more than {k} questions, so none of them failed\n{served.shown()}")
+
+
 def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_path):
     clone, gitlog = fixture
     reader_shim(gitlog, tmp_path / "shim")
@@ -402,9 +415,7 @@ def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_pat
     findings = []
     phases = set()
     for mode, k in [*(("die", k) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))), *CASES]:
-        before = granted(world, clone, gitlog)
-        gitlog.case(mode, k)
-        served = Served(world, clone, gitlog, mint)
+        before, served = failed_mint(world, clone, gitlog, mode, k)
         problems = case_findings(served, mode)
         error = json.loads(served.result.out).get("error", {}) if not problems else {}
         phase = "after" if "after mint completed" in error.get("found", "") else \
