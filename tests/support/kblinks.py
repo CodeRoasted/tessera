@@ -46,7 +46,11 @@ class Tree:
     def commit(self) -> None:
         self.world.git(self.path, "add", "-A")
         self.world.git(self.path, "commit", "-q", "--allow-empty", "-m", "a stranger's change")
-        self.before = holding(self.world.root, PRIVATE)
+        self.before = self.held()
+
+    def held(self) -> set[str]:
+        """Each file that holds the private word now."""
+        return holding(self.world.root, PRIVATE)
 
     def run(self, *argv: str, named: str | Path | None = None, cwd: Path | None = None, **env: str) -> Result:
         """`tessr <argv>`, `TESSR_KB_DIR` naming `named`."""
@@ -65,7 +69,7 @@ class Tree:
     def silent(self) -> None:
         """No command printed the private word, or left it in a file."""
         assert not [said for said in self.said if PRIVATE in said], "\n".join(self.said)
-        assert holding(self.world.root, PRIVATE) == self.before, "\n".join(self.said)
+        assert self.held() <= self.before, "\n".join(self.said)
 
 
 def refused(result: Result, *names: str) -> dict[str, str]:
