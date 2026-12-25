@@ -837,23 +837,25 @@ class Runtime:
         return f"answered {self.git_dir}"
 
     @property
-    def answered(self) -> tuple[str, str | None] | None:
+    def answered(self) -> tuple[str, str, str | None] | None:
         """In memory alone, of the environment that asks (ADR-22.2.5, ADR-3.2.2): the remote of its last fetch of the
-        ledgers that succeeded, and the commit of the default branch it was read with, None where the clone locates none."""
+        ledgers that succeeded, its address, and the commit of the default branch it was read with, None where the clone
+        locates none."""
         return environments.current().kept.get(self._answered_name)
 
-    def fetch_answered(self, remote: str, commit: str | None) -> None:
-        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; not kept once the
-        request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+    def fetch_answered(self, remote: str, address: str | None, commit: str | None) -> None:
+        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; `address`, the one the
+        remote had before that fetch began (`Git.fetch_address`), so that one moved meanwhile is asked again. Not kept
+        without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
-        if not failed():
-            environments.current().kept[self._answered_name] = remote, commit
+        if address is not None and not failed():
+            environments.current().kept[self._answered_name] = remote, address, commit
 
-    def answers(self, remote: str, commit: str | None) -> bool:
-        """Whether that fetch still answers for a default branch at `commit`: a Ledger it did not bring does not exist
-        yet (ADR-22.2.5)."""
-        return self.answered == (remote, commit)
+    def answers(self, remote: str, address: str | None, commit: str | None) -> bool:
+        """Whether that fetch still answers for `remote` at `address`, and a default branch at `commit`: a Ledger it did not
+        bring does not exist yet (ADR-22.2.5). The remote's name counts too, since the clone holds one view per name."""
+        return self.answered == (remote, address, commit)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""

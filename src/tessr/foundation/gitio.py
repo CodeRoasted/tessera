@@ -1323,6 +1323,13 @@ class Git:
                 named.append(Repository(line))
         return sorted(named)
 
+    def fetch_address(self, remote: str) -> str | None:
+        """The address a fetch of `remote` reads now, as git reads the clone's configuration (the first of several URLs,
+        the `insteadOf` rules applied), as a SHA-256 digest: two are compared, and none is shown, since it may hold a
+        login. None where git gives none."""
+        found = self.run("remote", "get-url", "--", remote)
+        return hashlib.sha256(found.stdout).hexdigest() if found.returncode == 0 else None
+
     def object_format(self) -> str:
         return self.store().object_format
 
