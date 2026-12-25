@@ -37,19 +37,21 @@ from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
 @dataclass(frozen=True)
 class Base:
     """Where each entry's document should be: the home of each, by number, the blob of its document, and the numbers that
-    the default branch's commit holds."""
+    the default branch's commit holds. `names`: the file that commit binds each entry to, whosever document stands there;
+    of an entry it binds to none, or that git alone follows, the path its line there names, else its home."""
 
     commit: str
     homes: dict[int, str]
     texts: dict[int, str]
     known: frozenset[int]
+    names: dict[int, str]
 
 
 @dataclass(frozen=True)
 class Turn:
     """The entries one chain or cycle of taken names links: the home of each that `commit` binds, those whose document
     no file holds any more, and where the document of each that moved stands now. `left`: the name each of those left,
-    its home, or the path the tree binds it to where its home still holds its document. `filled`: the entry whose left
+    `Base.names`, or the path the tree binds it to where its home still holds its document. `filled`: the entry whose left
     name holds a text that is no moved document, None when every left name is free or taken."""
 
     commit: str
@@ -583,7 +585,8 @@ def _own_documents(reading: Reading) -> Base:
     where the commit does not hold the entry, and where its document stands at another's home, the path and the text that
     the Ledger records, a text recorded for that entry alone."""
     judgement, recorded = reading.judgement, reading.judgement.recorded
-    entries = judge(reading.git, judgement.registry, judgement.head, reading.default, reading.index).entries
+    landed = judge(reading.git, judgement.registry, judgement.head, reading.default, reading.index)
+    entries = landed.entries
     places = _recorded(judgement)
     bound = {number: path for number, path in places.items() if entries[number].state == RETIRED}
     bound.update((number, entry.path) for number, entry in entries.items() if entry.path in reading.files)
@@ -611,7 +614,8 @@ def _own_documents(reading: Reading) -> Base:
                 and (number in known or judgement.entries[number].state in (UNBOUND, RETIRED, BOUND, RELINKED, FOLLOWED)):
             homes[number], texts[number] = path, row.blob
             known.add(number)
-    return Base(reading.coordinate, homes, texts, frozenset(known))
+    names = {**homes, **landed.lines, **{number: path for number, path in bound.items() if entries[number].state != FOLLOWED}}
+    return Base(reading.coordinate, homes, texts, frozenset(known), names)
 
 
 def _ordered(paths: Iterable[str]) -> list[str]:
@@ -664,7 +668,7 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
     stands = _stands(reading, base)
     moved = {number: paths[0] for number, paths in stands.items() if len(paths) == 1 and paths[0] != base.homes[number]
              and not _anothers(judgement, base, number, paths[0], blobs[paths[0]])}
-    names = {number: base.homes[number] for number in moved}
+    names = {number: _name_left(judgement, base, number, path) for number, path in moved.items()}
     for number, home in _bound_elsewhere(judgement, base, stands).items():
         entry = judgement.entries[number]
         moved[number] = home
@@ -673,7 +677,7 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
     moved = {number: path for number, path in moved.items()
              if claimed.count(path) == 1 and not _bound_by_hand(judgement, number, (base.homes[number], path))}
     moved = _changing(judgement, base, moved, names)
-    links = _links(judgement, base, moved)
+    links = _links(judgement, base, moved, names)
     held = judgement.tree.files(judgement.registry.path)
     turns, seen = [], set()
     for number in sorted(moved):
@@ -692,6 +696,13 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
                           next((member for member in away
                                 if names[member] in held and names[member] not in moved.values()), None)))
     return turns, stands
+
+
+def _name_left(judgement: Judgement, base: Base, number: int, path: str) -> str:
+    """The name that the document of entry `number`, at `path` now, left: the file the tree binds the entry to, else the
+    one of `base`."""
+    entry = judgement.entries[number]
+    return entry.path if entry.path not in (None, path) and entry.state != FOLLOWED else base.names[number]
 
 
 def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
@@ -781,7 +792,7 @@ def _changing(judgement: Judgement, base: Base, moved: dict[int, str], names: di
     def stays(number: int) -> bool:
         others = [other for other in moved if other != number]
         return names[number] in present and all(
-            moved[other] != names[number] and moved[number] not in (base.homes[other], recorded.get(other))
+            moved[other] != names[number] and moved[number] not in (names[other], base.homes[other], recorded.get(other))
             for other in others)
 
     while any(map(stays, moved)):
@@ -789,12 +800,14 @@ def _changing(judgement: Judgement, base: Base, moved: dict[int, str], names: di
     return moved
 
 
-def _links(judgement: Judgement, base: Base, moved: dict[int, str]) -> dict[int, set[int]]:
-    """Each entry of `moved` linked both ways to the entry whose name its document now has: its home, or the path
-    the tree binds an entry of the default branch to."""
+def _links(judgement: Judgement, base: Base, moved: dict[int, str], names: dict[int, str]) -> dict[int, set[int]]:
+    """Each entry of `moved` linked both ways to the entry whose name its document now has: its home, the name its own
+    document left (`names`), or the path the tree binds an entry of the default branch to."""
     named: dict[str, set[int]] = {}
     for number, home in base.homes.items():
         named.setdefault(home, set()).add(number)
+    for number in moved:
+        named.setdefault(names[number], set()).add(number)
     for number, entry in judgement.entries.items():
         if entry.path is not None and number in base.known:
             named.setdefault(entry.path, set()).add(number)
