@@ -1,5 +1,5 @@
 """ADR-29's object reader through the engine, every git process the engine starts counted by a `git` first on its PATH
-(`support.catfile`): AC-306 (one `git cat-file --batch` per request and replace view, asked object names alone, every
+(`support.catfile`): AC-306 (one `git cat-file --batch` per request and object store, asked object names alone, every
 process ended when the answer reaches the client), AC-307 (a reader that fails replaces the request's answer with
 `E-GIT`), AC-309 (each request kind's process count on the decisions fixture) and AC-312's first item (a cold request
 whose reader failed writes no record though its reads carry on, and the next request answers as a fresh engine)."""
@@ -38,7 +38,6 @@ BOUNDS = {"check-worktree": 17, "check-worktree-changed": 19, "check-staged": 19
           "brief": 16, "resolve": 14, "status": 15}
 """AC-309's table: each request served a second time, the Derived index warm, starts at most this many git processes."""
 FULL_ID = re.compile(rb"[0-9a-f]{40}(?:[0-9a-f]{24})?(?![0-9a-f])")
-NO_REPLACE = "--no-replace-objects"
 READER_SHIM = APPEND + '''import os
 import threading
 
@@ -91,10 +90,8 @@ class Served:
 def reader_findings(served: Served, requests: int = 1) -> list[str]:
     """AC-306's rules on the git processes of `requests` engine requests."""
     found = []
-    views = [NO_REPLACE in call["argv"] for call in served.batches]
-    for view, name in ((False, "without"), (True, "with")):
-        if views.count(view) > requests:
-            found.append(f"{views.count(view)} git cat-file --batch {name} --no-replace-objects")
+    if len(served.batches) > requests:
+        found.append(f"{len(served.batches)} git cat-file --batch for {requests} requests")
     for call in served.calls:
         argv = call["argv"]
         if "cat-file" in argv and not is_batch(call):
@@ -121,7 +118,7 @@ def drop_index(clone: Path) -> None:
     removed(clone / ".git/tessera/index")
 
 
-def test_ac306_each_request_reads_through_one_batch_per_view_asked_object_ids(world, fixture):
+def test_ac306_each_request_reads_through_one_batch_asked_object_ids(world, fixture):
     clone, gitlog = fixture
     hook = {"GIT_INDEX_FILE": str((clone / ".git/index").resolve())}
     findings = []
@@ -140,7 +137,7 @@ def test_ac306_each_request_reads_through_one_batch_per_view_asked_object_ids(wo
         status.shown()
 
 
-def test_ac306_seven_requests_at_once_start_at_most_fourteen_batches_none_left_running(world, fixture):
+def test_ac306_seven_requests_at_once_start_at_most_seven_batches_none_left_running(world, fixture):
     clone, gitlog = fixture
     for argv in REQUESTS.values():
         assert Served(world, clone, gitlog, argv).result.code in (0, 1)
@@ -154,7 +151,7 @@ def test_ac306_seven_requests_at_once_start_at_most_fourteen_batches_none_left_r
     batches = [call for call in calls if is_batch(call)]
     shown = "\n".join(f"  {' '.join(call['argv'])}" for call in calls)
     assert all(code in (0, 1) for _, _, code in outcomes), outcomes
-    assert len(batches) <= 14, f"{len(batches)} git cat-file --batch for seven requests:\n{shown}"
+    assert len(batches) <= len(REQUESTS) == 7, f"{len(batches)} git cat-file --batch for seven requests:\n{shown}"
     assert gitlog.running(batches) == [], f"still running once every answer was received:\n{shown}"
 
 
@@ -401,9 +398,12 @@ def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_pat
     mint = MINT
     findings = []
     phases = set()
-    for mode, k in [*(("die", k) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))), *CASES]:
+    gitlog.case(None)  # each reader in turn: they are not closed in the order they start, and one alone is the mint's last
+    readers = len(Served(world, clone, gitlog, mint).batches)
+    cases = [("die", k, None) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))]
+    for mode, k, only in [*cases, *((mode, k, None) for mode, k in CASES), *(("exit", 0, n) for n in range(1, readers + 1))]:
         before = granted(world, clone, gitlog)
-        gitlog.case(mode, k)
+        gitlog.case(mode, k, only)
         served = Served(world, clone, gitlog, mint)
         problems = case_findings(served, mode)
         error = json.loads(served.result.out).get("error", {}) if not problems else {}
