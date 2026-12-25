@@ -1,0 +1,405 @@
+"""The way to a knowledge folder, its files and its cache (ADR-draft-32c1f8-13.2.9), walked one name at a time from open
+folders, so that what is judged is what is read. The walk follows links itself and keeps each one that it met: whose it is,
+and whether it stands in a git working tree. Both rules on knowledge folders are judged here, from what one walk met.
+
+Where the system opens no folder (Windows), the walk names each step by its path, and nobody's owner is asked."""
+
+from __future__ import annotations
+
+import errno
+import os
+import stat
+from collections.abc import Callable
+from pathlib import Path
+from typing import NamedTuple
+
+from . import runtime
+from .errors import Diagnostic, TesseraError, escaped, operand
+
+ROOT = 0
+UNREACHABLE = "E-ENGINE-UNREACHABLE"
+GIT = ".git"
+LINKS = 40
+"""The links followed on one way before it is taken for a ring, as Linux takes it."""
+DESCRIPTORS = os.name != "nt"
+"""Whether the system names a file from an open folder, and tells an owner by a number."""
+_FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+_ABOVE = getattr(os, "O_PATH", 0) | _FOLDER
+"""On Linux, only the right to pass through a folder is asked. Elsewhere one that may not be listed is named by its path
+from the last that may (`Folder.below`)."""
+_FILE = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+TEXT, FILE, FOLDER = "text", "file", "folder"
+"""What a link stands in the place of: a text that a person writes, a file that another repository made, a folder."""
+
+
+class Misplaced(TesseraError):
+    """The refusal of a knowledge folder, of its cache or of one of its files, for whose it is or for a link."""
+
+
+class Folder:
+    """An open folder: its `path`, with no link in it; `fd`, its descriptor, closed with it, and `below`, its path from there,
+    empty for the open folder itself; its `owner`, read once it was open; and `trees`, each folder that holds a `.git`, from
+    the root down to this one."""
+
+    def __init__(self, path: str, fd: int | None, below: str, trees: tuple[str, ...]):
+        self.path, self.fd, self.below, self.trees = path, fd, below, trees
+        self.owner = (os.fstat(fd) if fd is not None and not below else self._stat("")).st_uid
+
+    def __del__(self, close: Callable[[int], None] = os.close) -> None:
+        """`close` is bound here: the interpreter ends a module's names before the last folders."""
+        if self.fd is not None:
+            close(self.fd)
+            self.fd = None
+
+    def at(self, name: str) -> str:
+        """`name` in this folder, from `fd`."""
+        return os.path.join(self.below, name) if name else self.below
+
+    def _stat(self, name: str) -> os.stat_result:
+        try:
+            return os.stat(self.at(name), dir_fd=self.fd, follow_symlinks=False)
+        except OSError as refusal:
+            raise _of(refusal, os.path.join(self.path, name) if name else self.path) from None
+
+    def stat(self, name: str) -> os.stat_result | None:
+        """What stands at `name`, a link not followed; None where nothing does."""
+        try:
+            return self._stat(name)
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+
+    def enter(self, name: str) -> "Folder":
+        """The folder `name`, no link followed; `..`, the one above."""
+        up = name == os.pardir
+        path = os.path.dirname(self.path) if up else os.path.join(self.path, name)
+        trees = tuple(tree for tree in self.trees if tree != self.path) if up else self.trees
+        entered = _opened(path, self.at(name), self.fd, trees)
+        return entered if up else entered.judged()
+
+    def judged(self) -> "Folder":
+        """This folder, itself among its `trees` where a `.git` stands in it, a folder or a file, whether git opens it or
+        not. One that the system does not tell of counts."""
+        try:
+            stands = self.stat(GIT) is not None
+        except OSError:
+            stands = True
+        if stands:
+            self.trees = (*self.trees, self.path)
+        return self
+
+
+def _of(refusal: OSError, path: str) -> OSError:
+    """`refusal`, met at a name below an open folder, as that of the whole `path`."""
+    return OSError(refusal.errno, refusal.strerror, path)
+
+
+def _opened(path: str, name: str, above: int | None, trees: tuple[str, ...]) -> Folder:
+    if not DESCRIPTORS:
+        return Folder(path, None, path, trees)
+    try:
+        return Folder(path, os.open(name, _ABOVE, dir_fd=above), "", trees)
+    except PermissionError:
+        return Folder(path, None if above is None else os.dup(above), name, trees)
+    except OSError as refusal:
+        raise _of(refusal, path) from None
+
+
+class Link(NamedTuple):
+    """A link met on a way: `folder`, the one it stands in; `last`, whether the way ended with it."""
+
+    path: str
+    text: str
+    owner: int
+    folder: Folder
+    last: bool
+
+
+class Way(NamedTuple):
+    """Where a path leads: the links met, in order; `at`, the last folder on the way; and the names left from there: none
+    where the way ends at that folder, one where `found` is what stands at it, else the names that nothing stands at."""
+
+    asked: str
+    links: tuple[Link, ...]
+    at: Folder
+    left: tuple[str, ...]
+    found: os.stat_result | None
+
+    @property
+    def folder(self) -> Folder | None:
+        return None if self.left else self.at
+
+    @property
+    def stands(self) -> bool:
+        return not self.left or self.found is not None
+
+    @property
+    def path(self) -> str:
+        return os.path.join(self.at.path, *self.left)
+
+
+def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
+    """The way `path` leads, from `start`, or else from the root. Raises the system's `OSError`, at the whole path, where it
+    does not say what stands at a name on it."""
+    if start is None:
+        whole = Path(os.path.abspath(path) if os.name == "nt" else
+                     path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
+        at, parts = _top(whole.anchor), list(whole.parts[1:])
+        asked = str(whole)
+    else:
+        at, parts, asked = start, list(Path(path).parts), os.path.join(start.path, path)
+    links: list[Link] = []
+    while parts:
+        name = parts.pop(0)
+        if name == os.pardir:
+            at = at.enter(name) if os.path.dirname(at.path) != at.path else at
+            continue
+        found = at.stat(name)
+        if found is None:
+            return Way(asked, tuple(links), at, (name, *parts), None)
+        if stat.S_ISLNK(found.st_mode):
+            try:
+                text = os.readlink(at.at(name), dir_fd=at.fd)
+            except OSError as refusal:
+                raise _of(refusal, os.path.join(at.path, name)) from None
+            links.append(Link(os.path.join(at.path, name), text, found.st_uid, at, not parts))
+            if len(links) > LINKS:
+                return Way(asked, tuple(links), at, (name, *parts), None)
+            to = Path(text)
+            if to.anchor:
+                to = Path(os.path.join(at.path, text))
+                at = _top(to.anchor)
+            parts = [*(to.parts[1:] if to.anchor else to.parts), *parts]
+        elif stat.S_ISDIR(found.st_mode):
+            at = at.enter(name)
+        else:
+            return Way(asked, tuple(links), at, (name, *parts), None if parts else found)
+    return Way(asked, tuple(links), at, (), None)
+
+
+def _top(anchor: str) -> Folder:
+    return _opened(anchor, anchor, None, ()).judged()
+
+
+# -- links in a git working tree -----------------------------------------------------------------------------------
+
+
+def _shown(path: str, tree: str) -> str:
+    """`path` as its working tree names it, or whole outside it."""
+    inside = path.startswith(os.path.join(tree, ""))
+    return escaped((os.path.relpath(path, tree) if inside else path).replace(os.sep, "/"))
+
+
+def refuse_links(way: Way, what: str) -> None:
+    """Refused where a link met on the way stands in a git working tree, wherever it leads; `what` the way is of."""
+    link = next((link for link in way.links if link.folder.trees), None)
+    if link is None:
+        return
+    tree = link.folder.trees[-1]
+    name, asked, leads = _shown(link.path, tree), _shown(way.asked, tree), f"a link to {escaped(link.text)}"
+    found = f"{name} is {leads}" if name == asked else f"{asked} is reached through {name}, {leads}"
+    if what == FOLDER or not link.last:
+        raise Misplaced(Diagnostic(
+            UNREACHABLE, asked, "a link of a git working tree stands on the way, and tessr reads no knowledge base through one",
+            "a path with no link of the working tree", found,
+            f"make {operand(name)} a folder of the clone, not a link, then run the command again"))
+    kept = operand(name)
+    ours = (f"put the text in {kept} itself, then run the command again (another name may be a link to {kept})"
+            if what == TEXT else f"copy the file itself to {kept}")
+    raise Misplaced(Diagnostic(
+        UNREACHABLE, asked, "this file is a link of a git working tree, and tessr reads no knowledge file through one",
+        "a file, not a link", found,
+        f"if you made this link, {ours}; if someone else's change brought the link, remove it, and copy nothing from "
+        "where it leads"))
+
+
+# -- whose a folder is ---------------------------------------------------------------------------------------------
+
+
+def account(uid: int) -> str:
+    """The name of the account `uid`, its number where it has none."""
+    import pwd  # a refusal's alone, and Windows has none
+
+    try:
+        return escaped(pwd.getpwuid(uid).pw_name)
+    except KeyError:
+        return str(uid)
+
+
+def _left_out(uid: int) -> bool:
+    """Whether `uid` is the number that Linux gives for every account that a user namespace leaves out."""
+    if not hasattr(os, "O_PATH"):
+        return False
+    try:
+        if uid != int(Path("/proc/sys/kernel/overflowuid").read_bytes()):
+            return False
+        return sum(int(line.split()[2]) for line in Path("/proc/self/uid_map").read_bytes().splitlines()) < 2 ** 32 - 1
+    except (OSError, ValueError, IndexError):
+        return uid == 65534
+
+
+def _ours(uid: int) -> bool:
+    """The account's own or root's."""
+    return uid == ROOT or uid == os.geteuid() and not _left_out(uid)
+
+
+def _cached(uid: int) -> bool:
+    """`_ours`, for a cache: an account shown as the number of those left out has its own served."""
+    return uid in (ROOT, os.geteuid())
+
+
+def _foreign(name: str, way: Way, passes: Callable[[int], bool], ends: Callable[[int], bool]) -> str | None:
+    """What of `way`, the one to `name`, belongs to neither of those that pass, as a refusal's `found` says it: a link, the
+    folder that one stands in, or the folder at the end, which `ends` judges; None where all pass."""
+    met = [(place, owner) for link in way.links for place, owner in ((link.folder.path, link.folder.owner), (link.path, link.owner))]
+    end = [(way.at.path, way.at.owner)] if not way.left else []
+    first = next(((place, owner) for place, owner in met if not passes(owner)), None) or \
+        next(((place, owner) for place, owner in end if not ends(owner)), None)
+    if first is None:
+        return None
+    belongs = f"{escaped(first[0])}, which belongs to {account(first[1])}"
+    if not way.links:
+        return belongs
+    link = way.links[0]
+    if not link.last or first == met[0]:
+        return f"{escaped(name)}, which leads through {belongs}"
+    if first == met[1]:  # the link itself: then what it leads to
+        after = next((each for each in met[2:] if not passes(each[1])), None) or next(iter(end), None)
+        belongs = escaped(way.path) if after is None else f"{escaped(after[0])}, which belongs to {account(after[1])}"
+    return f"{escaped(name)}, a link of {account(link.owner)} to {belongs}"
+
+
+def found(holder: str, folder: str, name: str) -> Way | None:
+    """The way to the knowledge folder `name` of the folder `folder` of `holder`, which nobody named, judged; None where the
+    search goes up: nothing stands at it. Refused where one of the three is another account's, or a link on the way stands
+    in a git working tree. It can lead to no folder, which the caller refuses."""
+    try:
+        top = walk(holder)
+        middle = walk(folder, top.at)
+        last = walk(name, middle.at) if middle.folder is not None else None
+    except OSError as refusal:
+        raise _closed(refusal, holder) from None
+    stands = last is not None and (last.stands or bool(last.links))
+    if not stands and not middle.links:
+        return None
+    if DESCRIPTORS:
+        place = os.path.join(holder, folder)
+        for at, way in ((holder, top), (place, middle), *([(os.path.join(place, name), last)] if stands else [])):
+            foreign = _foreign(at, way, _ours, _ours)
+            if foreign is not None:
+                raise Misplaced(Diagnostic(
+                    UNREACHABLE, escaped(at), "tessr reads a knowledge folder that nobody named only where it is yours or root's",
+                    "a knowledge folder that you or root own, with the folders that hold it, or one that you name", foreign,
+                    _outside(holder, ", and ") + "leave it to a person to name this knowledge folder in TESSR_KB_DIR"))
+    if not stands:
+        return None
+    whole = Way(os.path.join(holder, folder, name), (*top.links, *middle.links, *last.links), last.at, last.left, last.found)
+    refuse_links(whole, FOLDER)
+    return whole
+
+
+def _outside(holder: str, then: str) -> str:
+    return "" if os.path.dirname(holder) == holder else f"run it outside {operand(holder)}{then}"
+
+
+def _closed(refusal: OSError, holder: str) -> Misplaced:
+    place = escaped(refusal.filename or holder)
+    return Misplaced(Diagnostic(
+        UNREACHABLE, place, "the system does not say what stands here, on the way to a knowledge folder or in it", "a path that this account may look at",
+        f"{place}: {refusal.strerror}", _outside(holder, ", or ") + "have a person open it to this account"))
+
+
+# -- the cache -----------------------------------------------------------------------------------------------------
+
+
+def enter_cache(root: str, below: tuple[str, ...]) -> None:
+    """The folder `below`, a path of names, of the cache folder `root` opened, those that are not there made, and its files
+    named from there from now on (`runtime.spot`). `root` belongs to the account or to root, or else the nearest folder above
+    it that is there; each folder below it, to the account."""
+    at, place = _kept(root, None, _cached), root
+    for name in below:
+        place = os.path.join(place, name)
+        at = _kept(place, at, lambda uid: uid == os.geteuid())
+    runtime.OPEN[place] = at
+
+
+def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Folder:
+    """The folder `place` of a cache, judged, made first where it is not there: what another account made meanwhile is judged
+    too."""
+    asked = place if above is None else os.path.basename(place)
+    way = walk(asked, above)
+    if not way.stands:
+        _refuse_cache(place if way.links else way.at.path, way._replace(left=()), _cached)
+        at = way.at
+        for name in way.left:
+            at = _made(at, name)
+        way = walk(asked, above)
+    _refuse_cache(place, way, ends)
+    if way.folder is None:
+        raise OSError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), place)
+    return way.folder
+
+
+def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
+    foreign = _foreign(place, way, _cached, ends)
+    if foreign is not None:
+        raise Misplaced(Diagnostic(
+            UNREACHABLE, escaped(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
+            "a cache folder that you or root own, and in it a tessera/ of yours", foreign,
+            "set XDG_CACHE_HOME to a folder of yours, then run the command again"))
+
+
+def _made(at: Folder, name: str) -> Folder:
+    try:
+        os.mkdir(at.at(name), dir_fd=at.fd)
+    except FileExistsError:
+        pass  # another process made it since, or no folder stands there: `enter` tells
+    except OSError as refusal:
+        raise _of(refusal, os.path.join(at.path, name)) from None
+    return at.enter(name)
+
+
+# -- the files -----------------------------------------------------------------------------------------------------
+
+
+def names(folder: Folder) -> list[str]:
+    """The names in `folder`, read from the open folder; refused where this account may pass through it and not list it."""
+    try:
+        if folder.fd is None:
+            return os.listdir(folder.path)
+        fd = os.open(folder.at("") or ".", _FOLDER, dir_fd=folder.fd)
+    except OSError as refusal:
+        raise _closed(_of(refusal, folder.path), os.sep) from None
+    try:
+        return os.listdir(fd)
+    finally:
+        os.close(fd)
+
+
+def read(way: Way) -> bytes:
+    """The bytes of the file that `way` ends at, from the folder it stands in, and through no link put there since."""
+    if way.at.fd is None:
+        return runtime.read_bytes(Path(way.path))
+    try:
+        if way.found is None:
+            code = errno.ENOENT if way.left else errno.EISDIR
+            raise OSError(code, os.strerror(code))
+        with open(os.open(way.at.at(way.left[0]), _FILE, dir_fd=way.at.fd), "rb") as file:
+            return file.read()
+    except OSError as refusal:
+        raise _of(refusal, way.path) from None
+
+
+def inside(folder: Folder, name: str, what: str) -> Way:
+    """The way to the file `name` of a knowledge folder, refused through a link of a git working tree."""
+    way = walk(name, folder)
+    refuse_links(way, what)
+    return way
+
+
+def given(path: str | os.PathLike[str], what: str = FILE) -> bytes:
+    """The bytes of a knowledge file, a signature or a trust file that a caller gives by its path, through no link of a git
+    working tree. Where the walk ends at no file, the system opens the path: it gives its own refusal, or the pipe that a
+    shell names in `/dev/fd`, which no text of a link tells."""
+    way = walk(path)
+    refuse_links(way, what)
+    return Path(path).read_bytes() if way.found is None else read(way)

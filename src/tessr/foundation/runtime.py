@@ -9,7 +9,8 @@ import stat
 import sys
 import threading
 import time
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
@@ -30,6 +31,26 @@ LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
 RETRY_SECONDS = 2.0
 RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
+
+
+OPEN: dict[str, Any] = {}
+"""The cache folder of each knowledge folder that this process reaches, by its path, open and judged (`walk.enter_cache`);
+none for a clone."""
+
+
+@contextmanager
+def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
+    """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A
+    refusal of the system names `path` whole."""
+    folder = OPEN.get(os.path.dirname(path)) if OPEN else None
+    if folder is None:
+        yield path, None
+        return
+    try:
+        yield folder.at(os.path.basename(path)), folder.fd
+    except OSError as refusal:
+        refusal.filename = str(path)
+        raise
 
 
 def _retried(action: Callable[[], None]) -> None:
@@ -53,7 +74,11 @@ def _retried(action: Callable[[], None]) -> None:
 
 def rename(source: Path, target: Path) -> None:
     """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes."""
-    _retried(lambda: os.replace(source, target))
+    def replace() -> None:
+        with spot(source) as (old, above), spot(target) as (new, folder):
+            os.replace(old, new, src_dir_fd=above, dst_dir_fd=folder)
+
+    _retried(replace)
 
 
 def read_bytes(path: Path) -> bytes:
@@ -61,8 +86,17 @@ def read_bytes(path: Path) -> bytes:
     file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
     was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04)."""
     read: list[bytes] = []
-    _retried(lambda: read.append(path.read_bytes()))
+    _retried(lambda: read.append(content(path)))
     return read[0]
+
+
+def content(path: Path) -> bytes:
+    """`path`'s bytes, read from its open folder where it has one (`spot`)."""
+    with spot(path) as (name, folder):
+        if folder is None:
+            return path.read_bytes()
+        with open(name, "rb", opener=lambda name, flags: os.open(name, flags, dir_fd=folder)) as file:
+            return file.read()
 
 
 def leads_to_file(path: str | os.PathLike[str]) -> bool:
@@ -112,7 +146,12 @@ def read_regular(path: str | os.PathLike[str]) -> bytes | None:
 
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
-    _retried(lambda: path.unlink(missing_ok=True))
+    def unlink() -> None:
+        with spot(path) as (name, folder):
+            with suppress(FileNotFoundError):
+                os.unlink(name, dir_fd=folder)
+
+    _retried(unlink)
 
 
 def is_terminal(stream: Any) -> bool:
@@ -218,7 +257,8 @@ def _discard(path: Path) -> None:
 
 
 def _created(path: Path, mode: int) -> int:
-    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+    with spot(path) as (name, folder):
+        return os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode, dir_fd=folder)
 
 
 def extended(path: Path) -> Path:
@@ -304,11 +344,12 @@ def nameless(path: Path) -> int:
     """A new file at `path` opened for writing, which the OS frees once this process ends, however it ends: its name is
     deleted at once on POSIX, and by Windows with its last handle (`O_TEMPORARY`). A name that cannot be deleted while
     the file is open is left to the caller."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600)
-    if os.name != "nt":
-        with suppress(OSError):
-            os.unlink(path)
-    return fd
+    with spot(path) as (name, folder):
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY | getattr(os, "O_TEMPORARY", 0), 0o600, dir_fd=folder)
+        if os.name != "nt":
+            with suppress(OSError):
+                os.unlink(name, dir_fd=folder)
+        return fd
 
 
 _NO_ROOM = {errno.ENOSPC, errno.EDQUOT}
@@ -479,7 +520,7 @@ def _recorded_clone_id(data: bytes | None) -> tuple[str, str] | None:
 
 def _read_or_none(path: Path) -> bytes | None:
     try:
-        return path.read_bytes()
+        return content(path)
     except FileNotFoundError:
         return None
 
@@ -533,7 +574,8 @@ class Runtime:
         `$GIT_DIR`."""
         runtime = cls.__new__(cls)
         runtime.dir = directory
-        runtime.dir.mkdir(parents=True, exist_ok=True)
+        if str(directory) not in OPEN:
+            runtime.dir.mkdir(parents=True, exist_ok=True)
         runtime.git_dir = served
         return runtime
 
@@ -580,10 +622,8 @@ class Runtime:
             os.close(fd)
 
     def _read_json(self, name: str, default: Any) -> Any:
-        path = self.dir / name
-        if not path.exists():
-            return default
-        return json.loads(path.read_text("utf-8"))
+        found = _read_or_none(self.dir / name)
+        return default if found is None else json.loads(found.decode("utf-8"))
 
     def _write_json(self, name: str, value: Any) -> None:
         text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
