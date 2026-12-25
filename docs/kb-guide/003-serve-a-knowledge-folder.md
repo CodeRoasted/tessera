@@ -22,15 +22,19 @@ Otherwise the command is refused `E-ENGINE-UNREACHABLE`:
 
 - **If you trust its owner,** name the folder with `TESSR_KB_DIR` or `--kb`.
 - **To share one with every account of a machine,** have root own the three folders.
-- **What is not checked:** who may write in these folders, and who owns the files in them. On a file system that gives
-  every file one owner, as a FAT disk or a Windows share can, that owner is the one checked. On Windows no owner is
-  checked: name the folder yourself.
+- **The owner alone decides,** as for git. A folder of yours that others can write is read, whoever owns the
+  files in it.
+- **The owner is the one that the file system reports,** even where it gives every file the same one, as a FAT disk or a
+  Windows share can. On Windows no owner is checked: name the folder yourself.
+- **In a container or a sandbox that maps only some accounts,** all the others show as one, which is never taken for
+  you: name the folder, and know that such accounts, if they share a cache directory, are not told apart there.
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest
 merged again, until a merge holds:
 
-- a file that cannot be read whole, or whose member differs from its manifest or from `merge.json`, is left out whole;
+- a file that cannot be read whole, whatever is wrong with it or with its name, or whose member differs from its
+  manifest or from `merge.json`, is left out whole;
 - in a git working tree, a file that is a link, or whose signature is one, is left out whole, `E-ENGINE-UNREACHABLE`
   (KBG-2.1); where the folder or its `trust.toml` is one, every question is refused with that code;
 - a part no pinned key verifies, or older than `not_before`, is left out alone, the other parts of its file served;

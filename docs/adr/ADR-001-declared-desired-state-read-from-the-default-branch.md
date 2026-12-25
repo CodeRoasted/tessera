@@ -119,7 +119,8 @@ about which registries exist, and so about which numbers they own.
     Such a change lands alone, as today, so a branch never grants itself leniency.
   - *A Registry the tree declares and the default branch does not* has no Ledger until its declaration lands (ADR-2.2).
     It is judged as its initialisation, as ADR-8.2 judges a declaration today, never `E-CHECK-LEDGER`, whatever else the
-    tree changes. `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
+    tree changes. One exception: `tessr system graph` and `tessr kb export` are refused with that code while the tree
+    declares a Global registry so, since a file outlives the notice that its numbers are a count (ADR-23.2.6). `tessr sync` and `tessr draft stop` grant nothing in it: with a draft of it in the tree, they are
     refused, their `next:` the landing of the declaration. When the default branch holds no configuration at all, every
     declared Registry is such a Registry: `status`, `check` and `mint --provisional` read the working tree's
     configuration instead of refusing `E-CONFIG-SOURCE`, and every side effect, `sync` included, still refuses until it
