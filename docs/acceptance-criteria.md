@@ -3786,7 +3786,7 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
   "commit": <C>, "counter": 1, "address": "CHORE-3", "next": <that command>}`; no ref moves;
 - `tessr system fetch` in B then exits 0, prints the default branch's move and `chores  ledger <old12>..<new12>`, and the
   next `tessr status` prints the counter 3 for `chores` and no view notice; `tessr system fetch --plan` prints `git fetch
-  --prune --no-auto-maintenance --end-of-options origin '+refs/heads/main:refs/remotes/origin/main'
+  --prune --no-auto-maintenance --no-write-fetch-head --end-of-options origin '+refs/heads/main:refs/remotes/origin/main'
   '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*'
   '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'
   '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
@@ -17302,6 +17302,9 @@ number that was never allocated.
   - A reset with `--floor 3` was planned on a head at `DEC-1`. While it pushes, a `tessr status` tells `DEC-4`, and the
     remote is set back to the head of the plan. The push lands, the mark stays at the head that gave `DEC-4`, and the
     reset exits 1 with the same message. The next mint is refused `E-ALLOC-REGRESSION`, granting no number.
+  - A `tessr ledger purge` of an undeclared Registry has landed and is held before it ends the mark. Git brings a Ledger
+    of that Registry with a number past the head that the purge deleted, and a `tessr status` tells it: the mark stays
+    at that Ledger's head. With no such read, no mark is left.
 - **A refusal names what landed.** A `tessr sync` has given a draft `DEC-5` and is held before its last read of the
   Ledger. Git brings a Ledger that holds `DEC-6` too, which the sync then reads. Before the sync ends, the remote is set
   back to `DEC-5`, another clone is given a number there, and git and a `tessr status` read that Ledger. The sync exits
@@ -17372,11 +17375,11 @@ number that was never allocated.
   `status`, `mint`, `system fetch`, `setup hooks` and `system engine stop`, its MCP door and the hook of its `git
   commit` are each refused `E-GIT-VERSION`, exit 2, located at the path of that git. The message is `this git does not
   check who owns a clone, so somebody else's program could run with root's rights`, `expected` `a git that refuses a
-  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened another account's clone`, and
-  `next` `if git can be updated here: update it, then run the command again; if another account owns the clone: run the
-  command as that account`. No file of the clone is made or changed, no engine starts, and a `git` on `PATH` records no
-  call in the clone. So it is with `safe.directory` set to `*`. `tessr --version`, `tessr --help` and `tessr explain`
-  answer. The user's own commands are answered with that git.
+  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened another
+  account's clone`, and `next` `if git can be updated here: update it, then run the command again; if another account
+  owns the clone: run the command as that account`. No file of the clone is made or changed, no engine starts, and a
+  `git` on `PATH` records no call in the clone. So it is with `safe.directory` set to `*`. `tessr --version`, `tessr
+  --help` and `tessr explain` answer. The user's own commands are answered with that git.
   - Root is served with a git that says 2.34.1 and refuses each of the two clones of the trial, as Ubuntu 22.04's does.
     With one that says 2.34.4, 2.35.4, 2.36.2, 2.37.1 or 2.43.0, it is served with no trial.
   - Root is refused with a git that says 2.34.3, 2.35.3, 2.36.1 or 2.37.0 and opens one of the two, whichever it is.
@@ -17384,8 +17387,13 @@ number that was never allocated.
     with one that does not end, within 10 s, and where the system refuses to give a folder to another account. The
     message is then `tessr cannot tell whether this git checks who owns a clone, and without that check somebody else's
     program could run with root's rights`.
-  - An engine of root's that serves refuses a request whose `PATH` holds the released 2.34.1 first. Where that program
-    takes the place of the one that the engine knew, at the same path, the next request is refused.
+  - An engine of root's that serves refuses a request whose `PATH` holds the released 2.34.1 first. So it is where the
+    program at the same path is replaced, and where it is a wrapper that starts another git than before, of the same
+    version or not.
+  - With a wrapper that starts the released 2.34.1 where a file of the folder it starts in says so, and the newest git
+    elsewhere, root is served in a clone that holds this file, and no call of the released one is recorded.
+  - A git whose `--version` gives no version is tried. Where it opens a clone, `found` is `git of an unknown version,
+    which opened another account's clone`.
   - The trial leaves no file, and no file holds its answer.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
   clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working

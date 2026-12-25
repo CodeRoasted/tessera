@@ -589,21 +589,24 @@ setuid program of root's runs root's commands, whichever account started it.
     in the C locale, no configuration read but the clone's, and deletes the folder. Git has the check where each of the
     two exits 128 with `safe.directory` in its text. Any other end is no clear answer: a clone that opens, another
     error, 5 s without an end, or a folder that root may not give away, as in a container with one account.
-  - **The answer is kept in memory alone**: for its run in a client, a door or a hook, and for its life in an engine,
-    for one program, known by its resolved path, device, inode, size and times. No file holds it, since another account
-    could write one.
-  - **What it costs.** `git --version` is one process more for each command of root's, 2 ms at the median, and the trial
-    takes 9 to 16 ms (2026-12-25, 50 runs each). Git 2.34.1 as it was released opened both clones. Ubuntu's
-    2.34.1-1ubuntu1.18, 2.43.0 and 2.56.1 refused both, with `safe.directory` set to `*` in root's settings.
+  - **Nothing is remembered.** Each run of a client, a door or a hook asks, and an engine of root's asks again at each
+    request. The program on `PATH` can be a wrapper that starts another git from one moment to the next, with no change
+    of its own.
+  - **Each git of root's starts in `/`**, the trial's included, and is told its folder by `-C`. So a wrapper that picks
+    its git by the folder it starts in, as some version managers do, gives the git that was tried, and never one that a
+    file of the clone names. Git's answers are the same, a store named by a path from an object view included (2.34.1
+    and 2.56.1).
+  - **What it costs.** `git --version` takes 2 ms at the median, and the trial 9 to 16 ms (2026-12-25, 50 runs each). A
+    command that an engine serves pays twice, once in the client and once in the engine. Git 2.34.1 as it was released
+    opened both clones. Ubuntu's 2.34.1-1ubuntu1.18, 2.43.0 and 2.56.1 refused both, with `safe.directory` set to `*` in
+    root's settings.
   - **The refusal.** Its location is the program's path. Its message is `this git does not check who owns a clone, so
     somebody else's program could run with root's rights` where one of the two opened, else `tessr cannot tell whether
     this git checks who owns a clone, and without that check somebody else's program could run with root's rights`.
     `expected` is `a git that refuses a clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`.
-    `found` is `git <version>, which opened another account's clone`, or `git <version>, which could not be tried: <why>`. `next` is `if git
-    can be updated here: update it, then run the command again; if another account owns the clone: run the command as
-    that account`.
-  - **What it leaves.** A `git` on `PATH` that starts one version or another by the folder it runs in, as some version
-    managers do, can answer for a git that root does not get in the clone.
+    `found` is `git <version>, which opened another account's clone`, or `git <version>, which could not be tried:
+    <why>`, with `git of an unknown version` where `git --version` gives none. `next` is `if git can be updated here:
+    update it, then run the command again; if another account owns the clone: run the command as that account`.
   - **What breaks if this is wrong.** Refused for nothing, a container or a job that runs as root stops until its git is
     updated. Served for nothing, root runs another account's program: 9 times in 273 with git 2.34.1 as it was released,
     where the clone was replaced under a command, and never in 286 with 2.56.1.
@@ -642,9 +645,10 @@ setuid program of root's runs root's commands, whichever account started it.
     `tessr` does not refuse it: a CI job in a container can run as root with a `HOME` that belongs to another account.
 - **For root, git finds the git directory itself.** Git checks the owner of one that it finds, not of one that `GIT_DIR`
   names. So a `tessr` of root's, its engine or not, gives neither `GIT_DIR` nor `GIT_WORK_TREE` to any git, though the
-  command holds them. It starts git in the working tree, in a Scope's store or in an object view (ADR-29.2.5), with
-  `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git checks
-  the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by then.
+  command holds them. The folder that `-C` names is the working tree, a Scope's store or an object view (ADR-29.2.5),
+  with `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git
+  checks the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by
+  then.
   - In an object view, git checks the owner of the view, not of the objects. So each variable that names a store of the
     clone or of a Scope for git, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` alike, names it by a path
     from the view's folder, such as `../../../objects`. So it is where git reads the commit of uncommitted text beside

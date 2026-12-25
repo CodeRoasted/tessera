@@ -607,6 +607,10 @@ discover it at merge.
          can be left at the reset's commit, behind the mark, and a read then answers from the mark (rule 1).
          **What breaks if this is wrong:** the reset puts the mark back behind a number that a read told, and a remote
          rewound to the reset is refused no more.
+       - **A purge that landed ends the mark in two cases alone**, judged the same way: the mark is still the one that its
+         plan read, or it is at or before the head that the purge deleted, whose numbers the floor holds. A mark that a
+         read moved past that head stays, since the floor holds no number that this read told. **What breaks if this is
+         wrong:** no mark is left, and a number that a read told is given again.
        - **No count ends these fetches**, since each needs a mark that moved during the one before. The command's own
          deadline does. Past the 5 s of a lazy fetch or of a session's, a read answers as after any fetch that ran out
          of time (ADR-26.2.8, ADR-22.2.5). Any other command waits as long as its client does (ADR-3.4), and a fetch
