@@ -69,6 +69,8 @@ if _os.environ.get("{CONTROL_ENV}"):
             path = _os.fspath(path)
             if isinstance(path, bytes):
                 path = _os.fsdecode(path)
+            if path.startswith("\\\\\\\\?\\\\"):  # Windows' long form of a path, as an object view is written
+                path = path[4:]
             folder, name = _os.path.split(_os.path.abspath(path))
             tree = _os.path.realpath(self.plan["tree"])
             relative = _os.path.relpath(_os.path.join(_os.path.realpath(folder), name), tree).replace(_os.sep, "/")
