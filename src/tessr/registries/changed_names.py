@@ -186,13 +186,14 @@ class ChangedNames:
     def accepts(self, number: int, path: str) -> bool:
         """Whether `tessr relink` writes the line of entry `number` to `path` though the tree binds that entry: a line
         the change of names needs, or, of an entry git follows, one to the file git follows it to or to the one that
-        holds its text (`beside`)."""
+        holds its text or may be its document (`questioned`)."""
         if number in self.misplaced:
             turn = self.misplaced[number]
             return turn.moved[number] == path and self._obstacle(turn) is None and not self._behind(turn) \
                 and not self.again(number, path)
         entry = self.judgement.entries.get(number)
-        return entry is not None and entry.state == FOLLOWED and (entry.path == path or self.beside.get(path) == number)
+        return entry is not None and entry.state == FOLLOWED \
+            and (entry.path == path or path in self.questioned.get(number, ()))
 
     def offers(self, number: int, path: str, titles: bool = True) -> bool:
         """Whether a `next:` may offer entry `number` the file at `path`: no file that holds another entry's document
@@ -209,6 +210,11 @@ class ChangedNames:
             | {other for other, text in self.texts.items() if text == blob}
         own = self._own_files(number, titles)
         return (not own or path in own) and (not others or number in others or recorded.holds(number, blob))
+
+    def offers_alone(self, number: int, path: str) -> bool:
+        """Whether the finding of the unbound entry `number` may name the file at `path`: one that `offers` gives it, and
+        that no other entry may have for its document (`asked`)."""
+        return path not in self.asked and self.offers(number, path)
 
     def _own_files(self, number: int, titles: bool) -> list[str]:
         """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
@@ -247,13 +253,20 @@ class ChangedNames:
         return self.merge_next if self.merges(number) else None
 
     def homeless(self, path: str) -> int | None:
-        """The active entry that the tree binds nowhere, and whose recorded text the file at `path` holds."""
+        """The active entry that the tree binds nowhere, and whose document the file at `path` is: it holds a text recorded
+        for that entry, or has the title of one that the default branch binds and this tree lacks."""
         if self.reading is None:
             return None
         blob = self.reading.blobs.get(path)
-        return next((number for number, entry in sorted(self.judgement.entries.items())
-                     if entry.row.state == ACTIVE and entry.path is None
-                     and self.judgement.recorded.holds(number, blob)), None)
+        found = next((number for number, entry in sorted(self.judgement.entries.items())
+                      if entry.row.state == ACTIVE and entry.path is None
+                      and self.judgement.recorded.holds(number, blob)), None)
+        if found is not None or blob is None:
+            return found
+        owner = self.judgement.owner(path)
+        entry = self.judgement.entries.get(owner)
+        return owner if entry is not None and entry.state == PENDING and entry.row.state == ACTIVE \
+            and owner in self.reading.base.known else None
 
     def again(self, number: int, path: str) -> bool:
         """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
@@ -265,9 +278,10 @@ class ChangedNames:
             return False
         return not borne_out(self.reading.index, judgement.registry, judgement.tree, recorded, row, path)
 
-    def renamed(self, path: str) -> str:
-        """The command that gives the file at `path` a name of its own."""
-        return f"{self._renames(path)} <a new name>"
+    def renamed(self, path: str, chosen: bool = False) -> str:
+        """The words, then the command, that give the file at `path` a name that no Entry had; the command alone as an
+        action of a choice (`chosen`), whose condition stands in their place."""
+        return f"{'' if chosen else 'give the file a new name: '}{self._renames(path)} <a new name>"
 
     @property
     def merge_next(self) -> str:
@@ -358,19 +372,75 @@ class ChangedNames:
         """Every path where the default branch's commit holds the text."""
         return [path for path, held in self.reading.default.listed(ROOT).items() if held == blob]
 
+    @cached_property
+    def asked(self) -> dict[str, int]:
+        """The entry whose document each unregistered file may be, by path, where the entry's own file says it no better
+        (ADR-5.2, *Two files for one Entry*): the record knows that file neither by its text nor by its title. The other,
+        its text recorded for nobody, has the entry's title, or a title recorded for nobody either and a place where the
+        Ledger has or had the entry, or where a line of the tree puts it. Nothing is asked where the default branch holds
+        the entry's file as the tree does, and none of the others."""
+        judgement, reading = self.judgement, self.reading
+        if reading is None:
+            return {}
+        recorded, registry, out = judgement.recorded, judgement.registry, {}
+        here = {path: self._recorded_title(path) for path in judgement.unregistered if path not in self.documents
+                and path not in self.beside and path not in judgement.stated_pending and path not in judgement.earlier_files
+                and path not in self.inherited and not recorded.knows(reading.blobs[path])}
+        if not here:
+            return {}
+        landed = judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate
+        for number, entry in sorted(judgement.entries.items()):
+            if entry.row.state != ACTIVE or entry.path not in reading.blobs or number in self.members:
+                continue
+            places = {registry.repo_path(place) for place in recorded.places(number)} | {judgement.lines.get(number)}
+            files = [path for path, known in here.items()
+                     if (judgement.owner(path) == number if known else path in places)]
+            if not files or recorded.knows(reading.blobs[entry.path]) or self._recorded_title(entry.path):
+                continue
+            if landed or reading.files.get(entry.path) != reading.blobs[entry.path] or any(path in reading.files for path in files):
+                out.update((path, number) for path in files if path not in out)
+        return out
+
+    def _recorded_title(self, path: str) -> bool:
+        """Whether the file has a title recorded for an entry, one or more."""
+        return self.judgement.recorded.knows_title(_title(self.judgement, path))
+
+    @cached_property
+    def questioned(self) -> dict[int, frozenset[str]]:
+        """Each entry that the tree binds while another file may be its document (`beside`, `asked`), by number, with its
+        own file and the others: `check` asks which it is, and until then nothing is told or recorded of the entry."""
+        out: dict[int, set[str]] = {}
+        for path, number in {**self.beside, **self.asked}.items():
+            out.setdefault(number, {self.judgement.entries[number].path}).add(path)
+        return {number: frozenset(paths) for number, paths in out.items()}
+
+    def asked_message(self, path: str) -> str:
+        """What the finding of the file at `path`, one of `asked`, says of the entry, for a person who opens both files."""
+        entry = self.judgement.entries[self.asked[path]]
+        said = self.judgement.recorded.said(entry.row.number, entry.row.blob)
+        return (f"the file may be {entry.entry_id}'s document: {f'{entry.entry_id} {said}, and ' if said else ''}"
+                f"its file {entry.path} holds another text")
+
+    def asked_next(self, path: str, other: str) -> str:
+        """The choice of the file at `path`, one of `asked`; `other`, the `next:` it has where it is not that entry's."""
+        return f"{self._if_moved(self.asked[path], path)}; {other if other.startswith('if ') else f'if it is a new document: {other}'}"
+
     def beside_next(self, path: str) -> str | None:
         """The choice of the unregistered file at `path` that holds an entry's text (`beside`), None for any other."""
         if path not in self.beside:
             return None
-        entry = self.judgement.entries[self.beside[path]]
-        if self.judgement.lines.get(self.beside[path], path) != path:
-            return (f"if it is {entry.entry_id}, moved: {moving.LINE_ELSEWHERE_NEXT}; if it is a new document: tessr adopt "
-                    f"{operand(path)} --plan")
-        if entry.state == FOLLOWED:
-            return (f"if it is {entry.entry_id}, moved: tessr relink {entry.entry_id} {operand(path)}; if it is a new "
-                    f"document: tessr adopt {operand(path)} --plan")
-        return (f"if it is {entry.entry_id}, moved: rename or delete {operand(entry.path)}, then: tessr relink "
-                f"{entry.entry_id} {operand(path)}; if it is a new document: tessr adopt {operand(path)} --plan")
+        return f"{self._if_moved(self.beside[path], path)}; if it is a new document: tessr adopt {operand(path)} --plan"
+
+    def _if_moved(self, number: int, path: str) -> str:
+        """The action that binds entry `number` to the file at `path`, under its condition: the relink, once the entry's own
+        file is out of the way, unless a line of the tree takes the entry elsewhere."""
+        entry = self.judgement.entries[number]
+        relink = f"tessr relink {entry.entry_id} {operand(path)}"
+        if self.judgement.lines.get(number, path) != path:
+            act = moving.LINE_ELSEWHERE_NEXT
+        else:
+            act = relink if entry.state == FOLLOWED else f"rename or delete {operand(entry.path)}, then: {relink}"
+        return f"if it is {entry.entry_id}, moved: {act}"
 
     def error(self, number: int) -> Diagnostic:
         """`E-ENTRY-UNBOUND` of the misplaced entry `number`, at the name its document left."""
@@ -399,8 +469,8 @@ class ChangedNames:
 
     def _landed(self, turn: Turn) -> bool:
         """Whether the default branch's commit holds the change of names itself."""
-        files = self.reading.files
-        return all(path in files and self.judgement.recorded.owner(files[path]) == number
+        files, blobs = self.reading.files, self.reading.blobs
+        return all(path in files and (files[path] == blobs[path] or self.judgement.recorded.owner(files[path]) == number)
                    for number, path in turn.moved.items())
 
     def _id(self, number: int) -> str:
@@ -421,7 +491,7 @@ class ChangedNames:
             return self._emptied(turn, turn.filled)
         if self._two_readings(turn):
             homes = [operand(path) for path in _ordered(turn.moved.values())]
-            return (f"if the files changed names: {self._way(turn, number)}; if each number is right where it stands: give "
+            return (f"if the files changed names: {self._way(turn, number, chosen=True)}; if each number is right where it stands: give "
                     f"{', '.join(homes[:-1])} and {homes[-1]} each a new title")
         return self._way(turn, number)
 
@@ -433,32 +503,32 @@ class ChangedNames:
             and all(turn.left[number] == turn.homes.get(number) != path for number, path in turn.moved.items()) \
             and not any(number in self.judgement.lines for number in turn.moved)
 
-    def _way(self, turn: Turn, number: int) -> str:
-        """The `next:` that keeps each number of `turn` with its document."""
+    def _way(self, turn: Turn, number: int, chosen: bool = False) -> str:
+        """The `next:` that keeps each number of `turn` with its document; `chosen`, as an action of a choice, whose
+        condition stands in place of the words before a command."""
         if self._obstacle(turn) is None:
             if self._written(number):
                 number = next(other for other, its in self.misplaced.items() if its is turn and not self._written(other))
             if number in self.judgement.lines:
                 return moving.relink_conflict_next(self._id(number))
             if self.again(number, turn.moved[number]):
-                return self.renamed(turn.moved[number])
+                return self.renamed(turn.moved[number], chosen)
             return f"tessr relink {self._id(number)} {operand(turn.moved[number])}"
         over = self._put_over(turn)
         if over is not None:
-            return (f"to put the name back: {self._put_back(turn)}; if the text is {self._id(over)}'s new version: "
+            return (f"to put the name back: {self._put_back(turn, chosen=True)}; if the text is {self._id(over)}'s new version: "
                     f"tessr retire {self._id(number)} --by {self._id(over)}")
-        return self._put_back(turn)
+        return self._put_back(turn, chosen)
 
     def _emptied(self, turn: Turn, first: int) -> str:
         """The `next:` of a turn whose entry `first` left a name that holds another text (ADR-5.2): a choice, the name
         freed of a new document, or, where that name is the entry's home, the entry rewritten there and its old text
         taken off the name of another."""
         name = turn.left[first]
-        new = f"{self._renames(name)} <a new name>"
         if name != turn.homes[first]:
-            return new
-        return (f"if {name} is a new document: {new}; if it is {self._id(first)} rewritten: "
-                f"{self._renames(turn.moved[first])} <a new name>")
+            return self.renamed(name)
+        return (f"if {name} is a new document: {self.renamed(name, chosen=True)}; if it is {self._id(first)} rewritten: "
+                f"{self.renamed(turn.moved[first], chosen=True)}")
 
     def _renames(self, path: str) -> str:
         """The command that renames the file at `path`, up to its new name."""
@@ -477,20 +547,22 @@ class ChangedNames:
         active = self.judgement.entries[other].row.state == ACTIVE
         return other if active and other in turn.lost and turn.homes[other] in turn.moved.values() else None
 
-    def _put_back(self, turn: Turn) -> str:
-        """What puts the names of `turn` back: the document of an absent home, else a whole round through a free name."""
-        files = self.judgement.tree.files(self.judgement.registry.path)
+    def _put_back(self, turn: Turn, chosen: bool) -> str:
+        """What puts the names of `turn` back: the document of an absent name, else a whole round through a free name, with
+        words before it unless it is an action of a choice (`chosen`)."""
+        files, names = self.judgement.tree.files(self.judgement.registry.path), {**turn.homes, **turn.left}
         for other, path in sorted(turn.moved.items()):
-            if turn.homes[other] not in files:
-                return f"{self._renames(path)} {operand(turn.homes[other])}"
-        free = first = turn.homes[min(turn.moved)]
-        owner, acts = {home: number for number, home in turn.homes.items()}, [self.renamed(first)]
-        if set(owner) != set(turn.moved.values()):
-            return acts[0]
+            if names[other] not in files:
+                return f"{self._renames(path)} {operand(names[other])}"
+        free = first = names[min(turn.moved)]
+        if names.keys() != turn.moved.keys() or set(names.values()) != set(turn.moved.values()):
+            return self.renamed(first, chosen)
+        owner = {name: number for number, name in names.items()}
+        acts = [self.renamed(first, chosen=True)]
         while (path := turn.moved[owner[free]]) != first:
             acts.append(f"{self._renames(path)} {operand(free)}")
             free = path
-        return " && ".join([*acts, f"git mv <that new name> {operand(free)}"])
+        return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)} && git mv <that new name> {operand(free)}"
 
     def _obstacle(self, turn: Turn) -> str | None:
         """Why no `relink` lines can bind every entry of `turn` to its document, None when they can."""
@@ -732,7 +804,22 @@ def _stands(reading: Reading, base: Base) -> dict[int, list[str]]:
             del stands[number]
         else:
             stands[number] = found
-    return stands
+    return {**stands, **_by_elimination(reading, base, stands, titles, others)}
+
+
+def _by_elimination(reading: Reading, base: Base, stands: dict[int, list[str]], titles: dict[int, str],
+                    others: dict[str, str]) -> dict[int, list[str]]:
+    """The file of each entry that has none of `stands` while another entry's document stands at its home: the only one of
+    `others` at a name that a moved document left, its text recorded for no entry, that has the same one of `titles`, or
+    none as the document has none."""
+    judgement = reading.judgement
+    moved = {number: paths[0] for number, paths in stands.items() if len(paths) == 1 and paths[0] != base.homes[number]}
+    left = {_name_left(judgement, base, number, path) for number, path in moved.items()} - set(moved.values())
+    fits = {number: [path for path in left & others.keys() if path != base.homes[number]
+                     and not judgement.recorded.knows(others[path]) and _title(judgement, path) == titles[number]]
+            for number, paths in stands.items() if not paths and base.homes[number] in moved.values()}
+    claimed = Counter(path for paths in fits.values() for path in paths)
+    return {number: paths for number, paths in fits.items() if len(paths) == 1 and claimed[paths[0]] == 1}
 
 
 def _recorded_at(judgement: Judgement, number: int, files: dict[str, str]) -> list[str]:

@@ -641,9 +641,14 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == PENDING:
         held = "row" if registry.is_file else "file"
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
+        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
+        here = next((path for path in judgement.unregistered if path not in changed.inherited
+                     and changed.homeless(path) == parsed.number), None) if landed else None
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but its {held} "
                              f"{relink_path(registry, entry.row.locator)} is not in this tree"
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
+                             f"if this tree holds the document under another name: tessr relink {parsed.entry_id} "
+                             f"{operand(here)}" if here is not None else
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
     if entry.state in (UNBOUND, FOLLOWED):
@@ -655,7 +660,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == UNBOUND:
         titles = LastTitles(tree.git, index, judgement, state.coordinate)
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
-        refused = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers,
+        refused = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers_alone,
                                                                             titles.admit),
                                 state.default_ref if landed else None)
         remedy = changed.unbound_next(parsed.number)

@@ -2539,6 +2539,8 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines.append(f"kept {len(payload['kept'])}" + (": " + ", ".join(payload["kept"]) if payload["kept"] else ""))
     lines += [f"kept {item['id']}: its path holds {item['number']} ({item['path']})"
               for item in payload.get("kept_by_path", ())]
+    lines += [f"kept {item['id']}: two histories gave it to {item['path']}, as " + " and as ".join(f'"{title}"' for title in item["titles"])
+              for item in payload.get("kept_twice", ())]
     lines.append(f"retired {len(payload['retired'])}" + (": " + ", ".join(payload["retired"]) if payload["retired"] else ""))
     if payload["removed"]:
         lines.append(f"removed, unchanged: {', '.join(payload['removed'])}")
@@ -3445,7 +3447,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if payload.get("provisional") is True:
             return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
                               "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
-                              *(f"withheld\t{item['path']}\t({withheld_reason(item, payload.get('prefixes', {}))})"
+                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
                                 for item in payload.get("withheld", ()))])
         lines = []
         for item in payload.get("names", ()):
@@ -3472,7 +3474,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             lines.extend(_skipped_line(payload["plan"], item) for item in report.get("skipped", ()))
             if payload["plan"]:
                 lines.append(f"{report['registry']}: computed against ledger {report['ledger'] or '(not created yet)'}")
-        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item, payload.get('prefixes', {}))})"
+        lines.extend(f"withheld\t{item['path']}\t({withheld_reason(item)})"
                      for item in payload.get("withheld", ()))
         lines.extend(_left_line(item) for item in payload.get("leave", ()))
         if "next" in payload:

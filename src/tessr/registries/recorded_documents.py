@@ -12,6 +12,8 @@ from typing import Any
 
 from ..config.config import Registry
 from ..documents.forms import body_text
+from ..documents.markdown import front_matter_end, parse
+from ..foundation.errors import literal, quoted
 from ..foundation.gitio import Git, remembered
 from .index import DerivedIndex
 from .kept_places import document_title, entry_title, given_titles
@@ -27,6 +29,9 @@ HEADS_READ = 64
 """How many commits of a Ledger are held in memory at once while its records are read."""
 TEXTS_READ = 256
 """How many recorded texts are held in memory at once while their titles are read."""
+
+FIRST_LINE = 60
+"""How many characters of a document's first line a message quotes."""
 
 Record = tuple[str, str]
 """What a Ledger commit records of one Entry: its locator and its blob."""
@@ -106,6 +111,20 @@ class RecordedDocuments:
         that text."""
         return self.title(blob) or ("" if self.held(blob) else next(iter(self._given.get(number, ())), ""))
 
+    def said(self, number: int, blob: str) -> str:
+        """What a person can know the entry's recorded document `blob` by, said of the entry: its title, else its first
+        line of text; empty where this clone lacks the text and the entry was given under no title."""
+        if title := self.title_of_entry(number, blob):
+            return f"was {quoted(title)}"
+        data = self._texts([blob]).get(blob)
+        if data is None:
+            return ""
+        lines = parse(data).source
+        line = next((title_line(line.text) for line in lines[front_matter_end(lines):] if line.text.strip()), "")
+        if not line:
+            return "was a page with no text"
+        return f"began {literal(line if len(line) <= FIRST_LINE else line[:FIRST_LINE] + '…')}"
+
     def retitled(self, blob: str, was: str, read: Bytes | None = None) -> bool:
         """Whether the document `blob` is the text `was` under another title, a text that is not empty."""
         body = self._body(blob, read)
@@ -142,6 +161,14 @@ class RecordedDocuments:
     def holds(self, number: int, blob: str | None) -> bool:
         """Whether the text is recorded for the entry, for another too or not."""
         return blob is not None and number in self._by_text.get(blob, ())
+
+    def knows(self, blob: str) -> bool:
+        """Whether the text is recorded for an entry, one or more."""
+        return blob in self._by_text
+
+    def knows_title(self, title: str) -> bool:
+        """Whether an entry was given under the title, or a text of that title is recorded for one."""
+        return title in self._by_title
 
     def of_text(self, blob: str) -> int | None:
         """The one entry that the text is recorded for; None for none, or for two."""

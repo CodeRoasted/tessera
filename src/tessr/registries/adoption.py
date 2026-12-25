@@ -450,15 +450,9 @@ class Withheld:
         return out
 
 
-def withheld_json(state: DesiredState, withheld: list[Withheld]) -> dict[str, Any]:
-    """What an adoption's answer says of the candidates it withheld, nothing where there is none. `prefixes`, each
-    declared registry by its prefix, where one of them is a document that moved: a reader of the item's id then knows its
-    registry (`wire.withheld_reason`)."""
-    if not withheld:
-        return {}
-    items = [item.to_json() for item in withheld]
-    return {"withheld": items, **({"prefixes": {registry.prefix: key for key, registry in state.registries.items()}}
-                                  if any("moved" in item for item in items) else {})}
+def withheld_json(withheld: list[Withheld]) -> dict[str, Any]:
+    """What an adoption's answer says of the candidates it withheld, nothing where there is none."""
+    return {"withheld": [item.to_json() for item in withheld]} if withheld else {}
 
 
 def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
@@ -474,7 +468,7 @@ def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
             out[path] = Withheld(registry.key, path, moved_from=change.left(number), **named)
         for path in change.inherited:
             out[path] = Withheld(registry.key, path, behind=change.default_ref)
-        for path, number in change.beside.items():
+        for path, number in {**change.beside, **change.asked}.items():
             entry = change.judgement.entries[number]
             out[path] = Withheld(registry.key, path, text=entry.entry_id, file=entry.path)
     return out

@@ -7420,7 +7420,8 @@ class Service:
         names = changed_names(self.git, self.index, judgement, state.coordinate, state.default_ref)
         movable = {row.number: row for row in adoption.moves_of(judgement, tree.files(registry.path),
                                                                  (FOLLOWED, OTHER_KIND, RELINKED))
-                   if row.number not in names.misplaced and not judgement.holds_another(row.number)}
+                   if row.number not in names.misplaced and row.number not in names.questioned
+                   and not judgement.holds_another(row.number)}
         held_by = {row.locator: row.number for row in head.rows if row.state == ledger.ACTIVE}
         while waits := [number for number, row in movable.items()
                         if held_by.get(row.locator, number) not in (number, *movable)]:
@@ -8284,7 +8285,7 @@ class Service:
         judgements = self._judge(state, heads, tree)
         plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded,
                                                  checking.names_changed(self.git, self.index, state, judgements))
-        held = adoption.withheld_json(state, withheld)
+        held = adoption.withheld_json(withheld)
         floors = self._refuse_floors(state, [state.registries[key] for key in sorted(plans)],
                                      None if plan_only else fetched)
         held.update(ledger.floor_notices(floors))
@@ -8470,7 +8471,7 @@ class Service:
         members = [candidate.path for plan in plans.values() for candidate in plan.candidates
                    if checking.adoptable(state, judgements, candidate.path, changes) is not None]
         drafted = self.adopt_provisional(members, False)
-        return {**drafted, **adoption.withheld_json(state, withheld)}
+        return {**drafted, **adoption.withheld_json(withheld)}
 
     def adopt_provisional(self, paths: list[str], plan_only: bool) -> dict[str, Any]:
         """`tessr adopt --provisional <path>[#<key>]…` (ADR-34.2.9): append one line per path to the working
@@ -8562,7 +8563,7 @@ class Service:
             raise landed_above[min(landed_above)]
         out: dict[str, Any] = {"plan": False, "policy": True,
                                "registries": self._record_adoption(state, plans, heads, False), **self._passed_over(state)}
-        return {**out, **adoption.withheld_json(state, withheld)}
+        return {**out, **adoption.withheld_json(withheld)}
 
     def _unlanded(self) -> bool:
         """Whether the default branch, located as every command locates it, holds no configuration or has no commit

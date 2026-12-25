@@ -553,19 +553,12 @@ def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
     return f"the file of {entry_id}, {'retired, ' if retired else ''}moved from {recorded}"
 
 
-def moved_document(entry_id: str, home: str) -> str:
-    """The words for a file that holds an active entry's document, moved where names changed hands (ADR-5.2): the
-    message of `check`'s finding (AC-28) and the reason an adoption withholds it say it in these words."""
-    return f"the document of {entry_id}, moved from {home}"
-
-
-def withheld_reason(item: dict[str, Any], prefixes: dict[str, str]) -> str:
+def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
-    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it. An
-    active entry's document (`"moved"`) moved in its own registry where names changed hands, or is the file of an entry of
-    another one, which `prefixes`, the answer's, says.
+    registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
+    `storage` table the commit changes, or the history the clone lacks to tell; or the id of another numbering its name
+    states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
         return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
@@ -581,9 +574,7 @@ def withheld_reason(item: dict[str, Any], prefixes: dict[str, str]) -> str:
     if "behind" in item:
         return f"{item['behind']} changed it since this branch forked"
     if "text" in item:
-        return f"the text of {item['text']}, whose file {item['file']} holds another"
-    if "moved" in item and prefixes[item["moved"].rpartition("-")[0]] == item["registry"]:
-        return moved_document(item["moved"], item["from"])
+        return f"it may be {item['text']}, whose file {item['file']} holds another text"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item or "moved" in item:
