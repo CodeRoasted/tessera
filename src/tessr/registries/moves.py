@@ -25,7 +25,8 @@ so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<i
   `release-name\t<name>\t<g>`; `restore\t<id>\t<g>`; `restore-name\t<name>\t<g>`.
 
 A line of another kind, or with another count of fields, or a drafted act whose generation is no decimal number, a
-git conflict marker included, is `E-MOVES-LINE`; two
+git conflict marker included, or a line that holds a number too long to be an Entry's (ADR-draft-32c1f8-13.2.3), is
+`E-MOVES-LINE`; two
 `section` or `confirm` lines with one address, title and body (a five-field `section` line agreeing on any body) and
 different target addresses, or one section of another entry under two titles (`clashes`), two `relink` lines with one `<id>` and different paths, or two `released` lines with one
 `<released id>` and different ids, are `E-MOVES-CONFLICT`, at both lines, and neither is followed. Identical lines
@@ -36,15 +37,16 @@ it, so two branches' appends merge with no conflict marker (ADR-6.2)."""
 from __future__ import annotations
 
 import re
-import tomllib
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Hashable
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
-from ..foundation import ownfiles
+from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix, states_long
+from ..foundation import ownfiles, toml
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
+from ..foundation.numbers import number_of
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
 from ..foundation.wire import REGISTRIES_FILE
 from .trees import CommitTree, Tree, head_commit
@@ -78,6 +80,8 @@ REQUIRED = {SECTION: (0, 2, 4), CONFIRM: (0, 3), DRAFT: (0, 1), ADOPT: (0,), REL
             RETIRE: (0, 1, 3), RETIRE_NAME: (0, 1, 2), RELEASE_NAME: (0, 1), RESTORE: (0, 1), RESTORE_NAME: (0, 1),
             DRAFTING: ()}
 """The fields after the kind that a line of each kind must not leave empty, where the line has them."""
+ADDRESSED = {SECTION: (0, 2), CONFIRM: (0,), DRAFT: (0,), RELINK: (0,), RELEASED: (0, 1), RETIRE: (0, 2), RESTORE: (0,)}
+"""The fields after the kind that hold an Address, or an id."""
 _GENERATION = re.compile(r"0|[1-9][0-9]*")
 MOVES_NEXT = f"edit or delete the line in {MOVES_FILE}"
 
@@ -136,6 +140,40 @@ def _keyed(move: SectionMove | Confirmation) -> tuple[str, str, str | None, tupl
     return move.source, move.source_title, move.source_body, (move.target, move.target_title)
 
 
+def _leaves(source: str, target: str) -> bool:
+    """Whether `target` is a section of another entry than that of `source`."""
+    head, _, segments = target.partition(".")
+    return bool(segments) and head != source.split(".", 1)[0]
+
+
+NAMED = 10
+"""How many of the lines it conflicts with a finding names."""
+
+
+class Apart[Item]:
+    """Which items state another value under one key: the first of them, `NAMED` and one more, for each item, in time
+    linear in the items (ADR-draft-32c1f8-13.2.2). A key keeps no more of one value than that, nor more than twice that
+    in all: what it leaves out follows enough items of another value, whichever value asks."""
+
+    def __init__(self) -> None:
+        self._first: dict[Hashable, list[tuple[Hashable, Item]]] = {}
+        self._held: Counter[tuple[Hashable, Hashable]] = Counter()
+
+    def add(self, key: Hashable, value: Hashable, item: Item) -> None:
+        first = self._first.setdefault(key, [])
+        if len(first) < 2 * (NAMED + 1) and self._held[key, value] <= NAMED:
+            self._held[key, value] += 1
+            first.append((value, item))
+
+    def of(self, key: Hashable, value: Hashable) -> list[Item]:
+        return [item for other, item in self._first.get(key, ()) if other != value][:NAMED + 1]
+
+
+def named(numbers: list[int]) -> str:
+    """The lines a finding says its own conflicts with, `numbers` (`Apart`): the first `NAMED`, and whether more do."""
+    return ", ".join(map(str, numbers[:NAMED])) + (" and more" if len(numbers) > NAMED else "")
+
+
 def clashes(one: SectionMove | Confirmation, other: SectionMove | Confirmation) -> bool:
     """Whether two `section` or `confirm` lines move one section two ways (`E-MOVES-CONFLICT`): one address and
     title, bodies that agree (a line with no body agrees with any), and different target addresses, or one section of
@@ -143,10 +181,8 @@ def clashes(one: SectionMove | Confirmation, other: SectionMove | Confirmation) 
     only the step that gives its title (ADR-6.2)."""
     source, title, body, (target, target_title) = _keyed(one)
     other_source, other_title, other_body, (other_target, other_target_title) = _keyed(other)
-    head, _, segments = target.partition(".")
-    left = bool(segments) and head != source.split(".", 1)[0]
     return ((source, title) == (other_source, other_title)
-            and (target != other_target or left and target_title != other_target_title)
+            and (target != other_target or _leaves(source, target) and target_title != other_target_title)
             and (body is None or other_body is None or body == other_body))
 
 
@@ -158,6 +194,15 @@ class Line:
     number: int
     kind: str
     fields: tuple[str, ...] | None
+
+
+def _apart(found: list[tuple[Line, str, str]]) -> list[tuple[Line, str, str, list[Line]]]:
+    """Each of `found`, a line, what it speaks of and what it says of it, that another line contradicts, with the first
+    of those (`Apart`)."""
+    apart = Apart[Line]()
+    for line, key, value in found:
+        apart.add(key, value, line)
+    return [(line, key, value, others) for line, key, value in found if (others := apart.of(key, value))]
 
 
 @dataclass(frozen=True)
@@ -183,14 +228,12 @@ class Moves:
     def reading(self, declared: Callable[[str], str]) -> "Moves":
         """These lines with each Address read through `declared`: a `section` line's `<from>` and `<to>`, a `draft`
         line's Provisional id; an `adopt` line names a path, kept as written."""
-        addressed = {SECTION: (0, 2), CONFIRM: (0,), DRAFT: (0,), RELINK: (0,), RELEASED: (0, 1), RETIRE: (0, 2),
-                     RESTORE: (0,)}
         out = []
         for line in self.lines:
-            if line.fields is None or line.kind not in addressed:
+            if line.fields is None or line.kind not in ADDRESSED:
                 out.append(line)
                 continue
-            fields = tuple(declared(field) if index in addressed[line.kind] and field else field
+            fields = tuple(declared(field) if index in ADDRESSED[line.kind] and field else field
                            for index, field in enumerate(line.fields))
             out.append(Line(line.number, line.kind, fields))
         return Moves(tuple(out))
@@ -241,11 +284,18 @@ class Moves:
 
     def conflicts(self) -> list[tuple[Line, SectionMove | Confirmation, list[Line]]]:
         """Each `section` or `confirm` line that another line of either kind keys by the same address, title and body
-        and gives a different target (`clashes`), with the lines it conflicts with."""
-        found = self.keyed_lines()
+        and gives a different target (`clashes`), with the first of the lines it conflicts with (`Apart`)."""
+        found, apart = [], Apart[Line]()
+        for line, move in self.keyed_lines():
+            source, title, body, target = _keyed(move)
+            stated = target if _leaves(source, target[0]) else target[0]
+            found.append((line, move, (source, title), body, stated))
+            apart.add((source, title), stated, line)
+            apart.add((source, title, body), stated, line)
         out = []
-        for line, move in found:
-            others = [other for other, moved in found if clashes(move, moved)]
+        for line, move, key, body, stated in found:
+            others = apart.of(key, stated) if body is None else sorted(
+                apart.of((*key, body), stated) + apart.of((*key, None), stated), key=lambda other: other.number)[:NAMED + 1]
             if others:
                 out.append((line, move, others))
         return out
@@ -300,11 +350,10 @@ class Moves:
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELINK)]
 
     def relink_conflicts(self, recorded: Callable[[str], str | None]) -> list[tuple[Line, str, str, list[Line]]]:
-        """Each `relink` line whose id another line relinks to a different path, with the lines it conflicts with; a
+        """Each `relink` line whose id another line relinks to a different path, with the first of those (`Apart`); a
         line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none."""
         found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines if recorded(entry_id) != path]
-        return [(line, entry_id, path, others) for line, entry_id, path in found
-                if (others := [other for other, named, elsewhere in found if named == entry_id and elsewhere != path])]
+        return _apart(found)
 
     def relinks(self, recorded: Callable[[str], str | None]) -> dict[str, str]:
         """The relinks a tree holding the file follows: each id's path, a line naming the entry's recorded locator
@@ -318,11 +367,9 @@ class Moves:
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELEASED)]
 
     def released_conflicts(self) -> list[tuple[Line, str, str, list[Line]]]:
-        """Each `released` line whose released id another line gives a different id, with the lines it conflicts
-        with."""
-        found = self.released_lines()
-        return [(line, source, target, others) for line, source, target in found
-                if (others := [other for other, named, given in found if named == source and given != target])]
+        """Each `released` line whose released id another line gives a different id, with the first of those
+        (`Apart`)."""
+        return _apart(self.released_lines())
 
     @property
     def released(self) -> dict[str, str]:
@@ -345,7 +392,7 @@ class Moves:
                 out.append(Diagnostic("E-MOVES-LINE", located(line.number), "the moves file holds a line it cannot read",
                                       f"a line of a known kind: {expected}", found, MOVES_NEXT, path=MOVES_FILE))
         for line, move, others in self.conflicts():
-            numbers = ", ".join(str(other.number) for other in others)
+            numbers = named([other.number for other in others])
             source, title, _, (target, _) = _keyed(move)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
@@ -353,7 +400,7 @@ class Moves:
                 "one target per section", f"{target} here, another at line {numbers}",
                 f"keep the one line that says where {source} went: {MOVES_NEXT}", path=MOVES_FILE))
         for line, source, target, others in self.released_conflicts():
-            numbers = ", ".join(str(other.number) for other in others)
+            numbers = named([other.number for other in others])
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
                 f"{source} is given two ids by two released lines, so neither is followed", "one id per released id",
@@ -372,7 +419,7 @@ class Moves:
 def relink_conflict(line: int, entry_id: str, path: str, others: list[int]) -> Diagnostic:
     """`E-MOVES-CONFLICT` at the `relink` line `line`, which relinks `entry_id` to `path` while the lines `others`
     relink it elsewhere: neither is followed."""
-    numbers = ", ".join(str(other) for other in others)
+    numbers = named(others)
     return Diagnostic("E-MOVES-CONFLICT", located(line),
                       f"{entry_id} is relinked by two lines to different paths, so neither is followed",
                       "one path per entry", f"{path} here, another at line {numbers}", relink_conflict_next(entry_id),
@@ -507,8 +554,8 @@ def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     if data is None:
         return None
     try:
-        policy = tomllib.loads(data.decode("utf-8")).get("policy", {})
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        policy = toml.loads(data.decode("utf-8")).get("policy", {})
+    except (toml.TOMLDecodeError, UnicodeDecodeError):
         return None
     return state.default_branch if isinstance(policy, dict) and policy.get("draft") == DRAFT_ALL else None
 
@@ -571,8 +618,9 @@ def parse(data: bytes | None) -> Moves:
         kind, *fields = text.split("\t")
         valid = kind in FIELDS and len(fields) + 1 in FIELDS[kind] and all(
             fields[index] for index in REQUIRED[kind] if index < len(fields)) and (
-            kind not in DRAFTED or _GENERATION.fullmatch(fields[1]) is not None) and not (
-            kind == RETIRE and len(fields) == 3 and not fields[2])
+            kind not in DRAFTED or _GENERATION.fullmatch(fields[1]) is not None and number_of(fields[1]) is not None
+            ) and not (kind == RETIRE and len(fields) == 3 and not fields[2]) and not any(
+            states_long(fields[index]) for index in ADDRESSED.get(kind, ()) if index < len(fields))
         out.append(Line(number, kind, tuple(fields) if valid else None))
     return Moves(tuple(out))
 
