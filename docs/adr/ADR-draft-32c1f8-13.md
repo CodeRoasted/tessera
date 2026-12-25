@@ -102,8 +102,7 @@ rules the folders that a command writes in, wherever their names come from.
   Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
   out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
   `set path = "docs/kept"` in the Registry's storage table, and land that change.
-- **For root, ADR-3 holds where it is stricter**: root follows no link, inside the clone either, and writes no hook
-  outside it.
+- **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
 
@@ -178,11 +177,18 @@ rule that a person writes the trust file holds nothing off there.
   `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
   whether git opens that tree or not. It is so wherever the link leads, and whoever named the folder: a person who names
   one does not know the links that a pull request put on its path.
-- **The refusal** is that of ADR-39.2.1. For a file its `next` is `if you made this link, copy the file itself to
-  <file>; if someone else's change brought the link, remove it, and copy nothing from where it leads`. For the folder or
-  its `trust.toml`, the command is refused. For a file or its signature, `tessr kb merge` is refused and writes nothing.
-  The engine that serves the folder leaves that file out, serves the others, and names it among those it refused, as it
-  does for every file it cannot use.
+- **The refusal** is that of ADR-39.2.1. For a trust file, which is a text that a person writes, its `next` is that of
+  ADR-39.2.2. Where the folder's engine gives it, the restart follows, as after each refusal of the import (ADR-30.2.7).
+  For another file its `next` is `if you made this link, copy the file itself to <file>; if someone else's change
+  brought the link, remove it, and copy nothing from where it leads`. For the folder or its `trust.toml`, the command is
+  refused. For a file or its signature, `tessr kb merge` is refused and writes nothing. The engine that serves the
+  folder leaves that file out, serves the others, and names it among those it refused, as it does for every file it
+  cannot use.
+- **A file given by its path is under the same rule**, whatever its name: the file of `tessr kb text`, `tessr kb verify`
+  and `tessr kb import`, that of the MCP door's `import`, the signature read beside it, and the trust file of
+  `--trust`. Whoever gives the path does not know of the link either. Followed, `text` prints a private file whole,
+  `import` answers from it, and `verify` vouches for a file that the tree does not hold. The command or the call is
+  refused, and the engine serves what it served.
 - **Any other link** is followed. The person or the deployment made that folder, and a container platform mounts each
   file of a volume as a link.
 - **A knowledge folder that a pull request carries with no link is read**, deliberately. It shows nothing but what the
@@ -196,7 +202,7 @@ rule that a person writes the trust file holds nothing off there.
   parentheses of a destination to 32. One number for all is one thing to know.
 - **Why a refusal, and not a notice.** A depth no document needs, in a file that may hide a Citation, is for a person
   to look at. A notice would leave the check green.
-- **Why root is stricter about links.** Another account can change a link while root's command runs.
+- **Why a rule for root may be stricter.** Another account can change a link while root's command runs.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.

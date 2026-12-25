@@ -17512,7 +17512,15 @@ prints `PRIVATE`, and no file it writes, its cache included, holds it.
 - `tessr kb merge kb --out m.kb.zip`, with `kb/x.kb.zip` such a link, exits 2 with `E-ENGINE-UNREACHABLE`, `found`
   naming the link and its text, and writes no file. So it does with the signature of a file such a link.
 - With `trust.toml` a link, or the folder itself, `.tessera/kb` or `kb`, or a folder above it, `tessr brief ADR-1` and
-  `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone.
+  `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone. For `trust.toml`,
+  `next:` is that of AC-635. Once the text stands in the file itself and any command that `next:` gives is run, `tessr
+  brief ADR-1` answers from the folder.
+- **A file given by its path.** `<kb>` is a knowledge folder with no link, whose trust file pins the key that signed the
+  file of `PRIVATE`. With `x.kb.zip` a link to that file, then a file below a folder that is a link, `tessr kb text`,
+  `tessr kb verify` and `tessr kb import --kb <kb>` of it exit 2 with that code, `found` naming the link and its text.
+  The `import` of an MCP door started with `--kb <kb>` gives the same refusal. So do `verify --trust` and both imports
+  where the signature alone is a link, and `verify --trust` where the trust file is one. `tessr status` over `<kb>` then
+  lists the parts that it listed before. Where the link stands outside a git working tree, each command follows it.
 - **A link to another clone.** With `shared` a tracked link to a second clone, which holds the knowledge folder and no
   link, `tessr kb merge shared/.tessera/kb`, and `tessr brief ADR-1` with `TESSR_KB_DIR` naming that path, exit 2 with
   that code, `found` naming `shared`. So does `tessr brief ADR-1` with `.tessera` a tracked link to that of the second
