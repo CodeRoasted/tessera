@@ -253,7 +253,7 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     refused = first_of(rows, range(len(rows)), gone)
     beside = [row for row in range(len(rows)) if row not in refused]
     if not moved:
-        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)))
+        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)), len(now))
     held = Counter(rows[row] for row in beside)
     as_it_was = all(held[number] == count for number, count in was.items())
     repaired = all(held[number] >= count for number, count in written.items())
@@ -262,17 +262,21 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     if as_it_was and not repaired and not same:
         rewrites = {row: goes[rows[row]] for row in beside if rows[row] in was}
         return one_answer(rows, Reading({} if taken else rewrites, frozenset(), frozenset(refused),
-                                        rewrites if taken else {}))
-    if repaired and not as_it_was and not same:
-        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)))
+                                        rewrites if taken else {}), len(now))
+    both = repaired and all(held[number] >= count for number, count in was.items())
+    if repaired and not both and not same:
+        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)), len(now))
     still = first_of(rows, beside, Counter(number for number in old_rows if goes[number] == number))
     asked = frozenset(range(len(rows)) if same else beside) - set(still)
-    return one_answer(rows, Reading({}, asked, frozenset(refused) - asked))
+    return one_answer(rows, Reading({}, asked, frozenset(refused) - asked), len(now))
 
 
-def one_answer(rows: tuple[int, ...], one: Reading) -> Reading:
+def one_answer(rows: tuple[int, ...], one: Reading, last: int) -> Reading:
     """Rows of the same bytes get one answer: where one of them is asked about, or is refused beside one that is not,
-    each of them is asked about."""
+    each of them is asked about; where one is refused at an address past `last`, which holds no item, each is refused."""
+    beyond = {rows[row] for row in one.refused if rows[row] > last}
+    refused = one.refused | {row for row, number in enumerate(rows) if number in beyond}
+    one = Reading(one.rewrites, one.asked - refused, refused, one.waiting)
     said = [(row in one.asked, row in one.refused) for row in range(len(rows))]
     told: dict[int, set[tuple[bool, bool]]] = {}
     for number, answer in zip(rows, said):

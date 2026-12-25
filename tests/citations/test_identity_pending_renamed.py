@@ -138,3 +138,27 @@ def test_two_files_renamed_together_each_keep_their_own_rows(world, way):
     assert (scene.text("a.md"), scene.text("b.md")) == (bare(2, 3) + texts["one.md"], bare(2, 3) + texts["two.md"])
     assert scene.found() == []
     assert not scene.fix()
+
+
+@pytest.mark.parametrize("setting", [("diff.renames", "false"), ("diff.renameLimit", "1"), ("status.renames", "false")],
+                         ids=" ".join)
+def test_no_git_setting_of_the_user_changes_what_a_renamed_file_is(world, setting):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """Three files renamed with a repaired row in each, so that a limit of one file would follow none of them."""
+    names = ("list.md", "list-b.md", "list-c.md")
+    scene = Scene(world, {name: f"The file {name}.\n\n{bare(1, 2)}" for name in names})
+    scene.git("config", *setting)
+    scene.items(*INSERTED)
+    for name in names:
+        staged(scene, name, other_name(name))
+    assert scene.fix()
+    assert {numbers_of(scene.text(other_name(name))) for name in names} == {(2, 3)}
+    assert not scene.fix()
+    scene.add()
+    assert scene.found() == scene.found("staged") == []
+    scene.commit("an item inserted, three files renamed, their rows repaired")
+    assert scene.found("HEAD") == []
+    for name in names:
+        staged(scene, other_name(name), name)
+    assert scene.found() == scene.found("staged") == []
+    assert not scene.fix()

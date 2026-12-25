@@ -69,6 +69,8 @@ ASKED = [
     ((1, 2), INSERTED, (1, 1, 2), (1, 2)),
     ((1, 2), EXCHANGED, (1, 2), (1, 2)),
     ((1, 2), EXCHANGED, (2, 1), (1, 2)),
+    ((1, 2), EXCHANGED, (1, 2, 2), (1, 2)),
+    ((1, 2), EXCHANGED, (1, 1, 2), (1, 2)),
     ((1, 2), (NEW, TWO, *START), (2, 3), (2, 3)),
     ((1, 2, 3), INSERTED, (1, 2, 4), (1, 2, 4)),
     ((1, 2, 3), INSERTED, (3, 4), (3, 4)),
@@ -380,6 +382,27 @@ def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
     assert scene.found("HEAD") == []
     scene.items(NEW, *EXCHANGED)
     assert scene.fix() and numbers_of(scene.text("rules.json")) == (3, 2, 4)
+    assert scene.found() == []
+
+
+def test_two_rows_of_a_json_list_are_not_alike(world):
+    # refs: AC-draft-e3d8c0-1, UGD-8.3.2.8
+    """The last one has no comma, so each is read by itself: two items exchanged, each row follows its own."""
+    scene = Scene(world, {"rules.json": f'[\n  "{at(1)}",\n  "{at(2)}"\n]\n'})
+    scene.items(*EXCHANGED)
+    assert scene.fix() and numbers_of(scene.text("rules.json")) == (2, 1)
+    assert scene.found() == []
+    assert not scene.fix()
+
+
+def test_a_row_and_its_copy_whose_item_is_gone_are_both_refused(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """Nothing is at their address, so a question would have no address to offer."""
+    scene = listed(world, (1, 2), (ALPHA,), (1, 2, 2))
+    refused = [(one.line, one.code) for one in scene.found()]
+    assert refused == [(4, "E-CITE-IDENTITY"), (5, "E-CITE-IDENTITY")]
+    assert not scene.fix()
+    scene.write("list.md", bare(1))
     assert scene.found() == []
 
 

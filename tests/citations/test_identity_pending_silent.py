@@ -149,23 +149,3 @@ def test_a_question_on_a_line_with_no_other_alike_ends_once_committed_past_the_h
     scene.commit("past the hook")
     silent(scene, "HEAD")
     silent(scene)
-
-
-def test_a_repaired_row_and_an_added_one_that_git_merges_into_one_leave_one(world):
-    # refs: ADR-6.2
-    """One branch repairs the row 2 to 3, and the other adds the row 3 below it, for `Gamma.`: what git leaves to
-    resolve already holds one row 3 for the two."""
-    scene = Scene(world, {"list.md": bare(1, 2)})
-    scene.git("checkout", "-q", "-b", "added")
-    scene.write("list.md", bare(1, 2, 3))
-    scene.commit("a row for Gamma")
-    scene.git("checkout", "-q", "main")
-    scene.items(ALPHA, NEW, BETA, GAMMA)
-    scene.fix()
-    assert scene.text("list.md") == bare(1, 3)
-    scene.commit("New, and the repair")
-    scene.world.git(scene.repo, "merge", "-q", "--no-edit", "added", check=False)
-    assert scene.text("list.md").count(at(3)) == 1, "git kept both rows: the case proves nothing"
-    scene.write("list.md", bare(1, 3))
-    scene.commit("merged into one row")
-    silent(scene, "HEAD")

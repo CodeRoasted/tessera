@@ -74,15 +74,6 @@ def then_renamed(scene: Scene) -> None:
     scene.commit("every list renamed")
 
 
-def on_a_merged_branch(scene: Scene) -> None:
-    scene.git("switch", "-q", "-c", "work")
-    once(scene)
-    scene.git("switch", "-q", "main")
-    scene.write("other.md", "A file that cites nothing.\n")
-    scene.commit("another file")
-    scene.git("merge", "-q", "--no-ff", "-m", "merged", "work")
-
-
 def with_rows_out(scene: Scene) -> None:
     """The row left in each list is one that blame gives to its old neighbour."""
     once(scene)
@@ -91,7 +82,7 @@ def with_rows_out(scene: Scene) -> None:
     scene.commit("a row out of every list")
 
 
-HISTORIES = {once: (16, 12), then_renamed: (16, 12), on_a_merged_branch: (18, 14), with_rows_out: (16, 12)}
+HISTORIES = {once: (16, 12), then_renamed: (16, 12), with_rows_out: (16, 12)}
 """How every list was once repaired, and the git processes before the rule: of the first check, beside one `blame` for
 each list, and of the same check again. Counted on 3f8fe2c0, on Linux, the same with 2 lists and with 8."""
 
@@ -108,3 +99,37 @@ def test_a_check_costs_a_fixed_few_more_however_many_lists_were_once_repaired(wo
         costs[lists] = (sum(counted(scene).values()), sum(counted(scene).values()))
     first, again = HISTORIES[history]
     assert all(cost[0] <= first + lists + 3 and cost[1] <= again + 1 for lists, cost in costs.items()), costs
+
+
+def merged(scene: Scene, merges: int) -> None:
+    """`merges` branches, each merged once `main` went on; each inserts an item above the rows and repairs every list."""
+    items = [ALPHA, BETA, GAMMA]
+    for turn in range(merges):
+        scene.git("switch", "-q", "-c", f"work-{turn}")
+        items.insert(0, f"New {turn}.")
+        scene.items(*items)
+        assert scene.fix()
+        scene.commit(f"an item inserted, every list repaired: {turn}")
+        scene.git("switch", "-q", "main")
+        scene.write("other.md", f"A file that cites nothing, {turn}.\n")
+        scene.commit("another file")
+        scene.git("merge", "-q", "--no-ff", "-m", "merged", f"work-{turn}")
+
+
+MERGED, MERGED_AGAIN = 18, 14
+"""The git processes before the rule on such a history, counted as `HISTORIES` are, on 9fdc7dc7: the same with 1, 4 and
+8 merges."""
+
+
+def test_a_check_costs_a_fixed_few_more_however_many_merges_brought_a_repair(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    costs = {}
+    for merges, lists in ((1, 2), (4, 2), (8, 2), (8, 8)):
+        scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)},
+                      repo=built(world, f"repo-{merges}-{lists}"))
+        merged(scene, merges)
+        scene.tessr("system", "engine", "stop")
+        removed(index_root(scene.repo))
+        costs[merges, lists] = (sum(counted(scene).values()), sum(counted(scene).values()))
+    assert all(cost[0] <= MERGED + lists + 3 and cost[1] <= MERGED_AGAIN + 1
+               for (_, lists), cost in costs.items()), costs
