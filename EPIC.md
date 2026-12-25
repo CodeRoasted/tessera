@@ -13,10 +13,10 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | repaired; second review running | `--gate-contract` | its tip |
-| 2. Tests of the gate | after 0 | `--gate-tests` | |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | reviewed twice; the last five sentences and the notice of E3 are being applied | `--gate-contract` | `639cbfb5` |
+| 2. Tests of the gate | tester running, from the tests of `--compare` | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
-| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `35e82280` |
+| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
 | 6. Code of the stray copy | builder running | `--stray-build` | |
 | 7. A file name that is no UTF-8: tests, then code | tester running | `--names-tests`, `--names-build` | |
@@ -37,7 +37,7 @@ None yet.
 
 ## Questions for the owner
 
-**Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, being written); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
+**Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, done); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
 
 **Open: what E3 takes.** The condition: whoever publishes sees, before anything is written, what the gate does not look for, and the withheld titles of one word or in another case. Today `tessr kb export` writes without a word of it; the contract has only `--plan` list those titles. What it takes:
 - the export of a view that withholds something prints, before it writes, two sentences on what no policy hides (the guide's "Before you publish", KBG-1) and, under `redact`, the list that `--plan` gives, with its count of lines;
