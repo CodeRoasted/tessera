@@ -455,11 +455,11 @@ def replaced(out: Path, items: list[dict]) -> list[str]:
     changed = []
     for item in items:
         target = out / item["path"]
-        text = target.read_text("utf-8") if target.is_file() else ""
+        text = target.read_bytes().decode("utf-8") if target.is_file() else ""
         if text.count(item["old"]) != 1:
             raise Refused(f"{DECLARATION}: replace in {item['path']}: its old text is found {text.count(item['old'])} "
                           "times; expected once")
-        target.write_text(text.replace(item["old"], item["new"]), "utf-8")
+        target.write_bytes(text.replace(item["old"], item["new"]).encode("utf-8"))
         changed.append(item["path"])
     return changed
 
@@ -699,7 +699,7 @@ def main(argv: list[str]) -> int:
     except Refused as refused:
         print(f"cut: {refused}", file=sys.stderr)
         return 2
-    (out / CONFIGURATION).write_text(text, encoding="utf-8")
+    (out / CONFIGURATION).write_bytes(text.encode("utf-8"))
     documents, problems = validated(text)
     if not problems:
         changes["agents"] = agent_files(out, documents, text)
