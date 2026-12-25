@@ -56,6 +56,8 @@ since its Ledger was never fetched.
   head is a commit listed that is the parent of no other one listed, and git gives one for each branch squashed. Past
   32, none is judged, no exit code changes, and `check` and the hooks print `tessr: notice[squash]: this squash lists
   <n> separate works, more than 32: what it moved in the citations of those works is not checked`.
+- **No number of files stops a command.** Names of files whose number a branch decides go to git on its standard input,
+  or are not given to it. They never stand on a command line, whose length the system bounds.
 - **The commits that the clone does not hold** are named in their notice (ADR-6.2) five at most, then `and <n> more`.
 - **A bound is no time limit.** A file of many megabytes takes its time, and nothing here cuts it.
 
@@ -252,19 +254,34 @@ rule that a person writes the trust file holds nothing off there.
 
 ### 2.10. What a stranger wrote is no part of a command that Tessera prints
 
-An agent does what a `next:` says. These rules hold for every line of a finding, a refusal or a notice, of every
-command, and for the text of a document, of a commit or of a file's name.
+An agent does what a `next:` says, and reads it in haste. These rules hold for every line of a finding, a refusal or a
+notice, of every command. The text is one that a stranger may have written: a title, the name of a file or of a branch,
+a declared name, or the words of a commit.
 
-- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. No title
-  stands there.
-- **A title is said outside the command**, between double quotes, with a backslash before each double quote and each
-  backslash that it holds. So nothing in it closes the quotes: `if you meant "Say \"go\"": tessr fix`.
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument.
+- **In the rest of a `next:`, it stands only where it is plain.** It then holds none of `"`, `\`, `` ` ``, `$`, `;`,
+  `&&` and `||`, no colon before a space, and no character that is escaped (below). A title has 80 characters at most. A
+  title, and a text that holds a space, stand between double quotes.
+- **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
+
+  | In place of | The `next:` says |
+  |---|---|
+  | `if you meant "<old title>"` | `if you meant what <address> cited before` |
+  | `if you meant "<new title>"` | `if you meant what <address> cites now` |
+  | `<address> being "<new title>" now` | `<address> being what it cites now` |
+  | `if it meant "<title>"` | `if it meant what <address> holds there` |
+  | `if it is <id>, "<title>"` | `if it is <id>` |
+  | the name of a file, a branch or a declared name | `the file named above`, `the branch named above`, `the name above` |
+
+  Where neither held the text, `found` ends with it: `; <address> cites "<new title>" now`, or `; <id> was granted as
+  "<title>"`.
+- **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
+  it holds.
 - **No control character is printed.** Each one is written as its escape: `\n`, `\r`, `\t`, `\x1b`, `\u009b`. So are a
   separator of lines or paragraphs and a mark that turns the direction of the text, `\u2028`, and a byte that is no
   UTF-8, `\xff`. Any other character is printed as it is.
-- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename <the name, escaped>
-  to a name with none of the characters written here as an escape, then run the command again`. For a ref, ADR-29.2.4
-  holds.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `give what is written above
+  with an escape a name that needs none, then run the command again`. For a ref, ADR-29.2.4 holds.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
   `--json`, which has JSON's own escapes.
 
@@ -278,7 +295,8 @@ command, and for the text of a document, of a commit or of a file's name.
   number's document. It takes no finding away, since the lines it keeps have the verdict of a check told nothing.
 
 **The commits after a `git reset`** are read from the clone's files for every account but root, since a git process for
-each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone.
+each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone. The date of a
+commit shortens that reading only where it is no later than the clock: past it, the history alone gives the order.
 
 ## 3. Why
 
@@ -295,6 +313,8 @@ each would break the cost that AC-642 sets. What cannot be read so is asked of g
 - **Why `MERGE_MSG` is read at all.** Left unread, a squash whose lines are kept would lose the finding of a number's
   document, and pass.
 - **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
+- **Why these marks are not plain.** A double quote ends the title. The others open or join commands, in a shell or in
+  a `next:`. `<`, `>` and one `&` or `|` do nothing between double quotes.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
@@ -342,7 +362,9 @@ read, an agent works from documents that this account wrote.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-39.3 gives.
 
-- **Taking the quotes out of a title.** Two titles would read as one.
+- **Repeating every title in a `next:`, its double quotes escaped.** A reader in haste, as an agent can be, takes what
+  follows an escaped quote for words of ours.
+- **Repeating none.** The two titles are what tells the author which line to take, and nearly every title is plain.
 - **Naming a file by its escape in a command.** `git diff` prints nothing for a name that no file has, which reads as no
   difference.
 
