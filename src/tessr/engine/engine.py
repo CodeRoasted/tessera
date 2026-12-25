@@ -750,7 +750,8 @@ class Engine:
             read = self._advanced(job, self.advancing) if advance else job
             if self.is_question(method, path, body):
                 read = self._question(read)
-            if door == MCP_DOOR and (method, path) in FETCHED_FIRST and not isinstance(self.service, KnowledgeService):
+            waits = (method, path) in FETCHED_FIRST if door == MCP_DOOR else (method, path) == FIND
+            if waits and not isinstance(self.service, KnowledgeService):
                 def fetched_first() -> Any:
                     _fetched_first(self)
                     return self.read(read, progress)
@@ -897,7 +898,7 @@ def _pair(body: dict[str, Any]) -> tuple[Any, Any]:
 def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable[[], Fetched | None] | None:
     """The lazy fetch a `check`, `brief`, `resolve` or `status` request asks for with `"lazy_fetch": true` (ADR-26.2.8,
     ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other: the MCP door runs no
-    lazy fetch, and its reads in a clone that never fetched its ledgers wait for the session's fetch instead
+    lazy fetch, and its reads in a clone that lacks a Ledger a fetch could bring wait for the session's fetch instead
     (`_fetched_first`, ADR-22.2.5). Its Ledgers are fetched on the serial queue, as every Ledger fetch is, under `LAZY_FETCH_SECONDS` counted
     from the moment the run asks for it: its wait in the queue, behind a side effect, counts, and the run waits for it
     no longer than the deadline (`lazy_fetch` runs no git once it has passed). Its foreign scopes are then fetched on
@@ -935,8 +936,8 @@ def _session(engine: Engine) -> dict[str, Any]:
 
 
 def _session_queued(engine: Engine) -> str | None:
-    """The remote of the session's fetch queued or running, which this call queues where none is and the clone never
-    fetched its ledgers (`Service.session_asked`); None when none is. A fetch it queues runs on the serial queue, under
+    """The remote of the session's fetch queued or running, which this call queues where none is and a fetch could
+    bring a declared Ledger that the clone lacks (`Service.session_asked`); None when none is. A fetch it queues runs on the serial queue, under
     `SESSION_FETCH_SECONDS` counted from its asking (`Service.session_fetch`)."""
     remote, queue = engine.service.session_asked()
     if queue:
@@ -966,9 +967,9 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
 
 
 def _session_started(engine: Engine) -> None:
-    """At the door's admission: in a clone that never fetched its ledgers, the session's fetch queued and its cold scan
-    started beside it, as `POST /v1/session` starts them (ADR-3.2, ADR-22.2.5), waiting for neither. A refusal here is
-    the first read's own to give, as before that read (`_fetched_first`)."""
+    """At the door's admission: in a clone that lacks a Ledger a fetch could bring, the session's fetch queued and its
+    cold scan started beside it, as `POST /v1/session` starts them (ADR-3.2, ADR-22.2.5), waiting for neither. A
+    refusal here is the first read's own to give, as before that read (`_fetched_first`)."""
     def ask() -> None:
         try:
             _session_queued(engine)
@@ -978,8 +979,8 @@ def _session_started(engine: Engine) -> None:
 
 
 def _fetched_first(engine: Engine) -> None:
-    """Before an MCP read (`FETCHED_FIRST`, ADR-22.2.5): in a clone that never fetched its ledgers, the session's fetch
-    queued as `POST /v1/session` queues it, under its gates, then waited for until it ends, at most to its own deadline
+    """Before an MCP read (`FETCHED_FIRST`, ADR-22.2.5) and `tessr find` in a shell (ADR-36.2): where a fetch could bring
+    a declared Ledger that the clone lacks, the session's fetch queued as `POST /v1/session` queues it, under its gates, then waited for until it ends, at most to its own deadline
     (`Service.session_wait`). Asked in a request scope of its own, so the read that follows remembers nothing it read
     before the fetch. A refusal here is the read's own to give: the read, which asks the same configuration, gives it."""
     def ask() -> None:
@@ -1003,8 +1004,9 @@ def _session_fetch(engine: Engine, remote: str) -> bool:
         return False
 
 
+FIND = ("POST", "/v1/find")
 FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POST", "/v1/check"), ("GET", "/v1/status"),
-                           ("POST", "/v1/list"), ("POST", "/v1/find"), ("POST", "/v1/cites"), ("POST", "/v1/citers")})
+                           ("POST", "/v1/list"), FIND, ("POST", "/v1/cites"), ("POST", "/v1/citers")})
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
 answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
 

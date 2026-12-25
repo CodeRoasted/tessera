@@ -220,7 +220,7 @@ def test_hint_and_kinds_say_what_a_pull_left_and_answer_once_it_is_fetched(world
     said = {}
     for tool in sorted(("hint", "kinds"), key=lambda name: name != first):
         said[tool] = hinted(door) if tool == "hint" else rows_of(door)
-    assert said["hint"] == ("unfetched", set())
+    assert said["hint"] == ("unfetched", {"DOC-1"})
     assert said["kinds"] == {"doc": (2, "DOC-2"), "notes": (1, "NOTE-1"), "specs": (None, None), "aaa": (None, None)}
     world.git(clone, "remote", "set-url", "origin", url)
     ok(world.tessr(clone, "system", "fetch"))
