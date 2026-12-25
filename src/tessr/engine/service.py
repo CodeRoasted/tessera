@@ -4131,6 +4131,8 @@ class Service:
         ownfiles.allow(self.worktree, REGISTRIES_FILE)
         for hook in HOOKS:
             ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), self._hook_path(hook)))
+        if is_root():  # git writes its own configuration by its path, after the hooks
+            self._fetch_lines(plan=True)
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
@@ -4146,6 +4148,7 @@ class Service:
         if state.local_mode or not fetchlines.is_remote(self.git, state.remote):
             return None, False
         repair = fetchlines.plan(self.git, state.remote)
+        fetchlines.allow(self.git, repair)
         if not plan:
             fetchlines.apply(self.git, repair)
         view = self.allocator(state).fetched_view()

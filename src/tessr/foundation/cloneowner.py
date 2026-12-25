@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -17,6 +17,7 @@ from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
+_KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
 
@@ -72,10 +73,11 @@ def _names(value: str, place: str) -> bool:
     return os.path.realpath(value) == place
 
 
-def untrusted(place: str, found: str, owner: int) -> TesseraError:
-    """The refusal of the clone or the store `place`, whose folder `found` belongs to `owner`."""
+def untrusted(place: str, found: str, owner: int, message: str = "root's command in the clone of another account",
+              served: str = _SERVED) -> TesseraError:
+    """The refusal of the clone, the store or the knowledge folder `place`, whose folder `found` belongs to `owner`."""
     who = account(owner)
-    return fail(UNREACHABLE, place, "root's command in the clone of another account", _SERVED,
+    return fail(UNREACHABLE, place, message, served,
                 f"{found}, which belongs to {who}", f"run it as {who}")
 
 
@@ -165,6 +167,41 @@ def enter_cache(root: Path) -> str:
         raise opened.foreign_cache(near, above.owner)
     opened.hold([above], ROOT)
     return whole
+
+
+def enter_knowledge(holder: Path, folder: str, files: Callable[[Path], list[Path]]) -> None:
+    """Root's process may read the knowledge folder `folder` of `holder`, which it found and nobody named (ADR-3.2.2): `holder`
+    and each folder below it are root's, a link among them and what it leads to included, and it is then read by its path; or
+    `safe.directory` names `holder`, and the folder is held open, each of `files` of it a file that its owner may read. Any
+    other is refused before a file is opened."""
+    if not is_root():
+        return
+    _python()
+    at, owners = str(holder), [_owned(str(holder))]
+    for part in folder.split("/"):
+        at = f"{at.rstrip('/')}/{part}"
+        owners += [(at, os.lstat(at).st_uid), _owned(at)]
+    other = next(((path, owner) for path, owner in owners if owner != ROOT), None)
+    if other is None:
+        return
+    if not named(str(holder)):
+        raise untrusted(str(holder / folder), *other, message="root's command in the knowledge folder of another account",
+                        served=_KNOWLEDGE)
+    top = opened.open_folder(os.path.realpath(holder))
+    with opened.spot_below(top, f"{top.path.rstrip('/')}/{folder}/.") as spot:
+        kept = Folder(os.path.dirname(spot.path), os.dup(spot.folder))
+    kept.owner = other[1]
+    kept.group = os.stat(other[0]).st_gid
+    before = opened.CLONE.owner
+    opened.hold([kept], other[1])
+    opened.CLONE.lent = kept.path
+    opened.refuse_misplaced(files(Path(kept.path)))
+    opened.hold([], before)
+
+
+def _owned(path: str) -> tuple[str, int]:
+    """The folder that `path` leads to, and its owner."""
+    return os.path.realpath(path), os.stat(path).st_uid
 
 
 def store(path: Path) -> None:

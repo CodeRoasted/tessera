@@ -56,7 +56,7 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from .. import product_version, quantity
-from ..foundation.errors import TesseraError, fail, recorded, rendered
+from ..foundation.errors import TesseraError, fail, recorded, rendered, shown_answer
 from ..foundation.gitio import Git
 from ..foundation.logstamp import trace
 from ..foundation.runtime import is_terminal
@@ -330,6 +330,7 @@ def _card_markdown(card: dict[str, Any]) -> str:
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
     header line, as `tessr explain` prints it. A foreign node's card that no local clone opens ends with the setting
     that would (`clone_setting`, ADR-33.2.5)."""
+    card = shown_answer(card)
     if card.get("global") and card["title"]:
         head = f"**{card['title']}**"
     else:
@@ -363,6 +364,7 @@ def _tooltip(card: dict[str, Any]) -> str:
     `ADR-3 · One engine per clone, thin doors · adr · docs/adr/ADR-003-….md:1 · bound`. It wraps after a separator
     (`BREAK` after each ` · `) or between two words of the title, never inside the path (`JOIN` after each of its
     hyphens and slashes); the address, which a break opportunity follows three characters on, is never cut either."""
+    card = shown_answer(card)
     title = [card["title"].replace(" ", f" {BREAK}")] if card["title"] else []
     where = re.sub(r"([-/])", rf"\1{JOIN}", _where(card))
     head = [] if card.get("global") and card["title"] else [card["address"]]
@@ -1200,7 +1202,7 @@ class Server:
         else:
             raise ResponseError(INVALID_REQUEST, f"{BRIEF_COMMAND} takes [{{\"address\": string}}] or "
                                                  f"[uri string, {{\"line\": int, \"character\": int}}]")
-        return brief_text(payload, UNPAINTED, False)
+        return brief_text(shown_answer(payload), UNPAINTED, False)
 
     # -- notifications and diagnostics -----------------------------------------------------------------
 

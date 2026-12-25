@@ -25,7 +25,7 @@ from ..foundation import environment as environments
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.opened import is_root, open_private, read
+from ..foundation.opened import is_root, lent, open_private, read
 from ..foundation import clonefiles, denied, cloneowner
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step, nameless, no_room, no_room_refusal,
                                   remove, said, unwritten, write_whole)
@@ -880,7 +880,8 @@ class Client:
         if self.kb is None:
             env = environments.tied(env, os.path.abspath(self.worktree), self.runtime.git_dir)
         argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
-                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--session"] if session else [])]
+                "--repo" if self.kb is None else "--kb", str(self.worktree), *(["--lent"] if self.kb is not None and lent(self.kb) else []),
+                *(["--session"] if session else [])]
         ready: tuple[int, int] | None = None
         try:
             with log:

@@ -81,8 +81,17 @@ a folder found above the current one: far above what each holds."""
 
 def read_plain(path: Path, limit: int) -> bytes:
     """The bytes of the regular file that `path` leads to, `limit` at most, the read retried as `read_bytes` is. A pipe, a
-    device or a longer file is an `OSError`, asked of what was opened, with no wait and nothing more read."""
+    device or a longer file is an `OSError`, asked of what was opened, with no wait and nothing more read. In a knowledge
+    folder of another account that root found, it is read as a file of its clone is."""
+    def within(data: bytes) -> bytes:
+        if len(data) > limit:
+            raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
+        return data
+
     def content() -> bytes:
+        if opened.lent(path):
+            with opened.stream(path) as file:
+                return within(file.read(limit + 1))
         fd = os.open(path, os.O_RDONLY | BINARY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
         try:
             mode = os.fstat(fd).st_mode
@@ -91,12 +100,9 @@ def read_plain(path: Path, limit: int) -> bytes:
             if not stat.S_ISREG(mode):
                 raise OSError(errno.EINVAL, "not a regular file", str(path))
             with open(fd, "rb", closefd=False) as file:
-                data = file.read(limit + 1)
+                return within(file.read(limit + 1))
         finally:
             os.close(fd)
-        if len(data) > limit:
-            raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
-        return data
 
     read: list[bytes] = []
     _retried(lambda: read.append(content()))

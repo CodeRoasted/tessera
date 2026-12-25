@@ -12,8 +12,8 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from ..foundation import cloneowner
-from ..foundation.opened import is_root
+from ..foundation import clonefiles, cloneowner
+from ..foundation.opened import is_root, lent
 
 ENV = "TESSR_KB_DIR"
 DEFAULT = ".tessera/kb"
@@ -35,8 +35,19 @@ def held(cwd: Path, allow: Callable[[Path], None]) -> Path | None:
     for directory in (cwd, *cwd.parents):
         allow(directory / DEFAULT)
         if os.path.isdir(directory / DEFAULT):
+            enter(directory)
             return directory / DEFAULT
     return None
+
+
+def enter(holder: Path) -> None:
+    """The knowledge folder that `holder` holds, found and not named: root reads it once it trusts it (ADR-3.2.2)."""
+    def read(folder: Path) -> list[Path]:
+        from .verify import signature_path  # here: it reads this module
+
+        return [folder / TRUST_FILE, *(each for entry in files(folder) for each in (entry, signature_path(entry)))]
+
+    cloneowner.enter_knowledge(holder, DEFAULT, read)
 
 
 def resolved(folder: Path) -> str:
@@ -68,5 +79,6 @@ def opened_cache(folder: Path, environ: dict[str, str]) -> Path:
 
 def files(folder: Path) -> list[Path]:
     """Every `*.kb.zip` of the folder, not below it, in the order of their names' bytes."""
-    found = [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and os.path.isfile(entry)]
+    found = [folder / name for name in clonefiles.names(folder) if name.endswith(SUFFIX)] if lent(folder) else \
+        [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and os.path.isfile(entry)]
     return sorted(found, key=lambda entry: entry.name.encode("utf-8", "surrogateescape"))

@@ -133,14 +133,19 @@ def plan(git: Git, remote: str) -> Repair:
 def apply(git: Git, repair: Repair) -> None:
     """Write `repair` to the clone's own configuration: each removed value unset by its bytes, then each written one
     added after the values its remote holds (`git config --local --add`)."""
-    if repair.removed or repair.wrote:
-        _own_file(git)
+    allow(git, repair)
     for line in dict.fromkeys(repair.removed):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)
     for value in repair.wrote:
         git.check("config", "--local", "--add", f"{_KEY_START}{repair.remote}{_KEY_END}", value)
     forget(_read_key(git))
+
+
+def allow(git: Git, repair: Repair) -> None:
+    """Root's command refused before it writes a file, where `repair` changes the configuration through a link."""
+    if repair.removed or repair.wrote:
+        _own_file(git)
 
 
 def _own_file(git: Git) -> None:

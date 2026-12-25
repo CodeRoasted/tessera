@@ -43,7 +43,7 @@ from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, answer_seconds, engine_settings
-from ..registries.allocator import Fetched, LedgerLost
+from ..registries.allocator import Fetched
 from ..registries.index import deriving
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
@@ -57,6 +57,7 @@ from . import limits
 from .environments import Environments
 from .folder import written_from
 from .kbservice import KnowledgeService
+from ..kb import kbfolder as folders
 from .connections import Connection, Connections, HeadReaders, Prefixed
 from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
@@ -865,7 +866,8 @@ class Engine:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
         2), read on the command's own reader (`Service.seen`) and written before the command answers:
         by `moved`, `advancing` for a read, `Service.advance` for a side effect, which the queue runs. A command that
-        raised read nothing it answers by. One refused for a mark names what it did before (`Acted.told`, ADR-2.2)."""
+        raised read nothing it answers by. One refused for a Ledger that went to another
+        history, whichever it is, names what it did before (`Acted.told`, ADR-2.2)."""
         def run() -> Any:
             with acted.acting(self.service.worktree, self.service.runtime.git_dir) as act:
                 try:
@@ -874,7 +876,9 @@ class Engine:
                     if seen:
                         moved(seen)
                     return answer
-                except LedgerLost as refused:
+                except TesseraError as refused:
+                    if not any(diagnostic.code == "E-ALLOC-REGRESSION" for diagnostic in refused.diagnostics):
+                        raise
                     raise act.told(refused) from refused
         return run
 
@@ -1928,7 +1932,8 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 
 
-def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
+def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
+                    lent: bool = False) -> int:
     """The engine of the knowledge folder at `folder` (ADR-30.2.7), served as a clone's is (`serve`): its lock and its
     `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the engine
     has told its client it is ready, beside the first requests (`KnowledgeService.start`): started before, it would
@@ -1937,7 +1942,12 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     settings = _settings()
     if settings is None:
         return 1
-    service = _opened(lambda: KnowledgeService(folder))
+    def opened() -> KnowledgeService:
+        if lent:
+            folders.enter(folder.parents[1])
+        return KnowledgeService(folder)
+
+    service = _opened(opened)
     if service is None:
         return 1
     return _serve(service, settings, "knowledge folder", lambda: None, ready, serving, service.start)
@@ -2094,6 +2104,8 @@ def main() -> int:
     served = parser.add_mutually_exclusive_group(required=True)
     served.add_argument("--repo", help="the clone to serve")
     served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
+    parser.add_argument("--lent", action="store_true",
+                        help="the knowledge folder is another account's, found and not named: root trusts it first (ADR-3.2.2)")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
@@ -2102,7 +2114,7 @@ def main() -> int:
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
-        return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
+        return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving, args.lent)
     gitio.look_behind_launcher(log.write)
     return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
 

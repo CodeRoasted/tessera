@@ -1493,6 +1493,7 @@ _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 def operand(word: str) -> str:
     """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
+    word = word.of if isinstance(word, _Shown) else word
     return word if _SHELL_SPECIAL.search(word) is None and visible(word) == word else quoted(word)
 
 
@@ -1508,24 +1509,57 @@ def command(verb: str, operands: Iterable[str], *options: str) -> str:
 def quoted(word: str) -> str:
     """`word` quoted as one operand of a suggested command, whatever it holds: between double quotes, the form a
     declared name takes in a suggestion, unless a character of it stays special there, else in the single-quoted form
-    of `shlex.quote`; one that holds a line feed or a character that a terminal obeys, in the form of `$'…'`, which bash, zsh
-    and ksh read, so that it adds no line to what is printed."""
+    of `shlex.quote`; one that holds a character of `_UNSEEN`, between `$'` and `'`, which bash and zsh
+    read back as the same bytes (ADR-26.2.24.11)."""
+    word = word.of if isinstance(word, _Shown) else word
     if visible(word) != word:
-        return "$'" + visible(word.replace("\\", "\\\\").replace("'", "\\'")) + "'"
+        return "$'" + _UNSEEN.sub(_escaped_bytes, word.replace("\\", "\\\\").replace("'", "\\'")) + "'"
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
-_UNSEEN = re.compile("\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]")
-"""What a terminal obeys or hides in place of showing it: a control character, but a tab and the end of a line, and a mark
-that turns the direction of the text or ends a line that no line feed ends."""
+_UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+"""What no value may put in a line that Tessera composes (ADR-26.2.24.11): a control character, a separator of lines, a mark
+that turns the direction of the text, and a byte that is no UTF-8, as Python holds it."""
+_NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _escape(found: re.Match[str]) -> str:
+    code = ord(found[0])
+    if found[0] in _NAMED:
+        return _NAMED[found[0]]
+    return f"\\x{code:02x}" if code < 0x80 else f"\\x{code - 0xdc00:02x}" if 0xdc80 <= code <= 0xdcff else f"\\u{code:04x}"
+
+
+def _escaped_bytes(found: re.Match[str]) -> str:
+    """The escape that a shell reads back as the same bytes in any locale: past ASCII, each byte's own."""
+    if found[0] in _NAMED:
+        return _NAMED[found[0]]
+    code = ord(found[0])
+    held = bytes([code - 0xdc00]) if 0xdc80 <= code <= 0xdcff else found[0].encode("utf-8", "surrogatepass")
+    return "".join(f"\\x{byte:02x}" for byte in held)
 
 
 def visible(text: str, lines: bool = False) -> str:
-    """`text`, which may come from outside, a path, a name or git's words, as it may be printed: each character that a
-    terminal obeys written as its escape, so that nothing in it writes a line of Tessera's or hides one. `lines`: a text whose
-    own lines are kept, such as a diff; else a line feed is an escape too."""
-    shown = _UNSEEN.sub(lambda found: f"\\x{ord(found[0]):02x}" if found[0] < "\x80" else f"\\u{ord(found[0]):04x}", text)
-    return shown if lines else shown.replace("\r", "\\r").replace("\n", "\\n")
+    """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
+    of `_UNSEEN` as its escape. `lines`: a text whose own lines are kept, such as a diff."""
+    if not lines:
+        return _UNSEEN.sub(_escape, text)
+    return "\n".join(visible(line[:-1]) + "\r" if line.endswith("\r") else visible(line) for line in text.split("\n"))
+
+
+class _Shown(str):
+    """A value as a line shows it, with the value itself, which a command that names it needs (`operand`)."""
+
+    of: str
+
+
+def _shown(text: str, lines: bool) -> str:
+    seen = visible(text, lines)
+    if seen == text:
+        return text
+    shown = _Shown(seen)
+    shown.of = text
+    return shown
 
 
 _ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
@@ -1534,13 +1568,21 @@ _ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders
 """The fields of an answer that hold a path, a name, an address or a command."""
 
 
+_DOCUMENT = ("text", "table_header")
+"""The fields of a brief's node that hold the text of its document."""
+
+
 def shown_answer(answer: Any, field: str = "") -> Any:
     """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path, a
-    name or a command. The JSON form prints the answer itself."""
+    name or a command. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
+    itself."""
     if isinstance(answer, str):
-        return visible(answer, lines=field not in _ON_ONE_LINE)
+        return answer if isinstance(answer, _Shown) else _shown(answer, field not in _ON_ONE_LINE)
     if isinstance(answer, dict):
-        return {visible(key) if isinstance(key, str) else key: shown_answer(value, key) for key, value in answer.items()}
+        shown = {_shown(key, False) if isinstance(key, str) else key: shown_answer(value, key) for key, value in answer.items()}
+        if field == "node":
+            shown.update((key, answer[key]) for key in _DOCUMENT if key in answer)
+        return shown
     if isinstance(answer, (list, tuple)):
         return type(answer)(shown_answer(item, field) for item in answer) if type(answer) in (list, tuple) else answer
     return answer

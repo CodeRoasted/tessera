@@ -65,6 +65,9 @@ class Clone:
         self.folders: dict[str, Folder] = {}
         self.owner = ROOT
         self.umask: int | None = None
+        self.lent: str | None = None
+        """The knowledge folder of another account that this process found and that root's configuration trusts: its files are
+        read from the open folder, as those of a clone."""
         self.unsealed: dict[str, int] = {}
         """When the packs of each open git directory last changed, as `runtime.unseal` read it."""
 
@@ -82,6 +85,11 @@ def hold(folders: list[Folder], owner: int) -> None:
 def of_another() -> bool:
     """Whether this process is root's in the clone of another account."""
     return is_root() and CLONE.owner != ROOT
+
+
+def lent(path: str | os.PathLike[str]) -> bool:
+    """Whether `path` is, or lies in, the knowledge folder of another account that this process opened."""
+    return CLONE.lent is not None and (os.path.abspath(path) + "/").startswith(CLONE.lent + "/")
 
 
 def beyond(path: str | os.PathLike[str]) -> bool:
