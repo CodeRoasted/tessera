@@ -16,8 +16,8 @@ stopped for editing a section nobody cites.
 - **A Citation means the title its Address held at the commit that introduced the citing line**, found by plain blame
   (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, the diff algorithm fixed on the command line).
   Git blames in the object view (ADR-29.2.5), text not yet committed included, where no setting and no replace ref of
-  the clone reaches it. A line not yet committed means what its Address holds in the Judged tree, unless it is a line
-  of `HEAD` in which Addresses alone changed (below).
+  the clone reaches it. A line not yet committed means what its Address holds in the Judged tree, unless it is a line of
+  `HEAD` in which Addresses alone changed (below).
 - **A pending change is read against `HEAD`, never against a step in between** (AC-draft-e3d8c0-1). Nothing records what
   stood between `HEAD` and the tree, so `check` and `tessr fix` give one answer for one state, whatever led to it.
   - **What it guarantees.**
@@ -26,8 +26,8 @@ stopped for editing a section nobody cites.
     - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as neither or both,
       `check` asks, and `tessr fix` leaves it.
     - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
-      ends on a wrong item unasked, but for a row written by another branch's numbers (below). Two changes in one commit
-      can read as another one: the silent cases below.
+      ends on a wrong item unasked, but for a row written by another branch's numbers and for three merges (below). Two
+      changes in one commit can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
     the tree is `HEAD`'s when the two are alike, in one file. The last element of a JSON list has no comma, so it is not
     alike to those above it. Each section that `HEAD`'s line cites is followed from `HEAD` to the tree.
@@ -154,7 +154,11 @@ stopped for editing a section nobody cites.
       repaired, are this row's.
     - The side that went on is believed. What a parent says rests on the commit that wrote the row it speaks of. It is
       set aside where another parent holds that commit and says another section by a commit that the first does not
-      hold. Where each of the two holds the other's commit, neither is set aside.
+      hold. Where each of the two holds the other's commit, neither is set aside. The older row is kept all the same
+      where the merge can hold it as it was: the other section stood in its parent too, and each row that this parent
+      holds for it, if any, is another row of the merge. So an author who takes the old rows of one side whole, over the
+      repair of the other, is asked. It is not kept where the merge's lines alike are all the other parent's and its own
+      parent rewrote none of them since the two parted, for git gives these with no conflict.
     - One section said, by a parent that can tell, is the meaning. Two sections are asked about, and so is a row that no
       parent can tell, or one that a parent holds with a question left.
     - Where no parent says anything of a Citation in a line that one of them holds alike, the merge's author wrote it,
@@ -175,7 +179,7 @@ stopped for editing a section nobody cites.
     it was rewritten, that rule decides for each line that the tip proves. The line is then neither read against `HEAD`
     or a parent nor asked about here.
   - **What stays silent: two changes in one commit that read as another one.** `check` sees `HEAD` and the tree, and
-    nothing between. These histories can end wrong with nothing asked:
+    nothing between. These histories can end wrong with nothing asked, and `tessr fix` can then move a right row:
     - **A line is written or reworded, and an item moves after it.** It cannot be asked about. An item inserted with its
       own Citation leaves the same files, and a line that `HEAD` does not hold has nothing in it that could answer. A
       row so written can also stand where the repair would write: from the row 1.1, after two insertions, 1.2 and 1.3
@@ -195,17 +199,28 @@ stopped for editing a section nobody cites.
     - **The author of a merge writes the Address of one side with the words of the other,** and the line has the bytes
       of the other side's own, as it was or as repaired. It is read as that side's. A question there would also meet
       lines rightly repaired in a merge. It ended wrong in 3 lists of 2,009 merges drawn.
+    - **Git drops a choice in a merge.** One side repairs a line, then its author writes it for another section, in the
+      bytes that it had where the two sides parted. Git sees no change on that side and takes the other one's repair
+      with no conflict. The line reads as that other side's, and `tessr fix` follows its section. Both sections are
+      known, but not which side chose and which one repaired. A question there would also meet an author who answers a
+      conflict with the line that one side wrote for another section: 119 lists asked about in 1,008 merges drawn,
+      against 100, and nearly all of the 19 were right.
+    - **Git joins two lists that both sides rewrote.** From 1.1, 1.2, one side adds a row for Beta, 1.2, 1.1, 1.2. The
+      other writes both rows for Beta, then exchanges the two items and repairs, 1.1, 1.1. Git gives 1.2, 1.1, 1.1 with
+      no conflict. The row 1.2 was added for Beta, and reads as Alpha's, repaired. To tell it, the rows would have to be
+      read where the two sides parted too.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
 
     **One change can read so too: a row written by the numbers of another branch.** Main moves an item, and a branch
     that does not hold the move writes a row for it, or gives a row another Address. A merge keeps the branch as a
-    parent, and tells. A squash, a cherry-pick or a patch leaves a commit where the item stands at one place before and
-    after, and the row reads as an author's choice. A question there would meet every row that an author adds. For a
-    squash, the way out is on the branch: before it, merge the Default branch into the branch, run `tessr fix` and
-    answer what is asked, and do it again if the Default branch moves. For a cherry-pick or a patch, the author checks
-    the rows it adds.
+    parent, and tells. A squash, a rebase, a cherry-pick or a patch leaves a commit where the item stands at one place
+    before and after, and the row reads as an author's choice. So it does where the author answers a conflict there with
+    the branch's old row, over the Default branch's repair. A question there would meet every row that an author adds.
+    For a squash, the way out is on the branch: before it, merge the Default branch into the branch, run `tessr fix` and
+    answer what is asked, and do it again if the Default branch moves. For the three others, the author checks the rows
+    they add, and each conflict answered.
 
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
@@ -1023,8 +1038,8 @@ stopped for editing a section nobody cites.
 - **A record's key names exactly the bytes its value was computed from** (2026-10-28). A key that holds a git blob id
   holds a value computed from that blob's bytes; a value computed from any other bytes is keyed by their own SHA-256,
   never by a blob id. A record written before this rule lies under another build's directory and is never read, since a
-  poisoned record cannot be told from an honest one. An object that git does not hold has no bytes: the read is refused
-  `E-GIT`, and nothing is recorded, so the answer is right once the object is back.
+  poisoned record cannot be told from an honest one. An object that the store
+  lacks is fetched or refused, and never recorded as absent (ADR-29.2.5).
 - **A record belongs to the build that wrote it, and the index holds one build's records** (AC-295).
   Records live under `$GIT_DIR/tessera/index/<build>/<kind>/`,
   `<build>` the build digest's 64 hex digits (UG-21.1), the digest of the package's bytes and its stated version.
