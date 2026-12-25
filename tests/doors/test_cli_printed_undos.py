@@ -188,15 +188,22 @@ SETTINGS = {
     "crlf": {"core.autocrlf": "true"},
     "display": {"color.ui": "always", "diff.noprefix": "true", "diff.external": "false", "diff.renames": "copies"},
     "strict": {"apply.whitespace": "error-all", "diff.mnemonicPrefix": "true", "diff.context": "0"},
+    "drivers": {"diff.mine.command": "false", "diff.mine.textconv": "false"},
 }
+"""What a reader's git may be set to. The `drivers` go with `ATTRIBUTES`."""
+ATTRIBUTES = "*.md diff=mine\n*.toml -diff\n"
 
 
 @pytest.mark.parametrize("settings", SETTINGS.values(), ids=SETTINGS)
 def test_the_undo_of_a_clear_gives_the_same_bytes_under_the_settings_of_its_reader(world, tmp_path, settings):
     # refs: AC-462, ADR-26.2.24.2
     at = installed(world, tmp_path, strangers=False)
+    write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8") + "# a line that ends on spaces   \n")
+    world.git(at.repo, "commit", "-q", "-m", "Our own words", "--", CONFIG)
     for key, value in settings.items():
         world.git(at.repo, "config", key, value)
+    if "diff.mine.command" in settings:
+        write_lf(at.repo / ".git/info/attributes", ATTRIBUTES)
     if "core.autocrlf" in settings:
         for path in world.git(at.repo, "ls-files").splitlines():
             (at.repo / path).unlink()
