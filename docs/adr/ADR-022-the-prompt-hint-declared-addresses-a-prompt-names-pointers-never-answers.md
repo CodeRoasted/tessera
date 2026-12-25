@@ -749,7 +749,8 @@ clones per case, the first prompt meets three such answers:
 - **The prompt's path reads no table computed from every document.** The title table already followed this rule.
   The Global registry's creation now follows it too: the engine builds it in the background, in the build that builds
   the title table and before it, and a prompt that finds it missing gets a partial answer. Under `unfetched` the
-  hint never reads that creation where the Global registry's Ledger is one a fetch could bring: the whole answer at that
+  hint never reads that creation where the Global registry's Ledger is one a fetch could bring, which the refs and the
+  engine's memory of its last fetch tell, with no history read (section 2.5): the whole answer at that
   state is not the knowledge the remote holds.
 - **The door waits for an engine it starts, within its deadline.** With no engine running, the door requests a start
   and waits for it until the 1 000 ms deadline, then sends the prompt with what remains. Past the deadline, at a
@@ -838,8 +839,11 @@ with addresses and names instead of the `unfetched` line.
   engine for the session's fetch. The engine queues it only where a fetch could bring a declared Ledger that the clone
   lacks, by this one rule, which every read follows.
 - **A Ledger that a fetch could bring.** In Remote mode, a clone that holds no declared Registry's Ledger, or where a
-  number landed after the declaration of a Registry whose Ledger it lacks (ADR-2.2), may lack each absent Ledger, the
-  Global registry's included, because it never fetched it. A fetch of the ledgers that succeeds answers: a Ledger that
+  number landed after the declaration of a Registry whose Ledger it lacks (ADR-2.2), may lack each absent Ledger because
+  it never fetched it. The absent Ledger of a Global registry that the Default branch declares is always such a one, by
+  itself: no row states a number, so nothing in the clone tells (ADR-23.2.6). It changes nothing for the other absent
+  ledgers, which are judged as before.
+  A fetch of the ledgers that succeeds answers: a Ledger that
   it did not bring does not exist yet, and its Registry is read from the files (ADR-8.2), in a fork as in a team that
   has not converged it. A read is refused, or leaves out, the Registry of such a Ledger alone.
   - **What tells that a fetch answered:** the engine keeps in memory the commit of the default branch that its last
@@ -977,18 +981,20 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every
   side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`.
 - **The answer.** The read is judged at the view the fetch left, as a read sent after a `tessr system fetch` is. It is
-  no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
-  ADR-8.2's precondition reads the view alone.
+  no lazy fetch: `"fetched"`, in an answer that has the key, which `find`'s has not, stays `null`, and its texts are
+  those of a read that fetched nothing (ADR-26.2.8), and ADR-8.2's precondition reads the view alone.
 - **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
   the view as it was, and the next read of the door asks again once the 60 s pause has passed.
   - **No read answers from a view that lacks it.** A read that needs a Ledger that a fetch could bring is refused
     `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, wherever `brief` of an Address of that Registry is. An empty list,
     or `never allocated (counter 0)`, would state a fact of the remote that this clone cannot know, and an agent would
     tell its user that the document does not exist. The Global registry is read the same: with no Ledger, the number of
-    a name is counted from the rows that stand, and is another's once a row has left.
-  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address or
-    by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve`
-    in place of `tessr brief` for `resolve`.
+    a name is a count of the rows that stand, and is another's once a row has left.
+  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address
+    or by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr
+    resolve` in place of `tessr brief` for `resolve`. Where the Ledger is the Global registry's, that line, and the one
+    of `list` and `find` below, begins `with a network: ` and ends `; if a fetch finds no ledger, whoever owns these
+    numbers: tessr setup converge`.
   - **`list` and `find`**, a `find` with `plan` included, need the Ledger of the Registry they name. A `find` that
     names none needs every Registry's: `<key>` is the first one refused, in key order, the Global registry last. Their
     `next:` is `tessr system fetch && tessr status <key>`.
