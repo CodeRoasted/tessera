@@ -17596,8 +17596,8 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
 
 Decided, not built: the last piece of its epic.
 
-The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with the owners that
-ADR-draft-32c1f8-13.2.9 names for Windows in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
+The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
+group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
 
 One elevated account proves it, that of a hosted runner. A is that account. Only the owner of a folder is B's: `icacls
 <folder> /setowner *S-1-5-32-546` gives it to the Guests group, and changes no right, so A could still read each file.
@@ -17608,7 +17608,8 @@ One elevated account proves it, that of a hosted runner. A is that account. Only
   account that is a member of the Administrators group, they are refused. A test makes that account and deletes it.
 - **Links.** Each clause on a link holds with a symbolic link and with a junction.
 - **Opened once.** While the owner is judged and until the files are read, a rename of `kb`, of `.tessera`, of the
-  folder that holds it and of one above each fails. Once `tessr brief` has answered, with its engine still running, each succeeds.
+  folder that holds it and of one above each fails. Once `tessr brief` has answered, with its engine still running, each
+  succeeds.
 - **The system does not answer.** With `.tessera/` B's and `icacls /inheritance:r /grant *S-1-5-18:F` run on it, so that
   A has no right there, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`, `found` holding the system's words. So
   it does where a test makes `GetSecurityInfo` fail, and where a test makes it give no owner.
