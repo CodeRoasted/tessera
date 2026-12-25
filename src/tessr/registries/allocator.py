@@ -766,6 +766,7 @@ class Allocator:
         own = None
         if not self.state.local_mode:
             own = self.settle_published()
+            address = self.git.fetch_address(self.remote)
             result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
                                   "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
                                   *ledger.branch_refspecs(self.remote, self.state.default_branch),
@@ -775,7 +776,7 @@ class Allocator:
         listed = self.reread()
         self.accept(listed, own)
         if not self.state.local_mode:
-            self.runtime.fetch_answered(self.remote, self._tip)
+            self.runtime.fetch_answered(self.remote, address, self._tip)
         heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
@@ -873,12 +874,13 @@ class Allocator:
             return None
         self.runtime.high_water()
         own = self.settle_published()
+        address = self.git.fetch_address(self.remote)
         result = self.git.run_within(seconds, "fetch", "--atomic", "--quiet", "--no-tags", "--prune",
                                      "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
                                      self.remote, *ledger.fetch_refspecs(self.remote))
         if result is None or result.returncode != 0:
             return None
-        self.runtime.fetch_answered(self.remote, self.state.coordinate)
+        self.runtime.fetch_answered(self.remote, address, self.state.coordinate)
         listed = self.fetched_refs()
         refused = self.refusals(listed)
         if not refused:
