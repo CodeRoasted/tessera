@@ -14102,6 +14102,10 @@ hook with "see DOC-1".
   landed `SPEC-2`, a pull that leaves the Ledger behind is judged as the bullet above.
 - **A remote that holds no Ledger.** In a fresh clone of a project that never converged, the door's `brief` of `DOC-1`
   makes one fetch and answers from the files, `check` gives no `E-CHECK-LEDGER`, and `hint` then names `DOC-1`.
+- **A remote whose URL changes.** In a fresh clone of `mirror`, on whose `origin` the door's `brief` of `DOC-2`, granted
+  in the first remote and not landed, has answered `E-RESOLVE-UNKNOWN`, `git remote set-url origin <the first remote>`
+  is run. On the same engine, the door's next `brief` of `DOC-2` fetches and answers `E-RESOLVE-PENDING`, and `list` of
+  `doc` holds `DOC-2`. The same holds where `git config url.<the first remote>.insteadOf <mirror>` changes the URL.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.

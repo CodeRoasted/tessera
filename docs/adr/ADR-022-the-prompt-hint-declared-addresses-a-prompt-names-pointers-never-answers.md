@@ -842,11 +842,17 @@ with addresses and names instead of the `unfetched` line.
   Global registry's included, because it never fetched it. A fetch of the ledgers that succeeds answers: a Ledger that
   it did not bring does not exist yet, and its Registry is read from the files (ADR-8.2), in a fork as in a team that
   has not converged it. A read is refused, or leaves out, the Registry of such a Ledger alone.
-  - **What tells that a fetch answered:** the engine keeps in memory the commit of the default branch that its last
-    successful fetch of the ledgers was read with. It replaces the memory that one succeeded, and nothing is written.
-    The answer holds while the default branch stays at that commit in the clone. After a pull that moves it, or in a new
-    engine, a fetch could bring the Ledger again, and one more fetch answers. A command line run that makes its own
-    fetch reads its own alone.
+  - **What tells that a fetch answered:** the engine keeps in memory the URL that its last successful fetch of the
+    ledgers read, and the commit of the default branch that it was read with. It replaces the memory that one
+    succeeded, and nothing is written. The answer holds while git would fetch the remote from that URL and the default
+    branch stays at that commit in the clone. After a change of the URL, after a pull that moves the default branch, or
+    in a new engine, a fetch could bring the Ledger again, and one more fetch answers. A command line run that makes its
+    own fetch reads its own alone.
+    - **The URL** is the one that `git remote get-url <name>` prints: the first that the clone's git configuration
+      records for the remote, with its `url.<base>.insteadOf` rules applied. The engine reads it before the fetch
+      begins, so a URL changed during the fetch is asked again.
+    - **What breaks without it.** After `git remote set-url` from a mirror that holds no Ledger to the repository that
+      holds them, a number granted there reads as never allocated.
   - **Rejected:** the clone's refs, which say what a fetch brought and never what it did not find; git's `FETCH_HEAD`,
     which a `git fetch` of any branch replaces, and which Tessera must not write, since the user's next `git merge
     FETCH_HEAD` reads it; a file of the clone, one more thing that a past command left.
