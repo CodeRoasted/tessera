@@ -127,6 +127,24 @@ def test_two_pages_that_no_title_tells_apart_exchanged_and_both_edited_get_no_fi
     answers(names, [], {"DEC-5": (at("old"), title_of(texts[6])), "DEC-6": (at("other"), title_of(texts[5]))})
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "one edit beside a title that a second entry has too, and check finds nothing, though the file of the edited document "
+    "holds the very text that the Ledger records for the other number; ADR-5.2 states the limit for both edited"))
+@pytest.mark.parametrize("tree", ["staged", "default"])
+@pytest.mark.parametrize("taker", ["other", "last"], ids=["of-its-title", "of-a-title-of-its-own"])
+def test_a_page_of_a_shared_title_exchanged_and_alone_edited_is_refused_by_the_other_recorded_text(world, taker, tree):
+    # refs: AC-28, ADR-5.2
+    names = Names(world, texts={"old": ALIKE[5], "other": ALIKE[6], "last": document(7)})
+    names.renamed([("old", "between"), (taker, "old"), ("between", taker)])
+    names.append(taker)
+    names.git("add", "-A")
+    if tree == "default":
+        names.commit("the exchange, unanswered")
+        names.land("squash")
+    refused = {error["location"].split(":")[0] for error in names.errors(tree)}
+    assert refused == {at("old"), at(taker)}, names.ends(5, 6, 7, tree=tree)
+
+
 def test_a_template_that_main_filled_in_and_a_branch_copied_again_is_a_new_document(world):
     # refs: AC-28, ADR-5.2
     names = Names(world, texts={"old": document(5), "other": document(6), "last": STUB})
