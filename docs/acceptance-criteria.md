@@ -11715,7 +11715,10 @@ conditions and holds the head `H` of `adr`. Each change below is made on the rem
   ends as a mint that fetches first ends in that state;
 - `git remote set-url origin <a bare repository that holds the branches and no ref under refs/tessera/>` run in `a`:
   the push creates no ref there, and the mint ends as a mint that fetches first ends there;
-- the remote unreachable: exit 2, `E-ALLOC-REMOTE`, no file, as a mint that fetches first.
+- the remote unreachable: exit 2, `E-ALLOC-REMOTE`, no file. It is the refusal of a mint that fetches first, save that
+  its message ends `; <id> may be taken, by commit <12 hex>`, `<id>` being the number after the last one that `H` holds,
+  and that its `next:` is `if this clone should reach the remote, once it answers: tessr mint adr "<title>"; if you work
+  offline: run the command again with --provisional`.
 
 In every case the mint runs at most one push that no fetch of the same mint precedes; the retries that follow share
 one retry budget and one count of lost attempts, both counted from that push, then
@@ -11726,8 +11729,8 @@ two series give 1 000 distinct numbers; the remote's Ledger holds a row for each
 and AC-10 holds.
 
 A second Registry `notes`, its Ledger forced back on the remote while `adr`'s is not: `a`'s mint in `adr` lands its
-push, exits 1 with `E-ALLOC-REGRESSION` naming `refs/tessera/alloc/notes`, and writes no Entry file; the number it
-was granted is a row of the Ledger with no file, which `tessr status adr` shows `pending`, and no later mint is
+push, writes its Entry file, and exits 1 with `E-ALLOC-REGRESSION` naming `refs/tessera/alloc/notes`, its message
+ending `; already landed: adr (<id>)`. The number is a row of the Ledger, the file states it, and no later mint is
 granted it. `a`'s next mint fetches first, and is refused before any push.
 
 ## AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
@@ -14174,7 +14177,7 @@ system fetch` and `tessr system pre-commit`.
   `next:` line that holds no part of the value; no argument list recorded by any of the three runs holds the value.
   So with `-x`, after `git remote add -- -x` names `origin`'s path in the clone.
 - **A name git cannot write as a ref component is refused before git.** With `or*gin`, with `a b`, and with the three
-  code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\u0007b"`.
+  code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\x07b"`.
 - **A name the clone does not have is refused before any network.** With `upstream`, a name the clone does not
   configure, `tessr check` is refused `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, with the
   `next:` they print on the build before, `git remote rename origin upstream`, and none of the three runs records an
@@ -17805,6 +17808,13 @@ number that was never allocated.
     <owner>`.
   - No `next:` line in the code holds `safe.directory`, save the one that lists root's own values where git cannot read
     them.
+- **A remote that another account owns.** Root's clone has as its remote a repository of the user's on this machine,
+  given by its path, then by a `file://` address, bare, then with a working tree. Root's `tessr mint` is refused
+  `E-ENGINE-UNREACHABLE`, located at the repository, `found` naming it and the user, and `next` being `as <owner>, run
+  it in a clone that <owner> owns`. So is `tessr system fetch` with Ubuntu 22.04's git 2.34.1. No number is granted and
+  no hook of the remote runs. Once root's `safe.directory` names the repository, the mint is granted.
+  - A program in the place of ssh fails with git's refusal of an owner, for a folder that does not exist here, then for
+    one of root's. Root's `tessr mint` is `E-ALLOC-REMOTE`, and no output holds `git config --global --add`.
 - **What names a clone.** With the newest git, root is served where the value is the clone's path, a link to it, `*`,
   `.` or `<folder>/*`, `<folder>` being two levels above the clone. So it is where the path stands in the system's file,
   in root's, in a file that root's includes, and in `GIT_CONFIG_COUNT`. Root is refused as above where an empty value
@@ -17816,8 +17826,8 @@ number that was never allocated.
   user's, `next` is `run it as <owner>`. So it is in a linked worktree whose path holds none, while the shared git
   directory's holds one. No file is made, and no engine starts. The user's own command is answered there.
 - **A hook outside the clone.** With `core.hooksPath` naming a folder outside, which holds no hook, then a link in the
-  place of each, root's `tessr setup hooks` exits 0 and lists the three under `foreign`. It makes, reads and changes
-  nothing there, nor does root's `tessr setup clear`. With `.husky`, the three hooks are written there.
+  place of each, root's `tessr setup hooks` exits 0 and lists the four under `foreign`. It makes, reads and changes
+  nothing there, nor does root's `tessr setup clear`. With `.husky`, the four hooks are written there.
 - **A file that changes under root's command.** A `git` on `PATH` changes, then deletes, a document that root's
   `tessr fix` has read and is about to rewrite. The command is refused `E-ENGINE-UNREACHABLE`,
   `the file changed after this command read it`, `found` being `<path>, which holds other text`, then
@@ -17869,6 +17879,13 @@ number that was never allocated.
   - A command that needs the text is refused `E-ENGINE-UNREACHABLE`. For a link, `next` is that of the bullet above,
     `.tessera/registries.toml` being as `.tessera/moves`. For a second name, `found` names the path and root, and `next` is `run it as <owner>`. A command is answered with the same bytes
     whether a link names a file that exists or not.
+  - **So it is for git's own files.** In the user's clone, a link to the file, then a named pipe, stands in the place of
+    `SQUASH_MSG`, of `MERGE_MSG`, of `MERGE_HEAD` while a Citation is staged whose section has moved, and of a rebase's
+    `orig-head`. Root's `tessr system pre-commit`, or `post-rewrite rebase` for the last one, is refused
+    `E-ENGINE-UNREACHABLE`, `found` naming the path. So is `tessr check` in a linked worktree whose `commondir` is a
+    link. In the place of `logs/HEAD`, or of the branch's reflog, the hook prints `tessr: notice[rewrite]: what a git
+    reset may have moved is not checked: <path>: ` and what stands there, and its exit code is the one without it. No
+    output holds a line of the file.
   - A document of root's that everyone may read is read. So is one of a third account, of mode 0660, whose group is that
     of the clone's folder. One of mode 0640 with another group is refused.
   - In a clone of root's, a commit holds `.tessera/registries.toml` as a link to the file. Root's `tessr check` is
