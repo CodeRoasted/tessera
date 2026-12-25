@@ -18,6 +18,7 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
                                unportable)
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.numbers import number_of
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -690,11 +691,12 @@ def states_prefix(registry: Registry, path: str) -> OffTemplate | None:
                 continue
             rest = name[len(written) + 1:]
             digits = rest[:len(rest) - len(rest.lstrip("0123456789"))]
-            if not digits or int(digits) < 1:
+            number = number_of(digits)
+            if not number:
                 continue
             title = rest[len(digits):].removesuffix(".md")
             title = title[1:] if title[:1] in _SEPARATORS else title
-            return OffTemplate(prefix, int(digits), title or None)
+            return OffTemplate(prefix, number, title or None)
     return None
 
 
@@ -712,10 +714,11 @@ def leading_number(path: str) -> OffTemplate | None:
     name = posixpath.basename(path).removesuffix(".md")
     digits = name[:len(name) - len(name.lstrip("0123456789"))]
     title = name[len(digits) + 1:]
-    if not digits or int(digits) < 1 or is_year(digits) or name[len(digits):len(digits) + 1] not in _SEPARATORS \
+    number = number_of(digits)
+    if not number or is_year(digits) or name[len(digits):len(digits) + 1] not in _SEPARATORS \
             or not title:
         return None
-    return OffTemplate("", int(digits), title)
+    return OffTemplate("", number, title)
 
 
 def _off_named(registry: Registry, paths: Iterable[str]) -> list[str]:

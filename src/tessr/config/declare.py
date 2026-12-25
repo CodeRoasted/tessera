@@ -12,6 +12,7 @@ from importlib import resources
 
 from .. import quantity
 from ..foundation.errors import operand
+from ..foundation.numbers import number_of
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -500,7 +501,8 @@ def link_tokens(text: str) -> dict[str, list[int]]:
     """The numbers each prefix's tokens in a link's text read (`LINK_TOKEN`), in order, by prefix."""
     out: dict[str, list[int]] = {}
     for match in LINK_TOKEN.finditer(text):
-        out.setdefault(match.group(1) or match.group(2), []).append(int(match.group(3)))
+        if (number := number_of(match.group(3))) is not None:
+            out.setdefault(match.group(1) or match.group(2), []).append(number)
     return out
 
 

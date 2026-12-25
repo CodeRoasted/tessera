@@ -5,7 +5,6 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
-import tomllib
 from functools import partial
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -15,6 +14,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
+from ..foundation import toml
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
@@ -901,8 +901,8 @@ def _tables_of(data: bytes | None) -> frozenset[str] | None:
     if data is None:
         return frozenset()
     try:
-        tables = tomllib.loads(data.decode("utf-8")).get("registries")
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        tables = toml.loads(data.decode("utf-8")).get("registries")
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     return frozenset(key for key, table in tables.items() if isinstance(table, dict)) if isinstance(tables, dict) \
         else frozenset()

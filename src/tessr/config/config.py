@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextvars
 import json
 import re
-import tomllib
 import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
@@ -20,7 +19,8 @@ from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.landing import Files, commit as commit_line, land
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
-from ..foundation import ownfiles
+from ..foundation.numbers import number_of
+from ..foundation import ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -509,8 +509,8 @@ def parse_toml(file_label: str, data: bytes) -> tuple[dict[str, Any] | None, lis
                                  "UTF-8 text", f"an undecodable byte at offset {exc.start}",
                                  "save the file as UTF-8", "syntax", path=file_label)]
     try:
-        return tomllib.loads(text), []
-    except tomllib.TOMLDecodeError as exc:
+        return toml.loads(text), []
+    except toml.TOMLDecodeError as exc:
         reason = str(exc)
         position = _TOML_POSITION.search(reason)
         if position:
@@ -1297,9 +1297,9 @@ class Registry:
         """The number `text` states when it is an id of this registry, `<P>-<n>` with P its prefix or a former one
         and n a number without leading zero; else None."""
         prefix, dash, digits = text.rpartition("-")
-        if not dash or prefix not in self.prefixes or not digits.isascii() or not digits.isdigit() or digits[0] == "0":
+        if not dash or prefix not in self.prefixes or digits.startswith("0"):
             return None
-        return int(digits)
+        return number_of(digits)
 
     @property
     def is_file(self) -> bool:
@@ -1454,8 +1454,8 @@ def states_foreign(registry: Registry, path: str) -> str | None:
     match = _FOREIGN_ID.fullmatch(path.rsplit("/", 1)[-1])
     if match is None:
         return None
-    letters, number = match.group("letters"), int(match.group("digits"))
-    if letters not in (letters.upper(), letters.lower()) or number < 1 \
+    letters, number = match.group("letters"), number_of(match.group("digits"))
+    if number is None or letters not in (letters.upper(), letters.lower()) or number < 1 \
             or letters.upper() in {prefix.upper() for prefix in registry.prefixes}:
         return None
     return f"{letters.upper()}-{number}"
@@ -1880,8 +1880,8 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     if pointers is None or pointers[1] != "":
         return errors
     try:
-        plain = tomllib.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = toml.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return errors
     allocator = plain.get("allocator")
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
@@ -2303,7 +2303,7 @@ def untracked_folders(git: Git, text: str, remote: str, branch: str) -> list[str
     declares that holds an untracked markdown file git does not ignore, in byte order; none once both have one."""
     if git.resolve(source_ref(branch, remote)) is not None and git.resolve("HEAD") is not None:
         return []
-    paths = sorted({decl["storage"]["path"] for decl in tomllib.loads(text).get("registries", {}).values()
+    paths = sorted({decl["storage"]["path"] for decl in toml.loads(text).get("registries", {}).values()
                     if decl["storage"].get("kind") == "directory"},
                    key=lambda path: path.encode("utf-8", "surrogateescape"))
     return [path for path in paths if any(
@@ -2589,8 +2589,8 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     if data is None:
         return None
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     schema = document.get("schema")
     if type(schema) is not int or schema >= SCHEMA_VERSION:

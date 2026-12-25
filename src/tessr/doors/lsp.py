@@ -59,6 +59,7 @@ from urllib.request import url2pathname
 from .. import product_version, quantity
 from ..foundation.errors import TesseraError, fail, rendered
 from ..foundation.gitio import Git
+from ..foundation.numbers import number_of
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text
@@ -263,11 +264,11 @@ class Frames:
                 name, _, value = line.partition(b":")
                 if name.strip().lower() == b"content-length":
                     written = value.strip()
-                    if not (written.isdigit() and written.isascii()):
+                    length = number_of(written)
+                    if length is None:
                         self.lost = f"a Content-Length of {quoted(written.decode('utf-8', 'replace'))}, " \
                             "not a non-negative integer"
                         return out
-                    length = int(written)
             if length is None:
                 self.lost = "a header block with no Content-Length"
                 return out

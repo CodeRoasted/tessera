@@ -52,7 +52,6 @@ import hashlib
 import os
 import posixpath
 import re
-import tomllib
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -75,7 +74,7 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
-from ..foundation import ownfiles
+from ..foundation import ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -1560,8 +1559,8 @@ def plain_config(git: Git, commit: str) -> dict[str, dict[str, Any]]:
     empty)."""
     spec = f"{commit}:{REGISTRIES_FILE}"
     try:
-        return {REGISTRIES_FILE: tomllib.loads((git.read_paths([spec])[spec] or b"").decode("utf-8"))}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return {REGISTRIES_FILE: toml.loads((git.read_paths([spec])[spec] or b"").decode("utf-8"))}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return {REGISTRIES_FILE: {}}
 
 
@@ -3221,8 +3220,8 @@ def storages_in_flight(git: Git, state: DesiredState, tree: Tree) -> frozenset[s
     if tree.kind not in ("index", "commit") or state.coordinate is None:
         return frozenset()
     try:
-        judged = tomllib.loads((tree.read(REGISTRIES_FILE) or b"").decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        judged = toml.loads((tree.read(REGISTRIES_FILE) or b"").decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return frozenset()
     desired = plain_config(git, state.coordinate)[REGISTRIES_FILE]
     return frozenset(key for key in state.registries if storage_changes(desired, judged, [key]))
@@ -3709,7 +3708,7 @@ def padded_error(lookalike: Citation, read_whole: bool, granted: bool, tree: str
     the `next:` offers the entry, and a retired one's successor, as a choice, read first, then the example clause."""
     entry, _, segments = lookalike.address.partition(".")
     prefix, _, number = entry.rpartition("-")
-    resembled = f"{prefix}-{int(number)}"
+    resembled = f"{prefix}-{grammar.cited_number(number)}"
     address = f"{resembled}.{segments}" if segments else resembled
     spanned = f"`{lookalike.address}`"
     message = f"{lookalike.address} reads as {address} but for the zeros of its number, so it cites nothing"
@@ -3763,7 +3762,7 @@ def width_error(lookalike: Citation, width: Width, read_whole: bool) -> Diagnost
     exclusion of its file (`NUMBERING_CLAUSE`, ADR-7.2)."""
     entry, _, segments = lookalike.address.partition(".")
     prefix, _, number = entry.rpartition("-")
-    resembled = f"{prefix}-{int(number)}"
+    resembled = f"{prefix}-{grammar.cited_number(number)}"
     address = f"{resembled}.{segments}" if segments else resembled
     pads = (f"pads the numbers of its file names to {width.width} digits, never those of its ids" if width.width
             else "pads no number")
@@ -3788,7 +3787,7 @@ def lookalike_error(state: DesiredState, judgements: dict[str, Judgement], named
     granted, counter = padded_reading(state, judgements, named, lookalike, fetched)
     entry = lookalike.address.split(".", 1)[0]
     prefix, _, digits = entry.rpartition("-")
-    resembled = f"{prefix}-{int(digits)}"
+    resembled = f"{prefix}-{grammar.cited_number(digits)}"
     return padded_error(lookalike, table.read_whole(lookalike), granted, tree, counter,
                         targets.of(resembled) if granted and not targets.own(lookalike.rewritten(resembled)) else None)
 
@@ -3801,7 +3800,7 @@ def padded_reading(state: DesiredState, judgements: dict[str, Judgement], named:
     None once the caller states the ledgers were just fetched (`check --fetched`)."""
     entry = lookalike.address.split(".", 1)[0]
     prefix, _, digits = entry.rpartition("-")
-    number = int(digits)
+    number = grammar.cited_number(digits)
     registry = next((registry for registry in state.registries.values() if registry.prefix == prefix), None)
     if registry is not None:
         entry = judgements[registry.key].entries.get(number)
@@ -4284,7 +4283,7 @@ def adopted_by_the_hook(git: Git, index: DerivedIndex, state: DesiredState, tree
             or state.draft_all or moving.drafting_of(git, tree.read(moving.MOVES_FILE)).on):
         return frozenset()
     desired, judged = plain_config(git, state.coordinate)[REGISTRIES_FILE], tree.read(REGISTRIES_FILE)
-    written = tomllib.loads(judged.decode("utf-8")) if judged is not None else {}
+    written = toml.loads(judged.decode("utf-8")) if judged is not None else {}
     return adoptable_unregistered(state, tree, judgements, [
         key for key in state.registries if key not in desired.get("registries", {})
         or storage_changes(desired, written, [key]) or _landed_stops(git, index, state, key, heads.get(key))])
@@ -5696,8 +5695,8 @@ def outcomes_before(own: DesiredState, judging: DesiredState, base: Tree, tree: 
     listed = {}
     for judged in (base, tree):
         try:
-            listed[judged] = {REGISTRIES_FILE: tomllib.loads((judged.read(REGISTRIES_FILE) or b"").decode("utf-8"))}
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            listed[judged] = {REGISTRIES_FILE: toml.loads((judged.read(REGISTRIES_FILE) or b"").decode("utf-8"))}
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             listed[judged] = {REGISTRIES_FILE: {}}
 
     def removed(name: str) -> tuple[str, ...]:
@@ -5798,8 +5797,8 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
         after[error.path][debt_identity(error, tokens, error.path)] += 1
     source = tree.read(REGISTRIES_FILE)
     try:
-        documents = {REGISTRIES_FILE: tomllib.loads(source.decode("utf-8"))} if source is not None else {}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        documents = {REGISTRIES_FILE: toml.loads(source.decode("utf-8"))} if source is not None else {}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         documents = {}
     moved = {new: old for old, new in moved_debt_files(git, tree, plain_config(git, base), documents)} \
         if documents else {}
@@ -5854,8 +5853,8 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
 def _debt_list(data: bytes | None) -> list[str] | None:
     """The `citations.debt` paths a configuration's bytes list; None when they are no TOML this build reads."""
     try:
-        listed = tomllib.loads((data or b"").decode("utf-8")).get("citations", {}).get("debt", [])
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError, AttributeError):
+        listed = toml.loads((data or b"").decode("utf-8")).get("citations", {}).get("debt", [])
+    except (UnicodeDecodeError, toml.TOMLDecodeError, AttributeError):
         return None
     return [path for path in listed if isinstance(path, str)] if isinstance(listed, list) else []
 

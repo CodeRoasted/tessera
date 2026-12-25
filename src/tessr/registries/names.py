@@ -24,7 +24,6 @@ declare them, and their states in a judged tree.
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -32,6 +31,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalReg
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
+from ..foundation import toml
 from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
@@ -225,8 +225,8 @@ def registry_declarations(data: bytes | None) -> list[tuple[str, str, str]]:
     <title>)` for its `title`, a name only where a ledger binds it to that registry's entry (`registries_seen`). A
     version that does not parse as TOML declares nothing, and a value that is no string is no name."""
     try:
-        document = tomllib.loads(data.decode("utf-8")) if data is not None else {}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8")) if data is not None else {}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return []
     tables = document.get("registries")
     out: list[tuple[str, str, str]] = []
@@ -246,8 +246,8 @@ def global_declarations(data: bytes | None) -> list[tuple[str, str, str, str | N
     <file>, <column>, <aliases column or None>)` for each declaring file of its `[global]` table. A version that does
     not parse as TOML, or whose table names no column, declares nothing."""
     try:
-        table = tomllib.loads(data.decode("utf-8")).get("global") if data is not None else None
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        table = toml.loads(data.decode("utf-8")).get("global") if data is not None else None
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return []
     rows = table.get("rows") if isinstance(table, dict) else None
     if not isinstance(rows, dict) or not isinstance(rows.get("column"), str) or not isinstance(table.get("files"), list):

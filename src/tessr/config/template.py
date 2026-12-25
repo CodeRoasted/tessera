@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from .. import quantity
 from ..foundation.errors import literal
+from ..foundation.numbers import number_of
 from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold, nfc, slug
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
@@ -297,7 +298,9 @@ class BoundTemplate:
         digits = match.group("n")
         if is_year(digits) and _DATE_MONTH.match(locator, match.end("n")) is not None:
             return Outcome(NOT_NUMBERED, None, digits, dated=True)
-        number = int(digits)
+        number = number_of(digits)
+        if number is None:
+            return Outcome(NOT_NUMBERED)
         if number >= 1 and self.template.render_number(number) == digits:
             return Outcome(NUMBERED, number, digits)
         return Outcome(REFUSED, None, digits)
@@ -358,7 +361,7 @@ def name_title(title: str, prefixes: tuple[str, ...], number: int) -> str:
     end = start
     while end < len(title) and title[end] in _ASCII_DIGITS:
         end += 1
-    if end == start or int(title[start:end]) != number:
+    if end == start or number_of(title[start:end]) != number:
         return title
     after = after_lead(title[end:], prefixed)
     return title if after is None else after

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..foundation.slug import DEFAULT_POLICY, slug
+from .address import cited_number
 from .markdown import Block, Document, front_matter_title, parse, plain_text
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
@@ -323,7 +324,7 @@ def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
     fields = match.groupdict()
     number = fields.get("n")
     return LabelMatch(match.group("label"), match.start(), match.end(), match.start("label"), fields.get("prefix"),
-                      int(number) if number is not None else None)
+                      cited_number(number) if number is not None else None)
 
 
 def claimed_entry(found: LabelMatch, entry_id: str, formers: tuple[str, ...]) -> str | None:

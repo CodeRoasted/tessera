@@ -32,7 +32,6 @@ import hashlib
 import os
 import re
 import threading
-import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -45,6 +44,7 @@ from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation import toml
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
@@ -766,8 +766,8 @@ def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shall
             ended = True
             break
         try:
-            registries = tomllib.loads(data.decode("utf-8")).get("registries")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            registries = toml.loads(data.decode("utf-8")).get("registries")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             adopted = commit
             continue
         if not isinstance(registries, dict) or key not in registries:

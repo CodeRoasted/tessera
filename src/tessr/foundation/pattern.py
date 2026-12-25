@@ -29,6 +29,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .numbers import number_of
+
 SIZE_MAX = 4096
 """The largest expanded size a pattern may have (ADR-36.2.4)."""
 REPEAT_MAX = 255
@@ -215,9 +217,9 @@ class _Parser:
             self.at += 1
         if self.at == start:
             return None
-        value = int(self.text[start:self.at])
-        if value > REPEAT_MAX:
-            raise self.fail(f"a repeat of {value}, over {REPEAT_MAX}", start)
+        value = number_of(self.text[start:self.at])
+        if value is None or value > REPEAT_MAX:
+            raise self.fail(f"a repeat of {self.text[start:self.at]}, over {REPEAT_MAX}", start)
         return value
 
     def atom(self) -> object:

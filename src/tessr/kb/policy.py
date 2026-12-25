@@ -12,13 +12,13 @@ from __future__ import annotations
 import datetime
 import json
 import re
-import tomllib
 from dataclasses import dataclass
 from typing import Any
 
 from urllib.parse import urlsplit
 
 from .refusal import refused as kb_refused
+from ..foundation import toml
 from ..foundation.errors import TesseraError, literal
 
 SCHEMA = 1
@@ -92,8 +92,8 @@ def repository(view: str, value: Any) -> str | None:
 def load(data: bytes, where: str, name: str) -> View:
     """The view `name` of the policy file whose bytes are `data`, read from `where`, its shape proved."""
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as cause:
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError) as cause:
         raise kb_refused("E-KB-POLICY", where, "the policy file is no TOML", "a TOML file", str(cause),
                          f"correct {where}") from None
     unknown = sorted(set(document) - {"schema", "views"})

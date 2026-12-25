@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..foundation.gitio import failed
+from ..foundation.numbers import number_of
 from ..foundation.slug import slug
 from .forms import FormError
 from .markdown import (Block, SourceLine, TopHeadings, cells_under, parse, plain_text, split_lines, table_rows,
@@ -366,8 +367,9 @@ def _heading_read(raw: str, row: bytes | None, pattern: re.Pattern[str], others:
         return found
     text = plain_text(raw, parse(row).refmap if row is not None else {})
     match = pattern.match(text)
-    if match is not None:
-        found = (int(match.group("id").rsplit("-", 1)[1]), match.group("title") if "title" in pattern.groupindex
+    number = number_of(match.group("id").rsplit("-", 1)[1]) if match is not None else None
+    if match is not None and number is not None:
+        found = (number, match.group("title") if "title" in pattern.groupindex
                  else "", match.group("id"), None)
     elif others is not None and (foreign := others.match(text)) is not None:
         found = (None, "", "", foreign.group(0))
@@ -439,9 +441,9 @@ def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.P
                                           f"a non-empty cell under column {form.column}", "an empty cell",
                                           "write the row's key in the cell, or remove the row"))
                 continue
-            number = None
-            if form.key == ID_KEY and own.match(text):
-                number, key = int(text.rsplit("-", 1)[1]), text
+            number = number_of(text.rsplit("-", 1)[1]) if form.key == ID_KEY and own.match(text) else None
+            if number is not None:
+                key = text
                 title = values[title_index] if title_index is not None else ""
             elif form.key == ID_KEY and others is not None and others.fullmatch(text):
                 errors.append(_rows_error(content.line, column, "a key cell holds another registry's id",

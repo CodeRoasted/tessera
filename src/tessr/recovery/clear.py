@@ -25,14 +25,13 @@ them plans the clone's part alone. A run that finds nothing plans `nothing to cl
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import objectview
+from ..foundation import objectview, toml
 from ..foundation.errors import TesseraError, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
@@ -227,8 +226,8 @@ class Clear:
         if self.state is not None and self.phase == TREE:
             return self.state.project
         try:
-            name = tomllib.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            name = toml.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             name = None
         return name if isinstance(name, str) and name else self.worktree.name
 

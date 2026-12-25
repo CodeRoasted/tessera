@@ -22,10 +22,11 @@ from .trees import Tree
 
 _PROVISIONAL = re.compile(r"(?P<prefix>[A-Z][A-Z0-9]{0,7})-draft-(?P<clone>[0-9a-f]{6})-(?P<k>[1-9][0-9]*)")
 
-def order(entry_id: str) -> tuple[bytes, int]:
-    """A Provisional id's place among drafts: its clone part's UTF-8 bytes, then `k` as an integer."""
+def order(entry_id: str) -> tuple[bytes, int, str]:
+    """A Provisional id's place among drafts: its clone part's UTF-8 bytes, then `k` as an integer, by its length, then
+    by its digits, which hold no leading zero, since a file can write one too long to convert."""
     match = _PROVISIONAL.fullmatch(entry_id)
-    return match.group("clone").encode("utf-8"), int(match.group("k"))
+    return match.group("clone").encode("utf-8"), len(match.group("k")), match.group("k")
 
 
 def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
