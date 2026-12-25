@@ -793,7 +793,7 @@ cache directory, in `tessera/kb/`.
   prints what it prints in a clone; when no answer comes, its line names the folder's engine (section 8.4).
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
-- A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.
+- Over a file whose view withholds anything, a `find` hit names its file and no line, and `resolve` no line range.
 - With two files or more admitted, the engine merges them when it starts (KBG-3.2). When they cannot be merged, it
   serves none of them and names each `E-KB-MERGE` (KBG-2.5.1).
 - A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
