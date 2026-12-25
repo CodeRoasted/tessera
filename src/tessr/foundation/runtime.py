@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import stat
 import sys
 import threading
 import time
@@ -20,6 +21,10 @@ BINARY = getattr(os, "O_BINARY", 0)
 """The flag every `os.open` that writes carries: on Windows, without it the C runtime opens a text-mode descriptor
 whose writes turn each LF into CR LF, and an existing CR LF into CR CR LF (on Windows 11, CPython 3.12.10, surveyed
 2026-10-28); elsewhere it is 0."""
+UNFOLLOWED = os.O_RDONLY | BINARY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+"""Opens a file to read it, never through a link in its place, nor waiting for a pipe's writer."""
+LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
+"""What the system answers `UNFOLLOWED` where a link stands."""
 
 
 RETRY_SECONDS = 2.0
@@ -61,16 +66,48 @@ def read_bytes(path: Path) -> bytes:
 
 
 def leads_to_file(path: str | os.PathLike[str]) -> bool:
-    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
-    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
-    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
-    refusal is raised, as `Path.is_file()` raises it."""
+    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less two refusals. A name
+    too long for the system is no file's. On Windows a symbolic link made for a file whose target is a directory is
+    refused its stat (`PermissionError [WinError 5]`) instead of answered with the directory's; it leads to a directory,
+    so to no file. Every other refusal is raised, as `Path.is_file()` raises it."""
     try:
         return Path(path).is_file()
     except PermissionError:
         if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
             return False
         raise
+    except OSError as refusal:
+        if refusal.errno == errno.ENAMETOOLONG:
+            return False
+        raise
+
+
+def regular(path: str | os.PathLike[str]) -> bool:
+    """Whether a regular file stands at `path`, a path of a working tree, and no link to one. Where its own link leads is
+    never looked at, and nothing stands below a link into a folder that the account may not enter: git says so too."""
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as refusal:
+        if refusal.errno in (errno.ELOOP, errno.ENAMETOOLONG) or any(folder.is_symlink() for folder in Path(path).parents):
+            return False
+        raise
+
+
+def read_regular(path: str | os.PathLike[str]) -> bytes | None:
+    """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
+    there since the caller looked included."""
+    if not hasattr(os, "O_NOFOLLOW") and not regular(path):
+        return None
+    try:
+        fd = os.open(path, UNFOLLOWED)
+    except OSError as refusal:
+        if refusal.errno in LINK_MET:
+            return None
+        raise
+    with open(fd, "rb") as file:
+        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
 
 
 def remove(path: Path) -> None:
@@ -106,8 +143,6 @@ def remove_tree(path: Path | str) -> None:
 
     def remove() -> None:
         if os.name == "nt":
-            import stat
-
             for directory, _, files in os.walk(path):
                 for name in files:
                     os.chmod(os.path.join(directory, name), stat.S_IWRITE)

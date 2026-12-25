@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import io
 import os
 import re
@@ -20,7 +21,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
 
@@ -1199,8 +1200,8 @@ def _parser() -> _Parser:
     purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     exported = commands["kb export"]
     exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
-    exported.add_argument("--policy", default="views.toml", metavar="file",
-                          help="the view policy file (default: views.toml)", kind=FILES)
+    exported.add_argument("--policy", default=POLICY_FILE, metavar="file",
+                          help=f"the view policy file (default: {POLICY_FILE})", kind=FILES)
     exported.add_argument("--tree", default="default", kind=TREE,
                           help="default (default), or a revision; --plan also reads worktree and staged")
     exported.add_argument("--out", metavar="file", help="the file to write (default: <view>.kb.zip)", kind=FILES)
@@ -5090,7 +5091,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     if command == "check" and args.tree == "staged":
         return False
     hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
-    return not (hook.is_file() or hook.is_symlink())
+    return not (os.path.isfile(hook) or os.path.islink(hook))
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5264,6 +5265,20 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
+def _own_policy(client: Any) -> Callable[[Path], bytes]:
+    """How `kb export` reads the policy file under Tessera's own name for it, which no option gave: refused where a link leads
+    it out of the clone."""
+    def read(path: Path) -> bytes:
+        from ..foundation import ownfiles
+
+        found = ownfiles.configured(client.worktree, client.worktree / ownfiles.GIT, Path.cwd() / path)
+        if found is None:
+            absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
+            raise OSError(absent, os.strerror(absent), str(path))
+        return found
+    return read
+
+
 def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     """The graph a tree's `POST /v1/graph` answers, as `tessr system graph` asks it (ADR-30.2.2), for `tessr kb export`;
     an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
@@ -5370,7 +5385,7 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client))
+            return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
