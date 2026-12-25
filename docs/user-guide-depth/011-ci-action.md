@@ -114,7 +114,7 @@ green when `check` finds nothing else:
 <!-- replay: not run: the log of a GitHub job, which the replay does not run -->
 
 ```
-::warning title=missing ledger::adr: this job found no ledger of adr: it judged the files alone, where a retired entry or name reads as bound; see tessr explain E-ALLOC-ABSENT
+::warning title=missing ledger::adr: this job found no ledger of adr: it judged the files alone, where a retired entry or name reads as bound; with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: tessr setup converge; see tessr explain E-ALLOC-ABSENT
 ```
 
 The stop step's warning appears when `tessr system engine stop` fails, whether a Tessera engine keeps its lock

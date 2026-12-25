@@ -399,6 +399,11 @@ Sections 13 to 15 give each endpoint's request and answer.
 An answer that leaves out a file that Tessera failed to read lists its path in `unread`, as `brief`'s does (UGD-4.7),
 through the MCP door too. `check` gives a finding at that file instead (UGD-20.2).
 
+In `find`, `brief`, `resolve`, `list`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's number
+counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers. `find`
+and `list` add `"unregistered"`, `{"registry", "names", "next"}`, when they leave out a name that the Ledger does not
+hold. Each is present only then (UGD-12.5.2).
+
 ### 13.1. `GET /v1/status`
 
 The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr status` sends it. The answer holds:
