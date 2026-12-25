@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 ENV = "TESSR_KB_DIR"
@@ -25,10 +26,12 @@ def named(environ: dict[str, str]) -> Path | None:
     return Path(chosen) if chosen else None
 
 
-def held(cwd: Path) -> Path | None:
-    """`.tessera/kb/` in `cwd` or its nearest ancestor that holds one; None when none does."""
+def held(cwd: Path, allow: Callable[[Path], None]) -> Path | None:
+    """`.tessera/kb/` in `cwd` or its nearest ancestor that holds one; None when none does. Each is given to `allow`, which
+    may refuse it, before anything asks whether a folder stands there."""
     for directory in (cwd, *cwd.parents):
-        if (directory / DEFAULT).is_dir():
+        allow(directory / DEFAULT)
+        if os.path.isdir(directory / DEFAULT):
             return directory / DEFAULT
     return None
 
@@ -56,5 +59,5 @@ def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
 
 def files(folder: Path) -> list[Path]:
     """Every `*.kb.zip` of the folder, not below it, in the order of their names' bytes."""
-    found = [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and entry.is_file()]
+    found = [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and os.path.isfile(entry)]
     return sorted(found, key=lambda entry: entry.name.encode("utf-8", "surrogateescape"))
