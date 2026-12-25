@@ -6,6 +6,8 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
+**Orders read: up to E5, A3** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+
 ## Pieces
 
 | Piece | State | Branch | Commit |
@@ -35,13 +37,15 @@ None yet.
 
 ## Questions for the owner
 
-1. Declaring a key under which a Ledger already stands resumes that Ledger, with no question. A colleague's Ledger looks the same as a stranger's. Recommendation: leave it so.
-2. A Ledger pushed under its OWN key, one that no Registry holds, still stops commands as today. Recommendation: accept, since a withdrawn Registry's Ledger looks the same and must stop.
-3. `epic/numbers--wrong-ref` (not landed) refuses every converging command on a stray copy, which contradicts ADR-1.2 as this epic writes it. Recommendation: drop its clauses on undeclared keys (its second criterion, and its text in ADR-34), and keep its repair of a declared key.
-4. A clone that mints without a fetch first cannot pass over the numbers of a copy pushed since. It takes a Ledger set back by hand to matter. Recommendation: accept, since closing it costs every mint a round trip.
-5. What the gate does not look for, each stated in ADR-30.2.9 and in the guide (KBG-1, "Before you publish"): a part of a title, its words joined, its accents dropped, a title of one word or in another case. Looking for the part of a title before a `:` would refuse 169 more lines here. Recommendation: accept, since `--plan` lists the titles of one word or in another case that it saw.
-6. Under `redact`, a withheld Registry's title, key and folder are looked for too: for the decision records here, 178 lines name `docs/adr`. Recommendation: keep, since they name the withheld side and `remove` stays open.
-7. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
+**Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, being written); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
+
+**Open: what E3 takes.** The condition: whoever publishes sees, before anything is written, what the gate does not look for, and the withheld titles of one word or in another case. Today `tessr kb export` writes without a word of it; the contract has only `--plan` list those titles. What it takes:
+- the export of a view that withholds something prints, before it writes, two sentences on what no policy hides (the guide's "Before you publish", KBG-1) and, under `redact`, the list that `--plan` gives, with its count of lines;
+- at a terminal it then asks `write the file? [y/N]`, as other commands ask, and writes nothing on a no;
+- with no terminal (CI, an agent, `--json`) nobody can answer: it prints the same on the error stream, or in `--json`, before it writes, and goes on, since a refusal there would need an option to lift it;
+- one clause in ADR-30.2.5 and in the criterion, one paragraph in KBG-1, about 40 lines of code by estimate, and tests. No new command, option or setting.
+
+Recommendation: do it in this epic, with the gate's code. Is the last case, no terminal, right as written? Until an answer, the contract and the tests are prepared so.
 
 ## Next step
 
