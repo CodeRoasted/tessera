@@ -363,3 +363,16 @@ def test_a_row_alike_that_main_held_before_the_branch_is_not_counted(world):
     here.must("add", "-A")
     lines = here.said("commit", "--no-edit")
     assert lines[:1] == alike(old, 3)[:1], lines
+
+
+def test_a_fast_forward_after_a_squash_repeats_nothing_and_the_commit_still_asks(world):
+    # refs: ADR-26.2.18, ADR-6.2
+    """`git merge --squash topic`, then `git merge --ff-only ahead`: git runs `post-merge` again, for the second."""
+    here, old = forked(world)
+    here.must("switch", "-q", "-c", "ahead", "main")
+    here.commit({"plain.md": "Not cited.\n"})
+    here.must("switch", "-q", "main")
+    assert any("error[E-CITE-STALE]" in line for line in here.said("merge", "--squash", "topic"))
+    assert here.said("merge", "--ff-only", "ahead") == []
+    lines = here.said("commit", "--no-edit", code=1)
+    assert "error[E-CITE-STALE]: notes.md:1:10: " in lines[0] and old[:12] in lines[0], lines
