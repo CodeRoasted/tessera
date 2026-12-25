@@ -167,7 +167,7 @@ def test_a_commit_left_that_the_clone_no_longer_holds_whole_is_said(world, what,
         if damage == "closed":
             path.chmod(0o644)
     assert here.at("HEAD~") == before
-    assert_said(lines, *(["tree"] if what == "^{tree}" and damage == "missing" else []), old=old)
+    assert_said(lines, *(["tree"] if what == "^{tree}" else [NOTES] if what else []), old=old)
 
 
 def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):

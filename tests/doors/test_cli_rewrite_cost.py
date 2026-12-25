@@ -72,6 +72,27 @@ def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its
         assert lines[:1] == ([] if number == 0 else [left(old)]), lines
 
 
+def test_a_reftable_clone_whose_branch_keeps_no_reflog_is_told_nothing_and_the_command_asks(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """`HEAD` keeps one, so the step back is seen and nothing proves it: no error, and no word."""
+    here = desk(world)
+    if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
+        pytest.skip("this git keeps no reflog in a reftable")
+    here.must("config", "core.logAllRefUpdates", "false")
+    here.must("switch", "-q", "-c", "topic")
+    assert (here.git("reflog", "exists", "HEAD").returncode, here.git("reflog", "exists", "refs/heads/topic").returncode) == (0, 1)
+    for name, text in (("plain.md", "Not cited.\n"), (NOTES, CITING)):
+        here.write({name: text})
+        here.must("add", "-A")
+        assert here.said("commit", "-m", name) == []
+    old = here.at()
+    here.must("reset", "-q", "--soft", "HEAD~")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    assert here.said("commit", "-m", "again") == []
+    assert len(here.told(old)) == 1
+
+
 OTHER_WORK, WHERE_A_DOCUMENT_MOVED = 10, 40
 """The git processes more that a commit after a reset can start: one that writes none of the lines left, or writes them
 where no document moved; one that writes them where a document they cite has changed (AC-draft-0b0003-3)."""

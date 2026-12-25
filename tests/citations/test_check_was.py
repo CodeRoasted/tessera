@@ -8,7 +8,7 @@ import pytest
 
 from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, JOBS, NOTES, ROWS, ROWS_STALE, SHIFTED, STALE, desk,
                                either, forked, listing, moved, rebased)
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 from tessr.doors.client import Client
 
 UNHOOKED = ("-c", "core.hooksPath=/dev/null")
@@ -238,6 +238,43 @@ def test_a_line_moved_to_another_file_in_the_same_work_is_read_as_new_writing(wo
     here.must("add", "-A")
     here.must("commit", "-q", "--no-verify", "--amend", "--no-edit")
     assert here.check_lines("--tree", "HEAD", "--was", old) == [], "no finding, and no notice says so"
+
+
+PLACES = {"worktree": ("--tree", "worktree"), "staged": ("--tree", "staged")}
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n", ""], ids=["lf", "crlf", "no-last-newline"])
+@pytest.mark.parametrize("state", ["unstaged", "announced", "staged"])
+def test_text_not_committed_is_judged_line_by_line_as_it_stands(world, state, end):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    """O's line is written again by hand, between a line `main` holds and one of the author's own: that line alone is O's."""
+    here = desk(world)
+    here.land({"held.md": "Beta is DEC-1.2.\n"})
+    name = "loose.md" if state == "announced" else "held.md"
+    old = here.topic({name: "Beta is DEC-1.2.\n" + CITING})
+    here.land({DEC_1: SHIFTED, "held.md": "Beta is DEC-1.3.\n"})
+    here.must("switch", "-q", "-c", "again", "main")
+    text = (end or "\n").join(("Beta is DEC-1.3.", "Alpha is DEC-1.1.", "The first is DEC-1.1 now.")) + end
+    write_lf(here.repo / name, text)
+    if state != "unstaged":
+        here.must("add", *(["-N"] if state == "announced" else []), name)
+    assert here.verdict("--tree", "worktree", "--was", old) == [(STALE[0], f"{name}:2:10", *STALE[2:])]
+
+
+def test_the_staged_text_and_the_working_text_of_one_file_are_judged_each_as_it_stands(world):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    here = desk(world)
+    old = here.topic({NOTES: CITING})
+    here.land({DEC_1: SHIFTED})
+    here.must("switch", "-q", "-c", "again", "main")
+    here.write({NOTES: CITING})
+    here.must("add", "-A")
+    here.write({NOTES: "A line above.\n\nAlpha is DEC-1.1.\n"})
+    assert here.verdict(*PLACES["staged"], "--was", old) == [STALE]
+    assert here.verdict(*PLACES["worktree"], "--was", old) == [(STALE[0], "notes.md:3:10", *STALE[2:])]
+    here.write({NOTES: "Alpha is DEC-1.2.\n"})
+    assert here.verdict(*PLACES["worktree"], "--was", old) == []
+    assert here.verdict(*PLACES["staged"], "--was", old) == [STALE]
 
 
 # -- what `--was` takes ------------------------------------------------------------------------------------------------------

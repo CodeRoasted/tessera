@@ -165,6 +165,17 @@ def test_rows_alike_that_can_name_no_wrong_item_are_not_said(world, files):
     assert again(here, files) == []
 
 
+def test_the_hook_reads_the_staged_text_and_not_the_working_one(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """Below the staged line, and above it in the working tree alone, the author writes on."""
+    here, old = on_topic(world)
+    here.must("reset", "-q", "--soft", "HEAD~")
+    here.write({DEC_1: SHIFTED, NOTES: CITING + "The first is DEC-1.1 now.\n"})
+    here.must("add", "-A")
+    here.write({NOTES: "Not staged.\n\n" + RIGHT})
+    assert_told(here.said("commit", "-m", "again"), left(old), choice())
+
+
 # -- what stays silent, and the command that asks --------------------------------------------------------------------------------
 
 def test_a_reset_to_a_main_that_moved_on_is_silent_and_orig_head_asks(world):

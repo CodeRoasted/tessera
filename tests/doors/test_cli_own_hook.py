@@ -6,6 +6,7 @@ input, from git's own record alone (AC-draft-0b0003-2)."""
 from __future__ import annotations
 
 import os
+import shutil
 
 import pytest
 
@@ -189,6 +190,25 @@ def test_a_line_below_another_command_is_named_with_the_line_that_does_no_harm(w
     lines = [line for line in setup_lines(here) if "notice[hook]" in line or line.startswith("  next: make it")]
     assert len(lines) == 2 and lines[0].startswith(f"tessr: notice[hook]: .git/hooks/{hook}:3: this line runs tessr system {hook}")
     assert lines[1] == f'  next: make it the first command of that hook, after its #! line: "{GATES[hook]}"'
+
+
+def test_a_hook_that_asks_no_engine_writes_nothing_in_the_clones_folder_of_the_engine(world):
+    # refs: ADR-29.2.5, ADR-26.2.18
+    """The hook reads the commits by itself. The views that the engine left are gone first, so one written anew shows."""
+    here = desk(world)
+    old = here.topic({"plain.md": "Not cited.\n"}, {"other.md": "Not cited.\n"})
+    folder, scratch = here.repo / ".git/tessera", here.world.root / "scratch"
+    here.tessr("system", "engine", "stop")
+    shutil.rmtree(folder / "view")
+    scratch.mkdir()
+    here.env["TMPDIR"] = here.env["TEMP"] = here.env["TMP"] = str(scratch)
+    before = sorted(str(path) for path in folder.rglob("*"))
+    here.write({"plain.md": "Still not cited.\n"})
+    here.must("add", "-A")
+    here.must("commit", "-q", "--no-verify", "--amend", "-m", "amended")
+    assert here.at() != old
+    assert sorted(str(path) for path in folder.rglob("*")) == before
+    assert list(scratch.iterdir()) == [], "nor is anything left where the view stood"
 
 
 # -- with no input ------------------------------------------------------------------------------------------------------------------
