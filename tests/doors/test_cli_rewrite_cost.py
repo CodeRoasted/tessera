@@ -137,7 +137,21 @@ def _merges(here) -> None:
     here.must(*UNHOOKED, "merge", "-q", "--no-edit", "main")
 
 
-@pytest.mark.parametrize("life", [_switches, _pulls, _merges], ids=lambda life: life.__name__.strip("_"))
+def _packs(here) -> None:
+    """Forty commits of one long message, packed: git keeps most as the difference from another."""
+    here.must("switch", "-q", "-c", "topic")
+    for number in range(40):
+        here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", "The same words, again and again.\n\n" * 20 + str(number))
+    for name in ("main", "topic"):
+        here.must("switch", "-q", name)
+    here.must("repack", "-q", "-a", "-d", "-f", "--depth=50", "--window=50")
+    here.must("prune-packed")
+    pack = next((here.repo / ".git/objects/pack").glob("*.idx"))
+    kinds = [line.split() for line in here.must("verify-pack", "-v", str(pack)).splitlines()]
+    assert any(line[1:2] == ["commit"] and len(line) == 7 for line in kinds), "no commit is kept as a difference"
+
+
+@pytest.mark.parametrize("life", [_switches, _pulls, _merges, _packs], ids=lambda life: life.__name__.strip("_"))
 def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
     # refs: AC-draft-0b0003-3, ADR-6.2
     """The same commit, after the same life, costs what it costs in a clone that keeps no reflog."""

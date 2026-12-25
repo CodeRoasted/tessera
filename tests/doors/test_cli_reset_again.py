@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, ROWS, SHIFTED, STALE, UNHOOKED, Desk, alike,
+from support.rewritten import (CITING, DEC_1, JOBS, LEFT_COMMITTED, NOTES, ROWS, SHIFTED, STALE, UNHOOKED, Desk, alike,
                                anchor, choice, desk, left, listing)
 
 RIGHT = "Alpha is DEC-1.2.\n"
@@ -93,6 +93,42 @@ def test_a_reset_of_two_commits_whose_documents_differ_asks_what_each_line_meant
     old = here.at()
     here.must("reset", "-q", "--soft", "HEAD~2")
     assert_told(here.said("commit", "-m", "again"), left(old), choice())
+
+
+@pytest.mark.parametrize("hours", [0, 1, 20])
+def test_a_clock_that_went_back_hides_no_reset(world, hours):
+    # refs: ADR-6.2
+    """The two commits left are dated before the one the branch goes back to."""
+    here = desk(world)
+    made = int(here.must("log", "-1", "--format=%ct"))
+    here.env["GIT_COMMITTER_DATE"] = f"{made - hours * 3600} +0000"
+    old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
+    del here.env["GIT_COMMITTER_DATE"]
+    here.must("reset", "-q", "--soft", "HEAD~2")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    assert_told(here.said("commit", "-m", "again"), left(old), choice())
+
+
+def test_a_section_that_moved_in_the_documents_of_another_registry_is_told(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """`JOB-1` is a row of `docs/tasks.md`, and the documents of the first registry did not change."""
+    tasks = "# Tasks\n\n## JOB-1 — Seed\n\n{}- Alpha.\n- Beta.\n"
+    here = desk(world, jobs=True)
+    here.land({JOBS: tasks.format("")})
+    old = here.topic({NOTES: "Alpha is JOB-1.1.\n"})
+    assert_told(again(here, {JOBS: tasks.format("- New.\n")}), left(old, address="JOB-1.1"), choice(repair="write JOB-1.2"))
+
+
+def test_a_line_whose_address_holds_nothing_now_is_left_to_the_check(world):
+    # refs: ADR-6.2
+    """The check refuses it, and no notice names a section that is not there."""
+    here, _ = on_topic(world, "Beta is DEC-1.2.\n")
+    here.must("reset", "-q", "--soft", "HEAD~")
+    here.write({DEC_1: listing("Alpha.")})
+    here.must("add", "-A")
+    lines = here.said("commit", "-m", "again", code=1)
+    assert "error[E-CITE-SECTION]: notes.md:1:9: " in lines[0] and not any("notice[rewrite]" in line for line in lines), lines
 
 
 # -- rows alike ----------------------------------------------------------------------------------------------------------------

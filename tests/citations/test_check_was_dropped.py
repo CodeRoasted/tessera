@@ -97,6 +97,17 @@ def test_a_file_that_main_renamed_before_the_merge_is_found_under_its_earlier_na
     repaired_once(here, old, BODY + RIGHT, "renamed.md")
 
 
+def test_a_file_the_author_renames_after_the_rebase_is_found_under_the_name_it_had(world):
+    # refs: ADR-6.2
+    """`topic` made the file, so no commit of `main` knows it by either name."""
+    here, old = corrected(world, BODY + CITING, BODY + RIGHT)
+    replayed_flat(here)
+    here.must("mv", NOTES, "moved.md")
+    here.commit({}, "another name")
+    assert here.told(old) == [("E-CITE-STALE", "moved.md:8:10", "DEC-1.2", "DEC-1.1")]
+    repaired_once(here, old, BODY + RIGHT, "moved.md")
+
+
 def test_two_rows_corrected_in_the_merge_are_each_found(world):
     # refs: AC-draft-0b0003-1, ADR-6.2
     here, old = corrected(world, ROWS, RIGHT_ROWS)
@@ -159,6 +170,16 @@ def test_a_row_that_is_back_alone_is_said_in_the_words_of_one(world):
     replayed_flat(here)
     assert here.read() == LISTED
     assert here.check_lines("--tree", "HEAD", "--was", old) == [*back(old, 1), anchor("DEC-1.1")]
+
+
+def test_rows_of_which_only_one_is_an_earlier_commits_are_said_not_checked(world):
+    # refs: ADR-6.2
+    """O holds three rows. The two of the new work are as many as the first commit's, and one of them is another."""
+    here, old = corrected(world, ROWS, RIGHT_ROWS, after=({NOTES: RIGHT_ROWS + "- DEC-2.reach\n"},))
+    here.must(*UNHOOKED, "rebase", "-q", "--force-rebase", "-X", "theirs", "main")
+    here.commit({NOTES: "- DEC-1.1\n- DEC-2.reach\n"})
+    lines = here.check_lines("--tree", "HEAD", "--was", old)
+    assert here.told(old) == [] and lines[0].startswith("tessr: notice[rewrite]: notes.md: 2 lines alike are not checked: "), lines
 
 
 def test_a_sentence_in_the_place_of_the_new_row_leaves_the_finding(world):

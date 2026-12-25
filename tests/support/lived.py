@@ -17,7 +17,7 @@ from support.world import write_lf
 RESETS = ("reset", "reset", "in-two-parts", "amend")
 EVERY = (*RESETS, "rebase", "squashed-by-i", "reordered", "dropped", "colleague", "merged-main", "squash")
 OF_THE_BRANCH = "The lines of the branch follow this paragraph,"
-UNASKED = "limit: the last old commit that holds the line was made past the hook, the item moved already"
+UNASKED = "limit: the last old work that holds the line was committed past the hook, and the line was wrong there"
 STANDING = "limit: a commit made past the hook, which the branch still holds, wrote the line"
 REPAIR_DROPPED = "limit: the commit that corrected the line, once told, was dropped by its author"
 EXCHANGED = "limit: as many rows alike, and other bytes at this place"
@@ -373,19 +373,14 @@ class Life:
         """The stated limit that holds of `line`, None where none does. A sentence is alone in its shape, so that only a
         commit made past the hook can hide it."""
         text = self.here.read(line.path).split("\n")[line.line - 1]
-        shape = CITED.sub("", text)
-        rows = [row for row in self.here.read(line.path).split("\n") if CITED.sub("", row) == shape]
-        at = sum(CITED.sub("", row) == shape for row in self.here.read(line.path).split("\n")[:line.line - 1])
-        for tip, _ in reversed(self.left):
-            held = self.here.git("show", f"{tip}:{line.path}").stdout.split("\n")
-            if text not in held:
-                continue
-            if tip in self.past_the_hook:
-                return UNASKED
-            break
+        rows, at = self._alike(self.here.read(line.path), text, line.line)
+        held = [(ours, theirs, self._alike(self._show(ours, line.path), text)[0]) for ours, theirs in reversed(self.left)]
+        whole = [(ours, theirs) for ours, theirs, old in held if len(old) == len(rows) and old[at] == text]
+        if whole and self._written_past_the_hook(*whole[0], line, text, at):
+            return UNASKED
         writer = None
         for commit in self.here.must("rev-list", "--first-parent", "HEAD").split():
-            if text not in self.here.git("show", f"{commit}:{line.path}").stdout.split("\n"):
+            if text not in self._show(commit, line.path).split("\n"):
                 break
             writer = commit
         if writer in self.past_the_hook:
@@ -400,10 +395,8 @@ class Life:
                     return REPAIR_DROPPED
         if line.path == FILES["said"]:
             return None
-        for tip, _ in reversed(self.left):
-            held = [row for row in self.here.git("show", f"{tip}:{line.path}").stdout.split("\n") if CITED.sub("", row) == shape]
-            if held and len(held) == len(rows) and held[at] != text:
-                return EXCHANGED
+        if not whole and any(len(old) == len(rows) for _, _, old in held):
+            return EXCHANGED
         for ours, theirs in (*self.left, self._tips()):
             self.here.must("tag", "-f", "old", ours)
             self.here.must("tag", "-f", "old", theirs, cwd=self.twins.twin)
@@ -412,3 +405,36 @@ class Life:
         if self.left and self.twins.credited_to_main(line, tree) and self.twins.rows_as_many(line, tree):
             return ROW_OF_MAIN
         return None
+
+    def _show(self, commit: str, path: str, cwd=None) -> str:
+        return self.here.git("show", f"{commit}:{path}", cwd=cwd).stdout
+
+    @staticmethod
+    def _alike(held: str, text: str, number: int | None = None) -> tuple[list[str], int]:
+        """The lines of `held` in the shape of `text`, and how many of them stand above the line `number`."""
+        shape, lines = CITED.sub("", text), held.split("\n")
+        alike = [at for at, row in enumerate(lines, 1) if CITED.sub("", row) == shape]
+        return [lines[at - 1] for at in alike], sum(at < (number or 0) for at in alike)
+
+    def _written_past_the_hook(self, ours: str, theirs: str, line: Line, text: str, at: int) -> bool:
+        """Whether, among the last commits of the old work `ours` that hold `text`, one was made past the hook, and the line at
+        its place was wrong already in one."""
+        passed = wrong = False
+        for commit, twin in zip(self.here.must("rev-list", "--first-parent", f"main..{ours}").split(),
+                                self.here.must("rev-list", "--first-parent", f"main..{theirs}", cwd=self.twins.twin).split()):
+            rows, _ = self._alike(self._show(commit, line.path), text)
+            if len(rows) <= at or rows[at] != text:
+                break
+            passed |= commit in self.past_the_hook
+            wrong |= self._was_wrong(twin, line, text, at)
+        return passed and wrong
+
+    def _was_wrong(self, theirs: str, line: Line, text: str, at: int) -> bool:
+        """Whether the line at the place of `line` was wrong already in the twin's commit `theirs`."""
+        twin = self.twins.twin
+        tagged = self._show(theirs, line.path, twin).split("\n")
+        rows = [row for row in tagged if CITED.sub("", TAG.sub("", row)) == CITED.sub("", text)]
+        now = _addresses({path: self._show(theirs, path, twin) for path in (LISTED, HEADED)})
+        items = TAG.search(rows[at])[1].split(",")
+        cited = [found[0] for found in CITED.finditer(TAG.sub("", rows[at]))]
+        return any(now.get(item, ("",))[0] != address for item, address in zip(items, cited))

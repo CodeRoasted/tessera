@@ -267,3 +267,13 @@ def test_an_earlier_rebase_is_not_taken_for_the_one_that_ends_now(world):
     done = here.sh("tessr system post-rewrite rebase </dev/null")
     lines = said(done.stdout + "\n" + done.stderr)
     assert done.returncode == 1 and lines[1:] == ["  next: tessr check --was ORIG_HEAD"], lines
+
+
+def test_a_commit_that_is_no_amend_is_not_taken_for_one(world):
+    # refs: ADR-26.2.18
+    """The last two entries of the reflog are a commit and its parent."""
+    here = desk(world)
+    here.topic({NOTES: CITING}, {DEC_1: SHIFTED})
+    done = here.sh("tessr system post-rewrite amend </dev/null")
+    lines = said(done.stdout + "\n" + done.stderr)
+    assert done.returncode == 1 and lines[0].startswith("tessr: error[E-CLI-USAGE]: ") and len(lines) == 2, lines
