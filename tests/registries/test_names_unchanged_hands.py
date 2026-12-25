@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.exchanged import HOMES, REGISTRIES, SUBJECTS, Names, at, document, new_text
+from support.exchanged import EXCHANGE, HOMES, REGISTRIES, SUBJECTS, Names, at, document, new_text, title_of
 
 STUB = "# Title\n\nWhat was decided, and why.\n"
 TEMPLATE = {"docs/templates/decision.md": STUB}
@@ -110,15 +110,29 @@ def test_a_document_moved_to_the_folder_of_another_registry_takes_no_number_ther
     assert (names.errors(), names.ends(5, 6)) == ([], names_as_main())
 
 
-@pytest.mark.parametrize("edited", ["old", "other"])
-def test_two_pages_exchanged_with_one_of_them_edited_get_no_finding(world, edited):
+UNTITLED = {5: "The cold store keeps it.\n", 6: "A night shift is two people.\n"}
+ALIKE = {number: f"# Untold\n\n{text}" for number, text in UNTITLED.items()}
+
+
+@pytest.mark.parametrize("texts", [UNTITLED, ALIKE], ids=["no-title", "one-title"])
+def test_two_pages_that_no_title_tells_apart_exchanged_and_both_edited_get_no_finding(world, texts):
     # refs: AC-28, ADR-5.2
-    """The rule compares texts with `main`'s, and a page copied over its previous version, then rewritten, gives the
-    same tree: nothing is refused, and each number names the other document."""
-    names = Names(world)
-    names.holds({"old": document(6), "other": document(5)})
-    names.append(edited)
-    answers(names, [], {"DEC-5": (at("old"), SUBJECTS[6]), "DEC-6": (at("other"), SUBJECTS[5])})
+    """A limit that ADR-5.2 states: neither a recorded text nor a title says that the names changed. Without the edits
+    the texts say it."""
+    names = Names(world, texts={"old": texts[5], "other": texts[6]})
+    names.renamed(EXCHANGE)
+    assert len(names.errors()) == 2, "the pair: the same exchange with no edit is told"
+    for name in ("old", "other"):
+        names.append(name)
+    answers(names, [], {"DEC-5": (at("old"), title_of(texts[6])), "DEC-6": (at("other"), title_of(texts[5]))})
+
+
+def test_a_template_that_main_filled_in_and_a_branch_copied_again_is_a_new_document(world):
+    # refs: AC-28, ADR-5.2
+    names = Names(world, texts={"old": document(5), "other": document(6), "last": STUB})
+    names.on_main(lambda: names.write("last", new_text("Filled in")))
+    names.holds({"third": STUB})
+    answers(names, [unregistered(at("third"))], names_as_main())
 
 
 @pytest.mark.parametrize("filled", [("old",), ("other",), ("old", "other")], ids=["one", "the-other", "both"])

@@ -158,9 +158,9 @@ def test_the_identity_judge_of_the_stale_rewrites_judges_each_registry_once_per_
     judged: list[tuple[str, str]] = []
     real = served.judge
 
-    def counted(git, registry, head, tree, index):
+    def counted(git, registry, head, tree, *rest):
         judged.append((registry.key, tree.kind))
-        return real(git, registry, head, tree, index)
+        return real(git, registry, head, tree, *rest)
 
     monkeypatch.setattr(served, "judge", counted)
     counts: dict[int, Counter] = {}

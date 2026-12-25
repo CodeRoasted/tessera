@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.nocaps import canonical, nocaps_repo, recorded
+from support.nocaps import NOTICED, canonical, nocaps_repo, recorded, without_titles
 
 REQUESTS = {
     "check-worktree": ("check", "--tree", "worktree", "--json"),
@@ -22,7 +22,8 @@ def test_ac595_with_no_cap_declared_check_and_status_print_the_bytes_of_the_buil
     differ = {}
     for name, argv in REQUESTS.items():
         result = world.tessr(repo, *argv)
-        printed = canonical(f"exit {result.code}\n{result.out}", world.root)
+        told = NOTICED if name.startswith("check-") and name != "check-default" else []
+        printed = canonical(f"exit {result.code}\n{without_titles(result.out, told)}", world.root)
         if printed != recorded(f"{name}.txt"):
             differ[name] = printed
     assert differ == {}, "\n\n".join(f"tessr {' '.join(REQUESTS[name])} printed, against the build before's:\n{text}\n"

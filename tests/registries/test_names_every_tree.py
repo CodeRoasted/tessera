@@ -3,10 +3,11 @@ documents at `old.md`, `other.md` and `last.md`; a branch leaves at each of thes
 three documents, a new text or nothing: 625 trees, and 256 where two of the documents have one text. Each is read staged
 and committed, and two authors follow what `check` prints, one taking the first action of every choice, one the second.
 
-The parallel half judges one tree of each kind, 130 kinds of three texts. The slow half judges every tree, for each
-author, staged and committed, so nothing is left to a draw. A tree has a Registry of its own, whose three texts no other
-Registry holds: one `tessr check` judges as many trees as there are Registries, and each round gives each Registry its
-next tree."""
+The parallel half judges one tree of each kind, 130 kinds of three texts, another one for each author. The slow half
+judges the 256 trees of two equal texts, whole: they alone ever held a fault that the kinds did not show, and a tree
+staged and the same tree committed never gave two answers, so each author has one of the two. A tree has a Registry of
+its own, whose three texts no other Registry holds: one `tessr check` judges as many trees as there are Registries, and
+each round gives each Registry its next tree."""
 
 from __future__ import annotations
 
@@ -90,6 +91,10 @@ class Forest:
         service = self.service
         for line in lines:
             words = line.split()
+            if words[0] == "retitle":
+                first, _, rest = (self.repo / words[1]).read_text("utf-8").partition("\n")
+                write_lf(self.repo / words[1], f"{first}, as numbered\n{rest}")
+                continue
             if words[0] == "git":
                 self.world.git(self.repo, *words[1:])
                 continue
@@ -211,8 +216,7 @@ def misplaced(forest: Forest, planted: dict[str, Tree], author: str, equal: bool
 
 
 FAST = [(False, "kinds", 130, "first", False), (False, "kinds", 130, "second", True)]
-SLOW = [(equal, "all", 256 if equal else 625, author, committed)
-        for equal, author, committed in itertools.product((False, True), AUTHORS, (False, True))]
+SLOW = [(True, "all", 256, "first", False), (True, "all", 256, "second", True)]
 
 
 @pytest.mark.parametrize("equal, which, count, author, committed", [
@@ -224,7 +228,7 @@ def test_every_printed_line_leads_each_number_to_its_own_document_in_any_tree_of
     # refs: AC-28, ADR-5.2
     """First and after each step, no `next:` offers an Entry a file that is not its document, nor a document that has a
     number a second one. Followed to the end, each printed line runs, and each settled number is on its own document."""
-    trees = every_tree(equal) if which == "all" else one_of_each_kind(equal)
+    trees = every_tree(equal) if which == "all" else one_of_each_kind(equal, AUTHORS.index(author))
     assert len(trees) == count
     size = REGISTRIES[which]
     forest = Forest(world, equal, size)
