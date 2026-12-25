@@ -1830,12 +1830,9 @@ RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
 (ADR-37.2.1), where nothing stands at its path (`free`)."""
 RESTAGE_NEXT = f"restore the file: put {REGISTRIES_FILE} back as you staged it"
 """That `next:` where the index holds a change of the file that no commit holds (ADR-26.2.24.2)."""
-RESTORE_ASIDE_NEXT = ("restore the file, once the folder at its path is moved aside: "
-                      f"git checkout HEAD -- {REGISTRIES_FILE}")
-"""`RESTORE_NEXT` where a folder stands at the file's path."""
-RESTAGE_ASIDE_NEXT = ("restore the file: move the folder at its path aside, then "
-                      f"put {REGISTRIES_FILE} back as you staged it")
-"""`RESTAGE_NEXT` where a folder stands at the file's path."""
+ASIDE_NEXT = f"restore the file: move the folder at its path aside, then put {REGISTRIES_FILE} back as "
+"""That `next:` where a folder stands at the file's path, before what the file is put back as: words alone, since `git
+checkout` would delete a folder not moved yet (ADR-26.2.24.2)."""
 UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
                    "if this repository is the project: tessr init")
 """`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
@@ -1856,7 +1853,7 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
         if head is None or git.object_ids([spec])[spec] is None:
             following = UNDECLARED_NEXT
         elif (git.worktree / REGISTRIES_FILE).is_dir():
-            following = RESTAGE_ASIDE_NEXT if uncommitted(git, REGISTRIES_FILE) else RESTORE_ASIDE_NEXT
+            following = ASIDE_NEXT + ("you staged it" if uncommitted(git, REGISTRIES_FILE) else "HEAD holds it")
         else:
             following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
