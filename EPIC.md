@@ -14,8 +14,8 @@ Status: running
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | refused by its reviewer (5 blocking, 9 to fix); a second designer repairs it | `--gate-contract` | `09ba2e83` |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
-| 4. Contract of the stray copy of a Ledger, on main | rewritten smaller after its review; second review running | `--stray-contract` | `32cf0370` |
-| 5. Tests of the stray copy | after 4 | `--stray-tests` | |
+| 4. Contract of the stray copy of a Ledger, on main | accepted but for three sentences, being applied | `--stray-contract` | `32cf0370` |
+| 5. Tests of the stray copy | tester running | `--stray-tests` | |
 | 6. Code of the stray copy | after 5 | `--stray-build` | |
 | 7. Judges: one per piece | | `--judges` | |
 
