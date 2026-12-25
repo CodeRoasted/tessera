@@ -567,7 +567,7 @@ def test_each_named_choice_is_two_clauses_and_each_ends_with_its_command():
 
 # -- ADR-26.2.24.7, re-ruled: a clause carries a command or carries none, and its text says which ---------------------
 
-COMMAND_WORDS = ("tessr", "git", "mv", "mkdir", "pip", "lsof", "uv")
+COMMAND_WORDS = ("tessr", "git", "mv", "mkdir", "pip", "lsof", "uv", "cd")
 """The programs a clause may start a command with, a closed list: a program enters it through the section."""
 NAMED = re.compile(r"(?<![\w/.<{-])(tessr|git|mv|mkdir|pip|lsof|uv) (?=\S)")
 QUOTED = re.compile(r'"[^"]*"')
