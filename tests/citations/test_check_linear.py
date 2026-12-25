@@ -16,7 +16,8 @@ ANSWER = 5
 """How many times as long the answer on four times the bytes may be."""
 AFTER_THE_READ = ("link-never-closed-on-one-line", "link-on-one-line", "link-on-many-lines",
                   "definition-on-many-lines", "id-on-one-line", "id-on-many-lines",
-                  "foreign-id-on-one-line", "directive-in-a-comment-on-one-line", "directive-on-many-lines", "headings",
+                  "foreign-id-on-one-line", "directive-in-a-comment-on-one-line",
+                  "directive-in-a-comment-on-many-lines", "directive-on-many-lines", "headings",
                   "conflicts", "id-of-many-segments")
 WHOLE = {"links-that-directives-take-out": repeated(f"[a](b.md) <!-- {IGNORE} a --> ", "\n"),
          "ids-nobody-granted": repeated("REC-" + "9 ", "\n")}
