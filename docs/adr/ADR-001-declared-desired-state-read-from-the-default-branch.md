@@ -19,6 +19,9 @@ about which registries exist, and so about which numbers they own.
 - **Every side effect converges every Registry**, not only the ones its arguments name, so that no side
   effect runs on a Desired state that does not converge; a refusal about a Registry it does not name
   stops it, and says so. A Ledger that waits for a person's word (ADR-2.2) is none: it stops only what writes in it.
+  Nor is what convergence refuses of a declared Registry's own Ledger, its prefix, its kind or the Horizon it records
+  (AC-draft-5339d3-1): it stops what writes in that Registry, and no other. A Ledger that lost what this clone saw still
+  stops every side effect (ADR-2.2).
 - **Withdrawing a Registry** (RUL-103). A Registry whose Ledger holds
   no active row (every row retired, released or removed) may leave the declaration: convergence accepts
   the undeclared Ledger, `status` lists it as withdrawn, and its ref stays on the remote, so every number
@@ -34,61 +37,58 @@ about which registries exist, and so about which numbers they own.
   of reaching it: a new Registry, an existing Registry switching its prefix, or a Registry declared again. The only
   way past an undeclared Ledger is the red button that purges it (ADR-13), which leaves a floor per prefix for a
   Ledger that granted numbers, and none for one that owns no number.
-- **One push stops nobody: a ref is the Ledger its head says it is** (AC-draft-5339d3-1). Whoever may push can put any
-  commit under `refs/tessera/alloc/`: a copy of a Ledger under another name, or another repository's Ledger. The head of
-  a Ledger names its key in its `registry` file, and that, never the ref's name alone, says what the ref is:
+- **A copy of a Ledger under another name stops no clone** (AC-draft-5339d3-1). Whoever may push can put the head of one
+  Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
+  Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
+  it. A tag is read as the commit it names, and the deletion below names the tag.
+  - *It stops one Registry at most in each of these acts*, and nothing else:
 
-  | The ref | What it is | What it stops |
-  |---|---|---|
-  | its head names the ref's own key, which the Default branch declares, or declared before | the Ledger of a Registry | all that this section says of a Ledger |
-  | its head names the ref's own key, which the Default branch never declared | a Ledger no Registry had | the taking of a prefix it records, and nothing else |
-  | its head names another key | a stray copy | the same, and the start of a new Ledger under the key it names |
-  | its commit is no Ledger's | no Ledger | nothing |
+    | The act | The refusal |
+    |---|---|
+    | one that writes in the declared Registry whose key is the ref's name | `E-ALLOC-REGRESSION` at that ref |
+    | the start of a missing Ledger whose key the copy names, whatever prefix it records | `E-ALLOC-REGRESSION` at that ref |
+    | the taking of a prefix that the copy records, by a Registry whose own Ledger does not record it and whose key the copy does not name | `E-CONVERGE-PREFIX` at the Registry's `prefix`, `next: choose another prefix` |
 
-  A ref that stands at the key of a declared Registry and is no Ledger of it stops that Registry too, as a lost Ledger
-  (ADR-2.2), and no other: the prefixes it records are not that Registry's.
-
-  - *Declared before*: the Default branch's first-parent history, from the start in force (ADR-6.2), holds a commit
-    whose `.tessera/registries.toml` has the table `[registries.<key>]`, or `[global]` with that key, whatever schema
-    the file states. A file that is no TOML declares nothing. History that a clone lacks is never read as empty
-    (ADR-5.2): where it is cut above that start and what the clone holds declares the key nowhere, a ref or a mark that
-    would stop a command as a Registry's stops it with `E-RESOLVE-SHALLOW`, whose `next:` fetches the history.
-  - *To take a prefix* is to declare it for a Registry whose own Ledger does not record it: a new Registry, or a prefix
-    changed. A ref of the second or third kind that records it, or a stray copy that names the key of a Ledger to
-    start, refuses that Registry alone, `E-CONVERGE-PREFIX`, and every other Registry converges and mints. The refusal
-    comes before any question, and no word lifts it, `--new-ledger` included (ADR-2.2).
-  - *It refuses nothing once each number it holds is held elsewhere*: by the Ledger of the key its head names, of which
-    its head is an ancestor or the head, or by the floor of each prefix it records, at its counter or above. A Registry
-    that keeps the prefix its own Ledger records is refused by no such ref, and no Citation is judged by one.
-  - *A stray copy may hold numbers that its Registry's Ledger lost.* Each is passed over by every grant of that Registry
-    (ADR-2.2, *A Ledger head that git holds is on record too*), so none is given twice.
-  - *`check` gives the refusal on a tree that takes the prefix*, before it lands. On a declaration that the Default
-    branch already holds it gives none for such a ref, and judges the missing Ledger as its initialisation (ADR-8.2):
-    the push would stop everyone's commits, and convergence says it to the one Registry.
-  - *A Ledger whose end a purge or a clear recorded* stops nothing while no Registry declares its key, judged by its
-    counter as a stale mark is (ADR-13.2): what it granted stays taken, and anyone can push its head again.
-  - *A High-water mark* (ADR-2.2) of a key the Default branch never declared refuses nothing. Without this, the owner
-    who deletes a stray copy stops every clone that had fetched it. Once the key is declared, its mark counts: whether
-    that Ledger was the Registry's, the clone cannot tell, so it asks.
-  - *None is hidden.* `tessr status` names each once, and says of a copy whether it holds numbers that no Ledger here
-    holds. It prints no `next:` for one that holds a number: the act that ends it deletes the ref, `status` cannot know
-    that the copy is not the last one, and an agent runs what a `next:` says. UGD-16.2 says how a person deletes it.
-  - *The Ledger of a declared Registry is gone and a copy of it is left.* A copy may be behind the Ledger that is gone,
-    so no line prints a push of it. A clone that saw the Ledger asks to put it back (ADR-2.2), and counts the copy among
-    the heads it holds. Any other is refused as above, its `next:` `if a clone saw this ledger, put it back at a
-    terminal there: tessr setup converge; if none did: tessr ledger reset <key> --include <the copy's commit> --floor <a
-    number above the last one given> --plan`, which writes nothing.
-  - *What it does not cover.* A push over the ref of a key declared now or before is a lost or a forked Ledger, which
-    the marks refuse. A Ledger that stood under a key before its declaration is resumed by it, as a colleague's is, and
-    counts on from its numbers. A Registry whose declaration was rewritten out of the history no longer stops a command
-    by its active entries. Its Ledger stays, declaring the same key again resumes it, and its prefix is refused to
-    another key. A ref below a key, `refs/tessera/alloc/<key>/x`, makes the host refuse the ref of that key: while it
-    stands, no Ledger starts there.
-  - *Rejected*: that no undeclared Ledger stops anything, since the commit that drops a Registry with active entries
-    would pass; that a ref is trusted by its name, since a name is what a stranger chooses; and that a stray copy stops
-    every command until someone deletes it, since whoever is stopped may not be allowed to push.
-  - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger that holds numbers nobody
-    else holds is passed over, and a number is granted twice.
+    Where two hold for one Registry, the first is given. Where several copies name the key of a missing Ledger, it is
+    given at the one with the greatest counter, then the first ref in byte order. They come after a refusal of the
+    High-water mark and of the Registry's own Ledger, and before a floor, a history cut short, a number that landed and
+    any question (ADR-2.2). So nobody is asked, and `--new-ledger` lifts none.
+  - *Every read answers as if the ref were absent*: `check`, `resolve` and `brief` judge a declared Registry whose ref
+    holds a copy as one whose Ledger is missing (ADR-8.2), and no Citation is judged by a copy. So a push shuts no
+    commit hook, and nothing passes that a deleted Ledger would not let pass. `check` gives none of the refusals above.
+    `tessr init` alone still refuses a prefix that a copy records, and `tessr status` names each copy.
+  - *A copy leaves no High-water mark*, and a mark on a head that names another key, as an earlier build left it, is
+    read as none. A mark whose commit git pruned counts as before, since nothing says what it names. Otherwise, the
+    owner who deletes a copy would stop every clone that had fetched it.
+  - *It may hold numbers that its Registry's Ledger lost*, and each clone that has it in view passes over them (ADR-2.2,
+    *A copy counts by its ref*).
+  - *The way out* is one, in each `E-ALLOC-REGRESSION` above and in that of `tessr ledger purge <its name>`. Its `found`
+    names the head and that key. Where the Ledger of that key, read on the remote in the same run, contains the copy, as
+    the same commit or a descendant of it, nothing is lost with it: `delete that copy: git push
+    --force-with-lease=<ref>:<head> <remote> :<ref>`. Otherwise, or where the clone cannot tell, Tessera asks: `if those
+    numbers are this repository's: tessr ledger reset <key it names> --include <head> --plan; if they are not: <the same
+    git push>`. Where that Ledger is missing, `--floor <a number above the last one given>` stands before `--plan`,
+    since the copy may be behind what was lost, and the message adds that a clone that saw the Ledger puts it back:
+    `tessr setup converge`. Where the Default branch does not declare that key, the first action is `declare <key> again
+    and land it`. In Local mode, the deletion is `git update-ref -d <ref> <head>`.
+  - *Convergence publishes no copy.* A clone's own ref that waits to be published (ADR-2.2) and names another key is
+    refused in the same way, for its Registry alone, with the deletion of Local mode, since it is the clone's.
+  - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it. Under a key that the
+    Default branch does not declare, it stops every side effect while it holds an active row, as a withdrawn Registry's
+    does: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it. Under a declared
+    key with no Ledger, it is that Registry's, as a colleague's would be. What is refused of it stops that Registry
+    alone, but `check` still refuses its kind, its Horizon and its prefix for every tree. Where it also owns the prefix
+    that another Registry declares, that other one is refused, as *Two owners* below says: the two states are one, and
+    letting it go on would give numbers twice. **A forced push of a copy over a Ledger** is the loss of that Ledger: a
+    clone that saw it refuses, and any other judges it missing. If it was a withdrawn Registry's, the guard of its
+    prefix is lost, as by a deletion. **A ref that holds no Ledger** at a declared key keeps its answers (item 6 of the
+    compatibility code, below).
+  - *Rejected*: that a copy stops every command until someone deletes it, since whoever is stopped may not be allowed to
+    push; and that the history of the Default branch tells another repository's Ledger under its own key from a
+    withdrawn Registry's, since a shallow clone, a rewritten history or a moved Horizon would each let through a
+    Registry dropped with active entries.
+  - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
+    only a copy still records, and they are given twice.
 - **One prefix, one owner.** A Ledger **owns** a prefix when it granted a number under it: a commit of its
   first-parent chain first records the number, minted or adopted, while that prefix is the last line of its
   `prefixes` file (a number recorded before the Ledger records any prefix counts under the first prefix it records).
@@ -111,10 +111,9 @@ about which registries exist, and so about which numbers they own.
     it as code; a person chooses, and `tessr fix` writes none.
   - *`check` and convergence read the same facts*, the judged configuration and each Ledger's history as the clone
     holds it, so a configuration `check --tree staged` refuses is refused by convergence once it lands, at the same
-    key with the same message, and the reverse. `check` runs these refusals on every Judged tree, the default
-    branch's included, so a repository already in a refused state fails `check` and CI. Ownership is computed only
-    for a prefix two Ledgers record. One refusal is convergence's alone: that of a ref no Registry had, on a
-    declaration already on the Default branch (above).
+    key with the same message, and the reverse, save for a copy, which convergence alone refuses (above). `check` runs
+    these refusals on every Judged tree, the default branch's included, so a repository already in a refused state fails
+    `check` and CI. Ownership is computed only for a prefix two Ledgers record.
   - **What breaks if this is wrong.** A rule that ranked the two Ledgers by key, by an empty head or by a missing
     stamp would refuse a Registry by the accident of its name or its age, could tell a user to purge a Ledger that
     granted ids, and in the state where both granted would pick a winner no one chose.
@@ -707,7 +706,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
-- AC-draft-5339d3-1 — One push stops nobody: a ref under refs/tessera/alloc/ is a Ledger only when its head says so
+- AC-draft-5339d3-1 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 - AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one

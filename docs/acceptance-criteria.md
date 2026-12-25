@@ -700,7 +700,7 @@ the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628, AC-draft-5339d3-1), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -2297,13 +2297,14 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   `adr`'s and `idle`'s Ledgers each own `IDL` (`adr` granted `IDL-1`; `idle` granted `IDL-1` and `IDL-2`), both
   Registries declared, `idle` under `IDX`:
   - with `adr` declaring `IDL`, `check --tree staged` on that configuration and, once it has landed, `tessr
-    setup converge`, `tessr mint adr` and `tessr mint idle` exit 1 with one `E-CONVERGE-PREFIX`, at `registries.adr.prefix`
-    alone, its message `the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/adr and
-    refs/tessera/alloc/idle`, its `next:` `declare adr under another prefix, then rewrite each IDL token to the id it
-    means`, and no Ledger is written; the same holds in a repeat whose declaring Registry's key sorts after the
-    other's. "Alone" counts `E-CONVERGE-PREFIX` findings: in that tree each `IDL-<n>` token is read as `adr`'s, the
-    Registry that declares `IDL`, never as stale and never rewritten into `idle`, so `IDL-1` resolves and `IDL-2`,
-    which only `idle` granted, is `E-CITE-UNKNOWN`; `fix --plan` plans no rewrite of either;
+    setup converge` and `tessr mint adr` exit 1 with one `E-CONVERGE-PREFIX`, at `registries.adr.prefix` alone, its
+    message `the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/adr and refs/tessera/alloc/idle`,
+    its `next:` `declare adr under another prefix, then rewrite each IDL token to the id it means`, and no commit of
+    `adr`'s Ledger is written; `tessr mint idle` exits 0 and gives `IDX-3` (AC-draft-5339d3-1); the same holds in a
+    repeat whose declaring Registry's key sorts after the other's. "Alone" counts `E-CONVERGE-PREFIX` findings: in that
+    tree each `IDL-<n>` token is read as `adr`'s, the Registry that declares `IDL`, never as stale and never rewritten
+    into `idle`, so `IDL-1` resolves and `IDL-2`, which only `idle` granted, is `E-CITE-UNKNOWN`; `fix --plan` plans no
+    rewrite of either;
   - with `adr` switched to `ADN`, the configuration passes `check --tree staged` and `tessr setup converge`, and each
     `IDL-<n>` token of `docs/note.md` is refused `E-CITE-STALE`, its message `IDL-1 is written in IDL, under which
     two ledgers granted numbers, refs/tessera/alloc/adr and refs/tessera/alloc/idle`, its `expected` `ADN-1 or
@@ -2492,18 +2493,18 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
 - `tessr setup converge` on a clone whose working tree is that commit writes `refs/tessera/alloc/notes` at
   exactly the commit `projected.notes.commit` named;
 - before that convergence, each of these makes the same run exit 2 with one `E-CHECK-LEDGER` naming
-  `refs/tessera/alloc/notes`, whose `found` names what the initialisation does not decide: a Citation of `NOTE-2`; an
-  unnumbered file `docs/notes/draft.md`; a second file stating the number 1 (the duplicate); a floor
-  `refs/tessera/floor/NOTE` at 3 (the floor); the Ledger of a Registry the default branch declared before and no longer
-  does, recording the prefix `NOTE` (the prefix). Its `next:` follows that item: for the unnumbered file, `tessr setup
-  converge && tessr adopt docs/notes/draft.md --plan`; for the Citation, `NOTE-2 is no number the initialisation adopts:
-  converge, then check again: tessr setup converge && tessr check`; for unnumbered rows of a File registry the default
-  branch declares, `tessr setup converge && tessr adopt <its file> --plan`; for the floor, `rename docs/notes/NOTE-1.md
-  to a name stating no number and land it, then converge and adopt the renamed file: tessr setup converge && tessr adopt
-  <renamed file> --plan`; for another refusal convergence would make, that refusal's own `next:` (for the duplicate,
-  `renumber or remove one file of each pair`; for the prefix, `E-CONVERGE-PREFIX`'s, which names the declaration that
-  resumes the Ledger, another prefix, or `tessr ledger purge <key> --plan`). No `next:` reads `correct the judged tree,
-  then tessr setup converge`;
+  `refs/tessera/alloc/notes`, whose `found` names what the initialisation does not decide: a Citation of
+  `NOTE-2`; an unnumbered file `docs/notes/draft.md`; a second file stating the number 1 (the duplicate);
+  a floor `refs/tessera/floor/NOTE` at 3 (the floor); an undeclared Ledger recording the prefix `NOTE`
+  (the prefix). Its `next:` follows that item: for the unnumbered file, `tessr setup converge && tessr adopt
+  docs/notes/draft.md --plan`; for the Citation, `NOTE-2 is no number the initialisation adopts: converge, then check
+  again: tessr setup converge && tessr check`; for unnumbered rows of a File registry the default branch declares,
+  `tessr setup converge && tessr adopt <its file> --plan`; for the floor, `rename docs/notes/NOTE-1.md to a name
+  stating no number and land it, then converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed
+  file> --plan`; for another refusal convergence would make, that refusal's own
+  `next:` (for the duplicate, `renumber or remove one file of each pair`; for the prefix, `E-CONVERGE-PREFIX`'s, which
+  names the declaration that resumes the Ledger, another prefix, or `tessr ledger purge <key> --plan`). No `next:` reads
+  `correct the judged tree, then tessr setup converge`;
 - with nothing in `docs/notes` and no Citation of `NOTE`, that Ledger line reads `  notes absent, judged as
   its initialisation: counter 0, adopted none`;
 - with `docs/notes/NOTE-2.md` added by one commit of the default branch's first-parent history and deleted by a
@@ -16363,7 +16364,8 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
 
 - `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
   `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
-  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
+  setup converge` and a mint of `dec` refuse it with that code at `refs/tessera/alloc/dec`, a mint of another Registry
+  exits 0 (AC-draft-5339d3-1), and no Ledger ref of `dec` moves.
 - With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
   is `TERM-1`.
 - The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
@@ -17052,46 +17054,70 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
 
-## AC-draft-5339d3-1 — One push stops nobody: a ref under refs/tessera/alloc/ is a Ledger only when its head says so
+## AC-draft-5339d3-1 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 
-Decided, not built: the kinds of ref. On a remote whose default branch declares `dec` (prefix `DEC`, holding `DEC-1`)
-and `rulings`, one ref is pushed under `refs/tessera/alloc/`. `tessr system fetch`, `status`, `check`, `mint dec`, `mint
-rulings` and `setup converge` run in a clone that had fetched before the push, and in a new one.
+Decided, not built. On a remote whose Default branch declares `dec` (prefix `DEC`), at `DEC-3`, and `rulings` (prefix
+`RUL`), at `RUL-1`, all their entries landed, one ref is pushed under `refs/tessera/alloc/`. Unless a clause says
+otherwise, it holds in a clone that had fetched before that push and in a new one. *The other mint* is `tessr mint
+rulings "x"`.
 
-- **Each command exits 0**, and `status` names the ref once with no `next:` for it, when the ref is
-  - the head of `dec`'s Ledger under `x;y`, under `dec-bak`, or under `dec-bak` before `dec` grants another number;
-  - a copy ahead of `dec`'s Ledger, under `dec-bak` or `dec.bak`: `status` says that it holds numbers no Ledger here
-    holds, and its `--json` gives `"of": "dec"` and `"held": false`;
-  - the Ledger of another repository, `decisions`, which granted `DEC-1` and `DEC-2`, or `notes`, prefix `NOTE`;
-  - any of these moved, once the clone has fetched it, to a commit that does not descend from it. Deleted instead,
-    `status` names it no more.
-- **A number that a copy holds is given to nobody.** With `dec` set back to `DEC-1` and its copy at `DEC-2` under
-  `dec-bak`, `mint dec` gives `DEC-3`, its notice naming `DEC-2` and the copy's commit: in a new clone; in one that read
-  no other head of `dec` than `DEC-1` and minted in `rulings` before the copy was pushed; and where the copy is of a
-  Ledger of `dec` that shares no commit with the remote's. So it is in Local mode, with both refs in the clone.
-- **A Registry's Ledger still stops.** With `notes` declared, holding an active Entry, then removed from the default
-  branch, `mint` and `setup converge` exit 1 with `E-CONVERGE-REMOVED`. The same holds where the commit that declared it
-  states an earlier schema. Once `tessr ledger purge notes` has left its floor, the same Ledger pushed again under its
-  name stops nothing.
-- **In a clone of depth 1**, a copy under `dec-bak` stops nothing, and the Ledger `notes` of another repository, with an
-  active Entry, stops `mint dec` with `E-RESOLVE-SHALLOW`. Its `next:` run, `mint dec` exits 0.
-- **A prefix is not taken from a stranger's Ledger.** With another repository's `strange`, which granted `NOTE-1`, on
-  the remote, a branch that declares `notes` with the prefix `NOTE` is refused by `check --tree staged`, whose finding
-  names `E-CONVERGE-PREFIX` at `registries.notes.prefix`. Once it has landed, `check --tree default` exits 0, `mint
-  notes`, `setup converge` and `setup converge --new-ledger notes` exit 1 with that refusal, nobody is asked, `mint dec`
-  exits 0, and no Ledger of `notes` is written. Its `next:` is `if nothing cites that ledger's ids: tessr ledger purge
-  strange --plan; if something does: choose another prefix`. After that purge, the word starts `notes` and its first
-  number is `NOTE-2`.
-- **A copy under the name of a Registry declared later** stops that Registry alone. With the head of `dec`'s Ledger
-  under `notes`, a branch that declares `notes` is refused `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes` by `check
-  --tree staged`. Once it has landed, `mint notes` is refused with the same code, `mint dec` and `mint rulings` exit 0,
-  and no output holds `E-CONVERGE-PREFIX`.
-- **A copy never becomes the Ledger by itself.** With `refs/tessera/alloc/dec` deleted and its copy left under
-  `dec-bak`, in a new clone `mint rulings` exits 0, and `mint dec`, `setup converge` and `setup converge --new-ledger
-  dec` exit 1 with `E-CONVERGE-PREFIX` at `registries.dec.prefix`, no Ledger written and nobody asked. So it is where
-  the copy records another prefix than `DEC`. The `next:` holds `tessr ledger reset dec --include <commit> --floor <a
-  number above the last one given> --plan`. With `--floor 5`, that plan writes nothing, its apply lands, the next `mint
-  dec` gives `DEC-6`, and `status` calls `dec-bak` a copy alone. No output holds a push of the copy.
-- **In the clone that saw that Ledger**, `setup converge` asks to put it back. Where the copy descends from the head
-  this clone saw, the question names the copy's last number, and `y` puts that head back.
-- **A hundred such refs** cost no more git processes than one, in `status`, `check` and `mint dec`.
+- **Under a name that nobody declares**, `dec-bak`, the head of `dec`'s Ledger or an ancestor of it changes no exit
+  code: `tessr system fetch`, `check`, `mint dec "x"`, the other mint and `setup converge` exit 0, and the first mint
+  gives `DEC-4`. `status` prints `undeclared ref refs/tessera/alloc/dec-bak: it holds the ledger of dec` once, and its
+  `--json` gives one item of `copies`, with `"of": "dec"` and `"contained": true`. So it is for an annotated tag of that
+  head. In a clone of depth 1, each command exits as it does with no such ref, and `contained` is not judged here.
+- **Its end stops nobody.** Once a clone has fetched it, the ref is moved to a commit that does not descend from it, or
+  deleted: the same commands exit 0. So they do, `setup converge` aside, once it is deleted and `dec-bak` is declared
+  (prefix `BAK`), and where the clone's High-water file holds a mark of `dec-bak` on that head.
+- **Under a declared key**, `notes` (prefix `NOTE`), which has no Ledger, the head of `dec`'s Ledger stops `notes`
+  alone.
+  - `check`, in the worktree, staged and default trees, `resolve DEC-1` and `brief DEC-1` give the exit code and the
+    findings that they give with the ref deleted, where `docs/notes/NOTE-1.md` landed with the declaration and where a
+    file cites a `NOTE-9` that no file states. `mint dec "x"` and the other mint exit 0.
+  - `mint notes "x"` and `setup converge` exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, `setup
+    converge --new-ledger notes` too, and no output holds `E-CONVERGE-PREFIX`. No ref moves.
+  - The `next:` is `delete that copy: git push --force-with-lease=refs/tessera/alloc/notes:<head> origin
+    :refs/tessera/alloc/notes`. Run as printed, it exits 0, and each command then answers as with no such ref, in the
+    clone that had fetched it too.
+  - `status` prints `ref refs/tessera/alloc/notes: it holds the ledger of dec`, and gives no counter of `dec` as that of
+    `notes`.
+- **The purge of a copy's name**, `tessr ledger purge dec-bak --plan`, exits 1 with `E-ALLOC-REGRESSION` at its ref and
+  that `next:`, for `dec-bak`.
+- **A copy that the Ledger does not contain.** `dec` is set back from `DEC-4`, which never landed, to `DEC-3`, and
+  `dec-bak` holds the head at `DEC-4`. In a new clone, `status` ends its line `at counter 4, which
+  refs/tessera/alloc/dec does not contain`, `"contained"` is false, and `check` and the other mint exit 0.
+  - `mint dec "x"` gives `DEC-5`, with the notice of a number passed over (AC-636), in a new clone. So it does in a
+    clone whose last grant in `dec` came before the copy, once `tessr system fetch` has brought it, where the copy
+    shares no commit with the Ledger of `dec`, and in Local mode, with both refs in the clone.
+  - In a new clone, `tessr adopt` of a file that states `DEC-4`, at another path and of another content than the
+    document that the copy records, exits 1 with `E-ADOPT-NUMBER-TAKEN`.
+  - **The limit.** A clone that gave `DEC-1` to `DEC-3` alone, and so pushes first (AC-475), and that has fetched
+    nothing since the copy was pushed, gives `DEC-4`. Its next mint gives `DEC-5`.
+  - `tessr ledger purge dec-bak --plan` has the `next:` `if those numbers are this repository's: tessr ledger reset dec
+    --include <head> --plan; if they are not: git push --force-with-lease=refs/tessera/alloc/dec-bak:<head> origin
+    :refs/tessera/alloc/dec-bak`. Once that reset is applied, `"contained"` is true and `next:` is the deletion alone.
+- **The Ledger is gone and a copy of it is left.** With `refs/tessera/alloc/dec` deleted and its last head under
+  `dec-bak`, in a new clone, the other mint exits 0, and `mint dec "x"`, `setup converge` and `setup converge
+  --new-ledger dec` exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/dec-bak`. Nobody is asked, no ref moves, and
+  no output holds `E-ALLOC-ABSENT`. So it is in a clone of depth 1, and where the Default branch now declares `dec` with
+  another prefix.
+  - The `next:` is the choice above, its reset ending `--floor <a number above the last one given> --plan`. Applied with
+    `--floor 5`, the next `mint dec "x"` gives `DEC-6`.
+  - In the clone that saw that Ledger, `setup converge` asks to put it back, as with no copy (AC-627).
+- **A prefix that only a copy records.** `dec` is withdrawn, its entries retired and its ref deleted, and `dec-bak`
+  holds its last head. In a new clone, a declaration of `plans` with the prefix `DEC` passes `check --tree staged`.
+  Landed, `mint plans "x"` and `setup converge` exit 1 with `E-CONVERGE-PREFIX` at `registries.plans.prefix`, its
+  `next:` `choose another prefix`, and the other mint exits 0. `tessr ledger purge dec-bak --plan` has a `next:` whose
+  first action is `declare dec again and land it`.
+- **A clone never publishes a copy.** With `notes` declared and no ref of it on the remote, a clone whose own
+  `refs/tessera/alloc/notes` holds the head of `dec`'s Ledger is refused `mint notes "x"` and `setup converge` with
+  `E-ALLOC-REGRESSION`, its `next:` `delete that copy: git update-ref -d refs/tessera/alloc/notes <head>`, the other
+  mint exits 0, and the remote holds no ref of `notes`.
+- **A Ledger refused at a declared key stops its Registry alone.** `notes` is declared and has no Ledger, and another
+  repository's Ledger that names `notes` is pushed under that key: in one repeat it binds names, in another it records a
+  Horizon, in a third it granted `OLD-1` and records no other prefix, while a floor holds `NOTE` at 5. `mint dec "x"`
+  and the other mint exit 0, and `mint notes "x"` exits 1 with `E-CONVERGE-REMOVED`, `E-CONVERGE-START` and
+  `E-CONVERGE-PREFIX`, in that order of the repeats. Where that Ledger granted `RUL-1`, the other mint alone is refused,
+  `E-CONVERGE-PREFIX` at `registries.rulings.prefix`, and `mint dec "x"` exits 0.
+- **Under a key that is not declared, a Ledger that names that key** still stops every mint while it holds an active
+  row, with `E-CONVERGE-REMOVED` at its ref (AC-129).
