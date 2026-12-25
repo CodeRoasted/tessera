@@ -11,13 +11,14 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | refused by its reviewer (5 blocking, 9 to fix); a third designer repairs it, the second was stopped before it wrote | `--gate-contract` | `f5941744` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | repaired; second review running | `--gate-contract` | its tip |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `35e82280` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
 | 6. Code of the stray copy | builder running | `--stray-build` | |
-| 7. Judges: one per piece | | `--judges` | |
+| 7. A file name that is no UTF-8: tests, then code | tester running | `--names-tests`, `--names-build` | |
+| 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -38,7 +39,9 @@ None yet.
 2. A Ledger pushed under its OWN key, one that no Registry holds, still stops commands as today. Recommendation: accept, since a withdrawn Registry's Ledger looks the same and must stop.
 3. `epic/numbers--wrong-ref` (not landed) refuses every converging command on a stray copy, which contradicts ADR-1.2 as this epic writes it. Recommendation: drop its clauses on undeclared keys (its second criterion, and its text in ADR-34), and keep its repair of a declared key.
 4. A clone that mints without a fetch first cannot pass over the numbers of a copy pushed since. It takes a Ledger set back by hand to matter. Recommendation: accept, since closing it costs every mint a round trip.
-5. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
+5. What the gate does not look for, each stated in ADR-30.2.9 and in the guide (KBG-1, "Before you publish"): a part of a title, its words joined, its accents dropped, a title of one word or in another case. Looking for the part of a title before a `:` would refuse 169 more lines here. Recommendation: accept, since `--plan` lists the titles of one word or in another case that it saw.
+6. Under `redact`, a withheld Registry's title, key and folder are looked for too: for the decision records here, 178 lines name `docs/adr`. Recommendation: keep, since they name the withheld side and `remove` stays open.
+7. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
 
 ## Next step
 
