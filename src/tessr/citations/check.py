@@ -75,11 +75,11 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
-from ..foundation import clonefiles, ownfiles
+from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.runtime import held_clone_id
+from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
@@ -553,7 +553,7 @@ def _link_blob(git: Git, path: str) -> str | None:
     """The blob git would commit for a symbolic link the disk holds at `path`, its target's text, as the index holds
     one staged: a link is then told from a deleted path, which has the zero id; None for no link."""
     full = Path(git.worktree) / path
-    return git.object_oid("blob", os.fsencode(clonefiles.target(full))) if clonefiles.is_link(full) else None
+    return git.object_oid("blob", os.fsencode(os.readlink(full))) if full.is_symlink() else None
 
 
 def unwritten(git: Git, tree: Tree, state: DesiredState | None, coordinate: dict[str, Any]) -> bool:
@@ -625,7 +625,7 @@ def judged_coordinate(git: Git, tree: WorktreeTree, state: DesiredState) -> Coor
     stores = []
     for scope in sorted(state.scopes):
         path = foreign_scopes.store(git, scope)
-        if clonefiles.is_file(path / "HEAD"):
+        if (path / "HEAD").is_file():
             stores.append((scope, tuple(sorted(foreign_scopes.store_git(path).refs(*foreign_scopes.HELD).items()))))
     return Coordinate(
         build=build_digest(),
@@ -3916,8 +3916,8 @@ def _section_error(citation: Citation, entry_id: str, nodes: list[str], table_ro
 def tracked_names(git: Git) -> frozenset[str]:
     """The file name of every path the git index tracks, read once per state of the index: the names whose text, cited
     as an address, `E-CITE-SECTION` offers to put in a code span."""
-    index = clonefiles.seen(git.git_dir() / "index")
-    stamp = (git.worktree, None if index is None else index.st_mtime_ns)
+    index = git.git_dir() / "index"
+    stamp = (git.worktree, index.stat().st_mtime_ns if index.exists() else None)
     if _TRACKED_NAMES.get("stamp") == stamp:
         return _TRACKED_NAMES["names"]
     listed = git.check("ls-files", "-z").stdout.split(b"\0")
@@ -5908,7 +5908,7 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     debt"): the new paths read are the files `git add` would hold, hashed by `Git.hashed`. A blob found at two new
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
-    gone = [path for path in listed if not clonefiles.exists(root / path)]
+    gone = [path for path in listed if not os.path.exists(root / path)]
     head = head_commit(git) if gone else None
     if head is None:
         return {}
@@ -5920,11 +5920,11 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
             head_blobs[path.decode("utf-8", "surrogateescape")] = meta.split()[2].decode("ascii")
     listed_now = git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
     new = [path for path in (record.decode("utf-8", "surrogateescape") for record in listed_now.split(b"\0") if record)
-           if path not in head_blobs and clonefiles.is_file(root / path)]
+           if path not in head_blobs and os.path.isfile(root / path)]
     if not new:
         return {}
     by_blob: dict[str, list[str]] = {}
-    for path, blob in git.hashed(new, lambda path: clonefiles.content(root / path)).items():
+    for path, blob in git.hashed(new, lambda path: (root / path).read_bytes()).items():
         by_blob.setdefault(blob, []).append(path)
     return {path: by_blob[head_blobs[path]][0] for path in gone
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}
@@ -6179,15 +6179,15 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
             meta, _, path = record.partition(b"\t")
             mode, _, blob = meta.decode("ascii").split()
             committed[path.decode("utf-8", "surrogateescape")] = (mode, blob)
-    regular = [path for path in listed if path in committed and clonefiles.regular(git.worktree / path)]
-    hashed = dict(zip(regular, git.hashed_as_they_stand(regular))) if regular else {}
+    files = [path for path in listed if path in committed and regular(git.worktree / path)]
+    hashed = dict(zip(files, git.check("hash-object", "--", *files).text.split())) if files else {}
     modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
     differ = set()
     for path in listed:
         if path not in hashed:
             differ.add(path)
             continue
-        mode = "100755" if clonefiles.runs(git.worktree / path) else "100644"
+        mode = "100755" if os.access(git.worktree / path, os.X_OK) else "100644"
         if hashed[path] != committed[path][1] or (modes and mode != committed[path][0]):
             differ.add(path)
     return differ

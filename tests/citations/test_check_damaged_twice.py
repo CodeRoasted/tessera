@@ -9,7 +9,7 @@ import pytest
 from support.damage import alone, asked, spoilt_end, spoilt_start
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import CHECKS, ask, commands, egit, ended, forgotten, loose, repaired
-from support.world import World, run_bounded, write_lf
+from support.world import World, run_bounded, write_lf, deletable
 
 
 def refused(world: World, repo: Path, asks=CHECKS) -> dict:
@@ -28,7 +28,7 @@ def changed(path: Path, turn: int) -> bytes:
     data = path.read_bytes()
     middle = len(data) // 2
     spoilt = data[:middle] + bytes(byte ^ (0xFF - turn) for byte in data[middle:middle + 24]) + data[middle + 24:]
-    path.unlink()
+    deletable(path).unlink()
     path.write_bytes(spoilt)
     return spoilt
 
@@ -47,14 +47,14 @@ def test_a_second_repair_keeps_what_the_first_one_kept(world, what, first, secon
         forgotten(world, repo)
         if what == "object":
             path = loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
-            path.unlink()
+            deletable(path).unlink()
             path.write_bytes(b"spoilt %d" % turn)
             spoilt.append(path.read_bytes())
         elif what == "multi-pack-index":
             world.git(repo, "multi-pack-index", "write")
             path = repo / ".git/objects/pack/multi-pack-index"
             data = path.read_bytes()
-            path.unlink()
+            deletable(path).unlink()
             path.write_bytes(data[:len(data) // 2] + bytes([turn]) * (len(data) - len(data) // 2))
             spoilt.append(path.read_bytes())
         else:
@@ -126,7 +126,7 @@ def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
     spoilt_end(packs[oldest])
     if beside != "alone":
         for path in packs[middle].parent.glob(f"{packs[middle].stem}.*"):
-            path.unlink()
+            deletable(path).unlink()
     answer, fetched = asked(world, repo, *CHECKS[0])
     assert fetched == (0 if beside == "alone" else 1), f"{fetched} fetches: {answer}"
     error = egit(answer)
@@ -142,7 +142,7 @@ def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world
     packs = alone(world, repo)
     lost = world.git(repo, "rev-parse", "HEAD:.tessera")
     ended(world, repo)
-    (repo / ".tessera/registries.toml").unlink()
+    deletable(repo / ".tessera/registries.toml").unlink()
     spoilt_end(packs[lost])
     answer, fetched = asked(world, repo, *CHECKS[0])
     assert fetched == 0, f"{fetched} fetches: {answer}"
@@ -174,7 +174,7 @@ def test_a_lost_commit_that_a_branch_names_is_brought_by_a_line_that_succeeds(wo
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
-    loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD")].unlink()
+    deletable(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD")]).unlink()
     line = refused(world, repo)["next"]
     for command in commands(line):
         done = run_bounded(["sh", "-c", command], cwd=repo, env=world.env, capture_output=True)
@@ -208,7 +208,7 @@ def test_an_object_whose_pack_has_a_damaged_index_is_fetched_again(world):
     the line of `next:` repairs the clone."""
     repo, wanted, _, oldest, packs = of_three_versions(world)
     index = packs[oldest].with_suffix(".idx")
-    index.unlink()
+    deletable(index).unlink()
     index.write_bytes(b"")
     answer, fetched = asked(world, repo, *CHECKS[0])
     assert 1 <= fetched < 20, f"{fetched} fetches: {answer}"

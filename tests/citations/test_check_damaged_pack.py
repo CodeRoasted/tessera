@@ -15,7 +15,7 @@ import pytest
 from support.damage import alone, fetches, is_whole, object_damaged, one_pack, rewritten
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, ID, PATHS, PATH_IDS, ask, commands, egit, ended, forgotten, git_first, repaired
-from support.world import REPO, World, run_bounded, write_lf
+from support.world import REPO, World, run_bounded, write_lf, deletable
 
 GUIDE = "docs/user-guide-depth/020-errors-by-code.md"
 PAGE = f"{GUIDE}#5-a-damaged-pack"
@@ -40,13 +40,17 @@ def last_bytes(path: Path) -> None:
     rewritten(path, data[:-5] + bytes([data[-5] ^ 0xFF]) + data[-4:])
 
 
+def deleted(path: Path) -> None:
+    deletable(path).unlink()
+
+
 def left_empty(path: Path) -> None:
     rewritten(path, b"")
 
 
 PACK = {"near its start": flipped(0.05), "in its middle": flipped(0.5), "near its end": flipped(0.8, 1), "cut": cut,
-        "its last bytes": last_bytes, "deleted": Path.unlink}
-INDEX = {"empty": left_empty, "in its middle": flipped(0.5), "near its end": flipped(1), "deleted": Path.unlink}
+        "its last bytes": last_bytes, "deleted": deleted}
+INDEX = {"empty": left_empty, "in its middle": flipped(0.5), "near its end": flipped(1), "deleted": deleted}
 DAMAGE = {**{f"the pack, {how}": (of, None) for how, of in PACK.items()},
           **{f"the index, {how}": (None, of) for how, of in INDEX.items()},
           "both": (flipped(0.5), left_empty)}
@@ -118,6 +122,15 @@ def test_the_next_line_repairs_a_clone_whose_only_pack_is_damaged(world, how):
     damaged(pack, how)
     ran = mended(world, repo, wanted)
     assert any("fetch" in command for command in ran) is (not how.startswith("the index")), ran
+
+
+@pytest.mark.parametrize("how, told", [("both", True), ("the pack, in its middle", False)])
+def test_the_line_says_that_no_list_of_what_a_pack_held_is_left_only_where_its_index_is_damaged_too(world, how, told):
+    # refs: AC-draft-5017b5-1
+    _, repo, _, pack = lossy(world, asks=CHECKS[:1])
+    damaged(pack, how)
+    line = refusal(world, repo, CHECKS[:1])["next"]
+    assert (f"no list of what {pack.stem} held is left: to look in it, follow " in line) is told, line
 
 
 @pytest.mark.parametrize("shape", ["a path", "a URL", "origin a relative path", "no remote", "no promisor", "shallow",
@@ -222,7 +235,7 @@ def test_a_line_run_below_the_top_reads_a_relative_origin(world, where, what):
         object_damaged(world, repo, packs[lost], lost)
     else:
         for path in packs[lost].parent.glob(f"{packs[lost].stem}.*"):
-            path.unlink()
+            deletable(path).unlink()
     ended(world, tree)
     for index in (repo / ".git").rglob("tessera/index"):
         shutil.rmtree(index)

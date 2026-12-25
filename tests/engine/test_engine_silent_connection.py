@@ -27,7 +27,8 @@ import socket
 import threading
 import time
 
-from support.serving import Served, asked_of, credential, local_clone, serve_in_thread
+from support.serving import Served, credential, local_clone, serve_in_thread
+from support.world import WAIT_SECONDS
 from tessr import API_VERSION, product_version
 from tessr.engine import connections as connections_module
 from tessr.engine import engine as engine_module
@@ -215,7 +216,7 @@ def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s
     replying, began = threading.Event(), []
     served = serve_in_thread(world, monkeypatch, repo, handler=_replying(replying, began, "/v1/door/admit"))
     engine = served.engine
-    body = json.dumps(asked_of(engine, "POST", "/v1/door/admit", {"door": "x" * ANSWER_FIELD_BYTES})).encode("utf-8")
+    body = json.dumps({"door": "x" * ANSWER_FIELD_BYTES}).encode("utf-8")
     proof = "".join(f"{name}: {value}\r\n" for name, value in credential(engine.key, engine.clone, "POST", "/v1/door/admit").items())
     request = (f"POST /v1/door/admit HTTP/1.1\r\nHost: 127.0.0.1:{engine.port}\r\n{proof}X-Tessera-API: {API_VERSION}\r\n"
                f"X-Tessera-Engine: {product_version()}\r\nX-Tessera-Build: {build_digest()}\r\n"
@@ -226,7 +227,7 @@ def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s
     try:
         peer.connect(("127.0.0.1", engine.port))
         peer.sendall(request)
-        assert replying.wait(timeout=LOCK_WAIT_SECONDS), "the engine never began to answer the peer's request"
+        assert replying.wait(timeout=WAIT_SECONDS), "the engine never began to answer the peer's request"
         stop = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=LOCK_WAIT_SECONDS)
         stop.request("POST", SHUTDOWN_PATH, body=b"{}", headers={
             **credential(engine.key, engine.clone, "POST", SHUTDOWN_PATH), "X-Tessera-API": str(API_VERSION),

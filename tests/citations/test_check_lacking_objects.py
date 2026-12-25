@@ -12,13 +12,13 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.catfile import GitLog
+from support.catfile import GitLog, git_dir_of
 from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, PATHS, PATH_IDS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
 from support.objectview import OBJECT_COMMANDS
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
-from support.world import World, command_shim, path_first, removed, run_bounded, write_lf
+from support.world import World, command_shim, path_first, removed, run_bounded, write_lf, deletable
 
 SHARDS = 8
 DEFAULT = ("check", "--tree", "default")
@@ -49,11 +49,11 @@ def without_each(world: World, repo: Path, objects: list[tuple[str, Path]], how:
         aside = repo / ".git/one-object"
         forgotten(world, repo)
         shutil.copyfile(path, aside)
-        path.unlink() if how == "taken away" else emptied(path)
+        deletable(path).unlink() if how == "taken away" else emptied(path)
         try:
             found = ask(world, repo, asks)
         finally:
-            path.unlink(missing_ok=True)
+            deletable(path).unlink(missing_ok=True)
             aside.rename(path)
         bad += [f"{oid} {how}: {line}" for line in wrong(found, wanted, oid)]
         lacked = tuple(argv for argv, answer in found.items() if egit(answer))
@@ -201,7 +201,7 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
         for call in log.calls_all():
             command = next((word for word in call["argv"] if word in OBJECT_COMMANDS or word == "fetch"), None)
             if command is not None:
-                git_dir = Path(call["env"].get("GIT_DIR", repo / ".git"))
+                git_dir = git_dir_of(call)
                 inside = next((name for name, folder in (("view", views), ("temporary", temporary))
                                if git_dir.is_relative_to(folder)), "clone")
                 found.setdefault(command, set()).add(inside)
@@ -218,8 +218,8 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
     assert [path.name for path in views.iterdir() if path.name.startswith(".")] == []
     lost = world.git(repo, "rev-parse", "HEAD:.tessera/registries.toml")
     ended(world, repo)
-    loose(world, repo / ".git")[lost].unlink()
-    (repo / ".tessera/registries.toml").unlink()
+    deletable(loose(world, repo / ".git")[lost]).unlink()
+    deletable(repo / ".tessera/registries.toml").unlink()
     asked = world.tessr(repo, *DEFAULT, env=env)
     assert "E-GIT" not in asked.out + asked.err, asked
     client = places("the client")
@@ -258,7 +258,7 @@ def test_an_old_version_that_the_remote_has_lost_and_no_answer_needs_changes_no_
         world.git(source, "commit", "-q", "--no-verify", "-m", "a version")
     wanted = wanted_of(world, source)
     repo = partial_clone(world, source, "partial", filtered)
-    loose(world, source / ".git")[world.git(source, "rev-parse", "HEAD~3:docs/old.md")].unlink()
+    deletable(loose(world, source / ".git")[world.git(source, "rev-parse", "HEAD~3:docs/old.md")]).unlink()
     assert ask(world, repo, PARTIAL) == wanted
 
 
@@ -344,7 +344,7 @@ def test_a_commit_that_git_only_says_it_cannot_read_is_refused(world, lost):
         commit = world.git(repo, "rev-parse", "HEAD~1")
         objects = loose(world, repo / ".git")
     forgotten(world, repo)
-    objects[commit].unlink()
+    deletable(objects[commit]).unlink()
     found = ask(world, repo, (("check", "--tree", "worktree"),))
     error = egit(found[("check", "--tree", "worktree")])
     assert error and commit in error["found"], found
@@ -361,7 +361,7 @@ def damaged_graph(world: World, repo: Path) -> None:
     world.git(repo, "commit-graph", "write", "--reachable")
     graph = repo / ".git/objects/info/commit-graph"
     data = graph.read_bytes()
-    graph.unlink()
+    deletable(graph).unlink()
     graph.write_bytes(b"XXXX" + data[4:])
 
 
@@ -428,11 +428,11 @@ def test_the_next_line_brings_an_object_that_was_lost(world, clone, kind, spelle
     if clone == "whole":
         repo = whole_clone(world, source, "lossy")
         path = loose(world, repo / ".git")[world.git(repo, "rev-parse", OBJECTS[kind])]
-        path.unlink()
+        deletable(path).unlink()
     else:
         repo = partial_clone(world, source, "lossy", "tree:0" if kind != "blob" else "blob:none")
         if kind == "commit":
-            loose(world, repo / ".git")[world.git(source, "rev-parse", OBJECTS[kind])].unlink()
+            deletable(loose(world, repo / ".git")[world.git(source, "rev-parse", OBJECTS[kind])]).unlink()
     world.git(repo, "remote", "set-url", "origin", str(source) if spelled == "a path" else source.as_uri())
     asks = CHECKS
     if clone == "partial" and kind != "commit":  # what the tip needs was fetched with the checkout: ask an older commit
@@ -473,7 +473,7 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
         forgotten(world, repo)
     path = objects[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]
     lost = world.git(repo, "rev-parse", "HEAD:docs/bad.md")
-    emptied(path) if "empty" in case else path.unlink()
+    emptied(path) if "empty" in case else deletable(path).unlink()
     if "alternate" in case:
         stale_alternate(world, repo, str(world.root / "nowhere/objects"))
     repairs(world, repo, wanted, CHECKS, lent=lent)
@@ -484,7 +484,7 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
 def lost_tree(world: World, repo: Path) -> str:
     """The tree of a commit that `git log` and `git blame` walk: their failure names the commit."""
     tree = world.git(repo, "rev-parse", "HEAD~2^{tree}")
-    loose(world, repo / ".git")[tree].unlink()
+    deletable(loose(world, repo / ".git")[tree]).unlink()
     return tree
 
 
@@ -511,7 +511,7 @@ def with_a_multi_pack_index(world: World, repo: Path, also: str, chain: bool) ->
         tip = world.git(repo, "rev-parse", "HEAD") + "\n"
         run_bounded(["git", "pack-objects", "-q", str(packs / "pack")], cwd=repo, env=world.env, input=tip.encode(),
                     capture_output=True, check=True)
-        path.unlink() if also == "an object taken away" else emptied(path)
+        deletable(path).unlink() if also == "an object taken away" else emptied(path)
     written = run_bounded(["git", "multi-pack-index", "write", *(["--incremental"] if chain else [])], cwd=repo,
                           env=world.env, capture_output=True)
     if chain and not (packs / "multi-pack-index.d").is_dir():
@@ -535,7 +535,7 @@ def test_the_next_line_moves_a_damaged_multi_pack_index_aside(world, how, also):
     for path in listed:
         data = path.read_bytes()
         whole = len(data) // 2 if how == "its second half" else 0
-        path.unlink()
+        deletable(path).unlink()
         path.write_bytes(data[:whole] + bytes(len(data) - whole))
         damaged.append(path.read_bytes())
     found = ask(world, repo, CHECKS)
@@ -585,5 +585,5 @@ def test_the_next_line_repairs_a_scope_s_store(world):
     wanted = ask(world, repo, asked)
     forgotten(world, repo)
     cited = world.git(store, "ls-tree", "-r", "refs/tessera/tip", "docs/adr").splitlines()[0].split()[2]
-    loose(world, store)[cited].unlink()
+    deletable(loose(world, store)[cited]).unlink()
     assert repairs(world, repo, wanted, asked) == ["tessr system fetch"]

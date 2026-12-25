@@ -104,7 +104,8 @@ about which registries exist, and so about which numbers they own.
   commit at `refs/remotes/<remote>/<branch>` as last fetched, `<branch>` the remote's HEAD as the clone records it
   (in Local mode, `refs/heads/<branch>`, `<branch>` the `project.default_branch` the file names). A working-tree or
   feature-branch edit takes effect when it lands there; `tessr setup validate --worktree` checks a
-  candidate without converging it. `allocator.remote`, and in Local mode `project.default_branch`, are read from the
+  candidate without converging it. A purge, a clear and a reset read it as the branch stands on the remote (ADR-13.2).
+  `allocator.remote`, and in Local mode `project.default_branch`, are read from the
   working tree's own `.tessera/registries.toml`.
 - **A draft carries structure** (RUL-153, decision 9; the second step, not built). A structural change is
   part of drafting, so a tree is judged by the structure it declares, and one branch may hold several

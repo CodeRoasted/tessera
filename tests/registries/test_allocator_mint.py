@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
+from support.regressed import rejoined, restored
 from support.several import KEEP, REACHING, SEVERAL, git_commands
 from support.world import EXAMPLE_REGISTRIES, SRC, local_repo_with, write_lf
 
@@ -107,7 +108,7 @@ def test_ac11_force_push_to_ancestor_refused(world):
     assert result.code == 1, result.out
     error = result.error()
     assert error["code"] == "E-ALLOC-REGRESSION" and seen in error["expected"], error
-    assert f"git push origin {seen}:{REF}" in error["next"], error["next"]
+    assert error["next"] == restored(seen, REF), error["next"]
     assert world.remote_refs(remote)[REF] == ancestor, "a refused mint must not push"
     world.git(clone, "push", "-q", "origin", f"{seen}:{REF}")
     assert world.tessr(clone, "mint", "dec", "Three", "--json").json()["id"] == "DEC-3"
@@ -150,7 +151,7 @@ def test_ac11_unrelated_history_refused(world):
     assert world.remote_refs(remote)[REF] == foreign, "a refused mint must not push"
 
 
-JOIN_NEXT = "tessr ledger reset dec --plan"
+JOIN_NEXT = rejoined("dec")
 """AC-11: the `next` of a Ledger whose head carries commits the last-seen head lacks, never a push."""
 SLUGGED = EXAMPLE_REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n')
 
@@ -363,10 +364,9 @@ def test_ac534_a_ledger_regressed_on_the_remote_is_found_by_the_validation(world
     minted = world.tessr(a, "mint", "adr", "A draft", "--provisional", "--json")
     assert minted.code == 0 and "-draft-" in minted.json()["id"], minted.out
     status = world.git(a, "status", "--porcelain", "--untracked-files=all")
-    push = f"git push origin {seen}:refs/tessera/alloc/adr"
     synced = world.tessr(a, "sync", "--json")
     assert (synced.code, synced.error()["code"], synced.error()["expected"].split()[0], synced.error()["next"]) == (
-        1, "E-ALLOC-REGRESSION", seen, f"restore it with: {push}"), synced.out
+        1, "E-ALLOC-REGRESSION", seen, restored(seen, "refs/tessera/alloc/adr")), synced.out
     assert world.git(a, "status", "--porcelain", "--untracked-files=all") == status, "a refused sync wrote a file"
     world.git(a, "add", "-A")
     world.commit_all(a, "the draft")

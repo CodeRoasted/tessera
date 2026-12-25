@@ -5,13 +5,10 @@ the command line's, run as a user runs it."""
 
 from __future__ import annotations
 
-import os
-import shlex
 import subprocess
-import sys
 from pathlib import Path
 
-from support.world import World, command_shim, path_first, run_bounded, write_lf
+from support.world import World, command_shim, git_shell, path_first, run_bounded, write_lf
 
 CONFIGURATION = ".tessera/registries.toml"
 LEXICON = "docs/lexicon.md"
@@ -127,8 +124,5 @@ sys.exit(subprocess.run([{program!r}, *argv]).returncode)
 
 def run_line(world: World, repo: Path, line: str) -> subprocess.CompletedProcess:
     """A command line `tessr` printed, given to a shell as printed, `tessr` being this build."""
-    if os.name == "nt":
-        argv = [sys.executable, "-m", *shlex.split(line)]
-        return subprocess.run(argv, cwd=repo, env=world.env, capture_output=True, encoding="utf-8", timeout=300)
-    return subprocess.run(["sh", "-c", line], cwd=repo, env=world.env, capture_output=True, encoding="utf-8",
+    return subprocess.run([git_shell("sh"), "-c", line], cwd=repo, env=world.env, capture_output=True, encoding="utf-8",
                           timeout=300)

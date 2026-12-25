@@ -12,12 +12,13 @@ import pytest
 from support.arranging import arranging
 from support.world import SRC, path_first, write_lf, write_sitecustomize
 
+# `os._exit` ends the process at once: Windows has no `SIGKILL`, and on macOS the rename ran before the signal came.
 KILLED_AT_THE_RENAME = '''
-import os, signal, sys
+import os, sys
 if "tessr.engine.engine" in sys.orig_argv:
     def _killed(event, args):
         if event == "os.rename" and os.path.basename(str(args[0])).startswith(".notes.md."):
-            os.kill(os.getpid(), signal.SIGKILL)
+            os._exit(9)
     sys.addaudithook(_killed)
 '''
 

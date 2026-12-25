@@ -18,11 +18,9 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
-from ..foundation import environment as environments
-from ..foundation import clonefiles, gitio, objectview
-from ..foundation.gitio import Git, scope_repository, stripped
-from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
-from ..foundation.opened import Misplaced, is_root, make_folder
+from ..foundation import gitio
+from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
+from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
@@ -46,12 +44,10 @@ own name after this prefix, `refs/` dropped, moved into place only when the fore
 this build reads, and deleted after every fetch."""
 STORES = ("tessera", "scopes")
 """The store's directory under the clone's git directory: `$GIT_DIR/tessera/scopes/<scope>.git`."""
-FAILED = "failed scope"
-"""What an environment remembers of a scope's last fetch that failed (`Failure`, ADR-33.2.3), in memory alone, until one
-succeeds. Never an input of a verdict: `check`'s notice reads it, and the lazy fetch skips the scope while it is younger
-than `RETRY_SECONDS`."""
-FORMER_FAILED = ".failed"
-"""Beside a store, the record of a failed fetch that an earlier build wrote, git's line in it (`forget_failures`)."""
+FAILED = ".failed"
+"""Beside a store, the record of the last fetch of its scope that failed (ADR-33.2.3): its time, then git's first line
+of error, credentials removed; deleted by the next fetch that succeeds. Runtime state, never an input of a verdict:
+`check`'s notice reads it, and the lazy fetch skips the scope while it is younger than `RETRY_SECONDS`."""
 UNREAD = ".unread"
 """Beside a store, the foreign tip the last fetch brought and kept out (ADR-33.2.3): its commit and the schema its
 configuration states, which the build that fetched it did not read; deleted by the next fetch that brings a readable
@@ -74,8 +70,6 @@ fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving byte
 retries (ADR-2.2), or a judgement that writes Derived-index records the index did not hold."""
 LOCK_LOOK_SECONDS = 1.0
 """How often a fetch waiting for its scope's lock (`Slot`) looks whether the fetch holding it received bytes."""
-NAMED_SECONDS = 0.05
-"""How long a lazy fetch looks for the environment of the fetch that has just taken its scope's lock (`Slot.another_s`)."""
 NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
 STALLED = f"the remote sent nothing for {IDLE_SECONDS:g} s"
 TOO_LONG = SCOPE_TOO_LONG
@@ -110,18 +104,9 @@ def store(git: Git, scope: str) -> Path:
 
 
 def beside(git: Git, scope: str, suffix: str) -> Path:
-    """The runtime record `suffix` (`UNREAD`) beside the store of `scope`."""
+    """The runtime record `suffix` (`FAILED`, `UNREAD`) beside the store of `scope`."""
     path = store(git, scope)
     return path.with_name(path.name + suffix)
-
-
-def forget_failures(git_dir: Path) -> None:
-    """Delete each record of a failed fetch that an earlier build left beside a store: no file holds one (ADR-3.2.2)."""
-    root = git_dir.joinpath(*STORES)
-    for name in clonefiles.names(root):
-        record = root / name
-        if name.endswith(f".git{FORMER_FAILED}") and (not clonefiles.is_folder(record) or clonefiles.is_link(record)):
-            remove(record)
 
 
 def store_git(path: Path, tip: str | None = None) -> Git:
@@ -160,8 +145,7 @@ class Pulse:
     each lost attempt of a Ledger write that goes on, for every request the write serves or that waits behind it on the
     engine's queue (`Engine.lost`, ADR-2.2), and each record a judgement writes that the Derived index did not hold
     (`derived`, `index.deriving`), for the request whose judgement wrote it and each request waiting behind its side
-    effect on the engine's queue (`Engine._derived`), and each operation that ends there, for every request behind it
-    (`ended`, `Engine._ended`). A record written or an operation ended before the next interim answer is due is told
+    effect on the engine's queue (`Engine._derived`). A record written before the next interim answer is due is told
     when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
     stretch that derives none. A hung fetch or push, and a judgement that writes no new record, make no progress and
     send nothing. Nothing is sent once the request's operation has returned (`close`), so no interim answer is written
@@ -186,13 +170,6 @@ class Pulse:
     def derived(self) -> None:
         """A record the request wrote that the Derived index did not hold: sent now when an interim answer is due,
         else when it falls due."""
-        self._progressed()
-
-    def ended(self) -> None:
-        """An operation ahead of the request on the engine's queue ended: told as a record is."""
-        self._progressed()
-
-    def _progressed(self) -> None:
         with self.lock:
             self.fresh = True
             self._look(timed=True)
@@ -234,16 +211,6 @@ class Slot:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.received = float("-inf")
-        self.holder: bytes | None = None
-        """The environment whose fetch holds `lock`; None while no fetch does, and until the one that took it is named."""
-
-    def another_s(self, mine: bytes) -> bool:
-        """Whether a fetch of another environment than `mine` holds the lock, found held: one that has just taken it is
-        given `NAMED_SECONDS` to be named. A store being deleted is held by no fetch (`undeclared_stores`)."""
-        until = time.monotonic() + NAMED_SECONDS
-        while (holder := self.holder) is None and self.lock.locked() and time.monotonic() < until:
-            time.sleep(NAMED_SECONDS / 10)
-        return holder not in (None, mine)
 
 
 _SLOTS: dict[Path, Slot] = {}
@@ -304,8 +271,8 @@ def _size(path: Path) -> int:
 
 @dataclass(frozen=True)
 class Failure:
-    """A scope's last failed fetch in one environment, in the engine's memory alone (ADR-33.2.3): when it failed, in
-    seconds since the epoch, and git's first line of error."""
+    """The record of a scope's last failed fetch (`FAILED`): when it failed, in seconds since the epoch, and git's first
+    line of error."""
 
     at: float
     error: str
@@ -332,38 +299,31 @@ def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool
     included. The clone's own object store and its `$GIT_DIR/shallow` are never written. Each git fetch waits for
     the remote as `Watch` says: its first answer within `ANSWER_SECONDS`, a next byte within `IDLE_SECONDS`, and
     nothing past `until`, the end of a lazy fetch (`TOO_LONG`), which a scope reached after it is not attempted for. A
-    failure leaves the store as it was, is remembered for its environment (`Failure`) and is answered,
+    failure leaves the store as it was, records its time and its first line beside it (`FAILED`) and is answered,
     never raised: an access failure is never an error. `lazy`: a scope whose last failure is younger than
     `RETRY_SECONDS` is not attempted, and answered with that failure.
 
     One fetch of a scope runs at a time, under its store's lock (`Slot`), beside the engine's serial queue: a lazy
-    fetch that finds it held, and by no other environment's fetch, is not attempted and answers None, the scope then judged at its
-    store as it stands; held by another's, it waits until `until`, then fetches; any other waits for it, each byte the fetch holding it receives told to `pulse` as if its own (`_acquired`)."""
+    fetch that finds it held is not attempted and answers None, the scope then judged at its store as it stands; any
+    other waits for it, each byte the fetch holding it receives told to `pulse` as if its own (`_acquired`)."""
     if lazy:
-        pause = environments.PAUSES.held(_pause_of(git, scope), time.monotonic())
-        if pause is not None:
-            return Fetch(scope, pause[1].error)
+        last = last_failure(git, scope)
+        if last is not None and time.time() < last.retry:
+            return Fetch(scope, last.error)
     held_slot = slot(store(git, scope))
-    mine = environments.current().identity
-    if not held_slot.lock.acquire(blocking=False):
-        if lazy and not held_slot.another_s(mine):
+    if lazy:
+        if not held_slot.lock.acquire(blocking=False):
             return None
-        if not _acquired(held_slot, pulse, until):
-            return _failed(git, scope, TOO_LONG)
-    held_slot.holder = mine
+    else:
+        _acquired(held_slot, pulse)
     try:
         return _fetch(git, scope, url, until, held_slot, pulse)
     finally:
-        held_slot.holder = None
         held_slot.lock.release()
 
 
-def _pause_of(git: Git, scope: str) -> tuple[str, Path]:
-    return FAILED, store(git, scope)
-
-
-def _acquired(held: Slot, pulse: Pulse | None, until: float | None) -> bool:
-    """Whether the store's lock was taken before `until`, waited for as long as the fetch holding it runs: each `LOCK_LOOK_SECONDS`, the bytes
+def _acquired(held: Slot, pulse: Pulse | None) -> None:
+    """The store's lock taken, waited for as long as the fetch holding it runs: each `LOCK_LOOK_SECONDS`, the bytes
     that fetch received since the last look are told to `pulse`, which is asked whether its interim answer is due."""
     seen = held.received
     while not held.lock.acquire(timeout=LOCK_LOOK_SECONDS):
@@ -372,32 +332,42 @@ def _acquired(held: Slot, pulse: Pulse | None, until: float | None) -> bool:
                 seen = held.received
                 pulse.received()
             pulse.tick()
-        if until is not None and time.monotonic() >= until:
-            return False
-    return True
 
 
 def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot, pulse: Pulse | None) -> Fetch:
     """`fetch`'s work, its store's lock held."""
     path = store(git, scope)
+    failed = beside(git, scope, FAILED)
     if until is not None and time.monotonic() >= until:
-        return _failed(git, scope, TOO_LONG)
-    if not clonefiles.is_file(path / "HEAD"):
-        make_folder(path.parent)
-        if is_root():
-            _empty_store(path)
-    if not clonefiles.is_file(path / "HEAD"):
-        made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
+        return _failed(failed, scope, TOO_LONG)
+    if not (path / "HEAD").is_file():
+        path.mkdir(parents=True, exist_ok=True)
+        made = Git(path, extra_env=ITSELF).run("init", "--bare", "-q")
         if made.returncode != 0:
-            return _failed(git, scope, first_error(made.stderr))
+            return _failed(failed, scope, first_error(made.stderr))
     held = store_git(path)
     _drop_incoming(held)
-    with gitio.scratch_directory() as scratch:
-        failed = _brought(git, scope, url, until, held_slot, pulse, held, Path(scratch))
-    if failed is not None:
-        return failed
-    environments.PAUSES.end(_pause_of(git, scope))
-    environments.current().kept.pop(_pause_of(git, scope), None)
+    packet, pack = path / TRACE_PACKET, path / TRACE_PACK
+    traced = Git(path, extra_env={**ITSELF, "GIT_TRACE_PACKET": str(packet),
+                                  "GIT_TRACE_PACKFILE": str(pack)})
+    quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
+    repository = scope_repository(url)
+    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
+                  f"+{ledger.IDENTITY_REF}*:{_incoming(ledger.IDENTITY_REF)}*"),
+                 ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}")):
+        for trace in (packet, pack):
+            trace.unlink(missing_ok=True)
+        try:
+            result, reason = traced.run_watched(Watch(packet, pack, until, held_slot, pulse), *argv)
+        finally:
+            for trace in (packet, pack):
+                trace.unlink(missing_ok=True)
+        if result is None:
+            _unlocked(path)
+        if result is None or result.returncode != 0:
+            _drop_incoming(held)
+            return _failed(failed, scope, reason if result is None else first_error(result.stderr))
+    failed.unlink(missing_ok=True)
     incoming = held.refs(INCOMING)
     tip = incoming.get(_incoming(TIP_REF))
     schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
@@ -408,7 +378,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     if schema is not None:
         write_atomic(unread, f"{tip} {schema}\n".encode("utf-8"))
     else:
-        remove(unread)
+        unread.unlink(missing_ok=True)
         after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
                  if name == ledger.IDENTITY_REF or not name.startswith(ledger.IDENTITY_REF)}
         moves = [f"update {name} {oid}" for name, oid in sorted(after.items()) if before.get(name) != oid]
@@ -427,45 +397,6 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     if kept_out is None:
         return Fetch(scope)
     return Fetch(scope, unread=kept_out, kept=held_refs(path).get(TIP_REF))
-
-
-def _brought(git: Git, scope: str, url: str, until: float | None, held_slot: Slot, pulse: Pulse | None, held: Git,
-             traces: Path) -> Fetch | None:
-    """The refs of `scope` fetched under `INCOMING`, git's traces written in `traces`; None, or the failure. A trace is a
-    scratch file: git opens it by its path, with no check of who owns the folder it is in (ADR-3.2.2)."""
-    path = store(git, scope)
-    packet, pack = traces / TRACE_PACKET, traces / TRACE_PACK
-    traced = held.tracing({"GIT_TRACE_PACKET": str(packet), "GIT_TRACE_PACKFILE": str(pack)})
-    quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
-    repository = scope_repository(url)
-    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
-                  f"+{ledger.IDENTITY_REF}*:{_incoming(ledger.IDENTITY_REF)}*"),
-                 ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}")):
-        for trace in (packet, pack):
-            trace.unlink(missing_ok=True)
-        try:
-            result, reason = traced.run_watched(Watch(packet, pack, until, held_slot, pulse), *argv)
-        finally:
-            for trace in (packet, pack):
-                trace.unlink(missing_ok=True)
-        if result is None:
-            _unlocked(path)
-        if result is None or result.returncode != 0:
-            _drop_incoming(held)
-            return _failed(git, scope, reason if result is None else first_error(result.stderr))
-    return None
-
-
-def _empty_store(path: Path) -> None:
-    """An empty store at `path`, written by root's `tessr` as it writes an object view: `git init` would make one by its
-    path, whatever stands there by then."""
-    gitio.trust_store(path)
-    remove_tree(path, quiet=True)
-    sha256 = environments.current().variables.get("GIT_DEFAULT_HASH") == "sha256"
-    config = f"[core]\n\trepositoryformatversion = {int(sha256)}\n\tfilemode = true\n\tbare = true\n"
-    objectview.write(path, {"HEAD": b"ref: refs/heads/main\n",
-                            "config": (config + ("[extensions]\n\tobjectFormat = sha256\n" if sha256 else "")).encode("ascii")},
-                     ("objects", "refs"))
 
 
 def _previous(ref: str) -> str:
@@ -520,9 +451,8 @@ def _unlocked(path: Path) -> None:
     """The lock files a git fetch ended by its watch (`Watch`) leaves in the store at `path` deleted: its shallow
     file's, its packed refs' and its refs': the store is this clone's own, and its fetches run one at a time (`Slot`), so a lock
     no git holds would refuse every later fetch. Its partial pack is pruned with the next fetch that moves the store."""
-    locks = [below / name for below, _, names in clonefiles.walk(path / "refs") for name in names if name.endswith(".lock")]
-    for lock in (path / "shallow.lock", path / "packed-refs.lock", *locks):
-        remove(lock)
+    for lock in (path / "shallow.lock", path / "packed-refs.lock", *(path / "refs").rglob("*.lock")):
+        lock.unlink(missing_ok=True)
 
 
 def _drop_incoming(held: Git) -> None:
@@ -554,18 +484,22 @@ def _schema_unread(data: bytes | None) -> int | None:
     return schema if type(schema) is int and not reads_schema(schema) else None
 
 
-def _failed(git: Git, scope: str, error: str) -> Fetch:
-    now, failure = time.monotonic(), Failure(time.time(), error)
-    environments.PAUSES.begin(_pause_of(git, scope), now, now + RETRY_SECONDS, failure)
-    environments.current().kept[_pause_of(git, scope)] = failure
+def _failed(path: Path, scope: str, error: str) -> Fetch:
+    write_atomic(path, f"{time.time():.3f}\n{error}\n".encode("utf-8"))
     return Fetch(scope, error)
 
 
 def last_failure(git: Git, scope: str) -> Failure | None:
-    """The last fetch of `scope` that failed in this environment, with none of it succeeding since; None otherwise."""
-    kept = environments.current().kept.get(_pause_of(git, scope))
-    pause = environments.PAUSES.held(_pause_of(git, scope), time.monotonic()) if kept is None else None
-    return kept if pause is None else pause[1]
+    """The record of the last fetch of `scope` that failed with none succeeding since; None otherwise, or for a record
+    this build cannot read, which the next fetch replaces."""
+    try:
+        lines = beside(git, scope, FAILED).read_text("utf-8").splitlines()
+    except FileNotFoundError:
+        return None
+    try:
+        return Failure(float(lines[0]), lines[1]) if len(lines) == 2 else None
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True)
@@ -597,7 +531,7 @@ def last_unread(git: Git, scope: str) -> Unread | None:
     if record is not None:
         return None if reads_schema(record.schema) else record
     path = store(git, scope)
-    return _generation(path).unread if clonefiles.is_file(path / "HEAD") else None
+    return _generation(path).unread if (path / "HEAD").is_file() else None
 
 
 def outlived(git: Git, scope: str) -> bool:
@@ -610,7 +544,7 @@ def outlived(git: Git, scope: str) -> bool:
 def _unread_record(git: Git, scope: str) -> Unread | None:
     """The record `UNREAD` of `scope` as it was written; None when there is none, or none this build can parse."""
     try:
-        tip, schema = read_bytes(beside(git, scope, UNREAD), anew=True).decode("utf-8").split()
+        tip, schema = beside(git, scope, UNREAD).read_text("utf-8").split()
         return Unread(tip, int(schema))
     except (FileNotFoundError, ValueError):
         return None
@@ -628,26 +562,18 @@ def fetch_all(git: Git, declared: dict[str, str], lazy: bool = False, pulse: Pul
 
 
 def undeclared_stores(git: Git, state: DesiredState) -> list[str]:
-    """Each store of a scope `state` declares no table for deleted, with its records, under its lock (ADR-33.2.3), and no failure of its fetch remembered:
+    """Each store of a scope `state` declares no table for deleted, with its records, under its lock (ADR-33.2.3):
     deleting one loses nothing a fetch does not bring back. The scopes whose store was deleted, in order."""
     root = git.git_dir().joinpath(*STORES)
-    declared = {_pause_of(git, scope) for scope in state.scopes}
-
-    def undeclared(what: Any) -> bool:
-        return what[0] == FAILED and what[1].parent == root and what not in declared
-
-    environments.PAUSES.forget(undeclared)
-    for what in [what for what in environments.current().kept if isinstance(what, tuple) and undeclared(what)]:
-        environments.current().kept.pop(what)
-    if not clonefiles.is_folder(root):
+    if not root.is_dir():
         return []
-    gone = sorted(name[:-len(".git")] for name in clonefiles.names(root)
-                  if name.endswith(".git") and clonefiles.is_folder(root / name) and name[:-len(".git")] not in state.scopes)
+    gone = sorted(child.name[:-len(".git")] for child in root.iterdir()
+                  if child.name.endswith(".git") and child.is_dir() and child.name[:-len(".git")] not in state.scopes)
     for scope in gone:
         with slot(store(git, scope)).lock:
             remove_tree(store(git, scope))
-            for suffix in (UNREAD,):
-                remove(beside(git, scope, suffix))
+            for suffix in (FAILED, UNREAD):
+                beside(git, scope, suffix).unlink(missing_ok=True)
     return gone
 
 
@@ -656,7 +582,7 @@ def coordinate(git: Git, scope: str) -> str | None:
     digest>`, None when it was never fetched.
     Two equal coordinates judge alike; a lazy fetch that leaves it equal moved nothing a judgement read of it."""
     path = store(git, scope)
-    if not clonefiles.is_file(path / "HEAD"):
+    if not (path / "HEAD").is_file():
         return None
     refs = held_refs(path)
     tip = refs.get(TIP_REF)
@@ -956,7 +882,7 @@ def local_clone(git: Git, scope: str) -> Path | None:
     """The clone the git setting names for `scope`, read from git's configuration alone; None without one."""
     found = git.run("config", "--get", CLONE_SETTING.format(scope=scope))
     value = found.text.strip() if found.returncode == 0 else ""
-    return environments.expanded(value) if value else None
+    return Path(value).expanduser() if value else None
 
 
 def _ledgers(refs: dict[str, str]) -> dict[str, str]:
@@ -969,7 +895,7 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     (`_generation`), its configuration one of a released schema through its reader (ADR-33.2.3); None when it was never
     fetched, or holds no tip this build reads."""
     path = store(git, scope)
-    if not clonefiles.is_file(path / "HEAD"):
+    if not (path / "HEAD").is_file():
         return None
     generation = _generation(path)
     read = generation.refs
@@ -1273,8 +1199,8 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
     if view.clone is None:
         return False
     try:
-        data = clonefiles.content_in(view.clone, path)
-    except (OSError, Misplaced):
+        data = (view.clone / path).read_bytes()
+    except OSError:
         return False
     table = view.index.entry_addresses(registry, data, parsed.entry_id, key)
     return str(parsed) in {node[0] for node in table["nodes"]}
@@ -1312,8 +1238,8 @@ def definition(found: Card) -> dict[str, Any] | None:
         return None
     target = found.clone / found.path
     try:
-        held = clonefiles.content_in(found.clone, found.path).decode("utf-8", "surrogateescape").splitlines()
-    except (OSError, Misplaced):
+        held = target.read_text("utf-8", "surrogateescape").splitlines()
+    except OSError:
         return None
     line, heading = found.line, found.heading
     if heading is not None and not (0 < line <= len(held) and held[line - 1] == heading) and heading in held:

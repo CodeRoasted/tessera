@@ -13,11 +13,11 @@ import time
 from pathlib import Path
 
 from support.lacking import ended
-from support.world import SRC, WAIT_SECONDS, World, run_bounded
+from support.world import SRC, WAIT_SECONDS, World, run_bounded, deletable
 
 
 def rewritten(path: Path, data: bytes) -> None:
-    path.unlink()
+    deletable(path).unlink()
     path.write_bytes(data)
 
 
@@ -30,7 +30,7 @@ def one_pack(world: World, repo: Path) -> Path:
     """Every object of `repo` in one pack, each whole there, so that a damage touches the object it stands in alone."""
     world.git(repo, "repack", "-q", "-a", "-d", "-F", "--window=0")
     for path in (repo / ".git/objects").glob("[0-9a-f][0-9a-f]/*"):
-        path.unlink()
+        deletable(path).unlink()
     return the_pack(repo)
 
 
@@ -76,7 +76,7 @@ def alone(world: World, repo: Path, promised: bool = True) -> dict[str, Path]:
             (aside / f"{named[oid]}.promisor").write_bytes(b"")
     store = repo / ".git/objects/pack"
     for path in [*store.iterdir(), *(repo / ".git/objects").glob("??/*")]:
-        path.unlink()
+        deletable(path).unlink()
     for path in aside.iterdir():
         shutil.copyfile(path, store / path.name)
     return {oid: store / f"{name}.pack" for oid, name in named.items()}
@@ -85,14 +85,14 @@ def alone(world: World, repo: Path, promised: bool = True) -> dict[str, Path]:
 def spoilt_end(pack: Path) -> None:
     """The last bytes of the one object of `pack` changed."""
     data = pack.read_bytes()
-    pack.unlink()
+    deletable(pack).unlink()
     pack.write_bytes(data[:-26] + bytes(byte ^ 0xFF for byte in data[-26:-22]) + data[-22:])
 
 
 def spoilt_start(pack: Path) -> None:
     """The type of the one object of `pack` made one that git does not know: git calls the object missing."""
     data = pack.read_bytes()
-    pack.unlink()
+    deletable(pack).unlink()
     pack.write_bytes(data[:12] + bytes([data[12] & 0x8F]) + data[13:])
 
 
@@ -111,7 +111,7 @@ def asked(world: World, repo: Path, *argv: str, json: bool = True) -> tuple[tupl
     """What `tessr` answers, in JSON or in words, and how many fetches it took. It is ended at the twentieth: git 2.34.1
     fetches an object of a damaged pack without end."""
     trace = world.root / "trace.txt"
-    trace.unlink(missing_ok=True)
+    deletable(trace).unlink(missing_ok=True)
     env = {**world.env, "GIT_TRACE": str(trace), "PYTHONPATH": str(SRC)}
     running = subprocess.Popen([sys.executable, "-P", "-m", "tessr", *argv, *(["--json"] if json else [])],
                                cwd=repo, env=env, stdout=subprocess.PIPE,

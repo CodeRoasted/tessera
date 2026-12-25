@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.serving import bringing, credential
-from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded
+from support.serving import credential
+from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded, deletable, remove_tree
 
 from tessr import API_VERSION, product_version
 from tessr.foundation.wire import build_digest
@@ -87,14 +87,14 @@ def loose(world: World, git_dir: Path) -> dict[str, Path]:
                                input=pack.read_bytes(), capture_output=True)
             assert done.returncode == 0, done.stderr
         removed(aside)
-    found = {path.parent.name + path.name: path for path in sorted(objects.glob("??/*")) if len(path.name) >= 38}
+    found = {path.parent.name + path.name: deletable(path) for path in sorted(objects.glob("??/*")) if len(path.name) >= 38}
     assert found, f"no object under {objects}"
     return found
 
 
 def emptied(path: Path) -> None:
     """The file left empty, as a crash leaves it; git writes an object read-only, so the file is replaced."""
-    path.unlink()
+    deletable(path).unlink()
     path.write_bytes(b"")
 
 
@@ -152,12 +152,12 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
     if store:  # the one thing said in words: what it names is a Scope's store, and nothing else
         folder = Path(store[1].strip("'\""))
         assert folder.is_relative_to(repo / ".git/tessera/scopes") and folder != repo / ".git/tessera/scopes", line
-        shutil.rmtree(folder)
+        remove_tree(folder)
     found = commands(line)
     assert found, f"no command to run in: {line}"
     for command in found:
         if lent is not None:
-            command = re.sub(r"(?<= )(<repository>|origin)(?= |$)", lent, command)
+            command = re.sub(r"(?<= )(<repository>|origin)(?= |$)", lambda _: lent, command)
         command = command.replace("<branch>", branch)
         if "<id>" in command and "update-ref" in command:
             assert "git fsck --no-reflogs" in line and "dangling commit" in line, line
@@ -167,7 +167,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
             one = command.replace("<id>", oid)
             done = run_bounded([shell, "-c", one], cwd=where or repo, env={**world.env, **(env or {})}, capture_output=True)
             words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
-            if re.search(r"\bgit (--git-dir=.+ )?fsck$", one):  # it exits with the kinds of damage it found
+            if re.search(r"\bgit (-C .+ --git-dir=.+ )?fsck$", one):  # it exits with the kinds of damage it found
                 missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
             elif "<id>" not in command:  # a file that git calls missing where it cannot read it, the answers judge
                 assert done.returncode == 0, f"{one}: {words[-300:]}"
@@ -186,7 +186,8 @@ at = 0
 while at < len(argv) and argv[at].startswith("-"):
     at += 2 if argv[at] in ("-C", "-c", "--git-dir") else 1
 command = argv[at] if at < len(argv) else ""
-in_view = "/tessera/view/" in os.environ.get("GIT_DIR", "").replace(os.sep, "/")
+started = argv[argv.index("-C") + 1] if "-C" in argv[:at] else ""
+in_view = "/tessera/view/" in os.path.join(started, os.environ.get("GIT_DIR", "")).replace(os.sep, "/")
 line, only = os.environ.get("KLEIO_LINE"), os.environ.get("KLEIO_ONLY")
 if line and in_view and command in OBJECT and command == only:
     _append(os.environ["KLEIO_MARK"], command + "\\n")
@@ -240,7 +241,7 @@ def git_first(world: World, **settings: str) -> dict[str, str]:
     if not folder.exists():
         command_shim(folder, "git", GIT_FIRST)
     mark = world.root / "git-first.mark"
-    mark.unlink(missing_ok=True)
+    deletable(mark).unlink(missing_ok=True)
     return {"PATH": path_first(folder, os.environ["PATH"]), "KLEIO_REAL_GIT": real, "KLEIO_MARK": str(mark), **settings}
 
 
@@ -276,7 +277,7 @@ def of_the_engine(world: World, repo: Path, path: str, body: dict, env: dict[str
     info = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
     conn = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=WAIT_SECONDS)
     try:
-        conn.request("POST", path, body=json.dumps(bringing(repo, body, world.variables(env))).encode("utf-8"), headers={
+        conn.request("POST", path, body=json.dumps(body).encode("utf-8"), headers={
             **credential(info["key"], clone_of(repo), "POST", path), "X-Tessera-API": str(API_VERSION),
             "X-Tessera-Engine": product_version(), "X-Tessera-Build": build_digest(), "Content-Type": "application/json"})
         response = conn.getresponse()
