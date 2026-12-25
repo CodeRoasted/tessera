@@ -199,7 +199,7 @@ def test_a_retired_page_adopted_again_and_landed_over_another_is_never_the_other
 
 # -- a new page that two freed names held ----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("commits", [1, 2], ids=["one-commit", "two-commits"])
+@pytest.mark.parametrize("commits", [1, 2, 3], ids=["one-commit", "two-commits", "three-commits"])
 def test_a_new_page_that_took_two_freed_names_is_never_offered_to_the_entry_whose_document_stands_elsewhere(world, commits):
     # refs: AC-28, ADR-5.2
     """`main` moved `old.md` to `third.md`, which no `tessr sync` recorded. A new page written at `old.md` goes on to
@@ -207,9 +207,11 @@ def test_a_new_page_that_took_two_freed_names_is_never_offered_to_the_entry_whos
     names = Names(world, numbers=(5, 6, 7))
     names.on_main(lambda: names.renamed([("old", "third")]))
     names.holds({"old": new_text("Arrivals")})
-    if commits == 2:
+    if commits >= 2:
         names.commit("a page at the freed name")
     names.renamed([("last", "fourth"), ("old", "last")])
+    if commits == 3:
+        names.commit("the page passes on to the next name")
     ends = {**own(_5="third", _6="other", _7="fourth"), "DEC-8": (at("fresh"), "Arrivals")}
     assert names.wrong_offers() == []
     names.run(f"git mv {at('last')} {at('fresh')}")
