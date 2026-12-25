@@ -273,14 +273,14 @@ def storage_changes(desired: dict[str, Any], worktree: dict[str, Any], keys: lis
                   key=lambda dotted: dotted.encode("utf-8", "surrogateescape"))
 
 
-def config_error(argument: str, changes: list[str], landing: str, arguments: list[str]) -> Diagnostic:
+def config_error(argument: str, changes: list[str], landing: Callable[[str], str], arguments: list[str]) -> Diagnostic:
     """`E-ADOPT-CONFIG` (ADR-26.2.21): `argument` names files of a registry whose storage table the working tree's
     configuration changes (`changes`), and an adoption grants for good, so it waits for that change to land; `landing`
-    is the act that lands it, the `next` then adopting `arguments` again."""
+    writes the act that lands it, then the command given, which adopts `arguments` again."""
     return _error("E-ADOPT-CONFIG", argument,
                   f"your working tree's configuration changes {', '.join(changes)}, and an adoption grants for good",
                   "the configuration of the default branch", "a change in flight",
-                  f"{landing}, then adopt again: tessr adopt {' '.join(operand(item) for item in arguments)} --plan")
+                  landing(f"tessr adopt {' '.join(operand(item) for item in arguments)} --plan"))
 
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
