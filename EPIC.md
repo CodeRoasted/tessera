@@ -16,7 +16,7 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | not begun, small | |
-| 6 | The owner of a folder on Windows | after 5, small; its contract is being completed (`--contract-3`) | |
+| 6 | The owner of a folder on Windows | after 5, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -43,10 +43,6 @@ The short branch names above begin with `epic/hostile-files`.
      the owner's word (H5); the ruling is not edited.
 
 ## Found beside the pieces, for the owner
-
-- ADR-22.2.5 says that `find` answers `"fetched": null` after a fetch, UGD-6.3.3 that a command line answer says
-  `"run"`. `find` has no such key.
-- UGD-21.13.20 says that a refusal of `find` reads nothing else. In a fresh clone it fetches once first.
 
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
   `mint` then refuse, and no number is lost. ADR-34 says that any command that fetches refuses it. The row or the
