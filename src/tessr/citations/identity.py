@@ -1885,14 +1885,14 @@ class CitationJudge:
 
     def texts(self, oids: list[str]) -> dict[str, bytes]:
         """The bytes of each of `oids`: those kept, git's, or for a text of the working tree that git does not hold, the
-        tree's (`_tree_blob`). An object that neither holds is refused, so that no record is made of a text nobody read."""
-        def uncommitted(oid: str) -> bytes | None:
-            tree, path = self._written.get(oid, (None, ""))
-            return tree.read(path) if tree is not None else None
-
-        kept = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
-        missing = sorted({oid for oid in oids if oid not in kept})
-        return {**kept, **(self.git.read_blobs(missing, uncommitted) if missing else {})}
+        tree's (`_tree_blob`)."""
+        found = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
+        written = sorted({oid for oid in oids if oid not in found and oid in self._written})
+        for oid in set(written) - self.git.stored(written):
+            tree, path = self._written[oid]
+            found[oid] = tree.read(path)
+        missing = sorted({oid for oid in oids if oid not in found})
+        return {**found, **{oid: data for oid, (_, data) in (self.git.read_objects(missing) if missing else {}).items()}}
 
     @staticmethod
     def _facts_key(blob: str, entry_id: str, registry: Registry) -> dict[str, Any]:
@@ -2776,8 +2776,13 @@ class _Leads:
         entry = self.sections._entry(pending.entry_of(address), commit)
         return entry is not None and any(self(one, commit) == address for one in entry.nodes)
 
-    def gone(self, address: str, credit: str) -> _Gone | pending.Unread | str:
-        return self.sections.led(address, credit, self.at)
+    def gone(self, address: str, credit: str) -> object:
+        """Its Entry and the title it had where it was cited: the step that took it out is another one on each side of a
+        merge."""
+        led = self.sections.led(address, credit, self.at)
+        if isinstance(led, _Gone) and (title := self.sections.title(address, introducing(credit))) is not None:
+            return pending.entry_of(address), title
+        return led
 
 
 class _Sections:

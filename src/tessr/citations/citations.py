@@ -1270,7 +1270,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         else:
             missing.append(path)
     if missing:
-        found = git.read_blobs(sorted({blobs[path] for path in missing}))
+        found = git.read_objects([blobs[path] for path in missing])
         for path in missing:
             _, read[path] = found[blobs[path]]
             unscanned[path] = read[path]

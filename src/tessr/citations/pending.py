@@ -260,7 +260,8 @@ def settled(said: list[Line], read: Callable[[Sequence[Line]], list[Line]], new:
     if after == [row.addresses for row in new]:
         return said
     again = read([replace(row, addresses=addresses) for row, addresses in zip(new, after)])
-    if not any(row.asked and row.since == version for row in again) \
+    wrote = {addresses for row, addresses in zip(said, after) if addresses != row.addresses}
+    if not any(row.asked and (row.since == version or row.addresses in wrote) for row in again) \
             and [repaired(row, leads) for row in again if not row.asked] == [row.addresses for row in again if not row.asked]:
         return said
     return [row if row.asked or addresses == row.addresses and not then.asked else replace(
@@ -302,8 +303,9 @@ def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, ver
     spoken = [[[word for rows in said for word in rows[at].get(place, ())] for place in range(len(now.addresses))]
               for at, now in enumerate(new)]
     left = [[_believed(words, within) for words in places] for places in spoken]
-    spent = _spent(parents, new, left, leads, rewrote)
-    left = [[_believed(words, within, spent) for words in places] for places in spoken]
+    while (again := [[_believed(words, within, _spent(parents, new, left, leads, rewrote)) for words in places]
+                     for places in spoken]) != left:
+        left = again  # note: a word that stands again leaves its side one row less for the next, so this ends
     out: list[Line] = []
     meant: list[list[set[object]]] = []
     for at, now in enumerate(new):

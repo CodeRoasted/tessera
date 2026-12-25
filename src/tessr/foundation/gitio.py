@@ -1526,19 +1526,6 @@ class Git:
         return {spec: ((found[0], found[2]) if found is not None and found[1] == "blob" else None)
                 for spec, found in zip(specs, self.objects(specs))}
 
-    def read_blobs(self, oids: list[str], unstored: Callable[[str], bytes | None] = lambda oid: None) -> dict[str, bytes]:
-        """The bytes of each blob that a tree, the index or the history names by its id. One that git does not hold is what
-        `unstored` gives, or the empty blob, which `git add -N` names and does not store; else it is refused, so that no
-        answer and no record is made of a text that nobody read."""
-        out = {}
-        for oid, found in self.read_objects(oids).items():
-            data = found[1] if found is not None else unstored(oid)
-            if data is None and oid != self.object_oid("blob", b""):
-                raise fail("E-GIT", "git cat-file", "an object that this clone's history or index names cannot be read",
-                           f"blob {oid}", "no such object", "see why git cannot read the objects of this clone: git fsck")
-            out[oid] = data or b""
-        return out
-
     def object_ids(self, specs: list[str]) -> dict[str, tuple[str, str] | None]:
         """Objects by object name, their bytes dropped: (oid, kind), or None when absent."""
         return {spec: ((found[0], found[1]) if found is not None else None)

@@ -4734,7 +4734,8 @@ class Service:
         inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
 
         def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-            jobs = list((self.git.read_blobs(blobs) if blobs else {}).items())
+            found = self.git.read_objects(blobs) if blobs else {}
+            jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
             return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
 
         keys_seen(self.git, registry, tip, self.index, pooled)

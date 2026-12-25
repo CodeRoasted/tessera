@@ -466,7 +466,8 @@ def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[bytes]:
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
     blobs = sorted({record.new_blob for record in parse_raw(out)
                     if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-    return list(git.read_blobs(blobs).values()) if blobs else []
+    found = git.read_objects(blobs) if blobs else {}
+    return [found[blob][1] for blob in blobs if found.get(blob)]
 
 
 def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dict[str, list[tuple]]:

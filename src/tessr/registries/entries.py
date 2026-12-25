@@ -760,8 +760,10 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
     """The keys of each version, by blob, read on this thread: every blob in one batch, each version's keys by
     `row_keys`, the reading `read_rows` builds its rows from; no `rows` record is written for a version a walk reads."""
     def read(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-        return {blob: row_keys(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-                for blob, data in (git.read_blobs(blobs) if blobs else {}).items()}
+        found = git.read_objects(blobs) if blobs else {}
+        return {blob: row_keys(found[blob][1], registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                               registry.former)
+                for blob in blobs if found.get(blob)}
     return read
 
 
