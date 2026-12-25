@@ -83,7 +83,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
 from ..registries.held_head import Held, Known, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
-                                    Minted, Pace, Seen, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
+                                    Minted, NotReadBack, Pace, Seen, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
@@ -5465,8 +5465,12 @@ class Service:
                                 outcomes)
 
         if wanted:
-            allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
-                           landing=first.landing if first is not None else None, landed=landed)
+            try:
+                allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
+                               landing=first.landing if first is not None else None, landed=landed)
+            except NotReadBack as unknown:
+                self._not_read_back(unknown, pending, requests, owners, outcomes)
+                raise
 
     def _grant_refusals(self, state: DesiredState, allocator: Allocator, reg: Registry, head: ledger.LedgerHead | None,
                         requests: list[MintRequest], owners: list[int], pending: list[int],
@@ -5519,9 +5523,30 @@ class Service:
         def landed(key: str, granted: Granted) -> None:
             self._write_granted(allocator, state.registries[key], groups[key], granted.minted, requests, outcomes)
 
-        return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
-                                                  renders.get(key), refuses[key]) for key, indices in groups.items()},
-                                    view, landed=landed)
+        try:
+            return allocator.mint_first({key: Wanting(state.registries[key], [requests[index].title for index in indices],
+                                                      renders.get(key), refuses[key]) for key, indices in groups.items()},
+                                        view, landed=landed)
+        except NotReadBack as unknown:
+            self._not_read_back(unknown, groups, requests, owners, outcomes)
+            raise
+
+    @staticmethod
+    def _not_read_back(unknown: NotReadBack, pending: dict[str, list[int]], requests: list[MintRequest], owners: list[int],
+                       outcomes: list[dict[str, Any] | TesseraError | None]) -> None:
+        """The refusal of each request whose push could not be read back, naming the numbers that it may have taken and the
+        same mint, as typed (`NotReadBack.of_mint`)."""
+        for key, (commit, granted) in unknown.given.items():
+            asked: dict[int, list[tuple[int, str]]] = {}
+            for position, minted in zip(granted.positions, granted.minted):
+                index = pending[key][position]
+                asked.setdefault(owners[index], []).append((index, minted.entry_id))
+            for units in asked.values():
+                first, *also = [requests[index] for index, _ in units]
+                refused = unknown.of_mint([entry_id for _, entry_id in units], commit, replace(
+                    first, also=tuple(request.title for request in also)).command(first.registry))
+                for index, _ in units:
+                    outcomes[index] = refused
 
     def _held(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
               requests: list[MintRequest], owners: list[int],
@@ -5798,9 +5823,14 @@ class Service:
             raise TesseraError(refusals if len(refusals) > 1 else refusals[0])
         viewed = checking.names_head(self.git, state, self.allocator(state).local_view())
         default = naming_rows.default_declares(self.git, state, registry)
-        taken = naming_rows.taken_refusal(registry, viewed, wanted, None, state.slugs, default)
-        if taken is not None:
-            raise TesseraError(taken)
+
+        def refuse_taken(head: ledger.LedgerHead | None) -> None:
+            taken = naming_rows.taken_refusal(registry, head, wanted, None, state.slugs, default)
+            if taken is not None:
+                row = self._own_row(state, judging, registry, head, taken.location.partition("#")[2], default, reading.tree)
+                raise TesseraError(taken if row is None else replace(taken, next=row))
+
+        refuse_taken(viewed)
         judgement = naming_rows.judge_names(self.git, judging, viewed, reading.tree, self.index)
         duplicate = naming_rows.tree_refusal(judging, judgement, wanted, None)
         if duplicate is not None:
@@ -5837,9 +5867,7 @@ class Service:
         locator = f"{target}#{naming_rows.name_key(request.title, state.slugs)}"
 
         def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[int, str, tuple[Passed, ...]]]:
-            refused = naming_rows.taken_refusal(registry, head, wanted, None, state.slugs, default)
-            if refused is not None:
-                raise TesseraError(refused)
+            refuse_taken(head)
             number = next(allocator.numbers(registry, head))
             entry = ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", row))
             bound = ledger.with_names(head.names, [ledger.NameBinding(name, number, ledger.ACTIVE) for name in wanted])
@@ -5865,12 +5893,43 @@ class Service:
                 raise undelivered(failed) from failed
 
         allocator.gives()
-        (number, commit, stepped), _ = allocator.write({registry.key: compute}, heads, landed=landed,
-                                              ids=lambda _, granted: [registry.entry_id(granted[0])])[registry.key]
+        try:
+            (number, commit, stepped), _ = allocator.write({registry.key: compute}, heads, landed=landed, ids=lambda _, granted: [
+                registry.entry_id(granted[0])])[registry.key]
+        except NotReadBack as unknown:
+            pushed, granted = unknown.given[registry.key]
+            raise unknown.of_mint([registry.entry_id(granted[0])], pushed, request.command(request.registry)) from unknown
         entry_id = registry.entry_id(number)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews],
                 **passed_over(state.remote, [(registry, stepped)])}
+
+    def _own_row(self, state: DesiredState, judging: DesiredState, registry: GlobalRegistry, head: ledger.LedgerHead, name: str,
+                 default: frozenset[str], tree: Tree) -> str | None:
+        """The `next:` of a mint refused for the name `name` that this clone itself bound and that neither the working tree nor
+        the default branch declares, as after a push that could not be read back (ADR-2.2): the row to write. None for any
+        other, whose refusal keeps its own."""
+        key = naming_rows.name_key(name, state.slugs)
+        bound = next((binding for binding in head.names if naming_rows.name_key(binding.name, state.slugs) == key), None)
+        row = head.row(bound.number) if bound is not None and bound.state == ledger.ACTIVE else None
+        if row is None or key in default:
+            return None
+        given = ledger.granted_under(self.git, head.commit, {row.number}).get(row.number)
+        if not given or given[0].clone != self.runtime.clone_id():
+            return None
+        judgement = naming_rows.judge_names(self.git, judging, head, tree, self.index)
+        if any(naming_rows.name_key(declared.name, state.slugs) == key for each in judgement.rows for declared in each.names):
+            return None
+        bindings = {binding.name: binding for binding in head.names}
+        primary, path = naming_rows.ledger_primary(row, bindings, state.slugs), row.locator.rpartition("#")[0]
+        header = naming_rows.table_header(self._worktree_bytes(path), registry) if registry.declares_in(path) else None
+        if primary is None or header is None:
+            return None
+        aliases = [binding.name for binding in head.names if binding.number == row.number and binding.name != primary]
+        text = naming_rows.row_bytes(registry, header[0], primary, aliases, b"").decode("utf-8")
+        entry_id = registry.entry_id(row.number)
+        return (f"if another branch or worktree of this clone declares it: cite {entry_id} once the default branch declares it; "
+                f"if none does: write its row by hand in {path}: {text}")
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
         """`tessr adopt <file>[#<name>]… [--plan]` (ADR-23.2.2): bind every name of the declaring row that

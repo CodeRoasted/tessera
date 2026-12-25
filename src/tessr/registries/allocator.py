@@ -42,6 +42,7 @@ having passed as well (ADR-2.2, *The bound*): a floor on the races the refusal s
 with no setting; it changes by a measurement (RUL-201)."""
 
 
+OFFLINE = "if you work offline: run the command again with --provisional"
 MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
@@ -70,6 +71,24 @@ def converging(registry: str) -> Iterator[None]:
         raise
     except TesseraError as refused:
         raise ConvergenceRefusal(refused, registry) from refused
+
+
+class NotReadBack(TesseraError):
+    """The refusal of a push that could not be read back: the clone does not know whether it landed. `given`, by key, the commit
+    pushed and what it would give, which nothing names as landed (ADR-2.2, *A refusal stops the command*)."""
+
+    def __init__(self, refused: TesseraError):
+        super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0])
+        self.given: dict[str, tuple[str, Any]] = {}
+
+    def of_mint(self, ids: Sequence[str], commit: str, again: str) -> TesseraError:
+        """This refusal as a mint gives it: `ids`, which `commit` may have taken, and the same mint, `again`, which takes new
+        ones."""
+        tail = f"; {', '.join(ids)} may be taken, by commit {commit[:12]}"
+        then = f"if this clone should reach the remote, once it answers: {again}; {OFFLINE}"
+        said = [replace(diagnostic, message=diagnostic.message + tail,
+                        next=then if diagnostic.code == "E-ALLOC-REMOTE" else diagnostic.next) for diagnostic in self.diagnostics]
+        return TesseraError(said if self.is_list else said[0])
 
 
 class Gone(ConvergenceRefusal):
@@ -1109,8 +1128,7 @@ class Allocator:
     def _remote_error(self, message: str, stderr: bytes):
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
                     stderr.decode("utf-8", "replace").strip() or "no output from git",
-                    f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
-                    "run the command again with --provisional")
+                    f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; {OFFLINE}")
 
     def accept(self, listed: dict[str, str], own: dict[str, str] | None = None) -> None:
         """Refuse any ledger of `listed`, the view as a fetch left it (`fetched_refs`), that is not the last-seen head or
@@ -1472,7 +1490,7 @@ class Allocator:
         except ConvergenceRefusal as regressed:
             self.regressed, heads = regressed, self.fetched_view()
         except TesseraError as failed:
-            raise landing.refuse(failed, []) from failed
+            raise NotReadBack(landing.refuse(failed, [])) from failed
         verdicts = self._verdicts(writes, heads, written)
         for key in [key for key in in_key_order(writes) if verdicts[key] == WON]:
             if not self._taken(key, *writes[key]):
@@ -1808,7 +1826,11 @@ class Allocator:
         for commit, _ in built.values():
             commit.write(self.git)
         landing = Landing()
-        settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing)
+        try:
+            settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing)
+        except NotReadBack as unknown:
+            unknown.given = {key: (commit.commit, granted) for key, (commit, granted) in built.items()}
+            raise
         now = self._clock()
         for key in order:
             pace = self.pace.setdefault(key, Pace())
@@ -2040,8 +2062,11 @@ class Allocator:
                 return done
             for commit, _, _ in built.values():
                 commit.write(self.git)
-            settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()},
-                                    landing)
+            try:
+                settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()}, landing)
+            except NotReadBack as unknown:
+                unknown.given = {key: (commit.commit, result) for key, (commit, _, result) in built.items()}
+                raise
             now = self._clock()
             for key in built:
                 pace = self.pace.setdefault(key, Pace())
