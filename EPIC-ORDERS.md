@@ -77,6 +77,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   withheld title of one word or in another case was seen in the text. Somebody who is asked each time stops reading.
 - E7. With no terminal: right as written: print the same before writing, and go on. In `--json`, the list has its own key,
   so that a job can refuse by itself. Say in KBG-1 that a job which publishes should be read once by a person.
+- E8. A withheld file's name inside a longer shown one: keep your rule: a refusal is corrected, a leak is not. On one
+  condition, since it will meet people who number their documents on the same subjects: the refusal shows the longer name,
+  says which withheld name stands in it, and gives the two ways out, exclude or rename. All such lines are listed at once,
+  never one at each run. The guide says it with the example of two numbered files.
 
 ## Citations of another project
 
