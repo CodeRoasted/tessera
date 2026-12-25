@@ -94,26 +94,25 @@ SECONDS = {"tests/a/test_a.py::test_dear": 60.0}
 
 
 def test_every_taken_test_is_kept_in_the_order_and_an_unknown_one_after():
-    kept = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, set(), (1, 1))]
+    kept = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, (1, 1))]
     assert kept[:3] == [*ORDER[:2], "tests/a/test_a.py::test_new[1]"], kept[:3]
     assert sorted(kept) == sorted(item.nodeid for item in ITEMS if function(item.nodeid) in TAKEN)
 
 
 @pytest.mark.parametrize("count", [2, 3])
 def test_the_parts_are_disjoint_and_together_the_whole_and_a_shared_build_lies_in_one(count):
-    slow = {"tests/a/test_a.py::test_alone", "tests/a/test_a.py::test_red"}
-    parts = [[item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, slow, (part, count))]
+    parts = [[item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, (part, count))]
              for part in range(1, count + 1)]
-    whole = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, slow, (1, 1))]
+    whole = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, (1, 1))]
     assert all(parts) and sorted(test for part in parts for test in part) == sorted(whole)
-    for together in (*(set(path.split()) for path in (*WHOLE_FILES, *SHARED)), slow):
+    for together in (set(path.split()) for path in (*WHOLE_FILES, *SHARED)):
         assert sum(any(test.startswith(tuple(together)) for test in part) for part in parts) == 1, together
 
 
 def test_the_files_that_would_take_its_whole_time_are_left_to_their_part():
     dear = [SimpleNamespace(nodeid=f"{path}::test_a") for path in LATER]
     taken = TAKEN | {item.nodeid for item in dear}
-    assert planned([*dear, *ITEMS], taken, ORDER, SECONDS, set(), (1, 1)) == planned(ITEMS, TAKEN, ORDER, SECONDS, set(), (1, 1))
+    assert planned([*dear, *ITEMS], taken, ORDER, SECONDS, (1, 1)) == planned(ITEMS, TAKEN, ORDER, SECONDS, (1, 1))
     assert all((REPO / path).is_file() for path in LATER), "a file of LATER was renamed or deleted"
 
 
