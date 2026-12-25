@@ -313,6 +313,7 @@ compares candidates the same way (`E-ADOPT-CASE`).
 | What | Refused as |
 |---|---|
 | a storage path | `E-CONFIG-SCHEMA` at its key; two storage paths that collide, `E-CONFIG-SEMANTIC` under rule S3 (UGD-15) |
+| the target of `tessr relink` | `E-RELINK-TARGET`, when its name holds a byte that is no UTF-8 |
 | a folder or a file given to `tessr setup declare`, its path holding a byte that is no UTF-8 | `E-DECLARE-PATH`, before anything is written |
 | a template | `E-CONFIG-SCHEMA`, naming T5 (section 1.1) |
 | a minted Locator | `E-MINT-TITLE` when not portable, `E-MINT-EXISTS` when it collides with a tracked path, before any number is allocated (section 1.3) |

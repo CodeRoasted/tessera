@@ -302,7 +302,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     not the tree holds a file there. It is whole, from the repository's root; for a row of a File registry it is that
     file's path, without the row's key; and it is `null` only where the row records no path. An Entry removed, retired
     or moved since has no `path` in the tree, or another one, and the residue gate reads for the recorded one too
-    (section 2.5). The exporter writes it in no file. The field only adds, so the format number stays.
+    (section 2.5). A root whose `title` is `null` and whose `text` is its last one also holds `last_title`, the title
+    that text gives, read as the tree's are, by the Registry's own form: the gate looks for it, and `kb` may not import
+    the reader of rows and labels (ADR-19.2). The exporter writes neither field in a file. Both only add, so the format
+    number stays.
   - Order: nodes by Registry key in bytes, then number, a root before its sections; citations by root in node
     order, then `within`. Canonical JSON (UG-19.3).
   - A read (UG-21.1): it writes no file of the tree, no index, no Ledger and no ref, and never fetches, as the MCP
@@ -446,8 +449,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - **`text.md` names what it holds.** Each root's text stands after one line of its own, `<!-- tessera: <Address> ·
       <title> · <state> -->`, and is followed by a line ending when its text has none. Each root's line of
       `nodes.jsonl` gains `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line, in place of
-      the rule that each root starts at the sum of the earlier roots' `text_bytes`. The bytes of each text are the
-      graph's, unchanged.
+      the rule that each root starts at the sum of the earlier roots' `text_bytes`. The bytes of each text are those
+      the view serves.
     - **`README.md` is the file's reading instructions and its index**, written for an agent, fixed text with tables the
       exporter fills, in this order: what the file is (the project, the scope, the commit, its date, the view, and
       whether it withholds); what an Address is (`<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another
@@ -466,7 +469,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       repository. A foreign Citation's text is not in the file. An answer holds as of the commit and its date. Then
       the index: one row per node the file holds, `| Address | Title | State | Lines of text.md | Cites |`, a
       section's lines inside its root's, a card's lines empty; then one row per foreign Citation, its root, the
-      Address as written, its verdict and the commit it was judged at.
+      Address as written, its verdict and the commit it was judged at. Of the text a view cut, the paragraphs say, true
+      of each policy (AC-579; decided, not built): `where the view withholds something, a link may be its words alone,
+      an Address may be plain words, and [withheld] may stand for either`, the marker in backticks.
     - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
       agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
       (ADR-38). It is whole only within the agent's context. On 2026-12-13, on this repository's default
@@ -658,13 +663,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     one and its successor, a row's key, a path, each string of a refused `resolve`; a Registry's key, title, path, forms
     and `declared`; the project's name, the scope, and the view's name, `repository` and `open`. What the format writes
     is not read: a JSON key, a state, a kind, a code, an Address, a digest, the marker `[withheld]`, which parts two
-    words, and the fixed paragraphs of `README.md`. A string that the served text holds is read there alone.
-  - **A path is read before `redact` writes over an Address or a name in it**, its links already cut. The Citation
-    grammar reads `ADR-002` in `ADR-002-acquisition`, so the served text says `[withheld]-acquisition`: the path no
-    longer stands there, and its slug does. Under `block`, which cuts nothing, the bytes of a Citation that leaves the
-    view are not read: `E-KB-DANGLING` lists it.
-  - **How it is read: by words.** The rule is a computation on characters. A test makes it without the product, and
-    without a markdown parser:
+    words, and the fixed paragraphs of `README.md`. A string that its own root's served text holds is read there alone.
+  - **A path is read before `redact` writes over an Address or a name in it**, its links already cut: the served text
+    says `[withheld]-acquisition` where the author wrote `ADR-002-acquisition`. Under `block`, which cuts nothing, the
+    bytes of a Citation that leaves the view are not read: `E-KB-DANGLING` lists it.
+  - **How it is read: by words.** The rule is a computation on characters, which a test makes without the product and
+    without a markdown parser. Its categories, its composition and its case folding are Unicode 15.0's (ADR-23.2.3).
     1. **Decode.** Undo each character reference as HTML does in text, its `;` missing or not, then each run of
        percent-escapes as UTF-8, U+FFFD for what is none; again until nothing changes. Drop the format characters
        (category Cf), then compose the text (Unicode NFC).
@@ -675,27 +679,26 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
        - `!?\[|\](?:\((?:[^()]|\([^()]*\))*\)|\[[^\[\]]*\])?`, in one pass: a link or an image is its text;
        - ``[*`~]``.
     3. **Cut each reading into words.** A run is a longest sequence of letters and digits (categories L and N). Every
-       other character parts two runs, `_`, `\`, `>`, `|` and a line break included. In a run, the digits `0` to `9` that
-       follow one another lose their leading zeros, `v007` being `v7`, and a letter that has no case (categories Lo and
-       Lm) is a word by itself: Chinese and Japanese put no blank between words, and Korean joins a particle to a name.
-       What stands between is a word.
-    4. **Compare.** A withheld thing goes through the first three steps as the string does; one that holds no word is not
-       looked for. It stands in the string when the words of one of its readings follow one another, whole, in one
+       other character parts two runs, `_`, `\`, `>`, `|` and a line break included. In a run, the digits `0` to `9`
+       that follow one another lose their leading zeros, the last digit staying: `v007` is `v7`, and `00` is `0`. A
+       letter that has no case (categories Lo and Lm) is a word by itself: Chinese and Japanese put no blank between
+       words, and Korean joins a particle to a name. What stands between is a word.
+    4. **Compare.** A withheld thing goes through the first three steps as the string does; one that holds no word is
+       not looked for. It stands in the string when the words of one of its readings follow one another, whole, in one
        reading of the string:
-       - *a path, a slug or an Address*: in any case, by full case folding, with no blank between them, unless the path
-         looked for holds one. A blank is a character of the categories Zs, Zl and Zp, U+0009 to U+000D, U+001C to
-         U+001F, or U+0085. A path or an Address is no hit when the only character between it and the word before is a
-         `-` or a `_`; nor is a path or an anchor when the only character between it and the word after is one;
+       - *a path or a slug*: in any case, by full case folding, with no blank between them, unless the path looked for
+         holds one. A blank is a character of the categories Zs, Zl and Zp, U+0009 to U+000D, U+001C to U+001F, or
+         U+0085;
+       - *an Address*: in any case, its number after its prefix, whatever parts them, or nothing: `ADR-2`, `adr 2`,
+         `ADR #2`, `ADR2`. The numbers of a section follow with no blank between them;
        - *a name or a title*: in its own case, whatever parts the words.
-
-    So `Falcon *Wing*`, `Falcon [Wing](https://example.org)`, `Falcon<br>Wing`, `Falcon\nWing` and a name over two lines
-    are the name; `docs\priv\001-acquire-initech.md` is the path; and `See the plan` is the title
-    `See [the plan](x.md)`.
   - **What is looked for under every policy: a place.** A path names a document of the withheld side, and its slug is
     often its title. For each withheld root, its path in the tree and its `recorded` one are read, in the ways below. A
     shown path is the path in the tree of a shown root, or the file of a File registry that the view shows. Two
     components of a path are one when their words are, as decoded and in any case, and a withheld path whose components
-    are a shown path's is not looked for.
+    are a shown path's is not looked for. A last name **tells** when it holds two runs or more, one of them not a
+    number, and says more than an Address: `001-acquire-initech` and `ADR-002-secret-plan` tell; `rulings`, `2026-12-23`
+    and `ADR-002` do not.
     - *The file*, by the shortest tail of its path, by whole components, that no shown path ends with:
       `001-acquire-initech.md`, so a relative link, a full URL and a word of prose are one case. Where a shown file has
       the same last name, the tail takes its folder in. Where every tail ends a shown path, as a root's `notes.md`
@@ -704,39 +707,44 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - *Its page*: the path without its last extension, since a site publishes `/001-acquire-initech/`; of a `README`, an
       `index` or an `_index`, its folder, since a host shows the one for the other, and none at the root. It is read by
       the shortest tail that no shown path without its extension, and no shown file's folder, ends with; none, and it is
-      not read. Its last name decides where it is a hit:
-      - *anywhere*, when that name holds two runs or more, one of them not a number, and says more than an Address:
-        `001-acquire-initech`, `acquire-initech`, and `ADR-002-secret-plan` in `ADR-002-secret-plan.zip`;
-      - *only with a `/` or a `\` just before or after that last name* otherwise, the tail's own included: `rulings` is
-        a word, and `docs/rulings` a place, as `priv/notes` is where the tail takes its folder in. So it is for a
-        Registry's prefix and a number alone, `ADR-002`, which only `redact` refuses as an Address.
-    - *Its folder*, where the Registry's `file_name` gives each Entry one, `{n}-{title}/decision.md`: as a page, and only
-      when its last name is a hit anywhere.
-    - *Its anchor*, for a withheld section of a shown Entry: the slug of each reading of its title, just after a `#`,
-      with or without the `-1`, `-2` that a repeated heading takes, unless a shown heading has that anchor.
+      not read. It is a hit anywhere when its last name tells, and otherwise only with a `/` or a `\` just before or
+      after that name, the tail's own included: `docs/rulings`, and never `rulings`.
+    - *Its folder*, where the Registry's `file_name` gives each Entry one, `{n}-{title}/decision.md`: as a page, and
+      only when its last name tells.
+    - *Its anchor*, for a withheld section of a shown Entry: each slug of each reading of its title.
+
+    An **anchor** is a slug just after a `#`, with or without the `-1`, `-2` that a repeated heading takes. A `-` or a
+    `_` alone between two words makes one longer name of them, where the shorter one says little: an anchor is no hit
+    when one ties it to the word after, nor is a file or a page whose last name does not tell, when one ties it to the
+    word before or after. So `release-notes.md` is not `notes.md`, and `old-001-acquire-initech.md` is a hit.
 
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
-    without: `2026.notes.md` shown is no hit of `notes.md`. Nor is a page just after a `#`, where a shown heading has
-    that anchor. The configuration file, which declares a Registry's own names, is no withheld path.
-  - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), and the anchor GitHub gives
-    a heading (ADR-8.2). `Décision d'achat` is `decision-d-achat` and `décision-dachat`, and a reader of the text may
-    have copied either. A slug of one word is read just after a `#` and nowhere else: GitHub's of `Node.js` is `nodejs`,
-    and of `I/O` is `io`, which are words.
-  - **What is looked for under `redact` too: a word.** The Address of each withheld Entry, and of each withheld section
-    of a shown one; each name of a withheld Global entry, an ended one included; and the title of each of these
-    entries and sections, in each of its readings that holds two words or more and is no shown node's title, with the
-    slugs of that reading. The title of an Entry the tree no longer holds is the heading of its last text.
-    - An Address is read in its Registry's prefix and in each former one, and also as `ADR 2`, with one blank, and
-      `ADR2`, its prefix in its own case: a reader takes each for `ADR-2`.
+    without: `2026.notes.md` shown is no hit of `notes.md`. Nor is a page or a slug just after a `#`, where a shown
+    heading has that anchor. The configuration file, which declares a Registry's own names, is no withheld path.
+  - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
+    `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
+    `decision-d-achat` and `décision-dachat`, and a reader of the text may have copied either.
+  - **What is looked for under `redact` too: a word.**
+    - *The Address* of each withheld Entry, and of each withheld section of a shown one, in its Registry's prefix and in
+      each former one.
+    - *Each name* of a withheld Global entry, an ended one included, and its slugs as anchors alone.
+    - *The title* of each other withheld Entry, and of each withheld section of a shown one, in each of its readings
+      that holds two words or more and is no shown node's title, with the slugs of that reading. Of a title of one word,
+      the slugs are read, as anchors alone: GitHub's of `Node.js` is `nodejs`, and of `I/O` is `io`, which are words. An
+      Entry the tree no longer holds has its `last_title` (section 2.1).
+    - *A Registry the view shows nothing of*: its title as a title, its key and its folder each as a page. Written
+      whole, a longer title, key or folder of a shown Registry is no hit of one: `User guide in depth` does not say
+      `User guide`.
     - An Address or a name written after `::` is another repository's, and no hit, unless the scope before it is this
-      one's. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address first (ADR-23.2.3).
+      one's. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address first
+      (ADR-23.2.3).
     - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
-      withheld, as the Citation grammar reads it. It shields a withheld title and its slugs as it does a name, since a
-      Global entry's title is its name.
-    - A name or a title that is, whole, what the file says of itself is not looked for: the title, the key or the prefix
-      of a shown Registry, the project's name, the scope, a scope of `open`. `Architecture decision records` is often a
-      name and a title, and the default view of one Registry would be refused for its own title. The title `Falcon Wing
-      decisions` is still a hit of the withheld name `Falcon Wing`.
+      withheld, as the Citation grammar reads it. It shields a withheld title as it does a name, and no slug.
+  - **What the file says of itself is no hit.** A name, a title or a page that is, whole, one of these is not looked
+    for: the project's name, the scope, a scope of `open`; and of a shown Registry, its title, its key, its prefix, a
+    former one, and the section titles, field names and enum values it declares. `Architecture decision records` is
+    often a name and a title, and `Alternatives rejected` a section's: the default view of one Registry would be refused
+    for its own declaration. The title `Falcon Wing decisions` is still a hit of the withheld name `Falcon Wing`.
   - **Under `block`, the words are read where no Citation is listed**: in the strings that stand in no root's text, a
     table's header, a reason, and in the text of an Entry that the tree no longer holds, whose citations the graph does
     not give. The refusal `block` promises would not see one there.
@@ -745,49 +753,40 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     or a withheld file however many entries it holds, is listed once a line or once a field, by the longest of its
     things that stands there, the first in the order of their code points where two are as long. The exporter never
     rewrites prose (RUL-147.1).
+  - **Under `redact`, `--plan` also names each withheld title that is not refused and that the view may still show**:
+    one whose words stand in the served text in any case, on lines where the gate finds no hit of it. It is a title of
+    one word, or one written with other capitals, and the owner alone knows which is a common word. Each is listed once,
+    after the places, with its Address and its count of such lines, and refuses nothing. In `--json` they are
+    `unrefused`, each `{"address", "title", "lines"}`, in the graph's order.
   - **In `--json`, a place has six keys**, all present in each: `root`, the shown Entry's Address, `null` for the
     configuration's and the policy file's; `path` and `line`, or `field` where the place has no line, the others `null`;
-    `literal`, the withheld thing as the repository writes it; and `group`, `line`, `history`, `name` or `configuration`,
-    in the order of the table below. The field of a string of the configuration or of the policy file is its dotted key:
-    `registries.adr.title`, `project.name`, `views.public.repository`, and `views.public` for the view's name.
+    `literal`, the withheld thing as the repository writes it; and `group`, `text`, `history`, `name` or
+    `configuration`, in the order of the table below. The field of a string of the configuration or of the policy file
+    is its dotted key: `registries.adr.title`, `project.name`, `views.public.repository`, and `registries.adr` and
+    `views.public` for a Registry's key and the view's name.
   - **The refusal says what to do, by kind of place.** The places are listed in four groups, in this order, each under
     its way out, and `next:` is the one of the first place listed. `<again>` is `tessr kb export <view>`, with `--policy
-    <file>` and `--tree <rev>` when the command had them, `--tree` in the second and third rows alone:
+    <file>` and `--tree <rev>` when the command had them, `--tree` in the second and third groups alone:
 
-    | The place | Its way out, over the group | `next:` |
-    |---|---|---|
-    | a line of a file the tree holds: a text, a title, a table's header | rewrite the line | `rewrite <path>:<line>, then run: <again> --tree worktree --plan` |
-    | the history, which nobody can rewrite: a reason, an ended name, a text the tree no longer holds | leave it out with `history = false`, or exclude the Entry | `write history = false under [views.<view>] in <policy file>, then run: <again> --plan` |
-    | the name of a shown thing: a file's path, a row's key, a declared name, a refused `resolve` | rename it, or exclude the Entry | `add "<Address or name>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan`, and the Registry's key in place of an Address for the path of a file that holds several entries |
-    | the configuration: a Registry's title, what it declares, the project's name | rewrite the line and land it, or leave the Registry out; in the policy file, rewrite the view | `rewrite <the dotted key, down to its table> in .tessera/registries.toml and land it on the default branch, then run: <again> --plan` |
-    | the policy file, in the same group: the view's name, `repository` or `open` | the same | `rewrite [views.<view>] in <policy file>, then run: <again> --plan`, and for the view's name `rename [views.<view>] in <policy file>, then plan the view by its new name`, with no command |
+    | The group | The place | Its way out, over the group | `next:` |
+    |---|---|---|---|
+    | `text` | a line of a file the tree holds: a text, a title, a table's header | rewrite the line | `rewrite <path>:<line>, then run: <again> --tree worktree --plan` |
+    | `history` | what nobody can rewrite: a reason, an ended name, a text the tree no longer holds | leave it out with `history = false`, or exclude the Entry | `write history = false under [views.<view>] in <policy file>, then run: <again> --plan` |
+    | `name` | the name of a shown thing: a file's path, a row's key, a declared name, a refused `resolve` | rename it, or exclude the Entry | `add "<Address or name>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan`, and the Registry's key in place of an Address for the path of a file that holds several entries |
+    | `configuration` | a Registry's title, what it declares, the project's name, the scope | rewrite it and land it, or leave the Registry out | `rewrite <the dotted key, down to its table> in .tessera/registries.toml and land it on the default branch, then run: <again> --plan` |
+    | | a Registry's path or its file-name template | the same | `move the files of <key> with tessr registry move and land it on the default branch, then run: <again> --plan`: edited by hand, the path would leave the files behind. The Global registry's, which that command does not move, is rewritten as a title is |
+    | | a Registry's key, which no command renames | leave the Registry out | `add "<key>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan` |
+    | | the policy file: the view's name, `repository` or `open` | rewrite the view | `rewrite [views.<view>] in <policy file>, then run: <again> --plan`, and for the view's name `rename [views.<view>] in <policy file>, then plan the view by its new name`, with no command |
 
     - Under `redact`, the first group also says that `dangling = "remove"` lets an Address, a name and a title stay,
       and never a path: the way out when the titles are commands or common phrases.
     - Under `block`, an Entry excluded so may leave citations that name it. The next plan lists them, and
       `E-KB-DANGLING` says what to do with them.
-  - **What it refuses wrongly.** The rule is cruder than a reader, and errs on the side of a refusal:
-    - the file of a Registry kept in one file, written in prose: withholding `docs/rulings.md` refuses a text that
-      says where rulings live, and a folder `docs/rulings` of an example, though neither tells a ruling;
-    - a plain last name, `notes.md`, that shown text uses of another file, and a common phrase written as the withheld
-      file's name is, `read-only` for `read-only.md`;
-    - under `redact`, a title that is also a common phrase or a command, two words that a cell's border or the end of a
-      paragraph parts, and, in a script with no case, a withheld word inside a longer one.
+  - **What it refuses wrongly.** The rule is cruder than a reader, and errs on the side of a refusal: a text that says
+    where rulings live, `docs/rulings.md`, and tells none; and under `redact`, a title that is also a common phrase or a
+    command, `step 2` for a prefix `STEP`, two words that a cell's border or the end of a paragraph parts, and, in a
+    script with no case, a withheld word inside a longer one.
 
-    The slugs of one word were counted on 2026-12-23. Of 2 334 titles here, 2 have one, and `123`, of `1.2.3`, stands on
-    15 other lines. Of 1 227 titles in the documents of nvm and the packages beside it, 72 have one, on 4 955 other
-    lines, 4 937 of them for `nodejs`, and 2 stand after a `#`.
-
-    Counted by line on this repository on 2026-12-23, one Registry withheld at a time, without the readings `ADR 2` and
-    `ADR2` of an Address. Under every policy, a withheld path stands on 0 to 23 lines of the others, 7 of the 23 being the folder `docs/rulings` of an example, and on 62
-    for the lexicon's two files. A name of two words with no number costs little: `acceptance-criteria`, the one such
-    file here, adds no line to those its full name refuses; and of the 125 entry files whose name still holds two
-    words with its number taken off, 5 would be refused so, on 21 lines, 16 of them for a command's name,
-    `tessr-check`. Under `redact`:
-    - titles stand on 0 to 12 lines for six registries, on 625 for the criteria, 545 of them lists that copy the
-      titles, which the gate is right to refuse, and on 6 290 for the examples, which are commands: `redact` is of no
-      use there, and `remove` lets words stay;
-    - Addresses in code stand on 0 to 37 lines, and 747 for the decisions; the lexicon's names in code on 1 042.
   - **Alternatives rejected.**
     - One rule per form, a list of attributes and of places: each round of review found a form the list lacked.
     - What a markdown renderer shows: a test would need the product's parser to say what is right, and text in a
@@ -797,10 +796,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - A marker written over each hit in place of a refusal: thousands of commands would be blanked with no word to the
       owner.
     - Every title of one word, a title in any case, and the titles of a withheld Entry's sections: `Configuration`,
-      `the gate` and `Decision` stand in every document.
-- **What the redaction claims, worded to what is proved:** under `redact`, no Citation, path, Address, declared name
-  or title of two words or more of a withheld node stands in the file, as the gate reads it; under the three others, no
-  path of one does. A withheld Entry described in the author's own words does, and section 2.9 lists the rest.
+      `the gate` and `Decision` stand in every document. `--plan` lists the first two instead.
 - **The four policies**, `dangling` in the view, one for the whole view:
 
   | `dangling` | The shown text | The graph | What the reader learns of the target |
@@ -810,14 +806,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   | `allow` | an Address or name Citation is unchanged; a link to a withheld file or section becomes its link text, its destination dropped, and a reference definition to one is cut, as under `remove`; a link to a file that is no Entry's document is unchanged | the edge of what is unchanged is kept, and its target becomes a card: Address, title, Registry, state, no text, path, lines, cites or citers; the edge of a link that lost its destination is dropped | its Address and title, where the text cites it by Address or by name |
   | `redact` | a Citation's bytes are replaced by `[withheld]`, a whole link's or image's too, since a link's words are often its target's title; a reference definition is cut, and the words that use it, `[words][label]`, stay, a withheld title among them refused by the gate | the edge is dropped | that something was cited |
 
-- **No policy lets a withheld path out, and no key consents to one.** `allow` is the owner's word that a reader may
-  learn what the shown text cites: an Address and a title. A path tells more, the folders of the withheld side and a
-  former title, and a reader of the file can open nothing with it. So `allow` keeps the words of a link and drops its
-  destination, and the gate reads for paths under it as under the others. The edge of that link goes too: nothing in
-  the served text is that Citation any more, and a card stays only where an Address, a name or a successor names the
-  Entry. A link is one to a withheld file when its target is withheld, or when it names, as a link resolves, a file
-  that holds withheld entries and no shown one. **What breaks if this is wrong:** a view written to share decisions
-  with a partner publishes the names of the files it keeps back.
+- **No policy lets a withheld path out, and no key consents to one.** A path tells more than the Address and the title
+  that `allow` shows, the folders of the withheld side and a former title, and a reader of the file can open nothing
+  with it. A link is one to a withheld file when its target is withheld, or when it names, as a link resolves, a file
+  that holds withheld entries and no shown one. **What breaks if this is wrong:** a view written to share decisions with
+  a partner publishes the names of the files it keeps back.
 - *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-332 and tests `test_adr30_2_5_*`): **a card is an
   Entry's.** Under `allow`, an Address Citation of a section whose Entry the view withholds keeps its edge and cards
   that Entry, under its Entry's Address. An Address Citation of a withheld section of a shown Entry keeps its edge and
@@ -1359,19 +1352,20 @@ import them into the engine of a knowledge folder.
 The gate looks for words, never for meaning, and the file keeps the same Address everywhere (RUL-147.2.2). A view
 therefore still tells:
 
-- **what an author says of a withheld Entry in words of their own**; its title when it is one word, or written in
-  another case; a title or a name with an ending, `Falcon Wings`; its number without its prefix, the 2 of `ADR-1 and 2`;
-  a title of a withheld Entry's section; an HTML `id` that a withheld section holds, where shown text writes it; a
-  withheld Registry's key, title or folder;
+- **what an author says of a withheld Entry in words of their own**;
+- **a title or a name in a form the gate does not look for**: a title of one word, or a title or a name in another case;
+  one with an ending, `Falcon Wings`, with its words joined, `AcquireInitech`, or with its accents dropped; a part of a
+  title, `Acquire Initech` of `Acquire Initech: how we pay`; a name's slug, `falcon-wing`, but just after a `#`; the
+  title of a withheld Entry's section; and the title of a pending Entry, which the tree does not hold;
+- **a number apart from its prefix**, the 2 of `ADR-1 and 2` or of `ADR No. 2`, and an HTML `id` that a withheld section
+  holds, where shown text writes it;
+- **of a withheld Registry**, its prefix, a title of one word, and a key or a folder of one word with no `/` beside it;
 - **under `remove` and `allow`, every word**: an Address, a name, and a title, a link's words included. Under `block`,
   an Address, a name or a title in the text that is no Citation, such as an example in a code span or a file that
   `citations.exclude` names;
 - **what another repository's view withholds.** The gate knows what its own view withholds, and nothing else. A URL to
   a file of another repository, its path and title included, is exported as written, though that repository's own view
   withholds the file; a merge of the two files then holds the path that one of its parts refused to publish;
-- **an Address or a path that a `-` or a `_` ties to another word**, which the gate reads as one longer name:
-  `feature-PRIV-1` and `fix_PRIV-1` stay under every policy, and `draft_001-acquire-initech.md` and
-  `001-acquire-initech-old` under all but `redact`, which finds the title's slug in them;
 - **what stands around a withheld Address or name in a title**, under `redact`: the title `The Falcon Wing deal` written
   in a sentence becomes `The [withheld] deal`;
 - **encoded text**: the base64 of a `data:` link, a diagram compressed into a URL, a space written `\u0020`. The gate
@@ -1381,9 +1375,11 @@ therefore still tells:
   evades it;
 - **what an Entry was called before**: an older title, the one it was minted with included, since its Ledger row
   records a path and no title; and a path between two moves, which neither the tree nor the row says;
-- **a withheld file's name without its extension, or its folder's name**, with no `/` or `\` beside it, where it is one
-  run, numbers alone, or a prefix and a number: `rulings`, `2026-12-23`, `ADR-002`. With one too, where every tail of
-  its path is also a shown file's, its extension left out, or a shown folder's;
+- **some forms of a withheld path.** A last name that a shown file has too is that file's name as well: `notes.md`, with
+  `docs/pub/notes.md` shown, stays even in an `href` that resolves to a withheld `docs/priv/notes.md`, unless a Citation
+  covers it. So does a name that is one run, numbers alone, or a prefix and a number, `rulings`, `2026-12-23` or
+  `ADR-002`, with no extension and no `/` or `\` beside it, or where a `-` or a `_` ties it to another word,
+  `old-rulings.md`. So does a path broken over two lines;
 - **the gaps between shown numbers**: `ADR-12` and `ADR-14` shown say `ADR-13` exists, though the reader answers
   `ADR-13` as never allocated; and a section's number the same;
 - **that something was withheld, and at how many places**: each `[withheld]`, and anywhere in the file the stamp's

@@ -130,10 +130,13 @@ What else the file tells depends on `dangling`:
   it is in the file, and so are the words of a link to it.
 - **Under `remove` and `allow`, an Address and a name you wrote stay too.** Under `allow`, each withheld Entry you cite
   by Address or by name also shows its title.
-- **`redact` misses some words.** It does not find a title of one word, a title written with other capitals, a name or a
-  title with an ending, such as `Falcon Wings`, a title the Entry had before, a number without its prefix, such as the 2
-  of `ADR-1 and 2`, the name of a withheld Registry or of its folder, an Address joined to another word, such as
-  `feature-ADR-2`, or text inside an image or an encoded link.
+- **`redact` misses some words.** It finds a title only as you wrote it, or as a slug: not one of one word, with other
+  capitals, with an ending, such as `Falcon Wings`, or with its accents dropped or its words joined, nor a part of one,
+  such as `Acquire Initech` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a
+  number apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or
+  text inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, and on
+  how many lines: read those lines yourself.
+- **A path has forms that no policy finds**: one broken over two lines, and a last name that a shown file has too.
 - **No policy stops someone who hides a word on purpose.** The export helps an author who forgot, and a look-alike
   letter is enough to pass it.
 
@@ -206,12 +209,12 @@ Something the view withholds is still written where no Citation is cut. The expo
 in a sentence, a link, a URL, code, a comment, a table's header, a reason.
 
 - **Under every policy, the path of a withheld file.** Its last name is enough, with its extension or without:
-  `001-acquire-initech.md`, `001-acquire-initech`. Of a file named `README.md` or `index.md`, it is the folder's name. A
-  name that is one word, or a prefix and a number, counts only with a `/` beside it, or with its extension:
-  `docs/rulings`, `rulings.md`. A path joined to another word by a `-` or a `_`, such as `old-001-acquire-initech.md`, is another
-  file's.
-- **Under `redact`, a withheld Address, name or title too**: an Address also as `ADR 2` or `ADR2`, a title when it holds
-  two words or more. Under `block`, the same in a table's header, a reason or the text of a deleted document, where no
+  `001-acquire-initech.md`, `001-acquire-initech`, `old-001-acquire-initech.md`. Of a file named `README.md` or
+  `index.md`, it is the folder's name. A name that is one word, or a prefix and a number, counts only with a `/` beside
+  it, or with its extension: `docs/rulings`, `rulings.md`, and not `old-rulings.md`.
+- **Under `redact`, a withheld Address, name or title too**: an Address also as `adr 2`, `ADR #2`, `ADR2` or
+  `feature-ADR-2`, a title when it holds two words or more, and the title, the key and the folder of a Registry you
+  withhold whole. Under `block`, the same in a table's header, a reason or the text of a deleted document, where no
   Citation is listed.
 
 Each place is listed with its Entry, its file and line or its field, and what was found, under what to do about it:
@@ -219,8 +222,9 @@ Each place is listed with its Entry, its file and line or its field, and what wa
 - a line of a file: rewrite it;
 - the history, such as a retirement's reason: set `history = false`, or exclude the Entry;
 - the name of a shown Entry or of its file: rename it, or exclude the Entry;
-- the configuration: rewrite the line and land it, or leave the Registry out of the view. For the view's own name,
-  `repository` or `open`, rewrite the view.
+- the configuration: rewrite the line and land it, or leave the Registry out of the view. A Registry's path is changed
+  by `tessr registry move`, which moves its files too, and its key by no command. For the view's own name, `repository`
+  or `open`, rewrite the view.
 
 `next:` gives the first place's way out. Do it, run its command, and go on until the plan lists no place. The export
 compares words and not their meaning, so it also refuses a line that only says where your rulings live: rewrite that

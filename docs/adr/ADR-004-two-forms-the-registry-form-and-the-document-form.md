@@ -60,7 +60,8 @@ Tessera must work on their documents as they are, without guessing.
   and `check` as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
   - **A name that holds a byte that is no UTF-8 is not portable** (AC-draft-0815be-1; decided, not built): macOS refuses
     to create it, and a Ledger's row and the configuration, which are UTF-8, cannot hold it. So a folder or a document
-    so named is refused to `tessr setup declare` too, `E-DECLARE-PATH`.
+    so named is refused to `tessr setup declare` too, `E-DECLARE-PATH`, to `tessr registry move --path`,
+    `E-CONFIG-SCHEMA`, and to `tessr relink`, `E-RELINK-TARGET`.
 - **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
   zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
   - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry may declare the width its ids are

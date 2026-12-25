@@ -7704,6 +7704,10 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   `root` is no node (decided, not built); each item's `ranges` holds, sorted by first column, the `range` of each
   `/v1/citers` item it stands for, and the answer's `excluded_files` equals a brief of a Global entry's
   `coverage.excluded.files` (amended on 2026-12-14);
+- (decided, not built) gives each root `recorded`, the path its Ledger row records, whole from the repository's root:
+  `ADR-1`'s is the path before its rename, `ADR-3`'s the path of its removed file, `JOB-1`'s the file of `tasks` with no
+  row key, and `null` is that of a root whose row records no path; and gives `ADR-3`, whose `title` is `null`,
+  `last_title` `Old decision`, as it gives a removed row of `tasks` its title, and no other root that key;
 - with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
   lists it in `ended` as `tessr list lexicon` lists it, and no other item names it;
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
@@ -14333,9 +14337,10 @@ withheld) and a view `all` (`include = ["*"]`):
 - **one title** (decided, not built): a link to `ADR-2`'s file in the title of a shown Entry, written in front matter,
   refuses the export `E-KB-RESIDUE` under every policy, once no Citation leaves a `block` view; written with `#` or over
   a line of `=`, it is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
-  Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of `ADR-3`, a retired
-  card, `block` lists it, and `remove`, `allow` and `redact` cut it; under `allow`, so is a link to another withheld
-  file in the title of the card of `ADR-2`, and an Address written there stays and brings no card;
+  Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of a card, an Entry
+  retired while its file is still in the tree, `block` lists it, and `remove`, `allow` and `redact` cut it; under
+  `allow`, so is a link to another withheld file in the title of the card of `ADR-2`, and an Address written there stays
+  and brings no card;
 - **a withheld length** (decided, not built): two trees that differ by the length of a withheld section above a shown
   one, or of a withheld row above a shown row of its file, give equal files under every policy; `find` over each answers
   the same hits in the same order, their `lines` `null`;
@@ -14359,7 +14364,7 @@ withheld) and a view `all` (`include = ["*"]`):
   own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
-  the file and the line, and `[x](../OLD-ADR-2-secret/)` does not; (decided, not built) the words `ADR-2-secret` and
+  the file and the line; (decided, not built) `[x](../OLD-ADR-2-secret/)` and the words `ADR-2-secret` and
   `ADR-2-secret.zip` in a sentence refuse it too, and the place's `literal` is `ADR-2-secret` each time.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
@@ -14840,11 +14845,13 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 
 - the file's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`;
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
-  line ending; each root's `text_at` and `text_bytes` slice its text from `text.md`, byte for byte the graph's, and its
-  `line_at` is that header's next line;
+  line ending; each root's `text_at` and `text_bytes` slice its text from `text.md`, byte for byte the text the view
+  serves, and its `line_at` is that header's next line; (decided, not built) under `allow` that text is the graph's less
+  the destinations AC-329 cuts;
 - `README.md` holds the package's fixed paragraphs byte for byte, in this order, the tables between
   them filled: the project, scope, commit, date and view; the prefixes the file declares with their Registry titles;
-  the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; the foreign verdicts; and,
+  the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; (decided, not built) that a link
+  may be its words alone, an Address plain words, and either `[withheld]`; the foreign verdicts; and,
   `withholds` being `true`, the view sentence AC-337 quotes;
 - its index holds one row per line of `nodes.jsonl`, no other: for each, the lines it names, read from `text.md`, equal
   `node.text` of the `brief <Address>` over the import (decided, not built: the graph's text) for a root and the section's bytes for a section; a card's row (`ADR-2`
@@ -17316,14 +17323,15 @@ The property AC-569 states, over what cites nothing. On two committed trees of a
 the withheld things alone, each form below written at each place below gives equal files or an export refused
 `E-KB-RESIDUE`.
 
-- **The rule is computed twice.** The test holds a computation of its own, with no import of the product: a string
-  decoded, read three times (as decoded; its markup out; its markup out, with a space for each HTML tag and for each
-  backslash followed by `n`, `t` or `r`), and cut into words, a letter with no case being one by itself; the withheld
-  things reduced by the same three readings. Over every string of the generated repository, the places the export
-  refuses are the places it finds.
+- **The rule is computed twice.** The test holds a computation of its own, with no import of the product but its
+  Unicode 15.0 tables: a string decoded, read three times (as decoded; its markup out; its markup out, with a space for
+  each HTML tag and for each backslash followed by `n`, `t` or `r`), and cut into words, a letter with no case being one
+  by itself; the withheld things reduced by the same three readings. Over every string of the generated repository, the
+  places the export refuses are the places it finds.
 - **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
   relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, that reference
-  without its `;` too, encoded twice, between backslashes, `docs\priv\001-acquire-initech.md`, or in another case; and
+  without its `;` too, encoded twice, between backslashes, `docs\priv\001-acquire-initech.md`, in another case, or tied
+  to a word, `old-001-acquire-initech.md`, `draft_001-acquire-initech.md` and `001-acquire-initech-old`; and
   `001-acquire-initech` with no extension, as a site's URL ends. The folder `ADR-002-secret-plan` of a withheld
   `README.md`, or of an `index.md`, alone and in `ADR-002-secret-plan.zip`; that folder under a `file_name` of
   `{PREFIX}-{n:03}-{title}/decision.md`; and `acquire-initech`, for a withheld `docs/acquire-initech.md`. As a link, a
@@ -17336,22 +17344,27 @@ the withheld things alone, each form below written at each place below gives equ
   whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
   tree no longer holds is its last text's.
 - **Under `redact`, a word too**: the withheld Address, padded or not and in any case, in a former prefix of its
-  Registry, and as `PRIV 1` and `PRIV1`; the withheld name `Falcon Wing`, and a name it had and has no more; the title
-  `Acquire Initech` and its slug `acquire-initech`. Each as written, and as `Falcon *Wing*`, `Fal**con** Wing`,
+  Registry, as `priv 1`, `PRIV  1`, `PRIV #1` and `PRIV1`, and in `feature-PRIV-1` and `fix_PRIV-1`; the withheld name
+  `Falcon Wing`, a name it had and has no more, and `#falcon-wing`; the title `Acquire Initech` and its slug
+  `acquire-initech`. Each as written, and as `Falcon *Wing*`, `Fal**con** Wing`,
   `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`, `[Falcon](https://example.org) Wing`,
   `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence, `PRIV-<b>1</b>`, over two lines, over
   two lines of a quote, and in code over two lines. A withheld title that holds markup, `See [the plan](x.md)`, is found
   written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+- **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
+  `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
+  title of a shown Registry.
 - **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every
   policy. Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, the name `Falcon Wing` in
-  `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`. Under every policy but `redact`, `事業計画` in a
-  sentence exports where `docs/計画.md` is withheld.
+  `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own word and never `section`.
+  Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is withheld.
 - **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
-  titled `Acquisition`, written in a sentence and in a retired card's title, is refused, and no file holds
-  `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file of that name.
+  titled `Acquisition`, written in a sentence and in the title of a card, an Entry retired while its file is still in
+  the tree, is refused, and no file holds `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file
+  of that name.
 - **Under `block`**, an Address or a name in a table's header, in a reason, or in a text under `history = true` whose
-  file the tree no longer holds, is refused, as no Citation is listed there; and `--plan` lists a link to a withheld file
-  as a Citation that leaves the view, and in no place of the residue.
+  file the tree no longer holds, is refused, as no Citation is listed there; and `--plan` lists a link to a withheld
+  file as a Citation that leaves the view, and in no place of the residue.
 - **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
   as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
 - **A page of one word** whose tail takes its folder in, `priv/notes` for a withheld `docs/priv/notes.md` beside a shown
@@ -17360,35 +17373,42 @@ the withheld things alone, each form below written at each place below gives equ
   and `#décision-dachat-1` are refused under every policy; for a withheld Entry so titled, both slugs are, under
   `redact`.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
-  in a sentence is refused, and `docs/notes.md` exports. A withheld `docs/priv/plan.md` beside a shown
-  `docs/pub/2026.plan.md`: `2026.plan.md` exports.
+  in a sentence is refused, and `docs/notes.md` and `release-notes.md` export. A withheld `docs/priv/plan.md` beside a
+  shown `docs/pub/2026.plan.md`: `2026.plan.md` exports.
 - **What exports**:
   - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`, or the
     root's; `rulings` in a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where
-    `docs/acquire-initech.md` is; `#acquire-initech`, where it is and a shown heading is titled `Acquire initech`;
-    `feature-PRIV-1` and `fix_PRIV-1`; the base64 of `Falcon Wing` in a `data:` link; and the path of the configuration
-    file, a Registry's own names withheld;
-  - under every policy but `redact`, a last name that a shown Entry's file has too; `old-001-acquire-initech.md`,
-    `draft_001-acquire-initech.md` and `001-acquire-initech-old`, in which `redact` refuses the slug of the title
-    `Acquire Initech`; and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
-  - under every policy, the title, the key or the prefix of a shown Registry, the project's name, the scope and a scope
-    of `open`, each also the name of a withheld Global entry;
+    `docs/acquire-initech.md` is; `#acquire-initech`, where that file or an Entry titled `Acquire Initech` is, and a
+    shown heading is titled `Acquire initech`; the base64 of `Falcon Wing` in a `data:` link; and the path of the
+    configuration file, a Registry's own names withheld;
+  - under every policy but `redact`, a last name that a shown Entry's file has too; `feature-PRIV-1` and `fix_PRIV-1`;
+    and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
+  - under every policy, a name, a title of two words or more, and a page that is the project's name, the scope, a scope
+    of `open`, or of a shown Registry the title, the key, the prefix, a former prefix, or a section's title, a field's
+    name or an enum's value it declares: a view of `ADR-1` that excludes each section titled `Alternatives rejected`,
+    which the Registry declares, exports;
   - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
-    still refuses, `falcon wing` in lower case, a title that a shown node has too, the shown name `Falcon Wing Team`,
-    `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is `AC`, a withheld name
-    `withheld`, and the words `Address` and `Entry` in the fixed paragraphs of `README.md` where a withheld Global entry
-    has that name.
+    still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
+    `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is
+    `AC`, a withheld name `withheld`, and the words `Address` and `Entry` in the fixed paragraphs of `README.md` where a
+    withheld Global entry has that name.
+- **What the plan names and does not refuse.** Under `redact`, with the withheld titles `Wedgewood` and
+  `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
+  once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
+  too is not counted, and the export exits 0 where no place is refused. Under another policy the list is empty.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each
   under its way out: a line of a file; the history; the name of a shown thing; the configuration. `next:` is the way out
   of the first place listed. `--plan` lists the same groups, and `--json` gives each place the keys `root`, `path`,
-  `line`, `field`, `literal` and `group`, `null` where it has none.
-- **Each `next:` runs as printed.** On a repository with a hit in each group, a loop makes the edit the words of the
-  `next:` ask for, runs its command in a shell as printed, finds the place gone from the plan, and commits. The `next:`
-  for the view's own name holds no command: the loop plans the view by its new name. It ends on
-  an export that exits 0. So it does with the policy file named by `--policy`, its name holding a space, and from
-  `--tree HEAD` on a branch, whose second and third groups keep that `--tree`.
+  `line`, `field`, `literal` and `group`, `null` where it has none, `group` being `text`, `history`, `name` or
+  `configuration`.
+- **Each `next:` runs as printed.** On a repository with a hit in each group, and in a shown Registry's title, path and
+  key, a loop makes the edit the words of the `next:` ask for, with `tessr registry move` for the path, runs its command
+  in a shell as printed, finds the place gone from the plan, and commits. The `next:` for the view's own name holds no
+  command: the loop plans the view by its new name. It ends on an export that exits 0. So it does with the policy file
+  named by `--policy`, its name holding a space, and from `--tree HEAD` on a branch, whose second and third groups keep
+  that `--tree`.
 - **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
 
 ## AC-draft-0815be-1 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
@@ -17398,10 +17418,14 @@ Decided, not built: the refusal of a name that is no UTF-8.
 On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with the byte 0xFF in each name below:
 
 - **A document.** With `docs/adr/a\xffb.md` untracked, `tessr adopt` of it, with `--plan` and without, and of the folder
-  `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`. Committed, `tessr check --tree HEAD`
-  exits 1 with it, and so does `tessr setup converge` where `adr` has no Ledger yet.
-- **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without, each
-  exit 1 with `E-DECLARE-PATH`.
+  `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`, and as does
+  `tessr check --tree staged` once it is staged. Committed, `tessr check --tree HEAD` exits 1 with it, and so does
+  `tessr setup converge` where `adr` has no Ledger yet. `tessr relink` of an unbound Entry to that path, with `--now`
+  and without, exits 1 with `E-RELINK-TARGET`.
+- **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without,
+  each exit 1 with `E-DECLARE-PATH`.
+- **A Registry's path.** `tessr registry move adr --path` of a folder whose name holds the byte, with `--plan` and
+  without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
 - **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`.
 - **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
   answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
