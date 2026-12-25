@@ -948,7 +948,7 @@ A declared prefix is read in every tracked text file, source code, YAML and chan
 declares the prefix `RFC`, every `RFC-2119` written outside markdown code is a Citation, and `check` refuses each one
 whose number was never minted.
 
-Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-0*[1-9]'`. Each match that
+Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9-])RFC-0*[1-9]'`. Each match that
 Tessera reads (section 2.5) is a Citation once the prefix lands. The remedies are a code span in markdown,
 `citations.exclude` or `citations.history` for a whole file, or another prefix.
 
