@@ -49,9 +49,16 @@ clone, the answer of the first can serve both.
 Run `tessr` as the account that owns the clone. `sudo tessr` is refused `E-ENGINE-UNREACHABLE` in every clone and
 knowledge folder, and so is `sudo git commit` by the commit hook: run the command without `sudo`.
 
-As root, keep git up to date. An old git does not check whose checkout it works in. Whoever can write in the folder that
-holds a checkout of root's own can then put theirs in its place, and have root run their program. The whole check came
-with git 2.34.4, 2.35.4, 2.36.2 and 2.37.1. A system can carry it under an older number: install its security updates.
+As root, `tessr` needs a git that checks who owns a clone. Without that check, whoever can write in the folder that
+holds a checkout, one of root's own included, can put theirs in its place and have root run their program. So `tessr`
+refuses root `E-GIT-VERSION` there, and no option or setting changes that. Update git, or run `tessr` as the account
+that owns the checkout. Git has the check since 2.34.4, 2.35.4, 2.36.2 and 2.37.1. Your system can have added it to an
+older one: `tessr` tries that git, and serves root if it has the check.
+
+- In a container that runs as root, install the security updates of its image. `tessr` cannot try an older git where
+  root may not give a file to another account: such a container needs one of the versions above.
+- In an automated job that runs as root, update git in an earlier step. `git commit` is refused there too, by the commit
+  hook.
 
 A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` refuses it `E-ENGINE-UNREACHABLE`,
 and says to run it as the account that owns the checkout. That is the safe way. To have root served there instead,

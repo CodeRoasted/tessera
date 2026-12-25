@@ -18,7 +18,8 @@ stay so if you uninstall it.
 ## 1. Install
 
 You need Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows. On Windows, your git must be Git
-for Windows. Inside WSL, `tessr` runs as on Linux.
+for Windows. Inside WSL, `tessr` runs as on Linux. To run it as root, you need a git that checks who owns a clone
+(UG-19.1).
 
 <!-- replay: not run: the reader installs tessr with it, from the network, before the replay's folder exists -->
 

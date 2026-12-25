@@ -698,7 +698,7 @@ except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entr
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
 `E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636),
-`E-NAME-TAKEN` of a name that this clone bound and that no row it reads declares, and
+`E-NAME-TAKEN` of a name that this clone bound and that no row it reads declares, `E-GIT-VERSION` of root's git, and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -17367,17 +17367,36 @@ number that was never allocated.
   that number plus 4 294 967 296, which git reads as the same account. So does the hook of root's `git commit`. No file
   under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
   it. An engine of root's, started without `SUDO_UID`, refuses a request that holds it.
+- **Root needs a git that checks who owns a clone**, on Linux and macOS. With git 2.34.1 as it was released first on
+  `PATH`, in a clone of root's and in the user's, which root's `safe.directory` names, root's `tessr check`, `find`,
+  `status`, `mint`, `system fetch`, `setup hooks` and `system engine stop`, its MCP door and the hook of its `git
+  commit` are each refused `E-GIT-VERSION`, exit 2, located at the path of that git. The message is `this git does not
+  check who owns a clone, so somebody else's program could run with root's rights`, `expected` `a git that refuses a
+  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened one`, and
+  `next` `if git can be updated here: update it, then run the command again; if another account owns the clone: run the
+  command as that account`. No file of the clone is made or changed, no engine starts, and a `git` on `PATH` records no
+  call in the clone. So it is with `safe.directory` set to `*`. `tessr --version`, `tessr --help` and `tessr explain`
+  answer. The user's own commands are answered with that git.
+  - Root is served with a git that says 2.34.1 and refuses each of the two clones of the trial, as Ubuntu 22.04's does.
+    With one that says 2.34.4, 2.35.4, 2.36.2, 2.37.1 or 2.43.0, it is served with no trial.
+  - Root is refused with a git that says 2.34.3, 2.35.3, 2.36.1 or 2.37.0 and opens one of the two, whichever it is.
+  - It is refused, `found` being `git 2.34.1, which could not be tried: <why>`, with a git that fails with another text,
+    with one that does not end, within 10 s, and where the system refuses to give a folder to another account. The
+    message is then `tessr cannot tell whether this git checks who owns a clone, and without that check somebody else's
+    program could run with root's rights`.
+  - An engine of root's that serves refuses a request whose `PATH` holds the released 2.34.1 first. Where that program
+    takes the place of the one that the engine knew, at the same path, the next request is refused.
+  - The trial leaves no file, and no file holds its answer.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
   clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working
   tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
   `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
 - **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
-  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being
-  `a clone that root owns, or one that root's own git configuration trusts`, `found` naming the clone and the user, and
-  `next` being `run it as <owner>`. They leave no file and no engine. So it is with the store of a Scope that the user's
-  `tessr` fetched, `found` naming the store. All of it holds with git 2.34.1 as it was released, which checks no owner.
-  Once root has run `git config --global --add safe.directory <path>`, for a clone whose full path holds a space and a
-  quote, the check gives its own answer.
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
+  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as <owner>`. They leave no
+  file and no engine. So it is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All
+  of it holds with Ubuntu 22.04's git 2.34.1 too. Once root has run `git config --global --add safe.directory <path>`,
+  for a clone whose full path holds a space and a quote, the check gives its own answer.
   - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
     while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
     `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
