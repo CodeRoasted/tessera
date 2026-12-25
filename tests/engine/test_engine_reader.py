@@ -399,9 +399,9 @@ def failed_mint(world, clone: Path, gitlog: GitLog, mode: str, k: int) -> tuple[
     """The numbers granted before a mint whose reader fails as `mode` says, and that mint. One mint asks fewer questions
     than another now and then (a loaded runner, run 51790359923): a reader that dies after `k` answers fails nothing where
     no reader was asked more, so the mint is sent again."""
-    gitlog.case(mode, k)
     for _ in range(3):
         before = granted(world, clone, gitlog)
+        gitlog.case(mode, k)
         served = Served(world, clone, gitlog, MINT)
         if mode != "die" or served.result.code != 0 or max(map(len, served.asked.values())) > k:
             return before, served
