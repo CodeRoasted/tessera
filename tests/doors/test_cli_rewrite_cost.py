@@ -12,14 +12,13 @@ from __future__ import annotations
 import os
 import shutil
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
 from support.interjecting import Interjecting
-from support.recording_git import recorded, recording, subcommand_at
-from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, corrected, desk, moved
-from support.world import run_bounded, write_lf
+from support.recording_git import by_git, recorded, recording, subcommands
+from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, corrected, desk, left, listing, moved
+from support.world import write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 ORDINARY = {"commit": 1, "rev-parse": 13, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 3, "for-each-ref": 4,
@@ -31,28 +30,6 @@ EVERY_LINE_ITS_OWN = 37
 on 2b8126ab)."""
 REFTABLE = 2
 """The git processes more that read whether the branch went back, in a clone whose reflogs are no files (ADR-6.2)."""
-
-
-def by_git(here, name: str = "recording") -> Path:
-    """Every git the hooks and the engine of `here` run from now on, recorded in the file returned."""
-    env, log = recording(here.world, name)
-    programs = here.world.root / f"{name}-programs"
-    programs.mkdir()
-    real = Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip())
-    for program in real.iterdir():
-        if program.name != "git":
-            (programs / program.name).symlink_to(program)
-    shutil.copy(here.world.root / name / "git", programs / "git")
-    here.world.env.update(env)
-    here.env["GIT_EXEC_PATH"] = str(programs)
-    assert here.tessr("system", "engine", "stop").code == 0
-    return log
-
-
-def subcommands(log: Path) -> Counter:
-    """The git processes recorded, by subcommand; git's own upkeep aside, which it runs or not by its own count."""
-    found = [argv[at] for argv in recorded(log) if (at := subcommand_at(argv)) is not None]
-    return Counter(name for name in found if name not in ("maintenance", "gc"))
 
 
 def _ordinary(here, before: int) -> Counter:
@@ -85,11 +62,116 @@ def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its
     counted = _ordinary(here, 1)
     more = counted - Counter(ORDINARY)
     assert sum(more.values()) <= REFTABLE, f"git processes started beyond the build before's: {more}, of {counted}"
-    old = here.topic({"n0.md": None, "n1.md": None}, {NOTES: CITING})
-    here.must("reset", "-q", "HEAD~")
-    here.write({DEC_1: SHIFTED})
+    here.topic({"n0.md": None, "n1.md": None}, {NOTES: CITING})
+    for number in range(2):
+        old = here.at()
+        here.must("reset", "-q", "--soft", "HEAD~")
+        here.write({"plain.md": "Not cited.\n"} if number == 0 else {DEC_1: SHIFTED})
+        here.must("add", "-A")
+        lines = here.said("commit", "-m", "again")
+        assert lines[:1] == ([] if number == 0 else [left(old)]), lines
+
+
+OTHER_WORK, WHERE_A_DOCUMENT_MOVED = 10, 40
+"""The git processes more that a commit after a reset can start: one that writes none of the lines left, or writes them
+where no document moved; one that writes them where a document they cite has changed (AC-draft-0b0003-3)."""
+
+
+def after_resets(world, resets: int, kind: str) -> tuple[Counter, int]:
+    """The git processes of one commit on a branch reset `resets` times, and how many lines it is told of. Before each
+    reset, a commit writes `again.md`, and with `documents` the list too, one item more; the commit counted writes a line
+    of its own (`other`), the same line (`same`), or that line with one more item (`documents`). With no reset, it is the
+    same commit on a branch that never went back."""
+    here = desk(world)
+    here.topic({"plain.md": "Not cited.\n"})
+    log = by_git(here, f"{kind}-{resets}")
+    here.write({"first.md": "Its reach is DEC-2.reach.\n"})
     here.must("add", "-A")
-    assert any(f"in {old[:12]}, which you left" in line for line in here.said("commit", "-m", "again"))
+    here.must("commit", "-q", "-m", "the engine starts")
+    items = ["Alpha.", "Beta."]
+
+    def work() -> dict[str, str]:
+        if kind == "documents":
+            items.insert(0, f"New, {len(items)}.")
+        return {"again.md": CITING, **({DEC_1: listing(*items)} if kind == "documents" else {})}
+
+    for number in range(resets):
+        here.commit(work(), f"work {number}")
+        here.must("reset", "-q", "--hard" if kind == "other" else "--soft", "HEAD~")
+    here.write({"other.md": "Beta is DEC-1.2.\n"} if kind == "other" else work())
+    here.must("add", "-A")
+    write_lf(log, "")
+    told = sum("which you left" in line for line in here.said("commit", "-m", "counted"))
+    counted = subcommands(log)
+    shutil.rmtree(here.repo.parent)
+    return counted, told
+
+
+@pytest.mark.parametrize("kind, bound", [("other", OTHER_WORK), ("same", OTHER_WORK), ("documents", WHERE_A_DOCUMENT_MOVED)])
+def test_a_commit_after_ten_resets_costs_what_it_costs_after_one(world, kind, bound):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    counted = {resets: after_resets(world, resets, kind) for resets in (0, 1, 10)}
+    totals = {resets: sum(found.values()) for resets, (found, _) in counted.items()}
+    print(kind, totals)
+    assert [told for _, told in counted.values()] == [0, *([int(kind == "documents")] * 2)], "each commit is of its kind"
+    assert max(totals[1], totals[10]) <= totals[0] + bound, f"{totals}: {counted[10][0] - counted[0][0]} beyond the same commit"
+    assert totals[10] == totals[1], f"{totals}: ten resets cost {counted[10][0] - counted[1][0]} more than one"
+
+
+def _switches(here) -> None:
+    """To an older branch and back, twice, as one does who looks at another work."""
+    here.topic({"plain.md": "Not cited.\n"}, {"plain.md": "Not cited, again.\n"})
+    for name in ("main", "topic", "main", "topic"):
+        here.must("switch", "-q", name)
+
+
+def _pulls(here) -> None:
+    here.land({"a.md": "One.\n"}, {"a.md": "Two.\n"})
+    here.must("switch", "-q", "-c", "work", "main~2")
+    here.must("pull", "-q", "--ff-only", "origin", "main")
+
+
+def _merges(here) -> None:
+    here.topic({"plain.md": "Not cited.\n"})
+    here.land({"a.md": "One.\n"})
+    here.must(*UNHOOKED, "merge", "-q", "--no-edit", "main")
+
+
+def _packs(here) -> None:
+    """Forty commits of one long message, packed: git keeps most as the difference from another."""
+    here.must("switch", "-q", "-c", "topic")
+    for number in range(40):
+        here.must("commit", "-q", "--no-verify", "--allow-empty", "-m", "The same words, again and again.\n\n" * 20 + str(number))
+    for name in ("main", "topic"):
+        here.must("switch", "-q", name)
+    here.must("repack", "-q", "-a", "-d", "-f", "--depth=50", "--window=50")
+    here.must("prune-packed")
+    pack = next((here.repo / ".git/objects/pack").glob("*.idx"))
+    kinds = [line.split() for line in here.must("verify-pack", "-v", str(pack)).splitlines()]
+    assert any(line[1:2] == ["commit"] and len(line) == 7 for line in kinds), "no commit is kept as a difference"
+
+
+@pytest.mark.parametrize("life", [_switches, _pulls, _merges, _packs], ids=lambda life: life.__name__.strip("_"))
+def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """The same commit, after the same life, costs what it costs in a clone that keeps no reflog."""
+    counted = {}
+    for kept in ("true", "false"):
+        here = desk(world)
+        here.must("config", "core.logAllRefUpdates", kept)
+        if kept == "false":
+            shutil.rmtree(here.repo / ".git/logs")
+        life(here)
+        log = by_git(here, f"reflog-{kept}")
+        for number in range(2):  # the first starts the engine
+            here.write({f"n{number}.md": CITING})
+            here.must("add", "-A")
+            write_lf(log, "")
+            assert here.said("commit", "-m", "cite") == []
+        counted[kept] = subcommands(log)
+        shutil.rmtree(here.repo.parent)
+    assert sum(counted["false"].values()) > 0 and counted["true"] == counted["false"], \
+        f"beyond a clone with no reflog: {counted['true'] - counted['false']}"
 
 
 def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Counter]:

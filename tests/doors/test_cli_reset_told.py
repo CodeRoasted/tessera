@@ -9,28 +9,17 @@ import shutil
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, NOTES, SHIFTED, STALE, UNHOOKED, Desk, desk, listing)
+from support.rewritten import (BEFORE, CITING, DEC_1, LEFT, LEFT_COMMITTED, NOTES, SHIFTED, STALE, UNHOOKED, Desk, choice, desk,
+                               left, listing)
 
-NOT_STOPPED = "tessr: the commit is not stopped, and no later check repeats this: settle it before you push"
-LEFT = "which you left"
 BETA = "Beta is DEC-1.2.\n"
-
-
-def left(old: str, at: str = "notes.md:1:10", address: str = "DEC-1.1", meaning: str = "Alpha.", now: str = "New.") -> str:
-    return (f'tessr: notice[rewrite]: {at}: {address} cited "{meaning}" in {old[:12]}, {LEFT}, and cites "{now}" in this '
-            "commit")
-
-
-def choice(meaning: str = "Alpha.", repair: str = "write DEC-1.2", now: str = "New.") -> str:
-    """The `next:` of one line: what to write in it, never a command, which would take the lines of the other parts too."""
-    return f'  next: if you meant "{meaning}": {repair}; if you meant "{now}": nothing to do'
 
 
 def assert_told(lines: list[str], old: str) -> None:
     """The hook says the first fixture's line, its choice, one Anchor's line, and that the commit is made."""
     assert lines[:2] == [left(old), choice()], lines
     assert len(lines) == 4 and re.match(r"tessr: notice\[anchor\]: DEC-1\.[12] is a position in a list, ", lines[2]) \
-        and lines[3] == NOT_STOPPED, lines
+        and lines[3] == LEFT_COMMITTED, lines
 
 
 def on_topic(world, *commits: dict[str, str | None]) -> tuple[Desk, str]:
@@ -76,7 +65,7 @@ def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(w
     here.must("add", "beta.md")
     lines = here.said("commit", "-m", "the second part")
     assert lines == [left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha."), choice("Beta.", "write DEC-1.3", "Alpha."),
-                     lines[2], NOT_STOPPED] and "notice[anchor]" in lines[2], "the line of this part, and it alone"
+                     lines[2], LEFT_COMMITTED] and "notice[anchor]" in lines[2], "the line of this part, and it alone"
     assert written_again(here, {"more.md": "More.\n"}) == []
 
 
@@ -90,7 +79,7 @@ def test_two_lines_of_one_commit_are_each_told_with_a_choice_of_their_own(world)
     assert sorted(zip(lines[:4:2], lines[1:4:2])) == [
         (left(old, "beta.md:1:9", "DEC-1.2", "Beta.", "Alpha."), choice("Beta.", "write DEC-1.3", "Alpha.")),
         (left(old), choice())], lines
-    assert lines[4:] == [lines[4], NOT_STOPPED] and "notice[anchor]" in lines[4], lines
+    assert lines[4:] == [lines[4], LEFT_COMMITTED] and "notice[anchor]" in lines[4], lines
 
 
 def test_a_line_whose_section_was_dropped_is_told_to_be_corrected_or_removed(world):
@@ -101,7 +90,7 @@ def test_a_line_whose_section_was_dropped_is_told_to_be_corrected_or_removed(wor
     ended = here.tessr("fix", "renumber", "DEC-1.1=-")
     assert ended.code == 0, ended.out + ended.err
     lines = written_again(here, {NOTES: CITING, "use.md": "Nothing is cited.\n"})
-    assert lines[:2] == [left(old), choice(repair="correct or remove the citation")] and lines[-1] == NOT_STOPPED, lines
+    assert lines[:2] == [left(old), choice(repair="correct or remove the citation")] and lines[-1] == LEFT_COMMITTED, lines
 
 
 @pytest.mark.parametrize("acts", [
@@ -161,7 +150,7 @@ def test_a_commit_refused_for_something_else_does_not_say_that_it_is_not_stopped
     lines = written_again(here, {NOTES: CITING, DEC_1: SHIFTED, "other.md": "See DEC-9.\n"}, code=1)
     assert here.at() == before and "error[E-CITE-UNKNOWN]: other.md:1:5: " in lines[0], lines
     assert left(old) in lines and lines.index(left(old)) > 1, f"the notice stands after the findings: {lines}"
-    assert NOT_STOPPED not in lines, lines
+    assert LEFT_COMMITTED not in lines, lines
     here.write({"other.md": "See DEC-2.\n"})
     here.must("add", "-A")
     assert_told(here.said("commit", "-m", "again"), old)

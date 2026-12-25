@@ -39,6 +39,12 @@ KEEP = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path
 """What keeps the lines of a refused squash as written."""
 HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
 SETTLE = "no later check repeats this: settle it before you push"
+LEFT = "which you left"
+LEFT_COMMITTED = ("tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or "
+                  "rebase, which can move the addresses above")
+"""The last line that the `pre-commit` hook prints after a reset, of lines told or not checked for their number."""
+UNREAD = "tessr: notice[rewrite]: what a git reset may have moved is not checked: "
+"""What the `pre-commit` hook says of what it cannot read, before the file and the error."""
 GATES = {"pre-commit": "tessr system pre-commit || exit $?", "pre-merge-commit": "tessr system pre-merge-commit || exit $?",
          "post-merge": "tessr system post-merge || true", "post-rewrite": "tessr system post-rewrite $1 </dev/null || true"}
 """The line `tessr setup hooks` gives a project's own hook to begin with."""
@@ -93,6 +99,24 @@ def alike(old: str, count: int, *shown: str, path: str = NOTES) -> list[str]:
              "1 line alike is not checked: the number of such lines differs from")
     return [f"tessr: notice[rewrite]: {path}: {lines} {old[:12]}'s",
             f"  next: compare them by hand: git diff {old[:12]} -- {' '.join(shown or (path, DEC_1))}"]
+
+
+def back(old: str, count: int, path: str = NOTES) -> list[str]:
+    """The notice of the lines alike of which one is back, that no earlier commit accounts for, and its command."""
+    lines = f"{count} lines alike are not checked: one of them is" if count > 1 else "1 line alike is not checked: it is"
+    return [f"tessr: notice[rewrite]: {path}: {lines} back as an earlier commit of {old[:12]} wrote it",
+            f"  next: compare them by hand: git diff {old[:12]} -- {path} {DEC_1}"]
+
+
+def left(old: str, at: str = "notes.md:1:10", address: str = "DEC-1.1", meaning: str = "Alpha.", now: str = "New.") -> str:
+    """The notice of one line of `old`, a commit left by a reset, written again beside another section."""
+    return (f'tessr: notice[rewrite]: {at}: {address} cited "{meaning}" in {old[:12]}, {LEFT}, and cites "{now}" in this '
+            "commit")
+
+
+def choice(meaning: str = "Alpha.", repair: str = "write DEC-1.2", now: str = "New.") -> str:
+    """The `next:` of one line: what to write in it, never a command, which would take the lines of the other parts too."""
+    return f'  next: if you meant "{meaning}": {repair}; if you meant "{now}": nothing to do'
 
 
 def many(old: str, count: int = 1, path: str = NOTES) -> str:

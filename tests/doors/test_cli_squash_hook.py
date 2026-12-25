@@ -347,3 +347,19 @@ def test_a_squash_abandoned_by_restoring_the_files_still_tells_its_commits(world
     assert here.verdict() == [STALE], "a line that is O's is read so"
     here.write({NOTES: "The first is DEC-1.1.\n"})
     assert here.verdict() == [], "and no other"
+
+
+def test_a_row_alike_that_main_held_before_the_branch_is_not_counted(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """`main` holds a row of its own, `topic` adds two below, one with the same bytes, and the author a third in the squash."""
+    here = desk(world)
+    rows = "- DEC-1.1\n- DEC-2.reach\n"
+    here.land({NOTES: "# Rules\n\n- DEC-2.reach\n\nText.\n"})
+    old = here.topic({NOTES: f"{here.read()}\n{rows}"})
+    here.land({DEC_1: SHIFTED})
+    here.must("switch", "-q", "main")
+    here.must("merge", "-q", "--squash", "topic")
+    here.write({NOTES: f"{here.read()}- DEC-1.1\n"})
+    here.must("add", "-A")
+    lines = here.said("commit", "--no-edit")
+    assert lines[:1] == alike(old, 3)[:1], lines
