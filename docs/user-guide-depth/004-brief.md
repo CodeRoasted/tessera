@@ -156,7 +156,7 @@ excluded from citation scope: 0 files
 - A title is never a name. `tessr brief Postgres` is refused, although `DEC-1`'s title holds the word. An Entry whose
   title has the argument's slug is a suggestion of the refusal, never an answer.
 - A name that no Ledger row binds has no Address yet. It is refused `E-ENTRY-UNREGISTERED`, and its `next:` names
-  `tessr adopt <file>#<name> --plan` (UG-12.2).
+  `tessr system fetch`, then, if it is still refused, `tessr adopt <file>#<name> --plan` (UG-12.2).
 
 ### 2.3. An argument no step finds
 
@@ -597,6 +597,7 @@ left out until the answer fits its bytes.
   write the field, and a value is read at the Entry itself, so `from` is `null` and `default` is `false`. `lines` is the
   first and last line shown. `matched` holds the query's words the passage holds, and is there for a query with words or
   a pattern. Under `--list`, `text` is `null`.
+- `"uncertain"` and `"unregistered"` are added as UGD-12.5.2 says.
 - `"next"` is added when several words are asked for and no passage holds them all: the query to run with `--any`.
 - `bounds` is `{"max_results", "max_bytes", "truncated"}`. A page that is not the last adds the Truncation record
   `{"field": "hits", "total", "offset", "returned", "next_offset"}`, and passages left out by the cap of 3 an Entry add

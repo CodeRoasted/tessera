@@ -22,13 +22,13 @@ neither command prints the other's. `notice[ledger]: <key>: this clone's view of
 `notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: this clone holds no
 ledger of <key>: its numbers here only count the rows` (AC-draft-636865-1) by each command that gives such a number in
-text or finds none, and `… this answer reads the files alone, …` of the same criterion by `tessr check`, each by no
-other; `notice[ledger]: <key>: … passed over: …`
-(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
-adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
-(AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
-changes an exit code, and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by
-its code, the finding a commit of the same bytes refuses.
+text or finds none, and `… this answer reads the files alone, …` of the same criterion by `tessr check`, and `… this
+clone's ledger of <key> holds no number for …` by `tessr find` and `tessr status <key>`, each by no other;
+`notice[ledger]: <key>: … passed over: …` (AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`,
+their plans and the commit hook's adoption, and by no other command; `notice[ledger]` with the refusal of a missing
+Ledger by `tessr init` alone (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge`
+alone (AC-460). No notice changes an exit code, and every notice but `notice[unfinished]` carries no error code:
+`notice[unfinished]` names, by its code, the finding a commit of the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -11227,8 +11227,9 @@ in a clone F of the fork:
   there, ends `next: tessr system fetch && tessr check`;
 - the Action's steps `remote`, `ledgers` and `judge`, run in a fresh clone of the fork, and of the upstream once its
   Ledger is deleted, exit 0 under either `on-findings`, and print once `::warning title=missing ledger::adr: this job
-  found no ledger of adr: it judged the files alone, where a retired entry or name reads as bound; see tessr explain
-  E-ALLOC-ABSENT`, one per entry of `missing`, escaped as an `::error`
+  found no ledger of adr: it judged the files alone, where a retired entry or name reads as bound; with a network:
+  tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: tessr setup converge; see tessr
+  explain E-ALLOC-ABSENT`, one per entry of `missing`, escaped as an `::error`
   is, and none where `--json` holds no `missing`;
 - the mint's `next:`, its placeholder replaced by the upstream's path, runs as printed: `tessr status` then prints `adr`
   at counter 3, `tessr check` passes, and the branches of F track `fork`;
@@ -14088,7 +14089,8 @@ hook with "see DOC-1".
   Address are refused the same, with the same `next:`, and so are, their `next:` exactly `tessr system fetch && tessr
   status doc`, `list` of `doc`, `find` with `registry` `doc`, `find` with `words` and no `registry`, `find` with `plan`,
   and `tessr find doc` in a shell. On a variant with a Global registry that lost a row, `list` and `find` of it and
-  `brief` of a name it declares are refused the same, at its key. No answer there holds an empty `entries`, `hits` or
+  `brief` of a name it declares are refused at its key, each `next:` between `with a network: ` and `; if a fetch finds
+  no ledger, whoever owns these numbers: tessr setup converge`. No answer there holds an empty `entries`, `hits` or
   `citers`, or says `never allocated`; `kinds` answers `doc` with `counter` `null`, and `hint` answers
   `"partial_reason": "unfetched"`.
 - **A Registry just declared.** In a clone that fetched its ledgers, a new Registry `specs` holds the unnumbered file
@@ -14099,14 +14101,14 @@ hook with "see DOC-1".
   brings a new Registry `specs` and a Global registry `aaa`, both converged by a colleague, with `SPEC-1` landed after
   the declaration, `SPEC-2` granted and not landed, and `Keel` the second name bound, the first one's row gone. The
   door's `brief` of `SPEC-1`, `SPEC-2` and `Keel`, `list` of `specs` and of `aaa`, and `find` with `words` alone are
-  refused `E-CHECK-LEDGER` with the `next:` of the offline bullet; `brief` of `DOC-1` answers. In a shell, `tessr brief
-  Keel` fetches, and `tessr brief SPEC-2` answers `E-RESOLVE-PENDING`. The same holds in a clone set up by `tessr setup
-  hooks` after `git pull origin main`. With a Citation of `SPEC-2` in the tree, no `next:` of the door or of `tessr
-  status` names `git remote rename`. `hint` of a text that names `Keel`, `SPEC-1` and `DOC-1`, the door's first request
-  included, is answered `"partial_reason": "unfetched"` with the one item `DOC-1`, and `kinds` gives `specs` and `aaa`
-  `counter` and `highest` `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`. These refusals are those
-  of a remote that does not answer: online, the door's first read, or `tessr find` in a shell, waits for the fetch and
-  answers.
+  refused `E-CHECK-LEDGER` with the `next:` of the offline bullet, that of a Global registry for `aaa` and `Keel`;
+  `brief` of `DOC-1` answers. In a shell, `tessr brief Keel` fetches, and `tessr brief SPEC-2` answers
+  `E-RESOLVE-PENDING`. The same holds in a clone set up by `tessr setup hooks` after `git pull origin main`. With a
+  Citation of `SPEC-2` in the tree, no `next:` of the door or of `tessr status` names `git remote rename`. `hint` of a
+  text that names `Keel`, `SPEC-1` and `DOC-1`, the door's first request included, is answered `"partial_reason":
+  "unfetched"` with the one item `DOC-1`, and `kinds` gives `specs` and `aaa` `counter` and `highest` `null`. After
+  `tessr system fetch`, `hint` names `WORD-2` for `Keel`. These refusals are those of a remote that does not answer:
+  online, the door's first read, or `tessr find` in a shell, waits for the fetch and answers.
 - **A Ledger that nobody started.** In a clone that fetched its ledgers, `git pull` brings `specs`, declared and never
   converged, and `SPEC-1` landed after it. `hint` of a text that names `DOC-1` and `SPEC-1` answers the one item
   `DOC-1`, `"unfetched"`. After `tessr system fetch`, which prints `specs  ledger absent`, it answers both, whole; the
@@ -17652,8 +17654,9 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   holds the Ledger. In `offline` it exits 0 and prints once, on standard error, `tessr: notice[ledger]: words: this
   clone holds no ledger of words: this answer reads the files alone, where a retired name reads as bound`, then `  next:
   tessr system fetch`. The commit hook, in either, exits 0, runs no git fetch and prints no such notice.
-- **Offline, refused.** In `offline`, every read is refused `E-CHECK-LEDGER`, exit 2, at `refs/tessera/alloc/words`, its
-  `next:` `tessr system fetch && ` then `tessr resolve WORD-2` for `resolve`, `tessr status words` for `find` and
+- **Offline, refused.** In `offline`, every read is refused `E-CHECK-LEDGER`, exit 2, at `refs/tessera/alloc/words`,
+  its `next:` `with a network: tessr system fetch && <command>; if a fetch finds no ledger, whoever owns these numbers:
+  tessr setup converge`, `<command>` being `tessr resolve WORD-2` for `resolve`, `tessr status words` for `find` and
   `list`, and `tessr brief` of the argument for the others. Three answer: `status words` prints `counter unknown
   (ledgers not fetched)`, `kinds` gives `words` `counter` and `highest` `null`, and `tessr system hint` of a text that
   names `Keel` and `ADR-1` is `unfetched` with the one item `ADR-1` and no `missing_ledgers`. `tessr find adr` answers,
@@ -17670,21 +17673,41 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   WORD-1`, and `tessr find words --n 2`, which finds nothing, print on standard error, once, `tessr: notice[ledger]:
   words: this clone holds no ledger of words: its numbers here only count the rows`, then `  next: tessr explain
   E-ALLOC-ABSENT`. `tessr brief Keel`, `tessr brief ADR-1`, `tessr check` and the prompt's note print no number and no
-  notice. `brief` and `resolve` of `WORD-2` are refused `E-CHECK-LEDGER`, with that `next:`. `tessr system hint --json`
-  holds the list under `"missing_ledgers"`. So it is, with no fetch, in a second clone of a repository in Local mode.
+  notice. `brief` and `resolve` of `WORD-2` are refused `E-CHECK-LEDGER`, their `next:` as below. `tessr system hint
+  --json` holds the list under `"missing_ledgers"`. So it is, with no fetch, in a second clone of a repository in Local
+  mode.
 - **A declaration that has not landed.** In a clone whose Default branch declares no `[global]`, on the colleague's
   branch, `tessr find words Keel` and `tessr resolve WORD-1` answer from the rows with the notice of the count, their
   `next:` `if the declaration has landed: tessr system fetch; if not, land it`. `tessr check` exits 0, with no notice
   and no `missing`.
+- **Each number says that it is a count.** In the fork, every object of an answer in `--json` or through the MCP door
+  that itself holds the number `WORD-1` holds `"uncertain": ["WORD-1"]`: a hit of `find`, `node` and `resolved` in the
+  `brief` of `Keel`, the item for `Keel` in the `cites` of `ADR-1` and in its brief, each of the `citers` of `Keel`, the
+  answer of `resolve`, an entry of `list`, the row of `kinds` and an item of the hint. No object without such a number
+  holds it. With the Ledger in the clone, no answer does. On the branch of the clause above, `find`, `brief` and
+  `resolve` hold it too.
 - **No file.** In `offline`, in the fork, in that Local mode clone and on that branch, `tessr system graph`, and `tessr
   kb export` of a view that includes `adr` alone, exit 2 with `E-CHECK-LEDGER` at `refs/tessera/alloc/words`, and write
-  no file. The `next:` is `tessr system fetch` in the first, that of the clause above on the branch, and `tessr explain
-  E-ALLOC-ABSENT` in the two others.
+  no file. The `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers:
+  tessr setup converge` in the first two, `if the declaration has landed: tessr system fetch; if not, land it; if a
+  fetch finds no ledger, whoever owns these numbers: tessr setup converge` on the branch, and `if another clone holds
+  the ledger, work there; if none does, whoever owns these numbers: tessr setup converge` in Local mode.
 - **The others are judged as before.** In `offline`, with a Registry `specs` declared since, no Ledger of it and no
   number landed, `tessr find specs` answers as it does where nothing declares `[global]`.
-- **An older Ledger.** With `me` at the Ledger of `Vault` and `Keel`, the colleague binds `Reed`, `WORD-3`, and `Quill`,
-  `WORD-4`, and removes the row of `Reed`. After a `git pull` with no fetch, offline, no answer gives `Quill` a number,
-  `tessr brief Quill` exits 1 with `E-ENTRY-UNREGISTERED`, `Keel` is `WORD-2`, and no answer holds `missing`.
+- **An older Ledger says what it does not hold.** With `me` at the Ledger of `Vault` and `Keel`, the colleague binds
+  `Reed`, `WORD-3`, and `Quill`, `WORD-4`, and removes the row of `Reed`. After a `git pull` with no fetch, offline, no
+  answer gives `Quill` a number, `Keel` is `WORD-2`, and no answer holds `missing` or `uncertain`. `tessr find words
+  Quill`, `find words --n 4`, `find --every-registry Quill` and `status words` exit 0 and print on standard error, once,
+  `tessr: notice[ledger]: words: this clone's ledger of words holds no number for "Quill", which docs/lexicon.md
+  declares`, then `  next: fetch the ledgers: tessr system fetch; if this notice stays: tessr adopt docs/lexicon.md
+  --plan`. Their `--json`, and the door's `find` and `list` of `words`, hold `"unregistered"`, `{"registry": "words",
+  "names": ["Quill"], "next": "fetch the ledgers: tessr system fetch; if this notice stays: tessr adopt docs/lexicon.md
+  --plan"}`. `brief`, `cites` and `citers` of `Quill` exit 1 with `E-ENTRY-UNREGISTERED`, their `next:` `fetch the
+  ledgers: tessr system fetch; if it is still refused: tessr adopt docs/lexicon.md#Quill --plan`. `tessr find words
+  Keel` prints no notice and holds no `unregistered`. Online, each does the same and runs no git fetch. After `tessr
+  system fetch`, `Quill` is `WORD-4`, and nothing of this is said.
+- **The commands that print a number keep it.** With the Ledger in the clone, the text of `tessr find words Keel`,
+  `tessr resolve WORD-2` and `tessr status words` holds `WORD-2`, and that of `tessr brief Keel` does not.
 - **The cost.** In a clone that holds every Ledger, each command among the reads, `tessr status`, `tessr check` and
   `tessr system hint` start as many git processes as in a twin whose colleague never moved a name, with as many commits,
   files and rows.

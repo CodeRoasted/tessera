@@ -990,9 +990,11 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
     or `never allocated (counter 0)`, would state a fact of the remote that this clone cannot know, and an agent would
     tell its user that the document does not exist. The Global registry is read the same: with no Ledger, the number of
     a name is a count of the rows that stand, and is another's once a row has left.
-  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address or
-    by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve`
-    in place of `tessr brief` for `resolve`.
+  - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address
+    or by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr
+    resolve` in place of `tessr brief` for `resolve`. Where the Ledger is the Global registry's, that line, and the one
+    of `list` and `find` below, begins `with a network: ` and ends `; if a fetch finds no ledger, whoever owns these
+    numbers: tessr setup converge`.
   - **`list` and `find`**, a `find` with `plan` included, need the Ledger of the Registry they name. A `find` that
     names none needs every Registry's: `<key>` is the first one refused, in key order, the Global registry last. Their
     `next:` is `tessr system fetch && tessr status <key>`.
