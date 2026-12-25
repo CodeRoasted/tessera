@@ -17370,6 +17370,10 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   3 for `Gamma.`, and git leaves one row 3: it is asked about. In each, and with a file that one side renames, the merge
   made from either side gives the same verdicts, `tessr check --tree staged` during the merge and `tessr check --tree
   HEAD` after it give the same, and `tessr fix` moves no right row.
+- **The old rows of one side taken whole.** One side inserts `New.` and repairs rows 1, 2 to 2, 3, and the other adds a
+  line elsewhere in the file. The merge's author writes the rows 1, 2 again: no row ends on another item with nothing
+  asked, before `tessr fix` or after. So it is where the other side took the row 1 out, and the merge is written with
+  the row 2 alone.
 - **Two sections by one line of a merge.** `See DEC-1.2 for the cache.` cites `Beta.`. One side inserts `Two.` and
   `tessr fix` writes 3. The other inserts `New.`, `tessr fix` writes 3, and its author then writes 2, for `Alpha.`. Git
   merges the line to 3 with no conflict, and the merge holds both new items: the line is asked about, and `tessr fix`
@@ -17391,9 +17395,11 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   git repository and read by `tessr check`, never by a model of the rule alone.
 - **Every merge.** Over the same edits on two branches, one change by commit on each side with each question answered,
   joined by a merge made from either side, the staged tree and the commit it becomes give the same verdicts. No list
-  ends wrong with nothing asked, but by a line that the merge's author made from the Address of one side and the words
-  of the other, and that has the bytes of the other side's own line, as it was or as repaired. `tessr fix` moves no
-  right row. Blame's answer, where it is kept, is the one the whole history gives.
+  ends wrong with nothing asked, and `tessr fix` moves no right row, but in three cases. The merge's author made a line
+  from the Address of one side and the words of the other, and it has the bytes of the other side's own line, as it was
+  or as repaired. One side repaired a line, then wrote it for another section in the bytes it had where the two sides
+  parted, and git took the other side's. Both sides rewrote a list, and git joined their rows. Blame's answer, where it
+  is kept, is the one the whole history gives.
 - **An item taken out: the third way.** The `next:` of `E-CITE-IDENTITY` ends `; if it was taken out: take this citation
   out`, whether or not a section still holds the Address. From rows 1, 2 with `Alpha.` taken out, the row 1 taken out as
   it says, then `tessr fix`, leave the row 1 that cites `Beta.`, and exit 0.

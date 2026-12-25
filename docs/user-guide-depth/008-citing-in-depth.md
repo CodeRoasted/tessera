@@ -1354,6 +1354,12 @@ into one, that row is asked about: answer it, and write the lost row again. A li
 of one side and the words of the other is asked about when its Address held another section on one of the sides than it
 holds in the merge, unless it is also the other side's own line, as it was or repaired: check that one yourself.
 
+Two merges say nothing, and git reports no conflict on the lines. Look at them yourself:
+
+- You repair a line, then write it for another section, and it reads again as it did before your branch. The other side
+  repaired it too. Git takes the other side's line, and your choice is lost.
+- Both sides rewrite one list, and git joins their rows. Read the list again.
+
 `tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
 commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,
 and commit before the next. These are yours to look at:
@@ -1366,10 +1372,10 @@ and commit before the next. These are yours to look at:
 - You answer only some of the rows asked about.
 - You commit a line past the hook while it is asked about.
 
-A squash, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your Default
-branch keeps the branch's number, and nothing in the commit tells. Before a squash, merge the Default branch into the
-branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a cherry-pick or a
-patch, check the rows it adds yourself.
+A squash, a rebase, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your
+Default branch keeps the branch's number, and nothing in the commit tells. Before a squash, merge the Default branch
+into the branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a rebase,
+a cherry-pick or a patch, check the rows it adds yourself, and each conflict that you answered.
 
 ### 3.3. How a cited section is followed from commit to commit
 
