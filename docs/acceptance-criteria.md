@@ -17317,7 +17317,7 @@ lists a merge's files names the form itself, so `log.diffMerges` is only among t
 
 ## AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
 
-Decided, not built: the residue gate that reads words, and the `recorded` path it reads.
+Decided, not built: the residue gate that reads words, and the `recorded` and `last_title` it reads.
 
 The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
 the withheld things alone, each form below written at each place below gives equal files or an export refused

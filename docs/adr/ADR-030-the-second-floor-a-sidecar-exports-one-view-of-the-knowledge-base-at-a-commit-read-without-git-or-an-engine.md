@@ -787,6 +787,23 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     command, `step 2` for a prefix `STEP`, two words that a cell's border or the end of a paragraph parts, and, in a
     script with no case, a withheld word inside a longer one.
 
+    Counted on this repository on 2026-12-25, one Registry withheld at a time: the lines and fields refused, one in each
+    column of what stands there.
+
+    | Withheld | Every policy: a path | `redact` | Titles | Addresses | Names | The Registry's title, key, folder |
+    |---|---|---|---|---|---|---|
+    | `acceptance` | 8 | 672 | 646 | 18 | 0 | 0 |
+    | `adr` | 0 | 1 051 | 6 | 867 | 0 | 326 |
+    | `cases` | 0 | 49 | 6 | 38 | 0 | 5 |
+    | `examples` | 0 | 6 415 | 6 406 | 2 | 0 | 12 |
+    | `kb-guide` | 0 | 7 | 1 | 0 | 0 | 6 |
+    | `rulings` | 28 | 50 | 11 | 14 | 0 | 27 |
+    | `user-guide` | 11 | 51 | 5 | 19 | 0 | 30 |
+    | `user-guide-depth` | 3 | 10 | 0 | 3 | 0 | 7 |
+    | `lexicon` | 60 | 1 054 | 0 | 53 | 965 | 49 |
+
+    The criteria's titles stand mostly in lists that copy them, which the gate is right to refuse. The examples' are
+    commands: `redact` is of no use there, and `remove` lets words stay.
   - **Alternatives rejected.**
     - One rule per form, a list of attributes and of places: each round of review found a form the list lacked.
     - What a markdown renderer shows: a test would need the product's parser to say what is right, and text in a
