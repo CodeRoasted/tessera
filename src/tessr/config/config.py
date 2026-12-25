@@ -8,6 +8,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from importlib import resources
 from typing import Any, Callable, Iterable, Iterator
 
@@ -1742,11 +1743,13 @@ class DesiredState:
         """`text`, an id or an address, with a former prefix of exactly one declared ledger read as that ledger's
         declared prefix (ADR-1.2, ADR-6.2): how the moves file's addresses are read. A prefix two ledgers own offers no
         one reading, and stays as written."""
-        owners = self.former_prefixes()
-        prefix = next((former for former in owners if text.startswith(f"{former}-")), None)
-        if prefix is None or len(owners[prefix]) != 1:
-            return text
-        return owners[prefix][0][1] + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        owners = self._former_owners.get(prefix, ())
+        return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
+
+    @cached_property
+    def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        return self.former_prefixes()
 
     def prefixes(self) -> list[str]:
         """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""
