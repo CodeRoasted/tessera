@@ -13,21 +13,12 @@ from __future__ import annotations
 
 import re
 
-from ..foundation.slug import category_class, lowercase
+from ..foundation.slug import heading_anchor
 from .markdown import Block, inline, parse, plain_text, split_row
 
-ANCHOR_KEPT = frozenset("LnceNd")
-ANCHOR_KEPT_CHARACTERS = frozenset(" -_")
 LINE_FRAGMENT = re.compile(r"L([0-9]+)(?:-L([0-9]+))?")
 _OPEN_TAG = re.compile(r"<[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
 _ID_ATTRIBUTE = re.compile(r"""\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""", re.IGNORECASE)
-
-
-def heading_anchor(text: str) -> str:
-    """GitHub's anchor of a heading whose plain text is `text`, before the suffix a repeated anchor takes."""
-    kept = [char for char in lowercase(text)
-            if char in ANCHOR_KEPT_CHARACTERS or category_class(ord(char)) in ANCHOR_KEPT]
-    return "".join(kept).replace(" ", "-")
 
 
 def _html_ids(html: str) -> list[str]:

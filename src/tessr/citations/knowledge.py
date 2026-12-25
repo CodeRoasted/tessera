@@ -48,7 +48,7 @@ from ..config.config import DesiredState
 from ..documents import address as grammar, destinations, shapes
 from ..documents.forms import outline
 from ..documents.markdown import SourceLine, split_lines
-from ..documents.rows import TABLE
+from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
 from ..kb.cited import cited_digest
@@ -152,6 +152,16 @@ Written = Citation | NameCitation | Link | ForeignCitation | ForeignName
 """A token `_written` lists: a local Citation, a link, or a foreign Citation of an Address or a name."""
 
 
+def recorded_path(registry: Registry, entry: EntryState) -> str | None:
+    """The path an Entry's Ledger row records (ADR-30.2.1, `recorded`), whether or not the tree holds a file there:
+    a followed Entry's below the declaration it was followed from; None for a row that records none."""
+    if entry.followed_from is not None:
+        return entry.followed_from.partition(LOCATOR_MARK)[0] if registry.is_file else entry.followed_from
+    if entry.row is None or not entry.row.locator:
+        return None
+    return registry.path if registry.is_file else registry.repo_path(entry.row.locator)
+
+
 class Knowledge:
     """The Knowledge graph of `graph`'s tree (`answer`): `findings`, the findings `check` gave that tree, keyed by the
     location of their first character; `untracked`, the links C5 left unjudged under `links.untracked`; `foreign`, the
@@ -176,6 +186,10 @@ class Knowledge:
         self._owners = owner_keys(self.state)
         self.place_of = places(graph.judgements)
         self.owner = briefing.registry_of(self.state)
+        head = graph.names.head if graph.names is not None else None
+        self._declaring = {row.number: row.locator.rpartition(LOCATOR_MARK)[0] or None
+                           for row in (head.rows if head is not None else ())}
+        """The file each global entry's Ledger row records."""
         self._sources: dict[str, list[SourceLine]] = {}
         self._described: dict[tuple[str, str | None], dict[str, Any]] = {}
         self._registries: dict[str, Registry | None] = {}
@@ -222,7 +236,7 @@ class Knowledge:
         node = {"address": address, "registry": registry.key, "kind": ROW if registry.is_file else ROOT,
                 "parent": None, "title": root.title if root else None, "state": entry.state,
                 "path": entry.path if root else None, "line": root.line if root else None,
-                "resolve": self._resolve(address)}
+                "resolve": self._resolve(address), "recorded": recorded_path(registry, entry)}
         own = self._root_brief(node)
         if own is None or root is None:
             node["fields"] = []
@@ -254,7 +268,8 @@ class Knowledge:
         row = resolution.global_row(self.graph.tree, self.graph.names, number) if entry_state != RETIRED else None
         node = {"address": address, "registry": names.key, "kind": ROW, "parent": None,
                 "title": row["name"] if row else None, "state": entry_state, "path": row["path"] if row else None,
-                "line": row["line"] if row else None, "resolve": self._resolve(address), "fields": []}
+                "line": row["line"] if row else None, "resolve": self._resolve(address), "fields": [],
+                "recorded": self._declaring.get(number)}
         return node, self._root_brief(node)
 
     def _fields(self, registry: Registry, entry: EntryState, root: briefing.Span, spans: list[briefing.Span],

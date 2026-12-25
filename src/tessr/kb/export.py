@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import re
 import sys
@@ -17,11 +18,13 @@ from typing import Any
 
 from .refusal import refused
 from .archive import members, zipped
-from .container import MANIFEST, TEXT, required
-from .policy import Selection, View, load
-from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
-from ..foundation.errors import literal
+from .container import MANIFEST, required
+from .policy import DEFAULT_FILE, Selection, View, load
+from .residue import CONFIGURATION, HISTORY, LINE, NAME, Residue
+from .view import NO_TARGET, Cut, Leaving, cut
+from ..foundation.errors import escaped, literal, operand
 from ..foundation.runtime import write_atomic
+from ..foundation.wire import REGISTRIES_FILE
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -69,10 +72,53 @@ def plan(view: View, graph: dict[str, Any], result: Cut) -> dict[str, Any]:
             "open": dict(sorted(result.open.items())), "residue": [asdict(place) for place in result.residue]}
 
 
-def residue_text(places: list[Residue]) -> str:
-    """Each place, its root (or member) and where it stands: the file and line, or the member's line."""
-    return "".join(f"  {place.root}  {place.path + ':' if place.path else 'line '}{place.line}  {place.literal}\n"
-                   for place in places)
+WAYS_OUT = {
+    LINE: "rewrite the line",
+    HISTORY: "leave it out with history = false, or exclude the Entry",
+    NAME: "rename it, or exclude the Entry",
+    CONFIGURATION: "rewrite the line and land it, or leave the Registry out",
+}
+"""What to do about each kind of place (ADR-30.2.5)."""
+WORDS_MAY_STAY = '; dangling = "remove" lets an address, a name and a title stay, never a path'
+
+
+def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
+    """The places in their groups, each group under its way out: a place's root, its file and line or its field, and
+    the withheld thing."""
+    out = []
+    for group, listed in itertools.groupby(places, key=lambda place: place["group"]):
+        out.append(f"{WAYS_OUT[group]}{WORDS_MAY_STAY if group == LINE and dangling == 'redact' else ''}:\n")
+        for place in listed:
+            where = f"{place['path']}:{place['line']}" if place["line"] is not None else place["field"]
+            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}  {escaped(place['literal'])}\n")
+    return "".join(out)
+
+
+def again(view: View, policy: str) -> str:
+    """The export as it was asked, its other options aside."""
+    named = "" if policy == DEFAULT_FILE else f" --policy {operand(policy)}"
+    return f"tessr kb export {operand(view.name)}{named}"
+
+
+def placed(path: str) -> str:
+    """A file as the words of a `next:` name it."""
+    return escaped(path)
+
+
+def way_out(place: Residue, view: View, policy: str, graph: dict[str, Any]) -> str:
+    """The `next:` of a place (ADR-30.2.5): the edit to make, then the command that lists what is left."""
+    command = again(view, policy)
+    if place.group == LINE:
+        return f"rewrite {placed(place.path)}:{place.line}, then run: {command} --tree worktree --plan"
+    if place.group == HISTORY:
+        return f"write history = false under [views.{view.name}] in {placed(policy)}, then run: {command} --plan"
+    if place.group == NAME:
+        said = next((item["names"][0] for item in graph["names"] if item["address"] == place.root and item["names"]),
+                    place.root)
+        return f"add {literal(said)} to exclude under [views.{view.name}] in {placed(policy)}, then run: {command} --plan"
+    where = f"{place.path}:{place.line}" if place.field is None else \
+        f"{place.field.rpartition('.')[0] if place.field.startswith('registries.') else place.field} in {REGISTRIES_FILE}"
+    return f"rewrite {where} and land it on the default branch, then run: {command} --plan"
 
 
 def plural(count: int, word: str, words: str | None = None) -> str:
@@ -95,7 +141,7 @@ def grouped_text(listed: list[dict[str, Any]]) -> str:
     return "".join(out)
 
 
-def plan_text(answer: dict[str, Any]) -> str:
+def plan_text(answer: dict[str, Any], dangling: str) -> str:
     out = [f"view {answer['view']} at {answer['commit']}\n", "shown:\n"]
     out += [f"  {item['registry']}  {plural(item['entries'], 'entry', 'entries')}, "
             f"{plural(item['sections'], 'section')}\n" for item in answer["shown"]] or ["  nothing\n"]
@@ -104,9 +150,9 @@ def plan_text(answer: dict[str, Any]) -> str:
     out.append(grouped_text(answer["groups"]))
     out += [f"open: {scope} {count}\n" for scope, count in answer["open"].items()]
     if answer["residue"]:
-        out.append(f"residue: {plural(len(answer['residue']), 'place')} where what the view withholds stands in shown "
-                   "text\n")
-        out.append(residue_text([Residue(**place) for place in answer["residue"]]))
+        out.append(f"residue: {plural(len(answer['residue']), 'place')} where what the view withholds stands in the "
+                   "file\n")
+        out.append(residue_text(answer["residue"], dangling))
     return "".join(out)
 
 
@@ -161,12 +207,10 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     the_stamp = stamp(graph, view, result)
     files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
                     result.citations, result.text)
-    result.residue += [Residue(name, None, data[:start].count(b"\n") + 1, token)
-                       for name, data in files.items() if name != TEXT for start, _, token in named(data, result.tokens)]
     if args.plan:
         answer = plan(view, graph, result)
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else plan_text(answer))
+                         else plan_text(answer, view.dangling))
         return 0
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise refused("E-KB-TREE", args.tree, "a knowledge base file is exported at a commit", "a tree that names a "
@@ -188,12 +232,13 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                       "view and its policy is block", "no citation leaving the view",
                       plural(len(result.leaving), "citation"),
                       "include their targets or choose another dangling policy; to list them: "
-                      f"tessr kb export {view.name} --plan", {"groups": listed}, grouped_text(listed))
+                      f"{again(view, args.policy)} --plan", {"groups": listed}, grouped_text(listed))
     if result.residue:
-        raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in shown text where no "
-                      "cut reaches it", "no residue", plural(len(result.residue), "place"),
-                      "rewrite those lines, or widen the view", {"residue": [asdict(place) for place in result.residue]},
-                      residue_text(result.residue))
+        places = [asdict(place) for place in result.residue]
+        raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in the file where no cut "
+                      "reaches it", "no residue", plural(len(places), "place"),
+                      way_out(result.residue[0], view, args.policy, graph), {"residue": places},
+                      residue_text(places, view.dangling))
     data = zipped(files)
     out = Path(args.out or f"{view.name}.kb.zip")
     write(out, data)

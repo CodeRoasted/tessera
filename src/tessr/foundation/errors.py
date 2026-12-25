@@ -1230,7 +1230,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-RESIDUE": Code(
         EXIT_REFUSED,
-        "What the view withholds stands in shown text where no cut reaches it, so no file is written. Each place is listed: rewrite it, or widen the view.",
+        "Something the view withholds stands in the file's text or fields where no Citation is cut, so no file is written. Each place is listed under what to do about it; next: gives the first one's way out.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-MEMBER": Code(
         EXIT_REFUSED,

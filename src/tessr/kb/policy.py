@@ -30,6 +30,8 @@ export; under `mark` it does not, when every finding of the graph's verdict is s
 the file keeps it as written and lists it as broken at export when `open` names its scope; else it leaves the view."""
 KEYS = {"include", "exclude", "dangling", "history", "open", "repository", "foreign_broken"}
 EVERYTHING = "*"
+DEFAULT_FILE = "views.toml"
+"""The policy file read when the command names none."""
 STATES_CARDED = ("retired", "removed")
 """The states whose node, under `history = false`, shows its card and no text."""
 
