@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H9
+Orders read: up to H10
 
 # Epic: hostile files, for dev7
 
@@ -30,17 +30,12 @@ The short branch names above begin with `epic/hostile-files`.
   last piece, proved on a Windows runner; `safe.directory` is not honoured for an ordinary account; root's knowledge
   folder is read by every account; one of the account's own is read whoever can write in it; the owner that the system
   reports is trusted; accounts that the system does not map share a cache at their risk; `find` stays as on main.
+- RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
 
-1. **RUL-212, point 3, first sentence.** Recommendation: change it as follows.
-   - Old: "**Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the
-     command, else `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one."
-   - New: the same, ending "its nearest ancestor holding one, refused where it is neither the account's nor root's (the
-     draft record on hostile files, section 2.9)."
-   - The Product Owner proposes the ending "refused where it belongs neither to the account nor to root". It waits for
-     the owner's word (H5); the ruling is not edited.
+None.
 
 ## Found beside the pieces, for the owner
 
