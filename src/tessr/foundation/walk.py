@@ -334,7 +334,7 @@ def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Fold
         _refuse_cache(place if way.links else way.at.path, way._replace(left=()), _cached)
         at = way.at
         for name in way.left:
-            at = _made(at, name)
+            at = _make_folder(at, name)
         way = walk(asked, above)
     _refuse_cache(place, way, ends)
     if way.folder is None:
@@ -351,7 +351,7 @@ def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
             "set XDG_CACHE_HOME to a folder of yours, then run the command again"))
 
 
-def _made(at: Folder, name: str) -> Folder:
+def _make_folder(at: Folder, name: str) -> Folder:
     try:
         os.mkdir(at.at(name), dir_fd=at.fd)
     except FileExistsError:
