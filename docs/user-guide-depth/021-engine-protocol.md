@@ -410,7 +410,9 @@ The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr stat
 - `moves`, `{"count"}`, when lines of `.tessera/moves` wait for `tessr sync`.
 - The Global registry after them, with `"global": true`, its declaring files as `path` and `global.title` as `title`
   (UG-12.1).
-- The undeclared refs, each with `is_ledger` and `counter`, null when it is not a Ledger. A Ledger's `status` is
+- The undeclared refs, each with `is_ledger` and `counter`, null when it is not a Ledger; `of`, the key a copy's head
+  names, else null; and `held`, whether every number it holds is held elsewhere (UGD-16.2), null when it is not a
+  Ledger. A Ledger's `status` is
   `undeclared` (no longer declared, its prefixes guarded), `empty` (it owns no number) or `refused` (convergence refuses
   it, UGD-16.2). `prefixes` holds the prefixes its head records (UGD-17). `next` is `tessr ledger purge <key>` for an
   `empty` Ledger, null otherwise.

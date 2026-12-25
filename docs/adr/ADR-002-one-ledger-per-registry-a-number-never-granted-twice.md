@@ -389,6 +389,7 @@ discover it at merge.
   (the prefixes each records, the active rows of each undeclared one), so a Ledger that lost commits leaves no other
   grant trustworthy. `tessr ledger reset` does not converge, so it stays the way out. A declared Registry's ref holding
   anything but a Ledger, in a clone that never saw that Registry's Ledger, refuses only that Registry's side effects.
+  The mark of a key the Default branch never declared refuses nothing (ADR-1.2).
   The mark is on the disk, `fsync` included, before the command that moved it answers: a clone that forgot a number it
   had told would give it again.
   - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-633).
@@ -1095,6 +1096,12 @@ discover it at merge.
       even where the remote answers another request just after: nothing is saved, and the next run asks again. No
       notice names a head that was not read: after a purge it would be a false alarm, and the clone cannot name the
       numbers.
+    - **A stray copy counts too** (ADR-1.2): each ref under `refs/tessera/alloc/` whose head names this Registry's key,
+      read in every run whatever git's log says, in Local mode as well, and whether or not it shares a grant with the
+      Ledger. It may be all that is left of a history the Ledger lost, and a number passed over for nothing is a gap.
+      A mint that pushes first reads no copy pushed since its clone's last fetch.
+      **What breaks if this is wrong:** a Ledger is set back to `DEC-1`, its copy at `DEC-2` stands under `dec-bak`, and
+      a clone whose last search came before the copy gives `DEC-2` again.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for.
