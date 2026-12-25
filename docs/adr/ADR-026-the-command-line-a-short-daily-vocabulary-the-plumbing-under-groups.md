@@ -390,9 +390,10 @@ may filter on and what each filter leaves, with no text.
     in debt (each has one rewrite: tessr check --debt lists them)` when `<d>` is not 0; it exits 0 when `<m>` and
     `<o>` are 0, else 1; its `next: git add` names the files it wrote, as with no path. The operand, the counts and
     the debt finding's `next:` are section 2.25.7's.
-- **A rewrite of another repository's section is written once it is proved** (ADR-33.2.6.1). One that is not proved is
-  counted apart on the `fix:` or `fixed:` line, `, <n> not proved (each is printed below)`, and printed after it. These
-  refusals are the only findings `fix` prints: `check` does not read what proves them, so it cannot list them.
+- **A rewrite of another repository's section is written once it is proved** (ADR-33.2.6.1). Citations whose rewrite is
+  not proved are counted apart on the `fix:` or `fixed:` line, `, <n> not proved (each is printed below)`, right after
+  the count of those not planned or left, and `fix` then exits 1. Their refusals are the only findings `fix` prints:
+  `check` does not read what proves them, so it cannot list them.
 - **A rewrite onto a removed or retired Entry is withheld** (built on 2026-11-18; RUL-167.1): it is one of a choice,
   listed and never written, and `fix_plan.rewrites` marks each item `"planned"` (section 2.24.1).
 - **`tessr fix --plan`** prints that diff and writes nothing, in `check --fix-plan`'s form, which `git apply`

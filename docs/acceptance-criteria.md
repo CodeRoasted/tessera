@@ -17078,8 +17078,11 @@ each `section` line records its body.
   - a version of the document gives `.2` to two sections;
   - the only line that leaves `.2` names a title that no version holds there, and no `confirm` line leads to it;
   - `pub` declared another heading label, or another folder, while the document stood.
-- A version from a commit whose configuration declares no Registry of the prefix counts for nothing: `First` at `.2` in
-  such a commit alone does not stop the rewrite.
+- Where `pub` changes the prefix `ADR` to `REC`, its Ledger records it, `priv` cites `pub::REC-1.2`, and `Second` then
+  moves to `.3` with its line, `tessr fix` writes `pub::REC-1.3`. Where `First` stood at `ADR-1.2` before `Second`, it
+  writes nothing.
+- A version from a commit whose configuration declares no Registry of the prefix, former or not, counts for nothing:
+  `First` at `.2` in such a commit alone does not stop the rewrite.
 - `tessr fix --plan` plans exactly the rewrites `tessr fix` writes, in each case.
 
 ## AC-draft-17c682-2 — tessr fix alone reads a Scope's history, for a rewrite it would write, and leaves the Scope's store as it was
@@ -17090,16 +17093,17 @@ and citing `pub::ADR-1.2`, with each git process recorded:
 - `tessr check`, `tessr check --tree staged`, the commit hook, `tessr sync`, `tessr brief pub::ADR-1.2`, the MCP door and
   the language server ask `pub`'s remote for no history.
 - `tessr fix` asks for none where `priv` cites no moved section of `pub`, or where the only Citation of one is in a debt
-  file, or outside the paths it is given. With 40 citations of 3 moved sections, it makes at most two fetches.
-- With a remote that admits partial fetches, the first fetch brings no file contents, and the second brings the versions
+  file, or outside the paths it is given. With 40 citations of 3 moved sections, it makes at most three fetches.
+- With a remote that admits partial fetches, the first fetch brings no file contents, and the others bring the versions
   of the cited documents and of `.tessera/registries.toml`, and no other file's.
+- A history with 200 more commits, each a version of the document, makes `tessr fix` start no more git processes.
 - With a remote that refuses them, the same rewrite is written.
 - After `tessr fix`, every file of `$GIT_DIR/tessera/scopes/pub.git` has the bytes it had, its `shallow` file included, no
   object of `pub`'s history is in the clone's store, and `$GIT_DIR/tessera/histories/` is absent or empty. The same holds
   after a run whose engine was killed during the read, once another `tessr fix` has answered.
 - Nothing is proved, and no file is written, where `pub`'s remote is gone, asks for a credential, is a clone of depth 1,
-  no longer gives the fetched commit, or is still sending after 60 s. The run then ends within 70 s, and no git process it
-  started is left.
+  no longer gives the fetched commit, or is still sending after 60 s, and where any git process of the read fails. The
+  run then ends within 70 s, with the answer of a rewrite that is not proved, and no git process it started is left.
 - The same holds where the tip the store kept as the previous one is not in the history of the fetched tip.
 - A `tessr mint` sent while the history is read answers with no wait for it.
 
