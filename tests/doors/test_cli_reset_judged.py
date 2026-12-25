@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, STALE, alike, desk, left
+from support.world import deletable
 
 TWO = CITING + "\nText between.\n\n" + CITING
 
@@ -82,7 +83,7 @@ def test_a_commit_lost_that_the_branch_only_switched_from_is_no_matter(world):
     lost = here.commit({"aside.md": "Not cited.\n"})
     here.must("switch", "-q", "topic")
     here.must("branch", "-q", "-D", "aside")
-    (here.repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
+    deletable(here.repo / ".git" / "objects" / lost[:2] / lost[2:]).unlink()
     assert written(here, {"later.md": "Not cited.\n"}) == []
 
 
@@ -94,7 +95,7 @@ def test_a_folder_of_the_commit_left_that_the_clone_lacks_is_named(world, folder
     here.must("reset", "-q", "--soft", "HEAD~")
     here.write({DEC_1: SHIFTED, "deep/er/plain.md": "So this folder is another tree.\n"})
     here.must("add", "-A")
-    (here.repo / ".git" / "objects" / tree[:2] / tree[2:]).unlink()
+    deletable(here.repo / ".git" / "objects" / tree[:2] / tree[2:]).unlink()
     before = here.at()
     told = notices(here.said("commit", "-m", "again"))
     assert here.at("HEAD~") == before and len(told) == 1 and "is not checked: " in told[0], told
