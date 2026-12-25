@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H19 and A6
+Orders read: up to H21 and A6
 
 # Epic: hostile files, for dev7
 
@@ -39,15 +39,14 @@ The short branch names above begin with `epic/hostile-files`.
   Processor time from 1,000 to 64,000 lines grows 3.7 to 4.6 times for 4 times the lines, on main and on the new reader.
   The test times the two sizes one after the other; it is being changed to the criterion's measure.
 - Images inside one another take the limit of 32 too.
+- H20: no text of a stranger stands in a `next:` unless it is plain. Root's branch lands first; piece 7 lands second and
+  changes that line there, its tests, ADR-26.2.24.11 and UGD-20.1.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
 
-1. **Words for a name that cannot be printed, in two branches.** Root's branch (`heph/engine-root-5`) repeats the name,
-   escaped, in the `next:` line. Piece 7 rules that a stranger's text stands in a `next:` only where it is plain, and
-   says instead `rename what is written above with an escape, then run the command again`.
-   Recommendation: piece 7's words, in both. It stops nothing: whoever lands second changes one line and its tests.
+None.
 
 ## Found beside the pieces, for the owner
 
