@@ -87,7 +87,8 @@ class Placed:
 @dataclass(frozen=True)
 class Built:
     """A merged file's members in order, its parts and its bindings: what `tessr kb merge` writes, zipped (`zipped`),
-    and what the engine's import serves, which zips nothing (ADR-38.2.5: its `sha256` names a file it read)."""
+    and what the engine's import serves, which zips nothing (ADR-38.2.5: its `sha256` names a file it read). One part
+    of no scope, which no merged file holds, has no member."""
 
     members: dict[str, bytes]
     parts: list[Placed]
@@ -95,6 +96,9 @@ class Built:
 
     @property
     def identity(self) -> str:
+        """The merge's content identity, or the file's own where its one part has no scope (ADR-38.2.2)."""
+        if not self.members:
+            return self.parts[0].piece.identity
         return hashlib.sha256(self.members[MERGE]).hexdigest()
 
 
@@ -477,13 +481,17 @@ def _unscoped(part: Placed) -> MergeRefused:
 
 def served(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> tuple[Built | None, list[Left]]:
     """The engine's import of `inputs` (ADR-38.2.1): the same merge as `merge`, which leaves out what it refuses rather
-    than refusing as a whole. A file or a part that cannot be read, verified or dated is left out; then the merge of
-    what is left, and on each `E-KB-MERGE` the files it names are left out and the rest merged again, until a merge
+    than refusing as a whole. A file or a part that cannot be read, verified or dated is left out; then, of several
+    parts left, each one of no scope, so that no file's name decides which is served; then the merge of what is left,
+    and on each `E-KB-MERGE` the files it names are left out and the rest merged again, until a merge
     holds or no part is left (None); one part of no scope, served as its file alone, gets no merged members. What was
     left out, in the order of the files' names' bytes, each with its refusal."""
     bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
     left: list[Left] = []
     parts = placed(trust, inputs, bound, left)
+    if len(parts) > 1:
+        left += [Left(part.file, None, _unscoped(part)) for part in parts if part.scope is None]
+        parts = [part for part in parts if part.scope is not None]
     done = None
     while parts and done is None:
         try:
