@@ -18070,16 +18070,17 @@ otherwise.
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
-  and any other plain name stands as before.
+  and any other plain name stands as before, a path of 200 characters too.
 - **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
   AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. The `git diff` of the notice of
   the lines alike, run as printed, compares the citing file alone among the files of its folder, whatever its name
   begins with and whatever pattern the name could be.
-- **A character that is not printable.** With U+001B, U+0007, U+009B, U+2028, U+202E or U+00A0 in a title, and with
-  U+001B, a line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks
-  holds one but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`,
-  `\u2028`, `\u202e`, `\xa0`, `\n` or, for the byte, `\udc9b`. An emoji of one code point is printed as it is. The
-  location in `--json`, once parsed, is the name itself, with the code point U+DC9B in the place of the byte 0x9B.
+- **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
+  line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one
+  but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`, `\u2028`,
+  `\u2029`, `\u202e`, `\n` or, for the byte, `\udc9b`. A title that holds a no-break space, or an emoji of one code
+  point, is printed as it is in the message, in `found` and in a notice. The location in `--json`, once parsed, is the
+  name itself, with the code point U+DC9B in the place of the byte 0x9B.
 - **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`,
   the notice names it `a\x1bb.md`, and its `next:` is `rename what is written above with an escape, then run the command
   again`.
