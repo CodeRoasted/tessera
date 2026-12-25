@@ -88,7 +88,9 @@ def test_the_next_line_of_a_rewrite_not_proved_pasted_in_a_shell_prints_the_cand
     if shutil.which(shell) is None:
         pytest.skip(f"{shell} is not installed")
     scopes = replaced(world)
-    (line,) = printed_nexts(world.tessr(scopes.priv, "fix").err)
+    fixed = world.tessr(scopes.priv, "fix")
+    unproved(fixed, 2)
+    (line,) = printed_nexts(fixed.err)
     ran = run_bounded([shutil.which(shell), "-c", line], cwd=scopes.priv, env=world.env, capture_output=True,
                       encoding="utf-8")
     assert ran.returncode == 0 and "First" in ran.stdout and line == CANDIDATE, f"{line}\n{ran.stdout}{ran.stderr}"

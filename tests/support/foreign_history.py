@@ -72,10 +72,12 @@ def body_hash(section: Section) -> str:
 
 
 def goes(section: Section, to: int | str, title: str | None = None, body: bool = True, entry: str = "@-1") -> str:
-    """The `section` line that takes `section` of `entry` to `to`, a number there or an Address, under `title` or its
-    own; with its body, or, with `body` false, as a line written before a line recorded one."""
+    """The `section` line that takes `section` of `entry` to `to`, a number there, an Address, or `-` with the title
+    `""`, a section dropped; under `title` or its own; with its body, or, with `body` false, as a line written before
+    lines recorded one."""
     target = f"{entry}.{to}" if isinstance(to, int) else to
-    fields = ["section", f"{entry}.{section.number}", section.title, target, title or section.title]
+    fields = ["section", f"{entry}.{section.number}", section.title, target,
+              section.title if title is None else title]
     return "\t".join(fields + [body_hash(section)] * body) + "\n"
 
 
@@ -161,6 +163,7 @@ def in_debt(world, scopes: Scopes, *paths: str) -> None:
 SHIM = APPEND + "import json, os, sys, time\n\n\n" + inspect.getsource(subcommand_at) + '''
 
 DIRECTORY, REAL = {directory!r}, {real!r}
+ACTS = os.path.join(DIRECTORY, "acts.json")
 argv = sys.argv[1:]
 told = dict(pid=os.getpid(), argv=argv, history=0)
 places = [*argv, os.getcwd(), os.environ.get("GIT_DIR", "")]
@@ -173,8 +176,7 @@ if any("/tessera/histories" in place.replace(os.sep, "/") for place in places):
         except FileExistsError:
             pass
 _append(os.path.join(DIRECTORY, "log.jsonl"), json.dumps(told) + "\\n")
-with open(os.path.join(DIRECTORY, "acts.json"), encoding="utf-8") as acts:
-    act = json.load(acts)
+act = json.load(open(ACTS, encoding="utf-8"))
 at = subcommand_at(argv)
 if act.get("disobeys"):
     os.environ.pop("GIT_NO_LAZY_FETCH", None)
