@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -113,8 +114,9 @@ def asked(world: World, repo: Path, *argv: str, json: bool = True) -> tuple[tupl
     trace = world.root / "trace.txt"
     deletable(trace).unlink(missing_ok=True)
     env = {**world.env, "GIT_TRACE": str(trace), "PYTHONPATH": str(SRC)}
+    said = tempfile.TemporaryFile()  # a pipe that nobody reads fills, and holds the command
     running = subprocess.Popen([sys.executable, "-P", "-m", "tessr", *argv, *(["--json"] if json else [])],
-                               cwd=repo, env=env, stdout=subprocess.PIPE,
+                               cwd=repo, env=env, stdout=said,
                                stderr=subprocess.DEVNULL if json else subprocess.STDOUT, start_new_session=os.name != "nt")
     by = time.monotonic() + WAIT_SECONDS
     try:
@@ -127,6 +129,9 @@ def asked(world: World, repo: Path, *argv: str, json: bool = True) -> tuple[tupl
                 running.kill()
             else:
                 os.killpg(running.pid, signal.SIGKILL)
-    out = running.communicate(timeout=WAIT_SECONDS)[0].decode("utf-8", "replace")
+    running.wait(timeout=WAIT_SECONDS)
+    said.seek(0)
+    out = said.read().decode("utf-8", "replace")
+    said.close()
     ended(world, repo)
     return (-1 if answered is None else answered, out), fetches(trace)

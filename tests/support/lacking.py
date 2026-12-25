@@ -8,6 +8,7 @@ import http.client
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 from collections import Counter
@@ -157,7 +158,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
     assert found, f"no command to run in: {line}"
     for command in found:
         if lent is not None:
-            command = re.sub(r"(?<= )(<repository>|origin)(?= |$)", lambda _: lent, command)
+            command = re.sub(r"(?<= )(<repository>|origin)(?= |$)", lambda _: shlex.quote(lent), command)
         command = command.replace("<branch>", branch)
         if "<id>" in command and "update-ref" in command:
             assert "git fsck --no-reflogs" in line and "dangling commit" in line, line

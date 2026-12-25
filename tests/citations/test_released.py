@@ -363,7 +363,7 @@ def never_committed(world) -> tuple[Path, Path, str]:
 
 
 def test_a_released_text_that_was_never_committed_is_not_in_a_partial_clone_either(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """No remote can give it, so it is no object to repair: the hand rewrite, never `E-GIT`; so it is with the remote
     out of reach."""
     remote, b, blob = never_committed(world)
@@ -380,7 +380,7 @@ def test_a_released_text_that_was_never_committed_is_not_in_a_partial_clone_eith
 
 
 def test_a_released_text_that_the_remote_holds_is_fetched_before_it_is_called_lacking(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     remote, b = adopted_again(world)
     write_lf(b / ".tessera/moves", "released\tDEC-2\tDEC-3\n")
     write_lf(b / RENAMED, (b / RENAMED).read_text("utf-8") + "\nMore, since.\n")  # so that no file is the released text
@@ -409,7 +409,7 @@ def test_a_released_text_that_the_remote_holds_is_fetched_before_it_is_called_la
 
 @pytest.mark.parametrize("where", ["the clone", "the remote of a partial clone"])
 def test_a_released_text_that_arrives_is_read_by_the_same_engine(world, where):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     remote, b, blob = never_committed(world)
     clone, store = b, b
     if where != "the clone":

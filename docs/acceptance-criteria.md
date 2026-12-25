@@ -17062,7 +17062,7 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
 
-## AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
+## AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
 
 The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
 row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
@@ -17259,7 +17259,7 @@ number that was never allocated.
   `expanduser`, `Path.home`, and a function of `tempfile` given no folder), save those it lists, each with its reason.
 - **What is remembered is one environment's.** Each read of the endpoint table is asked of a foreign engine in an
   environment whose `PATH` holds a false `git`, then in another environment, where its answer is its own. For the
-  engine, the false `git` runs the object commands of AC-draft-81b0f7-1 as they are, and each other command in another
+  engine, the false `git` runs the object commands of AC-639 as they are, and each other command in another
   clone of the same remote, whose files, branch and settings differ. For the command's own process, it runs each as it
   is. In a second run, it fails those instead. So the test needs no list of what the engine remembers.
 - **What is declared depends on content.** For each row of the table, the same commands fill an empty Derived index with
@@ -17631,7 +17631,7 @@ Decided, not built: the native command.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
 
-## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
+## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
 
 An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
 **object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each

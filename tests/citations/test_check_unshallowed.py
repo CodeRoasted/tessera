@@ -48,7 +48,7 @@ def same(found: dict, wanted: dict, when: str) -> None:
     pytest.param(1, FIND, "left running", id="1 deep-find-same engine"),
     pytest.param(2, BRIEF, "left running", id="2 deep-brief-same engine")])
 def test_a_clone_made_whole_answers_as_one_that_always_was(world, depth, command, engine):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     source = hiding_fixture(world)
     wanted = answers(world, whole_clone(world, source, "whole"))
     assert set(REFUSED) <= refused(wanted["check"]), wanted["check"]
@@ -63,7 +63,7 @@ def test_a_clone_made_whole_answers_as_one_that_always_was(world, depth, command
 
 @pytest.mark.parametrize("engine", ["ended", "left running"])
 def test_a_whole_clone_cut_short_answers_as_one_that_always_was(world, engine):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     source = hiding_fixture(world)
     wanted = answers(world, whole_clone(world, source, "cut", 1))
     assert "E-CHECK-SHALLOW" in {code for code, _ in refused(wanted["check"])}, wanted["check"]

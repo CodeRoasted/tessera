@@ -13,7 +13,7 @@ from tessr.foundation import objectview
 
 @pytest.mark.parametrize("held", [(".pack",), (".pack", ".rev")], ids=" and ".join)
 def test_a_pack_that_a_killed_move_left_without_its_index_is_completed(world, held):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = world.repo("held")
     write_lf(repo / "a", "one\n")
     commit = world.commit_all(repo, "one")

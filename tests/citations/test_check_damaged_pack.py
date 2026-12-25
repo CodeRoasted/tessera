@@ -1,4 +1,4 @@
-"""The `next:` of `E-GIT` where a pack or its index is damaged, run as it is printed (AC-draft-5017b5-1): the history is
+"""The `next:` of `E-GIT` where a pack or its index is damaged, run as it is printed (AC-638): the history is
 taken again from the remote, what was never pushed comes through, and a line that stops loses nothing."""
 
 from __future__ import annotations
@@ -117,7 +117,7 @@ def lossy(world: World, depth: int | None = None, asks=CHECKS) -> tuple[Path, Pa
 
 @pytest.mark.parametrize("how", list(DAMAGE))
 def test_the_next_line_repairs_a_clone_whose_only_pack_is_damaged(world, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     _, repo, wanted, pack = lossy(world)
     damaged(pack, how)
     ran = mended(world, repo, wanted)
@@ -126,7 +126,7 @@ def test_the_next_line_repairs_a_clone_whose_only_pack_is_damaged(world, how):
 
 @pytest.mark.parametrize("how, told", [("both", True), ("the pack, in its middle", False)])
 def test_the_line_says_that_no_list_of_what_a_pack_held_is_left_only_where_its_index_is_damaged_too(world, how, told):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     _, repo, _, pack = lossy(world, asks=CHECKS[:1])
     damaged(pack, how)
     line = refusal(world, repo, CHECKS[:1])["next"]
@@ -136,7 +136,7 @@ def test_the_line_says_that_no_list_of_what_a_pack_held_is_left_only_where_its_i
 @pytest.mark.parametrize("shape", ["a path", "a URL", "origin a relative path", "no remote", "no promisor", "shallow",
                                    "shared"])
 def test_the_line_of_a_damaged_pack_holds_in_each_kind_of_clone(world, shape):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """A shallow clone stays shallow, and the lender of a shared one does not change."""
     asks = ASKS if shape == "shallow" else CHECKS  # `check` refuses a shallow clone before it reads an object
     source, repo, wanted, pack = lossy(world, 2 if shape == "shallow" else None, asks)
@@ -169,7 +169,7 @@ def test_the_line_of_a_damaged_pack_holds_in_each_kind_of_clone(world, shape):
 
 
 def test_the_line_of_a_damaged_pack_holds_in_a_sha_256_clone(world, monkeypatch):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The remote is the same commits written again in the other format."""
     source, far = hiding_fixture(world), world.root / "far"
     world.git(world.root, "init", "-q", "--object-format=sha256", "-b", "main", str(far))
@@ -191,7 +191,7 @@ def test_the_line_of_a_damaged_pack_holds_in_a_sha_256_clone(world, monkeypatch)
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
 def test_the_line_of_a_damaged_pack_runs_in_each_shell_from_each_worktree(world, where, shell, names):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """A commit that was never pushed comes through, so the line reads the clone's own objects by their path."""
     if shutil.which(shell) is None:
         pytest.skip(f"{shell} is not installed")
@@ -216,7 +216,7 @@ def test_the_line_of_a_damaged_pack_runs_in_each_shell_from_each_worktree(world,
 @pytest.mark.parametrize("what", ["the pack", "an object", "an object, beside a ref whose own is lost"])
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
 def test_a_line_run_below_the_top_reads_a_relative_origin(world, where, what):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The user stands in `docs/`, from which the path of `origin` leads nowhere: it counts from the top."""
     source = hiding_fixture(world)
     repo = tree = whole_clone(world, source, "lossy")
@@ -264,7 +264,7 @@ def with_unpushed_commits(world: World) -> tuple[Path, dict, Path, list[str]]:
 
 @pytest.mark.parametrize("what", ["an object that origin holds", "the index"])
 def test_commits_that_were_never_pushed_come_through(world, what):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo, wanted, pack, own = with_unpushed_commits(world)
     if what == "the index":
         damaged(pack, "the index, in its middle")
@@ -279,7 +279,7 @@ def test_commits_that_were_never_pushed_come_through(world, what):
 
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
 def test_the_other_commit_of_a_merge_in_progress_comes_through(world, where):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """`MERGE_HEAD` alone names it. `git commit` then ends the merge."""
     repo = tree = whole_clone(world, hiding_fixture(world), "lossy")
     if where == "a linked worktree":
@@ -321,7 +321,7 @@ def test_the_other_commit_of_a_merge_in_progress_comes_through(world, where):
                          ids=["read by its id", "blamed", "blamed, and its id named", "a tree, and its id named"])
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 def test_a_git_that_stops_without_a_word_at_a_damaged_pack_gets_the_same_line(world, clone, mute, lost):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """As git 2.56.1 can crash on a damaged object: status 139, and nothing said."""
     source = hiding_fixture(world)
     repo = whole_clone(world, source, "lossy") if clone == "whole" else partial_clone(world, source, "lossy", "tree:0")
@@ -360,7 +360,7 @@ def missing(world: World, repo: Path) -> set[tuple[str, str]]:
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("lost", ["main~1", "main~1:docs/own.md"], ids=["a commit", "a blob"])
 def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_guide_saves_the_rest(world, lost):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The guide's steps are run from its own blocks, each placeholder filled as its text says."""
     repo, _, pack, _ = with_unpushed_commits(world)
     oid = world.git(repo, "rev-parse", lost)
@@ -405,7 +405,7 @@ def test_an_object_that_nothing_else_holds_leaves_the_clone_as_it_was_and_the_gu
 
 @pytest.mark.parametrize("how", ["deleted", "in its middle", "its names", "its offsets"])
 def test_an_index_alone_is_written_again_with_no_remote_in_reach(world, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """An index whose names are damaged hides objects, and git calls them missing; one whose offsets are damaged leads
     from an id to another object."""
     source, repo, wanted, pack = lossy(world)
@@ -432,7 +432,7 @@ def test_an_index_alone_is_written_again_with_no_remote_in_reach(world, how):
 
 @pytest.mark.parametrize("filtered", ["blob:none", "tree:0"])
 def test_a_pack_that_the_remote_gave_a_partial_clone_is_moved_and_its_own_is_left_to_the_guide(world, filtered):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = partial_clone(world, hiding_fixture(world), "partial", filtered)
     write_lf(repo / "docs/own.md", "# Own\n\nOf its own.\n")
     world.git(repo, "add", "docs/own.md")
@@ -471,7 +471,7 @@ def steps(line: str) -> list[str]:
 
 @pytest.mark.parametrize("done", range(1, 7))
 def test_the_line_of_a_damaged_pack_stopped_after_any_command_is_followed_by_one_that_repairs(world, done):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Between its two moves the store has no folder of packs, and the next line is the last move alone."""
     _, repo, wanted, pack = lossy(world)
     damaged(pack, "the pack, in its middle")
@@ -501,7 +501,7 @@ kill -9 0
 @pytest.mark.skipif(os.name == "nt", reason="the line is a POSIX shell's")
 @pytest.mark.parametrize("at", ["fetch", "pack-objects"])
 def test_the_line_of_a_damaged_pack_killed_at_work_is_followed_by_one_that_repairs(world, at):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The line's processes are all killed as git writes its first file, or as it ends."""
     _, repo, wanted, pack = lossy(world)
     damaged(pack, "the pack, in its middle")
@@ -520,7 +520,7 @@ def test_the_line_of_a_damaged_pack_killed_at_work_is_followed_by_one_that_repai
 
 
 def test_with_its_remote_out_of_reach_the_line_of_a_damaged_pack_fails_and_changes_nothing(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source, repo, wanted, pack = lossy(world)
     damaged(pack, "the pack, in its middle")
     line, before = refusal(world, repo)["next"], store(repo)
