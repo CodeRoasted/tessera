@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 from support.appending import APPEND
+from support.underscores import scored, starred
 from support.world import SRC, World, local_repo_with, path_first, write_lf, write_sitecustomize
 
 P = "ADR"
@@ -89,6 +90,17 @@ def test_ac539_evidence_below_the_bar_is_held_never_dropped(world):
     assert (f"held: prefix {P} for docs/decisions: 2 tokens {P}-<n> name 2 numbers the folder holds, and 3 distinct "
             f'numbers propose it; prefix = "{P}" declares it') in lines, shown(planned)
     assert proposal(drafted(world, repo), "decisions")["evidence"] == []
+
+
+def test_an_id_in_emphasis_is_evidence_in_either_spelling_and_one_inside_a_word_is_none(world):
+    # refs: ADR-7.2, ADR-26.2.26, UGD-8.2.8.1, AC-draft-32c1f8-8
+    prose = f"# Notes\n\n~{P}-0002~, ~~see {P}-0003~~ and ~{P}-0004\nholds~, not my_{P}-0005_file.\n"
+    planned = {}
+    for spell in (starred, scored):
+        repo = clone_of(world, {**records(5), "docs/notes.md": spell(prose)}, spell.__name__)
+        planned[spell] = plan(world, repo).out.replace(spell.__name__, "corpus")
+    assert f"3 tokens {P}-<n> name 3 numbers the folder holds" in planned[starred], planned[starred]
+    assert planned[scored] == planned[starred]
 
 
 def ac540_files(link_wrong: bool = False) -> dict[str, str]:

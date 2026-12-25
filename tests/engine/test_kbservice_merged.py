@@ -34,6 +34,7 @@ from support import kbimport
 from support.kbmerge import MergeFixture, merge_fixture
 from support.kb import manifest_with, raw_zip, unzipped
 from support.kbrepos import ADR_1_MOVED, CONFIG, LIB
+from support.underscores import scored, starred
 from support.world import write_lf
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError, operand
@@ -514,6 +515,17 @@ def test_ac578_every_address_returned_is_scoped_and_a_scope_no_part_has_is_no_pa
 
 
 # -- AC-574: part-locality ------------------------------------------------------------------------------------------
+
+
+def test_a_scoped_address_in_emphasis_is_read_in_either_spelling_whether_a_part_has_its_scope_or_none(fx, tmp_path):
+    # refs: ADR-7.2, ADR-38.2.4, AC-draft-32c1f8-8
+    served = Served(fx, tmp_path / "kb", ("app", "team"))
+    prompt = f"~{TEAM}::ADR-1~ and ~~see {NOWHERE}::ADR-1~~"
+    star, score = (served.hint(spell(prompt))["items"] for spell in (starred, scored))
+    assert [(item["span"], item["class"]) for item in star] == [
+        (f"{TEAM}::ADR-1", "address"), (f"{NOWHERE}::ADR-1", "unresolved")], star
+    assert score == star
+    assert served.hint(f"my_{TEAM}::ADR-1_file and _{NOWHERE}::ADR-1_file")["items"] == []
 
 
 def _calls(served: Served, scope: str | None, address: str) -> list[tuple[str, Callable[[], Any]]]:
