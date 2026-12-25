@@ -43,7 +43,7 @@ def names(directory) -> list[str]:
 
 
 @pytest.mark.parametrize("write", [write_atomic, write_private])
-@pytest.mark.parametrize("refusal", [errno.ENOSPC, errno.EDQUOT] if hasattr(errno, "EDQUOT") else [errno.ENOSPC])
+@pytest.mark.parametrize("refusal", [errno.ENOSPC, errno.EDQUOT], ids=["ENOSPC", "EDQUOT"])
 @pytest.mark.parametrize("free", [0, 1, FREE, len(NEW) - 1])
 def test_a_file_that_does_not_fit_keeps_its_old_bytes_and_the_refusal_names_it(tmp_path, monkeypatch, write, refusal,
                                                                                free):

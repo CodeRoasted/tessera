@@ -24,6 +24,7 @@ COMMANDS = {
     "move": (("registry", "move", "adr", "--path", "docs/decisions"), ".tessera/registries.toml"),
 }
 """Each command, and the file it finds no room for: its path, or for a draft how its path begins."""
+on_windows = pytest.mark.skipif(os.name != "nt", reason="an error number of Windows alone")
 each_command = pytest.mark.parametrize("command", COMMANDS)
 STALE = ("one.md", "two.md")
 SAID = {"EDQUOT": errno.errorcode[errno.EDQUOT]}
@@ -66,7 +67,8 @@ def refused(copy, command: str, fault: str):
 
 
 @pytest.mark.parametrize("command,fault", [*((command, "ENOSPC") for command in COMMANDS),
-                                           *(("fix", fault) for fault in ("EDQUOT", *(WINDOWS if os.name == "nt" else ())))])
+                                           ("fix", "EDQUOT"),
+                                           *(pytest.param("fix", fault, marks=on_windows) for fault in WINDOWS)])
 def test_a_write_with_no_room_is_refused_as_a_limit_and_names_its_file(copy, command, fault):
     # refs: AC-632
     error, path = refused(copy, command, fault)
