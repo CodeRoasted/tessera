@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | 1 | Join of `contract/hostile-files` with main | merged, being refined | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
 | 3 | Underscores and `find` | testers at work | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract corrected, in its second review | `--kb-contract` |
+| 4 | The knowledge folder | contract reviewed twice and closed; tester at work | `--kb-contract`, `--kb-tests` |
 | 5 | Writes through links | last, small; not begun | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -38,6 +38,9 @@ The short branch names above begin with `epic/hostile-files`.
      draft record on hostile files, section 2.9)."
 6. **A file system that invents the owner**, as FAT and some network shares do. Recommendation: trust the owner that it
    reports; `tessr` sees no other.
+7. **The cache of an account that the system does not map**, in a sandbox or a container. All such accounts show one
+   number, so another one that shares the cache folder passes too. Recommendation: accept it; refusing would leave the
+   account no knowledge folder at all.
 
 ## Next step
 
