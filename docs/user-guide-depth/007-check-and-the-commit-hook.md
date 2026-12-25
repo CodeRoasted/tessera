@@ -105,9 +105,9 @@ seven `=` under a paragraph, with no marker around it, is a heading's underline 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
 
-Before your first edit, `git checkout --conflict=diff3 -- docs/tasks.md` shows each side whole. That command rewrites
-the file in place and loses a resolution already begun. No `next:` names it for that reason, and you never run it
-after you start resolving.
+`git show :2:docs/tasks.md` prints your side whole, and `git show :3:docs/tasks.md` the other one. They write nothing,
+so you can run them at any time. `git checkout --conflict=diff3` rewrites the file in place and loses a resolution
+already begun: do not use it.
 
 A File registry of table rows merges with no conflict on its rows.
 

@@ -1139,9 +1139,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     In a file of a File registry of heading rows, the `next:` is `keep both sides' rows, each heading with its own
     lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Where one of the three marker lines
     stands in a code block of the file as written, either `next:` begins `if the markers are text, show all three in one
-    code block, or indent each by one space; else `. Neither line names `git checkout
-    --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun, so the
-    code's meaning names it, for before the first edit.
+    code block, or indent each by one space; else `. No text of Tessera names `git checkout
+    --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun. The code's
+    meaning names `git show :2:<path>` and `git show :3:<path>`, which print each side whole and write nothing.
   - **Never ignored.** `E-CHECK-CONFLICT` is not among the codes the ignore list takes (UG-7.3): a conflict is never
     a false positive, and markers meant as text belong in one code block that holds them all.
   - **`--changed`** keeps it by the path it carries: a merge changes that path, so the commit hook refuses a file
@@ -2293,6 +2293,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   configuration the default branch holds, and its `next:` names the diff that shows the change in flight against
   that branch, `git diff <default ref> -- .tessera/registries.toml`, `origin/main` with a remote, `main` in Local
   mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
+- **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
+  Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
+  the three promises, the line says in words what to do, and holds no such command. The items below apply this rule.
 - **A printed commit holds the files that its line names, and nothing else.** Its reader runs it unread. `git add` names
   each file that the command wrote, or that its act brings, never a folder: `.tessera/registries.toml`, not `.tessera`,
   whose `kb/` may hold another repository's export. Every commit that a command prints follows section 2.19's rules for
@@ -2323,32 +2326,74 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
     moves make two commits, and one pull request may hold both. **Rejected:** one commit for the two. git does not say
     which staged files are the first move's: a page whose link it mended was left out, and a file staged beside it was
     taken.
-  - **No act of ours enters a merge that its reader is making.** While a merge waits for its commit, the line is
-    `finish the merge first: git commit --no-edit; then: <the same line>`, or `finish the cherry-pick first: …`. A
-    horizon moves alone, and a declaration may need two commits: neither fits in that one commit. `registry move` and
-    `setup clear`, which stage what they write, refuse there as over an uncommitted change (`E-REWRITE-DIRTY`): `finish
-    the merge first: git commit --no-edit; then run it again: <the command as typed>`. A line that answers a refused
-    merge commit, `tessr fix`'s or a conflict's, keeps its `git add`.
-  - **A line that answers a refused commit** commits what the reader had staged for it: `E-ENTRY-UNBOUND`'s exact move
-    and a storage change (ADR-8.2) keep `git commit -m "…"`.
+  - **No commit of ours enters a git operation under way.** An operation is under way while the clone's git directory
+    holds `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer`, while it holds
+    `SQUASH_MSG` and something is staged, or while the index holds a path in conflict. The first of these that holds
+    names it. The line is then `finish the <operation> first; then: <the same line>`, the operation `rebase`, `git am`,
+    `merge`, `cherry-pick`, `revert`, `squash merge` or `conflict`.
+    - **It names no git command for the operation.** `git commit --no-edit` is refused while a conflict stands, and a
+      rebase goes on with another command. `git status` names the right one. git refuses `git rebase --continue` over a
+      changed file, so the reader sets ours aside with `git stash` first.
+    - **Each commit of that line names its files** after ` -- `, whatever the index holds. Run too soon, git refuses it
+      in a merge or a cherry-pick, and elsewhere it takes no file of the operation.
+    - **A horizon moves alone**, and a declaration may need two commits: neither fits in the operation's own commit.
+    - **`registry move` and `setup clear`**, which stage what they write, are refused there (`E-REWRITE-DIRTY`): `finish
+      the merge first; then run it again: <the command as typed>`.
+    - **A line that holds no commit takes no such words**: `tessr fix`'s, a conflict's, and `tessr sync`'s beside its
+      reader's change. The operation's commit takes those files.
+    - **What breaks if this is wrong.** A commit of ours during `git revert -n` or `git merge --squash` ended the
+      operation in git's eyes, and left its changes staged with no message and no `--continue`.
+  - **A line that answers a refused commit** holds a commit of the whole index, `git commit -m "…"`, only while the
+    index holds nothing else than what the line is about. For `E-ENTRY-UNBOUND`'s exact move, that is the two names of
+    the moved file. For a storage change (ADR-8.2), it is `.tessera/registries.toml`, once the line's `git restore
+    --staged` has run. Elsewhere the words stand alone: `to keep the move git proves, commit it alone, then the edit`,
+    and `land the change to registries.adr.storage alone first, then adopt again: <the adoption's plan>`. **What breaks
+    if this is wrong:** beside a staged `keys.txt`, `git commit -m "Change the storage of adr" && git push origin main`
+    published it.
   - **The limit:** `git push <remote> <branch>` publishes the branch, so a commit that the reader made earlier and never
     pushed goes with it. A file that the line names is committed whole, with the edits that its reader made there. Where
     such an edit cites a document that no commit holds, the hook refuses the commit. The line stops there: nothing is
     committed or pushed.
   - **What breaks if this is wrong.** After `git add notes.txt`, `tessr sync`'s line published `notes.txt` under
     `Record what tessr sync wrote`.
-- **An undo names the files that its command touched, and nothing else.** The first run of `setup clear` ends `if this
-  clear was a mistake: git restore --staged --worktree -- .tessera/registries.toml CLAUDE.md llms.txt && tessr setup
-  hooks`: each tracked file that the run removed or edited, by its name however many they are, since a folder or a
-  pattern takes its neighbours.
-  - **`setup clear` refuses `E-REWRITE-DIRTY`**, as `registry move` does, where one of those files holds an uncommitted
-    change: its commit would take that change, and its undo would lose it. An untracked agent file that it deletes is
-    written again by `tessr setup agents`.
-  - **The other undos.** A move between modes ends `to undo the change: git checkout refs/remotes/origin/main --
-    .tessera/registries.toml`, never `.tessera`, whose Moves file holds drafted acts. The `post-merge` hook prints `undo
-    the merge: git reset --keep ORIG_HEAD`, which keeps a file staged since; `--merge` deleted it.
-  - **What breaks if this is wrong.** `git restore --staged --worktree .` deleted a new file that was staged, wiped an
-    unfinished edit of a document, and from a subfolder restored that folder alone.
+- **A printed command writes over no work.** Each kind that could has one form.
+  - **A command that puts a file back**, `git checkout <commit> -- <path>`, is printed only where the path is free:
+    nothing stands there in the working tree, neither an ignored file nor a folder, and the index holds there no version
+    that `HEAD` does not. Elsewhere the line keeps its other clauses, and this one is words:
+
+    | Refusal | Words |
+    |---|---|
+    | `E-ENTRY-UNBOUND` | `origin/main binds ADR-1 at docs/adr/ADR-1-one.md: put its document there and stage it, keeping the work that stands there` |
+    | `E-RESTORE-UNBOUND` | `commit ADR-1's document at docs/adr/ADR-1-one.md, keeping the work that stands there`, then its landing |
+    | `E-CONFIG-SOURCE`, the file deleted and a change of it staged | `restore the file: put .tessera/registries.toml back as you staged it` |
+
+  - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
+    allocator.remote and project.default_branch back as refs/remotes/origin/main has them` (ADR-8.2).
+  - **A command that moves an untracked file** is `mv -n`, which replaces no file. `git mv` refuses by itself.
+  - **The undo of `setup clear`** applies the clear in reverse, and git refuses it over later work: `if this clear was a
+    mistake: git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> --
+    .tessera/registries.toml CLAUDE.md llms.txt | git apply --index --whitespace=nowarn && tessr setup hooks`.
+    `<commit>` is `HEAD` when the clear ran, and `<tree>` the index that the clear left, as `git write-tree` writes it.
+    The line names each tracked file that the run removed or edited, by its name however many they are. The refresh
+    keeps git from refusing a file whose date alone changed.
+    - **After a later edit**, git merges a staged one that touches other lines. Otherwise it refuses the whole patch and
+      changes no file: an edit not staged, one of the same lines, a deleted file written again. The hooks then stay
+      removed. A folder standing where the clear deleted a file stops git midway, and keeps what it holds. It is the
+      undo after the clear's commit too, and leaves the files staged.
+    - **Rejected:** `git restore --staged --worktree -- <path>…`, which wiped an edit of `CLAUDE.md` made after the
+      clear. Rejected too: `git stash push -- <path>…`, which fails on a path that the index no longer holds.
+  - **`setup clear` and `registry move` refuse `E-REWRITE-DIRTY`** where a file they would write holds an uncommitted
+    change: their commit would take it. git reports no change in a file marked `--assume-unchanged` or
+    `--skip-worktree`, so a marked file that stands in the working tree is refused too: `git update-index
+    --no-assume-unchanged --no-skip-worktree -- CLAUDE.md; then run it again: <the command as typed>`. An untracked
+    agent file that the clear deletes is written again by `tessr setup agents`.
+  - **The undo of a merge**, printed by the `post-merge` hook, is `git reset --keep ORIG_HEAD`, which keeps a file
+    staged since. `--merge` deleted it.
+  - **The limits.** git replaces an ignored file that stands where a merge, a switch or a pull brings one, so a printed
+    `git merge` loses it. A version that was staged, and that the file no longer holds, leaves the index at a `git add`,
+    a `git restore --staged` or a `git reset --keep`: only `git fsck --lost-found` still finds it, until git prunes it.
+  - **What breaks if this is wrong.** After `git rm --cached`, `E-ENTRY-UNBOUND`'s line wiped the edit still in the
+    file. `E-RESTORE-UNBOUND`'s replaced a draft that its reader was writing at the same path.
 - **A printed command runs from the folder where its reader stands.** Every path of a command that Tessera prints is
   written from the top of the working tree. Run anywhere else, `tessr` opens each command line it prints with `cd <top>
   && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line

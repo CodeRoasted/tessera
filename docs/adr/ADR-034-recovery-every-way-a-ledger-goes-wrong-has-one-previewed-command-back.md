@@ -303,15 +303,16 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
   recorded counter of ADR-13.2.
 - **A clear is put back the same way.** Its witness, `refs/tessera/cleared`, lists each ref it deleted and that
   ref's head (ADR-13.2). The confirmed clear's last lines gain, before its `next:`, `if this clear was a mistake:
-  git restore --staged --worktree -- <path>… && git push <remote> <head>:<ref> …`, one plain push that names every
+  git push <remote> <head>:<ref> …`, after the undo of its files, one plain push that names every
   deleted Ledger, reset ref and floor, which git refuses for a ref that arrived meanwhile. Each Ledger then holds the
   rows, the retirements and the names it held, and the witness stays.
   - *Amended* (built on 2026-11-28; AC-462): once a clear runs in two parts (ADR-13.2), each part names its own way
-    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake: git restore --staged
-    --worktree -- <path>… && tessr setup hooks`. After the ledger part, the configuration has left the Default branch,
-    so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where the push must
-    put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit <K> && git push
-    <remote> <branch>`, K the commit that removed the configuration.
+    back. After the tree part, nothing on the remote has moved: `if this clear was a mistake: git update-index -q
+    --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <path>… | git apply --index
+    --whitespace=nowarn && tessr setup hooks` (ADR-26.2.24.2). After the ledger part, the configuration has left the
+    Default branch, so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where
+    the push must put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit
+    <K> && git push <remote> <branch>`, K the commit that removed the configuration.
   - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
     number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
@@ -741,7 +742,7 @@ User guide gains no chapter for it.
    | `notice[view]: … above this clone's ledger view` | `tessr status` | `tessr system fetch` |
    | `E-ALLOC-MARK` | any command that writes | `tessr system fetch --rebuild-marks`; after a grant, `tessr system fetch` |
    | `E-ADOPT-FLOOR` or `E-CHECK-LEDGER` after a purge you regret | `tessr setup converge`, `tessr check` | `tessr ledger reset <registry> --plan --include <deleted head> --floor <counter>` |
-   | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the `git restore` and the push those lines print |
+   | a clear you regret, not yet committed | the last lines of `tessr setup clear` | the undo that those lines print |
    | `E-SYNC-CONFLICT` | `tessr sync` | restore the first line or move the file away, then `tessr sync` |
    | `E-ALLOC-REMOTE`, a push landed in part | a reset, `tessr setup converge` | its `next:`, as printed |
    | `E-MOVES-LINE`, `E-MOVES-CONFLICT` | `tessr check` | edit the line of `.tessera/moves` |

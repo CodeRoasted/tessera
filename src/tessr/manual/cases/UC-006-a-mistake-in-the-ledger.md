@@ -127,10 +127,10 @@ See: [a purge made by mistake: putting the Ledger back](../../../../docs/user-gu
 
 ## 15. I cleared Tessera, and regret it
 
-A clear runs twice, and each run prints a line that undoes it, beginning `if this clear was a mistake`. The first run deletes no Ledger: before you commit it, run the line it printed, of the form below. To undo the second, run the line it printed, which puts the Ledgers back and reverts the clear on your Default branch. Without that line, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
+A clear runs twice, and each run prints a line that undoes it, beginning `if this clear was a mistake`. The first run deletes no Ledger: run the line it printed, of the form below. If git refuses it, you edited one of these files since, and nothing changed: take that edit out, keeping a copy, then run the line again. To undo the second, run the line it printed, which puts the Ledgers back and reverts the clear on your Default branch. Without that line, a new setup rebuilds the numbers from your files, and forgets retirements, successors and names.
 
 ```sh
-git restore --staged --worktree -- <each file the clear removed or edited> && tessr setup hooks
+git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <each file the clear removed or edited> | git apply --index --whitespace=nowarn && tessr setup hooks
 ```
 
 See: [clearing Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera), [backing up the ledgers, and putting one back](../../../../docs/user-guide/017-the-ledger.md#5-when-the-ledger-on-the-remote-moves-backwards).
