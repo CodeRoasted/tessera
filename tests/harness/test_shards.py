@@ -98,14 +98,14 @@ def test_the_slow_tests_are_dealt_whole_by_their_seconds(count, new):
 
 
 @pytest.mark.reads_repository
-def test_the_workflow_runs_every_part_and_each_ends_before_its_job():
+@pytest.mark.parametrize("leg, job", [("tests", "part"), ("tests-windows", "windows-part"), ("tests-macos", "macos-part")])
+def test_the_workflow_runs_every_part_and_each_ends_before_its_job(leg, job):
     import yaml
-    workflow = yaml.safe_load((REPO / ".github/workflows/tests.yml").read_text("utf-8"))
-    parts = re.findall(r"'(\[.*?\])'", workflow["jobs"]["part"]["strategy"]["matrix"]["part"])
-    slow = [f"slow-{n}" for n in range(1, int(workflow["env"]["SLOW_SHARDS"]) + 1)]
-    found = [[part for part in json.loads(each) if part.startswith("slow")] for each in parts]
-    assert len(found) == 2 and all(each == slow for each in found), found
-    fast = [[part for part in json.loads(each) if not part.startswith("slow")] for each in parts]
-    assert fast == [[], [str(n) for n in range(1, int(workflow["env"]["SHARDS"]) + 1)]], fast
-    limit = workflow["jobs"]["part"]["timeout-minutes"] * 60
-    assert int(workflow["env"]["PART_SECONDS"]) <= limit - 600, "the words come before the job's limit"
+    workflow = yaml.safe_load((REPO / f".github/workflows/{leg}.yml").read_text("utf-8"))
+    env, part = workflow["env"], workflow["jobs"][job]
+    parts = [json.loads(each) for each in re.findall(r"'(\[.*?\])'", part["strategy"]["matrix"]["part"])]
+    slow = [f"slow-{n}" for n in range(1, int(env["SLOW_SHARDS"]) + 1)]
+    assert parts == [slow, [*(str(n) for n in range(1, int(env["SHARDS"]) + 1)), *slow]], parts
+    held = [name for name, each in workflow["jobs"].items() if {"SHARDS", "SLOW_SHARDS"} & set(each.get("env", {}))]
+    assert not held, f"{held} count the parts apart from the workflow's own SHARDS and SLOW_SHARDS"
+    assert int(env["PART_SECONDS"]) <= part["timeout-minutes"] * 60 - 600, "the words come before the job's limit"

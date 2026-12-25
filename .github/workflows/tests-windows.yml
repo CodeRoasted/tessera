@@ -3,8 +3,8 @@
 # its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is not a required check.
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-windows --ref <branch>`), which is how a pull
-# request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 10 jobs of
-# 17 to 54 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
+# request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 14 jobs of
+# about 40 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
 # of the event `pull_request`, so `verdict` never runs after this workflow and never judges `windows` (verdict.yml,
 # ci/validator.py `required_jobs`, which refuses a required check no pull request runs), and no head drafts here: the
 # job `drafting` that tests.yml holds answers only a pull request.
@@ -15,10 +15,11 @@
 # the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
 # 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
 # two clones each pushing on its own head (1612 s): no slice ends before its longest test, so more slices would not
-# shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). The parts have grown
-# since: the longest that ended by itself took 53 min 48 s (run 51114333147, part 1, 2026-12-22), and
-# 62 min three days later (run 51770017579). Each part gives itself `PART_SECONDS`, 75 min, and then the test that runs
-# is named (tests/support/limit.py); its job has 10 min more, and a part that hangs past that is cancelled.
+# shorten the run (the other eight end in 16 to 21 min). The parts have grown since: 70 min for part 6, and the slow part
+# reached its limit at its last test (run 51852688914, 2026-12-25). Hence 14 slices, dealt again by that run's seconds
+# 36 to 43 min each, and the slow half in two parts, 34 and 41 min. Each part gives itself `PART_SECONDS`, 75 min, and
+# then the test that runs is named (tests/support/limit.py); its job has 10 min more, and a part that hangs past that is
+# cancelled.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests-windows
 # What ci/nightly.py knows a whole run by.
@@ -43,8 +44,10 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
+  SHARDS: "14"
+  SLOW_SHARDS: "2"
   PART_SECONDS: "4500"
-    # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
+  # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
   # The tools' versions, the same as tests.yml's (tests/system/test_install.py checks it); each platform's sha256
   # stays beside its download.
@@ -57,7 +60,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   # The Windows leg: the same parts as the Linux leg, on hosted Windows runners. The parallel half
-  # is cut in more slices (`SHARDS` 10), since a test there costs several times its Linux time; every tool the Linux
+  # is cut in more slices (`SHARDS`), since a test there costs several times its Linux time; every tool the Linux
   # parts install but fish and zsh, which have no Windows build, is installed from its Windows download, checked
   # against its sha256. Git Bash runs each step (`shell: bash`): a path handed to Windows is converted by `cygpath`.
   windows-part:
@@ -67,10 +70,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "slow"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "slow-1", "slow-2"]') }}
     env:
       PART: ${{ matrix.part }}
-      SHARDS: "10"
       DISABLE_AUTOUPDATER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,14 +156,13 @@ jobs:
           temp="$(cygpath -u "$RUNNER_TEMP")"
           export PATH="$PATH:$temp/node-old"
           test "$(node --version)" = "v$NODE_VERSION"
-          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
+          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), marks ${MARKS}, part ${PART} (shards ${SHARDS}, slow ${SLOW_SHARDS}), cores $(nproc)"
           while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
-          if [ "$PART" = slow ]; then
-            set -- -m slow --limit "$PART_SECONDS"
-          else
-            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS"
-          fi
+          case "$PART" in
+            slow-*) set -- -m slow --shard "${PART#slow-}/$SLOW_SHARDS" --limit "$PART_SECONDS" ;;
+            *) set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS" ;;
+          esac
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
@@ -201,8 +202,6 @@ jobs:
     needs: [windows-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      SHARDS: "10"
     steps:
       - name: every part passed
         shell: bash
