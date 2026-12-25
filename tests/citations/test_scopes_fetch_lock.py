@@ -104,17 +104,22 @@ def store_tip(store: Path) -> str | None:
     return tip
 
 
-def test_a_lazy_fetch_that_finds_its_scope_s_lock_held_does_not_wait_and_moves_nothing(world):
+class HeldLock:
+    """A scope's lock while another fetch holds it: it refuses one that does not wait, and fails one that would."""
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        assert not blocking, f"a lazy fetch waits for a held lock (timeout {timeout:g})"
+        return False
+
+
+def test_a_lazy_fetch_that_finds_its_scope_s_lock_held_does_not_wait_and_moves_nothing(world, monkeypatch):
     scopes = scopes_fixture(world)
     git = Git(scopes.priv)
     store = foreign.store(git, "pub")
-    held = foreign.slot(store)
-    with held.lock:
-        began = time.monotonic()
+    with monkeypatch.context() as patched:
+        patched.setattr(foreign.slot(store), "lock", HeldLock())
         assert foreign.fetch(git, "pub", scopes.pub_remote.as_posix(), lazy=True) is None
         assert foreign.fetch_all(git, {"pub": scopes.pub_remote.as_posix()}, lazy=True) == []
-        took = time.monotonic() - began
-    assert took < 0.5, f"a lazy fetch waited {took:.2f} s on a held lock"
     assert not (store / "HEAD").exists(), "a lazy fetch that found the lock held wrote the store"
     assert not foreign.beside(git, "pub", foreign.FAILED).exists(), "nor recorded a failure"
     fetched = foreign.fetch(git, "pub", scopes.pub_remote.as_posix(), lazy=True)

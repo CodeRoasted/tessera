@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import stat
 import sys
 import threading
 import time
@@ -20,6 +21,10 @@ BINARY = getattr(os, "O_BINARY", 0)
 """The flag every `os.open` that writes carries: on Windows, without it the C runtime opens a text-mode descriptor
 whose writes turn each LF into CR LF, and an existing CR LF into CR CR LF (on Windows 11, CPython 3.12.10, surveyed
 2026-10-28); elsewhere it is 0."""
+UNFOLLOWED = os.O_RDONLY | BINARY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+"""Opens a file to read it, never through a link in its place, nor waiting for a pipe's writer."""
+LINK_MET = frozenset({errno.ELOOP, errno.EMLINK})
+"""What the system answers `UNFOLLOWED` where a link stands."""
 
 
 RETRY_SECONDS = 2.0
@@ -61,16 +66,48 @@ def read_bytes(path: Path) -> bytes:
 
 
 def leads_to_file(path: str | os.PathLike[str]) -> bool:
-    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
-    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
-    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
-    refusal is raised, as `Path.is_file()` raises it."""
+    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less two refusals. A name
+    too long for the system is no file's. On Windows a symbolic link made for a file whose target is a directory is
+    refused its stat (`PermissionError [WinError 5]`) instead of answered with the directory's; it leads to a directory,
+    so to no file. Every other refusal is raised, as `Path.is_file()` raises it."""
     try:
         return Path(path).is_file()
     except PermissionError:
         if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
             return False
         raise
+    except OSError as refusal:
+        if refusal.errno == errno.ENAMETOOLONG:
+            return False
+        raise
+
+
+def regular(path: str | os.PathLike[str]) -> bool:
+    """Whether a regular file stands at `path`, a path of a working tree, and no link to one. Where its own link leads is
+    never looked at, and nothing stands below a link into a folder that the account may not enter: git says so too."""
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError as refusal:
+        if refusal.errno in (errno.ELOOP, errno.ENAMETOOLONG) or any(folder.is_symlink() for folder in Path(path).parents):
+            return False
+        raise
+
+
+def read_regular(path: str | os.PathLike[str]) -> bytes | None:
+    """The bytes of the regular file at `path`, asked of what was opened; None where a link or anything else stands, one put
+    there since the caller looked included."""
+    if not hasattr(os, "O_NOFOLLOW") and not regular(path):
+        return None
+    try:
+        fd = os.open(path, UNFOLLOWED)
+    except OSError as refusal:
+        if refusal.errno in LINK_MET:
+            return None
+        raise
+    with open(fd, "rb") as file:
+        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
 
 
 def remove(path: Path) -> None:
@@ -106,8 +143,6 @@ def remove_tree(path: Path | str) -> None:
 
     def remove() -> None:
         if os.name == "nt":
-            import stat
-
             for directory, _, files in os.walk(path):
                 for name in files:
                     os.chmod(os.path.join(directory, name), stat.S_IWRITE)
@@ -418,7 +453,24 @@ def _read_or_none(path: Path) -> bytes | None:
 
 
 HIGH_WATER_FILE = "high-water.json"
+HELD_FILE = "held.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+
+
+def _is_commit(found: Any) -> bool:
+    return is_hex(found, 40) or is_hex(found, 64)
+
+
+def _is_held(found: Any) -> bool:
+    if not (isinstance(found, dict) and isinstance(found.get("log"), str | None) and type(found.get("at", 0)) in (int, float)
+            and isinstance(found.get("heads"), list) and isinstance(found.get("unread", []), list)):
+        return False
+    return all(map(_is_commit, found.get("unread", []))) and all(
+        isinstance(head, dict) and _is_commit(head.get("head"))
+        and type(head.get("counter")) is int and isinstance(head.get("numbers"), list)
+        and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
+
+
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
@@ -544,6 +596,23 @@ class Runtime:
         if self.high_water_found() is not None:
             return None
         return self._read_json(HIGH_WATER_FILE, {})
+
+    def held_read(self) -> dict[str, dict[str, Any]]:
+        """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
+        the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
+        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
+        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        gives a number searches again."""
+        try:
+            read = self._read_json(HELD_FILE, {})
+        except (OSError, ValueError):
+            return {}
+        return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
+
+    def held_write(self, ref: str, found: dict[str, Any]) -> None:
+        """Record `found` (`held_read`) for `ref`. A file that cannot be written refuses nothing: the next run searches."""
+        with suppress(OSError):
+            self._write_json(HELD_FILE, {**self.held_read(), ref: found})
 
     def high_water_found(self) -> str | None:
         """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the

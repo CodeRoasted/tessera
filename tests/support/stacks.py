@@ -29,7 +29,7 @@ import pytest
 BOUND_OPTION = "thread_stacks_seconds"
 BOUND_SECONDS = 600
 """Above the longest healthy test, 322 s for AC-8's under load 12 to 16 on 8 cores (2026-11-04, `--durations`), so a
-green run writes no stacks; under the tests job's 45 min limit, so a hang writes them before the job is killed. A
+green run writes no stacks; under the tests job's 50 min limit, so a hang writes them before the job is killed. A
 wait that ends on a timeout needs no bound: its failure's report carries the stacks."""
 
 WATCHER_NAME = "thread-stacks watcher"

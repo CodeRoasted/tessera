@@ -371,7 +371,7 @@ whatever part of it stays true, and its row leaves this file (RUL-139).
 
 **Date:** 2026-10-26.
 
-**Decision:** A reset releases exactly the active rows whose number the document does not state (unnumbered files, rows keyed by slug) and the rows two histories granted differently; numbered and retired rows are kept.
+**Decision:** A reset releases exactly the active rows whose number the document does not state, and the rows two histories granted differently; numbered and retired rows are kept. A file states its number when its path holds it as digits, and a row when its id does. A number kept by chance is listed in the plan, and `tessr retire` ends it.
 
 **Informs:** ADR-13 (red buttons and reset).
 

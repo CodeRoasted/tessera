@@ -5,6 +5,7 @@ on, so a concurrent writer can only shift unnumbered ids, never make two rows of
 
 from __future__ import annotations
 
+import os
 import posixpath
 from dataclasses import dataclass
 from functools import partial
@@ -18,7 +19,9 @@ from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, O
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .granting import Places, Taken, following
+from .granting import Places, Taken
+from .held_head import Head, Held
+from .held_head import numbers as giving
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
@@ -51,11 +54,12 @@ class AdoptionPlan:
         return frozenset(candidate.number for candidate in self.candidates if candidate.number is not None)
 
     def assign(self, head: LedgerHead | None, counter: int, floor: int | None = None,
-               taken: Callable[[Taken], TesseraError] | None = None) -> list[Row]:
+               taken: Callable[[Taken], TesseraError] | None = None, held: Held = Held()) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files above `counter`, the greatest on record (`Allocator.counter`), in ascending locator order (UTF-8 bytes); a file registry's
         unnumbered rows in file order. A number at or below the prefix's `floor` is refused, and so is a candidate whose
-        place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None."""
+        place another Entry holds (`Places`), by `taken`, an adoption's own refusal (`refused_place`) when None, and a number that
+        a head of `held` gave to another document, at another place and of another content (ADR-2.2)."""
         rows_by_number = head.by_number() if head is not None else {}
         places = Places(rows_by_number.values())
         taken = taken or partial(self.refused_place, head)
@@ -76,18 +80,33 @@ class AdoptionPlan:
                                                 row.state == RELEASED)))
             elif candidate.number is not None and floor is not None and candidate.number <= floor:
                 errors.append(floor_error(self.registry, candidate.path, candidate.number, floor))
+            elif candidate.number is not None and (given := held.row(candidate.number)) is not None \
+                    and given[1].locator != candidate.locator and given[1].blob != candidate.blob:
+                errors.append(self._given_elsewhere(candidate, *given))
         if errors:
             raise TesseraError(errors if len(errors) > 1 else errors[0])
         numbered = sorted((c for c in self.candidates if c.number is not None), key=lambda c: c.number)
         unnumbered = sorted((c for c in self.candidates if c.number is None),
                             key=lambda c: (c.order, c.locator.encode("utf-8", "surrogateescape")))
         rows = [Row(c.number, ACTIVE, c.locator, c.blob) for c in numbered]
-        numbers = following(max([counter, *(c.number for c in numbered)]), self.registry.reused_numbers)
+        numbers = giving(self.start(counter), self.registry, held)
         rows += [Row(number, ACTIVE, candidate.locator, candidate.blob) for candidate, number in zip(unnumbered, numbers)]
         found = Places(()).taken(rows)
         if found is not None:
             raise taken(found)
         return rows
+
+    def start(self, counter: int) -> int:
+        """The number that the documents stating none are numbered above, `counter` the greatest on record."""
+        return max([counter, *self.claimed])
+
+    def _given_elsewhere(self, candidate: Candidate, head: Head, row: Row) -> Diagnostic:
+        where = f"{self.registry.repo_path(row.locator)} ({row.state})" if row.locator else row.state
+        return _error("E-ADOPT-NUMBER-TAKEN", candidate.path,
+                      f"{head.commit[:12]}, a ledger head this clone holds, gave the number its name states to another document",
+                      f"a number that no ledger head of {self.registry.key} this clone holds gave",
+                      f"{self.registry.entry_id(row.number)} recorded at {where}",
+                      taken_next(self.registry, row.number, candidate.path, False, row.state == RELEASED))
 
     def refused_place(self, head: LedgerHead | None, found: Taken) -> TesseraError:
         """`E-ADOPT-KNOWN` of a candidate whose place another Entry holds (ADR-2.2, *A place holds one Entry*): the very
@@ -290,7 +309,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             errors.append(_error("E-ADOPT-SYMLINK", path, "the path is a symbolic link", "a regular file",
                                  "a symbolic link", "adopt the file the link points to, at its own path"))
             continue
-        if path == "" or full.is_dir():
+        if path == "" or os.path.isdir(full):
             if registry is None:
                 errors.append(_outside(path or ROOT, "a directory outside every registry", declaring_next(path or ROOT))
                               if undeclarable(path) is None else
@@ -306,7 +325,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 else:
                     chosen.setdefault(registry.key, {})[candidate] = None
             continue
-        if not full.exists():
+        if not os.path.exists(full):
             errors.append(_error("E-ADOPT-MISSING", path, "the path does not exist in the working tree",
                                  "an existing file", "nothing", "check the path, or create the file first"))
             continue

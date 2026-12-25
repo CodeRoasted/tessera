@@ -222,6 +222,8 @@ class GitLog:
         assert real is not None, "no git on PATH"
         self.env = {"PATH": path_first(self.bin, os.environ["PATH"]), "TESSR_TEST_GIT_LOG": str(self.log),
                     "TESSR_TEST_REAL_GIT": real, "PYTHONPATH": str(SRC)}
+        self.last_mint = 0.0
+        """How long the last mint took, in seconds, as its caller saw it."""
 
     def case(self, mode: str | None, k: int = 0) -> None:
         """What every `git cat-file --batch` started from now on does (None: relay unaltered)."""

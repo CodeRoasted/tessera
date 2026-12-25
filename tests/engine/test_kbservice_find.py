@@ -587,12 +587,12 @@ def test_ac580_a_query_over_its_budget_is_refused_with_the_same_bytes_in_the_clo
     assert over.find({"registry": "notes", "regex": "filler"})["total"]["passages"] > 0
     matched: list[str] = []
     monkeypatch.setattr(Pattern, "matches_a_line", lambda self, text: matched.append(self.source) or False)
-    started = time.perf_counter()
+    started = time.thread_time()  # this thread's own CPU time, as AC-580 counts it: a wait for a CPU is the machine's load
     with pytest.raises(TesseraError) as refused:
         over.find(query)
-    elapsed = time.perf_counter() - started
+    worked = time.thread_time() - started
     assert refused.value.diagnostics[0].code == "E-FIND-BUDGET" and matched == [], matched
-    assert elapsed < 0.05, f"the refusal over the import took {elapsed * 1000:.1f} ms, over 50 ms"
+    assert worked < 0.05, f"the refusal over the import took {worked * 1000:.1f} ms of CPU, over 50 ms"
 
 
 # -- AC-507, AC-337: the door's tools ----------------------------------------------------------------------------

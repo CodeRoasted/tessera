@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import io
 import os
 import re
@@ -20,7 +21,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                withheld_reason, yes_no)
 
@@ -1199,8 +1200,8 @@ def _parser() -> _Parser:
     purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     exported = commands["kb export"]
     exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
-    exported.add_argument("--policy", default="views.toml", metavar="file",
-                          help="the view policy file (default: views.toml)", kind=FILES)
+    exported.add_argument("--policy", default=POLICY_FILE, metavar="file",
+                          help=f"the view policy file (default: {POLICY_FILE})", kind=FILES)
     exported.add_argument("--tree", default="default", kind=TREE,
                           help="default (default), or a revision; --plan also reads worktree and staged")
     exported.add_argument("--out", metavar="file", help="the file to write (default: <view>.kb.zip)", kind=FILES)
@@ -2332,6 +2333,8 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     if payload.get("counter", payload["floor"]) != payload["floor"]:
         lines.append(f"counter {payload['counter']}: the numbers the join gives above the floor")
     lines.append(f"kept {len(payload['kept'])}" + (": " + ", ".join(payload["kept"]) if payload["kept"] else ""))
+    lines += [f"kept {item['id']}: its path holds {item['number']} ({item['path']})"
+              for item in payload.get("kept_by_path", ())]
     lines.append(f"retired {len(payload['retired'])}" + (": " + ", ".join(payload["retired"]) if payload["retired"] else ""))
     if payload["removed"]:
         lines.append(f"removed, unchanged: {', '.join(payload['removed'])}")
@@ -4152,6 +4155,29 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
 
 
+def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
+    holds records them (ADR-2.2); a validation's are its sync's."""
+    lines = []
+    for item in payload.get("sync", payload).get("passed_over", ()):
+        key, first, last, head = item["registry"], item["first"], item["last"], item["head"]
+        several = first != last
+        passed, them, were = (f"{first} to {last} are", "them", "they were") if several else (f"{first} is", "it", "it was")
+        joins = f"tessr ledger reset {operand(key)} --include {head} --plan"
+        then = (f"if the ledger lost {them}, its owner joins {them}: {joins}; if {were} taken back on purpose, nothing is left "
+                "to do")
+        if item.get("beyond"):
+            greater = ", ".join(run["first"] if run["first"] == run["last"] else f"{run['first']} to {run['last']}"
+                                for run in item["beyond"])
+            them = f"{them} and {greater}"
+            then = (f"if the ledger lost them all, its owner joins them: {joins}; if some were taken back on purpose, its owner "
+                    "joins the last commit before those, which this lists: git log --oneline "
+                    f"{head}; if all were, nothing is left to do")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: {passed} passed over: {head[:12]}, a ledger head this clone "
+                     f"holds, records {them}, and {item['remote']}'s ledger does not\n{paint.next(then, '  ')}")
+    return lines
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4841,6 +4867,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                        if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
+        for line in passed_lines(payload, colour.err):
+            print(colour.errors(line), file=sys.stderr)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK
@@ -5063,7 +5091,7 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     if command == "check" and args.tree == "staged":
         return False
     hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
-    return not (hook.is_file() or hook.is_symlink())
+    return not (os.path.isfile(hook) or os.path.islink(hook))
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5237,6 +5265,20 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
+def _own_policy(client: Any) -> Callable[[Path], bytes]:
+    """How `kb export` reads the policy file under Tessera's own name for it, which no option gave: refused where a link leads
+    it out of the clone."""
+    def read(path: Path) -> bytes:
+        from ..foundation import ownfiles
+
+        found = ownfiles.configured(client.worktree, client.worktree / ownfiles.GIT, Path.cwd() / path)
+        if found is None:
+            absent = errno.EISDIR if os.path.isdir(path) else errno.ENOENT
+            raise OSError(absent, os.strerror(absent), str(path))
+        return found
+    return read
+
+
 def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     """The graph a tree's `POST /v1/graph` answers, as `tessr system graph` asks it (ADR-30.2.2), for `tessr kb export`;
     an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
@@ -5343,7 +5385,7 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client))
+            return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
