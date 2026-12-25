@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -61,9 +62,9 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
-from ..foundation.gitio import Git, Memo, failed
-from ..foundation import ownfiles
-from ..foundation.runtime import Runtime, read_regular, regular, said, write_atomic
+from ..foundation import objectview, ownfiles
+from ..foundation.gitio import Git, Memo, ReaderFailed, failed
+from ..foundation.runtime import Runtime, Unwritten, read_regular, regular, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
@@ -1757,12 +1758,14 @@ a key (`_creation_key`): every record that creation reads is then in the index, 
 (ADR-22.2.4)."""
 
 
-def _creation_key(state: DesiredState, view: checking.LedgerView, coordinate: dict[str, Any]) -> dict[str, Any]:
+def _creation_key(git: Git, state: DesiredState, view: checking.LedgerView, coordinate: dict[str, Any]
+                  ) -> dict[str, Any]:
     """What the Global registry's creation on a judged tree is computed from (`naming.creation`): the tree's stamp
-    (`checking.stamp`, two equal stamps two equal judgements), the Default branch's commit, the Global prefix's floor
-    and the configuration's bytes."""
+    (`checking.stamp`, two equal stamps two equal judgements), the Default branch's commit, the Global prefix's floor,
+    the configuration's bytes and the object view, whose history the creation reads."""
     return {"stamp": coordinate, "default": state.coordinate, "floor": view.floors.get(state.names.prefix),
-            "configuration": hashlib.sha256(state.source or b"").hexdigest()}
+            "configuration": hashlib.sha256(state.source or b"").hexdigest(),
+            "view": git.view().digest}
 
 
 def _unread() -> None:
@@ -2219,7 +2222,6 @@ class Service:
         self._session_queued: str | None = None
         self._session_deadline = float("-inf")
         self._session_ended: Future[bool] | None = None
-        self.history_git = self.git.history()
         self.worktree = worktree
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
@@ -2228,7 +2230,7 @@ class Service:
         self.unserved_heads: Memo[str, bool] = Memo()
         """With the two above, what `_known_heads` hands to each command (ADR-2.2)."""
         self.runtime = Runtime(self.git.git_dir())
-        self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
+        self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes, through=(self.git,))
         self.limit = capacity()
         identity.POOL.size(self.limit.workers)
         scanpool.POOL.size(self.limit.workers)
@@ -2243,6 +2245,17 @@ class Service:
         self._hint_answering = 0
         self._warm: Warm | None = None
         self._warm_files: tuple[Path, ...] | None = None
+
+    def renew_views(self) -> None:
+        """Delete the object views of the clone and of each Scope's store, which another process may have written, and
+        write the clone's (ADR-29.2.5): for the engine once it holds the clone's lock. Where a file that the view copies
+        cannot be read, or the view cannot be written, the engine starts without one: each request asks for the view
+        again, and says why it fails."""
+        git_dir = self.git.git_dir()
+        for path in (git_dir, *(path for _, path, _, _ in _stores(git_dir.joinpath(*foreign_scopes.STORES)))):
+            objectview.clear(path)
+        with contextlib.suppress(ReaderFailed, Unwritten):
+            self.git.view()
 
     default_tree = "worktree"
     """The tree a read names when its request names none."""
@@ -2319,23 +2332,22 @@ class Service:
         them again from the heads it fetched."""
         return checking.reading(self.git, state, refs)
 
-    def judged(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None, read: bool = False) -> tuple[Tree, DesiredState, dict[str, Any]]:
+    def judged(self, tree_label: str, overlay: dict[str, bytes] | None = None, opened: Tree | None = None,
+               read: bool = False) -> tuple[Tree, DesiredState, dict[str, Any]]:
         """The judged tree, the configuration that judges it, chosen as `check` chooses it (UGD-7.1): the desired
         state, or the judged tree's own during a schema bump, a relocation or a declaration, and that choice's
-        configuration line; a tree `check` would not judge past C1 refuses with C1's defects. `git` is the view the
-        tree is read through (the identity of cited sections reads `history_git`); `opened`, a tree an
+        configuration line; a tree `check` would not judge past C1 refuses with C1's defects. `opened`, a tree an
         earlier judgement of the request read, judged again in place of the one `tree_label` names now; `read`, a read
         verb's, which judges the tree by its own configuration where the default branch cannot be located
         (`checking.Unlocated`, ADR-1.2), and never a side effect's."""
-        return self._configured(self._reach(tree_label, overlay, git, opened, read=read))
+        return self._configured(self._reach(tree_label, overlay, opened, read=read))
 
-    def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None, observed: bool = False, read: bool = False, fetches: bool = False) -> checking.Reach:
+    def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, opened: Tree | None = None,
+               observed: bool = False, read: bool = False, fetches: bool = False) -> checking.Reach:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
         `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
         `judged` reads it; `fetches`, a run that makes its own fetch, and reads that one alone (ADR-22.2.5)."""
-        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._view_reader(fetches), overlay,
+        return checking.Reach(self.git, self.index, tree_label, self._cache, self._view_reader(fetches), overlay,
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
@@ -2586,15 +2598,20 @@ class Service:
         for a run that makes its own (`fetches`, ADR-22.2.5)."""
         return self._ledgers_read if fetches else self._answered_view
 
-    def _answered(self, state: DesiredState) -> bool:
-        """Whether the engine's last fetch of the ledgers answers for `state` (`Runtime.answers`), a state read with no
-        default branch located included, whose coordinate is none of a default branch's."""
-        return self.runtime.answers(state.remote, state.coordinate if state.default_branch else None)
+    def _answered(self, state: DesiredState, refs: dict[str, str]) -> bool:
+        """Whether the engine's last fetch of the ledgers answers for a Ledger of `state` that `refs`, the view, lacks
+        (`Runtime.answers`), a state read with no default branch located included, whose coordinate is none of a default
+        branch's. A view that shows a fetch and lacks none has nothing to answer for: git is not asked for the address."""
+        if state.local_mode or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys()):
+            return False
+        return self.runtime.answers(state.remote, self.git.fetch_address(state.remote),
+                                    state.coordinate if state.default_branch else None)
 
     def _answered_view(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
         them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
-        return replace(self._ledgers_read(state), answered=self._answered(state))
+        view = self._ledgers_read(state)
+        return replace(view, answered=self._answered(state, view.refs))
 
     def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers and the floors a judgement reads, as last fetched (or local)."""
@@ -2652,7 +2669,7 @@ class Service:
         state, view, observed, listed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
         heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
-        checked_commit, checked_branch = movesfile.head_and_branch(self.git)
+        checked_commit, checked_branch = self.git.head_and_branch()
         tree = WorktreeTree(self.git, "worktree", checked_commit)
         pending = self._pending(state, heads, tree)
         registries = []
@@ -2753,7 +2770,7 @@ class Service:
         listed = self.allocator(state).trusted()
         view = self.allocator(state).local_view(listed.refs)
         if refresh is None:
-            return state, view, self._answered(state), listed
+            return state, view, self._answered(state, view), listed
         if checking.fetched(state, view) or refresh() is None:
             return state, view, False, listed
         state = self.desired()
@@ -2870,7 +2887,7 @@ class Service:
         if not any(rollout.staged(registry) for registry in state.registries.values()):
             return []
         heads = self._own_heads(state, view)
-        return checking.shape_notices(self.history_git, self.index, state, heads)
+        return checking.shape_notices(self.git, self.index, state, heads)
 
     def _name_notices(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, Any]]:
         """The name notices of `tessr status` (ADR-5.2): those `check` gives the default branch's commit C, a file of a
@@ -2964,10 +2981,10 @@ class Service:
         def judge_tree(registry: Registry, tree: Tree) -> Judgement:
             slot = (registry.key, tree)
             if slot not in judged:
-                judged[slot] = judge(self.history_git, registry, heads[registry.key], tree, self.index)
+                judged[slot] = judge(self.git, registry, heads[registry.key], tree, self.index)
             return judged[slot]
 
-        return identity.CitationJudge(self.history_git, self.index, state, heads, judge_tree)
+        return identity.CitationJudge(self.git, self.index, state, heads, judge_tree)
 
     def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> identity.Report:
         """The identity of cited sections in `tree`; a citation that cannot be judged (a shallow
@@ -3043,7 +3060,7 @@ class Service:
             raise fail("E-CLI-USAGE", "GIT_INDEX_FILE", "an index file names the staged tree only, by absolute path",
                        "--tree staged with an absolute index path", f"--tree {tree_label}, {index_file}",
                        "run it from the commit hook, which names the index: tessr check --tree staged")
-        git = self.history_git.with_index(index_file)
+        git = self.git.with_index(index_file)
 
         buffers = _buffers(overlay)
         editor = changed and proposed is None and (units is not None or bool(buffers))
@@ -3126,7 +3143,7 @@ class Service:
         follows (`Rewrite.follows`) while its working-tree file differs from the index (`_unstaged`), in path order, so that `check
         --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan."""
         named = [self._fix_path(path) for path in paths or []]
-        judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
+        judged = checking.run(self.git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
                               _buffers(None), None, False, plan_shapes=True, first=True)
         outcome = {**{key: value for key, value in judged.to_json().items() if key not in (*FINDING_LISTS, "first")},
                    "exit": judged.findings_exit}
@@ -3223,7 +3240,7 @@ class Service:
                     "rewrites": [item.to_json() for item in finding.rewrites],
                     "planned": _plannable(finding) and inside(finding), "outside": not inside(finding)}
                    for finding in [*errors, *behind, *debt] if finding.rewrites]
-        WorktreeTree(self.history_git, "worktree", head_commit(self.git)).rewritable(list(edits))
+        WorktreeTree(self.git, "worktree", head_commit(self.git)).rewritable(list(edits))
         touched, _, after, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)
         if paid:
             from ..migrations import migrate as migration
@@ -3339,7 +3356,7 @@ class Service:
         the answer `reading`, never the creation computed from every document on the prompt's path."""
         if state.names is None or state.names.key in view.refs:
             return None, True
-        key = _creation_key(state, view, coordinate)
+        key = _creation_key(self.git, state, view, coordinate)
         slot = canonical_json(key)
         with self._hint_lock:
             held = self._hint_creations.get(slot)
@@ -3742,8 +3759,8 @@ class Service:
                 for name in remotes]
             recorded = [self.git.finish(record) for record in records]
             read = [[self.git.finish(process) for process in pair] for pair in started]
-        if (any(done.returncode != 0 for done in (modified, untracked, attributed, configured,
-                                                  *(done for pair in read for done in pair)))
+        if (any(done.returncode != 0 or gitio.broken_ref(done) for done in (
+                modified, untracked, attributed, configured, *(done for pair in read for done in pair)))
                 or shown.returncode not in (0, 1) or (shown.returncode == 1 and shown.stdout)
                 or any(done.returncode not in (0, 1) for done in recorded)):
             return None
@@ -4165,7 +4182,7 @@ class Service:
             raise fail("E-CLI-USAGE", "pairs", "renumber takes one or more pairs", "<from>=<to>…", "none",
                        "send one pair or more; to rewrite every stale citation instead: tessr fix")
         _check_pairs(pairs)
-        tree, state, configuration = self.judged(WORKTREE, git=self.history_git)
+        tree, state, configuration = self.judged(WORKTREE)
         for source, _ in pairs:
             parsed = parse_address(source)
             prefix = parsed.prefix if parsed is not None else provisional_prefix(source.split(".", 1)[0])
@@ -4176,7 +4193,7 @@ class Service:
         heads = self._judged_view(state, tree)
         adopted = released.Renumbered([], [], [], [])
         judgements = self._judge(state, heads, tree)
-        reader = released.Released(self.history_git, self.index, state, judgements, tree)
+        reader = released.Released(self.git, self.index, state, judgements, tree)
         for source, target in pairs:
             adoption = released.adoption_next(reader, source) if released.is_released(reader, source) else None
             self._renumber_target(state, heads, tree, target, adoption)
@@ -4380,7 +4397,7 @@ class Service:
                 if (draft in granted and not state.in_history(citation.path)
                         and (citation.path, citation.line) not in facts.declared):
                     rewrites.append((citation, granted[draft] + citation.address[len(draft):]))
-            freed = released.stale_rewrites(released.Released(self.history_git, self.index, state, judgements, tree),
+            freed = released.stale_rewrites(released.Released(self.git, self.index, state, judgements, tree),
                                             table, state.in_history, held)
             follows.update((citation.location, (movesfile.MOVES_FILE,)) for citation, _ in freed)
             rewrites += freed
@@ -4388,7 +4405,7 @@ class Service:
             return [], set()
         named = (naming_rows.judge_names(self.git, state, heads[state.names.key], tree, self.index)
                  if state.names is not None else None)
-        targets = checking.Targets(self.history_git, self.index, state, self._judge(state, heads, tree), named, tree)
+        targets = checking.Targets(self.git, self.index, state, self._judge(state, heads, tree), named, tree)
         kept = sorted([(citation, new) for citation, new in rewrites
                        if targets.of(new) is None or targets.own(citation.rewritten(new))], key=_location)
         return kept, {path for citation, _ in kept for path in follows.get(citation.location, ())}
@@ -4397,7 +4414,7 @@ class Service:
         """Sync's rewrite of every stale Citation of the working tree, as `tessr fix` rewrites it: the rewrites, and
         the paths whose change they follow (`_stale_rewrites`) and the index does not hold yet (`_unstaged`), which
         sync's `next:` commits with them."""
-        tree, state, _ = self.judged(WORKTREE, git=self.history_git)
+        tree, state, _ = self.judged(WORKTREE)
         rewrites, follows = self._stale_rewrites(state, self._judged_view(state, tree), tree)
         self._write_rewrites(tree, _citation_edits(rewrites))
         return _rewrites_json(rewrites), self._unstaged(follows)
@@ -4497,7 +4514,7 @@ class Service:
             raise fail("E-CLI-USAGE", "tessr fix confirm", "confirm takes one or more addresses, each once",
                        "each address once", f"{', '.join(twice)} given twice" if twice else "no address",
                        "name each address once: tessr fix confirm <address>…")
-        tree, state, configuration = self.judged(WORKTREE, git=self.history_git)
+        tree, state, configuration = self.judged(WORKTREE)
         heads = self._judged_view(state, tree)
         report = None
         held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
@@ -4553,13 +4570,13 @@ class Service:
         """The registry of `address`, the global registry's included, once it resolves in `tree` against `heads`
         (every declared ledger's head)."""
         resolve_address(state, tree, address, self.index,
-                        judge=lambda registry: judge(self.history_git, registry, heads[registry.key], tree, self.index),
+                        judge=lambda registry: judge(self.git, registry, heads[registry.key], tree, self.index),
                         reasons=lambda registry: ledger.reasons_of(self.git, heads[registry.key]),
                         releases=lambda registry: ledger.release_epochs(self.git, heads[registry.key].commit),
-                        removal=lambda registry, entry: removing_commit(self.history_git, registry, entry.row,
+                        removal=lambda registry, entry: removing_commit(self.git, registry, entry.row,
                                                                         tree.commit, state.coordinate, self.index),
                         successors=lambda registry: ledger.successors(heads[registry.key], state.as_declared),
-                        named=lambda: naming_rows.judge_names(self.history_git, state, heads[state.names.key],
+                        named=lambda: naming_rows.judge_names(self.git, state, heads[state.names.key],
                                                               tree, self.index))
         parsed = parse_address(address)
         prefix = parsed.prefix if parsed is not None else provisional_prefix(address.split(".", 1)[0])
@@ -5178,6 +5195,7 @@ class Service:
             return listed
 
         allocator.settle_published()
+        address = self.git.fetch_address(remote)
         listed = fetch()
         allocator.asks = word is not None
         gone = allocator.gone(listed, (word or NO_WORD).returned)
@@ -5188,7 +5206,7 @@ class Service:
             allocator.accept(listed)
         self._lazy_paused_until = float("-inf")
         tip = self.git.resolve(_tracking(remote, branch)) if branch else None
-        self.runtime.fetch_answered(remote, tip)
+        self.runtime.fetch_answered(remote, address, tip)
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         return FetchRead(remote, branch, held, now, tracked, tip, repaired, gone)
 
@@ -5521,7 +5539,7 @@ class Service:
         for key in groups:
             head = view.get(key)
             parent = ledger.first_parent(self.git, head) if head is not None else None
-            if parent is None:
+            if parent is None or not self.git.has_commit(parent):  # a shallow fetch brings the head alone
                 return None
             read = ledger.read_heads(self.git, [head, parent])
             if any(found is None or found.minter_clone != clone_id for found in read.values()):
@@ -6861,12 +6879,12 @@ class Service:
         before, which shows that the ledgers were fetched (`Reach.observed`); nothing is read from it here and nothing is
         written. Judged once per coordinate within the request (`_judged_once`): the apply of a validation
         reuses its plan's judgement while nothing the judgement reads moved."""
-        tree = open_tree(self.history_git, WORKTREE, "")
-        reach = checking.Reach(self.history_git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree,
+        tree = open_tree(self.git, WORKTREE, "")
+        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree,
                                observed=True)
 
         def judged(reach: checking.Reach) -> list[Diagnostic]:
-            found = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
+            found = checking.run(self.git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
                                  overlay=reach.overlay, reach=reach, refreshed=True, validating=True)
             return [error for error in [*found.errors, *found.unfinished] if error.code != "E-MOVES-DRAFTING"]
 
@@ -6878,11 +6896,11 @@ class Service:
             left = judged(reach)
             after = self._as_finished(state, reach.configured[0], heads, {error.path for error in left}, finals) if left and state is not None else {}
             if after:
-                left = judged(checking.Reach(self.history_git, self.index, WORKTREE, self._cache, self._ledgers_read,
+                left = judged(checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read,
                                              after, observed=True))
             return [error for error in left if error.path not in finals.values()]
 
-        left = findings() if state is None else self._judged_once("validation", self.history_git, tree, state, (),
+        left = findings() if state is None else self._judged_once("validation", self.git, tree, state, (),
                                                                    findings)
         if left:
             counted = quantity(len(left), "finding", "findings")
@@ -7278,7 +7296,7 @@ class Service:
             return []
         tree = tree if tree is not None else WorktreeTree(self.git, "worktree", head_commit(self.git))
         extra = {"resolved": resolved} if resolved is not None else {}
-        return checking.landing_lines(self.history_git, state, tree, self._judge(state, heads, tree),
+        return checking.landing_lines(self.git, state, tree, self._judge(state, heads, tree),
                                       lambda: self._citation_judge(state, heads), **extra)
 
     def _record_moves(self, state: DesiredState) -> list[dict[str, Any]]:
@@ -7479,7 +7497,7 @@ class Service:
         granting = {(path, line, start) for path, changes in edits.edits.items() for line, start, _, _ in changes}
         judging = state
         if tree.read(REGISTRIES_FILE) not in (None, state.source):  # the rewrites are judged as `_stale_apply` judges
-            _, judging, _ = self.judged(WORKTREE, git=self.history_git, opened=tree)
+            _, judging, _ = self.judged(WORKTREE, opened=tree)
         stale = [(citation, new) for citation, new
                  in self._stale_rewrites(judging, heads if judging is state else self._judged_view(judging, tree), tree)[0]
                  if (citation.path, citation.line, citation.start) not in granting]
@@ -8158,7 +8176,7 @@ class Service:
         if not plan_only:
             return {"plan": False, "registries": reports, **held, **self._passed_over(state)}
         above = any("above_view" in row for report in reports for row in report["adopted"])
-        leave, pairs = released.adoption_notes(released.Released(self.history_git, self.index, state, judgements, tree),
+        leave, pairs = released.adoption_notes(released.Released(self.git, self.index, state, judgements, tree),
                                                heads, [(state.registries[report["registry"]], row["id"], row["path"])
                                                        for report in reports for row in report["adopted"]
                                                        if "at" not in row])
@@ -9500,6 +9518,17 @@ class Service:
         self.index.clear()
         self._warm = None
         return {"rebuilt": True}
+
+    def drop_index(self) -> bool:
+        """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may
+        have caused (ADR-29.2.5)."""
+        self.rebuild_index()
+        self._cache.clear()
+        with self._hint_lock:
+            self._hint_tables.clear()
+            self._hint_creations.clear()
+            self._hint_sets = hints.TokenSets(self.index)
+        return True
 
     # -- form migrations ------------------------------------------------------------------------
 
@@ -12051,7 +12080,7 @@ class Service:
         except DesiredAbsent as exc:
             state = replace(validate_worktree(self.git), coordinate=exc.commit, default_branch=exc.branch)
             first = True
-        commit = self.git.resolve(revision)
+        commit = self.git.revision(revision)
         if commit is None:
             raise fail("E-CLI-USAGE", "<commit>", "the horizon names no commit of this clone", "a revision git resolves",
                        quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "
@@ -12081,8 +12110,8 @@ class Service:
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))
         refused = horizons.start_refusal(
-            self.history_git, self.index, state, heads, judged, commit,
-            lambda at: checking.lineage_at(self.history_git, self.index, at, self._cache, self._ledgers_read)) \
+            self.git, self.index, state, heads, judged, commit,
+            lambda at: checking.lineage_at(self.git, self.index, at, self._cache, self._ledgers_read)) \
             if not first and commit != start else None
         if refused is not None:
             raise TesseraError(refused)
@@ -12424,7 +12453,7 @@ class Service:
                 else None)
         landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
                                 "and restore again", fetches=True)
-        if registry.kind == "directory" and last is not None and last.returncode == 0 and last.text.strip():
+        if registry.kind == "directory" and last is not None and last.text.strip():
             put = (f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && git commit -m "
                    f"{operand(f'Put back {found.entry_id} at {path}')}")
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "

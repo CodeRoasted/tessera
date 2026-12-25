@@ -27,7 +27,7 @@ from .granted import committer_day, next_commit_day
 from .granting import LandedNumbers
 from .index import DerivedIndex
 from .names import Creation
-from .trees import DEFAULT, CommitTree, Tree, history_cut
+from .trees import DEFAULT, CommitTree, Tree, history_cut, holds_start
 
 
 RECORDS = "publish-floors"
@@ -231,7 +231,7 @@ def adoption_base(git: Git, coordinate: str | None, commit: str | None) -> str |
     own, or an unrelated history) reads `coordinate`'s, the history convergence reads once the declaration lands."""
     if coordinate is None or commit is None or commit == coordinate:
         return coordinate
-    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").lines
+    out = git.check("rev-list", "--first-parent", "--boundary", coordinate, f"^{commit}").lines
     lines = [line for line in out if line]
     if not lines:
         return coordinate
@@ -274,7 +274,7 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
             for number, (commit, path, blob) in sorted(stated["removed"].items()) if number not in held]
     pending = {number: path for number, path in sorted(stated["present"].items()) if number not in held}
     if pending:
-        found = git.history().object_ids([f"{base}:{path}" for path in pending.values()])
+        found = git.object_ids([f"{base}:{path}" for path in pending.values()])
         rows.extend(ledger.Row(number, ledger.REMOVED, registry.locator(path), found[f"{base}:{path}"][0])
                     for number, path in pending.items())
     return sorted(rows, key=lambda row: row.number)
@@ -314,7 +314,6 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     stored = _kept(index, key)
     if stored is not None:
         return stored
-    view = git.history()
     held: dict[int, set[str]] = {}
     cuts: dict[str, list[int]] = {}
     for number, commit in registry.reused:
@@ -325,13 +324,13 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     if start is not None:
         if start != base and not git.is_ancestor(start, base):
             return _stored(index, key, {}, {}, {}, {})
-        listed = view.check("ls-tree", "-r", "-z", "--name-only", start, "--", registry.path).stdout
+        listed = git.check("ls-tree", "-r", "-z", "--name-only", start, "--", registry.path).stdout
         for path in (name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name):
             number = _numbered(registry, path)
             if number is not None:
                 held.setdefault(number, set()).add(path)
         walk.append(f"^{start}")
-    out = view.check(*walk, "--", registry.path).stdout
+    out = git.check(*walk, "--", registry.path).stdout
     last: dict[int, tuple[str, str]] = {}
     returns: list[tuple[int, str, str, str, str]] = []
     for commit, changes in _name_status(out):
@@ -368,12 +367,12 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     gone = {number: found for number, found in last.items() if not held[number]}
     specs = [*(f"{commit}^1:{path}" for commit, path in gone.values()),
              *(spec for _, before, ended, after, began in returns for spec in (f"{ended}^1:{before}", f"{began}:{after}"))]
-    blobs = view.object_ids(specs) if specs else {}
+    blobs = git.object_ids(specs) if specs else {}
     removed = {number: (commit, path, blobs[f"{commit}^1:{path}"][0]) for number, (commit, path) in gone.items()}
     present = {number: min(paths, key=_path_bytes) for number, paths in held.items() if paths}
     pairs = [(found, blobs[f"{found[2]}^1:{found[1]}"][0], blobs[f"{found[4]}:{found[3]}"][0]) for found in returns]
     differ = [(found, left, right) for found, left, right in pairs if left != right]
-    contents = view.read_objects(sorted({f"{blob}" for _, left, right in differ for blob in (left, right)})) \
+    contents = git.read_objects(sorted({f"{blob}" for _, left, right in differ for blob in (left, right)})) \
         if differ else {}
     conflicts: dict[int, tuple[str, str, str, str]] = {}
     for (number, before, ended, after, began), left, right in differ:
@@ -444,7 +443,7 @@ def added_by(git: Git, index: DerivedIndex, state: DesiredState, registry: Regis
 def _held_start(git: Git, state: DesiredState) -> str | None:
     """The start in force where this clone holds it; None in a shallow clone cut above it, whose boundary ends each read
     before it would."""
-    return state.horizon if state.horizon is not None and git.has_commit(state.horizon) else None
+    return state.horizon if holds_start(git, state.horizon) else None
 
 
 def _history_key(registry: Registry, base: str, start: str | None, cut: str | None = None) -> dict[str, Any]:
@@ -547,7 +546,7 @@ def history_report(git: Git, registry: Registry, base: str,
     process for the commits' days, then one count of `base`'s first-parent commits and one per deleting commit after
     it, the horizon being the deletion with the fewest after it."""
     commits = sorted({commit for _, ended, _, began in conflicts.values() for commit in (ended, began)})
-    stamps = git.check("--no-replace-objects", "show", "-s", "--format=%H %ct", *commits).text.split()
+    stamps = git.check("show", "-s", "--format=%H %ct", *commits).text.split()
     days = {stamps[at]: ledger.utc_day(int(stamps[at + 1])) for at in range(0, len(stamps), 2)}
     total = _first_parent_count(git, base)
     after = {ended: _first_parent_count(git, f"{ended}..{base}") for ended in {found[1] for found in conflicts.values()}}
@@ -556,7 +555,7 @@ def history_report(git: Git, registry: Registry, base: str,
 
 
 def _first_parent_count(git: Git, revisions: str) -> int:
-    return int(git.check("--no-replace-objects", "rev-list", "--first-parent", "--count", revisions).text.strip())
+    return int(git.check("rev-list", "--first-parent", "--count", revisions).text.strip())
 
 
 def history_refusal(git: Git, registry: Registry, base: str, conflicts: dict[int, tuple[str, str, str, str]],
