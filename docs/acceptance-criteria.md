@@ -17969,15 +17969,13 @@ One elevated account proves it, that of a hosted runner. A is that account. Only
 
 ## AC-draft-636865-1 — A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows
 
-Decided, not built.
-
 A remote holds its fingerprint, a directory Registry `adr`, its Ledger and `ADR-1`, whose text writes `Keel`. A clone
 `me` has fetched it. A colleague lands `[global]`, key `words`, prefix `WORD`, with an empty table in `docs/lexicon.md`,
 converges it, binds `Vault`, `WORD-1`, lands its row, binds `Keel`, `WORD-2`, and lands its row with that of `Vault`
 taken out and no retirement. A plain `git pull` in `me` brings the commits and not the Ledger. `offline` is `me` with a
 remote that holds no repository. The **reads** are `tessr find words Keel`, `find words --n 2`, `find --every-registry
 Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and the MCP door's `find` and `list` of
-`words`, its `brief`, `cites` and `citers` of `Keel`, `resolve` of `WORD-2` and `kinds`.
+`words`, its `brief` of `Keel`, `cites`, `citers` and `resolve` of `WORD-2`, and `kinds`.
 
 - **Fetched first.** In a new copy of `me` for each, every read, and `tessr brief ADR-1 --json`, answers from the
   Ledger, `Keel` being `WORD-2`, in `--json` where its text prints no number, and with no notice and no `missing`. The
@@ -17999,24 +17997,24 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   pulled `[global]` with the rows of `Vault` and `Keel` before anybody converged; and `[global]` landed with rows that
   nobody ever converged.
 - **A fetch that answers without it.** With the Ledger of `words` deleted on the remote before `me` fetches, as in a
-  fork, every read but `brief` and `resolve` of `WORD-2` exits 0, and `Keel` is `WORD-1` where it is named. `kinds`
-  gives `words` `counter` `null` and `highest` `WORD-1`. The `--json` of each, that of `tessr check` and the door hold
-  `"missing"`, `[{"registry": "words", "landed": null, "commit": null}]`. `tessr find words Keel`, `tessr resolve
-  WORD-1`, and `tessr find words --n 2`, which finds nothing, print on standard error, once, `tessr: notice[ledger]:
-  words: this clone holds no ledger of words: its numbers here only count the rows`, then `  next: tessr explain
-  E-ALLOC-ABSENT`. `tessr brief Keel`, `tessr brief ADR-1`, `tessr check` and the prompt's note print no number and no
-  notice. `brief` and `resolve` of `WORD-2` are refused `E-CHECK-LEDGER`, their `next:` as below. `tessr system hint
-  --json` holds the list under `"missing_ledgers"`. So it is, with no fetch, in a second clone of a repository in Local
-  mode.
+  fork, every read but those of the id `WORD-2` exits 0, and `Keel` is `WORD-1` where it is named. `kinds` gives `words`
+  `counter` `null` and `highest` `WORD-1`. The `--json` of each, that of `tessr check` and the door hold `"missing"`,
+  `[{"registry": "words", "landed": null, "commit": null}]`. `tessr find words Keel`, `tessr resolve WORD-1`, and `tessr
+  find words --n 2`, which finds nothing, print on standard error, once, `tessr: notice[ledger]: words: this clone holds
+  no ledger of words: its numbers here only count the rows`, then `  next: tessr explain E-ALLOC-ABSENT`. `tessr brief
+  Keel`, `tessr brief ADR-1`, `tessr check` and the prompt's note print no number and no notice. The reads of the id
+  `WORD-2` are refused `E-CHECK-LEDGER`, their `next:` that of the offline clause. `tessr system hint --json` holds the
+  list under `"missing_ledgers"`. So it is, with no fetch, in a second clone of a repository in Local mode, the `next:`
+  of those refusals being that of the export there.
 - **A declaration that has not landed.** In a clone whose Default branch declares no `[global]`, on the colleague's
   branch, `tessr find words Keel` and `tessr resolve WORD-1` answer from the rows with the notice of the count, their
   `next:` `if the declaration has landed: tessr system fetch; if not, land it`. `tessr check` exits 0, with no notice
   and no `missing`.
 - **Each number says that it is a count.** In the fork, every object of an answer in `--json` or through the MCP door
   that itself holds the number `WORD-1` holds `"uncertain": ["WORD-1"]`: a hit of `find`, `node` and `resolved` in the
-  `brief` of `Keel`, the item for `Keel` in the `cites` of `ADR-1` and in its brief, each of the `citers` of `Keel`, the
-  answer of `resolve`, an entry of `list`, the row of `kinds` and an item of the hint. No object without such a number
-  holds it. With the Ledger in the clone, no answer does. On the branch of the clause above, `find`, `brief` and
+  `brief` of `Keel`, the item for `Keel` in the `cites` of `ADR-1` and in its brief, each of the `citers` of `WORD-1`,
+  the answer of `resolve`, an entry of `list`, the row of `kinds` and an item of the hint. No object without such a
+  number holds it. With the Ledger in the clone, no answer does. On the branch of the clause above, `find`, `brief` and
   `resolve` hold it too.
 - **No file.** In `offline`, in the fork, in that Local mode clone and on that branch, `tessr system graph`, and `tessr
   kb export` of a view that includes `adr` alone, exit 2 with `E-CHECK-LEDGER` at `refs/tessera/alloc/words`, and write
@@ -18034,12 +18032,12 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   declares`, then `  next: fetch the ledgers: tessr system fetch; if this notice stays: tessr adopt docs/lexicon.md
   --plan`. Their `--json`, and the door's `find` and `list` of `words`, hold `"unregistered"`, `{"registry": "words",
   "names": ["Quill"], "next": "fetch the ledgers: tessr system fetch; if this notice stays: tessr adopt docs/lexicon.md
-  --plan"}`. `brief`, `cites` and `citers` of `Quill` exit 1 with `E-ENTRY-UNREGISTERED`, their `next:` `fetch the
-  ledgers: tessr system fetch; if it is still refused: tessr adopt docs/lexicon.md#Quill --plan`. `tessr find words
-  Keel` prints no notice and holds no `unregistered`. Online, each does the same and runs no git fetch. After `tessr
-  system fetch`, `Quill` is `WORD-4`, and nothing of this is said.
+  --plan"}`. `brief` of `Quill` exits 1 with `E-ENTRY-UNREGISTERED`, its `next:` `fetch the ledgers: tessr system fetch;
+  if it is still refused: tessr adopt docs/lexicon.md#Quill --plan`. `tessr find words Keel` prints no notice and holds
+  no `unregistered`. Online, each does the same and runs no git fetch. After `tessr system fetch`, `Quill` is `WORD-4`,
+  and nothing of this is said.
 - **The commands that print a number keep it.** With the Ledger in the clone, the text of `tessr find words Keel`,
   `tessr resolve WORD-2` and `tessr status words` holds `WORD-2`, and that of `tessr brief Keel` does not.
-- **The cost.** In a clone that holds every Ledger, each command among the reads, `tessr status`, `tessr check` and
-  `tessr system hint` start as many git processes as in a twin whose colleague never moved a name, with as many commits,
-  files and rows.
+- **The cost.** In a clone that holds every Ledger, where a commit put the row of `Keel` above that of `Vault`, each
+  command among the reads, `tessr status`, `tessr check` and `tessr system hint` start as many git processes as in a
+  twin whose rows kept their order, with as many commits, files and rows.
