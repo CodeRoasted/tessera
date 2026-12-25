@@ -12,7 +12,7 @@ import re
 import pytest
 
 from support.paste import judge
-from support.texts import sources, texts
+from support.texts import constants, sources, texts
 
 CONFIG = ".tessera/registries.toml"
 PATHS = r"\{\}(?: \{\})*"
@@ -99,18 +99,6 @@ FISH = "tessr system completion fish > "
 """The one redirection printed: it writes the completion file that its own line names, which `tessr` alone writes."""
 
 
-def constants(modules: dict[str, str]) -> dict[str, str]:
-    """Each string constant that one module or more binds at its top to one same text."""
-    held: dict[str, set[str]] = {}
-    for source in modules.values():
-        for node in ast.parse(source).body:
-            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                for name in node.targets:
-                    if isinstance(name, ast.Name) and name.id.isupper():
-                        held.setdefault(name.id, set()).add(node.value.value)
-    return {name: next(iter(found)) for name, found in held.items() if len(found) == 1}
-
-
 @functools.cache
 def package() -> tuple[dict[str, str], dict[str, str]]:
     """The package's modules, read once, and their constants."""
@@ -118,23 +106,10 @@ def package() -> tuple[dict[str, str], dict[str, str]]:
     return modules, constants(modules)
 
 
-def spelled(source: str, known: dict[str, str]) -> str:
-    """`source` with each constant that an f-string formats bare written in its place, so that a text names the file
-    that it prints."""
-    class Spell(ast.NodeTransformer):
-        def visit_JoinedStr(self, node: ast.JoinedStr) -> ast.AST:
-            node.values = [ast.copy_location(ast.Constant(known[part.value.id]), part)
-                           if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
-                           and part.value.id in known and part.conversion == -1 else part for part in node.values]
-            return self.generic_visit(node)
-
-    return ast.unparse(Spell().visit(ast.parse(source)))
-
-
 @functools.cache
 def printed(source: str) -> tuple[tuple[str, str], ...]:
     """Each text of a module, its constants written in it, with the function that holds it."""
-    return tuple((function, text) for _, function, text in texts(spelled(source, package()[1])))
+    return tuple((function, text) for _, function, text in texts(source, package()[1]))
 
 
 def words(tail: str) -> str:
