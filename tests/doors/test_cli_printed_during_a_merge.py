@@ -178,6 +178,25 @@ def test_a_horizon_landed_too_soon_in_a_merge_comes_out_of_it_and_lands_after_it
     assert at.run(command).returncode == 0 and at.commits(ended) == [[CONFIG]], at.story()
 
 
+def test_the_way_out_of_a_merge_whose_file_is_damaged_keeps_its_readers_work(world, tmp_path):
+    # refs: ADR-26.2.24.2, ADR-29.2.5
+    at = renumbered(world, tmp_path)
+    begin(at, "merge-conflict")
+    write_lf(at.repo / CITING, "# Acme\n\nWe follow DEC-1.2, still, and DEC-3.2.\n")
+    world.git(at.repo, "add", CITING)
+    write_lf(at.repo / PARTLY, f"both {TOKEN}\n")
+    write_lf(at.repo / "new.txt", f"new {TOKEN}\n")
+    write_lf(at.repo / "docs/half.md", f"# Half {TOKEN}\n")
+    world.git(at.repo, "add", "--", PARTLY, BROUGHT, SECOND, "new.txt", "docs/half.md")
+    write_lf(at.repo / ".git/MERGE_HEAD", "damaged\n")
+    before = tree(at), index(at)
+    refused = at.tessr("check", "--tree", "staged")
+    assert refused.code != 0 and "error[E-GIT]" in refused.err and "MERGE_HEAD" in refused.err, at.story()
+    for command in commands(refused.err.splitlines()[-1].strip().removeprefix("next: ")):
+        at.run(command)
+    assert (tree(at), index(at)) == before, "the way out has taken its reader's work\n" + at.story()
+
+
 UNNUMBERED = "docs/specs/notes.md"
 
 
