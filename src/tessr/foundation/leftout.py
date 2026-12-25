@@ -6,8 +6,8 @@ says otherwise.
 
 What is a file's failure (`failure_of`): any `Exception` a reader raises of the text it was given, a defect nobody has
 met. Never a refusal (`TesseraError`, a git object that cannot be read among them), a lack of memory, an error of the
-system or a refused process, which say nothing of the file, nor an interrupt, which is no `Exception`: each is the
-request's own."""
+system, a refused process or a refused thread, which say nothing of the file, nor what any of them caused; nor an
+interrupt, which is no `Exception`. Each is the request's own."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ from .errors import Diagnostic, TesseraError
 
 REASON_CHARACTERS = 200
 """The most of a failure's own words a finding quotes: they can hold a text of any length, the file's among them."""
+NO_THREAD = "can't start new thread"
+"""What Python says, in a `RuntimeError`, where the system gives it no thread."""
 
 
 class Failure(NamedTuple):
@@ -60,8 +62,13 @@ def failure_of(exc: Exception) -> Failure | None:
     """`exc` as the failure of the file being read, None when it is the request's."""
     from .gitio import SpawnRefused
 
-    if isinstance(exc, (TesseraError, MemoryError, OSError, SpawnRefused)):
-        return None
+    cause: BaseException | None = exc
+    seen: set[int] = set()
+    while cause is not None and id(cause) not in seen:
+        if isinstance(cause, (TesseraError, MemoryError, OSError, SpawnRefused)) or str(cause) == NO_THREAD:
+            return None
+        seen.add(id(cause))
+        cause = cause.__cause__ or cause.__context__
     said = " ".join(str(exc).split())
     said = f"{type(exc).__name__}: {said}" if said else type(exc).__name__
     if len(said) > REASON_CHARACTERS:
@@ -122,24 +129,15 @@ def reading(path: str) -> Iterator[None]:
 
 @contextlib.contextmanager
 def gathering() -> Iterator[Gathered]:
-    """A read that goes on without the files that fail, and gathers them. Inside another, the files are its own, and the
-    outer one learns only that a reader failed: a base's file is none of the judged tree's."""
+    """A read that goes on without the files that fail, and gathers them. Inside another, or in a request that refuses
+    them, it is the read of a tree that the judged one is only compared with: its files are its own, and an outer read
+    learns only that a reader failed."""
     found = Gathered()
     token = _GATHERED.set((*_GATHERED.get(), found))
     try:
         yield found
     finally:
         _GATHERED.reset(token)
-
-
-@contextlib.contextmanager
-def apart() -> Iterator[Gathered]:
-    """`gathering` inside a read that gathers; in a request that refuses, the files that fail still refuse it."""
-    if _GATHERED.get():
-        with gathering() as found:
-            yield found
-    else:
-        yield Gathered()
 
 
 @contextlib.contextmanager

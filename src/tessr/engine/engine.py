@@ -545,7 +545,7 @@ class Engine:
         """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect,
         or that leaves out a file a reader failed on, is run again, once, with the Derived index deleted
         (`_index_dropped`). What it still leaves out is its `unread` (ADR-draft-32c1f8-13.2.5), but for a check, which
-        holds a finding at each; a read that gives rewrites, or a plan, goes on without no file (`leftout.met`)."""
+        holds a finding at each; a read that gives rewrites, or a plan, leaves out none and is refused (`leftout.met`)."""
         progress.phase = READ
         gathers = progress.request not in REFUSED_UNREAD and not progress.plans
         found = leftout.Gathered()
@@ -556,9 +556,13 @@ class Engine:
 
         def served() -> Any:
             nonlocal found
-            with (gitio.remembering(progress.memory), gitio.requesting(progress.request),
-                  leftout.gathering() if gathers else contextlib.nullcontext(leftout.Gathered()) as found):
-                return gitio.serve(run)
+            try:
+                with (gitio.remembering(progress.memory), gitio.requesting(progress.request),
+                      leftout.gathering() if gathers else contextlib.nullcontext(leftout.Gathered()) as found):
+                    return gitio.serve(run)
+            finally:
+                if found.met:
+                    self.service.drop_warm()
 
         def answered(result: Any) -> Any:
             if not found.files or progress.request == CHECKED:

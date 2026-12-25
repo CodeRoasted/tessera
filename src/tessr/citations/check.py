@@ -4209,9 +4209,9 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                     table = index.entry_addresses(registry, draft.path, tree.read(draft.path), entry_id,
                                                   draft.row.key if draft.row is not None else None)
                     documents[entry_id] = DraftDocument(False, tuple(
-                    Diagnostic(error["code"], f"{draft.path}:{error['line']}:{error['column']}", error["message"],
-                               error["expected"], error["found"], error["next"], path=draft.path)
-                    for error in table["errors"]), tuple(node[0] for node in table["nodes"]))
+                        Diagnostic(error["code"], f"{draft.path}:{error['line']}:{error['column']}", error["message"],
+                                   error["expected"], error["found"], error["next"], path=draft.path)
+                        for error in table["errors"]), tuple(node[0] for node in table["nodes"]))
         return documents[entry_id]
 
     def baseline_of(registry: Registry) -> str:
@@ -5081,7 +5081,7 @@ def changed_declarations(git: Git, index: DerivedIndex, state: DesiredState, nam
     if named is None or changed is None or base_tree is None or not (REGISTRIES_FILE in changed
                                                                      or any(map(state.names.declares_in, changed))):
         return set()
-    with leftout.apart():
+    with leftout.gathering():
         base = judge_names(git, base_state(git, state, base_tree.commit), heads_before.get(state.names.key), base_tree,
                            index)
     return {state.names.entry_id(number) for number in changed_entries(named, base)}
@@ -5105,7 +5105,7 @@ class Edited:
         """Adds what differs between the documents of `entry_id` in the two trees, each its path, its row key and its
         bytes."""
         current, refused = _nodes(index, registry, entry_id, *now)
-        with leftout.apart():
+        with leftout.gathering():
             previous, was_refused = _nodes(index, registry, entry_id, *before)
         differing = {address for address in set(current) | set(previous) if current.get(address) != previous.get(address)}
         self.nodes |= differing
@@ -5140,7 +5140,7 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
                for path in changed for registry in state.registries.values()):
         return out
     mine = {draft.entry_id: draft for draft in stated_drafts(state, tree, index.rows)}
-    with leftout.apart():
+    with leftout.gathering():
         theirs = {draft.entry_id: draft for draft in stated_drafts(state, base_tree, index.rows)} \
             if base_tree is not None else {}
     for entry_id in {*mine, *theirs}:
@@ -5306,7 +5306,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         slot = (registry.key, id(judged))
         if slot not in memo:
             head = heads_before.get(registry.key) if judged is base_tree else heads[registry.key]
-            with leftout.apart() if judged is not tree else contextlib.nullcontext():
+            with leftout.gathering() if judged is not tree else contextlib.nullcontext():
                 memo[slot] = judge(git, registry, head, judged, index)
         return memo[slot]
 
@@ -5333,7 +5333,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             changed |= set(tree.overlay)
         elif changed is not None:
             touched = frozenset(changed)
-            with leftout.apart():
+            with leftout.gathering():
                 beneath = base_reach(git, index, cache, view, reach, base, touched, first)
             if beneath is None or any(path.startswith(TESSERA_DIR) for path in touched):
                 changed = None
@@ -5709,7 +5709,7 @@ def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Des
     tree, own = beneath.configured[:2]
     asked = Asked(branch, ignores_before(lists, ignore_lists(git, own, tree, base))
                   if ignore.IGNORE_FILE in touched else lists)
-    with leftout.apart():
+    with leftout.gathering():
         errors = run(git, index, base, False, cache, view, reach=beneath, only=files, first=first, refreshed=refreshed,
                      history=history, asked=asked).errors
     given = {error.subject: error.excess for error in errors}

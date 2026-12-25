@@ -714,7 +714,8 @@ class _Readings:
                 full = self.service.worktree / path
                 if full.is_symlink() or not full.is_file():
                     continue
-                found, title = self._reading(path, full.read_bytes())
+                with leftout.refusing(path):
+                    found, title = self._reading(path, full.read_bytes())
                 if title is not None:
                     self._titles[path] = title
                 dashed.extend(found[0])
@@ -758,7 +759,8 @@ class _Readings:
             full = self.service.worktree / path
             title = self._titles.get(path)
             if title is None and os.path.isfile(full):
-                title = root_title(parse_markdown(full.read_bytes(), tables=True))
+                with leftout.refusing(path):
+                    title = root_title(parse_markdown(full.read_bytes(), tables=True))
             out.append((name, title))
         return out
 
@@ -9483,6 +9485,11 @@ class Service:
         self.index.clear()
         self._warm = None
         return {"rebuilt": True}
+
+    def drop_warm(self) -> None:
+        """The warm graph dropped, which holds what a read left out (`leftout.files`), its citation table being built on
+        first use: the next read reads the file again, and says so."""
+        self._warm = None
 
     def drop_index(self) -> bool:
         """The Derived index deleted with all that this engine remembers of what it read, for a defect that a record may
