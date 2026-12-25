@@ -22,6 +22,7 @@ import threading
 from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from ..foundation.gitio import failed
@@ -151,8 +152,8 @@ def _id_pattern(prefixes: list[str]) -> re.Pattern[str] | None:
 class FileRow:
     """One row: its key, its number when numbered, its title (the plain heading text after the id, or the
     key cell's plain text under `key = "text"`, or the title column's), its range (A17 for a heading row,
-    its own line for a table row), where its key is written, a table row's fields (the hover card's), the
-    1-based column just after a table row's key cell content, less the spaces around it, and the 1-based line of
+    its own line for a table row), where its key is written, a table row's fields (the hover card's), those of
+    the cells it writes, the 1-based column just after a table row's key cell content, less the spaces around it, and the 1-based line of
     the header row of the table that holds a table row, its delimiter row the next (both None for a heading
     row)."""
 
@@ -185,8 +186,12 @@ class RowTable:
     errors: tuple[FormError, ...]
     tables: int = 0
 
+    @cached_property
+    def _by_key(self) -> dict[str, FileRow]:
+        return {row.key: row for row in self.rows}
+
     def find(self, key: str) -> FileRow | None:
-        return next((row for row in self.rows if row.key == key), None)
+        return self._by_key.get(key)
 
     def keys(self) -> list[str]:
         return [row.key for row in self.rows]
@@ -431,10 +436,10 @@ def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.P
         title_index = names.index(form.title_column) if form.title_column in names else None
         for content, written in body:
             cells = cells_under(header, written)
-            values = [plain_text(cell.text, {}) if cell is not None else "" for cell in cells]
+            values = [plain_text(cell.text, {}) for cell in cells]
             cell = cells[key_index]
             column = content.column + (cell.start if cell is not None else len(content.text)) + 1
-            text = values[key_index]
+            text = values[key_index] if cell is not None else ""
             source = document.source[content.line - 1]
             if text == "":
                 errors.append(_rows_error(content.line, column, "the key cell is empty",
@@ -444,7 +449,7 @@ def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.P
             number = number_of(text.rsplit("-", 1)[1]) if form.key == ID_KEY and own.match(text) else None
             if number is not None:
                 key = text
-                title = values[title_index] if title_index is not None else ""
+                title = values[title_index] if title_index is not None and title_index < len(values) else ""
             elif form.key == ID_KEY and others is not None and others.fullmatch(text):
                 errors.append(_rows_error(content.line, column, "a key cell holds another registry's id",
                                           f"an id of prefix {prefixes[0]}, or a text key", text,
@@ -452,7 +457,7 @@ def _table_rows(document, form: RowForm, prefixes: tuple[str, ...], others: re.P
                 continue
             elif form.key == ID_KEY:
                 key = slug(text, slugs)
-                title = values[title_index] if title_index is not None else text
+                title = text if title_index is None else values[title_index] if title_index < len(values) else ""
             else:
                 key, title = slug(text, slugs), text
             fields = tuple(zip(names, values))

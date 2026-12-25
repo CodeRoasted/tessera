@@ -44,6 +44,9 @@ from ..foundation.slug import casefold, category_class
 CODE_INDENT = 4
 TAB_STOP = 4
 REPLACEMENT = "�"
+MAX_DEPTH = 32
+"""The most block quotes and list items inside one another, parentheses inside one another in a link destination, and
+images inside the text of one another (ADR-draft-32c1f8-13.2.1)."""
 
 _TAGNAME = r"[A-Za-z][A-Za-z0-9-]*"
 _ATTRIBUTENAME = r"[a-zA-Z_:][a-zA-Z0-9:._-]*"
@@ -53,11 +56,6 @@ _ATTRIBUTEVALUESPEC = rf"(?:\s*=\s*{_ATTRIBUTEVALUE})"
 _ATTRIBUTE = rf"(?:\s+{_ATTRIBUTENAME}{_ATTRIBUTEVALUESPEC}?)"
 OPENTAG = rf"<{_TAGNAME}{_ATTRIBUTE}*\s*/?>"
 CLOSETAG = rf"</{_TAGNAME}\s*[>]"
-_HTMLCOMMENT = r"<!-->|<!--->|<!--[\s\S]*?-->"
-_PROCESSING = r"[<][?][\s\S]*?[?][>]"
-_DECLARATION = r"<![A-Za-z]+[^>]*>"
-_CDATA = r"<!\[CDATA\[[\s\S]*?\]\]>"
-_HTMLTAG = rf"(?:{OPENTAG}|{CLOSETAG}|{_HTMLCOMMENT}|{_PROCESSING}|{_DECLARATION}|{_CDATA})"
 
 _BLOCK_TAGS = (
     "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|"
@@ -90,11 +88,9 @@ _NON_SPACE = re.compile(r"[^ \t\f\v\r\n]")
 _BULLET_MARKER = re.compile(r"^[*+-]")
 _ORDERED_MARKER = re.compile(r"^(\d{1,9})([.)])")
 _ATX_MARKER = re.compile(r"^#{1,6}(?:[ \t]+|$)")
-_CODE_FENCE = re.compile(r"^`{3,}(?!.*`)|^~{3,}")
+_CODE_FENCE = re.compile(r"^`{3,}(?![^`]*`)|^~{3,}")
 _CLOSING_FENCE = re.compile(r"^(?:`{3,}|~{3,})(?=[ \t]*$)")
 _SETEXT_LINE = re.compile(r"^(?:=+|-+)[ \t]*$")
-_ATX_CLOSING_ONLY = re.compile(r"^[ \t]*#+[ \t]*$")
-_ATX_CLOSING = re.compile(r"[ \t]+#+[ \t]*$")
 _LINE_END = re.compile(rb"\r\n|\n|\r")
 _FRONT_MATTER_OPEN = re.compile(r"---[ \t]*\Z")
 _FRONT_MATTER_CLOSE = re.compile(r"(?:---|\.\.\.)[ \t]*\Z")
@@ -378,9 +374,18 @@ def table_rows(block: "Block") -> tuple[list[TableCell], list[tuple["ContentLine
     return header, [(line, split_row(line.text)) for line in block.lines[2:]]
 
 
-def cells_under(header: list[TableCell], cells: list[TableCell]) -> list[TableCell | None]:
-    """A body row's cells aligned to the header: one per header cell, None where the row is short."""
-    return [cells[index] if index < len(cells) else None for index in range(len(header))]
+class _Cells(list[TableCell]):
+    """The cells a row writes, None at any index past them: a table of short rows under a wide header costs what it
+    writes, never the cells GFM pads it with."""
+
+    def __getitem__(self, index: int) -> TableCell | None:
+        return super().__getitem__(index) if index < len(self) else None
+
+
+def cells_under(header: list[TableCell], cells: list[TableCell]) -> _Cells:
+    """A body row's cells aligned to the header: at most one per header cell, None at an index where the row is
+    short."""
+    return _Cells(cells[:len(header)])
 
 
 class _BlockParser:
@@ -404,6 +409,8 @@ class _BlockParser:
         self.partially_consumed_tab = False
         self.all_closed = True
         self.last_matched_container = self.doc
+        self.depth = 0
+        self.too_deep: list[int] = []
 
     # -- cursor ------------------------------------------------------------------------------------
 
@@ -602,6 +609,10 @@ class _BlockParser:
     def _start(self, container: Block) -> tuple[int, Block]:
         rest = self.line[self.next_nonspace:]
         if not self.indented and self._peek(self.next_nonspace) == ">":
+            if self.depth == MAX_DEPTH:
+                self.too_deep.append(self.line_number)
+                return 0, container
+            self.depth += 1
             self.advance_next_nonspace()
             self.advance_offset(1, False)
             if self._peek(self.offset) in (" ", "\t"):
@@ -617,8 +628,7 @@ class _BlockParser:
             heading = self.add_child("heading", self.next_nonspace)
             heading.level = len(match.group(0).strip())
             content = self.line[self.offset:]
-            stripped = _ATX_CLOSING.sub("", _ATX_CLOSING_ONLY.sub("", content))
-            heading.lines.append(ContentLine(self.line_number, self.offset, stripped))
+            heading.lines.append(ContentLine(self.line_number, self.offset, _without_closing(content)))
             self.advance_offset(len(self.line) - self.offset, False)
             return 2, self.tip
         match = None if self.indented else _CODE_FENCE.match(rest)
@@ -651,8 +661,7 @@ class _BlockParser:
                 heading.level = 1 if match.group(0)[0] == "=" else 2
                 heading.setext = True
                 heading.lines = container.lines
-                siblings = container.parent.children
-                siblings[siblings.index(container)] = heading
+                container.parent.children[-1] = heading  # An open block is its parent's last child.
                 heading.end_line = container.end_line
                 self.tip = heading
                 self.touch(heading, self.line_number)
@@ -666,6 +675,10 @@ class _BlockParser:
         if not self.indented or container.kind == "list":
             data = self._list_marker(container)
             if data is not None:
+                if self.depth == MAX_DEPTH:
+                    self.too_deep.append(self.line_number)
+                    return 0, container
+                self.depth += 1
                 self.close_unmatched_blocks()
                 if self.tip.kind != "list" or not _lists_match(container.list_data, data):
                     listing = self.add_child("list", self.next_nonspace)
@@ -745,6 +758,7 @@ class _BlockParser:
         self.partially_consumed_tab = False
         self.line_number = source.number
         self.line = source.text
+        self.depth = 0
         all_matched = True
         while container.children and container.children[-1].open:
             container = container.children[-1]
@@ -755,6 +769,7 @@ class _BlockParser:
                 break
             if outcome == 2:
                 return
+            self.depth += container.kind in ("block_quote", "item")
         if not all_matched:
             container = container.parent
         self.all_closed = container is self.oldtip
@@ -799,6 +814,15 @@ class _BlockParser:
         return self.doc
 
 
+def _without_closing(content: str) -> str:
+    """The text of an ATX heading without its closing sequence: a run of `#` that opens the text or follows a space or
+    a tab, with the spaces and tabs around it."""
+    kept = content.rstrip(" \t")
+    before = kept.rstrip("#")
+    stripped = before.rstrip(" \t")
+    return stripped if before != kept and (stripped != before or not before) else content
+
+
 def _line_starts(lines: list[ContentLine]) -> list[int]:
     """The offset where each of the content `lines`, at least one, starts once they are joined with a line feed."""
     return list(accumulate((len(line.text) + 1 for line in lines[:-1]), initial=0))
@@ -825,6 +849,8 @@ class Document:
     conflicts: list[tuple[int, int, int, bool]] = field(default_factory=list)
     """Its unresolved merge conflicts, in order, each as its three marker lines (`conflicts`, `_unresolved`) and
     whether one of them stands in a code block of the document as written."""
+    too_deep: list[int] = field(default_factory=list)
+    """Its lines, in order, that would nest deeper than `MAX_DEPTH`: the rest of each is read as a paragraph's text."""
 
     @property
     def size(self) -> int:
@@ -931,7 +957,7 @@ def _blank(line: SourceLine) -> SourceLine:
 def _parsed(lines: list[SourceLine], read: list[SourceLine], tables: bool) -> Document:
     parser = _BlockParser(read, tables)
     root = parser.parse()
-    return Document(lines, root, parser.refmap, parser.definitions)
+    return Document(lines, root, parser.refmap, parser.definitions, too_deep=parser.too_deep)
 
 
 # -- top-level headings, a segment at a time ---------------------------------------------------------
@@ -1183,11 +1209,15 @@ _AUTOLINK = re.compile(r"<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\x00-\x20]*>")
 _EMAIL_AUTOLINK = re.compile(
     r"<([a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
     r"(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*)>")
-_HTML_TAG = re.compile(_HTMLTAG, re.IGNORECASE | re.ASCII)
+_HTML_TAG = re.compile(rf"{OPENTAG}|{CLOSETAG}", _FLAGS)
+_HTML_SPAN = re.compile(r"<(?:(!--)|([?])|(!\[CDATA\[)|(![A-Z]))", _FLAGS)
+_HTML_SPAN_CLOSE = (("-->", 2), ("?>", 2), ("]]>", 9), (">", 3))
+"""How each of `_HTML_SPAN`'s kinds ends, a comment, an instruction, a CDATA section and a declaration: its closer, and
+how far after its `<` the closer is looked for, which a comment's own dashes may belong to (`<!-->`)."""
 _MAIN = re.compile(r"[^\n`\[\]\\!<&*_]+")
-_SPACES_AT_END = re.compile(r" *$")
 _INITIAL_SPACE = re.compile(r"[ \t]*")
-_LINK_TITLE = re.compile(r'"(\\[\s\S]|[^"\x00])*"|\'(\\[\s\S]|[^\'\x00])*\'|\((\\[\s\S]|[^()\x00])*\)')
+_TITLE_STOPS = {'"': re.compile(r'(?<!\\)"'), "'": re.compile(r"(?<!\\)'"), "(": re.compile(r"(?<!\\)[()]")}
+"""What no title runs past, by the character that opens it: its closer, or a second `(`, with no backslash before."""
 _LINK_DEST_BRACES = re.compile(r"<(?:[^<>\n\\\x00]|\\.)*>")
 _LINK_LABEL = re.compile(r"\[(?:[^\\\[\]]|\\.){0,1000}\]", re.DOTALL)
 _SPNL = re.compile(r" *(?:\n *)?")
@@ -1244,7 +1274,7 @@ def _link_destination(subject: str, position: int) -> tuple[str, int] | None:
         return unescape(match.group(0)[1:-1]), match.end()
     if position < len(subject) and subject[position] == "<":
         return None
-    depth = 0
+    depth = 0  # Past `MAX_DEPTH`, what bounds the read of a destination that nothing closes.
     index = position
     while index < len(subject):
         char = subject[index]
@@ -1253,6 +1283,8 @@ def _link_destination(subject: str, position: int) -> tuple[str, int] | None:
             continue
         if char == "(":
             depth += 1
+            if depth > MAX_DEPTH:
+                return None
         elif char == ")":
             if depth == 0:
                 break
@@ -1265,6 +1297,30 @@ def _link_destination(subject: str, position: int) -> tuple[str, int] | None:
     if depth != 0:
         return None
     return unescape(subject[position:index]), index
+
+
+def _link_title_end(subject: str, position: int) -> int | None:
+    """Where the link title that opens at `position` ends, after its closer; None when none does. A backslash takes the
+    character after it into the title, but where that leaves the title with no closer (`"a\\"`), as the reference
+    implementation's pattern reads it by trying again. So the ends are read from the last character the title can
+    reach back to its first, each from the ends of the two after it."""
+    opener = subject[position:position + 1]
+    stops = _TITLE_STOPS.get(opener)
+    if stops is None:
+        return None
+    closer = ")" if opener == "(" else opener
+    stop = stops.search(subject, position + 1)
+    last = stop.start() if stop else len(subject) - 1
+    end = after = None
+    for index in range(last, position, -1):
+        char = subject[index]
+        if char == closer:
+            end, after = index + 1, end
+        elif char == "(" and opener == "(":
+            end, after = None, end
+        else:
+            end, after = (after or end) if char == "\\" else end, end
+    return end
 
 
 def _link_label_length(subject: str, position: int) -> int:
@@ -1312,15 +1368,15 @@ def parse_reference(content: str, refmap: dict[str, tuple[str, str]], position: 
     before_title = after_dest
     position = _SPNL.match(content, after_dest).end()
     title = ""
-    title_match = _LINK_TITLE.match(content, position) if position != before_title else None
+    title_end = _link_title_end(content, position) if position != before_title else None
     at_line_end = None
     last = after_dest
-    if title_match:
-        title = unescape(title_match.group(0)[1:-1])
-        end = _SPACE_AT_LINE_END.match(content, title_match.end())
+    if title_end is not None:
+        title = unescape(content[position + 1:title_end - 1])
+        end = _SPACE_AT_LINE_END.match(content, title_end)
         if end:
             at_line_end = end.end()
-            last = title_match.end()
+            last = title_end
     if at_line_end is None:
         end = _SPACE_AT_LINE_END.match(content, before_title)
         if end is None:
@@ -1362,8 +1418,9 @@ class _Bracket:
     previous_delimiter: _Delimiter | None
     index: int
     image: bool
-    active: bool = True
     bracket_after: bool = False
+    images: int = 0
+    """How many images inside one another its text holds so far."""
 
 
 @dataclass(frozen=True)
@@ -1411,6 +1468,14 @@ class _InlineParser:
         self.brackets: _Bracket | None = None
         self.code_spans: list[tuple[int, int]] = []
         self.links: list[InlineLink] = []
+        self.linked = -1
+        """The piece of the last link's `[`: no `[` before it opens a link, since a link holds no other."""
+        self.last_ticks: dict[int, int] | None = None
+        """Once a run of backticks found no closing one, where the last run of each length starts."""
+        self.unclosed: set[str] = set()
+        """The closers of raw HTML (`_HTML_SPAN_CLOSE`) that the rest of the subject does not hold."""
+        self.marks: list[_Delimiter] = []
+        """The delimiter runs that emphasis took marks of: an opener's from its end, a closer's from its start."""
 
     def _add(self, kind: str, text: str, start: int, end: int) -> int:
         self.pieces.append(_Piece(kind, text, start, end))
@@ -1423,6 +1488,10 @@ class _InlineParser:
         while self.pos < len(self.subject):
             self._parse_one()
         self._process_emphasis(None)
+        for delimiter in self.marks:
+            piece = self.pieces[delimiter.piece]
+            piece.text = piece.text[:delimiter.count]
+            piece.alive = delimiter.count > 0
         out: list[str] = []
         for piece in self.pieces:
             if not piece.alive:
@@ -1441,7 +1510,7 @@ class _InlineParser:
             self.pos += 1
             last = self.pieces[-1] if self.pieces else None
             if last is not None and last.alive and last.kind == "text" and last.text.endswith(" "):
-                last.text = _SPACES_AT_END.sub("", last.text)
+                last.text = last.text.rstrip(" ")
             self._add("break", "", start, self.pos)
             self.pos = _INITIAL_SPACE.match(self.subject, self.pos).end()
         elif char == "\\":
@@ -1492,9 +1561,13 @@ class _InlineParser:
         ticks = _TICKS.match(self.subject, self.pos).group(0)
         after_open = self.pos + len(ticks)
         search = after_open
+        seen: dict[int, int] = {}
         while True:
-            match = _TICKS.search(self.subject, search)
+            possible = self.last_ticks is None or self.last_ticks.get(len(ticks), -1) >= after_open
+            match = _TICKS.search(self.subject, search) if possible else None
             if match is None:
+                if self.last_ticks is None:
+                    self.last_ticks = seen
                 self.pos = after_open
                 self._add("text", ticks, start, self.pos)
                 return
@@ -1506,6 +1579,7 @@ class _InlineParser:
                 self._add("code", content, start, self.pos)
                 self.code_spans.append((start, self.pos))
                 return
+            seen[len(match.group(0))] = match.start()
             search = match.end()
 
     def _parse_angle(self) -> None:
@@ -1517,6 +1591,15 @@ class _InlineParser:
                 text = match.group(0)[1:-1] if kind == "auto" else ""
                 self._add("text" if kind == "auto" else "html", text, start, self.pos)
                 return
+        match = _HTML_SPAN.match(self.subject, self.pos)
+        if match:
+            closer, skipped = _HTML_SPAN_CLOSE[match.lastindex - 1]
+            end = -1 if closer in self.unclosed else self.subject.find(closer, start + skipped)
+            if end >= 0:
+                self.pos = end + len(closer)
+                self._add("html", "", start, self.pos)
+                return
+            self.unclosed.add(closer)
         self.pos += 1
         self._add("text", "<", start, self.pos)
 
@@ -1562,7 +1645,9 @@ class _InlineParser:
             self.delimiters = delimiter.previous
 
     def _process_emphasis(self, stack_bottom: _Delimiter | None) -> None:
-        openers_bottom: dict[tuple[str, int], _Delimiter | None] = {}
+        if self.delimiters is stack_bottom:
+            return  # A link whose text holds no delimiter: the runs before it are not walked.
+        openers_bottom: dict[tuple[str, int], int] = {}
         closer = self.delimiters
         while closer is not None and closer.previous is not stack_bottom:
             closer = closer.previous
@@ -1573,8 +1658,8 @@ class _InlineParser:
             bottom_key = (closer.char, (3 if closer.can_open else 0) + closer.original % 3)
             opener = closer.previous
             found = False
-            while (opener is not None and opener is not stack_bottom
-                   and opener is not openers_bottom.get(bottom_key, stack_bottom)):
+            bottom = openers_bottom.get(bottom_key, -1)
+            while opener is not None and opener is not stack_bottom and opener.piece > bottom:
                 odd = ((closer.can_open or opener.can_close) and closer.original % 3 != 0
                        and (opener.original + closer.original) % 3 == 0)
                 if opener.char == closer.char and opener.can_open and not odd:
@@ -1586,25 +1671,21 @@ class _InlineParser:
                 closer = closer.following
             else:
                 use = 2 if closer.count >= 2 and opener.count >= 2 else 1
-                opener.count -= use
-                closer.count -= use
-                opener_piece = self.pieces[opener.piece]
-                closer_piece = self.pieces[closer.piece]
-                opener_piece.text = opener_piece.text[:len(opener_piece.text) - use]
-                closer_piece.text = closer_piece.text[:len(closer_piece.text) - use]
+                for delimiter in (opener, closer):
+                    if delimiter.count == delimiter.original:
+                        self.marks.append(delimiter)
+                    delimiter.count -= use
                 if opener.following is not closer:
                     opener.following = closer
                     closer.previous = opener
                 if opener.count == 0:
-                    opener_piece.alive = False
                     self._remove_delimiter(opener)
                 if closer.count == 0:
-                    closer_piece.alive = False
                     following = closer.following
                     self._remove_delimiter(closer)
                     closer = following
             if not found:
-                openers_bottom[bottom_key] = old_closer.previous
+                openers_bottom[bottom_key] = old_closer.previous.piece if old_closer.previous is not None else -1
                 if not old_closer.can_open:
                     self._remove_delimiter(old_closer)
         while self.delimiters is not None and self.delimiters is not stack_bottom:
@@ -1618,6 +1699,12 @@ class _InlineParser:
     def _spnl(self) -> None:
         self.pos = _SPNL.match(self.subject, self.pos).end()
 
+    def _pop_bracket(self, images: int) -> None:
+        """Drop the last bracket, whose text, itself included, holds `images` images inside one another."""
+        self.brackets = self.brackets.previous
+        if self.brackets is not None:
+            self.brackets.images = max(self.brackets.images, images)
+
     def _parse_close_bracket(self) -> None:
         start = self.pos
         self.pos += 1
@@ -1625,9 +1712,9 @@ class _InlineParser:
         if opener is None:
             self._add("text", "]", start, self.pos)
             return
-        if not opener.active:
+        if opener.images == MAX_DEPTH if opener.image else opener.piece < self.linked:
             self._add("text", "]", start, self.pos)
-            self.brackets = opener.previous
+            self._pop_bracket(opener.images)
             return
         matched = False
         saved = self.pos
@@ -1642,9 +1729,7 @@ class _InlineParser:
                 before_title = self.pos
                 self._spnl()
                 if self.pos != before_title:
-                    title = _LINK_TITLE.match(self.subject, self.pos)
-                    if title:
-                        self.pos = title.end()
+                    self.pos = _link_title_end(self.subject, self.pos) or self.pos
                 self._spnl()
                 if self._peek() == ")":
                     self.pos += 1
@@ -1667,16 +1752,12 @@ class _InlineParser:
             if written is not None:
                 self.links.append(written)
             self._process_emphasis(opener.previous_delimiter)
-            self.brackets = opener.previous
+            self._pop_bracket(opener.images + opener.image)
             self.pieces[opener.piece].alive = False
             if not opener.image:
-                walker = self.brackets
-                while walker is not None:
-                    if not walker.image:
-                        walker.active = False
-                    walker = walker.previous
+                self.linked = opener.piece
             return
-        self.brackets = opener.previous
+        self._pop_bracket(opener.images)
         self.pos = start + 1
         self._add("text", "]", start, self.pos)
 
@@ -1757,16 +1838,19 @@ def masked_form(data: bytes) -> bytes | None:
     if b"](" not in canonical and b"]:" not in canonical:
         return canonical
     lines = {line.number: line for line in split_lines(canonical)}
-    ranges = []
-    for link in written_links(parse(canonical, tables=True)):
-        line = lines[link.destination_line]
-        ranges.append((line.start + len(line.text[:link.destination_start].encode("utf-8")),
-                       line.start + len(line.text[:link.destination_end].encode("utf-8"))))
     out = []
     position = 0
-    for start, end in sorted(ranges):
+    number = read = at = 0
+    for link in sorted(written_links(parse(canonical, tables=True)),
+                       key=lambda link: (link.destination_line, link.destination_start)):
+        line = lines[link.destination_line]
+        if line.number != number:
+            number, read, at = line.number, 0, line.start
+        start = at + len(line.text[read:link.destination_start].encode("utf-8"))
+        read = link.destination_end
+        at = start + len(line.text[link.destination_start:read].encode("utf-8"))
         out += [canonical[position:start], MASK.encode("ascii")]
-        position = end
+        position = at
     out.append(canonical[position:])
     return b"".join(out)
 

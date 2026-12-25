@@ -55,7 +55,7 @@ import posixpath
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
@@ -72,6 +72,7 @@ from ..config import detect, wildmatch
 from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
+from ..documents.markdown import MAX_DEPTH
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
@@ -106,7 +107,7 @@ from ..registries.names import (Creation, NamesJudgement, changed_entries, defau
 from ..registries.trees import (DEFAULT, CommitTree, IndexTree, Tree, by_prefix, head_commit, merge_heads, open_tree,
                                 parse_raw, shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
-from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
+from .citations import (BINARY_PROBE, TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Refused, Width, citation_table,
                         other_width, scan_bytes, token_pattern)
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
 from .held import Held
@@ -2797,6 +2798,49 @@ def shallow_state_error(registry: Registry, judgement: Judgement, entry: EntrySt
                          registry.path if registry.is_file else locator_path)
 
 
+class Sections:
+    """The nodes of an Entry's document by the segments of their Addresses, so that judging a Citation of a section
+    costs what its Address holds, however many nodes the document has and Citations a file. The id before the segments
+    is not read: a draft's nodes answer for its final id too."""
+
+    def __init__(self, nodes: Iterable[str]):
+        self.root: dict[str, Any] = {}
+        self.listed: dict[int, str] = {}
+        for node in nodes:
+            level = self.root
+            for segment in node.split(".")[1:]:
+                level = level.setdefault(segment, {})
+            level[""] = level.get("", 0) + 1  # No segment is empty: how many nodes stand at this very Address.
+
+    def held(self, address: str) -> int:
+        """How many nodes hold `address`."""
+        level = self.root
+        for segment in address.split(".")[1:]:
+            level = level.get(segment)
+            if level is None:
+                return 0
+        return level.get("", 0)
+
+    def nearest(self, address: str) -> tuple[str, str]:
+        """The nearest existing ancestor of `address`, its Entry's id if no other, and the segments of that one's
+        children as `E-CITE-SECTION` lists them, empty for none."""
+        head, *segments = address.split(".")
+        level = found = self.root
+        size = at = len(head)
+        for segment in segments[:-1]:
+            level = level.get(segment)
+            if level is None:
+                break
+            at += 1 + len(segment)
+            if "" in level:
+                found, size = level, at
+        if id(found) not in self.listed:
+            children = [segment for segment, below in found.items() if segment and "" in below]
+            self.listed[id(found)] = ", ".join(children[:SEGMENTS_LISTED]) + (
+                f" and {len(children) - SEGMENTS_LISTED} more" if len(children) > SEGMENTS_LISTED else "")
+        return address[:size], self.listed[id(found)]
+
+
 @dataclass(frozen=True)
 class RefusedForm:
     """An Entry whose form is refused (ADR-8.2, RUL-167.3): where, by which code (the first form finding of its
@@ -2807,9 +2851,13 @@ class RefusedForm:
     code: str
     nodes: tuple[str, ...]
 
+    @cached_property
+    def sections(self) -> Sections:
+        return Sections(self.nodes)
+
     def held(self, address: str) -> int:
         """How many readable nodes hold `address`."""
-        return self.nodes.count(address)
+        return self.sections.held(address)
 
     def error(self, citation: Citation, entry_id: str) -> Diagnostic:
         """`E-CITE-SECTION` of a Citation of a section no readable node holds, or two do, its message naming the
@@ -3679,13 +3727,29 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                       f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
 
 
-def directive_error(directive: Directive) -> Diagnostic | None:
-    """The one finding of a directive (ADR-8.2), None for one that takes something out and states its reason:
+def refused_error(refused: Refused) -> Diagnostic:
+    """`E-CHECK-DEPTH` (ADR-draft-32c1f8-13.2.1) or `E-CHECK-BINARY` (ADR-draft-32c1f8-13.2.8): a markdown file of the
+    Citation scope that the scan cannot read as a page shows it, once a file, at its first such line, column 1."""
+    location = f"{refused.path}:{refused.line}:1"
+    if refused.code == "E-CHECK-DEPTH":
+        return Diagnostic(refused.code, location, "the file is nested too deep to be read as a page shows it",
+                          f"at most {MAX_DEPTH} block quotes and list items inside one another", f"more than {MAX_DEPTH}",
+                          "nest it less, or, if nothing in the file should cite, list it in citations.exclude and land "
+                          "that change on main first", path=refused.path)
+    return Diagnostic(refused.code, location,
+                      "the file holds a NUL byte, so git calls it binary and its citations are not read",
+                      f"no NUL byte in its first {BINARY_PROBE:,} bytes", "a NUL byte",
+                      "save the file as UTF-8 text with no NUL byte, or, if nothing in it should cite, list it in "
+                      "citations.exclude and land that change on main first", path=refused.path)
+
+
+def directive_error(directive: Directive, takes: bool) -> Diagnostic | None:
+    """The one finding of a directive (ADR-8.2), None for one that takes something out (`takes`) and states its reason:
     `E-IGNORE-UNUSED` for one that takes nothing out, read as if no other directive named its line, whatever its
     reason, since a reason would not keep it; else `E-IGNORE-REASON` for one whose reason is empty. Both are located at
     the directive's word."""
     word, about = directive.word, ("directive", directive.location)
-    if not directive.unread:
+    if not takes:
         why = ("it stands on the last line of its file, so it names no line" if directive.target is None
                else f"line {directive.target} holds no citation, name or link it would take out")
         return Diagnostic("E-IGNORE-UNUSED", directive.location, f"the directive {word} takes nothing out: {why}",
@@ -3942,24 +4006,18 @@ UNCOMMITTED = ", and the line is not committed yet"
 """What `E-CITE-SECTION` adds for a line of the judged tree's own, which no commit introduced yet (ADR-6.2)."""
 
 
-def _section_error(citation: Citation, entry_id: str, nodes: list[str], table_row: bool,
+def _section_error(citation: Citation, entry_id: str, sections: Sections, table_row: bool,
                    read_whole: bool, git: Git, clause: str = "") -> Diagnostic:
     """`E-CITE-SECTION`, naming the nearest existing ancestor and its children's segments, its message
     ending with `clause`: `WRITTEN` only when the judge read the line's introducing commit and found no node there,
     `UNCOMMITTED` for a line not committed yet, nothing when no commit was read (ADR-6.2); outside text
     read whole (`read_whole`, where a code span exempts nothing), and only when a tracked path's file name equals the
     Citation's text (`tracked_names`), its `next:` also offers the code span a file name takes."""
-    parts = citation.address.split(".")
-    existing = set(nodes) | {entry_id}
-    ancestor = next(".".join(parts[:size]) for size in range(len(parts) - 1, 0, -1) if ".".join(parts[:size]) in existing)
-    children = [node[len(ancestor) + 1:] for node in nodes if node.startswith(ancestor + ".")
-                and "." not in node[len(ancestor) + 1:]]
+    ancestor, children = sections.nearest(citation.address)
     if table_row:
         expected = f"{entry_id} itself (a table row holds no address inside it)"
     elif children:
-        listed = ", ".join(children[:SEGMENTS_LISTED])
-        more = f" and {len(children) - SEGMENTS_LISTED} more" if len(children) > SEGMENTS_LISTED else ""
-        expected = f"an address under {ancestor} ({listed}{more})"
+        expected = f"an address under {ancestor} ({children})"
     else:
         expected = f"{ancestor} itself (it has no addressable child)"
     return Diagnostic("E-CITE-SECTION", citation.location,
@@ -4182,6 +4240,10 @@ class DraftDocument:
     table_row: bool
     errors: tuple[Diagnostic, ...]
     nodes: tuple[str, ...]
+
+    @cached_property
+    def sections(self) -> Sections:
+        return Sections(self.nodes)
 
     @property
     def refused(self) -> bool:
@@ -4645,7 +4707,7 @@ def draft_section_verdict(address: str, head: str, facts: Drafts) -> str | None:
     document = facts.document(head)
     if document.table_row:
         return "E-CITE-SECTION"
-    return None if document.refused or address in document.nodes else "E-CITE-SECTION"
+    return None if document.refused or document.sections.held(address) else "E-CITE-SECTION"
 
 
 def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
@@ -4696,17 +4758,19 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
     out = list(report.errors)
     after: dict[Citation, list[Diagnostic]] = {}
     outside = set(behind)
+    read: dict[str, Sections] = {}
     for verdict in report.verdicts:
         found: list[Diagnostic] = []
         if verdict.kind == identity.OUTSIDE:
             parsed = grammar.parse(verdict.citation.address)
             registry = prefixes[parsed.prefix]
             entry = judgements[registry.key].entries[parsed.number]
-            data = judgements[registry.key].data if registry.is_file else tree.read(entry.path)
-            nodes = [node[0] for node in index.entry_addresses(registry, entry.path, data, entry.entry_id,
-                                                                    entry.key)["nodes"]]
-            if verdict.citation.address not in nodes:
-                found.append(_section_error(verdict.citation, parsed.entry_id, nodes, False,
+            if entry.entry_id not in read:
+                data = judgements[registry.key].data if registry.is_file else tree.read(entry.path)
+                read[entry.entry_id] = Sections(node[0] for node in index.entry_addresses(
+                    registry, entry.path, data, entry.entry_id, entry.key)["nodes"])
+            if not read[entry.entry_id].held(verdict.citation.address):
+                found.append(_section_error(verdict.citation, parsed.entry_id, read[entry.entry_id], False,
                                             table.read_whole(verdict.citation), git,
                                             UNCOMMITTED if verdict.uncommitted else WRITTEN))
         elif verdict.diagnostic is not None:
@@ -4807,7 +4871,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                 out.append(from_error(citation, *outside[citation]))
             elif code == "E-CITE-SECTION":
                 document = drafted().document(head)
-                out.append(_section_error(citation, head, list(document.nodes), document.table_row,
+                out.append(_section_error(citation, head, document.sections, document.table_row,
                                           table.read_whole(citation), git,
                                           "" if document.table_row else UNCOMMITTED))
             else:
@@ -4823,7 +4887,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             else:
                 document = drafted().document(draft)
                 final = citation.address.split(".", 1)[0]
-                out.append(_section_error(citation, final, [final + node[len(draft):] for node in document.nodes],
+                out.append(_section_error(citation, final, document.sections,
                                           document.table_row, table.read_whole(citation), git,
                                           "" if document.table_row else UNCOMMITTED))
             continue
@@ -4889,7 +4953,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
         elif parsed.entry_id in unaddressable:
             out.append(unaddressable[parsed.entry_id].error(citation, parsed.entry_id))
         else:
-            out.append(_section_error(citation, parsed.entry_id, [], True, table.read_whole(citation), git))
+            out.append(_section_error(citation, parsed.entry_id, Sections(()), True, table.read_whole(citation), git))
     if named is not None:
         def chain(number: int) -> list[dict[str, Any]]:
             return superseded_by(state, tree, index, lambda registry: judge_tree(registry, tree),
@@ -5506,6 +5570,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     edited = changed_nodes(index, state, tree, base_tree, changed if touched is None else touched, judgements,
                            judge_tree) if base_tree is not None else Edited()
     edited.whole |= redeclared
+    binary = {refused.path for refused in table.refused
+              if refused.code == "E-CHECK-BINARY" and not state.in_history(refused.path)}
     if named is not None and not redeclared:
         table = naming.with_names(git, index, table, state.prefixes(), names, changed)
     if changed is not None:
@@ -5520,7 +5586,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return state.in_history(citation.path) or carried_history(citation.path, getattr(citation, "address", None))
     historic = table.restricted(in_history)
     table = table.restricted(lambda citation: not in_history(citation))
-    errors += [found for found in map(directive_error, table.directives) if found is not None]
+    errors += [refused_error(refused) for refused in table.refused]
+    taking = {(directive.path, directive.line, directive.start) for directive in table.directives if directive.unread}
+    errors += [found for directive in table.directives if (found := directive_error(
+        directive, (directive.path, *(directive.same_as or (directive.line, directive.start))) in taking)) is not None]
     directed = sorted([*table.directives, *historic.directives],
                       key=lambda directive: (directive.path.encode("utf-8", "surrogateescape"), directive.line,
                                              directive.start))
@@ -5584,9 +5653,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  lambda entry: whole and (changed is None or not entry.code.startswith("E-CITE-")
                                                           or entry.path in changed)
-                                 and entry.path not in leftout.files()
                                  and not ((skipped or withheld) and entry.code in (*LINEAGE_CODES, "E-CITE-SECTION")
-                                          and (entry.path, entry.address) in {*(skipped or ()), *withheld}))
+                                          and (entry.path, entry.address) in {*(skipped or ()), *withheld})
+                                 and entry.path not in binary and entry.path not in leftout.files())
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES
                                                    for error in [*kept, *(item.finding for item in ignored)])
     def is_debt(error: Diagnostic) -> bool:
@@ -5596,8 +5665,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
-    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed, {
-        *(path for path, _ in (*(skipped or ()), *withheld)), *leftout.files()})
+    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed,
+                       binary | leftout.files().keys() | {path for path, _ in (*(skipped or ()), *withheld)})
     if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
@@ -6035,9 +6104,9 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
     change), and the commit is refused for that finding, never for the entry. Under `--changed`, `changed`, only when
     the change set holds the configuration or the file the entry names: either change can make the entry stale, and
     the run then judges all of that file's findings. No entry is stale whose file is among `skipped`, those that hold a
-    Citation the merge hook gives no verdict. The reason is the first that holds of: the entry names a folder
-    (`folder_debt_next`), the file is gone, `citations.exclude` or `citations.history` matches it, it holds no such
-    finding. A file gone that the working tree holds unchanged at a new path (`moved_whole`) names `tessr setup
+    Citation the merge hook gives no verdict, and those with a NUL byte, whose findings nobody read. The reason is the
+    first that holds of: the entry names a folder (`folder_debt_next`), the file is gone, `citations.exclude` or
+    `citations.history` matches it, it holds no such finding. A file gone that the working tree holds unchanged at a new path (`moved_whole`) names `tessr setup
     detect`, which carries the entry there. For a file that stands, the removal is a rewrite the engine has proven,
     and it only tightens (ADR-8.2, AC-392): its `next:` is `tessr fix`, and the finding holds the entry's string as
     its one rewrite, which `tessr fix` applies by deleting the entry from the list (`detect.drop_citation_entries`)."""

@@ -30,7 +30,7 @@ from ..registries.names import NamesJudgement, default_declared, judge_names
 from ..registries.trees import CommitTree
 from . import identity, naming
 from .resolution import SKIPPED, skipped, unknown_expected
-from .directives import NAME
+from .directives import taking
 from ..foundation.scope import SCOPE
 from .citations import (BINARY_PROBE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
                         NameCitation, markdown_scope, scope_key)
@@ -1040,7 +1040,7 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
                                                                  sources.records[path]["heads"], addresses, tables)
                           if any(line in scope.unread for line, _, _ in named.pieces)]
     return replace(table, foreign_names=out, scope_keys=keys, unread_foreign_names=taken,
-                   directives=[naming.taking(directive, NAME, taken) for directive in table.directives])
+                   directives=taking(table.directives, naming.taken_by_line(taken)))
 
 
 def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStatus]) -> Diagnostic | None:
