@@ -69,6 +69,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
   own files are opened from the folder, with no link followed, and root asks git rather than parse its objects. Read that
   code first: the shortest way is to give every account what it gives root, in the same functions, so that the two
   branches meet without two readers. What it does not repair for an ordinary account stays yours.
+- H20. Piece 7, the words for a name that cannot be printed: yours: no text of a stranger stands in a `next:` unless it
+  is plain. Root's branch lands first, frozen, with its judge: you land second and change that line, its tests, and
+  ADR-26.2.24.11 with UGD-20.1 where they say otherwise. The message above still shows the name, escaped.
 
 ## Safe exports
 
