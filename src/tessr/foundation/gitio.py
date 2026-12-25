@@ -1617,13 +1617,21 @@ class Git:
         return read_private(self.git_path(name))
 
     def merge_heads(self) -> tuple[str, ...]:
-        """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is."""
-        named = (self.private_file("MERGE_HEAD") or b"").decode("ascii", "replace").split()
-        for item in named:
+        """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is. One that names no
+        commit is damaged: git would end the merge with a commit of one parent."""
+        held = self.private_file("MERGE_HEAD")
+        if held is None:
+            return ()
+        named = held.decode("ascii", "replace").split()
+        for item in named or [""]:
             if not _NAMED_ID.fullmatch(item):
                 raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
                                           "cannot be read", "the id of each merged commit", literal(item),
-                                          "end the merge: git merge --abort"))
+                                          f"write in {operand(str(self.git_path('MERGE_HEAD')))}, one on a line, the id of each "
+                                          f"commit that you were merging, which {operand(str(self.git_path('MERGE_MSG')))} "
+                                          "names; to read an id, where that branch has not moved since: git rev-parse <the "
+                                          "branch merged>; if you cannot find it, keep every file and let the next commit "
+                                          "be no merge: git merge --quit"))
         self.objects([f"{item}^{{commit}}" for item in named])
         return tuple(named)
 
