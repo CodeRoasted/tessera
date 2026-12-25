@@ -10468,8 +10468,8 @@ In `priv`, with `git config tessera.scope.pub.clone <a clone of pub>`:
 In the scopes fixture AC-423 describes, after `pub` retires `ADR-1` with `ADR-3` as its successor and records `ADR-1.2 → ADR-3.1` in
 its `.tessera/moves`, and `priv` fetches:
 
-- `tessr check` in `priv` refuses `pub::ADR-1.2`, `next:` the rewrite `pub::ADR-3.1`; `tessr fix` writes it in
-  `priv`'s file, and nothing outside `priv`;
+- `tessr check` in `priv` refuses `pub::ADR-1.2`, `expected` naming `pub::ADR-3.1` and `next:` `tessr fix`; `tessr fix`
+  writes `pub::ADR-3.1` in `priv`'s file, and nothing outside `priv`;
 - a commit in `priv` that changes another file passes its commit hook; a commit that changes the citing file without
   the rewrite is refused by it;
 - `pub`'s working tree and remote are unchanged.
@@ -17051,3 +17051,74 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
 - **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
+
+## AC-draft-17c682-1 — tessr fix rewrites a foreign section's Citation only where its Scope's history shows one section at the cited Address
+
+On the scopes fixture AC-423 describes, whose `pub` numbers its sections. Each case is a history of `pub`, one commit
+per step, fetched by `priv`, which cites `pub::ADR-1.2`. Unless a case says otherwise, each section keeps its body, and
+each `section` line records its body.
+
+- `tessr fix` writes `pub::ADR-1.3`, and `tessr check` then exits 0, where the section `Second` stands at `.2` and:
+  - moves to `.3` with its `section` line;
+  - has its body edited under the same title, then moves;
+  - is renamed `Deux` with its body kept and no line, then moves;
+  - is renamed `Deux` and edited in one commit, with its `confirm` line, then moves;
+  - is renamed with its `confirm` line and moved in one commit;
+  - stands at `.2` too in the document's earlier path, which `pub`'s Ledger recorded, then moves.
+- `tessr fix` leaves `pub::ADR-1.2` as written and exits 1 where:
+  - `Second` is deleted with no line, `First` is written at `.2`, then moves to `.3` with its line;
+  - `First` replaces `Second` at `.2` with no line, then moves to `.3` with its line;
+  - `Second` moves to `.3` with its line, `Third` is written at `.2`, then is deleted with no line;
+  - `Second` is renamed and edited in one commit with no `confirm` line, then moves;
+  - `Second` moves to `.3` with its line and, in the same commit, a section of the same title and another body takes
+    `.2`, which is deleted later;
+  - a branch merged into `pub`'s default branch held another section at `.2`, in one commit of its own;
+  - another section stood at `.2` in the document's earlier path, which `pub`'s Ledger recorded, or which an exact move
+    left;
+  - a version of the document gives `.2` to two sections;
+  - the only line that leaves `.2` names a title that no version holds there, and no `confirm` line leads to it;
+  - `pub` declared another heading label, or another folder, while the document stood.
+- A version from a commit whose configuration declares no Registry of the prefix counts for nothing: `First` at `.2` in
+  such a commit alone does not stop the rewrite.
+- `tessr fix --plan` plans exactly the rewrites `tessr fix` writes, in each case.
+
+## AC-draft-17c682-2 — tessr fix alone reads a Scope's history, for a rewrite it would write, and leaves the Scope's store as it was
+
+On the scopes fixture AC-423 describes, `pub` having moved `ADR-1.2` to `ADR-1.3` with its line, `priv` having fetched it
+and citing `pub::ADR-1.2`, with each git process recorded:
+
+- `tessr check`, `tessr check --tree staged`, the commit hook, `tessr sync`, `tessr brief pub::ADR-1.2`, the MCP door and
+  the language server ask `pub`'s remote for no history.
+- `tessr fix` asks for none where `priv` cites no moved section of `pub`, or where the only Citation of one is in a debt
+  file, or outside the paths it is given. With 40 citations of 3 moved sections, it makes at most two fetches.
+- With a remote that admits partial fetches, the first fetch brings no file contents, and the second brings the versions
+  of the cited documents and of `.tessera/registries.toml`, and no other file's.
+- With a remote that refuses them, the same rewrite is written.
+- After `tessr fix`, every file of `$GIT_DIR/tessera/scopes/pub.git` has the bytes it had, its `shallow` file included, no
+  object of `pub`'s history is in the clone's store, and `$GIT_DIR/tessera/histories/` is absent or empty. The same holds
+  after a run whose engine was killed during the read, once another `tessr fix` has answered.
+- Nothing is proved, and no file is written, where `pub`'s remote is gone, asks for a credential, is a clone of depth 1,
+  no longer gives the fetched commit, or is still sending after 60 s. The run then ends within 70 s, and no git process it
+  started is left.
+- The same holds where the tip the store kept as the previous one is not in the history of the fetched tip.
+- A `tessr mint` sent while the history is read answers with no wait for it.
+
+## AC-draft-17c682-3 — A foreign rewrite that is not proved is left to a person, with the candidate, its title and one command to run
+
+On the scopes fixture AC-423 describes, `Second` deleted from `ADR-1.2` with no line, then `First` written there and moved
+to `ADR-1.3` with its line, `priv` having fetched `pub` and citing `pub::ADR-1.2` twice:
+
+- `tessr check` refuses each Citation `E-CITE-STALE`, its message holding `pub's .tessera/moves takes "First" from ADR-1.2
+  to ADR-1.3`, its `expected` `pub::ADR-1.3, if you cited "First"`, and its `next:` exactly `tessr fix`.
+- `tessr fix` prints `fixed: 0 rewritten, 0 left, 2 not proved (each is printed below)`, then one refusal at the first
+  Citation: its message holds `more than one section stood at ADR-1.2 ("First", "Second")` and `and 1 more citation`, its
+  one `did you mean:` line is `tessr brief pub::ADR-1.3` with `"First"` under it, and its `next:` is exactly `tessr
+  brief pub::ADR-1.3`. It writes no file and exits 1.
+- That `next:`, pasted in bash and in zsh, exits 0 and prints the title `First`.
+- `tessr check` then prints what it printed before, byte for byte.
+- `tessr fix --json` lists both citations under `unproved`, and `fix_plan.rewrites` marks each `"planned": false`.
+- Once `priv` writes `pub::ADR-1.3` by hand in both places, `tessr check` exits 0 and `tessr fix` prints `fixed: 0 rewritten,
+  0 left`.
+- With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the user and
+  the password of a URL removed; with a history that takes more than 60 s, `pub's history takes longer to read than fix
+  waits (60 s)`; with one rewritten, `pub's history was rewritten after ` and the previous tip.

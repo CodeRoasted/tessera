@@ -764,6 +764,8 @@ or `debt`), and these fields:
   is the diff of every finding whose `next` names exactly one rewrite in the run's scope, and of an unfinished
   `E-CITE-FROM` holding the identity judge's one. `rewrites` holds one `{"location", "code", "rewrites", "planned",
   "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old", "new"}` (`tessr help fix`).
+- `"unproved"`, the findings of another project's sections whose rewrite is not proved (UGD-8.2.4.1), one per Citation,
+  each with its `suggestions`. `rewrites` holds each with `"planned": false`, and `not_planned` counts none of them.
 - `"plan"`, and `"written"`, the files written, empty on a plan.
 - `"next"`, the `git add` of each file written and of each file whose change a rewrite follows and the index does not
   hold yet. It is null when the run wrote none.

@@ -183,7 +183,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 
 | Code | When | Exit |
 |---|---|---|
-| `E-CITE-STALE` | a cited node's lineage is followed exactly, or through a section move of the tree's Moves file, to another Address, or the Citation is written in a Former prefix (UGD-8.2); the Citation still names the old one (UGD-8.3); or the Citation names a Provisional id the `map` of its Registry's Ledger holds, no other draft of the tree stating it (UGD-7.1); location = the Citation | 1 |
+| `E-CITE-STALE` | a cited node's lineage is followed exactly, or through a section move of the tree's Moves file, to another Address, or the Citation is written in a Former prefix (UGD-8.2); the Citation still names the old one (UGD-8.3); or the Citation names a Provisional id the `map` of its Registry's Ledger holds, no other draft of the tree stating it (UGD-7.1); or the Moves file of a declared Scope records that the section moved, and `tessr fix` proves the rewrite before it writes it (UGD-8.2.4.1); location = the Citation | 1 |
 | `E-CITE-IDENTITY` | a cited node's lineage breaks and no confirmation or section move covers it (UGD-8.3); location = the Citation | 1 |
 | `E-CITE-HISTORY` | a Citation's line was introduced before its readable boundary, the oldest commit of its Entry's chain from which every commit declares a configuration this build reads, in a commit whose configuration this build does not read, and no confirmation covers it (UGD-8.3); location = the Citation | 1 |
 | `E-CITE-DROPPED` | a cited node's lineage ends at a section move to `-`: the section was dropped on purpose (UGD-8.3); location = the Citation | 1 |
