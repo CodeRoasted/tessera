@@ -20,7 +20,7 @@ platform loads the skills of a mounted repository as instructions, and a strange
 title, text and comments are not given. What the agent can do is run commands in a container that reaches no network and
 holds no credential, then answer: a call is refused when the platform's environment lets the container out. Nothing it
 leaves there is fetched but its last message, which is posted as a code block: it mentions nobody and links nothing. The
-runner's log holds it only when GitHub took it from nobody (`Call.post`).
+runner's log holds it only when GitHub never took it (`Call.post`).
 
 What it may cost. Each session is created with a budget the platform enforces before each request it makes to the model,
 and the request that crosses it completes. The platform has no setting that bounds what one request reads or writes, so
