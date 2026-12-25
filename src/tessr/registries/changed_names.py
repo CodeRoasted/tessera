@@ -162,9 +162,13 @@ class ChangedNames:
         return next(turn.left[number] for turn in self.turns if number in turn.left)
 
     def next_of(self, path: str) -> str | None:
-        """The `next:` of the unregistered file at `path` while an entry is refused, None once none is."""
+        """The `next:` of the unregistered file at `path` while an entry is refused, None once none is, and for the document
+        of a pending entry, whose own answer it has."""
         owner = self.documents.get(path)
-        return self._next(owner) if owner in self.refused else self.next
+        if owner in self.refused:
+            return self._next(owner)
+        lost = self.homeless(path) if self.refused else None
+        return None if lost is not None and self.judgement.entries[lost].state == PENDING else self.next
 
     def next_for(self, number: int) -> str | None:
         """The `next:` of the misplaced entry `number`, None for any other."""
