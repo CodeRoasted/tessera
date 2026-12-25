@@ -717,15 +717,24 @@ def _named_objects(words: str) -> list[str]:
 def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False) -> Completed:
     """What the git `proc` answered. One of root's that refuses the owner of the folder it started in fails its request, save
     where it looks for a clone (`finding`): its own words give the command that trusts that owner, and nothing repeats them."""
-    if proc.returncode != 0 and not finding and opened.is_root() and OWNER_SETTING in stderr:
-        raise _disowned(proc.args[2])
+    if proc.returncode != 0 and not finding:
+        failure = _disowned(proc.args[2], os.fsdecode(stderr))
+        if failure is not None:
+            raise failure
     return Completed(proc.returncode, stdout, stderr)
 
 
-def _disowned(folder: str) -> TesseraError:
+def _disowned(folder: str, said: str) -> TesseraError | None:
+    """The refusal of the repository whose owner git refused, by its words `said`: the folder that this git of root's started
+    in, or another one of this machine that it read as a remote. None where git said nothing of the kind, or said it of a
+    folder that is not here, as a git on a remote's machine does: its words then stand."""
+    if not opened.is_root() or os.fsdecode(OWNER_SETTING) not in said:
+        return None
     from . import cloneowner  # a refusal's alone
 
-    refusal = cloneowner.disowned(folder)
+    refusal = cloneowner.refused_by_git(folder, said)
+    if refusal is None:
+        return None
     failure = _refused(refusal.diagnostics[0])
     failure.denied = True
     return failure
@@ -2573,9 +2582,10 @@ class _Reader:
         _end_tree(self._proc)
         said = self._said()
         self._close_pipes()
-        if opened.is_root() and OWNER_SETTING in said.encode("utf-8"):
+        disowned = _disowned(self._proc.args[2], said)
+        if disowned is not None:
             self._ended = True
-            raise _disowned(self._proc.args[2])
+            raise disowned
         try:
             lacked = self._git._lacking(_named_objects(said))[:1]
             refused = self._git._denied(lacked)
@@ -2618,9 +2628,7 @@ class _Reader:
             said = self._said()
             self._close_pipes()
             told = said if said == NO_OUTPUT else "git wrote to its standard error"
-            if reason is not None and opened.is_root() and OWNER_SETTING in said.encode("utf-8"):
-                _disowned(proc.args[2])
-            elif reason is not None:
+            if reason is not None and _disowned(proc.args[2], said) is None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
             if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""
