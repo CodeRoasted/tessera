@@ -1513,7 +1513,7 @@ def quoted(word: str) -> str:
     read back as the same bytes (ADR-26.2.24.11)."""
     word = word.of if isinstance(word, _Shown) else word
     if visible(word) != word:
-        return "$'" + _UNSEEN.sub(_escaped_bytes, word.replace("\\", "\\\\").replace("'", "\\'")) + "'"
+        return _form(word, command=True)
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
@@ -1523,27 +1523,30 @@ that turns the direction of the text, and a byte that is no UTF-8, as Python hol
 _NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
 
 
-def _escape(found: re.Match[str]) -> str:
-    code = ord(found[0])
-    if found[0] in _NAMED:
-        return _NAMED[found[0]]
-    return f"\\x{code:02x}" if code < 0x80 else f"\\x{code - 0xdc00:02x}" if 0xdc80 <= code <= 0xdcff else f"\\u{code:04x}"
+def _form(text: str, command: bool = False) -> str:
+    """The one place that says how `text`, which somebody else wrote, stands in a line of Tessera's: each character of `_UNSEEN`
+    as its escape. As an operand of a `command`, between `$'` and `'`, each escape past ASCII that of its bytes, which bash and
+    zsh read back in any locale (ADR-26.2.24.11)."""
+    def escape(found: re.Match[str]) -> str:
+        if found[0] in _NAMED:
+            return _NAMED[found[0]]
+        code = ord(found[0])
+        byte = 0xdc80 <= code <= 0xdcff
+        if command:
+            held = bytes([code - 0xdc00]) if byte else found[0].encode("utf-8", "surrogatepass")
+            return "".join(f"\\x{each:02x}" for each in held)
+        return f"\\x{code:02x}" if code < 0x80 else f"\\x{code - 0xdc00:02x}" if byte else f"\\u{code:04x}"
 
-
-def _escaped_bytes(found: re.Match[str]) -> str:
-    """The escape that a shell reads back as the same bytes in any locale: past ASCII, each byte's own."""
-    if found[0] in _NAMED:
-        return _NAMED[found[0]]
-    code = ord(found[0])
-    held = bytes([code - 0xdc00]) if 0xdc80 <= code <= 0xdcff else found[0].encode("utf-8", "surrogatepass")
-    return "".join(f"\\x{byte:02x}" for byte in held)
+    if not command:
+        return _UNSEEN.sub(escape, text)
+    return "$'" + _UNSEEN.sub(escape, text.replace("\\", "\\\\").replace("'", "\\'")) + "'"
 
 
 def visible(text: str, lines: bool = False) -> str:
     """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
     of `_UNSEEN` as its escape. `lines`: a text whose own lines are kept, such as a diff."""
     if not lines:
-        return _UNSEEN.sub(_escape, text)
+        return _form(text)
     return "\n".join(visible(line[:-1]) + "\r" if line.endswith("\r") else visible(line) for line in text.split("\n"))
 
 
