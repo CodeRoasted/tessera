@@ -295,11 +295,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        one atomic push above, each deletion leased to the head the plan read and the witness written with its
        counters, then the clone's `refs/tessera/` and `$GIT_DIR/tessera/`, the engine stopped first. It is the
        clear of a clone left with refs after the clear landed (AC-354), the remote part added, confirmed as that one
-       is. The apply ends: `if this clear was a mistake: git push origin <head>:refs/tessera/alloc/adr … && git
-       revert --no-edit <K> && git push origin main`, K the commit that removed the configuration from the Default
-       branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
-       is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
-       this run read.
+       is. The apply ends: `if this clear was a mistake, on an up-to-date main with nothing uncommitted: git push origin
+       <head>:refs/tessera/alloc/adr … && git revert --no-edit <K> && git push origin main`, K the commit that removed
+       the configuration from the Default branch, so the ledgers stand again before the configuration lands; then `to
+       free these numbers when Tessera is installed again, once tessr init has drafted its configuration: tessr setup
+       horizon <P>`, P the commit this run read.
     - **Both runs, a purge and a reset ask the remote which branch is its default** (AC-622), the plan and
       the apply each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names
       another branch than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at

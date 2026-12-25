@@ -353,14 +353,16 @@ with, including on the commits that change the configuration itself.
     `E-ADOPT-CONFIG` until that change lands. Its `next:` lands the change without the file, then adopts it, in the
     rows of ADR-26.2.19's table, the message `Change the storage of <key>`: on the default branch with a remote,
     `git restore --staged -- <path> && git commit -m "Change the storage of <key>" && git push <remote> <branch> &&
-    tessr adopt <path> --plan`; in Local mode, without the push; on another branch, `git restore --staged -- <path> &&
-    git commit -m "Change the storage of <key>"; then land that commit on <branch> (merge or pull request), and adopt
-    again: git fetch <remote> && tessr adopt <path> --plan`; in Local mode on another branch, `(merge or cherry-pick)`
-    and no fetch. The line ends on the plan, which writes nothing and names the adoption: a grant is for good. Several
-    such candidates are named in one `git restore --staged --`, in path order, and adopted in one `tessr adopt`; a File
-    registry's candidate rows name its storage file once. This route is the staged tree's: the restore has nothing to
-    unstage in a commit, so for a commit, as CI judges one, the `next:` is `land the change to registries.<key>.storage
-    without <path> first, then tessr adopt <path> --plan`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
+    tessr adopt <path> --plan`, only while the index holds nothing else than that change and no git operation is under
+    way, and in words elsewhere (ADR-26.2.24.2); in Local mode, without the push; on another branch, `git restore
+    --staged -- <path> && git commit -m "Change the storage of <key>"; then land that commit on <branch> (merge or pull
+    request), and adopt again: git fetch <remote> && tessr adopt <path> --plan`; in Local mode on another branch,
+    `(merge or cherry-pick)` and no fetch. The line ends on the plan, which writes nothing and names the adoption: a
+    grant is for good. Several such candidates are named in one `git restore --staged --`, in path order, and adopted in
+    one `tessr adopt`; a File registry's candidate rows name its storage file once. This route is the staged tree's: the
+    restore has nothing to unstage in a commit, so for a commit, as CI judges one, the `next:` is `land the change to
+    registries.<key>.storage without <path> first, then tessr adopt <path> --plan`. Any other `E-ENTRY-UNREGISTERED`
+    keeps its `next:`.
     - *Amended* on 2026-12-08 (to sign): **the restore names only what the staged tree brings.** From the
       build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
       already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of

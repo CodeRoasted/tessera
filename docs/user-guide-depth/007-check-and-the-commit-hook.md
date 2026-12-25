@@ -2432,6 +2432,9 @@ not keep, run `git add docs/risks.md`, then `git commit`, which runs the `pre-co
 
 A merge that holds no finding prints git's lines alone and completes. `git pull` merges the same way.
 
+Before a `git merge` or a `git pull`, a printed one included, move aside a file that `.gitignore` excludes and that the
+other branch holds: git replaces it with the branch's, and says nothing.
+
 Some operations run neither hook, and the CI gate (UG-11) judges each of them on the pull request:
 
 - a fast-forward, which makes no merge commit;
@@ -2653,6 +2656,12 @@ $ git commit -m "Add notes"
 - It reads no network, fetches nothing, and changes no exit code.
 - For one number it reads `1 number on the default branch is`.
 - `--json` carries it as `"sync": {"count": <n>}`, a key absent when no notice prints.
+
+#### 3.4.11. A printed commit takes each named file whole
+
+A `next:` that commits names its files, and git commits each one with every edit that you made in it. Where such an edit
+cites a document that no commit holds, the hook refuses the commit, and nothing is committed or pushed. Commit that
+document too, then run the line again.
 
 ### 3.5. With the pre-commit framework
 
