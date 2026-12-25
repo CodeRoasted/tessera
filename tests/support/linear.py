@@ -212,7 +212,8 @@ def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int
     text takes: the seconds, and how many times as long `FACTOR` times the size took. The ladder starts so low that a
     quadratic reader is told in a second or two, stops at the first growth past `MOST`, and else goes on until it has
     judged a text of `judged` bytes or more. Each time is the least of five runs, two more than the
-    criterion asks for since the machine is shared, but where one run of each size already shows a growth of `PLAIN` or less, or of `HOPELESS` or more."""
+    criterion asks for since the machine is shared, but where one run of each size already shows a growth of `PLAIN` or
+    less, or of `HOPELESS` or more."""
     measure = measured(b"")
     empty = quickest(measure, measure())
     size, found = SMALLEST, []
