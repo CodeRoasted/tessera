@@ -3,7 +3,8 @@ and inside that `tessr` itself, never with a full disk.
 
 A `sitecustomize` replaces the functions of `os` a write is made of. Each call of one on a watched path is a step, one
 of `STEPS`, numbered from 0 and logged. A control file names the paths watched and the one fault (`FailingWrites.arm`).
-It is read again at each step, so a fault is armed and disarmed while an engine runs. A write made by no function of
+It is read again at each step, so a fault is armed and disarmed while an engine runs. On Windows the writes and the sync of
+a file that `CreateFileW` opened (`engine.json`) are steps too, not its creation. A write made by no function of
 `os`, as `Path.write_bytes` makes one, is no step: a test asserts `fired`, so it never passes on a fault that did not
 happen."""
 
@@ -68,6 +69,8 @@ if _os.environ.get("{CONTROL_ENV}"):
             path = _os.fspath(path)
             if isinstance(path, bytes):
                 path = _os.fsdecode(path)
+            if path.startswith("\\\\\\\\?\\\\"):  # Windows' long form of a path, as an object view is written
+                path = path[4:]
             folder, name = _os.path.split(_os.path.abspath(path))
             tree = _os.path.realpath(self.plan["tree"])
             relative = _os.path.relpath(_os.path.join(_os.path.realpath(folder), name), tree).replace(_os.sep, "/")
@@ -204,6 +207,25 @@ if _os.environ.get("{CONTROL_ENV}"):
             return real(path, **options)
         return delete
 
+    if _os.name == "nt":
+        import ctypes as _ctypes, msvcrt as _msvcrt
+        from ctypes import wintypes as _wintypes
+        _osfhandle = _msvcrt.open_osfhandle
+        _final = _ctypes.WinDLL("kernel32").GetFinalPathNameByHandleW
+        _final.argtypes = [_wintypes.HANDLE, _wintypes.LPWSTR, _wintypes.DWORD, _wintypes.DWORD]
+
+        @_functools.wraps(_osfhandle)
+        def _handled(handle, flags):
+            """A file `CreateFileW` opened to be written: its writes and its sync are steps as any other's."""
+            fd = _osfhandle(handle, flags)
+            named = _ctypes.create_unicode_buffer(32768)
+            if flags & (_os.O_WRONLY | _os.O_RDWR) and _final(handle, named, 32768, 0):
+                found = _os.fstat(fd)
+                _writes.open_files[fd] = (named.value.removeprefix("\\\\\\\\?\\\\"), found.st_dev, found.st_ino)
+            return fd
+
+        _msvcrt.open_osfhandle = _handled
+
     _os.open, _os.close, _os.write = _opened, _closed, _written
     _os.fsync = _synced(_fsync)
     if hasattr(_os, "fdatasync"):
@@ -226,7 +248,7 @@ if _os.environ.get("{CONTROL_ENV}"):
     def _spawned(event, args):
         """A Ledger's push started, or in Local mode its `git update-ref`: the steps after it are numbered from 0."""
         if event == "subprocess.Popen":
-            argv = args[1] if isinstance(args[1], (list, tuple)) else [args[1]]
+            argv = args[1] if isinstance(args[1], (list, tuple)) else _os.fsdecode(args[1]).split()  # Windows: one line
             words = [_os.fsdecode(word) for word in argv]
             if ("push" in words or "update-ref" in words) and any("refs/tessera/alloc/" in word for word in words):
                 with _writes.lock:

@@ -30,7 +30,7 @@ class Streams:
         return f"exit {self.code}\nstdout:\n{self.out!r}\nstderr:\n{self.err!r}"
 
 
-def _drained(master: int, into: bytearray) -> threading.Thread:
+def drained(master: int, into: bytearray) -> threading.Thread:
     def drain() -> None:
         while True:
             try:
@@ -59,7 +59,7 @@ def run(world: World, cwd: Path, *argv: str, stdout: str = "tty", stderr: str = 
             tty.setraw(slave)
             handles[stream] = slave
             masters.append((master, slave))
-            readers.append(_drained(master, reads[stream]))
+            readers.append(drained(master, reads[stream]))
         else:
             handles[stream] = subprocess.PIPE
     proc = subprocess.Popen([sys.executable, "-m", "tessr", *argv], cwd=cwd, env={**world.env, **TERMINAL},
