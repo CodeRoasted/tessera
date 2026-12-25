@@ -4574,7 +4574,7 @@ class Service:
                 if self.index.get("nodes", key) is None and key not in keys:
                     jobs.append((str(len(keys)), (data, entry.entry_id, registry.form, registry.slugs, row)))
                     keys.append(key)
-        positions, _ = IN_FLIGHT.claim("nodes", keys)
+        positions, _ = IN_FLIGHT.claim("nodes", keys, lambda taken: self.index.get("nodes", taken) is not None)
         pending = {jobs[at][0]: keys[at] for at in positions}
         try:
             for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
