@@ -524,13 +524,19 @@ follows the grammar of an Address (UGD-8.1). A match that follows `::` belongs t
 
 The rules at the token's edges:
 
-- The token starts where no letter, digit, `_` or `-` stands just before it, so neither `XDEC-12` nor `my-DEC-12`
-  cites anything.
+- The token starts where no letter, digit, `_` or `-` stands just before it, an underscore of emphasis aside (below), so
+  neither `XDEC-12` nor `my-DEC-12` cites anything.
 - The match is extended segment by segment only while the next `.` is followed by a character a segment can start
   with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
   segment: `see DEC-3.` cites `DEC-3`.
-- The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
-  follow: `DEC-1-use-postgres.md` cites `DEC-1`.
+- A number of more than 4,300 digits, leading zeros left out, is the number of no Entry: `E-CITE-UNKNOWN`.
+- In a markdown file's prose, an underscore that opens or closes emphasis is no part of a word: `_DEC-12_` and
+  `__see DEC-12__` cite `DEC-12`, as `*DEC-12*` does. A declared name follows the same rule (UGD-12.6). Only an
+  underscore that markdown shows as emphasis counts. `my_DEC-12_file`, `_DEC-12_file` and a lone `_DEC-12` cite nothing,
+  and neither does `_DEC-12_` in a file that is not markdown. To write the id in emphasis and cite nothing, put it in a
+  code span: ``_`DEC-12`_``.
+- The character after the match, such an underscore aside, must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never
+  yield `DEC-1`. A `-` may follow: `DEC-1-use-postgres.md` cites `DEC-1`.
 - A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
   `DEC-13`, exactly as `DEC-5 to DEC-13` is. The entries between them are not cited, since an Address is never
   inferred. Cite an Entry by its own Address when its citers matter. A hyphen is no range separator: `DEC-5-DEC-13`
@@ -874,7 +880,7 @@ and a commit hold what git records, and no untracked file.
 | a file matched by `citations.history` | yes, as history: listed and resolved, never a finding, never rewritten (section 2.10) |
 | a file `citations.debt` lists | yes, as debt: judged, its Citation and link findings counted apart and never blocking a commit (section 2.10) |
 | `.tessera/` and the Ledger refs | no: they are not text of the tree |
-| a binary file | no |
+| a binary file | no. One whose name ends in `.md` is refused, `E-CHECK-BINARY` (section 2.8.4) |
 
 A markdown file is read with the GitHub table extension. A table's cells are split first, with `\|` read as `|`, so
 an Address in a cell is a Citation, and one in a cell's code span is code.
@@ -968,6 +974,20 @@ Citation, and `tessr brief` ends with `excluded from citation scope: 4 files`.
 
 To read a file again, first correct its citations that lead nowhere, since each one is refused once the pattern is
 gone. Then remove its pattern, and land that change on your Default branch.
+
+#### 2.8.3. A file nested very deep
+
+Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
+text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
+should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
+link destination holds at most 32 parentheses inside one another, unless `<` and `>` enclose it; past that it is no
+link.
+
+#### 2.8.4. A markdown file with a NUL byte
+
+A `.md` file with a NUL in its first 8,000 bytes is binary for git, and its citations are not read. `check` refuses it,
+`E-CHECK-BINARY`, at the line of the NUL, so that no broken Citation hides there. A file that an editor or a shell
+saved as UTF-16 is the usual case: save it as UTF-8. One that should cite nothing goes in `citations.exclude`.
 
 ### 2.9. The untracked files the working tree reads
 

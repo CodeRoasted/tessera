@@ -710,8 +710,8 @@ of strings or one string, split as a shell splits words.
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
 
-The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It never
-fetches.
+The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It takes
+no `lazy_fetch`: where the clone lacks a Ledger that a fetch could bring, it waits for the session's (UGD-6.8.5).
 
 ### 13.21. `POST /v1/kb/import`
 
