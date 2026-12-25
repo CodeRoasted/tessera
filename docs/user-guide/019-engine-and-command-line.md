@@ -47,6 +47,9 @@ back, run `tessr system engine status`, then `tessr system engine stop`: the nex
 answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
 `tessr`: report it with the engine's log.
 
+A `.tessera/kb/` of another account is refused with such a code. If you trust that account, name the folder in
+`TESSR_KB_DIR` (KBG-3.1).
+
 Three environment variables, set per user and read when the engine starts:
 
 | Variable | Default | Sets |

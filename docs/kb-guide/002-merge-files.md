@@ -39,9 +39,9 @@ scopes = ["docs"]
 - `home = "<scope>"` names the part a bare Address in a question goes to first; the merged file records it.
 
 With no folder named, the merge reads the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working directory or
-above. Inside a clone it finds none, and is refused `E-KB-IN-CLONE`: name the folder. The merged file is written to
-`--out`, `merged.kb.zip` by default, and never inside the folder, where the next merge, and the engine of that folder,
-would read it as one more input.
+above, if it is yours or root's (KBG-3.1). Inside a clone it finds none, and is refused `E-KB-IN-CLONE`: name the
+folder. The merged file is written to `--out`, `merged.kb.zip` by default, and never inside the folder, where the next
+merge, and the engine of that folder, would read it as one more input.
 
 ## 2. Parts and scopes
 

@@ -956,6 +956,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
   working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
   `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read.
+  Whose folder is read so, and whose cache folder: ADR-draft-32c1f8-13.2.9.
   *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-581): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
   client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
   sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
