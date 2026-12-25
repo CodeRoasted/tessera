@@ -2822,7 +2822,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     never `, `:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>
+      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
     ```
 
   - **A named choice is two such clauses**, joined by `; `, each of the form `<prose>: <command>` or `<prose>` alone.
@@ -2834,10 +2834,13 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     line:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision
+      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision; if it was taken out: take this citation out
     ```
 
     The table's row reads `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm --plan <address>`.
+    *Amended*: its third clause is for a section taken out. The two others are false then, and an agent that obeyed one
+    confirmed another section in its place (ADR-6.2). It has no command: the edit is the author's, and nothing is
+    recorded.
   - **`E-BRIEF-TERM` never names a mint.** A `next:` that reads `if you meant Cache, tessr brief Cache; else
     tessr mint lexicon "Cahce"` offers, by its `else`, to declare the typo as a name, for good. A refused `brief` is
     answered by the brief the reader meant (the order above, item 4), and a grant is a decision above the refusal.
@@ -2853,12 +2856,12 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     The line with no Global registry declared, and the hand-over to `tessr explain` for a code or a word of
     `tessr`'s own output, are unchanged; the first is a pair of two forms of one request, decided with the other 155.
     This replaces ADR-10.2's sentence on the `next:` of a refusal with suggestions.
-  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the
-    error-code fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds
-    exactly one `; `, and each of its two clauses passes alone, by the clause's test of the amendment after this
-    one. The judge is proven first on planted texts: a command after a comma, and a title that holds `: `. And on
-    fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte for byte; no `next:` of `E-BRIEF-TERM`
-    holds `tessr mint`.
+  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the error-code
+    fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds exactly one `; `,
+    that of `E-CITE-IDENTITY` two where a section holds the Address, and each clause passes alone, by the clause's test
+    of the amendment after this one. The judge is proven first on planted texts: a command after a comma, and a title
+    that holds `: `. And on fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte
+    for byte; no `next:` of `E-BRIEF-TERM` holds `tessr mint`.
   - **What breaks if this is wrong.** An agent that cuts a `next:` at its last `: ` runs half a title as a command,
     which is why a separator counts outside quotes (the amendment after this one). And a command after a comma is
     found by no rule: the same agent runs nothing, or the words before it.

@@ -697,10 +697,11 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
-except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
-`E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed in
-`citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+except a text of a named choice, `E-CITE-IDENTITY`, which holds three actions, or two where no section holds the
+Address, each after its condition (AC-draft-e3d8c0-1), `E-RETIRE-STATE` for an Entry the Moves file relinks,
+`E-INIT-ASK`, `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a
+candidate listed in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627),
+`E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, of `E-CITE-STALE` for a line of `HEAD` with no other alike that `check` cannot place (AC-draft-e3d8c0-1),
@@ -1034,13 +1035,13 @@ with `E-GIT-VERSION`, never 0 or 1.
 
 ## AC-60 — Messages
 
-Every `E-CITE-STALE` and `E-CITE-IDENTITY` message is in the one message shape (as AC-39 states),
-located at the Citation, and names the Address, the old title, the new title or the absence of a
-node, and the step ("your change" under `--tree staged`, `commit <12 hex> (<author name>)` under
-`--tree <rev>`), with its `next:` line: for `E-CITE-STALE`, `tessr fix`; for `E-CITE-IDENTITY`, `if the section moved,
-tessr fix renumber --plan <address>=<its new address>`, followed, when a node still holds the Address, by
-`; if it is the same section renamed: tessr fix confirm --plan <address>`; the output is byte-identical in two
-clones.
+Every `E-CITE-STALE` and `E-CITE-IDENTITY` message is in the one message shape (as AC-39 states), located at the
+Citation, and names the Address, the old title, the new title or the absence of a node, and the step ("your change"
+under `--tree staged`, `commit <12 hex> (<author name>)` under `--tree <rev>`), with its `next:` line: for
+`E-CITE-STALE`, `tessr fix`; for `E-CITE-IDENTITY`, `if the section moved, tessr fix renumber --plan <address>=<its new
+address>`, followed, when a node still holds the Address, by `; if it is the same section renamed: tessr fix confirm
+--plan <address>`, and always by `; if it was taken out: take this citation out` (AC-draft-e3d8c0-1); the output is
+byte-identical in two clones.
 
 ## AC-61 — No shared forms
 
@@ -16997,7 +16998,12 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 - **An author's choice.** With no item moved, `DEC-1.1` rewritten `DEC-1.2` by hand gives exit 0. With `Alpha.` moved by
   an insertion, `DEC-1.4` in its place is asked about, and a Citation of another Entry in its place is not.
 - **A second copy.** With nothing inserted, rows 1, 1, 2 give exit 0. With `New.` inserted between `Alpha.` and `Beta.`,
-  rows 1, 1, 3 do too, and of rows 1, 1 one is asked about.
+  rows 1, 1, 3 do too, and rows 1, 1 are both asked about. With `Beta.` taken out, so that `Gamma.` is the item 2, rows
+  2, 2 are both asked about.
+- **A renamed file.** From rows 1, 2, `New.` is inserted, `tessr fix` writes 2, 3, and all is committed. `git mv` then
+  gives the file another name: `tessr check` and `tessr check --tree staged` exit 0, `tessr fix` changes no file, and so
+  it is once committed. With `git mv` and the insertion in one change, a second `tessr fix` changes no file. So it is
+  for a list, a table and a data file.
 - **A question beside a repair.** From `See DEC-1.1 and DEC-2.1.`, `New.` is inserted in `DEC-1` and the first item of
   `DEC-2` gets another text. `tessr check` gives `E-CITE-STALE` and `E-CITE-IDENTITY`. After `tessr fix`, the line reads
   `DEC-1.2 and DEC-2.1`, and `tessr check` still exits 1 with the same `E-CITE-IDENTITY`.
@@ -17039,20 +17045,35 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   one taken out leaves exit 0. With a row 2 added to rows 1, 2, the row 1 is still refused.
 - **What stays silent.** From rows 1, 2, 3 and one insertion, rows 2, 3, 4 give exit 0, whoever wrote them.
 - **Two authors.** One branch adds the row 3, and another inserts `New.` and repairs rows 1, 2. With the rows written 2,
-  3, 3 in the merge, made from either side, `tessr fix` writes 2, 3, 4. `tessr check --tree staged` during the merge and
-  `tessr check --tree HEAD` after it give the same verdicts. So it is with a merge that does not touch the file, on a
-  list of one: with rows 1, 2 repaired to 2, 3 in one commit and the row 3 taken out in the next, `tessr check` exits 0
-  during the merge and `tessr fix` changes no file.
+  3, 3 in the merge, the two rows 3 are both asked about, and `tessr fix` changes no file. With 2, 3, 4, exit 0. A merge
+  that does not touch a list of one, with rows 1, 2 repaired to 2, 3 in one commit and the row 3 taken out in the next,
+  gives exit 0, and `tessr fix` changes no file.
+- **Two sides of a merge.** Rows 1, 2 stand where the two sides part, and one side inserts `New.` with the repair, 2, 3.
+  The other takes the row 2 out: the merge's row 2 gives exit 0. The other inserts `Two.` with the repair: rows 3, 4
+  give exit 0. The other changes nothing in the two files, and the first side then writes rows 1, 2 for the new item and
+  the one below: the merge's rows 1, 2 give exit 0. One side takes `Alpha.` out with its row and repairs the other to 1,
+  and the other adds a row 1: the merge's rows 1, 1 are both asked about. In each, and with a file that one side
+  renames, the merge made from either side gives the same verdicts, `tessr check --tree staged` during the merge and
+  `tessr check --tree HEAD` after it give the same, and `tessr fix` moves no right row.
 - **Every history.** Over every sequence of four edits of a list of one row or of two (an item inserted, removed or
   exchanged; a row added, taken out, exchanged or repaired by hand; `tessr fix`; a commit), with each question answered
   in full, a second `tessr fix` changes no file. The list ends right, or asked about, but where, since a commit, a row
   was written and an item moved after it; an item was taken out or exchanged beside a repair; a row was taken out; or a
   row holds the Address that another one had in `HEAD`.
 - **One change, one commit.** Over the same edits, each followed by `tessr fix`, the answer to what is asked and a
-  commit, no list ends wrong with nothing asked. The histories are committed in a git repository and read by `tessr
-  check`, never by a model of the rule alone.
+  commit, and with the file renamed among them, no list ends wrong with nothing asked. The histories are committed in a
+  git repository and read by `tessr check`, never by a model of the rule alone.
+- **Every merge.** Over the same edits on two branches, joined by a merge made from either side, the staged tree and the
+  commit it becomes give the same verdicts. No list ends wrong with nothing asked but by a line that the merge's author
+  made from the Address of one side and the words of the other. Blame's answer, where it is kept, is the one the whole
+  history gives.
+- **An item taken out: the third way.** The `next:` of `E-CITE-IDENTITY` ends `; if it was taken out: take this citation
+  out`, whether or not a section still holds the Address. From rows 1, 2 with `Alpha.` taken out, the row 1 taken out as
+  it says, then `tessr fix`, leave the row 1 that cites `Beta.`, and exit 0.
+- **A data file.** In a JSON list of rows 1, 2, with the two items exchanged, the rows are asked about. With the rows
+  taken out and committed, then written again and committed, exit 0, and the next insertion's `tessr fix` repairs them.
 - **One state, one answer.** Two clones brought to the same `HEAD`, index and working tree by different edits print the
   same bytes, and so does one clone whose Derived index is deleted before each command.
 - **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs at most three git processes more than before
-  this rule, and at most one more when it is run again on that commit, with 4 commits and with 200, each of which
-  changes the citing file and the cited Entry.
+  this rule, and at most one more when it is run again on that commit. So it is with 4 commits and with 200, each of
+  which changes the citing file and the cited Entry, and with 2 lists once repaired and with 8.
