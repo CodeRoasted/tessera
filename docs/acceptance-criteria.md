@@ -2547,11 +2547,12 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
   `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
   adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, in a clone holding no Ledger, which fetches
-  once for the two reads and finds none on the remote, `resolve` and `brief` of `ERC-20` give `isError: true` with
-  `E-CHECK-LEDGER` and `next: tessr system fetch && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief
-  ERC-20`; a command-line read whose fetch fails gives the same `next:`, which, run as printed once the remote is
-  reachable, answers as the first command above. No answer of `resolve` or `brief` before the first convergence reads
-  `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number the initialisation adopts.
+  once for the two reads and finds none on the remote, `resolve` and `brief` of `ERC-20` answer from the files. Where
+  that fetch fails, they give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch && tessr resolve
+  ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails gives the same
+  `next:`, which, run as printed once the remote is reachable, answers as the first command above. No answer of
+  `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for a number
+  the initialisation adopts.
 - (amended on 2026-12-08, to sign) On that fixture, with `ERCS/erc-721.md` holding a Citation of `ERC-791` and listed
   in `citations.debt`, both landed on `main`, before any convergence: `tessr check --tree default --verbose`, run from
   the command line in a fresh clone, exits 0, its `ercs` line `  ercs absent, judged as its initialisation: counter
@@ -10863,7 +10864,7 @@ On a repository with a remote and a directory Registry `decisions`, where `DEC-3
 A drafted restore ends with its commit. `tessr ledger restore ADR-3`, without `--now`, on the
 Default branch `main` of a clone with the remote `origin`, prints after its `drafted in .tessera/moves (not committed):`
 line `next: git add .tessera/moves && git commit -m "Restore ADR-3" && git push origin main`; on another branch, `next:
-git add .tessera/moves && git commit -m "Restore ADR-3"; then land that commit on main (merge or pull request)`. Pasted
+git add .tessera/moves && git commit -m "Restore ADR-3"; land that commit on main (merge or pull request)`. Pasted
 whole on `main`, the first commits and pushes the line, and `tessr status` then prints AC-265's `notice[moves]`. A
 restore of a name writes the message `Restore "<name>"`. With `--now`, no such line is printed.
 
@@ -12040,7 +12041,7 @@ On AC-469's repository, `cache` holding the line `drafting`, committed:
   Ledger; its `next:` ends `; land that commit on main (merge or pull request), then record its 7 drafted acts there:
   tessr sync`, `its drafted act` for one, and `; land that commit on main (merge or pull request)` with none;
 - on AC-479's repository, the `endings:` line ends `the validation on main records them after the landing`, and the
-  `next:` ends `then validate its 7 drafted acts there: tessr draft stop --plan`;
+  `next:` ends `then validate its 7 drafted acts there: git fetch origin && tessr draft stop --plan`;
 - `tessr status` prints, on the line after `configuration:`: `drafting: off` in a tree that does not draft every act;
   `drafting: on (cache)` on `cache`; `drafting: on (<branch>), not committed` where the line is in the working tree
   alone; `drafting: on (cache), the line deleted from the working tree and still committed` where it is in `HEAD`'s
