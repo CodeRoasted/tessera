@@ -260,8 +260,9 @@ class Reset:
         if request.unknown == "released":
             return
         allocator = Allocator(self.git, self.runtime, self.state, known=self.known)
+        copied = {allocator.view_ref(key): copy.value for key, copy in allocator.copies(allocator.fetched_refs()).items()}
         held = allocator.beside(registry.key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
-                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+                                {**copied, **{allocator.view_of(ref): commit for ref, commit in self._records.items()}})
         left = tuple((head.commit, unjoined) for head in held.heads if head.rows and head.commit not in history
                      and (unjoined := head.numbers - numbers))
         if left:
@@ -424,7 +425,10 @@ class Reset:
         key = registry.key
         self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
-        mark = self.runtime.high_water().get(key)
+        mark = ledger.ledger_marks(self.git, self.runtime.high_water()).get(key)
+        copied = ledger.copies(self.git, {key: remote_head}).get(key) if remote_head is not None else None
+        if copied is not None:
+            raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None

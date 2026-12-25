@@ -72,6 +72,7 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from collections.abc import Callable, Iterable
+from typing import TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
@@ -79,6 +80,7 @@ from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembe
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
+T = TypeVar("T")
 REF_PREFIX = LEDGER_PREFIX
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
@@ -1004,6 +1006,83 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
                 _RECORDED.clear()
             _RECORDED.update((commit, read[commit]) for commit in missing)
     return {key: read[commit] for key, commit in commits.items()}
+
+
+@dataclass(frozen=True)
+class Copy:
+    """A ref under `refs/tessera/alloc/` whose head is a Ledger head that names another key than the ref's (ADR-1.2)."""
+
+    key: str
+    """The ref's own key, which need not be one a Registry can have."""
+    value: str
+    """What the ref holds: `commit`, or a tag of it."""
+    commit: str
+    of: str
+    """The key that the head names."""
+    counter: int
+    prefixes: tuple[str, ...]
+
+    @property
+    def ref(self) -> str:
+        return ledger_ref(self.key)
+
+
+_NAMED: dict[str, str | None] = {}
+_COPIED: dict[str, Copy | None] = {}
+
+
+def copies(git: Git, refs: dict[str, str]) -> dict[str, Copy]:
+    """The copies among `refs` (key -> what its ref holds), by key: the one place that says whether a ref holds a Ledger or a
+    copy of one. The `registry` files are read by one batch and the heads that name another key by a second, each commit
+    once per process (`recorded_prefixes`)."""
+    named = _read_once(_NAMED, refs.values(), lambda missing: {
+        value: data.decode("utf-8", "replace").strip() if data is not None else None
+        for value, data in zip(missing, git.read_paths([f"{value}:registry" for value in missing]).values())})
+    others = {key: value for key, value in refs.items() if named[value] not in (None, key)}
+    if not others:
+        return {}
+
+    def read(missing: list[str]) -> dict[str, Copy | None]:
+        heads = read_heads(git, missing)
+        commits = git.object_ids([f"{value}^{{commit}}" for value in missing])
+        return {value: Copy("", value, commits[f"{value}^{{commit}}"][0], head.registry, head.counter, head.prefixes)
+                if (head := heads[value]) is not None else None for value in missing}
+
+    held = _read_once(_COPIED, others.values(), read)
+    return {key: replace(found, key=key) for key, value in others.items()
+            if (found := held[value]) is not None and found.of != key}
+
+
+def _read_once(kept: dict[str, T], commits: Iterable[str], read: Callable[[list[str]], dict[str, T]]) -> dict[str, T]:
+    """What `read` says of each of `commits`, kept in `kept` for the process: a commit's bytes never change."""
+    asked = set(commits)
+    found = {commit: kept[commit] for commit in asked if commit in kept}
+    missing = sorted(asked - found.keys())
+    if missing:
+        fresh = read(missing)
+        found.update(fresh)
+        if not failed():
+            if len(kept) + len(missing) > _RECORDED_KEPT:
+                kept.clear()
+            kept.update(fresh)
+    return found
+
+
+def ledger_marks(git: Git, marks: dict[str, dict]) -> dict[str, dict]:
+    """`marks` less each one on a head that names another key, which an earlier build left for a copy (ADR-1.2). One whose
+    commit git pruned counts: nothing says what it names."""
+    held = git.stored([f"{mark['ledger']}^{{commit}}" for mark in marks.values()])
+    copied = copies(git, {key: mark["ledger"] for key, mark in marks.items() if f"{mark['ledger']}^{{commit}}" in held})
+    return {key: mark for key, mark in marks.items() if key not in copied}
+
+
+def contained(git: Git, head: str | None, commits: Iterable[str]) -> set[str]:
+    """Those of `commits` that `head`, a Ledger's, is or descends from as far as this clone holds its history; none for no
+    Ledger. One git process at most."""
+    asked = set(commits)
+    if head is None or asked <= {head}:
+        return asked if head is not None else set()
+    return asked & {head, *git.check("rev-list", head).text.split()}
 
 
 _OWNED: dict[tuple[str, str], frozenset[str]] = {}

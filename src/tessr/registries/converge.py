@@ -791,22 +791,52 @@ def listed(items: list[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
+def declarations(state: DesiredState) -> list[tuple[str, str, str]]:
+    """Each declared Ledger's key, prefix and table, the registries' in key order and then the Global registry's."""
+    return [*((key, registry.prefix, f"registries.{key}") for key, registry in sorted(state.registries.items())),
+            *([(state.names.key, state.names.prefix, "global")] if state.names is not None else [])]
+
+
 def prefix_refusals(git: Git, state: DesiredState, heads: dict[str, str],
                     keys: frozenset[str] | None = None) -> list[tuple[str, TesseraError]]:
     """Every declared ledger's `E-CONVERGE-PREFIX` (`prefix_error`), by key, the registries' in key order and then the
     global registry's, against the ledger heads `heads`; only those of `keys` when given. Convergence refuses the
     first, and `check` reports each one of a ledger it holds, from the same facts (ADR-1.2)."""
     guarded = prefix_guards(git, state, heads)
-    declared = [(key, registry.prefix, None) for key, registry in sorted(state.registries.items())]
-    if state.names is not None:
-        declared.append((state.names.key, state.names.prefix, "global"))
     out = []
-    for key, prefix, table in declared:
+    for key, prefix, table in declarations(state):
         if keys is not None and key not in keys:
             continue
         refusal = prefix_error(key, prefix, guarded, table)
         if refusal is not None:
             out.append((key, refusal))
+    return out
+
+
+def copy_refusals(allocator: Allocator, state: DesiredState, heads: dict[str, str], own: dict[str, str],
+                  starting: Iterable[str], fetched: bool = True) -> dict[str, TesseraError]:
+    """What a copy of a Ledger under another name refuses, by the declared Registry it stops, and no other (ADR-1.2): the one
+    whose ref, or whose own ref that waits to be published, is a copy; one of `starting` that has no Ledger while a copy
+    names its key; and one that would take a prefix only a copy records. `heads`, the Ledger heads by key, `own`, this
+    clone's own refs; `fetched`, whether this run read the view from the remote."""
+    listed = allocator.listed()
+    waiting, unpublished = allocator.own_ledgers(own)
+    held = allocator.copies(listed)
+    if not held and not unpublished:
+        return {}
+    out: dict[str, TesseraError] = {}
+    for key, prefix, table in declarations(state):
+        head = heads.get(key) or waiting.get(key)
+        left = allocator.left_of(key, listed) if head is None and key in starting else []
+        if key in held or left:
+            out[key] = allocator.copy_refusal(held.get(key) or left[0], listed=listed if fetched else None)
+        elif key in unpublished:
+            out[key] = allocator.copy_refusal(unpublished[key], own=True, listed=listed if fetched else None)
+        elif head is not None or key in starting:
+            read = ledger.read_head(allocator.git, head) if head is not None else None
+            refused = allocator.prefix_refusal(key, prefix, table, read) if head is None or read is not None else None
+            if refused is not None:
+                out[key] = refused
     return out
 
 
@@ -1127,8 +1157,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                for ref, (commit, _) in carried.items()]
     with overlaid({allocator.view_of(ref): commit for ref, (commit, _) in carried.items()}):
         actions, refused = _planned(git, index, state, allocator, heads, create_global, starting, confirm,
-                                    {name[len(ledger.REF_PREFIX):]: oid for name, oid in own.items()
-                                     if name.startswith(ledger.REF_PREFIX)})
+                                    own)
     if records and confirm and all(action.kind == "create-directory" for action in actions):
         allocator.confirm_default_branch()
     return records + actions, refused
@@ -1136,8 +1165,9 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
 
 def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
              create_global: Callable[[int | None], Creation] | None, starting: Starting, confirm: bool,
-             local_ledgers: dict[str, str]) -> tuple[list[Action], dict[str, TesseraError]]:
-    """`plan` on the refs it reads, `local_ledgers` this clone's own ledgers where it has a remote."""
+             own: dict[str, str]) -> tuple[list[Action], dict[str, TesseraError]]:
+    """`plan` on the refs it reads, `own` this clone's own refs where it has a remote."""
+    local_ledgers = allocator.own_ledgers(own)[0]
     _check_undeclared(git, state, heads)
     witness = ledger.cleared_start(git, state.remote)
     if witness is not None and witness != state.horizon and (state.horizon is None
@@ -1158,8 +1188,9 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                    "starts a missing one", "a registry with no ledger", ", ".join(held_already),
                    f"run it again without {again}")
     prefixes = _prefixes(state)
+    copied = copy_refusals(allocator, state, heads, own, starting.keys)
     absent = [key for key in state.ledger_keys() if key not in heads and key not in local_ledgers]
-    missing = [key for key in absent if key in starting.keys
+    missing = [key for key in absent if key in starting.keys and key not in copied
                and allocator.floor_refusal(key, prefixes[key], heads, local_ledgers, read=floor_refs) is None]
     refused: dict[str, TesseraError] = {}
     evidences: dict[str, Evidence | None] = {}
@@ -1174,7 +1205,9 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
 
     def blocked(key: str, prefix: str) -> bool:
         """Whether a floor ref holding no floor commit refuses the Registry `key` (`Allocator.floor_refusal`,
-        ADR-13.2), its refusal recorded in `refused`, as for a ref holding no ledger head of it."""
+        ADR-13.2), its refusal recorded in `refused`, as for a ref holding no ledger head of it; or a copy does."""
+        if key in copied:
+            return True
         refusal = allocator.floor_refusal(key, prefix, heads, local_ledgers, read=floor_refs)
         if refusal is not None:
             refused[key] = refusal
@@ -1264,6 +1297,8 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                 actions.append(Action("record-prefix", names.key, detail))
             _start_stamp(git, actions, names.key, head, state.horizon)
     actions = [action for action in actions if action.registry not in refused]
+    # After a missing Ledger that waits: its question is still asked, for it alone.
+    refused.update((key, Waiting(refusal, [key]) if key in starting.keys else refusal) for key, refusal in copied.items())
     if confirm and not state.local_mode and any(action.kind != "create-directory" for action in actions):
         allocator.confirm_default_branch()
     return actions, refused
