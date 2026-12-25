@@ -85,7 +85,7 @@ class Limit:
             yield
         finally:
             self.over.set()
-            thread.join()
+            thread.join(AGAIN_SECONDS)
             signal.signal(signal.SIGINT, before)
 
     @pytest.hookimpl(wrapper=True)
