@@ -42,6 +42,9 @@ from tessr.foundation.wire import BUILD_HEADER, build_digest
 
 SMALL_BOUND = 2
 """The `answer_seconds` a fake engine names, so a wait for it lasts 2 s of the wall clock."""
+TICK = time.get_clock_info("monotonic").resolution
+"""What a difference of two instants may lack: Windows' clock counts by 15.6 ms, so a wait of 2 s was read as 2.000 s,
+and as less."""
 MARGIN_SECONDS = 3.0
 """How far past its bound a wait may end: the client's own work after the bound. Well below the 15 s start deadline, so
 a wait the start deadline ends instead of the bound fails."""
@@ -167,7 +170,7 @@ def test_ac238_an_engine_that_accepts_and_never_answers_fails_at_the_bound_and_i
     diagnostic = outcome.diagnostics[0]
     assert (diagnostic.code, diagnostic.location) == ("E-ENGINE-LOST", path), outcome.to_json()
     assert outcome.exit_code == 2, f"E-ENGINE-LOST exits {outcome.exit_code}, expected 2"
-    assert waited >= SMALL_BOUND, f"the client failed {waited:.3f} s after its request, before the {SMALL_BOUND} s bound"
+    assert waited >= SMALL_BOUND - TICK, f"the client failed {waited:.3f} s after its request, before the {SMALL_BOUND} s bound"
     assert f"no answer within {SMALL_BOUND} seconds" in diagnostic.found, diagnostic.found
     assert engine.paths == [path], f"{method} {path} was sent {len(engine.paths)} times: {engine.paths}"
     stop = diagnostic.next.find("tessr system engine stop")
@@ -209,7 +212,7 @@ def test_ac238_an_answer_that_stops_after_its_status_fails_at_the_bound_of_its_n
     assert (diagnostic.code, diagnostic.location) == ("E-ENGINE-LOST", path), outcome.to_json()
     assert diagnostic.found.startswith(f"status 200, then no next byte within {SMALL_BOUND} seconds"), diagnostic.found
     waited = ended - engine.answering[0]
-    assert waited >= SMALL_BOUND, f"the client failed {waited:.3f} s after the status, before the {SMALL_BOUND} s bound"
+    assert waited >= SMALL_BOUND - TICK, f"the client failed {waited:.3f} s after the status, before the {SMALL_BOUND} s bound"
     assert engine.paths == [path], f"{method} {path} was sent {len(engine.paths)} times: {engine.paths}"
 
 

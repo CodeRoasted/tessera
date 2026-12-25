@@ -319,7 +319,7 @@ def test_ac203_bad_input_and_a_missing_configuration(world):
     for case, stdin in (("invalid JSON", b"{not json"), ("not UTF-8", b'{"prompt": "DEC-2 \xff\xfe"}'),
                         ("a lone surrogate", b'{"prompt": "DEC-2 \\ud800"}'), ("no prompt", b'{"other": 1}'),
                         ("a prompt that is not a string", b'{"prompt": 7}'), ("no input", b"")):
-        proc, _ = hook(world, repo, stdin)
+        proc, _ = hook(world, repo, stdin, env=unhurried_hint(world))  # the engine is asked of the lone surrogate
         assert_silent(proc, case)
     proc, _ = hook(world, repo, prompt_json(PROMPT), "--extra")
     assert_silent(proc, "an unknown flag")
