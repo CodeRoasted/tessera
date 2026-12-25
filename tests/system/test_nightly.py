@@ -77,6 +77,9 @@ else:
 print(json.dumps(answer))
 '''
 NAME = "tests.system.test_a"
+COMMIT = "c0" * 20
+"""The head of the release pull request."""
+GATES = {"gates": {"outputs": {"head": COMMIT, "ref": "release-7"}}}
 
 
 def step_of(workflow: str, job: str, script: str) -> tuple[dict, dict]:
@@ -121,7 +124,7 @@ class Repository:
                   "ref_name": "v0.1.0.dev7",
                   "event": {**event, "repository": {"default_branch": "main"}}}
         env = {**self.world.env, "PATH": path_first(self.shim, self.world.env["PATH"]), "STAND_IN": str(self.root),
-               **{name: filled(value, {"github": github}) for name, value in step["env"].items()}}
+               **{name: filled(value, {"github": github, "steps": GATES}) for name, value in step["env"].items()}}
         done = run_bounded(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=REPO, env=env,
                            capture_output=True, encoding="utf-8")
         self.state = json.loads((self.root / "state.json").read_text("utf-8"))
@@ -139,10 +142,8 @@ class Repository:
         return said
 
     def release(self) -> tuple[int, str]:
-        """The release's own step, in a checkout whose HEAD is `COMMIT`."""
-        step = dict(step_of("release", "check", "release")[1])
-        assert step["run"].count("$(git rev-parse HEAD)") == 1, step
-        return self.step({**step, "run": step["run"].replace("$(git rev-parse HEAD)", COMMIT)}, {})
+        """The release's own step, after the one that proved `COMMIT`, the tip of `release-7`, to be its code."""
+        return self.step(step_of("release", "check", "release")[1], {})
 
     def open(self) -> list[dict]:
         return [issue for issue in self.state["issues"] if issue["state"] == "open"]
@@ -240,8 +241,6 @@ def test_only_a_whole_run_of_the_default_branch_counts(repository):
     assert not repository.open()
 
 
-COMMIT = "c0" * 20
-"""The tagged commit."""
 OTHER = "0d" * 20
 
 
@@ -269,7 +268,7 @@ def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(reposi
     refused(repository, "macOS is red on c0c0c0c0", red["html_url"], "cut a new release")
     repository.state["runs"]["tests-macos"].pop()
     repository.write()
-    refused(repository, "macOS has no whole run on c0c0c0c0", "gh workflow run tests-macos --ref v0.1.0.dev7")
+    refused(repository, "macOS has no whole run on c0c0c0c0", "gh workflow run tests-macos --ref release-7")
 
 
 @pytest.mark.parametrize("attempt", [1, 2])
@@ -332,6 +331,16 @@ def test_telling_of_no_run_fails(repository):
     job, step = step_of("nightly", "tell", "tell")
     code, said = repository.step(step, {"workflow_run": {"name": "tests-macos", "head_branch": "main"}})
     assert code == 1 and "no whole run on main" in said, said
+
+
+def test_the_release_asks_of_the_very_head_that_its_step_before_compared_with_the_tagged_commit():
+    steps = loaded((REPO / ".github/workflows/release.yml").read_text("utf-8"))["jobs"]["check"]["steps"]
+    [at] = [n for n, step in enumerate(steps) if step.get("id") == "gates"]
+    gates, asked = steps[at], steps[at + 1]
+    assert asked["env"]["HEAD"] == "${{ steps.gates.outputs.head }}" and "if" not in asked, asked
+    written = gates["run"].index('echo "head=$head" >> "$GITHUB_OUTPUT"')
+    for proof in ('!= "$head $commit"', '"$changed" != pyproject.toml', '"$verdict" != success'):
+        assert gates["run"].index(proof) < written, proof
 
 
 def test_the_legs_give_what_the_issue_reads_and_hold_no_right_to_write():

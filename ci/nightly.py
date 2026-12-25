@@ -9,8 +9,9 @@ which are new. It closes the issue once that run is green. All it says is read a
 `tell` that was lost, or came twice, changes nothing.
 
 `release` passes only when the newest whole run of each system on COMMIT itself ended green, its last attempt: what the
-default branch says is of other code. It asks for the runs by that commit, so no branch, tag or fork of a chosen name
-stands for it. REF, the tag or a branch at COMMIT, is what its refusal tells a person to start a run on.
+default branch says is of other code. COMMIT is the head of the release pull request, the tagged commit but for the line
+that states the version (release.yml proves it). It asks for the runs by that commit, so no branch, tag or fork of a
+chosen name stands for it. REF, the pull request's branch, is what its refusal tells a person to start a run on.
 
 A whole run is a scheduled one, or a dispatch of every test on the floor's Python; the workflow's `run-name` tells it.
 The two are asked for apart: a fork's pull requests, whose branch may have any name, then fill no page. A run is red
@@ -236,13 +237,13 @@ def tell(repository: Repository, workflow: str) -> int:
 
 
 def release(repository: Repository, commit: str, ref: str) -> int:
-    """0 when the newest whole run of each system on `commit` itself is green; `ref` is the tag or the branch that marks
-    it, which a dispatch needs."""
+    """0 when the newest whole run of each system on `commit` itself is green; `ref` is the branch it is the
+    tip of, which a dispatch needs."""
     refused = False
     for workflow, system in LEGS.items():
         run = next(iter(repository.whole_runs(workflow, f"head_sha={commit}")), None)
         start = f"start it with `gh workflow run {workflow} --ref {ref}`; when it is green, re-run this job"
-        on = f"on {commit[:8]}, the release's own commit"
+        on = f"on {commit[:8]}, the head of the release"
         if run is None:
             why, then = f"{system} has no whole run {on}", start
         elif run["status"] != "completed":
