@@ -411,19 +411,18 @@ discover it at merge.
       landed and the refusal names no number: `tessr status` shows it pending once a fetch works.
     - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
       number given twice would be off with no word of it.
-- **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
-  and UG-19.2). It runs, in
-  one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches: each Ledger, the reset witnesses, the
-  floors and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
-  and the branch being the working tree's `allocator.remote` and `project.default_branch`, as every verb reads them.
-  It then does what a mint does after its fetch and nothing more: each fetched Ledger head is checked against the
-  clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and
-  each mark moves to its head. It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect
-  on the engine's queue, so it never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch
-  before anything else (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone,
-  at most once, when a judgement meets a number above the view or a Ledger it cannot read, and never the default branch
-  (ADR-26.2.8). Every `next:` that asks
-  for a refresh names `tessr sync --plan` (ADR-26.2.7).
+- **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1 and UG-19.2).
+  It runs, in one `git fetch --prune --no-auto-maintenance <remote>` (ADR-29.2.5), the refspecs `tessr mint` fetches:
+  each Ledger, the reset witnesses, the floors and the default branch
+  (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote and the branch being the working
+  tree's `allocator.remote` and `project.default_branch`, as every verb reads them. It then does what a mint does after
+  its fetch and nothing more: each fetched Ledger head is checked against the clone's high-water mark
+  (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and each mark moves to its head.
+  It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect on the engine's queue, so it
+  never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything else
+  (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once, when a
+  judgement meets a number above the view or a Ledger it cannot read, and never the default branch (ADR-26.2.8). Every
+  `next:` that asks for a refresh names `tessr sync --plan` (ADR-26.2.7).
   - **Why the default branch too.** One fetch reads the Desired state and the Ledgers at one moment, the property
     the Action's fetch rests on, and a number lands on the default branch only after its Ledger granted it, so a
     view fetched with the branch is never behind it: the view notice cannot follow a `tessr system fetch`. Fetching the
@@ -1078,13 +1077,13 @@ discover it at merge.
       lost and others taken back, type --include for each lost one, and --unknown released`: a question about one head
       alone would leave the others out in silence. Joined unasked, a head taken back would set the floor above
       `DEC-9000` for good. Left out unasked, a lost number would be free again.
-    - **Where the heads are read.** In git's log of the view, `git log -g refs/tessera/fetched/<remote>/<key>`, and
-      else among the clone's objects, reachable or not. From the objects, only what another clone wrote is taken: a
-      commit of this one may have lost its push. From both, a head counts that descends from the view's head or from
-      the mark, or shares a grant with one of them. Where a shallow fetch cut the history between the two, a row of the
-      same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two Ledgers
-      that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge or a
-      clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
+    - **Where the heads are read.** In git's log of the view `refs/tessera/fetched/<remote>/<key>`, read as ADR-29.2.5
+      says, and else among the clone's objects, reachable or not. From the objects, only what another clone wrote is
+      taken: a commit of this one may have lost its push. From both, a head counts that descends from the view's head or
+      from the mark, or shares a grant with one of them. Where a shallow fetch cut the history between the two, a row of
+      the same number, place and file in both is a shared grant. The commit that starts a Ledger is no grant: two
+      Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
+      or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
     - **In a partial clone, a head that cannot be read counts for nothing**, and nobody is refused: this is a safety,
       never a lock. The clone holds every commit but not every file, and the remote may no longer give a file of a head
       that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
@@ -1104,23 +1103,24 @@ discover it at merge.
       it shares a grant with the Ledger, since it may be all that is left of a lost history. So a mint passes over its
       numbers, and by the rules above an adoption is refused a number that it gave to another document, a question to
       put a Ledger back counts it, and a reset asks. Read from the ref, it is not written in `held.json`. Deleted, it
-      counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In Local
+      counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In a partial
+      clone, its files are fetched as those of any ref are (ADR-29.2.5), so it is never left out as unread. In Local
       mode, the notice says `this clone's ledger` for `origin's ledger`, and its `"remote"` is null.
       - **What it does not cover.** A mint that pushes first has not read a copy pushed since its clone's last fetch, so
         it can give a number that this copy records. That takes a Ledger set back by hand, with its only full copy
         beside it. A read before each push would cost every mint a round trip.
       - **What breaks if this is wrong.** A Ledger is set back to `DEC-3`, its copy at `DEC-4` stands under `dec-bak`,
         and every clone that fetches it gives `DEC-4` again.
-    - **A log that exists proves nothing about what came before it.** git deletes it with a ref it prunes, and starts
-      it when it is asked, or by a setting of the user's. By default, it can drop an entry once it is 30 days old. So
-      the log is read alone only where it holds the entry that Tessera wrote in it before its last search of the
-      objects, and for 30 days after that search, whatever git keeps longer: until then, git has dropped no head that
-      came later. The run that searches writes that entry first: it moves the view to its head's parent and back, by
-      two compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It
-      then searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with
-      the numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own
-      fetches included, and no setting changes. Where the entry, the log or the file is gone, the next run searches
-      again, and what the file says still counts.
+    - **A log that exists proves nothing about what came before it.** git deletes it with a ref it prunes, and starts it
+      when it is asked, or by a setting of the user's. By default, it can drop an entry once it is 30 days old. So the
+      log is read alone only where it holds the entry that Tessera wrote in it before its last search of the objects,
+      and for 30 days after that search, whatever git keeps longer: until then, git has dropped no head that came later.
+      The run that searches writes that entry first: it moves the view to its head's parent and back, by two
+      compare-and-swap updates with `--create-reflog`, and a read between them answers from the mark (rule 1). It then
+      searches, and saves in `$GIT_DIR/tessera/held.json` that entry's name, the date, and each head found with the
+      numbers that the Ledger does not record. From then on git adds to the log at every update, the user's own fetches
+      included, and no setting changes. Where the entry, the log or the file is gone, the next run searches again, and
+      what the file says still counts.
     - **Which runs look.** One that gives a number, in the Ledger it gives it in, as it counts: `tessr mint`, `tessr
       adopt`, and `tessr sync` or `tessr draft stop` that grants a draft. One that asks whether to put a Ledger back.
       And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for

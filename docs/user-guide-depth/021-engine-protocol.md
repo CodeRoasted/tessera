@@ -416,8 +416,8 @@ The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr stat
   `empty` Ledger, null otherwise.
 - `copies`, when a ref holds a copy of another key's Ledger (UGD-16.2), in the order of the refs: `{"registry", "ref",
   "ledger", "counter", "of", "contained"}`. `registry` is the ref's own key, declared or not, `of` the key that the copy
-  names, and `contained` whether the Ledger of that key contains the copy, false where the clone cannot tell. No other
-  list holds the ref, and a declared Registry whose ref it is reads as one whose Ledger is missing.
+  names, and `contained` whether the Ledger of that key contains the copy, false where a history cut short hides it. No
+  other list holds the ref, and a declared Registry whose ref it is reads as one whose Ledger is missing.
 - `notices`, which holds:
   - the age notices (UG-13.4);
   - the agents notice, `{"kind": "agents", "files", "next"}`, whose files are those `tessr setup agents` wrote that

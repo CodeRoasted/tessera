@@ -37,10 +37,10 @@ def two_commits(world) -> tuple[Path, str, str]:
 
 def test_an_author_and_a_listing_are_asked_once_per_commit_across_judges(world, monkeypatch, tmp_path):
     repo, first, second = two_commits(world)
-    git = Git(repo).history()
+    git = Git(repo)
     spawned = started(monkeypatch)
     for _ in range(2):
-        history = identity.History(git, DerivedIndex(tmp_path / "index"), identity.Shallow.read(git))
+        history = identity.History(git, DerivedIndex(tmp_path / "index", through=(git,)), identity.Shallow.read(git))
         spawned.clear()
         authors = [history.author(first), history.author(second), history.author(first)]
         listings = [history.listing(first, "docs/a"), history.listing(second, "docs/a"), history.listing(first, "docs/a")]

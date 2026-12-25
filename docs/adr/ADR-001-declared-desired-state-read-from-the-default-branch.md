@@ -38,7 +38,9 @@ about which registries exist, and so about which numbers they own.
 - **A copy of a Ledger under another name stops no clone** (AC-draft-5339d3-1). Whoever may push can put the head of one
   Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
   Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
-  it. A tag is read as the commit it names, and the deletion below names the tag.
+  it. A tag is read as the commit it names, and the deletion below names the tag. A ref that git cannot read, or whose
+  head lacks an object in this clone, is not shown to be a copy: it is fetched or refused `E-GIT`, as ADR-29.2.5 says of
+  any ref, and never read as absent.
   - *It stops these acts, each for the Registry concerned alone*, and nothing else:
 
     | The act | The refusal |
@@ -56,19 +58,19 @@ about which registries exist, and so about which numbers they own.
     commit hook, and nothing passes that a deleted Ledger would not let pass. `check` gives none of the refusals above.
     `tessr init` alone still refuses a prefix that a copy records, and `tessr status` names each copy.
   - *A copy leaves no High-water mark*, and a mark on a head that names another key, as an earlier build left it, is
-    read as none. A mark whose commit git pruned counts as before, since nothing says what it names. Otherwise, the
-    owner who deletes a copy would stop every clone that had fetched it.
+    read as none. Otherwise, the owner who deletes a copy would stop every clone that had fetched it. A mark whose
+    commit git pruned counts as before, since nothing says what it names.
   - *It may hold numbers that its Registry's Ledger lost*, and each clone that has it in view passes over them (ADR-2.2,
     *A copy counts by its ref*).
   - *The way out* is one, in each `E-ALLOC-REGRESSION` above and in that of `tessr ledger purge <its name>`. Its `found`
     names the head and that key. Where the Ledger of that key, read on the remote in the same run, contains the copy, as
     the same commit or a descendant of it, nothing is lost with it: `delete that copy: git push
-    --force-with-lease=<ref>:<head> <remote> :<ref>`. Otherwise, or where the clone cannot tell, Tessera asks: `if those
-    numbers are this repository's: tessr ledger reset <key it names> --include <head> --plan; if they are not: <the same
-    git push>`. Where that Ledger is missing, `--floor <a number above the last one given>` stands before `--plan`,
-    since the copy may be behind what was lost, and the message adds that a clone that saw the Ledger puts it back:
-    `tessr setup converge`. Where the Default branch does not declare that key, the first action is `declare <key> again
-    and land it`. In Local mode, the deletion is `git update-ref -d <ref> <head>`.
+    --force-with-lease=<ref>:<head> <remote> :<ref>`. Otherwise, or where a history cut short hides it, Tessera asks:
+    `if those numbers are this repository's: tessr ledger reset <key it names> --include <head> --plan; if they are not:
+    <the same git push>`. Where that Ledger is missing, `--floor <a number above the last one given>` stands before
+    `--plan`, since the copy may be behind what was lost, and the message adds that a clone that saw the Ledger puts it
+    back: `tessr setup converge`. Where the Default branch does not declare that key, the first action is `declare <key>
+    again and land it`. In Local mode, the deletion is `git update-ref -d <ref> <head>`.
   - *Convergence publishes no copy.* A clone's own ref that waits to be published (ADR-2.2) and names another key is
     refused in the same way, for its Registry alone, with the deletion of Local mode, since it is the clone's.
   - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it: one push of another
@@ -76,10 +78,10 @@ about which registries exist, and so about which numbers they own.
     now, before or never. While it holds an active row under a key not declared, every side effect is refused, as for a
     withdrawn Registry's: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
-    prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of that Ledger: a
-    clone that saw it refuses, and any other judges it missing. If it was a withdrawn Registry's, the guard of its
-    prefix is lost, as by a deletion. **A ref that holds no Ledger** at a declared key keeps its answers (item 6 of the
-    compatibility code, below).
+    prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
+    that Ledger: a clone that saw it refuses, and any other judges it missing. If it was a withdrawn Registry's, the
+    guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger** at a declared key keeps its answers
+    (item 6 of the compatibility code, below).
   - *Rejected*: that a copy stops every command until someone deletes it, since whoever is stopped may not be allowed to
     push; and that the history of the Default branch tells another repository's Ledger under its own key from a
     withdrawn Registry's, since a shallow clone, a rewritten history or a moved Horizon would each let through a

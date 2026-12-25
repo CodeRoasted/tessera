@@ -120,6 +120,7 @@ def test_a_hook_of_the_tree_that_leads_out_is_not_opened_however_the_account_spe
 def test_a_git_directory_that_the_environment_names_inside_the_tree_is_one(world):
     # refs: AC-634
     clone = stranger(world)
+    world.tessr(clone.path, "system", "engine", "stop")  # Windows renames no folder that a process holds
     (clone.path / ".git").rename(clone.path / "store")
     clone.link("AGENTS.md", "store/config")
     named = {"GIT_DIR": str(clone.path / "store"), "GIT_WORK_TREE": str(clone.path)}
@@ -133,6 +134,7 @@ def test_a_git_directory_that_the_environment_names_inside_the_tree_is_one(world
 def test_a_git_directory_of_another_name_that_the_tree_points_to_is_one(world):
     # refs: AC-634
     clone = stranger(world)
+    world.tessr(clone.path, "system", "engine", "stop")  # Windows renames no folder that a process holds
     world.git(clone.path, "init", "-q", "--separate-git-dir", str(clone.path / "store"))
     clone.link("AGENTS.md", "store/config")
     result = ran(clone, "setup", "agents", "--plan")

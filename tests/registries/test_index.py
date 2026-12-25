@@ -21,7 +21,7 @@ QUERIES = (("status", "--json"), ("resolve", "SPEC-1.4.1", "--json"), ("resolve"
            ("brief", "SPEC-1", "--json"))
 SAMPLE_RECORDS = (
     ("nodes", {"engine": "x", "bytes": "ab" * 32, "entry": "SPEC-1"}, {"root": ["SPEC-1", "root", 1], "nodes": []}),
-    ("timelines", {"tip": "c" * 40, "path": "docs/spec/SPEC-1.md"}, [["d" * 40, None, ["4.1", "Registry form"]]]),
+    ("rows", {"tip": "c" * 40, "path": "docs/spec/SPEC-1.md"}, [["d" * 40, None, ["4.1", "Registry form"]]]),
     ("citations", {"path": "docs/plan.md", "bytes": "e" * 64}, {"text": "naïve — “quoted” \\n escaped", "n": 0}),
 )
 FSYNC_SHIM = APPEND + '''import os

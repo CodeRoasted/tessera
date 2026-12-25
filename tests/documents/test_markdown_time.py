@@ -12,13 +12,19 @@ import pytest
 from tessr.documents.markdown import parse, written_links
 
 
+SPELL_SECONDS = 0.25
+
+
 def seconds(work: Callable[[], object]) -> float:
-    """The least processor time of three runs of `work`."""
+    """The least processor time of a run of `work`, over three spells of at least `SPELL_SECONDS` each: Windows counts
+    that time by ticks of 15.6 ms, so one short run may read as none."""
     taken = []
     for _ in range(3):
-        began = time.process_time()
-        work()
-        taken.append(time.process_time() - began)
+        began, runs = time.process_time(), 0
+        while (spent := time.process_time() - began) < SPELL_SECONDS:
+            work()
+            runs += 1
+        taken.append(spent / runs)
     return min(taken)
 
 
