@@ -435,6 +435,7 @@ class Allocator:
         self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
+        self._tip: str | None = None
         self._holder = Holder(git, runtime, state.remote, Known() if known is None else known, self._every)
         self._held: dict[tuple[str, str | None, int | None], Held] = {}
         self.before: dict[str, str] = {}
@@ -773,6 +774,8 @@ class Allocator:
                 raise self._remote_error("fetching the counter refs failed", result.stderr)
         listed = self.reread()
         self.accept(listed, own)
+        if not self.state.local_mode:
+            self.runtime.fetch_answered(self.remote, self._tip)
         heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
@@ -782,10 +785,10 @@ class Allocator:
         brought: what a grant is judged on from then (`listed`, `landings`)."""
         branch = source_ref(self.state.default_branch, self.state.remote)
         listed = self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), *self._elsewhere(), branch)
-        tip = listed.pop(branch, None)
+        self._tip = listed.pop(branch, None)
         self._listing = listed
         if self.landings is not None:
-            self.landings.moved(tip)
+            self.landings.moved(self._tip)
         return listed
 
     def move_marks(self) -> None:
@@ -863,7 +866,8 @@ class Allocator:
         not at all, under a deadline of `seconds`. None when git fails or the deadline passes: the view is then the
         one the run started with. Once fetched, every head is checked against this clone's high-water mark: the marks move
         where none refuses (`accept`), else none does, and the answer holds each refusal (`Fetched.refused`): the fetch
-        ran, and the run reads what rule 1 of ADR-2.2 lets it read. A mark that cannot be written fails no read. In local
+        ran, and the run reads what rule 1 of ADR-2.2 lets it read. It answers for the default branch as `state` located it
+        before the fetch, which brings none (`Runtime.fetch_answered`). A mark that cannot be written fails no read. In local
         mode there is nothing to fetch, and with no time left git is not started: None."""
         if self.state.local_mode or seconds <= 0:
             return None
@@ -874,6 +878,7 @@ class Allocator:
                                      self.remote, *ledger.fetch_refspecs(self.remote))
         if result is None or result.returncode != 0:
             return None
+        self.runtime.fetch_answered(self.remote, self.state.coordinate)
         listed = self.fetched_refs()
         refused = self.refusals(listed)
         if not refused:

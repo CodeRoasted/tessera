@@ -1109,7 +1109,7 @@ def title_key(graph: Graph) -> str:
 
 
 def unfetched(text: str) -> dict[str, Any]:
-    """The answer in a clone that shows no fetch of the ledgers (ADR-22.2.4), read before any projection: partial,
+    """The answer in a clone that holds no Ledger, where a fetch could bring them (ADR-22.2.4), read before any projection: partial,
     `unfetched`, every class missing and no item, since no Address can be told granted there; a text that is not UTF-8
     has the whole answer, no item, which no table changes."""
     if judged_text(text) is None:
@@ -1123,7 +1123,7 @@ def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, mis
 
 
 def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True,
-         scope: str | None = None) -> dict[str, Any]:
+         scope: str | None = None, unread: frozenset[str] = frozenset()) -> dict[str, Any]:
     """The items the note shows over `graph`, a source of a Judged tree (`Clone`, or an imported Knowledge base's
     `Imported`), in order, how many it leaves out (`not_shown`), and whether the answer is `partial`, with its
     `partial_reason` and the classes it lacks, `missing` (ADR-22.2.4). `titles` gives the judged tree's title
@@ -1133,7 +1133,8 @@ def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool
     `named` False, the Global registry's creation not read: the answer is `reading`, the address class alone, and the
     title table is not read; the Global registry's head is then None, so each of its Addresses is refused, counter 0,
     and left with the classes a partial answer lacks (near, unresolved), never an item the whole answer would not
-    have. A partial answer names no unresolved span.
+    have. A partial answer names no unresolved span. `unread`, the prefixes of the registries whose Ledger a fetch could
+    bring: none of their Addresses is an item, and the answer is `unfetched`, every class missing (ADR-22.2.5).
     A global entry's item carries `"global": true`, which the note and the notice read to name it by its name, never
     its number; its `address` stays (ADR-23.2.10). `scope`, the source's own scope: an address-shaped span written
     after it, in any case, is read as the span alone, and its items name the span as written (ADR-30.2.6)."""
@@ -1158,12 +1159,16 @@ def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool
     pointers: dict[str, _Pointer] = {}
     for found in classes:
         for pointer in found:
-            pointers.setdefault(pointer.address, pointer)
+            address = grammar.parse(pointer.address)
+            if address is None or address.prefix not in unread:
+                pointers.setdefault(pointer.address, pointer)
     items = [pointer.item() for pointer in islice(pointers.values(), notes.MAX_ITEMS)]
     for item in items:
         if graph.is_global(item["address"]):
             item[notes.GLOBAL] = True
-    reason = notes.READING if missing else None
+    if unread:
+        missing = list(notes.CLASSES)
+    reason = notes.UNFETCHED if unread else notes.READING if missing else None
     unnamed = [] if missing else matcher.unnamed()
     shown, not_shown = notes.fitted(items, unnamed, CLONE.get(), reason, len(pointers) - len(items))
     return _answer(shown + unnamed, not_shown, reason, missing)

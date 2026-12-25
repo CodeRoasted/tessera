@@ -815,6 +815,13 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
     return named
 
 
+def declares_name(judgement: NamesJudgement, argument: str, slugs: str) -> bool:
+    """Whether the tree declares the name `argument` names, exactly or by slug, as `_named` reads it, whatever its
+    Ledger binds."""
+    declared, wanted = judgement.declared(), slug(argument, slugs)
+    return argument in declared or bool(wanted) and any(slug(held, slugs) == wanted for held in declared)
+
+
 def describe(graph: Graph, address: str, place: str | None, ranged: bool = False) -> dict[str, Any]:
     """A cited address: the Address of its node's Entry (`entry`, ADR-12.2), title, registry, path and first line of its
     node, and state; a dangling one, its code, and `entry` null. A

@@ -928,11 +928,15 @@ discover it at merge.
   - **`tessr check` passes there, and says what it could not read.** A landed number means a lost Ledger, a fork, or a
     hand that wrote it while the Registry waits, and the last must stop no commit. So the initialisation judges the
     tree, whatever other Ledger the clone holds, and once per such Registry, where rule 1's notice goes: `tessr:
-    notice[ledger]: adr: origin holds no ledger of adr, though ADR-2 landed after its declaration: this answer reads the
-    files alone, where a retired entry reads as bound`, then `  next: tessr explain E-ALLOC-ABSENT`. `--json` holds
+    notice[ledger]: adr: this clone holds no ledger of adr, though ADR-2 landed after its declaration: this answer reads
+    the files alone, where a retired entry reads as bound`, then `  next: fetch the ledgers: tessr system fetch; if this
+    notice stays: tessr explain E-ALLOC-ABSENT`, and in Local mode `  next: tessr explain E-ALLOC-ABSENT`. It speaks of
+    the clone, never of the remote, which may hold a Ledger that this clone never fetched. `--json` holds
     `"missing"`, a list of `{"registry", "landed", "commit"}`. Where the initialisation does not decide the tree,
-    `E-CHECK-LEDGER`, exit 2, takes `E-ALLOC-ABSENT`'s `next:`, since no fetch can cure it. The GitHub Action prints
-    each `missing` entry as a warning (ADR-14.2).
+    `E-CHECK-LEDGER`, exit 2, takes `E-ALLOC-ABSENT`'s `next:` once the run's own fetch brought no ref of that Ledger.
+    Before that fetch, in `tessr status` or offline, its `next:` is `tessr system fetch && tessr check`: a clone that
+    only lacks a fetch is never told to rename its remote. The GitHub Action prints each `missing` entry as a warning
+    (ADR-14.2).
   - **`--new-ledger` over a landed number** serves a hard fork that starts its own numbering, a first install whose
     numbers were written by hand after its configuration landed, and a Ledger lost with no clone left that holds it. Its
     plan and its run print, after the `created ledger` line, `tessr: notice[ledger]: adr: a new ledger, though ADR-2 was
