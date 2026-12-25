@@ -17157,6 +17157,9 @@ lists a merge's files names the form itself, so `log.diffMerges` is only among t
 - **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
   environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
   records each object command.
+- **A long path, on Windows.** `tessr check` of the Default branch answers in a clone whose path has 215 characters,
+  whole and partial, and in one of 200 characters that cites a Scope named `pub`, once `tessr system fetch` has run
+  there. So it does with the machine's `LongPathsEnabled` at 0 and at 1.
 - **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
   Scope's store, the user or the system's git configuration, the object directories and the two folders of views, the
   clone's and the Scope's, aside.

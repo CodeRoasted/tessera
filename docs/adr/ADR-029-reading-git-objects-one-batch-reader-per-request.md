@@ -346,7 +346,26 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **No git that Tessera starts reads a commit-graph.** Git checks the header of this file and trusts the rest, so one
   changed byte gives a commit another tree or another parent. The view's `config` turns it off. For a command that runs
   in the clone, `core.commitGraph=false` stands beside the settings that ADR-6.2 fixes in the environment.
-- **Git starts in it with an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
+- **A git on a repository of Tessera's own gets a short, relative name for it.** Git for Windows refuses a `GIT_DIR` of
+  more than 220 characters. So for a view, git starts in the git directory that the view serves, and `GIT_DIR` is
+  `tessera/view/<name>`. For the client's own view (below), it starts in the folder that holds the view. For a Scope's store, its `git init` included, git starts in the store, and `GIT_DIR` is `.`. A
+  fetch apart (below) starts in the working tree, from which a relative URL counts, and its repository is named from
+  there. In a linked worktree, that name goes up by `..`, so git starts at the tree's path with every link resolved.
+  Where the full path is shorter, or on another drive, git gets that. A relative folder of the caller's
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES` still counts from the top of the working tree: the engine writes it in full.
+- **Such a repository lies deeper than the clone, so Tessera handles its long paths itself.** Without
+  `core.longPaths=true`, Git for Windows opens no path of 260 characters or more. A view's `config` sets it. For a
+  Scope's store and a fetch apart, Tessera adds it to the settings in the environment (ADR-6.2). Git reads the `config`
+  of a repository before it obeys the setting, so a view has a short name (below). Tessera's own reads and writes of a
+  view and of a fetched pack use the `\\?\` form of Windows, which no setting of the machine changes. The clone's own
+  `core.longPaths` stays the user's.
+- **No path of a clone that the build before the object view accepts is refused.** Measured on Windows with git 2.56.1,
+  at 11 lengths from 100 to 220 characters (2026-12-25), with Windows' own long paths on and off:
+  - a clone that lacks no object answers up to 220, and up to 215 with them off;
+  - a partial clone answers up to 215, and git itself makes none at 220;
+  - a clone with a Scope named `pub` answers up to 200, where the build before stops at 150. At 210, `tessr system
+    fetch` is refused, since git no longer finds the view of the Scope's store.
+- **In a view, git has an environment of its own.** `GIT_DIR` names the view, and `GIT_OBJECT_DIRECTORY` the store's
   objects. `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` and `GIT_ATTR_NOSYSTEM` leave out the files of the system and the
   user. The engine drops every other variable it inherited whose name starts with `GIT_`, save
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
@@ -379,12 +398,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
   deletes those it finds, whatever stands in the place of their folder, and writes the clone's. It writes each other
   view at its first use, in a folder beside, then renames it into place, so a view is there whole or not at all.
-- **A view lies in the git directory it serves**, at `tessera/view/<digest>/`: the worktree's for the clone's objects,
-  and the store itself for a Scope's. The digest is that of its files, names and bytes. A view never changes: other
-  bytes in `shallow` or `info/grafts` make another one. Its files name no path of the machine, so two clones have the
-  same digest. A view is no state of Tessera, so `tessr setup clear` has nothing to clear where views alone are left.
-  One `git rev-parse` in the clone says where a store lies and its object format, once for each store in each
-  environment that an engine answers in.
+- **A view lies in the git directory it serves**, at `tessera/view/<name>/`: the worktree's for the clone's objects, and
+  the store itself for a Scope's. The name is the first 40 bits of the digest of its files, names and bytes, in 8
+  characters of base32. The key of a record holds the whole digest. A view never changes: other bytes in `shallow` or
+  `info/grafts` make another one. Its files name no path of the machine, so two clones have the same digest. A view is
+  no state of Tessera, so `tessr setup clear` has nothing to clear where views alone are left. One `git rev-parse` in
+  the clone says where a store lies and its object format, once for each store in each environment that an engine
+  answers in.
 - **A request keeps the view it chose first**, until it runs `fetch` or `gc`, which can rewrite `shallow`. So a `git
   fetch` that the user runs meanwhile changes nothing under it.
 - **Each record says which stores it was read through.** The Derived index is opened for one object store or more: the
@@ -454,12 +474,15 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **Where the broken ref is `HEAD` itself**, `next:` moves no file. It says to name the branch of the worktree again:
     `git symbolic-ref HEAD refs/heads/<branch>`. So no line names the file of `HEAD`, nor one outside `refs/`.
 - **Whether a store holds an id is a question of its own.** It fetches nothing, its `missing` is an answer, and that
-  answer serves the request alone. No read of an object is made this way. Seven callers ask it, and each treats a no as
-  a reason to write, to compute again, or to refuse:
+  answer serves the request alone. No read of an object is made this way. Eight callers ask it, and each treats a no as
+  a reason to write, to compute again, to refuse, or to leave out a commit that git threw away:
   - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
   - a plan or a sync, after its fetch, for each commit that the remote listed;
   - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
+  - the search of lost Ledger heads (ADR-2.2), for each commit that git's log of a view names, and for each on the way
+    from a head to the Ledger. Git may have thrown it away, and no remote is asked for it. The head then counts for
+    nothing;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
   - a refusal, for each id that git names in a failure;
   - the reading of a released Entry's last text, whose blob its Ledger names. That text may never have been committed,
@@ -484,6 +507,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     name. Where the store lies on another disk, each file is first copied there under a name that starts with `tmp_`,
     which git's own upkeep deletes.
   - A clone with no promisor remote starts no fetch.
+  - The files of a lost Ledger head are fetched there too, with `--filter=tree:2`, from the Ledger's remote alone
+    (ADR-2.2).
+- **Git's log of a ref is read from its file**, `logs/<ref>`, whose path `git rev-parse --git-path` gives. `git log -g`
+  looks the ref up, and a view has none. In the clone, it would fetch what it lacks. A clone of the `reftable` format
+  has no such file, so its log reads as empty.
 - **What it asks for, each by its id.** For a question, the id where the proof stopped. A command that failed in the
   view is never run elsewhere. The engine takes, from its failure:
   - each id that git names and that the store lacks;
@@ -536,10 +564,11 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - **What the engine knows.** It names the variables that it holds, those of the command that started it. One that
       was set since is not known: the line then has no `unset`.
     - **Nothing in the line depends on them.** `GIT_COMMON_DIR` can name another clone, whose store is then the one that
-      `next:` repairs. So each git of the line runs from the top of that clone or names its git directory. Else, once
-      the variable is gone, `git pack-objects` would pack the objects of the folder that the shell is in, and the moves
-      take the other clone's packs away. For a ref, that directory is the one that holds the file moved: `git rev-parse
-      --git-path` can name the other clone's, which the line then writes again as it was.
+      `next:` repairs. So each git of the line runs from the top of that clone or names its git directory, by `-C <git
+      dir> --git-dir=.` or, for a fetch, from the top. Else, once the variable is gone, `git pack-objects` would pack
+      the objects of the folder that the shell is in, and the moves take the other clone's packs away. For a ref, that
+      directory is the one that holds the file moved: `git rev-parse --git-path` can name the other clone's, which the
+      line then writes again as it was.
     - **In fish**, `unset` is an unknown command, so the line stops there and has changed nothing. After its commands,
       it says `; in fish, set -e stands for unset`.
   - **In the clone**,
@@ -554,12 +583,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 
     ```sh
     git init -q --bare <git dir>/no-refs &&
-    GIT_OBJECT_DIRECTORY=<git dir>/objects git -C <top> --git-dir=<git dir>/no-refs -c include.path=<git dir>/config fetch -q --no-tags --no-auto-maintenance <remote> <id>
+    GIT_OBJECT_DIRECTORY=<git dir>/objects git -C <top> --git-dir=.git/no-refs -c include.path=<git dir>/config fetch -q --no-tags --no-auto-maintenance <remote> <id>
     ```
 
-    Each path is in full. `<top>` is that of the working tree, from which a relative URL of `<remote>` counts. In a
-    SHA-256 clone, `git init` also takes `--object-format=sha256`. The folder stays, and the next such line uses it
-    again. Git's upkeep would find no ref there, and delete the clone's old packs.
+    `<top>` is that of the working tree, from which a relative URL of `<remote>` counts. Each path is in full, save the
+    repository that `--git-dir` names: from `<top>`, as the engine names one for itself (above). In a SHA-256 clone,
+    `git init` also takes `--object-format=sha256`. The folder stays, and the next such line uses it again. Git's upkeep
+    would find no ref there, and delete the clone's old packs.
   - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it to `<git
     dir>/multi-pack-index.aside`, or its numbered name, whatever git names. A damaged one can stop every git command,
     the fetch and `git fsck` included, and git does not say which file it is. Nothing is in it alone: git can write it
@@ -578,9 +608,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       does not exist or is empty, nor the folder of that name in the store, so nothing of an earlier repair is in it.
       The lines below show the first, `.git/repair`. In the main working tree, a line starts with `cd <its top>` and
       writes each path from there, as below. In a linked worktree, it has no `cd`, writes each path in full, gives `git
-      pack-objects` the option `--git-dir=<git dir>`, and fetches with `git -C <its top>`, from which a relative URL
-      counts. The configuration's path is always in full, since git takes no other there. A `multi-pack-index` is moved
-      just after the `cd`.
+      pack-objects` the options `-C <git dir> --git-dir=.`, and fetches with `git -C <its top> --git-dir=<folder>`,
+      `<folder>` named from there. The configuration's path is always in full, since git takes no other there. A
+      `multi-pack-index` is moved just after the `cd`.
     - **The index alone.** Where an index is missing or has a wrong checksum, the engine reads its pack whole, and
       compares the pack's own checksum. If it is wrong, the pack is damaged too, and `next:` is one of the lines below.
       If it is right, `next:` writes the index again, and nothing is fetched:
