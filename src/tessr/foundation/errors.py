@@ -888,6 +888,18 @@ CATALOG: dict[str, Code] = {
          "conflict. Before the first edit, git checkout --conflict=diff3 -- <file> shows each side whole; "
          "after one, it would lose the resolution begun."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
+    "E-CHECK-DEPTH": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file opens more than 32 block quotes and list items inside one another. The rest of such a "
+         "line is read as plain text, not as a page shows it, so a Citation could hide there. Nest it less."),
+        "docs/user-guide-depth/008-citing-in-depth.md#2-the-citation-scope"),
+    "E-CHECK-BINARY": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file holds a NUL byte in its first 8,000 bytes, so git calls it binary and its citations are "
+         "not read. Save it as UTF-8 text with no NUL byte."),
+        "docs/user-guide-depth/008-citing-in-depth.md#2-the-citation-scope"),
     "E-DEBT-STALE": Code(
         EXIT_REFUSED,
         (

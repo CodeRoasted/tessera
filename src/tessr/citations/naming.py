@@ -51,7 +51,7 @@ from ..registries.names import (Creation, NamesJudgement, creation_bindings, cre
                                 shape_refusal)
 from .citations import (BINARY_PROBE, HEAD_ONLY, MATCHED, UNMATCHED, CitationTable, ForeignName, NameCitation,
                         citation_table, markdown_scope, scope_key)
-from .directives import NAME, Directive, Unread
+from .directives import NAME, Ranges, Unread, taking
 
 GAP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
 JOINED = "\n"
@@ -162,7 +162,7 @@ class _Lines:
     starts: list[int]
     numbers: list[int]
     lines: list[str]
-    blocked: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    blocked: dict[int, Ranges] = field(default_factory=dict)
 
     def at(self, offset: int) -> int:
         return bisect.bisect_right(self.starts, offset) - 1
@@ -173,7 +173,8 @@ class _Lines:
         while index < len(self.starts) and self.starts[index] < end:
             low = max(start, self.starts[index]) - self.starts[index]
             high = min(end, self.starts[index] + len(self.lines[index])) - self.starts[index]
-            if any(first < high and low < last for first, last in self.blocked.get(self.numbers[index], ())):
+            blocked = self.blocked.get(self.numbers[index])
+            if blocked is not None and blocked.overlap(low, high):
                 return True
             index += 1
         return False
@@ -188,7 +189,7 @@ def _joined(data: bytes, scope: NameScope, claimed: dict[int, list[tuple[int, in
         if text:
             blocked = scope.excluded.get(number, []) + claimed.get(number, [])
             if blocked:
-                joined.blocked[number] = blocked
+                joined.blocked[number] = Ranges(blocked)
         separator = JOINED if number in scope.joined else SEPARATED
         joined.starts.append(offset)
         parts.append(text)
@@ -344,7 +345,7 @@ def own_scope_names(path: str, data: bytes, scope: NameScope, heads: list[list],
     only when a head after the own scope is left to read."""
     starts = {(item.line, item.start) for item in found}
     wanted = [(line, start + len(own) + 2) for line, start, _, head_scope in heads
-              if head_scope == own and (line, start + len(own) + 2) not in starts]
+              if head_scope == own and (line, start + len(own) + 2) not in starts and not scope.outside(line)]
     if not wanted:
         return []
     lines = _joined(data, scope, {})
@@ -424,17 +425,28 @@ def _first(text: str, start: int, end: int, number: int, column: int, lines: _Li
     if number in scope.headings:
         return True
     index = lines.at(start)
-    before = lines.lines[index][:column].rstrip(" \t")
-    while before == "" and index > 0 and lines.numbers[index - 1] in scope.joined:
+    before, last = lines.lines[index], _back(lines.lines[index], column, " \t".__contains__)
+    while last == 0 and index > 0 and lines.numbers[index - 1] in scope.joined:
         index -= 1
-        before = lines.lines[index].rstrip(" \t")
-    stripped = before.lstrip(" \t")
-    return stripped == "" or stripped[-1] in SENTENCE_ENDS or _list_marker(stripped)
+        before, last = lines.lines[index], _back(lines.lines[index], len(lines.lines[index]), " \t".__contains__)
+    if last == 0 or before[last - 1] in SENTENCE_ENDS:
+        return True
+    marker = last - 1
+    if before[marker] == ")":
+        marker = _back(before, marker, str.isdigit)
+        if marker == last - 1:
+            return False
+    elif before[marker] not in "-*+":
+        return False
+    return _back(before, marker, " \t".__contains__) == 0
 
 
-def _list_marker(text: str) -> bool:
-    """Whether a line's text before a name is only a list item's marker (`-`, `*`, `+`, or digits then `.` or `)`)."""
-    return text in ("-", "*", "+") or (len(text) > 1 and text[:-1].isdigit() and text[-1] in ".)")
+def _back(text: str, end: int, holds: Callable[[str], bool]) -> int:
+    """Where the run of characters that `holds` takes and that ends before `end` starts: read from its end, so that a
+    long line is not read again for each name on it."""
+    while end > 0 and holds(text[end - 1]):
+        end -= 1
+    return end
 
 
 # -- the name set and the table's name rows -------------------------------------------------------------------------
@@ -567,15 +579,14 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
         index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
         rows[path] = value
     out = []
-    taken: dict[str, list[NameCitation]] = {}
+    taken: list[NameCitation] = []
     for path in paths:
-        for listed, kind in ((out, "names"), (taken.setdefault(path, []), "unread")):
+        for listed, kind in ((out, "names"), (taken, "unread")):
             for line, start, name, span, first in rows[path][kind]:
                 citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))
                 if not names.declares(citation):
                     listed.append(citation)
-    return replace(table, names=out, directives=[taking(directive, NAME, taken.get(directive.path, ()))
-                                                 for directive in table.directives])
+    return replace(table, names=out, directives=taking(table.directives, taken_by_line(taken)))
 
 
 def _names_of(path: str, data: bytes, compiled: Matcher, scope: NameScope, claimed: dict[int, list[tuple[int, int]]],
@@ -593,15 +604,14 @@ def _rows(found: Iterable[NameCitation]) -> list[list]:
     return [[item.line, item.start, item.name, item.span, item.first] for item in found]
 
 
-def taking(directive: Directive, kind: str, taken: Iterable[NameCitation | ForeignName]) -> Directive:
-    """`directive` with the names, local or foreign, it takes out (ADR-8.2): each of `taken` a piece of which stands in
-    its file on the line it names, listed as `kind` with its span as written."""
-    named = [Unread(kind, item.line, item.start, item.span) for item in taken
-             if directive.target is not None and item.path == directive.path
-             and any(line == directive.target for line, _, _ in item.pieces)]
-    if not named:
-        return directive
-    return replace(directive, unread=tuple(sorted([*directive.unread, *named], key=lambda item: (item.line, item.start))))
+def taken_by_line(taken: Iterable[NameCitation | ForeignName]) -> dict[tuple[str, int], list[Unread]]:
+    """The names, local or foreign, that directives take out (ADR-8.2, `directives.taking`): each with its span as
+    written, at every line a piece of it stands on."""
+    out: dict[tuple[str, int], list[Unread]] = {}
+    for item in taken:
+        for line, _, _ in item.pieces:
+            out.setdefault((item.path, line), []).append(Unread(NAME, item.line, item.start, item.span))
+    return out
 
 
 @dataclass(frozen=True)
