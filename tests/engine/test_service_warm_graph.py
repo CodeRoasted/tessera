@@ -86,7 +86,8 @@ def _started_for(argv: tuple[str, ...], env) -> tuple[str, ...]:
     the Scope store whose objects it reads; any other process's arguments as they are."""
     given = env if env is not None else os.environ
     objects = Path(os.fsdecode(given.get("GIT_OBJECT_DIRECTORY", "")))
-    if "/tessera/view/" not in Path(os.fsdecode(given.get("GIT_DIR", ""))).as_posix() or objects.name != "objects":
+    started = argv[2] if argv[1:2] == ("-C",) else ""
+    if "/tessera/view/" not in Path(started, os.fsdecode(given.get("GIT_DIR", ""))).as_posix() or objects.name != "objects":
         return argv
     owner = objects.parent.parent if objects.parent.name == ".git" else objects.parent
     return (argv[0], "-C", str(owner), *(argv[3:] if argv[1:2] == ("-C",) else argv[1:]))

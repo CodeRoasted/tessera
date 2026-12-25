@@ -14,7 +14,7 @@ from support.hiding import BAD, hiding_fixture, partial_clone, whole_clone
 from support.identity import SPEC_DOC
 from support.lacking import CHECKS, ask, commands, egit, forgotten, repaired
 from support.view import ok
-from support.world import FORMS_REGISTRIES, run_bounded, write_lf
+from support.world import FORMS_REGISTRIES, run_bounded, write_lf, deletable
 
 PACKS = 56
 LONG_AGO = 40 * 24 * 3600
@@ -41,7 +41,7 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
     world.git(repo, "config", "--unset", "gc.auto")
     lacking, spoilt = world.git(repo, "rev-parse", "HEAD:docs/a.md", "HEAD:docs/spec/SPEC-1.md").split()
     for path in packs[lacking].parent.glob(f"{packs[lacking].stem}.*"):
-        path.unlink()
+        deletable(path).unlink()
     trace = world.root / "trace.txt"
     world.env["GIT_TRACE"] = str(trace)
 
@@ -49,13 +49,13 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
         """At least `least` fetches since the last time, and no upkeep."""
         assert fetches(trace) >= least, f"{what} fetched nothing: nothing could start git's upkeep"
         assert upkeep(trace) == [], what
-        trace.unlink()
+        deletable(trace).unlink()
 
     assert ask(world, repo, CHECKS) == wanted
     quiet("a request that fetches a lacking object", 1)
     spoilt_end(packs[spoilt])
     forgotten(world, repo)
-    trace.unlink(missing_ok=True)
+    deletable(trace).unlink(missing_ok=True)
     line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
     ok(world.tessr(repo, "system", "fetch"), "fetch")
     quiet("tessr system fetch", 1)
@@ -68,11 +68,11 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
         held = run_bounded(["git", "show-index"], cwd=repo, env=world.env, input=index.read_bytes(), capture_output=True)
         if lacking in held.stdout.decode():
             for part in index.parent.glob(f"{index.stem}.*"):
-                part.unlink()
+                deletable(part).unlink()
     forgotten(world, repo)
     line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
     away.rename(remote)
-    trace.unlink(missing_ok=True)
+    deletable(trace).unlink(missing_ok=True)
     (command,) = commands(line)
     assert " fetch " in command, line
     repaired(world, repo, line)
@@ -83,7 +83,7 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
     write_lf(world.root / "seed/docs/new.md", "# New\n")
     world.commit_all(world.root / "seed", "new")
     world.git(world.root / "seed", "push", "-q", "origin", "main")
-    trace.unlink(missing_ok=True)
+    deletable(trace).unlink(missing_ok=True)
     world.git(repo, "fetch", "-q", "origin")
     assert upkeep(trace), "a plain fetch starts no upkeep here: the clone proves nothing"
 
@@ -110,7 +110,7 @@ def test_the_line_run_beside_a_ref_that_names_a_lost_commit_keeps_every_pack(wor
     assert not any(egit(answer) for answer in wanted.values()), wanted
     forgotten(world, repo)
     for path in packs[lost].parent.glob(f"{packs[lost].stem}.*"):
-        path.unlink()
+        deletable(path).unlink()
     before = {path: path.read_bytes() for path in store.rglob("*") if path.is_file()}
     then = time.time() - LONG_AGO
     for path in before:

@@ -70,10 +70,41 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
   from it (ADR-2.2, never twice).
 - **The rows rule** (RUL-53): across those histories, whose `map` lines the reset commit all carries, a retired number
-  stays retired; an active number whose locator **states the number** (a file the template numbers, an id-keyed row) is
-  kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or two histories that
-  disagree on the locator, is **released**. A released document is an unregistered candidate again, adopted with `tessr
-  adopt` under a number above the floor.
+  stays retired, and one that an earlier reset released in any of them stays released. An active number is **released**
+  in two cases alone: its document does not state it, or two histories gave it to two documents. Every other is kept. A
+  released document is an unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
+  - **Its document states the number** (AC-637) where a run of digits in its path under the storage, read as
+    a number, is that number (`DEC-3.md`, `R003.md`, `10-tips-3.md`, `3/README.md`), or where its row's key is its id,
+    under the Registry's prefix or any that a joined history records. No configuration is asked. The one that named the
+    file may since have changed, lie behind the Horizon, or be of a schema this build does not read, and a reset that
+    asked it would release numbers in use.
+  - **The place read is the recorded one.** Where that one does not state the number and the commit read holds nothing
+    there, it is the place where `check` follows the Entry in that commit (ADR-5.2): the path of a landed `relink` line,
+    or the end of a move that git proves. A clone too shallow to tell is refused `E-RESOLVE-SHALLOW`, and nothing is
+    released.
+  - **A number given once is never released for two places.** It was given once where a Ledger commit that every history
+    recording it holds already records it. Its place is then the one that a history changed since that commit. Where two
+    changed it, it is the one of them that the commit read holds, and where it holds both or neither, that of the first
+    parent that records the number.
+  - **With no such commit, the two are one document** where both record one place, or where a move that git proves leads
+    from one place to the other, as when a Ledger was started again from files renamed since. A `relink` line proves
+    nothing there, since it names an id and not a document.
+  - **A kept row holds a recorded place**, and the next `tessr sync` records a move the reset met, as it would have
+    without the reset.
+  - **What it keeps by chance.** A file adopted by mistake, whose name happens to hold the number it was given, such as
+    `chapter-3.md` given `DEC-3`, is kept. So is a file in a folder that holds the number, since a template may number
+    a folder. Beside each number that the path states and the configuration's template does not, the plan says why it
+    is kept: `kept DEC-3: its path holds 3`, then the path. `tessr retire` ends it.
+  - **What it cannot tell.** Two documents that two histories gave one number, at one path, are one place, and are kept
+    as one; git stops the merge of the second, and a person chooses there. An unnumbered file renamed to its number and
+    edited in the same commit, with no `relink` line, has moved where nothing proves it, and is released.
+  - **Rejected: each name read by the declaration that numbered it**, sought back through the configuration's history.
+    That search ends at the Horizon and at a schema this build does not read, so it needs a reason, a printed step and a
+    rename for the numbers beyond. It can also meet a template that reads another number in the same name first.
+  - **What breaks if this is wrong.** A team lands a new `file_name` and moves its files. `check` finds nothing, and
+    before anyone runs `tessr sync`, a reset releases every number for good. After a new prefix, so does one in a clone
+    that never fetched the ledgers, or whose Ledger is gone or on another history: its view holds no former prefix.
+    Where the reset is what a regressed Ledger asks for, no sync can run first.
 - **A reset reaches the Global registry as a join by its names** (ADR-34.2.4; built on 2026-11-28). A Global
   entry's row states no number (ADR-23.2.2), so the rows rule would release every active Entry of the Global registry
   and unbind every name it declares: for that Registry the join of its histories by their names replaces it, and no
@@ -278,10 +309,21 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       does not answer refuses nothing: only the second run of a clear, with no configuration left to state the mode, may
       list the branches of a remote that the clone names. **What breaks if this is wrong:** a team makes `trunk` its
       default branch and keeps `main`, which no longer declares the Registry. In a clone that still records `main`, the
-      clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the file names and
-      `counter_start` that `main` states, and releases for good the numbers that the names of `trunk` keep.
-    - **The window that remains, for the three.** The apply asks once. A `HEAD` changed between that answer and the push,
-      the user's `pre-push` hook included, is not seen.
+      clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the
+      `counter_start` that `main` states, and gives numbers below the one that `trunk` raised.
+    - **A reset judges by the commit at which that branch stands on the remote**, as a purge and a clear do (AC-620),
+      never by the clone's last fetch of it (AC-637). The plan brings that commit's objects and moves no ref
+      of the clone. It reads there `counter_start`, the storage, the documents and their citations. The commit is in the
+      plan's digest, and the push lands only while the branch stands there: any landing after the read voids the apply,
+      `E-RESET-MOVED`, and it is planned again. An apply that lands moves the clone's view of that branch to the commit
+      it read, as a fetch does. In Local mode the local default branch is read, and the transaction verifies it.
+      **Offline there is no reset**: the plan and the apply are refused `E-ALLOC-REMOTE`, exit 2, and their `next:` is
+      `check that this clone reaches the remote: git ls-remote origin; once it answers, run it again: tessr ledger reset
+      <registry> --plan`.
+    - **The window that remains, for the three.** The apply asks once. A `HEAD` changed between that answer and the
+      push, the user's `pre-push` hook included, is not seen. Nor is a landing on the branch while git pushes (*The
+      limit*, below): the floor of a reset that meets one misses a `counter_start` raised by that landing, and an
+      unnumbered file that it renames to its number is read under its former name.
     - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
       removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
       on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
@@ -380,15 +422,16 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        next: raise the floor to this clone's mark: tessr ledger purge plan --plan
      ```
 
-     With R's Ledger ref holding a commit of another history (R declared again and converged), the `next:` stays
-     the reset's plan that joins both histories, which lists each number granted twice.
+     With R's Ledger ref holding a commit of another history (R declared again and converged), the `next:` is
+     the choice of another history (ADR-2.2), whose reset's plan joins both and lists each number granted twice.
   4. **The witness lists R's Ledger deleted, and no floor records its purge**, the mark not covered: refused
      `E-ALLOC-REGRESSION`, its `next:` the reset's plan, `tessr ledger reset <R> --plan`, as when S is gone from the
      clone, and never the push of S. Before a reinstall declares R, the reset refuses with its own `next:`; after
      it, the plan joins S's history into the reinstalled Ledger.
-  5. **Neither records R's Ledger as deleted**: refused. For a Ledger rewound by hand, its `next:` is the push of S. For
-     one deleted by hand, it is the route out of a fork, then `tessr setup converge`, which asks a person before it puts
-     S back (ADR-2.2). A reset there writes only with a `--floor` above every other witness.
+  5. **Neither records R's Ledger as deleted**: refused. For a Ledger rewound by hand, its `next:` is the push of S.
+     For one deleted by hand, it is the route out of a fork, then `tessr setup converge`, which asks a person before it
+     puts S back (ADR-2.2). A reset there writes only with a `--floor` above every other witness, and where the one
+     typed is not, its `next:` says above which number.
 
   No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
   floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the
@@ -677,3 +720,4 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 - AC-622 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
 - AC-624 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+- AC-637 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply

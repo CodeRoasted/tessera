@@ -14,7 +14,7 @@ import pytest
 from support.damage import is_whole, object_damaged
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import CHECKS, ask, commands, egit, emptied, ended, forgotten, loose, repaired
-from support.world import SRC, World, path_first, run_bounded, write_lf, write_sitecustomize
+from support.world import SRC, World, path_first, run_bounded, write_lf, write_sitecustomize, deletable, remove_tree
 
 QUIET = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
 OPERATIONS = {"a merge with its autostash": (("merge", "--autostash", "--no-ff", "side"), ("commit", "--no-edit")),
@@ -71,10 +71,10 @@ def packed(world: World, repo: Path, *kept: str) -> Path:
                                input="".join(f"{oid}\n" for oid in sorted(oids)).encode(), capture_output=True, check=True)
             names.append(f"pack-{done.stdout.decode().strip()}")
     for path in [*store.glob("pack/*"), *store.glob("??/*")]:
-        path.unlink()
+        deletable(path).unlink()
     for path in aside.iterdir():
         shutil.copyfile(path, store / "pack" / path.name)
-    shutil.rmtree(aside)
+    remove_tree(aside)
     if kept:
         write_lf(store / f"pack/{names[1]}.keep", "")
     return store / f"pack/{names[0]}.pack"
@@ -169,7 +169,7 @@ def led_astray(world: World, kind: str, name: str = "lossy") -> tuple[Path, dict
             shutil.move(path, world.root / path.name)
         run_bounded(["git", "unpack-objects", "-q"], cwd=repo, env=world.env, input=(world.root / pack.name).read_bytes(),
                     capture_output=True, check=True)
-        loose(world, repo / ".git")[spoilt_one].unlink()
+        deletable(loose(world, repo / ".git")[spoilt_one]).unlink()
     return repo, wanted, held
 
 
@@ -325,7 +325,7 @@ def test_each_line_that_moves_or_deletes_a_file_first_unsets_what_leads_git_else
             (repo / ".git/objects/pack").rename(repo / ".git/objects/repair")
         else:
             data = pack.read_bytes()
-            shutil.rmtree(pack.parent)
+            remove_tree(pack.parent)
             pack.parent.mkdir()
             run_bounded(["git", "unpack-objects", "-q"], cwd=repo, env=world.env, input=data, capture_output=True, check=True)
             emptied(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")])
@@ -377,7 +377,7 @@ def elsewhere(world):
     yield folder
     for repo in world.clones:
         ended(world, repo)
-    shutil.rmtree(folder, ignore_errors=True)
+    remove_tree(folder)
 
 
 def halves(source: Path, target: Path, how: str) -> None:
@@ -390,7 +390,7 @@ def halves(source: Path, target: Path, how: str) -> None:
         return
     shutil.copytree(source, target)
     for path in files[:len(files) // 2] if how == "as it deletes" else files:
-        path.unlink()
+        deletable(path).unlink()
 
 
 LEFT = pytest.mark.xfail(strict=True, reason="the next line does not end this move: both packs are whole, one in "
@@ -408,7 +408,7 @@ def test_the_line_repairs_a_store_on_another_disk_and_what_its_kill_left_there(w
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
     shutil.copytree(repo / ".git/objects", elsewhere / "objects")
-    shutil.rmtree(repo / ".git/objects")
+    remove_tree(repo / ".git/objects")
     (repo / ".git/objects").symlink_to(elsewhere / "objects")
     pack, held = packed(world, repo), objects(world, repo)
     object_damaged(world, repo, pack, world.git(repo, "rev-parse", "origin/main:docs/bad.md"))
@@ -483,7 +483,7 @@ def test_an_object_lost_beside_a_lost_branch_is_brought_in_a_sha_256_clone(world
     wanted = ask(world, repo, CHECKS)
     assert not any(egit(answer) for answer in wanted.values()), wanted
     forgotten(world, repo)
-    loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")].unlink()
+    deletable(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]).unlink()
     line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]
     assert "no-refs" in line, line
     repaired(world, repo, line)

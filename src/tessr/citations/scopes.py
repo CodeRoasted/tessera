@@ -19,7 +19,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
-from ..foundation.gitio import Git, scope_repository, stripped
+from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -341,14 +341,14 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     if until is not None and time.monotonic() >= until:
         return _failed(failed, scope, TOO_LONG)
     if not (path / "HEAD").is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
+        path.mkdir(parents=True, exist_ok=True)
+        made = Git(path, extra_env=ITSELF).run("init", "--bare", "-q")
         if made.returncode != 0:
             return _failed(failed, scope, first_error(made.stderr))
     held = store_git(path)
     _drop_incoming(held)
     packet, pack = path / TRACE_PACKET, path / TRACE_PACK
-    traced = Git(path, extra_env={"GIT_DIR": str(path), "GIT_TRACE_PACKET": str(packet),
+    traced = Git(path, extra_env={**ITSELF, "GIT_TRACE_PACKET": str(packet),
                                   "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
     repository = scope_repository(url)

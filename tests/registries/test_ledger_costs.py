@@ -1,11 +1,13 @@
 """The costs of AC-625 and AC-626: a check, a validation and a mint start no more git processes than
 they started before the rule that a place holds one Entry and that a draft is told by its title (ADR-2.2).
 
-Each bound is the contract's, the count measured on `main` at 9d125bac, before those rules, on this same fixture. The remote
-is a local bare repository."""
+Each bound is the count of `main` at cd4854ea on this same fixture (35 and 33 for the mints, 245 for the validation of two
+ledgers), with what the contract adds to look for the Ledger heads that git holds: one read of git's log for each Ledger
+granted in, and for a validation one process more for each. The remote is a local bare repository."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -44,7 +46,7 @@ on = "table"
 column = "Work"
 key = "text"
 """
-BEFORE = {"check": 30, "validation": 259, "mint dec": 38, "mint wip": 36}
+BEFORE = {"check": 30, "validation": 249, "mint dec": 36, "mint wip": 34}
 
 
 def told(call: list[str]) -> str:
@@ -102,7 +104,7 @@ def busy(world) -> Path:
 
 @pytest.mark.parametrize("act", sorted(BEFORE))
 def test_no_act_starts_more_git_processes_than_before(world, act):
-    # refs: AC-625, AC-626
+    # refs: AC-625, AC-626, AC-636
     clone = busy(world)
     argv = {"check": ("check",), "mint dec": ("mint", "dec", "Minted"), "mint wip": ("mint", "wip", "Minted")}.get(act)
     if not act.startswith("mint"):
@@ -113,4 +115,5 @@ def test_no_act_starts_more_git_processes_than_before(world, act):
     ok(world.tessr(clone, *argv, env=env), act)
     world.tessr(clone, "system", "engine", "stop")
     ran = [told(call) for call in recorded(log)]
-    assert 0 < len(ran) <= BEFORE[act], f"{len(ran)} git processes, {BEFORE[act]} before:\n" + "\n".join(ran)
+    before = BEFORE[act] + (os.name == "nt")  # there an engine asks its git `--exec-path`, once (ADR-29.2.3)
+    assert 0 < len(ran) <= before, f"{len(ran)} git processes, {before} before:\n" + "\n".join(ran)

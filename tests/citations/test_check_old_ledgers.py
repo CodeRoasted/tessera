@@ -8,12 +8,11 @@ the commit before it holds, with the rows of its `entries` replaced."""
 from __future__ import annotations
 
 import json
-import shutil
 
 import pytest
 
 from support.oldnotes import LEDGER, Notes, doc
-from support.world import removed
+from support.world import remove_tree, removed
 
 GRANT, EDITED, LOOSE = doc("grant", 600), doc("edited", 600), doc("loose", 500)
 
@@ -96,7 +95,7 @@ def test_after_a_reset_that_keeps_the_number_the_record_of_either_parent_finds_t
     other = notes.repo
     notes.repo = world.root / "repo"
     notes.git("fetch", "-q", str(other), "refs/swapped:refs/swapped")
-    shutil.rmtree(other)
+    remove_tree(other)
     at_ledger(notes, swapped)
     notes.is_old("NOTE-1", EDITED, "edited", landed=False)
 

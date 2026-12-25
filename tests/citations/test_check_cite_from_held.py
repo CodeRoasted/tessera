@@ -9,7 +9,6 @@ of them. A copy holds two blank lines more than its text, so no blob says that t
 from __future__ import annotations
 
 import hashlib
-import shutil
 from itertools import count
 from pathlib import Path
 
@@ -83,14 +82,11 @@ LATER_TEXT = "# Ferry\n\nThe ferry leaves when NOTE-1 allows.\n"
 
 
 def _built(builder, name: str) -> Path:
-    repo = local_repo_with(builder, FILES, registries=REGISTRIES, name="clone")
+    repo = local_repo_with(builder, FILES, registries=REGISTRIES, name=name)
     builder.write_config(repo, REGISTRIES + SHAPE, remote="")
     builder.commit_all(repo, "B: who may cite the notes, on new entries")
     builder.stop_all()
-    root = builder.root / name
-    shutil.move(repo, root)
-    builder.clones.remove(repo)
-    return root
+    return repo
 
 
 class Clone:

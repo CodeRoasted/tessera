@@ -13,6 +13,7 @@ from pathlib import Path
 
 from support.check import shim
 from support.paste import paste_defects, printed_nexts
+from support.regressed import rejoined
 from support.restore import HEADER, LEXICON, NAMES_REGISTRIES
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -196,8 +197,8 @@ def test_a_global_registry_ledger_of_another_history_names_its_reset_and_it_plan
     refused = world.tessr(a, "system", "fetch")
     assert refused.code == 1 and "error[E-ALLOC-REGRESSION]" in refused.out + refused.err, refused.out + refused.err
     [line] = nexts(refused)
-    assert pasted(line) == "tessr ledger reset lexicon --plan", line
-    plan = json.loads(run(world, a, f"{line} --json", tmp_path).stdout)
+    assert pasted(line) == rejoined("lexicon"), line
+    plan = json.loads(run(world, a, "tessr ledger reset lexicon --plan --json", tmp_path).stdout)
     assert plan["digest"], plan
 
 
