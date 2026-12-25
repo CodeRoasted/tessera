@@ -862,6 +862,16 @@ LEDGER_SAID = {
 """`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
+NAMES_COUNTED = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: its numbers here only count the "
+                           r"rows$")
+NAMES_UNREAD = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: this answer reads the files "
+                          r"alone, where a retired name reads as bound$")
+NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 holds no number for \".+, which \S+ "
+                            r"declares$")
+"""What an absent or an older Ledger of the Global registry adds, on standard error (AC-2): the first by the commands
+whose text gives a name's number, or finds none (`COUNTING`), the second by `tessr check`, the third by `tessr find` and
+`tessr status`."""
+COUNTING = (("find",), ("resolve",), ("adopt",))
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
                          r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
@@ -987,6 +997,9 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
         assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line) or line == HOOK_NOTICE
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
+                or any(argv[:len(words)] == words for words in COUNTING) and NAMES_COUNTED.match(line)
+                or argv[:1] == ("check",) and NAMES_UNREAD.match(line)
+                or argv[:1] in (("find",), ("status",)) and NAMES_LEFT_OUT.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
