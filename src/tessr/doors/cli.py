@@ -2356,14 +2356,21 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 
 def _path_from_cwd(path: str, worktree: Path) -> str:
-    """A command-line path, relative to the current directory, as a path relative to the repository root; a path on
-    another drive than the repository's (Windows) is a usage error."""
+    """A command-line path, relative to the current directory, as git names it, relative to the repository root
+    (`_as_listed`); a path on another drive than the repository's (Windows) is a usage error."""
     try:
         relative = os.path.relpath(os.path.abspath(path), worktree)
     except ValueError:
         raise fail("E-CLI-USAGE", path, "the path is on another drive than the repository",
                    f"a path inside {worktree.as_posix()}", path, "name a path inside the repository's working tree") from None
-    return PurePosixPath(*Path(relative).parts).as_posix() if relative != "." else ""
+    return _as_listed(PurePosixPath(*Path(relative).parts).as_posix(), worktree) if relative != "." else ""
+
+
+def _as_listed(path: str, worktree: Path) -> str:
+    """`path`, a file, a folder or a row's Locator typed from the repository root, its file under the name git lists."""
+    from ..foundation.listedname import listed_name
+    file, mark, row = (path, "", "") if os.path.lexists(worktree / path) else path.partition("#")
+    return listed_name(Git(worktree), file) + mark + row
 
 
 def _configured(payload: dict[str, Any]) -> str:
@@ -3488,13 +3495,13 @@ def _stamp(coordinate: dict[str, Any]) -> str:
 
 
 def _path_from_root(path: str, worktree: Path) -> str:
-    """A `--propose` path as the repository names it: kept as written when relative (relative to the repository
-    root), made relative to the root when it is an absolute path inside the working tree."""
+    """A `--propose` path as git names it (`_as_listed`): from the repository root when relative, made relative to it
+    when it is an absolute path inside the working tree."""
     if not os.path.isabs(path):
-        return path
+        return _as_listed(path, worktree)
     resolved = Path(os.path.normpath(path))
     try:
-        return resolved.relative_to(worktree.resolve()).as_posix()
+        return _as_listed(resolved.relative_to(worktree.resolve()).as_posix(), worktree)
     except ValueError:
         return path
 
