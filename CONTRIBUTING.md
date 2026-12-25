@@ -190,7 +190,7 @@ refuses to run until you correct its line. When such a test skips, or the prefli
 make the list again with `tools/preflight_select.py`, which reads the seconds of a recent green run, the faults of
 `tools/mutation/` and the last red runs.
 The tests of the validator are left to their part, since they alone would outgrow it (`LATER`,
-`tests/support/preflight.py`).
+`tests/support/preflight.py`), and so is every test marked `slow`, changed or not.
 
 **The linter runs before the suite.** The first check of the preflight, and of each part, is
 `ruff check src tests tools ci`, at the version `.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
@@ -255,8 +255,14 @@ every slow test runs when the change names a path that can change their outcome:
   `.github/test-requirements.txt`, the tools' pins;
 - any file under `tests/` that holds a `slow` mark before or after the change.
 
-`.github/workflows/tests.yml` runs every test, both halves, on every dispatch by default and every night at 03:23 UTC,
-as `tools/suite.py --full` runs them.
+`.github/workflows/tests.yml` runs every test, both halves, on every pull request, every push to the Default branch,
+every dispatch by default and every night at 03:23 UTC, as `tools/suite.py --full` runs them. There the slow half is
+divided over four runners, `slow-1` to `slow-4`, by the seconds of `SLOWEST` (`tests/support/order.py`), each test still
+alone on its machine. A new slow test joins with no list to edit: it counts as the mean of the others. The parallel half
+is cut in eight parts, `1` to `8`. Any part that reaches 40 min fails the test that runs on each of its workers, by its
+name, with the seconds it took (`--limit`, `tests/support/limit.py`), before the job's limit of 50 min cancels it without
+a word. Do what its `next:` line says: split a test that fills the part alone, or raise `SHARDS` or `SLOW_SHARDS` and name
+one more part in the matrix.
 
 **The full suite runs every 20 commits or 4 hours, and a red one stops the landings.** The full run is both halves
 over every test, its scratch on disk, the filesystem users have. `tools/suite.py` records its verdict, by the commit
