@@ -35,6 +35,15 @@ if argv[:2] == ["run", "download"]:
         (folder / ("part-" + name.rpartition("-")[2] + ".tsv")).write_text(text, "utf-8")
     sys.exit()
 assert argv[0] == "api", argv
+if argv[1] == "graphql":
+    assert argv[2:] == ["--input", "-"], argv
+    asked = json.load(sys.stdin)
+    assert "closeIssue(input: {issueId: $id, stateReason: COMPLETED})" in asked["query"], asked
+    [closed] = [issue for issue in state["issues"] if issue["node_id"] == asked["variables"]["id"]]
+    closed.update(state="closed", state_reason="completed")
+    state["writes"] += 1
+    (root / "state.json").write_text(json.dumps(state), "utf-8")
+    sys.exit()
 method = argv[2] if argv[1] == "--method" else "GET"
 path, _, query = (argv[3] if argv[1] == "--method" else argv[1]).removeprefix("repos/o/r/").partition("?")
 query = dict(urllib.parse.parse_qsl(query))
@@ -44,7 +53,7 @@ if method != "GET":
     if method == "POST":
         assert path == "issues", path
         number = 400 + len(state["issues"])
-        answer = {"number": number, "state": "open", "user": {"login": "github-actions[bot]"},
+        answer = {"number": number, "node_id": f"I_{number}", "state": "open", "user": {"login": "github-actions[bot]"},
                   "html_url": f"https://github.com/o/r/issues/{number}", **body}
         state["issues"].append(answer)
     else:
@@ -206,7 +215,7 @@ def test_a_part_that_left_no_list_is_named_and_what_is_new_is_then_not_claimed(r
 
 
 def test_an_issue_that_another_account_wrote_is_never_edited(repository):
-    planted = {"number": 7, "state": "open", "title": "mine", "body": "<!-- nightly: tests-macos -->\n",
+    planted = {"number": 7, "node_id": "I_7", "state": "open", "title": "mine", "body": "<!-- nightly: tests-macos -->\n",
                "user": {"login": "somebody"}, "html_url": ""}
     repository.state["issues"].append(dict(planted))
     repository.write()

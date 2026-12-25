@@ -43,6 +43,8 @@ SHOWN = 40
 FUNCTION = re.compile(r"tests/[A-Za-z0-9_/]+\.py(::[A-Za-z0-9_]+)+")
 JOB = re.compile(r"[A-Za-z0-9 _-]+")
 PAUSES = (2, 10)
+CLOSE = "mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: COMPLETED}) { issue { number } } }"
+"""It takes the id of an issue alone, where REST's route for issues would close a pull request too."""
 
 
 class Unread(Exception):
@@ -208,8 +210,9 @@ def tell(repository: Repository, workflow: str) -> int:
     if not red:
         for issue in kept:
             ended = f"\n---\n\nGreen again: {repository.commit(green)}, [{said(green)}]({green['html_url']}).\n"
+            gh("api", "graphql", "--input", "-", body={"query": CLOSE, "variables": {"id": issue["node_id"]}})
             gh("api", "--method", "PATCH", f"{path}/{issue['number']}", "--input", "-",
-               body={"body": issue["body"].rstrip("\n") + "\n" + ended, "state": "closed", "state_reason": "completed"})
+               body={"body": issue["body"].rstrip("\n") + "\n" + ended})
             print(f"nightly: {workflow} is green again: issue #{issue['number']} closed")
         if not kept:
             print(f"nightly: {workflow} is green")
