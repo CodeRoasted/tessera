@@ -24,7 +24,7 @@ import pytest
 
 from support.identity import DEC_DOC, PLAN, SPEC_DOC, commit
 from support.limited import limited_engine, log_lines
-from support.world import REPO, local_repo_with, removed, write_lf
+from support.world import REPO, WAIT_SECONDS, local_repo_with, removed, write_lf
 
 HOLD_SECONDS = 30.0
 STAGGER_SECONDS = 0.3
@@ -248,14 +248,27 @@ def _started(trace: Path) -> list[list[str]]:
             if BUILT_IN in line]
 
 
-def _build_blames_before_staged(trace: Path, edited: str) -> tuple[int, str]:
+def _of_a_commit_lacked(repo: Path, argv: list[str]) -> bool:
+    """Whether `argv` is a `git blame` whose end, the revision its `--` follows, is a commit that `repo` lacks: the one
+    the engine makes of the text not yet committed."""
+    if argv[:1] != ["blame"]:
+        return False
+    end = argv[argv.index("--") - 1]
+    held = subprocess.run(["git", "cat-file", "-e", f"{end}^{{commit}}"], cwd=repo, capture_output=True,
+                          timeout=WAIT_SECONDS)
+    return re.fullmatch(r"[0-9a-f]{40}", end) is not None and held.returncode != 0
+
+
+def _build_blames_before_staged(repo: Path, trace: Path, edited: str) -> tuple[int, str]:
     """How many of the full check's blames start after the staged check's first git process that reads the index
-    (`ls-files -s`) and before its blame of `edited` with `--contents -`, and the trace's window between them. The
+    (`ls-files -s`) and before its blame of `edited` in the staged tree
+    (`_of_a_commit_lacked`), and the trace's window between them. The
     full check reads no index, so the first `ls-files -s` is the staged check's; in that window the staged check's
     own blame of `edited` in `HEAD` (its full call, before its staged call) is set aside, once."""
     started = _started(trace)
     reads = [at for at, argv in enumerate(started) if argv[:2] == ["ls-files", "-s"]]
-    staged = [at for at, argv in enumerate(started) if argv[:1] == ["blame"] and "--contents" in argv]
+    of_edited = [at for at, argv in enumerate(started) if argv[:1] == ["blame"] and argv[argv.index("--") + 1] == edited]
+    staged = [at for at in of_edited if _of_a_commit_lacked(repo, started[at])]
     assert reads and len(staged) == 1, f"{len(reads)} index reads and {len(staged)} staged blames in the trace"
     window = started[reads[0] + 1:staged[0]]
     blames = [argv[argv.index("--") + 1] for argv in window if argv[:1] == ["blame"]]
@@ -346,7 +359,7 @@ def test_ac250_the_hook_s_check_sent_during_a_cold_full_build_blames_before_32_o
 
     assert workers == POOL_WORKERS, (
         f"the engine on CPUs {sorted(cpus)} named {workers} attribution workers, AC-250 pins its pool to {POOL_WORKERS}")
-    ahead, window = _build_blames_before_staged(trace, edited)
+    ahead, window = _build_blames_before_staged(repo, trace, edited)
     assert ahead < BUILD_BLAMES_BOUND, (
         f"{ahead} of the full check's blames started between the staged check's index read and its staged blame of "
         f"{edited}, {BUILD_BLAMES_BOUND} (16w) or more: {window}")

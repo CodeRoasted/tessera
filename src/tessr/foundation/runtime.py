@@ -245,6 +245,28 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
 
 
+def move(source: Path, target: Path, prefix: str) -> None:
+    """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
+    `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
+    import shutil  # as in `remove_tree`
+
+    try:
+        try:
+            rename(source, target)
+        except OSError as refusal:
+            if refusal.errno != errno.EXDEV:
+                raise
+            beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
+            try:
+                shutil.copy(source, beside)
+                rename(beside, target)
+            except BaseException:
+                _discard(beside)
+                raise
+    except OSError as refusal:
+        raise unwritten(target, refusal) from refusal
+
+
 def write_new(path: Path, data: bytes) -> bool:
     """A file created at `path` with `data`, its missing parent directories too; False, and nothing written, when `path`
     exists or lies under a file. `path` is taken by an empty file, which the whole one then replaces, so a process killed

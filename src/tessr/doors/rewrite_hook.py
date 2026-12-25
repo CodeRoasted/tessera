@@ -12,20 +12,30 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 from ..foundation.errors import TesseraError, cause_of, fail
-from ..foundation.gitio import SQUASHED, Git, StoredCommits
+from ..foundation.gitio import SQUASHED, Git, StoredCommits, serve
 from ..foundation.wire import REGISTRIES_FILE
 
 COMMAND = "tessr system post-rewrite"
 REBASE = "rebase"
 UNDERWAY = ("rebase-merge", "rebase-apply")
 """The folders git keeps while a rebase is in progress: the hook runs again when it ends."""
+
+
+T = TypeVar("T")
+
+
+def visiting(git: Git, question: Callable[[Git], T]) -> T:
+    """What `question` answers of the clone, its objects read by one reader in a view that is gone afterwards: a hook holds
+    no engine's lock, so it writes no view in the clone (ADR-29.2.5)."""
+    with git.visited() as visited:
+        return serve(lambda: question(visited))
 
 
 def no_commit(word: str) -> TesseraError:
@@ -53,7 +63,7 @@ def old_tips(git: Git, word: str, given: bytes) -> list[str]:
         return [found]
     if not old or word != REBASE:
         return git.heads(old)
-    for tip in filter(None, (*(_kept(git, folder) for folder in underway), git.resolve("ORIG_HEAD"))):
+    for tip in filter(None, (*(_kept(git, folder) for folder in underway), _commit_at(git, "ORIG_HEAD"))):
         if git.heads([tip, *old]) == [tip]:
             return [tip]
     return git.heads(old)
@@ -62,15 +72,25 @@ def old_tips(git: Git, word: str, given: bytes) -> list[str]:
 def _kept(git: Git, folder: Path) -> str | None:
     """The tip the branch had, as git keeps it in `folder` while a rebase runs."""
     path = folder / "orig-head"
-    return git.resolve(path.read_text("ascii", "replace").strip()) if path.is_file() else None
+    kept = path.read_text("ascii", "replace").strip() if path.is_file() else ""
+    return kept if _ID.fullmatch(kept) and git.has_commit(kept) else None
+
+
+def _commit_at(git: Git, name: str) -> str | None:
+    """The commit at `name`, `ORIG_HEAD` or a place of a reflog, None where git names none or the clone lacks it."""
+    read = git.run("rev-parse", "--verify", "--quiet", name)
+    commit = read.text.strip()
+    return commit if read.returncode == 0 and _ID.fullmatch(commit) and git.has_commit(commit) else None
 
 
 def _amended(git: Git) -> str | None:
     """The commit an amend replaced, from the reflog of `HEAD`: the entry before the last, where it has the parents of
     `HEAD`, as an amended commit has."""
-    read = git.run("log", "--no-walk=unsorted", "--format=%H %P", "HEAD", "HEAD@{1}", "--")
-    commits = [line.split() for line in read.lines] if read.returncode == 0 else []
-    return commits[1][0] if len(commits) == 2 and commits[0][1:] == commits[1][1:] else None
+    head, before = git.resolve("HEAD"), _commit_at(git, "HEAD@{1}")
+    if head is None or before is None:
+        return None
+    now, then = git.objects([head, before])
+    return before if git.parents(now) == git.parents(then) else None
 
 
 def holds_squash(git: Git) -> bool:
@@ -91,26 +111,28 @@ def judged_tips(git: Git, tips: list[str]) -> list[str]:
     """Those of `tips` for which `HEAD` can hold a moved Citation: that share its history, and between which and `HEAD`
     a commit of either side changes the configuration or a Registry's storage. None where `HEAD` holds no configuration;
     each one left where git alone cannot tell: a configuration this door cannot read, a shallow clone."""
-    held = git.run("cat-file", "blob", f"HEAD:{REGISTRIES_FILE}")
-    if held.returncode != 0:
+    head = git.resolve("HEAD")
+    held = None if head is None else git.read_paths([f"{head}:{REGISTRIES_FILE}"])[f"{head}:{REGISTRIES_FILE}"]
+    if held is None:
         return []
-    paths = _judged_paths(held.stdout)
+    paths = _judged_paths(held)
     if git.is_shallow():
         return tips
-    shared = [tip for tip in tips if git.shares_history(tip, "HEAD")]
+    shared = [tip for tip in tips if git.shares_history(tip, head)]
     if paths is None:
         return shared
     return [tip for tip in shared
-            if git.check("rev-list", "-1", "--full-history", "-m", f"{tip}...HEAD", "--", *paths).text.strip()]
+            if git.check("rev-list", "-1", "--full-history", "-m", f"{tip}...{head}", "--", *paths).text.strip()]
 
 
 def brings_text(git: Git, tips: list[str]) -> bool:
     """Whether the work of one of `tips` changes a text file, which a Citation can stand in, against where it left
     `HEAD`'s history; never where `HEAD` holds no configuration."""
-    if git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode != 0:
+    head = git.resolve("HEAD")
+    if head is None or git.read_paths([f"{head}:{REGISTRIES_FILE}"])[f"{head}:{REGISTRIES_FILE}"] is None:
         return False
-    return any(line and not line.startswith("-\t-\t") for tip in tips if git.shares_history(tip, "HEAD")
-               for line in git.check("diff", "--numstat", "--no-renames", f"HEAD...{tip}").lines)
+    return any(line and not line.startswith("-\t-\t") for tip in tips if (fork := git.merge_base(head, tip)) is not None
+               for line in git.check("diff-tree", "-r", "--numstat", "--no-renames", fork, tip).lines)
 
 
 def _judged_paths(configuration: bytes) -> list[str] | None:
@@ -153,18 +175,17 @@ def unread_left(cause: str, was: str | None) -> dict[str, Any]:
     return {"cause": cause, "was": was}
 
 
-def left_tips(git: Git) -> Left:
+def left_tips(git: Git, folder: Path) -> Left:
+    """`folder`, the git directory of this worktree, which the door has read: git is asked nothing for it."""
     try:
-        return _left(git)
+        return _left(git, folder)
     except Exception as exc:  # whatever fails here, the commit goes on, and is told so (ADR-26.2.18)
         return Left([], unread_left(cause_of(exc, git.worktree), None))
 
 
-def _left(git: Git) -> Left:
-    folder = git.git_dir()
+def _left(git: Git, folder: Path) -> Left:
     if any((folder / name).exists() for name in APART):
         return Left([])
-    git = git.history()
     logs = _Reftable(git) if (_common(folder) / "reftable").is_dir() else _Files(folder, _common(folder))
     branch = logs.branch()
     if branch is None:
@@ -237,7 +258,7 @@ class _Lost(Exception):
 
 
 class _Commits:
-    """The commits of the clone, from its files, git asked for each one that no file gives."""
+    """The commits of the clone, from its files, git asked for each one that no file gives (`visiting`)."""
 
     def __init__(self, git: Git, stored: StoredCommits):
         self.git, self.stored = git, stored
@@ -270,14 +291,18 @@ class _Commits:
         if found is not None:
             return found
         if commit not in self._asked:
-            if not self.git.has_commit(commit):
-                raise _Lost(commit, f"commit {commit[:12]}: not in this clone")
-            self._asked[commit] = self.git.check("rev-list", "--parents", "--no-walk", commit, "--").text.split()[1:]
+            self._asked[commit] = visiting(self.git, lambda git: self._read(git, commit))
         return self._asked[commit]
+
+    @staticmethod
+    def _read(git: Git, commit: str) -> list[str]:
+        if not git.has_commit(commit):
+            raise _Lost(commit, f"commit {commit[:12]}: not in this clone")
+        return git.parents(git.objects([commit])[0])
 
     def holds(self, commit: str, ancestor: str) -> bool:
         found = self.stored.holds(commit, ancestor)
-        return self.git.is_ancestor(ancestor, commit) if found is None else found
+        return visiting(self.git, lambda git: git.is_ancestor(ancestor, commit)) if found is None else found
 
 
 @dataclass(frozen=True)
@@ -341,14 +366,12 @@ class _Reftable:
     """How many entries of a reflog one process is asked for."""
 
     def branch(self) -> str | None:
-        read = self.git.run("symbolic-ref", "--quiet", "HEAD")
-        if read.returncode not in (0, 1):
-            return self.git.check("symbolic-ref", "--quiet", "HEAD").text.strip()
-        name = read.text.strip()
+        name = self.git.run("symbolic-ref", "--quiet", "HEAD").text.strip()
         return name if name.startswith(BRANCHES) else None
 
     def head(self, branch: str) -> str | None:
-        return self.git.resolve(branch)
+        read = self.git.run("rev-parse", "--verify", "--quiet", branch)
+        return read.text.strip() if read.returncode == 0 else None
 
     def steps(self, name: str) -> Iterable[Step]:
         """The entries of the reflog of `name`, the last first. Each id is asked by its place: `git log -g` ends with no
@@ -367,4 +390,4 @@ class _Reftable:
                 return
 
     def branches_at(self, commit: str) -> list[str]:
-        return self.git.check("for-each-ref", "--format=%(refname)", "--points-at", commit, BRANCHES).lines
+        return [name for name, at in self.git.refs(BRANCHES).items() if at == commit]

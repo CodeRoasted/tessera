@@ -24,7 +24,7 @@ from typing import Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import fail
-from ..foundation.gitio import Found, Git
+from ..foundation.gitio import Found, Git, ReaderFailed, serve_apart
 from ..registries.trees import IndexTree
 from .citations import Citation
 from .rewritten import BY_HAND, Told, in_number, names_in, uncommitted_files
@@ -124,16 +124,43 @@ class WrittenAgain:
         return out
 
     def _readable(self, tips: list[str]) -> None:
-        for tip, commit, root in zip(tips, self.git.objects([f"{tip}^{{commit}}" for tip in tips]),
-                                     self.git.objects([f"{tip}^{{tree}}" for tip in tips]), strict=True):
-            if commit is None or root is None:
-                raise _absent(f"commit {tip[:12]}" if commit is None else f"the tree of commit {tip[:12]}")
+        self._held_whole({**{f"{tip}^{{commit}}": f"commit {tip[:12]}" for tip in tips},
+                          **{f"{tip}^{{tree}}": f"the tree of commit {tip[:12]}" for tip in tips}})
+
+    def _held_whole(self, named: dict[str, str]) -> None:
+        """Fetches each object of `named` that the clone lacks, asked in a part of the request that may fail; one still
+        lost ends the reading, under the name `named` gives it. A file that its commit does not hold is not lost."""
+        if not (lost := self._lacked(named)):
+            return
+        try:
+            serve_apart(lambda: self.git.objects(list(lost)))
+        except ReaderFailed as failed:
+            raise _absent(next(iter((self._lacked(lost) or lost).values()))) from failed
+
+    def _lacked(self, named: dict[str, str]) -> dict[str, str]:
+        """Those of `named` that the clone lacks, each with the name of what is lost on its way."""
+        there = self.git.stored(list(named))
+        found = {}
+        for question, name in named.items():
+            commit, inside, path = question.partition(":")
+            lost = None if question in there else self._lost(commit, path) if inside else name
+            if lost is not None:
+                found[question] = lost
+        return found
+
+    def _lost(self, commit: str, path: str) -> str | None:
+        specs = {folder: f"{commit}:{folder}" if folder else f"{commit}^{{tree}}" for folder in ("", *_above(path))}
+        there = self.git.stored(list(specs.values()))
+        held = {folder: spec for folder, spec in specs.items() if spec in there}
+        trees = dict(zip(held, self.git.objects(list(held.values())), strict=True))
+        lost = _lost(path, trees.get)
+        return None if lost is None else f"{lost or 'the tree'} of commit {commit[:12]}"
 
     def _held(self, tips: list[str], added: dict[Place, bytes]) -> tuple[dict[str, dict[Place, str]], dict[str, set[Place]]]:
         """By tip, each line of `added` it holds in the file of the same name, with that name; and each it may hold in a
         file renamed since."""
         paths = sorted({path for path, _ in added})
-        texts = self._texts(tips, paths)
+        texts = self._texts([(tip, path) for tip in tips for path in paths])
         out: dict[str, dict[Place, str]] = {tip: {} for tip in tips}
         absent: dict[str, set[str]] = {}
         for tip in tips:
@@ -146,20 +173,12 @@ class WrittenAgain:
                 out[tip].update({place: path for place, line in added.items() if place[0] == path and line in held})
         return out, self._renamed(absent, added)
 
-    def _texts(self, tips: list[str], names: Iterable[str]) -> dict[tuple[str, str], bytes | None]:
-        """The text of each file in each tip, None where the tip holds none; refused where the clone lacks it."""
-        asked = [(tip, name) for tip in tips for name in names]
+    def _texts(self, asked: list[tuple[str, str]]) -> dict[tuple[str, str], bytes | None]:
+        """The text of each file `asked`, by its tip and its name there, None where the tip holds none; refused where the clone lacks it."""
+        self._held_whole({f"{tip}:{name}": f"{name} of commit {tip[:12]}" for tip, name in asked})
         read = self.git.read_paths([f"{tip}:{name}" for tip, name in asked])
         texts = {(tip, name): read[f"{tip}:{name}"] for tip, name in asked}
         self._texts_of.update(texts)
-        missing = [place for place, text in texts.items() if text is None]
-        specs = {(tip, folder): f"{tip}:{folder}" if folder else f"{tip}^{{tree}}"
-                 for tip, name in missing for folder in ("", *_above(name))}
-        trees = dict(zip(specs, self.git.objects(list(specs.values())), strict=True))
-        for tip, name in missing:
-            lost = _lost(name, lambda folder, tip=tip: trees[(tip, folder)])
-            if lost is not None:
-                raise _absent(f"{lost} of commit {tip[:12]}")
         return texts
 
     def _renamed(self, absent: dict[str, set[str]], added: dict[Place, bytes]) -> dict[str, set[Place]]:
@@ -176,10 +195,10 @@ class WrittenAgain:
             if name not in staged:
                 sources[tip].add(name)
         asked_of = [(tip, name) for tip, names in sources.items() for name in sorted(names)]
-        texts = self.git.read_paths([f"{tip}:{name}" for tip, name in asked_of])
+        texts = self._texts(asked_of)
         lines: dict[str, set[bytes]] = {}
         for tip, name in asked_of:
-            lines.setdefault(tip, set()).update(_lines(texts[f"{tip}:{name}"]))
+            lines.setdefault(tip, set()).update(_lines(texts[(tip, name)]))
         out = {tip: {place for place, line in added.items() if place[0] in absent[tip] and line in held}
                for tip, held in lines.items()}
         return {tip: places for tip, places in out.items() if places}
@@ -188,7 +207,7 @@ class WrittenAgain:
         """Those of `lines` that `tip` holds in the file git reads as renamed since, with its name there."""
         named = names_in(self.git, tip, self.tree)
         names = sorted({named[path] for path, _ in lines if path in named})
-        texts = self._texts([tip], names)
+        texts = self._texts([(tip, name) for name in names])
         held = {name: set(_lines(texts[(tip, name)])) for name in names}
         return {place: named[place[0]] for place, line in lines.items() if line in held.get(named.get(place[0], ""), ())}
 
@@ -251,9 +270,7 @@ class WrittenAgain:
         for commit, name, old, _ in changes:
             if old is not None:
                 versions.setdefault(old, f"{name} before commit {commit[:12]}")
-        for what, found in zip(versions.values(), self.git.objects(list(versions)), strict=True):
-            if found is None:
-                raise _absent(what)
+        self._held_whole(versions)
 
 
 def _literal(paths: Iterable[str]) -> list[str]:

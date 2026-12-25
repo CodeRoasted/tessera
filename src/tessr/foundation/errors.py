@@ -432,7 +432,8 @@ CATALOG: dict[str, Code] = {
     "E-GIT": Code(
         EXIT_ENVIRONMENT,
         (
-         "A git command failed for a reason no other code names. Git's own words are quoted."),
+         "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
+         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,

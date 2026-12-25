@@ -902,7 +902,9 @@ def test_reset_checks_the_git_floor_before_its_first_git_call(world, tmp_path):
     engine_calls = [line for line in calls.read_text("utf-8").splitlines() if "rev-parse --show-toplevel" not in line
                     and "--absolute-git-dir" not in line]
     assert engine_calls[0] == f"-C {a} --version", engine_calls
-    assert not [line for line in engine_calls if re.search(r" (fetch|ls-remote|push|update-ref|cat-file) ", line)], \
+    # the refusal still names the Default branch's commit, whose object is asked of the clone's store (ADR-29.2.5)
+    assert not [line for line in engine_calls
+                if re.search(r" (fetch|ls-remote|push|update-ref|for-each-ref|show-ref)( |$)|refs/tessera/", line)], \
         engine_calls
 
 

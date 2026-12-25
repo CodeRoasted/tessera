@@ -295,12 +295,18 @@ def landed(world, fixture: History) -> None:
 
 
 def spawned_by(monkeypatch) -> list[tuple[str, ...]]:
-    """Every git process started from now on, by its arguments."""
+    """Every git process started from now on, by its arguments, the `git rev-parse` that says where an object store
+    lies (ADR-29.2.5) aside, at most one for each."""
     spawned: list[tuple[str, ...]] = []
+    located: list[str] = []
     real = Git.popen
 
     def popen(self, args, *rest):
-        spawned.append(tuple(args))
+        if "--show-object-format" not in args:
+            spawned.append(tuple(args))
+        else:
+            located.append(str(self.worktree))
+            assert len(set(located)) == len(located), f"asked twice where a store lies: {located}"
         return real(self, args, *rest)
 
     monkeypatch.setattr(Git, "popen", popen)
@@ -336,7 +342,7 @@ def test_ac338_the_history_read_starts_two_git_processes_whatever_the_history_le
     long = world.git(clone, "rev-parse", "main")
     assert int(world.git(clone, "rev-list", "--count", "--first-parent", long, "--", "docs/notes")) >= 1004
     expected = {13: (fixture.commits[2], "docs/notes/NOTE-13.md"), 108: (fixture.commits[4], "docs/notes/NOTE-108.md")}
-    index = DerivedIndex(tmp_path / "index")
+    index = DerivedIndex(tmp_path / "index", through=(git,))
     for base in (short, long):
         spawned = spawned_by(monkeypatch)
         read = stated_history(git, index, registry, base)
@@ -482,7 +488,7 @@ def test_ac338_the_rule_records_each_number_its_history_stated_and_no_longer_sta
 
     repo, commits = folded(world)
     git, base = Git(repo), commits["merge"]
-    read = stated_history(git, DerivedIndex(tmp_path / "index"), notes_registry(), base)
+    read = stated_history(git, DerivedIndex(tmp_path / "index", through=(git,)), notes_registry(), base)
 
     def blob(spec: str) -> str:
         return world.git(repo, "rev-parse", spec)
@@ -496,7 +502,7 @@ def test_ac338_the_rule_records_each_number_its_history_stated_and_no_longer_sta
     assert read["present"] == {1: "docs/notes/NOTE-1-b.md", 2: "docs/notes/NOTE-2-a.md"}, read["present"]
 
     # The adopted tree states 1 and 3 again (3 restored), and no longer states 2, which `base` still does.
-    rows = removed_rows(git, DerivedIndex(tmp_path / "index"), notes_registry(), base, {1, 3})
+    rows = removed_rows(git, DerivedIndex(tmp_path / "index", through=(git,)), notes_registry(), base, {1, 3})
     assert [(row.number, row.state, row.locator, row.blob, row.removed_by) for row in rows] == [
         (2, "removed", "NOTE-2-a.md", blob(f"{base}:docs/notes/NOTE-2-a.md"), None),
         (4, "removed", "NOTE-4-a.md", read["removed"][4][2], commits["c8"]),
@@ -518,7 +524,7 @@ def test_ac338_a_cut_history_refuses_the_read_never_reads_it_as_empty(world, tmp
     for clone, reason in ((shallow, "shallow clone lacks"), (grafted, "info/grafts")):
         head = world.git(clone, "rev-parse", "HEAD")
         try:
-            removed_rows(Git(clone), DerivedIndex(tmp_path / clone.name), notes_registry(), head, set())
+            removed_rows(Git(clone), DerivedIndex(tmp_path / clone.name, through=(Git(clone),)), notes_registry(), head, set())
         except TesseraError as refusal:
             assert [(found.code, reason in found.message) for found in refusal.diagnostics] == [
                 ("E-RESOLVE-SHALLOW", True)], refusal.diagnostics
@@ -630,7 +636,7 @@ def test_ac338_the_floor_is_the_newest_of_the_identity_baseline_and_the_adoption
     def judged(baseline: str | None, horizon: str | None = None) -> tuple[str | None, str | None, list[str]]:
         service.begin_operation()
         state = replace(service.desired(), baseline=baseline, horizon=horizon)
-        tree = CommitTree(service.history_git, "default", state.coordinate)
+        tree = CommitTree(service.git, "default", state.coordinate)
         judge = service._citation_judge(state, service._judged_view(state, tree))
         codes = [verdict.diagnostic.code for verdict in judge.judge(tree).verdicts if verdict.diagnostic is not None]
         return judge.floor(tree, state.registries["notes"]), judge.floor(tree, state.registries["dec"]), codes

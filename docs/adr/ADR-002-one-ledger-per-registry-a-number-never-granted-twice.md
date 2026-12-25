@@ -410,19 +410,18 @@ discover it at merge.
       landed and the refusal names no number: `tessr status` shows it pending once a fetch works.
     - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
       number given twice would be off with no word of it.
-- **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
-  and UG-19.2). It runs, in
-  one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches: each Ledger, the reset witnesses, the
-  floors and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
-  and the branch being the working tree's `allocator.remote` and `project.default_branch`, as every verb reads them.
-  It then does what a mint does after its fetch and nothing more: each fetched Ledger head is checked against the
-  clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and
-  each mark moves to its head. It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect
-  on the engine's queue, so it never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch
-  before anything else (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone,
-  at most once, when a judgement meets a number above the view or a Ledger it cannot read, and never the default branch
-  (ADR-26.2.8). Every `next:` that asks
-  for a refresh names `tessr sync --plan` (ADR-26.2.7).
+- **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1 and UG-19.2).
+  It runs, in one `git fetch --prune --no-auto-maintenance <remote>` (ADR-29.2.5), the refspecs `tessr mint` fetches:
+  each Ledger, the reset witnesses, the floors and the default branch
+  (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote and the branch being the working
+  tree's `allocator.remote` and `project.default_branch`, as every verb reads them. It then does what a mint does after
+  its fetch and nothing more: each fetched Ledger head is checked against the clone's high-water mark
+  (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and each mark moves to its head.
+  It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect on the engine's queue, so it
+  never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything else
+  (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once, when a
+  judgement meets a number above the view or a Ledger it cannot read, and never the default branch (ADR-26.2.8). Every
+  `next:` that asks for a refresh names `tessr sync --plan` (ADR-26.2.7).
   - **Why the default branch too.** One fetch reads the Desired state and the Ledgers at one moment, the property
     the Action's fetch rests on, and a number lands on the default branch only after its Ledger granted it, so a
     view fetched with the branch is never behind it: the view notice cannot follow a `tessr system fetch`. Fetching the

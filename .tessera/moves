@@ -8,4 +8,5 @@ confirm	ADR-30.2.6	The reader: pointers first, then the brief	The engine serves 
 confirm	ADR-30.2.7	Serving, origin and updates	The knowledge folder: where it is, what it trusts, how it is imported, how old it is	2ac9b5f99c37fa3b59f8f649703136d2901b649b
 confirm	ADR-30.2.8	The command line, and the consumer's plugin	The command line	d1101ad70df267c78a2cf234d3506cd8b40ff31e
 confirm	RUL-213.8	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not	**A read point whose configuration this build cannot read covers nothing** (ADR-6.2). When the effective	ff37d98bd6e9a34e6827a1ed2a9b72bb58e7d12d
+confirm	ADR-29.2.1	One object reader per request and replace view	One object reader per request	30d57fafec67bf2e075aecbf9b535a1d49197701
 confirm	UGD-17.7	A clone that finds no Ledger where one granted numbers: `E-ALLOC-ABSENT`	A Registry with no Ledger: `E-ALLOC-ABSENT`	dabec7ad2e56f2321614813dc914d749336d746b

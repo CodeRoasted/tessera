@@ -25,6 +25,7 @@ from ..foundation.errors import Diagnostic, fail
 from ..foundation.gitio import Git, squash_waiting
 from ..registries.trees import BlobTree, CommitTree, Tree
 from .citations import Citation, CitationTable
+from .uncommitted import committed
 
 if TYPE_CHECKING:
     from .identity import Attributor
@@ -80,7 +81,7 @@ def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told 
     found = []
     head = git.resolve("HEAD")
     for name in written:
-        commit = git.resolve(name)
+        commit = git.revision(name)
         if commit is None or head is None or not (git.shares_history(commit, head) or git.is_shallow()):
             raise fail("E-CLI-USAGE", "--was", "the commit your work was at before git rewrote it cannot be read",
                        "a commit this clone holds, with a history HEAD shares",
@@ -561,12 +562,20 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
     if not judged:
         return out
     texts = tree.read_many(judged)
-    contents = {"commit": {}, "index": texts}.get(tree.kind, getattr(tree, "overlay", {}))
+
+    def blamed(lines: dict[str, list[int]], hidden: list[str]) -> dict[str, dict[int, str]]:
+        """The commit blame credits each line of the judged tree to, those `hidden` holds left out; its text not yet
+        committed is blamed as a commit (`uncommitted.committed`)."""
+        if not loose:
+            return attributor.credited(lines, [*hidden, tree.commit])
+        if not lines:
+            return {}
+        with committed(git, tree, sorted(lines), (tree.commit, *git.merge_heads())) as judged_text:
+            return attributor.credited(lines, [*hidden, judged_text.commit], judged_text)
 
     def credited(lines: dict[str, list[int]]) -> dict[str, dict[int, str]]:
         listed = {path: numbers for path, numbers in lines.items() if path not in unlisted}
-        found = attributor.credited(listed, [*block, *([] if loose else [tree.commit])], contents)
-        return {**found, **{path: dict.fromkeys(lines[path], zero) for path in lines.keys() & unlisted}}
+        return {**blamed(listed, block), **{path: dict.fromkeys(lines[path], zero) for path in lines.keys() & unlisted}}
 
     every = _shaped(table, texts, judged)
     ours = _credited(every, table, credited, lambda _, by: by in brought or by == zero)
@@ -582,7 +591,7 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         table_then = table_of(old, read)
         shaped = _shaped(table_then, old.read_many(sorted(read)), read)
         wrote = _credited(shaped, table_then,
-                          lambda lines, tip=tip: attributor.credited(lines, [f"^{tree.commit}", tip], {}),
+                          lambda lines, tip=tip: attributor.credited(lines, [f"^{tree.commit}", tip]),
                           lambda _, by, tip=tip: by in own[tip])
         for path, name in named.items():
             out.names[path].add(name)
@@ -604,8 +613,7 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
         if not doubt:
             return []
         at = {number: table.git_line[(path, number)] for number in doubt}
-        by = attributor.credited({path: sorted(at.values())}, [
-            *(f"^{tip}" for tip in tips), *([] if loose else [tree.commit])], contents)[path]
+        by = blamed({path: sorted(at.values())}, [f"^{tip}" for tip in tips])[path]
         older = {commit for commit in {by[line] for line in at.values()}
                  if any(git.is_ancestor(commit, tip) for tip in tips)}
         return [line for number, line in doubt.items() if by[at[number]] not in older]
@@ -625,12 +633,12 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
                 works.setdefault(item.work(), item)
             held = [item for item in search.held.get((path, shape), []) if works[item.work()] is item]
             search.held[(path, shape)] = held
-            committed = [at for at, line in enumerate(mine) if line.credited != zero]
+            entered = [at for at, line in enumerate(mine) if line.credited != zero]
             if len(held) > 1:
                 alike(path, shape, held)
                 continue
             if held and len(held[0].lines) != len(mine):
-                if len(committed) < len(mine):
+                if len(entered) < len(mine):
                     alike(path, shape, held)
                     continue
             elif held:
@@ -638,9 +646,9 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
                     if line.text == before.text:
                         out.lines[(path, line.number)] = OldLine(
                             before.credited, None if line.credited == zero else line.credited, held[0].tip)
-                committed = [at for at in committed if (path, mine[at].number) not in out.lines]
-            if committed:
-                search.wanted.setdefault(path, {})[shape] = committed
+                entered = [at for at in entered if (path, mine[at].number) not in out.lines]
+            if entered:
+                search.wanted.setdefault(path, {})[shape] = entered
                 search.names[path] = set(out.names[path])
     back, uncounted, unplaced = search.found()
     out.lines.update(back)

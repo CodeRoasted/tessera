@@ -109,9 +109,10 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
     return path.with_name(path.name + suffix)
 
 
-def store_git(path: Path) -> Git:
-    """The store at `path` as git reads it: its own git directory named, whatever the environment says."""
-    return Git(path, extra_env={"GIT_DIR": str(path)})
+def store_git(path: Path, tip: str | None = None) -> Git:
+    """The store at `path` as git reads it: its own git directory named, whatever the environment says. `tip`, an
+    object id the store holds, tells its object format, which git is then not asked."""
+    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1")
 
 
 def first_error(stderr: bytes) -> str:
@@ -369,7 +370,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     failed.unlink(missing_ok=True)
     incoming = held.refs(INCOMING)
     tip = incoming.get(_incoming(TIP_REF))
-    schema = unread_schema(held, tip) if tip is not None else None
+    schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
     unread = beside(git, scope, UNREAD)
     before = held.refs(*HELD)
     moved = False
@@ -427,7 +428,7 @@ def _generation(path: Path) -> Generation:
         tip = refs.get(TIP_REF)
         if tip is None:
             return Generation(refs, None, None)
-        data = _configuration(held, tip)
+        data = _configuration(store_git(path, tip), tip)
         schema = _schema_unread(data)
         if schema is None:
             return Generation(refs, None, data)
@@ -896,15 +897,15 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     path = store(git, scope)
     if not (path / "HEAD").is_file():
         return None
-    held = store_git(path)
     generation = _generation(path)
     read = generation.refs
     tip = read.get(TIP_REF)
     if tip is None:
         return None
+    held = store_git(path, tip)
     ledgers = _ledgers(read)
     refs = {name[len(ledger.REF_PREFIX):]: oid for name, oid in ledgers.items()}
-    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index, clone=local_clone(git, scope),
+    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index.read_through(held), clone=local_clone(git, scope),
                     identity=ledger.read_identity(held, ledger.IDENTITY_REF)
                     if ledger.IDENTITY_REF in read else None)
     data = generation.configuration

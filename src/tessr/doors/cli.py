@@ -1758,7 +1758,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     captured = io.StringIO()
     positions: list[str] = []
     said: dict[str, Any] = {}
-    left = left_tips(client.clone_git()) if history else Left([])
+    left = left_tips(Git(client.worktree), client.runtime.dir.parent) if history else Left([])
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
@@ -1880,13 +1880,16 @@ def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> 
     """What a squash moved, said by the `post-merge` hook as soon as git staged it (ADR-26.2.18), while `SQUASH_MSG` names
     the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
     them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
-    from .rewrite_hook import brings_text, judged_tips
+    from .rewrite_hook import brings_text, judged_tips, visiting
 
-    squash = squash_waiting(git)
-    listed = [] if squash is None else squash.tips
-    tips = judged_tips(git, listed)
+    def waiting(git: Git) -> tuple[list[str], list[str]]:
+        squash = squash_waiting(git)
+        listed = [] if squash is None else squash.tips
+        return listed, judged_tips(git, listed)
+
+    listed, tips = visiting(git, waiting)
     if git.check("ls-files", "--unmerged", "-z").stdout:
-        if tips or brings_text(git, listed):
+        if tips or visiting(git, lambda git: brings_text(git, listed)):
             print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
                   + colour.out.next("resolve it and stage it, then: tessr check --tree staged", "  "))
         return EXIT_OK
@@ -1940,9 +1943,9 @@ def _post_rewrite(reached: Callable[[], Client], git: Git, colour: _Colour, word
     then one line that says whether a later check repeats them. It asks the engine nothing where git alone shows that no
     Citation moved, and prints nothing where nothing is found; where the engine cannot judge, or cannot be reached, its
     refusal and, per old tip, the command that asks again. Git shows the output and ignores the exit code."""
-    from .rewrite_hook import judged_tips, old_tips
+    from .rewrite_hook import judged_tips, old_tips, visiting
 
-    tips = judged_tips(git, old_tips(git, word, _given()))
+    tips = visiting(git, lambda git: judged_tips(git, old_tips(git, word, _given())))
     if not tips:
         return EXIT_OK
     answer, code = _judged_rewrite(reached, tips, word, colour, f"tessr: the {word} is made, and what it moved is not "

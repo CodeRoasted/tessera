@@ -28,9 +28,14 @@ from tessr.registries import entries
 from tessr.registries.index import DerivedIndex
 
 
+def tip(git: Git) -> str:
+    """The commit of `HEAD`, by its id: no name resolves where git reads objects (ADR-29.2.5)."""
+    return git.check("rev-parse", "HEAD").text.strip()
+
+
 def file_registries(git: Git) -> list:
     """The two file registries, of heading rows and of a table, the history's configuration declares."""
-    found = [registry for registry in (registries_at(git, git.check("rev-parse", "HEAD").text.strip()) or {}).values()
+    found = [registry for registry in (registries_at(git, tip(git)) or {}).values()
              if registry.is_file and registry.rows is not None]
     assert {registry.path for registry in found} == {NOTES, NAMES}
     return found
@@ -38,7 +43,7 @@ def file_registries(git: Git) -> list:
 
 def versions(git: Git, path: str) -> list[str]:
     """Every blob `path` held on the history of `HEAD`, every parent's included, oldest first, once each."""
-    out = git.check("log", "--reverse", "--format=", "--raw", "--no-renames", "--no-abbrev", "-z", "HEAD", "--",
+    out = git.check("log", "--reverse", "--format=", "--raw", "--no-renames", "--no-abbrev", "-z", tip(git), "--",
                     path).stdout
     tokens = out.split(b"\0")
     blobs: dict[str, None] = {}
@@ -86,7 +91,7 @@ def test_every_versions_rows_read_through_the_memos_equal_their_direct_reading(w
 
 def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_directly(world, monkeypatch, tmp_path):
     git = Git(file_history(world))
-    index = DerivedIndex(tmp_path, build="history-test")
+    index = DerivedIndex(tmp_path, build="history-test", through=(git,))
     read_versions: list[bytes] = []
     real = entries.row_keys
 
@@ -99,8 +104,8 @@ def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_
     def fold() -> None:
         cut = entries.history_digest(git)
         for registry in file_registries(git):
-            out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
-                            "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", "HEAD", "--",
+            out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
+                            "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip(git), "--",
                             registry.path).stdout
             changes = entries.changes_by_commit(out, registry.path)
             assert len(changes) > VERSIONS / 2, f"{registry.path}: {len(changes)} change(s) on HEAD's first-parent history"
@@ -133,7 +138,7 @@ def facts_value(found) -> dict:
 
 def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(world, monkeypatch, tmp_path):
     git = Git(file_history(world))
-    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
+    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test", through=(git,)))
     direct_facts = identity.node_facts
     computed: list[str] = []
 
@@ -177,7 +182,7 @@ def test_the_row_facts_record_separates_the_entry_and_the_root_level(world, tmp_
     answer equals its direct reading."""
     git = Git(file_history(world))
     registry = next(registry for registry in file_registries(git) if registry.rows.on == "heading")
-    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
+    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test", through=(git,)))
     prefix = registry.prefix
     piece = f"## {prefix}-7 — a row\n\n### A section\n\nbody\n\n#### Deeper\n\ntext\n".encode("utf-8")
     deeper = replace(registry, rows=replace(registry.rows, level=registry.rows.level + 1))

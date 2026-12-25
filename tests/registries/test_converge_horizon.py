@@ -223,10 +223,14 @@ def test_ac338_the_read_reads_no_tree_behind_the_horizon(world, monkeypatch, tmp
 
     monkeypatch.setattr(Git, "popen", popen)
     start = fixture.commits[3]
-    read = stated_history(Git(clone), DerivedIndex(tmp_path / "index"), registry,
+    git = Git(clone)
+    read = stated_history(git, DerivedIndex(tmp_path / "index", through=(git,)), registry,
                           world.git(clone, "rev-parse", "origin/main"), start)
     monkeypatch.undo()
     assert sorted(read["removed"]) == [108] and sorted(read["present"]) == [1, 2], read
+    located = [args for args in spawned if "--show-object-format" in args]
+    assert len(located) <= 1, located
+    spawned = [args for args in spawned if args not in located]  # where the object store lies, asked once (ADR-29.2.5)
     verbs = [next(arg for arg in args if not arg.startswith("-")) for args in spawned]
     assert verbs == ["merge-base", "ls-tree", "log", "cat-file"], spawned
     assert f"^{start}" in next(args for args in spawned if "log" in args), spawned

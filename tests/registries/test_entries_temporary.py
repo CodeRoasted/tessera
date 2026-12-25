@@ -411,7 +411,7 @@ def removals_at(repo: Path, tip: str, index_dir: Path) -> dict[int, str]:
     git = Git(repo)
     registry = load_desired(git).registries["tasks"]
     head = ledger.require_head(git, "tasks", git.resolve("refs/tessera/alloc/tasks"))
-    return final_removals(git, registry, head.rows, tip, DerivedIndex(index_dir))
+    return final_removals(git, registry, head.rows, tip, DerivedIndex(index_dir, through=(git,)))
 
 
 def test_ac127_the_landed_removal_walk_resumes_from_its_stored_tip_with_the_full_walks_answer(world, tmp_path):

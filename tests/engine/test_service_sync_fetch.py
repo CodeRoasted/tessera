@@ -116,7 +116,8 @@ def test_ac288_system_fetch_only_fetches(world):
     remote_refs = every_ref(world, remote.path)
     with remote.count() as planned_served:
         planned = ok(world.tessr(clone, "system", "fetch", "--plan"), "system fetch --plan")
-    assert planned_served == [0] and planned.out.startswith("git fetch --prune --end-of-options origin "), planned.out
+    assert planned_served == [0] and planned.out.startswith(
+        "git fetch --prune --no-auto-maintenance --end-of-options origin "), planned.out
     with remote.count() as served:
         fetched = ok(world.tessr(clone, "system", "fetch"), "system fetch")
     lines = fetched.out.splitlines()

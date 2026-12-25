@@ -209,10 +209,10 @@ def inherited(git: Git, tree: Tree, state: DesiredState) -> str | None | bool:
     no configuration."""
     if tree.commit is None or state.coordinate is None:
         return False
-    base = git.run("merge-base", tree.commit, state.coordinate)
-    if base.returncode != 0:
+    base = git.merge_base(tree.commit, state.coordinate)
+    if base is None:
         return False
-    spec = f"{base.text.strip()}:{REGISTRIES_FILE}"
+    spec = f"{base}:{REGISTRIES_FILE}"
     data = git.read_paths([spec])[spec]
     if data is None:
         return False
@@ -452,9 +452,8 @@ def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None
     leaves behind it."""
     held: dict[int, set[str]] = {}
     last: dict[int, str] = {}
-    view = git.history()
     if old is not None:
-        listed = view.check("ls-tree", "-z", "--name-only", old, "--", f"{folder}/").stdout
+        listed = git.check("ls-tree", "-z", "--name-only", old, "--", f"{folder}/").stdout
         for path in (raw.decode("utf-8", "surrogateescape") for raw in listed.split(b"\0") if raw):
             number = number_of(path)
             if number is not None:
@@ -462,7 +461,7 @@ def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None
     walk = ["log", "--first-parent", "--diff-merges=first-parent", "--root", "--reverse", "--no-renames",
             "--diff-filter=AD", "--name-status", "-z", "--format=%x01%H", new, *([f"^{old}"] if old else []),
             "--", f"{folder}/"]
-    tokens = view.check(*walk).stdout.split(b"\0")
+    tokens = git.check(*walk).stdout.split(b"\0")
     position = 0
     while position < len(tokens):
         token = tokens[position].lstrip(b"\n")

@@ -180,7 +180,7 @@ def test_ac288_system_fetch_and_sync_repair_the_lines_where_a_clone_holds_one(wo
         world.git(repo, "config", "--local", "--add", "remote.origin.fetch", four()[0])
     planned = ok(world.tessr(clone, "system", "fetch", "--plan"), "system fetch --plan").out.splitlines()
     assert planned[0] == WROTE.replace("wrote", "would write").format(r="origin", n="3 lines"), planned
-    assert planned[1].startswith("git fetch --prune --end-of-options origin"), planned
+    assert planned[1].startswith("git fetch --prune --no-auto-maintenance --end-of-options origin"), planned
     assert fetch_values(world, clone) == [BRANCHES.format(r="origin"), four()[0]]
     fetched = ok(world.tessr(clone, "system", "fetch"), "system fetch").out.splitlines()
     assert fetched[0] == WROTE.format(r="origin", n="3 lines") and fetched[1].startswith("fetched from origin"), \

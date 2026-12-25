@@ -121,7 +121,8 @@ class _Judge:
                 if given is None or False in judged:
                     return final, tuple(taken), ()
                 if None in judged:
-                    return final, tuple(taken), tuple(head for head in self._records[1] if not self.git.has_commit(head))
+                    held = ledger.held_heads(self.git, self._records[1])
+                    return final, tuple(taken), tuple(head for head in self._records[1] if head not in held)
                 taken += [number] if own and number not in taken else []
         return None, tuple(taken), ()
 
@@ -137,7 +138,7 @@ class _Judge:
         counter, deleted = self._records
         if number > counter:
             return False
-        held = [head for head in deleted if self.git.has_commit(head)]
+        held = ledger.held_heads(self.git, deleted)
         if any(ledger.descends(self.git, head, given.commit) for head in held):
             return False
         return True if len(held) == len(deleted) else None
@@ -234,7 +235,7 @@ class _Versions:
         return self._links[path]
 
     def _listed(self, tip: str, path: str, *options: str) -> list[str]:
-        return self.git.check("--no-replace-objects", "rev-list", *options, tip, "--", f":(literal){path}").text.splitlines()
+        return self.git.check("rev-list", *options, tip, "--", f":(literal){path}").text.splitlines()
 
     def _held(self, commits: Iterable[str], path: str) -> dict[str, bytes | None]:
         missing = [commit for commit in commits if (commit, path) not in self._read]

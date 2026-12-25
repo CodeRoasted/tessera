@@ -345,7 +345,7 @@ def test_adr33_a_request_reads_a_store_s_refs_once_and_never_mixes_two_tips(worl
     first = tip_of(world, scopes.pub_remote)
     moved(world, scopes, 0)
     git, url = Git(scopes.priv), scopes.pub_remote.as_posix()
-    index = DerivedIndex(world.root / "scope-index", persist=False)
+    index = DerivedIndex(world.root / "scope-index", persist=False, through=(git,))
     seen: dict[str, object] = {}
 
     def request() -> None:

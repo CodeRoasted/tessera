@@ -492,7 +492,7 @@ def declares(worktree: Path) -> bool:
 
 def _committed(worktree: Path) -> bool:
     """Whether `worktree`'s `HEAD` commit holds the configuration file."""
-    return Git(worktree).run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+    return Git(worktree).head_holds(REGISTRIES_FILE)
 
 
 def clones_below(folder: Path) -> list[str] | None:
@@ -587,10 +587,6 @@ class Client:
         # This clone's id and its `$GIT_DIR` as `X-Tessera-Git-Dir` names it, which every proof carries (`_identity`,
         # ADR-3.2): read at the first request or engine start, which draws a copied clone's id.
         self._clone: tuple[str, str] | None = None
-
-    def clone_git(self) -> Git:
-        """The clone's git, its git directory, which this client has read, asked no second time."""
-        return Git(self.worktree, git_dir=self.runtime.dir.parent)
 
     def _encoded(self, body: dict[str, Any]) -> bytes:
         """A request body's JSON, the bytes `json.dumps` writes. Its `overlay`, the open buffers a door resends with
