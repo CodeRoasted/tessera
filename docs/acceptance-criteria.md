@@ -6987,7 +6987,7 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
   | a merge, its conflict standing or resolved | `merge` |
   | a cherry-pick of one commit or of several, stopped | `cherry-pick` |
   | `git revert -n`, or a revert in conflict | `revert` |
-  | `git merge --squash`, its result staged | `squash merge` |
+  | `git merge --squash`, its result staged, before the `mv` of AC-642 and after it | `squash merge` |
   | a rebase stopped on a conflict or on an `edit` | `rebase` |
   | `git am` stopped on a patch | `git am` |
   | `git stash pop` in conflict | `conflict` |
@@ -17592,7 +17592,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 
   ```
   tessr: error[E-CITE-STALE]: notes.md:1:10: DEC-1.1 cites "Alpha.", which your squash of <O sha12> moves unchanged to DEC-1.2; expected DEC-1.2, found DEC-1.1.
-    next: if you meant "Alpha.": tessr fix; if you meant "New.": mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && git commit --no-edit
+    next: if you meant "Alpha.": tessr fix; if you meant "New.": mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"; then commit the squash
   ```
 
   then the Anchor's line of AC-641, after any other notice. `tessr check --tree staged` and `tessr check`
@@ -17600,20 +17600,20 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 - **the old section meant**: `tessr fix`, `git add notes.md`, `git commit --no-edit` makes the commit, its line `Alpha
   is DEC-1.2.`. On the second fixture the rows are then `- DEC-1.2` and `- DEC-1.3`, and a second `tessr fix`, before
   the commit or after it, writes nothing;
-- **the new section meant**: the printed line, pasted with no editor set, makes the commit in one attempt, from a
-  subfolder and in a linked worktree too. Its line is `Alpha is DEC-1.1.`, its tree is the staged one, and its message
-  is git's, each `Co-authored-by` line of the branch included. With `-m <text>` in place of `--no-edit`, it is
-  that text. The hook prints `tessr: notice[squash]: 1 line that this
-  squash moved is kept as written`, `  next: to be asked again: tessr check --tree staged --was <O sha12>`. `tessr check
-  --tree HEAD` exits 0;
-- **kept, and refused for something else**: with a dangling Citation staged too, the pasted line exits 1 with
+- **the new section meant**: the printed `mv`, pasted from a subfolder and in a linked worktree too, changes neither
+  `HEAD` nor the index, a file staged for something else included. `git commit --no-edit`, which the author runs, then
+  makes the commit in one attempt. Its line is `Alpha is DEC-1.1.`, its tree is the staged one, and its message is
+  git's, each `Co-authored-by` line of the branch included. With `-m <text>` in place of `--no-edit`, it is that text.
+  The hook prints `tessr: notice[squash]: 1 line that this squash moved is kept as written`, `  next: to be asked again:
+  tessr check --tree staged --was <O sha12>`. `tessr check --tree HEAD` exits 0;
+- **kept, and refused for something else**: with a dangling Citation staged too, the commit after the `mv` exits 1 with
   `E-CITE-UNKNOWN` and that notice, and no `E-CITE-STALE`. The command of the notice then gives the finding again, and
   `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
 - **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
-  DEC-1.1 being "New." now: ` and the same command, with each line's own Address and title. One notice follows: `tessr:
-  notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
-  expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
-  commit` names the second alone, in the words for one line, and the pasted line then commits `- DEC-1.2` twice;
+  DEC-1.1 being "New." now: ` and the same `mv` and words, with each line's own Address and title. One notice follows:
+  `tessr: notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write
+  the expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
+  commit` names the second alone, in the words for one line, and the commit after the `mv` holds `- DEC-1.2` twice;
 - **a number's finding beside it**: where the squash also holds a second document of `<id>`, no `next:` holds
   the `mv`, and its second half is `settle the finding of <id> first, then commit again`. With the lines kept already,
   that finding is still given;
@@ -17625,7 +17625,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   once;
 - **a section that was dropped**: where `main` ended `- Alpha.` with `tessr fix renumber DEC-1.1=-` and `- New.` holds
   its place, the finding is `E-CITE-DROPPED`, its `next:` `if you meant "Alpha.": correct or remove the citation; if you
-  meant "New.": ` and the same command, which makes the commit;
+  meant "New.": ` and the same `mv` and words, after which the commit passes;
 - **told when it is made**: `git merge --squash topic` itself prints, by the `post-merge` hook, that finding with the
   same `next:`, then `tessr: the squash is staged: settle this before you reset, stash or switch branch, since git then
   forgets the squash and no later check repeats this`. So does `git pull --squash`. `tessr fix` then repairs the line,
@@ -17633,7 +17633,8 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   old `SQUASH_MSG` stands;
 - **a conflict**: where the squash stops on one, the hook prints `tessr: notice[squash]: this squash stopped on a
   conflict: what it moved is not checked yet`, `  next: resolve it and stage it, then: tessr check --tree staged`. That
-  command then gives the finding;
+  command then gives the finding. After the `mv`, the commit's message is git's text of the squash, without the list of
+  files in conflict;
 - **after git forgets it**: once the squash is made, after `git reset`, after `git switch -c new`, after `git stash` and
   `git stash pop`, and with a second file `z.md` committed alone by `git commit -m part z.md`, the commit of the rest
   passes, and `tessr check --tree staged --was topic`, run before it, gives the finding, `your rewrite of <O sha12>`;

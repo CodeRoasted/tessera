@@ -2460,10 +2460,11 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
     - **Rejected:** a printed commit for the two. git does not say which staged files are the first move's: a page whose
       link it mended was left out, and a file staged beside it was taken.
   - **No commit of ours enters a git operation under way.** An operation is under way while the clone's git directory
-    holds `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer`, while it holds
-    `SQUASH_MSG` and something is staged, or while the index holds a path in conflict. The first of these that holds
-    names it. The line is then `finish the <operation> first; then: <the same line>`, the operation `rebase`, `git am`,
-    `merge`, `cherry-pick`, `revert`, `squash merge` or `conflict`.
+    holds `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer`, while
+    something is staged and it holds `SQUASH_MSG`, or a `MERGE_MSG` whose first line is `Squashed commit of the
+    following:`, or while the index holds a path in conflict. The first of these that holds names it. The line is then
+    `finish the <operation> first; then: <the same line>`, the operation `rebase`, `git am`, `merge`, `cherry-pick`,
+    `revert`, `squash merge` or `conflict`.
     - **It names no git command for the operation.** `git commit --no-edit` is refused while a conflict stands, and a
       rebase goes on with another command. `git status` names the right one. git refuses `git rebase --continue` over a
       changed file, so the reader first sets ours aside: `git stash push -- <our files>`. A plain `git stash` takes the
@@ -2482,8 +2483,11 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
       the merge first; then run it again: <the command as typed>`.
     - **A line that holds no commit takes no such words**: `tessr fix`'s, a conflict's, and `tessr sync`'s beside its
       reader's change. The operation's commit takes those files.
-    - **The limit:** `SQUASH_MSG` outlives a squash merge whose changes were unstaged. A file staged later for another
-      reason then reads as that squash merge, until a commit or `git reset` removes `SQUASH_MSG`. No work is lost.
+    - **A squash whose author keeps its lines** (ADR-6.2) has its text in `MERGE_MSG` alone. A commit of ours made first
+      would delete that file, and with it the squash's message and the choice.
+    - **The limit:** either file outlives a squash merge whose changes were unstaged. A file staged later for another
+      reason then reads as that squash merge, until a commit or `git reset` removes the file. What `git
+      cherry-pick -n` stages from a commit with such a message reads so too. No work is lost.
     - **What breaks if this is wrong.** A commit of ours during `git revert -n` or `git merge --squash` ended the
       operation in git's eyes, and left its changes staged with no message and no `--continue`.
   - **A line that answers a refused commit** holds a commit of the whole index, `git commit -m "…"`, only while the
