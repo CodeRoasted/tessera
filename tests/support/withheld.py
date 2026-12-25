@@ -145,7 +145,9 @@ class Form:
             address=secret.address, file=file, path=secret.path, name=secret.name, first=first, rest=rest, host=HOST,
             number=int(secret.address.split("-")[1]), low=secret.address.lower(), head=first[:3], tail=first[3:],
             stem=file.removesuffix(".md"), percent=file.replace("-", "%2D", 1), entity=file.replace("-", "&#45;", 1),
-            twice=file.replace("-", "%252D", 1), back=secret.path.replace("/", chr(92)), upper=file.upper(),
+            twice=file.replace("-", "%252D", 1), unended=file.replace("-", "&#45", 1),
+            prefix=secret.address.split("-")[0], spaced=secret.address.replace("-", "  ").lower(),
+            name_slug=secret.name.lower().replace(" ", "-"), back=secret.path.replace("/", chr(92)), upper=file.upper(),
             title=secret.title, title_first=title[0], title_rest=title[1], slug=secret.title.lower().replace(" ", "-"))
 
 
@@ -184,6 +186,14 @@ FORMS = (
     Form("title in code", "`{title}`", "word"),
     Form("title in emphasis", "{title_first} *{title_rest}*", "word"),
     Form("title's slug", "`x_{slug}_x`", "word"),
+    Form("title's slug after a number sign", "`#{slug}`", "word"),
+    Form("name's slug after a number sign", "`#{name_slug}`", "word"),
+    Form("address with a blank", "`{spaced}`", "word"),
+    Form("address with a number sign", "`{prefix} #{number}`", "word"),
+    Form("address in one word", "`{prefix}{number}`", "word"),
+    Form("address tied to a word", "`feature-{address}`", "word"),
+    Form("address in a script with no case", "`{address}を参照`", "word"),
+    Form("name in a script with no case", "`新しい{name}の`", "word"),
     Form("link", "[the plan](../priv/{file})", "link"),
     Form("link with a title", '[the plan](../priv/{file} "a title")', "link"),
     Form("link between angle brackets", "[`the` plan](<../priv/{file}>)", "link"),
@@ -206,12 +216,18 @@ FORMS = (
     Form("file name encoded twice", "{twice}", "path"),
     Form("path between backslashes", "`{back}`", "path"),
     Form("file name in capitals", "{upper}", "path"),
+    Form("file name with an unended character reference", "{unended}", "path"),
+    Form("file name tied to a word before", "old-{file}", "path"),
+    Form("file name tied to a word after", "{stem}_old", "path"),
+    Form("file name in a script with no case", "詳細は{file}を参照", "path"),
 )
 """The forms the residue gate is judged on."""
 CARRIED = tuple(form for form in FORMS if form.key in (
     "address", "name", "name in code", "name with a word in emphasis", "title", "link", "url link", "bare url",
     "file name", "file name without its extension"))
 """The forms written where each case costs a command or a Registry: every kind, cited and uncited."""
+ENDED = tuple(form for form in CARRIED if form.key in ("address", "name in code", "title", "link", "bare url", "file name"))
+"""The forms written of an Entry that is retired by a command of its own, one of each kind."""
 
 PLACES: dict[str, str] = {
     "paragraph": "# {id} — Case {n}\n\nBefore {it} after.\n",
@@ -288,11 +304,12 @@ def hidden(form: Form, place: str, dangling: str) -> bool:
 
 
 def cases(seed: int = 0, drawn: int = 0) -> list[Case]:
-    """Every form alone at every place it can stand, those of `CARRIED` in each copy of a title and in each history; then
+    """Every form alone at every place it can stand, those of `CARRIED` in two titles that are equal and in a card's, those
+    of `ENDED` in the title of a retired Entry's successor and in each history; then
     `drawn` cases of two or three forms side by side, by `seed`."""
     single = [(place, (form,), "") for place in PLACES for form in FORMS if form.only in (EVERYWHERE, place)]
-    single += [("title", (form,), copy) for copy in COPIES for form in CARRIED]
-    single += [("paragraph", (form,), history) for history in HISTORIES for form in CARRIED]
+    single += [("title", (form,), copy) for copy in COPIES for form in (ENDED if copy == "successor" else CARRIED)]
+    single += [("paragraph", (form,), history) for history in HISTORIES for form in ENDED]
     chooser = random.Random(seed)
     inline = [form for form in FORMS if not form.only]
     mixed = [(chooser.choice(list(PLACES)), tuple(chooser.sample(inline, chooser.randrange(2, 4))), "")
@@ -434,6 +451,54 @@ def small_repository(box: Sandbox) -> Path:
     box.tessr(clone, "retire", "--now", "ADR-4", "--by", "ADR-2", "--reason", "it ended")
     box.tessr(clone, "system", "fetch")
     return clone
+
+
+# -- the smallest cases -------------------------------------------------------------------------------------------
+
+POLICIES = ("block", "remove", "allow", "redact")
+TWO, THREE, FOUR, ROWS, LOG = (f"docs/{name}.md" for name in ("adr/ADR-002", "adr/ADR-003", "adr/ADR-004",
+                                                                 "rows/row", "log"))
+LINK = "[the plan](../priv/{file})"
+
+
+@dataclass(frozen=True)
+class Small:
+    """A smallest case: the `files` of the tree, each with the Secret's `{file}`, `{path}`, `{first}` and `{rest}`, and
+    `{private}`, text the view withholds, of another length in each tree; the `policies` it must hold under."""
+
+    name: str
+    files: dict[str, str]
+    policies: tuple[str, ...]
+
+    def tree(self, secret: Secret) -> dict[str, str]:
+        first, _, rest = secret.name.partition(" ")
+        private = "Private." if secret is A else "Private.\nMore.\nAnd more."
+        return {path: text.format(file=secret.file, path=secret.path, address=secret.address, first=first, rest=rest,
+                                  private=private) for path, text in self.files.items()}
+
+
+SMALLEST = (
+    Small("a link in the title of an entry of equal title",
+          {TWO: f"# ADR-2 — See {LINK}\n", THREE: f"# ADR-3 — See {LINK}\n"}, ("remove", "allow", "redact")),
+    Small("a link in the title of a retired entry's card",
+          {FOUR: f"# ADR-4 — See {LINK}\n"}, POLICIES),
+    Small("a link in the title of a retired entry's successor",
+          {TWO: f"# ADR-2 — See {LINK}\n"}, ("remove", "allow", "redact")),
+    Small("a link in a setext title", {TWO: f"ADR-2 — See {LINK}\n===\n"}, ("remove", "allow", "redact")),
+    Small("a link in the header of a shown row's table",
+          {ROWS: SMALL_ROW.format(header=f"See {LINK}")}, POLICIES),
+    Small("an autolink", {TWO: f"# ADR-2 — Two\n\n<{HOST}{{path}}>\n"}, POLICIES),
+    Small("a url link in a table row between two backticks",
+          {TWO: f"# ADR-2 — Two\n\n| a | b | c |\n|---|---|---|\n| ` | [x]({HOST}{{path}}) | ` |\n"}, POLICIES),
+    Small("a name in a code span over two lines", {TWO: "# ADR-2 — Two\n\n`{first}\n{rest}`\n"}, ("redact",)),
+    Small("the length of a withheld section before a shown one",
+          {f"docs/adr/ADR-{1:03}.md": "# ADR-1 — One\n\n## 2. Hidden\n\n{private}\n\n## 3. Last\n"}, POLICIES),
+    Small("the length of a withheld row before a shown row",
+          {LOG: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n{private}\n\n## LOG-3 — Three\n\nA plan.\n"}, POLICIES),
+    Small("the length of a withheld row before a shown row that holds a cut",
+          {LOG: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n{private}\n\n## LOG-3 — Three\n\nSee {address}.\n"},
+          ("redact",)),
+)
 
 
 def committed(box: Sandbox, clone: Path, branch: str, files: dict[str, str]) -> dict[str, Any]:
