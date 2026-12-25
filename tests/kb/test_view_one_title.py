@@ -42,7 +42,7 @@ def titled(small):
 @pytest.mark.parametrize("dangling", sorted(CUT))
 @pytest.mark.parametrize("form", sorted(HEADINGS))
 def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter, titled, form, dangling):
-    # refs: AC-569, ADR-30.2.5
+    # refs: AC-draft-dce5e6-1, AC-569, ADR-30.2.5
     run = exporter.run(policy(dangling), "public", answer=titled[form])
     assert run.code == 0, run.err
     nodes = {node["address"]: node for node in run.nodes()}
@@ -58,7 +58,7 @@ def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter,
 
 @pytest.mark.parametrize("dangling", ["block", *sorted(CUT)])
 def test_a_link_to_a_withheld_file_in_a_front_matter_title_refuses_the_export_at_its_line(exporter, titled, dangling):
-    # refs: AC-569, ADR-30.2.5
+    # refs: AC-draft-dce5e6-1, AC-569, ADR-30.2.5
     """Front matter holds no link, so nothing is cut there and the path stands."""
     plan = planned(exporter, policy(dangling), titled["front matter"])
     assert {(place.root, place.path, place.line) for place in plan.places} >= {("ADR-2", ADR_2, 2), ("ADR-3", ADR_3, 2)}
@@ -144,6 +144,28 @@ def test_every_place_in_a_source_file_stands_in_the_file_of_a_view_that_withhold
     assert stated["line"] == [node["line"] for node in meant["nodes"] if node["line"] is not None] != []
     assert stated["range"] == [item["range"] for item in meant["citations"]] != []
     assert stated["lines"] and stated["bytes"] and stated["table_header"] and stated["followed_from"], stated
+
+
+def test_the_table_header_and_the_declaration_state_no_line_and_a_name_s_path_is_a_shown_file(exporter):
+    # refs: AC-569, ADR-30.2.3
+    """The Global registry's two files, `Vault`'s the second: a view that withholds `Vault` names the first alone."""
+    held = graph("view")
+    declared = {"lines": [4, 6], "text": '[global.entry]\nname = "Ledger"\n'}
+    next(item for item in held["names"] if item["address"] == "WORD-1")["declaration"] = declared
+    next(node for node in held["nodes"] if node["address"] == "ADR-1")["resolve"]["recorded_as"] = "docs/adr/old.md"
+    next(node for node in held["nodes"] if node["address"] == "WORD-2").update(path="docs/more.md", recorded="docs/more.md")
+    next(kind for kind in held["kinds"] if kind["registry"] == "lexicon")["path"] = "docs/lexicon.md, docs/more.md"
+    seen = {}
+    for name, view, text in (("public", "public", public("remove")), ("all", "all", ALL)):
+        run = exporter.run(text, view, answer=held, out=f"{name}.kb.zip")
+        assert run.code == 0, run.err
+        nodes = {node["address"]: node for node in run.nodes()}
+        paths = {item["registry"]: item["path"] for item in run.manifest()["registries"]}
+        seen[name] = (nodes["WORD-1"]["declaration"], nodes["WORD-1"]["table_header"]["lines"],
+                      nodes["ADR-1"]["resolve"].get("recorded_as"), paths["lexicon"])
+    header = next(node for node in held["nodes"] if node["address"] == "WORD-1")["table_header"]["lines"]
+    assert header and seen["all"] == (declared, header, "docs/adr/old.md", "docs/lexicon.md, docs/more.md"), seen
+    assert seen["public"] == ({**declared, "lines": None}, None, None, "docs/lexicon.md"), seen
 
 
 def test_an_ended_name_stands_in_the_file_only_when_the_view_shows_history(exporter):
