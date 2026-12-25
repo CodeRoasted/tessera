@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A4 and F4 (`origin/claudia/epic-orders`, 20:47 UTC; read it every 30 minutes)
+Orders read: up to A5 and F4 (`origin/claudia/epic-orders`, 21:27 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
