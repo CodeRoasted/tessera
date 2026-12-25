@@ -17273,6 +17273,10 @@ prints `PRIVATE`, and no file it writes, its cache included, holds it.
   naming the link and its text, and writes no file. So it does with the signature of a file such a link.
 - With `trust.toml` a link, or the folder itself, `.tessera/kb` or `kb`, or a folder above it, `tessr brief ADR-1` and
   `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone.
+- **A link to another clone.** With `shared` a tracked link to a second clone, which holds the knowledge folder and no
+  link, `tessr kb merge shared/.tessera/kb`, and `tessr brief ADR-1` with `TESSR_KB_DIR` naming that path, exit 2 with
+  that code, `found` naming `shared`. So does `tessr brief ADR-1` with `.tessera` a tracked link to that of the second
+  clone.
 - The MCP door, started there and started with `--kb kb`, gives the same refusals.
 - With `--kb`, `TESSR_KB_DIR` or `tessr kb merge` naming the folder, each refusal is the same where git refuses the
   working tree since another account owns it.
@@ -17286,22 +17290,44 @@ On Linux and macOS. A and B are two accounts, and neither is root. `T` is root's
 as `/tmp` is, and `T/a` is A's. No folder here lies in a Tessera clone. `WORD` is a word of the Entry `ADR-1` in a file
 that the `trust.toml` beside it marks as trusted. No refused command prints `WORD`, starts an engine or writes a file.
 
-- With `T/.tessera/kb/` B's, A's `tessr status`, `tessr brief ADR-1`, `tessr find` and `tessr kb merge --out
-  T/a/m.kb.zip`, run in `T/a` and in a folder below it, each exit 2 with `E-ENGINE-UNREACHABLE`. `found` names the
-  folder and B. `next:` is `run it in a folder that is not below T, and leave it to a person to name this knowledge
-  folder in TESSR_KB_DIR`, with the whole path of `T`.
-- So it is with `.tessera/` A's, then root's, and `kb/` in it B's; with `.tessera` or `kb` a link of B's to a folder of
-  A's, or to nothing; and with `kb` a link of A's to a folder of B's.
-- So it is with a `.tessera/` that A may not open, B's and then root's. `found` names it and its owner.
-- **Not passed over.** With `T/b/.tessera/kb/` B's and `T/.tessera/kb/` A's, `tessr brief ADR-1` in `T/b/c`, a folder of
-  A's, is refused the same.
-- The MCP door started in `T/a` gives the refusal to each call. `tessr system hint --hook claude-code` there exits 0 and
-  prints nothing.
-- **What is read.** `tessr brief ADR-1` prints `WORD` where the folder found is A's, or root's; where it is A's and its
-  `trust.toml` and its file are B's; and where it is `T/a/.tessera/kb/`, A's, with B's in `T`.
+- With `T/.tessera/kb/` B's, A's `tessr status`, `tessr brief ADR-1`, `tessr find`, `tessr system hint ADR-1` and `tessr
+  kb merge --out T/a/m.kb.zip`, run in `T/a` and in a folder below it, each exit 2 with `E-ENGINE-UNREACHABLE`. The
+  location is `T/.tessera`, and `found` is `T/.tessera, which belongs to B`. `next:` is `run it outside T, and leave it
+  to a person to name this knowledge folder in TESSR_KB_DIR`. Each path is whole.
+- So it is, the location being the first folder that fails:
+  - with A's `.tessera/kb/` in a folder of B's;
+  - with `.tessera/` A's, then root's, and `kb/` in it B's;
+  - with `.tessera` or `kb` a link of B's to a folder of A's, or to nothing;
+  - with `kb` a link of A's to a folder of B's. `found` names both.
+- **Not passed over.** With `T/b/.tessera/kb/` B's and `T/.tessera/kb/` root's, `tessr brief ADR-1` in `T/b/c`, a folder
+  of A's, is refused the same. With `T/b/.tessera/` B's and no `kb` in it, it prints `WORD`.
+- With A's `.tessera/kb` a file, then a link of A's to nothing, `tessr brief ADR-1` is refused `E-CLI-USAGE`, and
+  nothing above is read.
+- **The system does not answer.** With `.tessera/` B's, then A's, closed to A, and in a folder of A's below one of B's
+  that is closed to A, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`. `found` holds the system's words, and
+  `next:` ends with `or have a person open it to this account`.
+- The MCP door started in `T/a` gives the refusal to each call. `tessr system hint --hook claude-code`, given a prompt
+  there, exits 0 and prints the note `tessr system hint: no hint for this prompt: tessr refused it with
+  E-ENGINE-UNREACHABLE.` and the notice `tessr: no hint, E-ENGINE-UNREACHABLE`.
+- **What is read.** `tessr brief ADR-1` prints `WORD` where the three folders are A's, or root's; where `trust.toml` and
+  the file in them are B's; and where they are `T/a/.tessera/kb/`, with B's in `T`.
+- **Opened once.** A test puts B's folder at the path of A's after the owner is judged and before a file is read. The
+  command prints nothing of B's.
 - **A person names it.** With `TESSR_KB_DIR` naming B's folder, `tessr brief ADR-1` prints `WORD`. `tessr system mcp
   --kb` and `tessr kb merge` of that folder read it too.
 - **Git's trust is not asked.** With A's `safe.directory` at `*`, each refusal is the same, B's folder in a git working
   tree of B's included.
-- **An owner that the system does not tell.** On Linux, in a user namespace that maps A alone, root's folder is refused,
-  `found` naming the owner that the system gives, and A's is read.
+- **An owner that the system does not tell.** On Linux, in a user namespace that maps A alone, to its own number, root's
+  folder is refused and A's is read. In one that maps A to the number that the system gives for every other account,
+  both are refused.
+- **The cache folder.** With `XDG_CACHE_HOME` a folder of B's, or holding a `tessera/` of B's, `tessr brief ADR-1` exits
+  2 with `E-ENGINE-UNREACHABLE`, whether the knowledge folder is found or named. `found` names the folder and B, and
+  `next:` is `set XDG_CACHE_HOME to a folder of yours, then run the command again`. With a folder of root's that every
+  account may write in, it prints `WORD`.
+
+## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+
+Decided, not built: how the owner of a folder is read on Windows.
+
+On Windows, A and B are two accounts, and neither is an administrator. The clauses of AC-draft-bcb275-1 hold, with the
+system and its administrators in the place of root, but those on closed folders and on accounts that the system maps.

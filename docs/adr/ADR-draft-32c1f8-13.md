@@ -127,42 +127,54 @@ chooses what an agent takes for true. Two strangers can make one: another accoun
 **Whose folder it is.** Tessera looks for `.tessera/kb/` from the current folder up. So another account can put one
 above the place where somebody works, as in `/tmp`.
 
-- **The rule.** A knowledge folder that Tessera finds by itself is read only where it belongs to the account that runs
-  the command, or to root. That is asked of `.tessera/` and of `kb/`: of each as it stands, a link included, and of the
-  folder that a link leads to.
-- **The refusal** is `E-ENGINE-UNREACHABLE`, exit 2. `expected` is `a knowledge folder that you or root own, or one
-  that you name`, and `found` names the folder and its owner. `next` is `run it in a folder that is not below <folder>,
-  and leave it to a person to name this knowledge folder in TESSR_KB_DIR`, `<folder>` the one that holds `.tessera/`. It
-  gives no command that trusts the knowledge folder, since an agent does what `next` says.
-- **Nothing is passed over.** The owner is judged as soon as something stands at `.tessera/kb`, before the links are.
-  The command is then refused: it opens no file there, starts no engine and looks no further up. So it is, whoever the
-  owner is, where the account may not open `.tessera/`, and so cannot see whether a knowledge folder stands in it.
-- **Each door gives the refusal.** The Prompt hint, which never refuses, prints nothing.
+- **The rule.** A knowledge folder that Tessera finds by itself is read only where three folders belong to the account
+  that runs the command, or to root: the one that holds `.tessera/`, `.tessera/` itself and `kb/`. Where one is a link,
+  so do the link and the folder that it leads to. The owner is asked of the folder once it is open, and the files are
+  read from the `kb/` so opened, by the engine too.
+- **When it is asked.** At each folder, as soon as something stands at `.tessera/kb`, or a link at `.tessera`, whatever
+  either leads to, and before the links are judged. Where neither does, the search goes up. A `kb` that passes and is no
+  folder is refused, as one that a person names is.
+- **The refusal** is `E-ENGINE-UNREACHABLE`, exit 2. The command opens no file there, starts no engine and looks no
+  further up. Its location is the first of the three that fails, by its full path. `expected` is `a knowledge folder
+  that you or root own, with the folders that hold it, or one that you name`. `found` is `<path>, which belongs to
+  <owner>`, with `a link to <target>,` after the path of a link, and the number of an owner that has no name. `next` is
+  `run it outside <folder>, and leave it to a person to name this knowledge folder in TESSR_KB_DIR`, `<folder>` the one
+  that holds `.tessera/`; where that is `/`, only the second half. It gives no command that trusts the folder, since an
+  agent does what `next` says.
+- **Where the system does not answer** what stands at `.tessera/kb`, as in a `.tessera/` or below a folder that is
+  closed to the account, the command is refused with the same code. `expected` is `a path that this account may look
+  at`, `found` the path and the system's words, and `next` is `run it outside <folder>, or have a person open it to this
+  account`.
+- **The Prompt hint** prints its line for a prompt that `tessr` refused, with the code (ADR-22.2.4). `tessr system hint
+  <text>` is refused as any command.
 - **A folder that a person names is read, whoever owns it**: by `--kb`, `TESSR_KB_DIR` or `tessr kb merge <folder>`.
-  Naming it is the one way to trust it. Git's `safe.directory` is not asked.
-- **The owner of the folder answers for what stands in it.** Who owns its files, and who may write in it, is not asked.
+  Git's `safe.directory` is not asked. Nor is who owns the files of a folder, or who may write in it.
+- **The number that stands for every account left out**, where the system maps only some of them, as in a sandbox or a
+  container without root's rights, is never taken for the account's own.
 - **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
   these rules.
-- **Where the system does not tell the owner.** Windows gives Python none, so a folder found there is read whoever made
-  it. In a container or a sandbox that maps few accounts, each account left out has one same number, root's too, so its
-  folder is refused there until a person names it.
+- **On Windows** the rule is the same, and AC-draft-bcb275-2 states it: how an owner is read there waits for a decision.
+- **The cache folder** (ADR-30.2.7) is asked for every knowledge folder, named or not. It belongs to the account or to
+  root, or, where it is not there, the nearest folder above it does. Each folder from `tessera/` down belongs to the
+  account. Else the command is refused with the same code before it reads or writes there, `next` being `set
+  XDG_CACHE_HOME to a folder of yours, then run the command again`.
 
 **Links in a git working tree.** A pull request can carry a knowledge folder whole, its `trust.toml` included. So the
 rule that a person writes the trust file holds nothing off there.
 
-- **The rule.** Where the path of the folder, as it is given, lies in a git working tree, no link stands on that path
-  below the top of the tree, nor in the place of the `trust.toml`, of a `*.kb.zip` or of a signature that is read there.
-  It is so wherever the link leads, and whoever named the folder: `.tessera/kb`, `TESSR_KB_DIR`, `--kb` or `tessr kb
-  merge`. A person who names a folder does not know the links that a pull request put in it.
-- **What a git working tree is.** A `.git` stands in the folder or above it, whether git opens that tree or not. Git
-  refuses the tree of another account, and its links are no safer for that.
+- **The rule.** No link that stands in a git working tree is followed to a knowledge folder, nor to its `trust.toml`, a
+  `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
+  whether git opens that tree or not. It is so wherever the link leads, and whoever named the folder: a person who names
+  one does not know the links that a pull request put on its path.
 - **The refusal** is that of ADR-39.2.1. For a file its `next` is `if you made this link, copy the file itself to
   <file>; if someone else's change brought the link, remove it, and copy nothing from where it leads`. For the folder or
   its `trust.toml`, the command is refused. For a file or its signature, `tessr kb merge` is refused and writes nothing.
   The engine that serves the folder leaves that file out, serves the others, and names it among those it refused, as it
   does for every file it cannot use.
-- **Outside a git working tree** links are followed. The person or the deployment made that folder, and a container
-  platform mounts each file of a volume as a link.
+- **Any other link** is followed. The person or the deployment made that folder, and a container platform mounts each
+  file of a volume as a link.
+- **A knowledge folder that a pull request carries with no link is read**, deliberately. It shows nothing but what the
+  tree holds, as any document of it does.
 
 ## 3. Why
 
@@ -178,6 +190,9 @@ rule that a person writes the trust file holds nothing off there.
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
+- **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
+- **Why the cache folder may be root's.** A container platform mounts an empty volume as root's, for every account to
+  write in.
 - **Why the account names a folder, and does not trust it in git.** `safe.directory` also lets the owner's programs run,
   and is often `*` in a container or a CI job, which would let every account's folder in.
 
@@ -191,8 +206,8 @@ read, an agent works from documents that this account wrote.
   for this record does.
 - A markdown file saved as UTF-16 turns `check` red until it is saved as UTF-8, or excluded.
 - A knowledge folder in a git working tree holds the files themselves, copied or downloaded there.
-- A service, a CI job or a teammate that works from the `.tessera/kb/` of another account names it in `TESSR_KB_DIR`,
-  or root is made its owner. One that root owns serves every account of the machine.
+- A service, a CI job or a teammate that works from the `.tessera/kb/` of another account names it in `TESSR_KB_DIR`.
+  Where root owns the three folders, every account of the machine reads it by itself.
 - An account that can write in `/tmp` can have the commands that others run below it, outside a clone, refused, and
   never answered.
 - The brief of an Entry no longer depends on the health of every other file.
@@ -232,3 +247,4 @@ read, an agent works from documents that this account wrote.
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
 - AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+- AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
