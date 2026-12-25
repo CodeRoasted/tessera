@@ -9,17 +9,21 @@ import time
 from tessr.citations.citations import scan_line
 
 LINK = "[l](REC-1.md) "
+SPELL_SECONDS = 0.25
 
 
 def seconds(links: int) -> float:
-    """The least processor time of three scans of a line of `links` links, their destinations excluded."""
+    """The least processor time of a scan of a line of `links` links, their destinations excluded, over three spells of at
+    least `SPELL_SECONDS` each: Windows counts that time by ticks of 15.6 ms, so one short scan may read as none."""
     text = LINK * links
     excluded = [(at + 3, at + len(LINK) - 1) for at in range(0, len(text), len(LINK))]
     taken = []
     for _ in range(3):
-        began = time.process_time()
-        assert scan_line(text, re.compile(r"REC-[0-9]+"), excluded) == []
-        taken.append(time.process_time() - began)
+        began, scans = time.process_time(), 0
+        while (spent := time.process_time() - began) < SPELL_SECONDS:
+            assert scan_line(text, re.compile(r"REC-[0-9]+"), excluded) == []
+            scans += 1
+        taken.append(spent / scans)
     return min(taken)
 
 

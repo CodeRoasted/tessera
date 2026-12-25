@@ -150,13 +150,13 @@ class Clone:
                 except OSError:
                     continue  # a socket, or a file an engine replaced since the folder was listed
                 if word in data.lower() or word in name.lower().encode():
-                    found.append(str(full.relative_to(self.world.root)))
+                    found.append(full.relative_to(self.world.root).as_posix())
             if "objects" in folders and "HEAD" in files:
                 objects = run_bounded(["git", "--git-dir", folder, "cat-file", "--batch-all-objects", "--batch"],
                                       cwd=folder, env=self.world.env, capture_output=True)
                 assert objects.returncode == 0, objects.stderr
                 if word in objects.stdout.lower():
-                    found.append(f"an object of {here.relative_to(self.world.root)}")
+                    found.append(f"an object of {here.relative_to(self.world.root).as_posix()}")
         return found
 
 
