@@ -10,9 +10,11 @@ import posixpath
 import random
 import re
 import stat
+import sys
 import threading
 import time
 import tomllib
+import traceback
 from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager
@@ -23,7 +25,7 @@ from itertools import islice
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence, TypeVar
 
 from .. import product_version, quantity
 from ..citations import check as checking, foreign_history, identity, released, scanpool
@@ -34,6 +36,8 @@ from ..citations.citations import (Citation, CitationTable, ForeignCitation, Nam
                                    token_pattern, untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
+from ..citations.again import WrittenAgain
+from ..citations.rewritten import NOTHING, Rewriting, Told, changed_files, in_number, told_by_hand
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
 from ..config import declare as declaring
 from ..documents import address as grammar
@@ -57,8 +61,8 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, Rewrite, TesseraError, escaped, fail,
-                                 operand, from_folder, quoted, sent)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, Rewrite, TesseraError,
+                                 cause_of, escaped, fail, operand, from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
@@ -145,7 +149,8 @@ START_COMMIT = "Draft every act"
 
 HOOKS = tuple(wire.HOOK_CHECKS)
 """The hooks `tessr setup hooks` writes, in the order it reads, writes and prints them (ADR-26.2.18): git runs the
-second before a merge it completes on its own, which runs no `pre-commit` hook, and the third after it."""
+second before a merge it completes on its own, which runs no `pre-commit` hook, the third after it, and the last once a
+rebase or an amend is made."""
 HOOK_MARK = "# Tessera {hook} hook"
 """What recognises a hook this or an earlier build wrote at the path of `{hook}`, after `#!/bin/sh` (ADR-26.2.11): its
 second line beginning so; the rest of that line is a note for a reader, never matched, and names no command. No
@@ -181,10 +186,10 @@ what landed, installs the hooks if they are missing and names `tessr setup agent
 def hook_script(hook: str, version: str) -> str:
     """The script `tessr setup hooks` writes at `hook` (ADR-26.2.11, ADR-26.2.18): its `#!` line, its marker with the
     build's `version`, the guard for that hook's name and the current install line (`wire.hook_guard`) and its own
-    gate line, `exec tessr system <hook>`."""
+    gate line, `exec tessr system <hook>`, with `"$1"` after it for `post-rewrite`."""
     return (f"#!/bin/sh\n{HOOK_MARK.format(hook=hook)} (tessr {version}); edits are replaced.\n"
             f"{wire.hook_guard(hook, wire.INSTALL_LINE)}\n"
-            f"{wire.hook_gate_lines(hook)[0]}\n")
+            f"{wire.hook_exec(hook)}\n")
 
 
 def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
@@ -198,9 +203,11 @@ def _toml_at(table: dict[str, Any], path: tuple[str, ...]) -> Any:
 class _Gate:
     """How a hook Tessera did not write runs the gate (ADR-26.2.18, `_gate`): `recognised`, its first command carries
     the gate's verdict to the hook's exit; else `line`, the 1-based number of its first line that runs a hook's command
-    otherwise, and `runs`, that command, `tessr system <hook>`; `crlf`, a file git cannot run as written."""
+    otherwise, and `runs`, that command, `tessr system <hook>`; `stops`, that this line is its first command and ends
+    the hook at a finding, before the commands below it; `crlf`, a file git cannot run as written."""
 
     recognised: bool = False
+    stops: bool = False
     line: int | None = None
     runs: str | None = None
     crlf: bool = False
@@ -239,7 +246,9 @@ def _gate(script: bytes, hook: str) -> _Gate:
     when it holds no carriage return byte, its first line is a `#!` line naming a shell (`_shell_line`), every line
     after it up to the first command is blank, a comment, one of `HOOK_SET_LINES` or a guard Tessera wrote for
     `hook`'s name, of any install line a build wrote (`wire.hook_guards`), byte for byte, its indentation aside, and
-    that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`).
+    that first command's words, a trailing comment aside, are one of `hook`'s own gate lines (`wire.hook_gate_lines`),
+    the word git gives the hook written `$1` or `"$1"`. In a hook git runs once the work is made (`wire.MADE_FIRST`), a
+    line that ends the hook at a finding is recognised only where no command follows it, and `stops` it else.
     Else, a carriage return makes it `crlf`; otherwise the first line, a comment aside, whose words, an `exec` before
     them aside, begin `tessr system <hook>`, or for `pre-merge-commit` `tessr system pre-commit`, the gate an earlier
     build and hook managers ran there, is the line whose verdict is lost; with none, nothing is said of it. Only the
@@ -251,7 +260,7 @@ def _gate(script: bytes, hook: str) -> _Gate:
     guards = wire.hook_guards(hook)
     first = True
     gate_lines = wire.hook_gate_lines(hook)
-    runs = [wire.hook_run(named).split() for named in (hook, *(HOOKS[:1] if hook == HOOKS[1] else ()))]
+    runs = [wire.hook_command(named).split() for named in (hook, *(HOOKS[:1] if hook == HOOKS[1] else ()))]
     for number, line in enumerate(lines[1:], start=2):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -259,7 +268,10 @@ def _gate(script: bytes, hook: str) -> _Gate:
         words = _words(line)
         if " ".join(words) in HOOK_SET_LINES or stripped in guards:
             continue
-        if first and shell and " ".join(words) in gate_lines:
+        written = " ".join("$1" if word == '"$1"' else word for word in words)
+        if first and shell and written in gate_lines:
+            if hook in wire.MADE_FIRST and written == wire.hook_stop_line(hook) and any(map(_words, lines[number:])):
+                return _Gate(line=number, runs=wire.hook_command(hook), stops=True)
             return _Gate(recognised=True)
         first = False
         run = words[1:] if words[:1] == ["exec"] else words
@@ -267,6 +279,11 @@ def _gate(script: bytes, hook: str) -> _Gate:
         if found is not None:
             return _Gate(line=number, runs=" ".join(found))
     return _Gate()
+
+
+def _told(answer: dict[str, Any], told: Told | None) -> dict[str, Any]:
+    """`answer`, its stamp naming the old tips the request told (ADR-8.2)."""
+    return answer if told is None else {**answer, "coordinate": {**answer["coordinate"], "was": list(told.tips)}}
 
 
 def _hook_marker(hook: str) -> bytes:
@@ -278,6 +295,8 @@ FINDING_LISTS = ("errors", "ignored", "unfinished", "debt")
 """The lists of findings a judgement's answer holds, which `tessr fix`'s answer drops (ADR-26.2.5, AC-368): it prints
 the plan, and `tessr check` lists the findings."""
 TITLE_MAX = 200
+
+
 _RECORDED = (((FOLLOWED, OTHER_KIND), "record-move"), ((RELINKED,), "relink"))
 """What `sync` records on the default branch, in order: each entry followed or bound by a locator of
 the other storage kind, in one `record-move` commit, then each entry a `relink` line binds, in one `relink` commit."""
@@ -2950,7 +2969,8 @@ class Service:
         document, _ = parse_toml(REGISTRIES_FILE, read_worktree_files(self.git)[REGISTRIES_FILE])
         return isinstance(document, dict) and document.get("schema") == SCHEMA_VERSION
 
-    def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
+    def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
+                        rewriting: Rewriting | None = None) -> identity.CitationJudge:
         """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
         (`checking.run`): the judge asks for a Registry's judgement of a tree (a `HEAD` commit's, the index beneath a
         judged working tree) once per cited entry it reads there."""
@@ -2962,12 +2982,13 @@ class Service:
                 judged[slot] = judge(self.git, registry, heads[registry.key], tree, self.index)
             return judged[slot]
 
-        return identity.CitationJudge(self.git, self.index, state, heads, judge_tree)
+        return identity.CitationJudge(self.git, self.index, state, heads, judge_tree, rewriting=rewriting)
 
-    def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> identity.Report:
-        """The identity of cited sections in `tree`; a citation that cannot be judged (a shallow
-        boundary, grafts) refuses with exit 2, whatever else is found."""
-        report = self._citation_judge(state, heads).judge(tree)
+    def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree,
+                  rewriting: Rewriting | None = None) -> identity.Report:
+        """The identity of cited sections in `tree`, with the old tips of `rewriting` where it is given; a citation that
+        cannot be judged (a shallow boundary, grafts) refuses with exit 2, whatever else is found."""
+        report = self._citation_judge(state, heads, rewriting).judge(tree)
         cannot = report.errors + [verdict.diagnostic for verdict in report.verdicts if verdict.kind == identity.SHALLOW]
         if cannot:
             raise _single(sorted(cannot, key=identity.sort_key))
@@ -2976,7 +2997,8 @@ class Service:
     def check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None = None,
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
-              hook: bool = False, history: bool = True) -> dict[str, Any]:
+              hook: bool = False, history: bool = True, was: Sequence[str] = (),
+              left: Sequence[str] = ()) -> dict[str, Any]:
         """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
@@ -3013,17 +3035,24 @@ class Service:
         tree's stamp taken again is the first's (`checking.unwritten`), has the tree the first judgement read judged
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
-        `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view."""
+        `notice[sync]` (ADR-26.2.7), when the default branch states a number above a ledger in the view. `was`
+        (`--was`), the tips the work had before git rewrote it (ADR-8.2, `rewritten`). `left`, the commits the branch was
+        reset from, of which the staged tree's answer says the lines it writes again (`_left`)."""
         if not hook:
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files, first,
-                               history)
+                               history, was)
         with hook_reading():
             return self._check(tree_label, changed, index_file, overlay, units, propose, fetched, refresh, files,
-                               first, history)
+                               first, history, was, left)
 
     def _check(self, tree_label: str, changed: bool, index_file: str | None, overlay: dict[str, str] | None,
                units: str | None, propose: dict[str, Any] | None, fetched: bool, refresh: Refresh | None, files: bool,
-               first: bool, history: bool) -> dict[str, Any]:
+               first: bool, history: bool, was: Sequence[str], left: Sequence[str] = ()) -> dict[str, Any]:
+        if was and (changed or propose is not None):
+            given = "--changed" if propose is None else "--propose"
+            raise fail("E-CLI-USAGE", "--was", f"{given} compares two trees, which --was would read differently",
+                       f"--was without {given}", f"--was with {given}",
+                       f"drop {given}: --was judges the whole tree")
         proposed = None
         if propose is not None:
             proposed = _proposed_path(propose)
@@ -3038,7 +3067,10 @@ class Service:
             raise fail("E-CLI-USAGE", "GIT_INDEX_FILE", "an index file names the staged tree only, by absolute path",
                        "--tree staged with an absolute index path", f"--tree {tree_label}, {index_file}",
                        "run it from the commit hook, which names the index: tessr check --tree staged")
+        if left:
+            gitio.remember_histories()
         git = self.git.with_index(index_file)
+        told = told_by_hand(git, was)
 
         buffers = _buffers(overlay)
         editor = changed and proposed is None and (units is not None or bool(buffers))
@@ -3048,7 +3080,8 @@ class Service:
         ledgers = self._view_reader(lazy)
         judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, ledgers,
                                                   buffers, proposed, fetched, first=first, history=history,
-                                                  editor=editor, looked=fetched and self.runtime.has_fetched()))
+                                                  editor=editor, looked=fetched and self.runtime.has_fetched(),
+                                                  was=told))
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
@@ -3064,11 +3097,11 @@ class Service:
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
                 git, self.index, tree_label, changed, self._cache, ledgers, buffers, proposed, True,
-                snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor))
+                snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor, was=told))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
             run.settle(judged.snapshot.state, asked)
-        outcome = judged.to_json()
+        outcome = _told(judged.to_json(), told)
         if judged.snapshot is not None:
             allocator = self.allocator(judged.snapshot.state)
             listed = allocator.trusted()
@@ -3100,10 +3133,83 @@ class Service:
                 outcome["unfinished_files"] = len({path for error in judged.unfinished
                                                    if (path := error.location if error.path is None else error.path)
                                                    != NOWHERE})
+        if left and tree_label == STAGED and "C4" in judged.arms_run and judged.snapshot.tree.commit is not None:
+            said = self._left(git, list(left), judged)
+            if said:
+                own = outcome.get("rewritten", {})
+                outcome["rewritten"] = {**own, **said, "alike": [*own.get("alike", ()), *said.get("alike", ())],
+                                        "positions": sorted({*own.get("positions", ()), *said.get("positions", ())},
+                                                            key=in_number)}
+                outcome["rewritten"] = {name: value for name, value in outcome["rewritten"].items() if value}
         return outcome
 
-    def fix(self, plan_only: bool, paths: list[str] | None = None, proofs: foreign_history.Proofs | None = None
-            ) -> dict[str, Any] | foreign_history.Proofs:
+    def rewritten(self, was: Sequence[str], word: str) -> dict[str, Any]:
+        """`tessr system post-rewrite`, and `tessr system post-merge` for a squash (ADR-26.2.18): the findings that `HEAD`
+        gets when it is told the old tips `was` of a rebase or an amend, `word`, and that `check --tree HEAD` does not
+        give with the same code and the same `next:`; for a squash, those of the staged tree. Judged twice in the files
+        the rewritten work changes, the one set a line of it can stand in. `judged`, whether the citations were read at
+        all, `errors` then being that difference, else what stopped the reading; `once`, whether one of them stands
+        where no later check finds anything; `rewritten`, as `check` answers it."""
+        git = self.git
+        told = told_by_hand(git, was, word)
+        if told is None:
+            raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase, the amend or the squash",
+                       '"was": one commit or more', "none", "send the head of each old commit git listed")
+        found, plain = self._apart(git, told, STAGED if told.squash else "HEAD")
+        if plain is None:
+            return {"judged": False, "errors": [error.to_json() for error in found.errors], "exit": found.exit}
+        known = {(error.code, error.location, error.next) for error in plain.errors}
+        refused = {error.location for error in plain.errors}
+        moved = [error for error in found.errors if (error.code, error.location, error.next) not in known]
+        return {"judged": True, "errors": [error.to_json() for error in moved],
+                "once": any(error.location not in refused for error in moved),
+                "exit": max((error.exit_code for error in moved), default=EXIT_OK),
+                **({"rewritten": found.rewritten} if found.rewritten else {})}
+
+    def _apart(self, git: Git, told: Told, label: str) -> tuple[checking.Outcome, checking.Outcome | None]:
+        """The tree `label` judged twice in the files the rewritten work changes, the one set a line of it can stand in:
+        told the old tips, and told nothing, the ledgers read as a read's (ADR-22.2.5). Where no citation can be
+        read, what stopped the reading, and None."""
+        reach = checking.Reach(git, self.index, label, self._cache, self._answered_view, first=True)
+        if reach.stop is not None:
+            return checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach), None
+        tree, state = reach.configured[:2]
+        files = frozenset(changed_files(git, tree, told, state.coordinate))
+        told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach,
+                                              only=files, was=was) for was in (told, NOTHING))
+        return told_so, told_nothing
+
+    def _left(self, git: Git, left: list[str], judged: checking.Outcome) -> dict[str, Any]:
+        """What the commit hook says of the lines a commit writes again after a `git reset` from `left`, the last commit
+        left first (ADR-6.2, `again`): `left`, each one that `judged`, the check just made, passes; `alike`; `positions`,
+        the Addresses of either that a list position gives. Whatever fails here is `unread`, with its cause: the check's
+        answer stands, and the commit goes on."""
+        taken = judged.snapshot
+        refused = {error.location for error in (*judged.errors, *(judged.debt or ()))}
+        names = taken.state.names.files if taken.state.names is not None else ()
+        stored = [checking.TESSERA_DIR.rstrip("/"), *("" if registry.path == ROOT else registry.path
+                                                      for registry in taken.state.registries.values()), *names]
+
+        def told(tip: Told, files: frozenset[str]) -> dict[str, Any]:
+            return checking.run(git, self.index, STAGED, False, self._cache, self._ledgers_read, reach=taken.reach,
+                                snapshot=taken, only=files, was=tip).rewritten
+
+        cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
+        again = WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told)
+        try:
+            said = gitio.serve_apart(lambda: again.said(left))
+        except Exception as exc:
+            if not isinstance(exc, (TesseraError, OSError)):
+                traceback.print_exc(file=sys.stderr)
+            return {"unread": {"cause": cause_of(again.lost() or exc, self.worktree), "was": left[0]}}
+        lines = [item for item in said.get("left", ()) if item["location"] not in refused]
+        positions = {*said.get("unproved", ()), *(item["position"] for item in lines if "position" in item)}
+        return {name: value for name, value in {
+            "left": [{name: value for name, value in item.items() if name != "position"} for item in lines],
+            "alike": said.get("alike", []), "positions": sorted(positions, key=in_number)}.items() if value}
+
+    def fix(self, plan_only: bool, paths: list[str] | None = None, *was: str,
+            proofs: foreign_history.Proofs | None = None) -> dict[str, Any] | foreign_history.Proofs:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
         working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
         `check` asks (`first`, ADR-8.2), so that a `next: tessr fix` printed before the first landing does what it
@@ -3120,15 +3226,18 @@ class Service:
         Nothing is committed, staged or
         written to a ledger: `next` stages each file the act wrote, and each path whose change a rewrite it wrote
         follows (`Rewrite.follows`) while its working-tree file differs from the index (`_unstaged`), in path order, so that `check
-        --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan.
+        --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan. `was`, as
+        `check` reads it.
 
         A rewrite of a foreign section is planned once the history of its Scope proves it (ADR-33.2.6.1): where one is
         offered in the run's scope and no `proofs` are given, the answer is the `Proofs` to read and to give. The
         refusals of those not proved are `unproved`, `debt` true for one in a debt file."""
+        told = told_by_hand(self.git, was)
         named = [self._fix_path(path) for path in paths or []]
         judged = checking.run(self.git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
-                              _buffers(None), None, False, plan_shapes=True, first=True)
-        outcome = {**{key: value for key, value in judged.to_json().items() if key not in (*FINDING_LISTS, "first")},
+                              _buffers(None), None, False, plan_shapes=True, first=True, was=told)
+        outcome = {**{key: value for key, value in _told(judged.to_json(), told).items()
+                      if key not in (*FINDING_LISTS, "first", "rewritten")},
                    "exit": judged.findings_exit}
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
@@ -4063,21 +4172,23 @@ class Service:
         return self.brief(term, "worktree", body.get("overlay"), named=body.get("named") is True)
 
     def hooks_install(self, plan: bool = False) -> dict[str, Any]:
-        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit`, `pre-merge-commit` and `post-merge` hooks, each `exec tessr
-        system <hook>` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
+        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit`, `pre-merge-commit`, `post-merge` and `post-rewrite` hooks,
+        each `exec tessr system <hook>` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
         path is judged alone, in `HOOKS`' order: one that is free, or holds a hook Tessera wrote, is written; one that
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
         else under `foreign`, which the door names with its notice; a hook whose line runs the gate in another form is
         also listed under `lost`, `{"path", "line", "runs"}`, the line the door's notice names and the command it runs,
-        from which alone the door prints that notice; one git cannot run as written,
-        under `crlf`. It refuses no hook that it finds, only a link that leads one, or the configuration, out of the
-        clone, before it writes any: it wrote what it may. Then the lines of Tessera's in git's own fetch
+        from which alone the door prints that notice; one whose gate line ends it before the commands below, in the same
+        shape, under `stops`; one git cannot run as written, under `crlf`. It refuses no hook that it finds, only a link
+        that leads one, or the configuration, out of the clone, before it writes any: it wrote what it may. Then the lines
+        of Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
         ADR-26.2.24.3) it writes nothing and answers what it would write, `changed` as the run would set it."""
         hooks: list[dict[str, Any]] = []
         foreign: list[str] = []
         lost: list[dict[str, Any]] = []
+        stops: list[dict[str, Any]] = []
         crlf: list[str] = []
         self._allow_hooks()
         for hook in HOOKS:
@@ -4093,7 +4204,7 @@ class Service:
                 if gate.crlf:
                     crlf.append(shown)
                 elif gate.line is not None:
-                    lost.append({"path": shown, "line": gate.line, "runs": gate.runs})
+                    (stops if gate.stops else lost).append({"path": shown, "line": gate.line, "runs": gate.runs})
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
@@ -4102,7 +4213,7 @@ class Service:
             hooks.append({"path": shown, "changed": before != script})
         fetch, unfetched = self._fetch_lines(plan)
         return {"hooks": hooks, **({"plan": True} if plan else {}), **({"foreign": foreign} if foreign else {}),
-                **({"lost": lost} if lost else {}), **({"crlf": crlf} if crlf else {}),
+                **({"lost": lost} if lost else {}), **({"stops": stops} if stops else {}), **({"crlf": crlf} if crlf else {}),
                 **({"fetch": fetch} if fetch is not None else {}),
                 **({"next": FETCH_NEXT} if unfetched and not plan else {})}
 
@@ -4146,17 +4257,19 @@ class Service:
             return False
         return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised
 
-    def renumber(self, plan_only: bool, pairs: list[tuple[str, str]]) -> dict[str, Any]:
+    def renumber(self, plan_only: bool, pairs: list[tuple[str, str]], *was: str) -> dict[str, Any]:
         """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
         refused E-CITE-IDENTITY to its `<to>` (none for `-`), and append each move to the working tree's moves file
         (`moves.SectionMove`), refused `E-MOVES-CONFLICT` before any write where a line it holds gives the same section
         another target. It writes no ledger and needs no remote, never a commit nor the git index. It judges with
         `check --tree worktree`'s configuration selection (UGD-7.1), so it rewrites exactly the citations `check`
-        refuses. A request with no pair is refused: `tessr fix` rewrites every stale citation."""
+        refuses, `was` and the squash not yet committed read as `check` reads them. A request with no pair is refused:
+        `tessr fix` rewrites every stale citation."""
         if not pairs:
             raise fail("E-CLI-USAGE", "pairs", "renumber takes one or more pairs", "<from>=<to>…", "none",
                        "send one pair or more; to rewrite every stale citation instead: tessr fix")
         _check_pairs(pairs)
+        told = told_by_hand(self.git, was)
         tree, state, configuration = self.judged(WORKTREE)
         for source, _ in pairs:
             parsed = parse_address(source)
@@ -4174,12 +4287,13 @@ class Service:
             self._renumber_target(state, heads, tree, target, adoption)
         held = movesfile.read(tree, state.as_declared).through(lambda: drafts.granted_all(state, heads))
         moved = [pair for pair in pairs if not released.is_released(reader, pair[0])]
+        table = citation_table(self.git, tree, state, self.index, judgements)
+        rewriting = Rewriting(self.git, tree, table, told)
         if len(moved) < len(pairs):
-            table = citation_table(self.git, tree, state, self.index, judgements)
             adopted = released.renumber_pairs(reader, heads, table, state.in_history, held,
                                               [pair for pair in pairs if pair not in moved])
-        self._moved_already(state, heads, tree, held, moved)
-        rewrites, records = self._paired_rewrites(state, heads, tree, moved) if moved else ([], [])
+        self._moved_already(state, heads, tree, held, moved, rewriting)
+        rewrites, records = self._paired_rewrites(state, heads, tree, moved, rewriting) if moved else ([], [])
         rewrites, records = sorted(rewrites + adopted.rewrites, key=_location), records + adopted.sections
         for record in records:
             clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
@@ -4211,7 +4325,7 @@ class Service:
                 **({"configuration": configuration} if plan_only else {})}
 
     def _moved_already(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
-                       held: movesfile.Moves, pairs: list[tuple[str, str]]) -> None:
+                       held: movesfile.Moves, pairs: list[tuple[str, str]], rewriting: Rewriting) -> None:
         """`E-MOVES-CONFLICT` before any write for a pair that would write no line, because a `section` line
         of the moves file already covers every break of its `<from>` (no Citation of it is refused `E-CITE-IDENTITY`
         at it), when a line covering one of its citations names another target: the line is found by the key the
@@ -4222,7 +4336,7 @@ class Service:
         lines = held.section_lines()
         if not any(move.source == source and move.target != target for _, move in lines for source, target in pairs):
             return
-        verdicts = self._identity(state, heads, tree).verdicts
+        verdicts = self._identity(state, heads, tree, rewriting).verdicts
         for source, target in pairs:
             if any(verdict.kind == identity.IDENTITY and verdict.citation.address == source
                    and verdict.broken_at == source for verdict in verdicts):
@@ -4271,12 +4385,13 @@ class Service:
                        adoption or "name the address the section now has; to confirm it: tessr resolve <address>") from exc
 
     def _paired_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
-                         pairs: list[tuple[str, str]]) -> tuple[list[tuple[Citation, str]], list[movesfile.SectionMove]]:
+                         pairs: list[tuple[str, str]], rewriting: Rewriting
+                         ) -> tuple[list[tuple[Citation, str]], list[movesfile.SectionMove]]:
         """Each pair's rewrites, every citation of `<from>` refused E-CITE-IDENTITY to `<to>` (none to `-`), and its
         moves: per distinct title and body the refused citations' lineages hold at `<from>` when they break, the line
         `<from>`, that title, `<to>`, the title of the node at `<to>` in the working tree (empty for `<from>`'s entry
         and for `-`), and that body's hash (ADR-6.2); each `<to>` already resolves (`_renumber_target`)."""
-        report = self._identity(state, heads, tree)
+        report = self._identity(state, heads, tree, rewriting)
         verdicts = [verdict for verdict in report.verdicts if not state.in_history(verdict.citation.path)]
         rewrites: list[tuple[Citation, str]] = []
         records: set[movesfile.SectionMove] = set()
