@@ -17594,8 +17594,28 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
 
 ## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
-Decided, not built: how the owner of a folder is read on Windows.
+Decided, not built: the last piece of its epic.
 
-On Windows, A and B are two accounts, and neither is an administrator. The clauses of AC-draft-bcb275-1 hold, with the
-system and its administrators in the place of root, `TrustedInstaller` among them, but those on closed folders and on
-accounts that the system maps.
+The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
+group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
+
+One elevated account proves it, that of a hosted runner. A is that account. Only the owner of a folder is B's: `icacls
+<folder> /setowner *S-1-5-32-546` gives it to the Guests group, and changes no right, so A could still read each file.
+
+- **A's own.** With the three folders given to A by its own number, `tessr brief ADR-1` prints `WORD`.
+- **In the place of root.** So it does with the three folders as the elevated account made them, the Administrators
+  group's, then given to LocalSystem, then to TrustedInstaller. Given to the Users group, to `Everyone` and to another
+  account that is a member of the Administrators group, they are refused. A test makes that account and deletes it.
+- **Links.** Each clause on a link holds with a symbolic link and with a junction.
+- **Opened once.** While the owner is judged and until the files are read, a rename of `kb`, of `.tessera`, of the
+  folder that holds it and of one above each fails. Once `tessr brief` has answered, with its engine still running, each
+  succeeds.
+- **The system does not answer.** With `.tessera/` B's and `icacls /inheritance:r /grant *S-1-5-18:F` run on it, so that
+  A has no right there, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`, `found` holding the system's words. So
+  it does where a test makes `GetSecurityInfo` fail, and where a test makes it give no owner.
+- **A volume that keeps no owner.** On a FAT32 volume of a virtual disk that the test makes with `diskpart`, the found
+  folder is refused with that code. With `TESSR_KB_DIR` naming it, `tessr brief ADR-1` prints `WORD`.
+- **The cache folder.** With `tessera/` the Administrators group's, `tessr brief ADR-1` prints `WORD`. With it B's, the
+  command is refused, `next:` being `set LOCALAPPDATA to a folder of yours, then run the command again`.
+- `found` names an owner as `<domain>\<name>`, and one that no account has, such as `S-1-5-21-1-2-3-1001`, by that
+  number.
