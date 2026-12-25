@@ -343,8 +343,9 @@ Tessera remembers what git says of an object named by its full id, in memory and
 trusts it. Any git command may read any setting or ref: `log.follow=true` adds commits to a `git log` of one file, and a
 replace ref gives a blob another text. So the engine lists none of them. It asks where git finds none.
 
-- **The object view is a git directory of the engine's own, one for each object store**: the clone's, and that of each
-  Scope (ADR-33.2.3). It holds a `HEAD` that names no commit, an empty `refs/`, copies of the store's `shallow` and
+- **The object view is a git directory of the engine's own, one for each object store**: the clone's, that of each
+  Scope (ADR-33.2.3), and that of a Scope's history while it is read, by processes of its own and never by the object
+  reader (ADR-33.2.6.2). It holds a `HEAD` that names no commit, an empty `refs/`, copies of the store's `shallow` and
   `info/grafts`, and a `config` of fixed lines: the object format, `core.bare`, `core.longPaths`, `core.attributesFile`,
   which is `/dev/null`, and `core.commitGraph`, which is `false`. So git finds there no setting, replace ref, mailmap,
   `.gitmodules` or attribute of the clone.
@@ -377,11 +378,12 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   `GIT_ALTERNATE_OBJECT_DIRECTORIES`, which says only where objects are, and those that start with `GIT_TRACE`, which
   change no answer.
 - **A git that Tessera runs on a repository of its own is led to no other.** Such a repository is a view, that of a
-  fetch (below) or a Scope's store. `GIT_DIR` names it. The engine drops `GIT_NAMESPACE`, `GIT_QUARANTINE_PATH`,
-  `GIT_REFERENCE_BACKEND` and each variable that `git rev-parse --local-env-vars` prints, save those that Tessera sets
-  and, for a fetch, the caller's settings (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY`
-  or a `GIT_COMMON_DIR` of the caller's makes the `git gc --prune=now` of a Scope's store delete the clone's own
-  objects, commits that were never pushed included.
+  fetch (below), a Scope's store or the one that a Scope's history is read in. `GIT_DIR` names it. The engine drops
+  `GIT_NAMESPACE`, `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and each variable that `git rev-parse
+  --local-env-vars` prints, save those that Tessera sets and, for a fetch, the caller's settings
+  (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`). Else a `GIT_OBJECT_DIRECTORY` or a `GIT_COMMON_DIR` of the caller's
+  makes the `git gc --prune=now` of a Scope's store delete the clone's own objects, commits that were never pushed
+  included.
 - **Eight commands always run in it**: `blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` and
   `show`. None of them ever runs in the clone, where git fetches what it does not find. The table of git commands
   (section 2.3) says of each command whether it runs in the view or in the clone. One function starts git and reads that
@@ -430,7 +432,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   latest committer date, then the smallest id. Of several, git alone names one or another as a commit-graph comes or
   goes. A base whose committer line holds no date has the date 0, as in git.
 - **An object that the store lacks is fetched or refused, never read as absent.** A partial clone lacks objects that its
-  trees name. So does a clone that borrows from one, and a damaged one. The engine never asks which clone it is in. It
+  trees name. So does a clone that borrows from one, and a damaged one. In the read of a Scope's history, one that is
+  still missing leaves the rewrite unproved instead (ADR-33.2.6.2). The engine never asks which clone it is in. It
   proves each absence:
   - **A path.** `missing` says both that no tree holds the path and that an object is not there. So the engine reads the
     trees of the path, from the commit down, by the same reader. The path is absent where a tree that the store holds

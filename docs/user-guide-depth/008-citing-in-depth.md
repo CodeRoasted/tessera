@@ -760,9 +760,9 @@ Each Citation of a declared Scope is then one of three things:
   - Your citation does not say which section you read. So `tessr fix` first reads the history of that document in the
     other project, and writes the new Address, in your text alone, only where one section ever stood at the old one. A
     section whose body changed under the same title is the same one, and so is a section renamed with its body kept.
-  - Where the history shows another section, or cannot be read within 60 s, `tessr fix` writes nothing for it and exits 1.
-    It prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you
-    mean.
+  - Where the history shows another section, or cannot be read within 60 s, `tessr fix` writes nothing for it and
+    exits 1. It prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the
+    Address you mean.
   - `check` never reads that history, so it says the same before and after `tessr fix`. Neither does `tessr sync`, which
     leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
