@@ -1968,7 +1968,8 @@ def test_the_release_workflow_runs_on_a_v_tag_alone_and_only_its_publish_job_hol
         "check": [], "build": ["check"], "attest": ["build"], "publish": ["check", "build", "attest"],
         "verify": ["check", "build", "publish"], "release": ["check", "build", "verify"]}, jobs
     assert {name: job["permissions"] for name, job in jobs.items()} == {
-        "check": {"checks": "read", "contents": "read", "pull-requests": "read"}, "build": {"contents": "read"},
+        "check": {"actions": "read", "checks": "read", "contents": "read", "pull-requests": "read"},
+        "build": {"contents": "read"},
         "attest": {"attestations": "write", "id-token": "write"}, "publish": {"id-token": "write"}, "verify": {},
         "release": {"contents": "write"}}, jobs
     assert {name: job.get("environment") for name, job in jobs.items() if "environment" in job} == {
