@@ -3292,6 +3292,14 @@ before the rule makes `check --tree HEAD` exit 1 with `E-FORM-PORTABLE` at that 
 docs/adr/7/nul.md docs/adr/7/null.md` and a commit, `check` exits 0 with `ADR-7` bound at the new path. The
 heading `## Con` keeps its slug Address `con`. Every outcome is the same on macOS and Windows.
 
+A path typed on the command line names the file that the disk opens for it, under the name git lists, where git lists
+that file under one name. On macOS, `docs/dec/café.md` typed with its accent composed or decomposed is one file: `tessr
+adopt <path> --plan`, `tessr check --path <path>` and `tessr fix <path> --plan` each exit the same and print the same
+lines for both, a `next:` that repeats the path as typed apart. Where the disk ignores case, as on macOS and Windows by
+default, so is `docs/dec/PLAIN.md` typed for `docs/dec/plain.md`, and `tessr adopt` takes an absolute path that spells
+the clone's own folder in another case. Where the disk holds two files under two such names, as on Linux, each name is
+its own file's.
+
 ## AC-188 — The commands run on Windows and write true bytes
 
 On a Windows machine (Python 3.12, Git for Windows 2.34.1 or later with the installer's defaults, so
@@ -4994,20 +5002,19 @@ that records the order in which tasks start:
 - in every case, no more than the pool's size of tasks run at any instant, and each batch's results are returned in
   the order of its tasks, as when it runs alone.
 
-On Linux, an engine whose attribution pool is sized to 2 workers (w = 2), serving a repository whose cold `tessr
-check --tree HEAD` alone takes at least 5 s (a generated corpus of python/peps' size, 589 citing files): with the Derived index removed,
-a `tessr check --tree HEAD` is sent, and 0.3 s after it, a line added at the end of one citing file whose sections no
-Citation names, and staged, `tessr check --tree staged --changed`, the pre-commit hook's check, so that it judges that
-file's citations alone. The engine runs with `GIT_TRACE` set to one file, which records each git process it starts,
-in the order they start. The staged check exits as it does alone, its answer byte-identical to the same check sent
+On Linux, an engine whose attribution pool is sized to 2 workers (w = 2) serves a generated corpus of python/peps'
+size, 589 citing files, with the Derived index removed. It records each batch of blames asked and each blame begun, in
+order. A `tessr check --tree HEAD` is sent, and its first blames hold the two workers until the other check has asked
+for its own. Once the first of them has begun, `tessr check --tree staged --changed`, the pre-commit hook's check, is
+sent, with a line added at the end of one citing file whose sections no Citation names, and staged, so that it judges
+that file's citations alone. The staged check exits as it does alone, its answer byte-identical to the same check sent
 alone to an engine with the index removed, and answers before the `tessr check --tree HEAD` answers; that check's
-answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. In the
-trace, the staged check's blame of the edited file, the one `git blame` run with `--contents -`, starts before 32
-(16w) of the full check's blames have started after the staged check's first git process, its read of the index
-(`git ls-files -s`). No bound of the criterion reads a clock. The bound is one neither defect meets, each by
-hundreds on this corpus of 589 citing files: a staged check that blames every citing file of `HEAD` shares the line
-with the build for as many blames, and one whose blames wait behind the build's starts its staged call after nearly
-all of the build's.
+answer is byte-identical to its answer alone; and no answer is `E-ENGINE-EXHAUSTED` or `E-ENGINE-INTERNAL`. From each
+time the staged check asks for blames until the last of them has begun, fewer than 32 (16w) of the full check's blames
+begin in all, and 32 or more begin after the staged check's last. No bound of the criterion reads a clock. The bound is
+one neither defect meets, each by hundreds on this corpus: a staged check that blames every citing file of `HEAD` shares
+the line with the build for as many blames, and one whose blames wait behind the build's starts its own after nearly all
+of the build's.
 
 With the path of every blame the engine runs recorded, on a fixture of 20 citing files, one citing file whose sections
 no Citation names edited by a line added at its end and staged: with the Derived index removed, `tessr check --tree
@@ -7554,6 +7561,11 @@ the configuration and the block on the default branch:
   carries Tessera's marker and the gate line `exec tessr system pre-commit`, it prints `unchanged` for the first, then
   `wrote` for the other two;
 - with `core.hooksPath` set to a folder, the three hooks are written there;
+- with `core.hooksPath` set to a folder that cannot be made, `docs/plain.md/hooks` where `docs/plain.md` is a file,
+  `tessr setup hooks` and `tessr init` each exit 1 with `E-CONVERGE-PATH` at that folder, `found` naming
+  `docs/plain.md` and the system's cause, `next:` holding `git config --show-origin core.hooksPath`, and write no file;
+  `tessr setup hooks` is refused with the same code and `next:` where the folder is there and the account may not enter
+  it or write in it;
 - a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
