@@ -3,14 +3,23 @@ writes. The folder itself is never written; it may be a read-only mount.
 
 The engine serves the folder `--kb <dir>` names on the command first, wherever it starts, inside a clone too. Outside a
 clone it serves, in this order: the folder `TESSR_KB_DIR` names, else the clone found below the working directory
-(ADR-37.2.3, the caller's), else `.tessera/kb/` in the working directory or its nearest ancestor that holds one."""
+(ADR-37.2.3, the caller's), else `.tessera/kb/` in the working directory or its nearest ancestor that holds one.
+
+A folder is read from where `opened` opened it, judged by `foundation.walk` (ADR-draft-32c1f8-13.2.9), which a command
+that reaches no knowledge folder never loads."""
 
 from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable
+import stat
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ..foundation.errors import fail
+
+if TYPE_CHECKING:
+    from ..foundation.walk import Folder
 
 ENV = "TESSR_KB_DIR"
 DEFAULT = ".tessera/kb"
@@ -18,6 +27,9 @@ DEFAULT = ".tessera/kb"
 TRUST_FILE = "trust.toml"
 SUFFIX = ".kb.zip"
 ID_DIGITS = 16
+FOUND: dict[Path, Path] = {}
+"""The folder that holds each knowledge folder that this process found, by the knowledge folder's resolved path; none for
+one that a person named."""
 
 
 def named(environ: dict[str, str]) -> Path | None:
@@ -26,14 +38,54 @@ def named(environ: dict[str, str]) -> Path | None:
     return Path(chosen) if chosen else None
 
 
-def held(cwd: Path, allow: Callable[[Path], None]) -> Path | None:
-    """`.tessera/kb/` in `cwd` or its nearest ancestor that holds one; None when none does. Each is given to `allow`, which
-    may refuse it, before anything asks whether a folder stands there."""
+def holder(cwd: Path) -> Path | None:
+    """`cwd` or its nearest ancestor at whose `.tessera/kb` something stands, judged (`walk.found`); None when none is."""
     for directory in (cwd, *cwd.parents):
-        allow(directory / DEFAULT)
-        if os.path.isdir(directory / DEFAULT):
-            return directory / DEFAULT
+        try:
+            os.lstat(directory / DEFAULT.split("/")[0])
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            pass  # `found` refuses it, in the system's words
+        from ..foundation import walk
+
+        if walk.found(str(directory), *DEFAULT.split("/")) is not None:
+            return directory
     return None
+
+
+def entered(folder: Path, holder: Path | None = None) -> Folder:
+    """`opened`, refused where no folder stands there."""
+    found = opened(folder, holder)
+    if found is None:
+        raise fail("E-CLI-USAGE", str(folder), "the knowledge folder is no directory", "a directory holding "
+                   "*.kb.zip files and their trust.toml", str(folder),
+                   f"name the knowledge folder with --kb <dir> or {ENV}")
+    return found
+
+
+def opened(folder: Path, holder: Path | None = None) -> Folder | None:
+    """The knowledge folder `folder` open, None where none stands there; refused where a link of a git working tree is on the
+    way to it or in the place of its trust file. `holder`: the folder that it was found in and nobody named, which must
+    still lead to it, and whose owner is then judged."""
+    from ..foundation import walk
+
+    if holder is not None:
+        way = walk.found(str(holder), *DEFAULT.split("/"))
+        if way is None or way.path != resolved(folder) and walk.DESCRIPTORS:
+            return None
+    else:
+        try:
+            way = walk.walk(folder)
+        except OSError:
+            return None
+        walk.refuse_links(way, walk.FOLDER)
+    if way.folder is not None:
+        try:
+            walk.inside(way.folder, TRUST_FILE, walk.TEXT)
+        except OSError:
+            pass  # a folder closed to this account: its reader says so
+    return way.folder
 
 
 def resolved(folder: Path) -> str:
@@ -55,6 +107,46 @@ def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
     cache directory, `<id>` the first 16 hexadecimal digits of the SHA-256 of the folder's resolved path."""
     identity = hashlib.sha256(resolved(folder).encode("utf-8", "surrogateescape")).hexdigest()[:ID_DIGITS]
     return cache_root(environ) / "tessera" / "kb" / identity
+
+
+def opened_cache(folder: Path, environ: dict[str, str]) -> Folder | None:
+    """`cache_dir` open, for the client and the engine that write there: judged, and made where it is not there. None on
+    Windows."""
+    if os.name == "nt":
+        return None
+    from ..foundation import walk
+
+    root = cache_root(environ)
+    return walk.enter_cache(str(root), cache_dir(folder, environ).relative_to(root).parts)
+
+
+def names(folder: Folder) -> list[str]:
+    """The name of every `*.kb.zip` of the open folder, not below it, in the order of their bytes, whatever stands there."""
+    from ..foundation import walk
+
+    return sorted((name for name in walk.names(folder) if name.endswith(SUFFIX)), key=os.fsencode)
+
+
+def file(folder: Folder, name: str) -> bytes | None:
+    """The bytes of the Knowledge base file `name` of the open folder; None where no file stands there."""
+    from ..foundation import walk
+
+    try:
+        way = walk.inside(folder, name, walk.FILE)
+    except OSError:
+        return None
+    return walk.read(way) if way.found is not None and stat.S_ISREG(way.found.st_mode) else None
+
+
+def signature(folder: Folder, name: str) -> bytes | None:
+    """The bytes of the signature beside the file `name`; None where nothing stands there."""
+    from ..foundation import walk
+    from .verify import signature_path
+
+    try:
+        return walk.read(walk.inside(folder, signature_path(Path(name)).name, walk.FILE))
+    except FileNotFoundError:
+        return None
 
 
 def files(folder: Path) -> list[Path]:

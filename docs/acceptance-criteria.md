@@ -17308,7 +17308,8 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   no pair of marks makes the file pass.
 - Inside a fenced code block, 1,000 `>` give no finding.
 - An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. In a file that
-  `citations.debt` lists it is an error. A file that `citations.exclude` matches gives no finding.
+  `citations.debt` lists it is an error. A file that `citations.exclude` or `citations.history` matches gives no
+  finding.
 - A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
   in its text is a Citation as before.
 
@@ -17358,19 +17359,22 @@ And:
 brief ADR-1` exits 0 unless the clause says otherwise.
 
 - `ADR-N` and `ADR-N.2` in a markdown file and in a code file: `tessr check` exits 1 with `E-CITE-UNKNOWN` at each, and
-  so for the prefix of the Global registry.
+  with `E-CITE-NAME-NUMBER` for the prefix of the Global registry (AC-432).
 - Under the relaxed cite policy, `ADR-` followed by 5,000 zeros and `1` cites `ADR-1`.
 - A file of the Registry's folder whose heading is `# ADR-N — Title`, and one whose name holds `N`: `check` judges each
-  as a file that states no number.
+  as a file that states no number. No file system takes that name, so it is judged in the index and in a commit.
 - A `relink`, a `retire`, a `restore` and a `section` line of `.tessera/moves` that hold `N`: `check` exits 1 with
   `E-MOVES-LINE` at the line.
-- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch`, `check`
-  and `brief` exit 1 with `E-ALLOC-REGRESSION`, as for any commit that is not a Tessera Ledger commit.
+- A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch` answers as
+  for any commit that is not a Tessera Ledger commit, and the clone's High-water mark stays. `check`, `brief` and `mint`
+  in that Registry then exit 1 with `E-ALLOC-REGRESSION`.
 - An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
-  `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`.
+  `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
+  refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
+  `E-RETIRE-STATE`.
 
 ## AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
 
@@ -17382,8 +17386,11 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
 - `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
 - `tessr fix`, `tessr sync` and `tessr draft stop` with a draft to settle, `tessr registry move`, `tessr registry
-  migrate`, and the first `tessr mint` of a Registry that holds no number each exit 2 with `E-ENGINE-INTERNAL` at
-  `bad.md`. They write no file, and no Ledger moves.
+  migrate`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and `retire --name` of a
+  declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write no file, and no
+  Ledger moves.
+- With `bad.md` in `citations.debt` and in an item of the ignore list, `check` gives neither `E-DEBT-STALE` nor
+  `E-IGNORE-STALE` for it.
 - **The hook.** With `bad.md` committed and unchanged, a commit of another file is refused: `tessr system pre-commit`
   exits 2 with that finding.
 - When the file that fails is that of `ADR-2`, `tessr brief ADR-2` exits 2 with `E-ENGINE-INTERNAL` at that file, and
@@ -17410,7 +17417,7 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
   printed, leaves no file of the command untracked.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
-  but for the files that Tessera names itself (AC-635).
+  but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
   as before.
 - A clone whose own path goes through a link serves every command.
@@ -17453,7 +17460,7 @@ On a repository whose Registry `adr` holds `ADR-1` and `ADR-2`, in a markdown fi
 The clone is a fresh `git clone`, with the ledgers of `adr` and `rulings` on its remote and none in the clone. `ADR-1`
 and `RUL-1` hold the word `cache`.
 
-- `tessr find adr cache` exits 0 with the hit in `ADR-1`. A second run gives the same hits, and starts no fetch. So do
+- `tessr find adr cache` exits 0 with the hit in `ADR-1`. A second run answers alike, and starts no fetch. So do
   `tessr find --every-registry cache`, `tessr find adr --n 1` and `tessr find --plan`, each in a fresh clone.
 - **It can read none.** With the remote out of reach, each of them exits 2 with `E-CHECK-LEDGER`, prints no hit and no
   count, and has the `next:` line `tessr system fetch && tessr status adr`. Within the 60 s that follow, a second one is
@@ -17491,7 +17498,7 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   should cite, list it in citations.exclude and land that change on main first`. `tessr brief ADR-1` exits 0.
 - The same text saved as UTF-16 gives the same finding, at line 1. Saved as UTF-8 again, it gives `E-CITE-UNKNOWN`.
 - A NUL in the file of `ADR-2`, and in a file that `citations.debt` lists, gives the finding in the working tree, the
-  staged tree and a commit.
+  staged tree and a commit, with neither `E-DEBT-STALE` nor `E-IGNORE-STALE` for an item that names the file.
 - A NUL after the first 8,000 bytes gives no such finding, and the citations of the file are read.
 - A file that `citations.exclude` or `citations.history` matches, `logo.png`, `data.txt` with a NUL, and a link whose
   name ends in `.md` give no finding.
@@ -17501,8 +17508,8 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 ## AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
 
 A clone without a Tessera configuration tracks a knowledge folder whose `trust.toml` marks `x.kb.zip` as trusted.
-`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. No command below
-prints `PRIVATE`, and no file it writes, its cache included, holds it.
+`PRIVATE` is a word of the Entry `ADR-1` in a Knowledge base file that the commit does not hold. Where a link below
+stands in a git working tree, no command prints `PRIVATE`, and no file it writes, its cache included, holds it.
 
 - With `.tessera/kb/x.kb.zip` a link to that file, outside the clone, `tessr brief ADR-1` is refused `E-KB-EMPTY`,
   naming `x.kb.zip` with `E-ENGINE-UNREACHABLE`, and `tessr status` lists it so. The same holds with the file inside the

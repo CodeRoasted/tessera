@@ -27,6 +27,7 @@ from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, 
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
+    from ..foundation.walk import Folder
     from .client import Client, Located
 
 CONFIGURATION_HEX = 12
@@ -1331,21 +1332,23 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     return located
 
 
-def _merge_folder(named: str | None) -> Path:
-    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8): the one it names, else the one found as every command
-    finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
+def _merge_folder(named: str | None) -> tuple[Path, Folder]:
+    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8), and the same open and judged: the one it names, else the one
+    found as every command finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
     `E-KB-IN-CLONE`, naming the folder to give."""
+    from ..kb import kbfolder as folders
     from .client import Located, survey  # here: only a merge that names no folder looks for one
 
     if named is not None:
         folder = Path(named)
-        if not folder.is_dir():
+        held = folders.opened(folder)
+        if held is None:
             raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
                        "files and their trust.toml", named, "name a knowledge folder: tessr kb merge <folder>")
-        return folder
+        return folder, held
     found = survey(Path.cwd())
     if isinstance(found, Located) and found.kb is not None:
-        return found.kb
+        return found.kb, folders.entered(found.kb, folders.FOUND.get(found.kb))
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
                    "knowledge folder is found here", "a knowledge folder", str(found.worktree),
@@ -1490,7 +1493,7 @@ def _names_tree(typed: list[str]) -> bool:
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "kb import":
-        return "POST", "/v1/kb/import", {"path": os.path.abspath(args.file)}
+        return "POST", "/v1/kb/import", {"path": os.path.join(os.getcwd(), args.file)}
     if command == "status":
         if args.registry is None:
             return "GET", "/v1/status", dict(LAZY_FETCH)
@@ -5358,7 +5361,7 @@ def _run(argv: list[str] | None) -> int:
             return verify(args)
         if command == "kb merge":
             from ..kb.merge import command as merge
-            return merge(args, _merge_folder(args.folder))
+            return merge(args, *_merge_folder(args.folder))
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client, args.kb)

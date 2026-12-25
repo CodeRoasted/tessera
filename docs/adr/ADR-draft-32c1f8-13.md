@@ -55,8 +55,9 @@ has for a number never granted, or for a line it cannot read:
 
 | Where it stands | What it is |
 |---|---|
-| a Citation | `E-CITE-UNKNOWN` |
-| the argument of `resolve`, `brief` or another command | `E-RESOLVE-UNKNOWN`, with no id suggested in its place |
+| a Citation | `E-CITE-UNKNOWN`, or `E-CITE-NAME-NUMBER` under the prefix of the Global registry |
+| the argument of `resolve` or `brief` | `E-RESOLVE-UNKNOWN`, with no id suggested in its place; padded, under the `strict` cite policy, `E-RESOLVE-ADDRESS` (AC-375) |
+| the argument of another command | its answer for an id never granted, such as `E-RETIRE-STATE` of `retire` |
 | the heading or the file name of a candidate | no number: the file states none |
 | a line of the Moves file | `E-MOVES-LINE` |
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
@@ -79,7 +80,9 @@ A reader can still hold a defect that nobody has met. Where one file of the Cita
 - a read whose answer is that file, such as the brief of the Entry it holds, is refused with the error of `check`;
 - a command that reads the Citation scope before it rewrites files or grants a number, such as `fix`, `sync`, `draft
   stop`, `registry move`, `registry migrate` or the first grant of a Registry, is refused with the error of `check`. It
-  would leave a dead id in the file it did not read. A mint that reads no other file goes on;
+  would leave a dead id in the file it did not read. So are `fix name` and each act on a name, its mint first, since the
+  act records how many citations the name has (ADR-23.2.4). A mint that reads no other file goes on;
+- no item of `citations.debt` or of the ignore list is stale for that file: nobody read whether its findings are gone;
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
 
@@ -102,6 +105,8 @@ rules the folders that a command writes in, wherever their names come from.
   Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
   out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
   `set path = "docs/kept"` in the Registry's storage table, and land that change.
+- **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
+  replace the link, and leave the rows in two files, one of them without the new row.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
@@ -116,7 +121,8 @@ One such byte in a file whose name ends in `.md` hides every Citation it holds, 
 refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its first NUL.
 
 - **It is judged where `E-CHECK-DEPTH` is.** A file that `citations.exclude` or `citations.history` matches gives no
-  finding, one that `citations.debt` lists gives an error, and no item of the ignore list accepts it.
+  finding, one that `citations.debt` lists gives an error, and no item of the ignore list accepts it. No item of either
+  list is stale for the file, as in section 2.5.
 - **A markdown file saved as UTF-16 is one of them**, and its text reads as nothing today. The way out is to save it as
   UTF-8.
 - **A link is none.** It holds no text of its own, and a file of the tree that it names is read under its own name.

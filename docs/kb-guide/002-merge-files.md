@@ -116,7 +116,8 @@ The engine serves a knowledge folder by this same merge, a merged file in it rea
 
 ## 5. Refusals
 
-Each refusal writes no file, exits 1, but for a link (section 1), and ends with a `next:` line.
+Each refusal writes no file, exits 1, or 2 for a link or for another account's folder (section 1), and ends with a
+`next:` line.
 
 ### 5.1. `E-KB-MERGE`
 

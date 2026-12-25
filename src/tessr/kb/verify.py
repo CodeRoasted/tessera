@@ -27,6 +27,7 @@ from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any
 from .export import sidecar
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
+from ..foundation.walk import TEXT, given
 
 
 def signature_path(file: Path) -> Path:
@@ -59,7 +60,7 @@ def verify(args: argparse.Namespace) -> int:
     trust = None
     if args.trust is not None:
         try:
-            trust_bytes = Path(args.trust).read_bytes()
+            trust_bytes = given(args.trust, TEXT)
         except OSError as cause:
             raise refused("E-KB-TRUST", args.trust, "the trust file cannot be read", "a readable trust.toml",
                           cause.strerror or type(cause).__name__, "name the trust file with --trust") from None
@@ -84,7 +85,7 @@ def verify(args: argparse.Namespace) -> int:
     if trust is not None:
         sig = signature_path(file)
         try:
-            signature = sig.read_bytes()
+            signature = given(sig)
         except FileNotFoundError:
             signature = None
         except OSError as cause:

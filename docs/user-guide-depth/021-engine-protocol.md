@@ -396,6 +396,9 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 ## 13. The read endpoints
 
+An answer that leaves out a file that Tessera failed to read lists its path in `unread`, as `brief`'s does (UGD-4.7),
+through the MCP door too. `check` gives a finding at that file instead (UGD-20.2).
+
 ### 13.1. `GET /v1/status`
 
 The request has no body, or `{"lazy_fetch": true}` (section 6.2), as `tessr status` sends it. The answer holds:
