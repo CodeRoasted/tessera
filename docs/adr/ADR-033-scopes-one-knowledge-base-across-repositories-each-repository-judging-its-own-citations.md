@@ -482,10 +482,10 @@ stood elsewhere in the document with both. The rewrite then names the later sect
   of section 2.3 for a first answer and between bytes hold within it. A person then has one edit to make, which takes
   less than a longer wait. It runs beside the serial queue, as a Scope's fetch does, and like a lazy fetch it needs no
   interim answer. `fix` then judges the tree again, and writes only what that judgement offers and the read proved.
-- **Within limits of size**, so that a history made to fill the engine's memory proves nothing. One answer of git is read
-  up to 1 GB, and one file up to 8 MB. The document may have stood at 1,000 paths at most, each file with its contents
-  that one commit adds or deletes counted, and none of them with a line feed in its name. Past these limits nothing is
-  proved.
+- **Within limits of size**, so that a history made to fill the engine's memory proves nothing. One answer of git is
+  read up to 1 GB, and one file up to 8 MB. The document may have stood at 1,000 paths at most, each file with its
+  contents that one commit adds or deletes counted, and none of them with a line feed in its name. Past these limits
+  nothing is proved.
 - **An engine that stops ends the read**, and the rewrites it was for are not proved: `tessr system engine stop` waits
   for no history.
 - **Its credentials are git's own**, with no prompt, as for the Scope's fetch. A private Scope is proved for whoever can

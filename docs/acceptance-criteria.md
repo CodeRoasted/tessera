@@ -17665,8 +17665,8 @@ it and citing `pub::ADR-1.2`, with each git process recorded:
 - Nothing is proved, and no file is written, where `pub`'s remote is gone, asks for a credential, is a clone of depth 1,
   no longer gives the fetched commit, or is still sending after 60 s, and where any git process of the read fails. The
   run then ends within 70 s, with the answer of a rewrite that is not proved, and no git process it started is left.
-- Where one commit of `pub` replaces the document with 8,000 copies of it, the next moves each copy, and a third puts the
-  document back, nothing is proved, and the engine's memory peaks under 500 MB.
+- Where one commit of `pub` replaces the document with 8,000 copies of it, the next moves each copy, and a third puts
+  the document back, nothing is proved, and the engine's memory peaks under 500 MB.
 - The same holds where the tip the store kept as the previous one is not in the history of the fetched tip.
 - A `tessr mint` sent while the history is read answers with no wait for it.
 - Where `pub` moves the section again and `priv` fetches it during the read, `tessr fix` writes no file, its refusal
