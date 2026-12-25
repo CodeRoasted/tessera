@@ -63,7 +63,7 @@ def gh(*args: str) -> str:
 
 def seconds_of(run: str, data: Path) -> tuple[dict[str, float], set[str], set[str]]:
     """The seconds of each test function in the whole run, its cases together, the functions that had a skip, and those
-    of the part `slow`."""
+    of the slow parts."""
     folder = data / f"ran-{run}"
     if not folder.is_dir():
         part = data / f"ran-{run}.part"  # renamed whole, so a download cut short is never read as the run
@@ -81,7 +81,7 @@ def seconds_of(run: str, data: Path) -> tuple[dict[str, float], set[str], set[st
             seconds[test] += float(took)
             if outcome == "skipped":
                 skipped.add(test)
-            if path.name == "part-slow.tsv":
+            if path.name.startswith("part-slow"):
                 slow.add(test)
     if not seconds:
         raise SystemExit(f"preflight_select.py: run {run} has no artifact ran-part-*: name a whole run of the last day")

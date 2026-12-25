@@ -9,8 +9,8 @@ report, so no failure's text or captured output leaves
 the job (the log's secret masking does not reach an artifact). It prints the count of lines written.
 
 `verify` is a leg's one verdict: DIR holds the files `part-<part>.tsv` the leg's parts recorded, and it exits 0 only
-when they are the files of the parts the environment's MARKS and SHARDS name (`1` to SHARDS for `not slow`, `slow`
-for `slow`, both for `all`) and the tests they ran are, each exactly once, the tests a collection of its own selects
+when they are the files of the parts the environment's MARKS and SHARDS name (`1` to SHARDS for `not slow`; `slow`
+for `slow`, or `slow-1` to `slow-<SLOW_SHARDS>` where the environment sets it; both for `all`) and the tests they ran are, each exactly once, the tests a collection of its own selects
 for MARKS. The second producer is pytest's own collection here, against the names the parts' JUnit reports carry,
 mapped by the function pytest's JUnit report itself names a test with. So a slice lost, a test run twice, or a test
 no slice took fails it."""
@@ -50,7 +50,8 @@ def collected(mark: str) -> set[tuple[str, str]]:
 
 def verify(directory: str) -> int:
     marks, shards, ran = os.environ["MARKS"], int(os.environ["SHARDS"]), pathlib.Path(directory)
-    parts = [str(k) for k in range(1, shards + 1)] * (marks != "slow") + ["slow"] * (marks != "not slow")
+    slow = [f"slow-{k}" for k in range(1, int(os.environ.get("SLOW_SHARDS", "0")) + 1)] or ["slow"]
+    parts = [str(k) for k in range(1, shards + 1)] * (marks != "slow") + slow * (marks != "not slow")
     found = sorted(path.name for path in ran.iterdir())
     if found != sorted(f"part-{part}.tsv" for part in parts):
         print(f"marks {marks}: the parts reported {found}, not those of {parts}")

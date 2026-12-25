@@ -24,10 +24,10 @@ from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engin
                            knowledge_engines_left, run_bounded)
 from tessr.citations import identity, scanpool
 
-pytest_plugins = ["support.reads", "support.shards", "support.unprinted", "support.preflight"]
+pytest_plugins = ["support.reads", "support.shards", "support.unprinted", "support.preflight", "support.limit"]
 """The audit of what a test reads of this repository (`support.reads`): a test that reads it unmarked fails. The
-`--shard` option (`support.shards`), and `--preflight`, the selection that runs first (`support.preflight`). No report
-shows a command's environment (`support.unprinted`)."""
+`--shard` option (`support.shards`), `--preflight`, the selection that runs first (`support.preflight`), and `--limit`,
+the time a run may take (`support.limit`). No report shows a command's environment (`support.unprinted`)."""
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -131,7 +131,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
     shard = config.getoption(shards.OPTION)
     if shard:
-        items[:], left = shards.cut(items, shard)
+        items[:], left = shards.cut(items, shard, all(item.get_closest_marker("slow") for item in items))
         if left:
             config.hook.pytest_deselected(items=left)
     workers = getattr(config, "workerinput", {}).get("workercount", 1)

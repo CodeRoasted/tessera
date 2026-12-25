@@ -64,9 +64,10 @@ never recorded. It runs the linter, then, in one run of pytest:
   * every other test marked `reads_repository` or `runs_scripts`, by its mark (tests/support/preflight.py), but for the
     files it leaves to their part, whose tests alone would outgrow it (`LATER`, there).
 
-It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The tests marked `slow` run first, serially, in
-the part that holds them. The list cannot go stale in silence: a listed test that is in by no mark, and that no file
-defines or that skipped, is a failure. So is a run longer than `--seconds`, as the tests workflow runs it, when it had
+A test marked `slow` is left to its own part, changed or not.
+
+It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The list cannot go stale in
+silence: a listed test that is in by no mark, and that no file defines or that skipped, is a failure. So is a run longer than `--seconds`, as the tests workflow runs it, when it had
 no changed test to pay for: the preflight has outgrown its time.
 
 Exit 0 only when every run that ran passed. `--decide` prints the decisions and the paths behind them, and runs
@@ -346,11 +347,10 @@ def preflight(args: list[str], workers: str, scratch: str, seconds: float | None
         common = ["--preflight", str(plan), "--preflight-part", part, "--maxfail", str(FAILURES), "-rfE",
                   "--durations=15"]
         report = Path(folder) / "junit.xml"
-        alone = pytest(args, *common, "-m", "slow", *sorted(files))
         # The workers take the tests in the order given, where `worksteal` cuts it in slices.
         beside = parallel(args, workers, scratch, *common, "--dist", "loadgroup", "--no-loadscope-reorder",
                           "-m", "not slow", f"--junitxml={report}", *sorted(files))
-        status = status or (0 if alone == NO_TESTS else alone) or beside
+        status = status or beside
         idle = skipped(report) & caught if report.exists() else set()
     if idle:
         print("suite.py: tools/preflight.tsv lists tests that skip here, and prove nothing: " + ", ".join(sorted(idle))
