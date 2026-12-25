@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H11
+Orders read: up to H18 and A6
 
 # Epic: hostile files, for dev7
 
@@ -12,12 +12,13 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); numbers, TOML, Moves file and patterns built (`--limits`), four small repairs under way, markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
-| 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder starts from piece 4's code | `--writes-tests` |
+| 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
+| 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; tester at work | `--names-contract` |
-| 7 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; designer at work, waits for a permission in the session | `--rewritten-contract` |
+| 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -31,28 +32,25 @@ The short branch names above begin with `epic/hostile-files`.
   last piece, proved on a Windows runner; `safe.directory` is not honoured for an ordinary account; root's knowledge
   folder is read by every account; one of the account's own is read whoever can write in it; the owner that the system
   reports is trusted; accounts that the system does not map share a cache at their risk; `find` stays as on main.
+- Piece 6 (H13 to H17): where no fetch can bring the names' Ledger, the answer says beside each number, in JSON too,
+  that it is not certain; an older Ledger is said in a notice; the cost for a project that never started its numbers is
+  accepted, each refusal naming both ways out; RUL-174.2 and the commands that print a name's number stay as they are.
+- H12, the older measure of a paragraph's links that turned red twice on GitHub: the test is at fault, not the reader.
+  Processor time from 1,000 to 64,000 lines grows 3.7 to 4.6 times for 4 times the lines, on main and on the new reader.
+  The test times the two sizes one after the other; it is being changed to the criterion's measure.
+- Images inside one another take the limit of 32 too.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
 
-1. **Piece 6, where no fetch can bring the names' Ledger**: Local mode, a fork, a lost Ledger, a glossary edited by hand
-   before its first convergence. They look the same. Recommendation: a read answers and says in a notice that the number
-   is only a count of the rows; `kb export` and `system graph`, whose file outlives a notice, are refused.
-2. **Piece 6, a Ledger that is there but older than the names file.** `find` gives no hit, exit 0, for a name that stands
-   in the file. It is an empty answer, never a wrong number. Recommendation: leave it, as for every Registry whose view
-   is old; the stamp names what was read.
-
-3. **Piece 6, its one cost.** The rule: the names' Ledger, absent where there is a remote, is always one that a fetch
-   could bring. So a project that declared names and never started their numbers pays, until it starts them: no read of
-   a name's number offline, no export, a fetch at each `check`, and a warning at each CI run. A finer rule read the
-   history, and missed two ordinary cases. Recommendation: accept the cost. The work goes on with it unless you say
-   otherwise.
-4. **RUL-174.2** says that no text a person reads shows a name's number. `find`, `resolve`, `status <key>` and `adopt
-   --plan` print it today. Recommendation: leave the commands, and correct the ruling after the release.
+None.
 
 ## Found beside the pieces, for the owner
 
+- Every other Registry has the silence of H14. With an Entry landed that the clone's older Ledger does not hold, `find`,
+  `status <key>` and the MCP door's `list` leave it out, exit 0, and say nothing. `brief` and `resolve` name the fetch.
+- A knowledge file whose member stays under the limit of 256 MB is read whole into memory, about 1 GB at the worst.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and

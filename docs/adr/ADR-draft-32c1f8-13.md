@@ -27,7 +27,9 @@ since its Ledger was never fetched.
   |---|---|
   | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph, and `check` refuses the file |
   | parentheses inside a link destination that `<` and `>` do not enclose | it is no link, and its text is read as text |
+| images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
   | arrays and inline tables inside one another, and the dotted parts of one key, in TOML | the file does not parse |
+| arrays and objects inside one another, in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
 
 - **`check` refuses a markdown file nested deeper, `E-CHECK-DEPTH`**, exit 1, by C4, once a file, at the first line
   that passes the limit. In a debt file it is an error, as `E-CHECK-CONFLICT` is, and no item of the ignore list accepts
@@ -63,6 +65,7 @@ has for a number never granted, or for a line it cannot read:
 | a line of the Moves file | `E-MOVES-LINE` |
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
 | an integer of a TOML file | the file does not parse |
+| an integer in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
 | an option, such as `--n` of `tessr find` | the refusal of a value that does not parse, `E-FIND-RANGE` there |
 
 ### 2.4. A TOML file is read by one reader
@@ -201,7 +204,8 @@ rule that a person writes the trust file holds nothing off there.
 
 - **The rule.** No link that stands in a git working tree is followed to a knowledge folder, nor to its `trust.toml`, a
   `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
-  whether git opens that tree or not. It is so wherever the link leads, and whoever named the folder: a person who names
+  whether git opens that tree or not, or the folder is in the working tree that git gives as the command is run. A bare
+  repository has none. It is so wherever the link leads, and whoever named the folder: a person who names
   one does not know the links that a pull request put on its path.
 - **The refusal** is that of ADR-39.2.1. For a trust file, which is a text that a person writes, its `next` is that of
   ADR-39.2.2. Where the folder's engine gives it, the restart follows, as after each refusal of the import (ADR-30.2.7).
@@ -215,10 +219,24 @@ rule that a person writes the trust file holds nothing off there.
   `--trust`. Whoever gives the path does not know of the link either. Followed, `text` prints a private file whole,
   `import` answers from it, and `verify` vouches for a file that the tree does not hold. The command or the call is
   refused, and the engine serves what it served.
+- **Each call of the MCP door is judged**, for the links and the owner alike, and reaches the engine of the folder that
+  it judged, never one found before.
 - **Any other link** is followed. The person or the deployment made that folder, and a container platform mounts each
   file of a volume as a link.
 - **A knowledge folder that a pull request carries with no link is read**, deliberately. It shows nothing but what the
   tree holds, as any document of it does.
+
+**A file that cannot be read.** Whoever writes a Knowledge base file chooses its bytes and its name.
+
+- **It is left out whole, whatever is wrong with it**: its rights, a name that is not UTF-8, JSON past the limits of
+  sections 2.1 and 2.3, a missing key or a value of another type. One place takes every such failure. The engine
+  names the file among those it refused and serves the others. A command that is given the file, or that merges its
+  folder, is refused. The code is `E-KB-MEMBER` where no other says more, never `E-ENGINE-INTERNAL`.
+- **What is no ordinary file is refused at once**: a pipe, a socket or a device given by its path, or standing for a
+  trust file or a signature, with the code of one that cannot be read. So is a path that holds a NUL.
+- **What the shell opened is read**: `/dev/stdin` and `/dev/fd/<n>`, given to `tessr kb text`, `verify` or `--trust`,
+  whatever it is and wherever it stands. The engine has none of it, so `import` refuses these paths.
+- **A refusal names a path as it was given**, with no `..` taken out.
 
 ## 3. Why
 
