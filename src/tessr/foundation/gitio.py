@@ -2139,6 +2139,11 @@ class Scope:
                 reader = self._readers[git.reader_key] = _Reader(git, self)
             return reader
 
+    def started(self, git: Git) -> _Reader | None:
+        """The reader of `git`'s view that the request has started; None where it has none, or failed."""
+        with self._lock:
+            return None if self.closed or self.failed() is not None else self._readers.get(git.reader_key)
+
     def record(self, failure: ReaderFailed) -> None:
         """`failure` kept as the request's, the first one only, with the request's phase when it happened."""
         with self._lock:
@@ -2337,6 +2342,37 @@ def serve(job: Callable[[], T], phase: Callable[[], str] | None = None) -> T:
     if scope.failure is not None:
         raise scope.failure
     return result
+
+
+class _Notice(Scope):
+    """The scope of what serves a notice alone (`noticing`): it reads through a reader that the request has started, or
+    through one of its own, and its failure is not the request's."""
+
+    def __init__(self, request: Scope | None):
+        super().__init__(None, None)
+        self._request = request
+
+    def memory(self) -> Memory:
+        return super().memory() if self._request is None else self._request.memory()
+
+    def reader(self, git: Git) -> _Reader:
+        started = None if self._request is None else self._request.started(git)
+        return super().reader(git) if started is None else started
+
+
+def noticing(job: Callable[[], T], none: T) -> T:
+    """`job`, a notice asked for once the command's act is done; `none` where git, or a file, refuses it: a number that was
+    granted is told all the same (ADR-3.2.2)."""
+    scope = _Notice(_SCOPE.get())
+    token = _SCOPE.set(scope)
+    try:
+        found = job()
+        return none if scope.failure is not None else found
+    except (TesseraError, OSError):
+        return none
+    finally:
+        _SCOPE.reset(token)
+        scope.close()
 
 
 class _Reader:

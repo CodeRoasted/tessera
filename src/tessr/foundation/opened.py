@@ -106,11 +106,15 @@ class Foldered(Misplaced):
     """A folder in the place of a file, which a reader that asks whether a file stands there reads as none."""
 
 
+class Linked(Misplaced):
+    """A link in the place of a file."""
+
+
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
                    f"a {kind} of the clone", f"{path} is a symbolic link",
                    repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
-    return Misplaced(refused.diagnostics[0])
+    return (Linked if kind == "file" else Misplaced)(refused.diagnostics[0])
 
 
 def _kept_from(path: str, owner: int, reader: int) -> Misplaced:

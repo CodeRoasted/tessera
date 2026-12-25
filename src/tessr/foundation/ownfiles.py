@@ -18,12 +18,14 @@ from __future__ import annotations
 import io
 import os
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import clonefiles
 from .clonefiles import LINK_MET, UNFOLLOWED
 from .errors import Diagnostic, escaped, operand
-from .opened import Misplaced, is_root, make_folder, repair
+from .opened import Linked, Misplaced, is_root, make_folder, repair
 from .runtime import remove as _removed, rewrite as _rewritten, rewrite_text, write_atomic, write_new
 
 GIT = ".git"
@@ -235,6 +237,8 @@ def below(worktree: Path, git_dir: Path, path: Path) -> list[str]:
 
 
 def is_file(worktree: Path, path: str) -> bool:
+    if is_root():
+        return held(worktree, path) is not None
     return clonefiles.leads_to_file(_end(worktree, path))
 
 
@@ -242,7 +246,7 @@ def held(worktree: Path, path: str) -> bytes | None:
     """The bytes of the file `path`; None where no file stands there."""
     end = _end(worktree, path)
     if is_root():
-        return clonefiles.held(end)
+        return clonefiles.held(end, lambda: _refusal(worktree, path))
     if not clonefiles.leads_to_file(end):
         return None
     try:
@@ -298,22 +302,35 @@ def _ready(worktree: Path, path: str) -> Path:
     return spot
 
 
+@contextmanager
+def _refusing(worktree: Path, path: str) -> Iterator[None]:
+    """A link put in the place of the file since `_end` looked is refused in the words of every account (ADR-39.2.2)."""
+    try:
+        yield
+    except Linked:
+        raise _refusal(worktree, path) from None
+
+
 def write(worktree: Path, path: str, data: bytes, before: bytes | None) -> None:
     """The file `path` holding `data`, its folders made where they are not there. `before`: what this command read there,
     None where it found no file (`runtime.write_atomic`)."""
-    write_atomic(_ready(worktree, path), data, before=before)
+    with _refusing(worktree, path):
+        write_atomic(_ready(worktree, path), data, before=before)
 
 
 def rewrite(worktree: Path, path: str, before: bytes | None, after: bytes) -> None:
     """`write`, which keeps the mode of the file that it replaces."""
     spot = _ready(worktree, path)
-    write_atomic(spot, after) if before is None else _rewritten(spot, before, after)
+    with _refusing(worktree, path):
+        write_atomic(spot, after) if before is None else _rewritten(spot, before, after)
 
 
 def revise(worktree: Path, path: str, before: str | None, after: str) -> None:
     """`write` for a file whose text, `before`, was read as `text` reads it."""
     spot = _ready(worktree, path)
-    write_atomic(spot, after.encode("utf-8")) if before is None else rewrite_text(spot, before, after)
+    raw = held(worktree, path) if is_root() else None
+    with _refusing(worktree, path):
+        write_atomic(spot, after.encode("utf-8")) if before is None else rewrite_text(spot, before, after, raw)
 
 
 def create(worktree: Path, path: str, data: bytes) -> bool:

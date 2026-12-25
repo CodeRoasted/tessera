@@ -27,7 +27,7 @@ from typing import TypeVar
 
 from .environment import may
 from .errors import TesseraError
-from .opened import Foldered, Misplaced, is_root, linked, moved, read, spot, spot_in, stream_at
+from .opened import Foldered, Linked, Misplaced, is_root, linked, moved, read, spot, spot_in, stream_at
 
 Name = str | bytes | os.PathLike[str]
 T = TypeVar("T")
@@ -207,9 +207,9 @@ def text(path: Name, errors: str = "strict") -> str:
     return io.TextIOWrapper(io.BytesIO(content(path)), "utf-8", errors).read()
 
 
-def held(path: Name) -> bytes | None:
+def held(path: Name, link: Callable[[], Misplaced] | None = None) -> bytes | None:
     """The bytes of the file `path`, None where no file stands there: an answer, such as that no Move is recorded. So for root
-    a link is refused, and no file is looked for before it is read."""
+    a link is refused, by the refusal `link` where one is given, and no file is looked for before it is read."""
     if not is_root():
         return Path(path).read_bytes() if Path(path).is_file() else None
 
@@ -218,6 +218,10 @@ def held(path: Name) -> bytes | None:
             return read(path)[0]
         except (FileNotFoundError, NotADirectoryError, Foldered):
             return None
+        except Linked:
+            if link is None:
+                raise
+            raise link() from None
 
     return _read(file)
 

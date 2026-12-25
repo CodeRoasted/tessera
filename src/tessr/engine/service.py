@@ -2310,12 +2310,12 @@ class Service:
         """`state`'s allocator, recording the Ledger heads the current operation reads (`Allocator.trusted`), driving
         `git` when given (the session's fetch, `Git.noninteractive`), else the clone's."""
         operation = getattr(self._operation, "seen", None)
-        seen = None if operation is None else operation.setdefault((state.local_mode, state.remote), ({}, None))[0]
-        made = Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self._write_seconds(), pace=self.pace, rng=self.rng,
+        seen = None if operation is None else operation.setdefault((state.local_mode, state.remote), ({}, state))[0]
+        return self._allocator(state, self.git if git is None else git, seen)
+
+    def _allocator(self, state: DesiredState, git: Git, seen: Seen | None) -> Allocator:
+        return Allocator(git, self.runtime, state, retry_seconds=self._write_seconds(), pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state))
-        if operation is not None:
-            operation[(state.local_mode, state.remote)] = seen, made
-        return made
 
     def _write_seconds(self) -> float:
         """How long a Ledger write tries again: as the command that asks sets it, never as its engine was started."""
@@ -2324,15 +2324,24 @@ class Service:
 
     def seen(self) -> list[tuple[Allocator, Seen]]:
         """The Ledger heads that the current operation read, as they stand now, each with the mark that it was read by
-        (`Allocator.trusted`), beside the allocator of the view they were read in."""
-        return [(allocator, dict(heads)) for _, (heads, allocator) in sorted(getattr(self._operation, "seen", {}).items(),
-                                                                             key=lambda item: item[0]) if heads]
+        (`Allocator.trusted`), beside an allocator of the view they were read in."""
+        found = getattr(self._operation, "seen", {})
+        return [(self._allocator(state, self.git, None), dict(heads))
+                for heads, state in (found[view] for view in sorted(found)) if heads]
 
     def advance(self, seen: Iterable[tuple[Allocator, Seen]]) -> dict[str, Any]:
-        """Rule 2 of the High-water mark (ADR-2.2), on the thread of the command that read `seen`: each mark moved to the
-        head read, or left, and the command refused where a mark that moved meanwhile is of another history
-        (`Allocator.settle`). It reads no network, no Desired state and no working tree, answers no coordinate."""
-        return {"moved": [key for allocator, heads in seen for key in allocator.settle(heads)], "coordinate": None}
+        """Rule 2 of the High-water mark (ADR-2.2), on the thread of the command that read `seen`, once it has its answer: each
+        mark moved to the head read, or left, and the command refused where a mark that moved meanwhile is of another
+        history (`Allocator.settle`). Nothing of what it read is kept then. It reads no network, no Desired state and no
+        working tree, answers no coordinate."""
+        try:
+            return {"moved": self._settled(seen), "coordinate": None}
+        finally:
+            self._operation.seen = {}
+
+    @staticmethod
+    def _settled(seen: Iterable[tuple[Allocator, Seen]]) -> list[str]:
+        return [key for allocator, heads in seen for key in allocator.settle(heads)]
 
     def _converge(self, state: DesiredState, apply: bool, named: frozenset[str] | None = None,
                   every: bool = False, fetched: bool = False, record: bool = True,
@@ -4473,7 +4482,7 @@ class Service:
         fetched, git given what remains before `deadline`, a `time.monotonic()` instant `LAZY_FETCH_SECONDS` after the
         run asked for it (`Allocator.fetch_within`), answered `{"fetched": <the view after it>, "scopes": <the foreign
         scopes the desired state declares, each its URL>}`, once the marks of `behind`, the heads that the run
-        read (`seen`), moved (`advance`): while one cannot be written, nothing is fetched (ADR-2.2); those scopes are fetched
+        read (`seen`), moved (`Allocator.settle`): while one cannot be written, nothing is fetched (ADR-2.2); those scopes are fetched
         after it, beside the queue (`lazy_fetch_scopes`). `{"fetched": None}` in local mode declaring no scope,
         offline or past the deadline, `E-ALLOC-REGRESSION` for a regressed ledger; in local mode declaring scopes, the
         view as it stands. A None answer pauses the lazy fetch (`pause_lazy_fetch`): offline or past the deadline, since
@@ -4494,7 +4503,7 @@ class Service:
                 return {"fetched": None}
             return {"fetched": Fetched(allocator.trusted().refs), "scopes": scopes}
         try:
-            self.advance(behind)
+            self._settled(behind)
             fetched = allocator.fetch_within(deadline - time.monotonic())
         except OSError as failed:
             if failed.filename != str(self.runtime.high_water_path):
@@ -5222,7 +5231,7 @@ class Service:
             except TesseraError as exc:
                 outcomes[index] = exc
         if any(isinstance(outcome, dict) for outcome in outcomes):
-            noticed = ledger.floor_notices(self.allocator(state).floor_refs())
+            noticed = gitio.noticing(lambda: ledger.floor_notices(self.allocator(state).floor_refs()), {})
             outcomes = [{**outcome, **noticed} if isinstance(outcome, dict) else outcome for outcome in outcomes]
         return outcomes
 

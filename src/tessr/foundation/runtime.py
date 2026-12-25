@@ -262,9 +262,10 @@ def rewrite(path: Path, before: bytes, after: bytes) -> None:
     write_atomic(path, after, mode, before=before)
 
 
-def rewrite_text(path: Path, before: str, after: str) -> None:
-    """`after` in the place of `before`, the text of `path` as Python read it: each line ending as LF."""
-    raw = read_bytes(path)
+def rewrite_text(path: Path, before: str, after: str, raw: bytes | None = None) -> None:
+    """`after` in the place of `before`, the text of `path` as Python read it: each line ending as LF. `raw`: the bytes that
+    stand there now, where the caller has read them."""
+    raw = read_bytes(path) if raw is None else raw
     same = raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n").replace("\r", "\n") == before
     write_atomic(path, after.encode("utf-8"), before=raw if same else before.encode("utf-8"))
 
