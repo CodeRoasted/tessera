@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (105 red, 33 guards); its builder starts when piece 2 is joined | `--names-contract` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (2cf51e65); reviewer and tester at work; H19: the reader of root for every account | `--rewritten`, `--rewritten-tests` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (2cf51e65), reviewed once, being corrected; tester at work; H19: the reader of root for every account | `--rewritten`, `--rewritten-tests` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -46,7 +46,7 @@ The short branch names above begin with `epic/hostile-files`.
 
 1. **Words for a name that cannot be printed, in two branches.** Root's branch (`heph/engine-root-5`) repeats the name,
    escaped, in the `next:` line. Piece 7 rules that a stranger's text stands in a `next:` only where it is plain, and
-   says instead `give what is written above with an escape a name that needs none, then run the command again`.
+   says instead `rename what is written above with an escape, then run the command again`.
    Recommendation: piece 7's words, in both. It stops nothing: whoever lands second changes one line and its tests.
 
 ## Found beside the pieces, for the owner
