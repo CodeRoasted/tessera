@@ -265,6 +265,10 @@ remote, and a scope's URL was checked only for being non-empty.
   `git remote` takes no operand. The empty name is Local mode, as before.
 - **A scope's URL is one of the forms ADR-33.2.3 admits**, checked when the configuration is validated, before any
   fetch.
+- **The read of a Scope's history names its remote** (ADR-33.2.6.2). With `--filter`, git writes the repository operand
+  into its configuration as a remote's name, and the fetch fails where that is a path. So in the repository made for
+  that read, `remote.tessera-scope.url` is the Scope's URL, checked as above, and the operand is `tessera-scope`: the
+  one operand that is a fixed text, and a name that no user gives a remote.
 - **Refused at the key, once.** An `[allocator] remote` that fails the first check is refused at
   `.tessera/registries.toml#allocator.remote`: message `the configuration names a remote whose name Tessera does not
   give git: it begins with - or is no valid ref component`, `found` the value, `next:` `set allocator.remote to the
