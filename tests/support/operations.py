@@ -10,6 +10,7 @@ from support.printed import PARTLY, Scene
 from support.world import write_lf
 
 BROUGHT, SECOND = "docs/brought.md", "docs/second.md"
+SQUASHED = "Squashed commit of the following:\n"
 MARKERS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "SQUASH_MSG", "sequencer", "rebase-merge", "rebase-apply")
 
 
@@ -93,6 +94,13 @@ def _squash(at: Scene) -> None:
     _git(at, "merge", "-q", "--squash", "other")
 
 
+def _squash_kept(at: Scene) -> None:
+    """Its author kept the lines that the squash moved (ADR-6.2): git's text waits in `MERGE_MSG` alone."""
+    _squash(at)
+    folder = at.repo / _git(at, "rev-parse", "--git-dir")
+    (folder / "SQUASH_MSG").replace(folder / "MERGE_MSG")
+
+
 def _rebase(at: Scene) -> None:
     _two_sides(at)
     _git(at, "rebase", "-q", "other", check=False)
@@ -129,6 +137,7 @@ OPERATIONS = {
     "revert": Operation("revert", _revert, CONTINUE.format("revert")),
     "revert-conflict": Operation("revert", _revert_conflict, CONTINUE.format("revert"), True),
     "squash": Operation("squash merge", _squash, "git commit --no-edit"),
+    "squash-kept": Operation("squash merge", _squash_kept, "git commit --no-edit"),
     "rebase-conflict": Operation("rebase", _rebase, CONTINUE.format("rebase"), True),
     "rebase-edit": Operation("rebase", _rebase_edit, CONTINUE.format("rebase")),
     "am": Operation("git am", _am, CONTINUE.format("am")),
@@ -139,7 +148,9 @@ OPERATIONS = {
 def under_way(at: Scene) -> list[str]:
     """What git's own directory holds of an operation, and each path in conflict."""
     folder = at.repo / _git(at, "rev-parse", "--git-dir")
-    return [name for name in MARKERS if (folder / name).exists()] + _git(at, "ls-files", "--unmerged").splitlines()
+    prepared = folder / "MERGE_MSG"
+    kept = prepared.exists() and prepared.read_text("utf-8").startswith(SQUASHED)
+    return [name for name in MARKERS if (folder / name).exists()] + ["MERGE_MSG"] * kept + _git(at, "ls-files", "--unmerged").splitlines()
 
 
 def begin(at: Scene, how: str) -> None:

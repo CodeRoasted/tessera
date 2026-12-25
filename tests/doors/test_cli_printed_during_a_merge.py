@@ -304,6 +304,23 @@ def test_what_a_squash_merge_left_behind_waits_for_nothing_until_a_file_is_stage
     at.nothing_leaked()
 
 
+@pytest.mark.parametrize("how", ["squash", "squash-kept"])
+def test_a_squash_merge_ended_first_keeps_its_own_message(world, tmp_path, how):
+    # refs: AC-296, AC-642, ADR-6.2, ADR-26.2.24.2
+    """A commit of ours made before the squash's would have git delete the text that waits for it."""
+    at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)
+    begin(at, how)
+    waiting = at.repo / ".git" / ("SQUASH_MSG" if how == "squash" else "MERGE_MSG")
+    text = waiting.read_text("utf-8")
+    line = printed(ok(at.tessr(*ACTS["horizon"].argv(at)), "horizon"))
+    assert line.startswith(first(how)), line
+    assert waiting.read_text("utf-8") == text, at.story()
+    end(at, how)
+    assert world.git(at.repo, "log", "-1", "--format=%B").strip() == text.strip(), at.story()
+    [lands] = [command for command in commands(line) if "git commit" in command]
+    assert at.run(lands).returncode == 0 and at.commits()[-1] == [CONFIG], at.story()
+
+
 def test_the_operation_of_another_working_tree_holds_no_line_back(world, tmp_path):
     # refs: AC-296, ADR-26.2.24.2
     at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)

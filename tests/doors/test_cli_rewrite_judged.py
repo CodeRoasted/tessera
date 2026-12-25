@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from support.rewritten import (BEFORE, CITING, DEC_1, KEEP, NOTES, REGISTRIES, SETTLE, SHIFTED, SOME, STALE, Desk, anchor, desk,
+from support.rewritten import (BEFORE, CITING, DEC_1, NOTES, REGISTRIES, SETTLE, SHIFTED, SOME, STALE, Desk, anchor, desk,
                                either, every, forked, listing, moved, said, unchecked)
 from support.world import write_lf
 
@@ -92,7 +92,7 @@ def test_the_new_section_at_an_address_whose_old_one_was_dropped_can_be_meant(wo
     here.land({"use.md": "Nothing is cited.\n"})
     here.must("merge", "-q", "--squash", "topic")
     assert here.git("commit", "--no-edit").returncode == 1, "the squash is asked about"
-    done = here.sh(KEEP)
+    done = here.keep()
     assert done.returncode == 0, done.stdout + done.stderr
 
 
