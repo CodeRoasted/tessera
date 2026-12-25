@@ -615,12 +615,18 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
                         f'set candidates = "named" in [registries.{key}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
-        folders = _Folders(keys)
-        within: list[set[int]] = [set() for _ in keys]
+        # A path that several registries hold is compared with the others once, by the first of them, which each of the
+        # rest is refused against alone: the file is refused for each as it is, and its findings grow as it does.
+        first: dict[str, int] = {}
         for index, folded in enumerate(keys):
-            for at in folders.holding(folded):
-                if at != index:
-                    within[max(index, at)].add(min(index, at))
+            first.setdefault(folded, index)
+        alone = list(first.values())
+        folders = _Folders(first)
+        within: list[set[int]] = [{first[folded]} - {index} for index, folded in enumerate(keys)]
+        for index in alone:
+            for at in folders.holding(keys[index]):
+                if alone[at] != index:
+                    within[max(index, alone[at])].add(min(index, alone[at]))
         for index, (key, path, kind) in enumerate(paths):
             folded = keys[index]
             for at in sorted(within[index]):
