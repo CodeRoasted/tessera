@@ -119,15 +119,43 @@ refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its fir
 - **A link is none.** It holds no text of its own, and a file of the tree that it names is read under its own name.
 - **Another name is none.** A file whose name does not say markdown can be binary for good reason.
 
-### 2.9. A knowledge folder in a git working tree is read through no link
+### 2.9. A knowledge folder found is the account's own or root's, and one in a git working tree is read through no link
 
-A pull request can carry a knowledge folder whole, its `trust.toml` included, and that file says which files are read
-unsigned. So the rule that a person writes the trust file holds nothing off there.
+The `trust.toml` of a knowledge folder says which files are read unsigned (ADR-30.2.7). So whoever makes the folder
+chooses what an agent takes for true. Two strangers can make one: another account of the machine, and a pull request.
+
+**Whose folder it is.** Tessera looks for `.tessera/kb/` from the current folder up. So another account can put one
+above the place where somebody works, as in `/tmp`.
+
+- **The rule.** A knowledge folder that Tessera finds by itself is read only where it belongs to the account that runs
+  the command, or to root. That is asked of `.tessera/` and of `kb/`: of each as it stands, a link included, and of the
+  folder that a link leads to.
+- **The refusal** is `E-ENGINE-UNREACHABLE`, exit 2. `expected` is `a knowledge folder that you or root own, or one
+  that you name`, and `found` names the folder and its owner. `next` is `run it in a folder that is not below <folder>,
+  and leave it to a person to name this knowledge folder in TESSR_KB_DIR`, `<folder>` the one that holds `.tessera/`. It
+  gives no command that trusts the knowledge folder, since an agent does what `next` says.
+- **Nothing is passed over.** The owner is judged as soon as something stands at `.tessera/kb`, before the links are.
+  The command is then refused: it opens no file there, starts no engine and looks no further up. So it is, whoever the
+  owner is, where the account may not open `.tessera/`, and so cannot see whether a knowledge folder stands in it.
+- **Each door gives the refusal.** The Prompt hint, which never refuses, prints nothing.
+- **A folder that a person names is read, whoever owns it**: by `--kb`, `TESSR_KB_DIR` or `tessr kb merge <folder>`.
+  Naming it is the one way to trust it. Git's `safe.directory` is not asked.
+- **The owner of the folder answers for what stands in it.** Who owns its files, and who may write in it, is not asked.
+- **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
+  these rules.
+- **Where the system does not tell the owner.** Windows gives Python none, so a folder found there is read whoever made
+  it. In a container or a sandbox that maps few accounts, each account left out has one same number, root's too, so its
+  folder is refused there until a person names it.
+
+**Links in a git working tree.** A pull request can carry a knowledge folder whole, its `trust.toml` included. So the
+rule that a person writes the trust file holds nothing off there.
 
 - **The rule.** Where the path of the folder, as it is given, lies in a git working tree, no link stands on that path
   below the top of the tree, nor in the place of the `trust.toml`, of a `*.kb.zip` or of a signature that is read there.
   It is so wherever the link leads, and whoever named the folder: `.tessera/kb`, `TESSR_KB_DIR`, `--kb` or `tessr kb
   merge`. A person who names a folder does not know the links that a pull request put in it.
+- **What a git working tree is.** A `.git` stands in the folder or above it, whether git opens that tree or not. Git
+  refuses the tree of another account, and its links are no safer for that.
 - **The refusal** is that of ADR-39.2.1. For a file its `next` is `if you made this link, copy the file itself to
   <file>; if someone else's change brought the link, remove it, and copy nothing from where it leads`. For the folder or
   its `trust.toml`, the command is refused. For a file or its signature, `tessr kb merge` is refused and writes nothing.
@@ -148,9 +176,14 @@ unsigned. So the rule that a person writes the trust file holds nothing off ther
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
+- **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
+  is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
+- **Why the account names a folder, and does not trust it in git.** `safe.directory` also lets the owner's programs run,
+  and is often `*` in a container or a CI job, which would let every account's folder in.
 
 **What breaks if this is wrong.** A reader left out of section 2.2 lets one pull request hold a CI job until its time
-limit. A write left out of section 2.6 puts a file where nobody looks for it.
+limit. A write left out of section 2.6 puts a file where nobody looks for it. With another account's knowledge folder
+read, an agent works from documents that this account wrote.
 
 ## 4. Consequences
 
@@ -158,6 +191,10 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
   for this record does.
 - A markdown file saved as UTF-16 turns `check` red until it is saved as UTF-8, or excluded.
 - A knowledge folder in a git working tree holds the files themselves, copied or downloaded there.
+- A service, a CI job or a teammate that works from the `.tessera/kb/` of another account names it in `TESSR_KB_DIR`,
+  or root is made its owner. One that root owns serves every account of the machine.
+- An account that can write in `/tmp` can have the commands that others run below it, outside a clone, refused, and
+  never answered.
 - The brief of an Entry no longer depends on the health of every other file.
 - A project whose Registry folder is a link declares the true folder once. Its numbers and its citations stay.
 - A number with a very long run of digits costs no reader a failure, and names nothing.
@@ -171,6 +208,12 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
   unread for no fault of theirs.
 - **Reading any depth.** The time of a line grows with its depth, so a file of `n` bytes could cost `n` squared.
 - **Leaving a linked knowledge file out, with no word.** An answer would look whole while a part is missing.
+- **Passing over another account's knowledge folder**, to one above it or to none. The answer would come from another
+  base than the nearest one, or say that there is none, with no word of why.
+- **Reading it, with a notice.** An agent has then read the documents.
+- **Asking the owner of each file.** An archive that root unpacks keeps the numbers of the accounts that made it, and
+  only somebody whom the owner of the folder let in can put a file there.
+- **Refusing a folder below one that others can write.** It would end every use below `/tmp`.
 - **Refusing links in every knowledge folder.** It would end every folder that a container platform mounts.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-39.3 gives.
@@ -188,3 +231,4 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
 - AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+- AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root

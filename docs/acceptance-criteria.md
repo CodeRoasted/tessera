@@ -17274,6 +17274,34 @@ prints `PRIVATE`, and no file it writes, its cache included, holds it.
 - With `trust.toml` a link, or the folder itself, `.tessera/kb` or `kb`, or a folder above it, `tessr brief ADR-1` and
   `tessr kb merge kb` exit 2 with that code. So it is with a link to an ignored folder of the clone.
 - The MCP door, started there and started with `--kb kb`, gives the same refusals.
+- With `--kb`, `TESSR_KB_DIR` or `tessr kb merge` naming the folder, each refusal is the same where git refuses the
+  working tree since another account owns it.
 - **Outside a git working tree**, a folder whose `trust.toml` and `x.kb.zip` are links to files elsewhere is served, and
   `tessr kb merge` merges it.
 - In a git working tree, a folder with no link is served as before, its files ignored by git or not.
+
+## AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+
+On Linux and macOS. A and B are two accounts, and neither is root. `T` is root's folder that every account may write in,
+as `/tmp` is, and `T/a` is A's. No folder here lies in a Tessera clone. `WORD` is a word of the Entry `ADR-1` in a file
+that the `trust.toml` beside it marks as trusted. No refused command prints `WORD`, starts an engine or writes a file.
+
+- With `T/.tessera/kb/` B's, A's `tessr status`, `tessr brief ADR-1`, `tessr find` and `tessr kb merge --out
+  T/a/m.kb.zip`, run in `T/a` and in a folder below it, each exit 2 with `E-ENGINE-UNREACHABLE`. `found` names the
+  folder and B. `next:` is `run it in a folder that is not below T, and leave it to a person to name this knowledge
+  folder in TESSR_KB_DIR`, with the whole path of `T`.
+- So it is with `.tessera/` A's, then root's, and `kb/` in it B's; with `.tessera` or `kb` a link of B's to a folder of
+  A's, or to nothing; and with `kb` a link of A's to a folder of B's.
+- So it is with a `.tessera/` that A may not open, B's and then root's. `found` names it and its owner.
+- **Not passed over.** With `T/b/.tessera/kb/` B's and `T/.tessera/kb/` A's, `tessr brief ADR-1` in `T/b/c`, a folder of
+  A's, is refused the same.
+- The MCP door started in `T/a` gives the refusal to each call. `tessr system hint --hook claude-code` there exits 0 and
+  prints nothing.
+- **What is read.** `tessr brief ADR-1` prints `WORD` where the folder found is A's, or root's; where it is A's and its
+  `trust.toml` and its file are B's; and where it is `T/a/.tessera/kb/`, A's, with B's in `T`.
+- **A person names it.** With `TESSR_KB_DIR` naming B's folder, `tessr brief ADR-1` prints `WORD`. `tessr system mcp
+  --kb` and `tessr kb merge` of that folder read it too.
+- **Git's trust is not asked.** With A's `safe.directory` at `*`, each refusal is the same, B's folder in a git working
+  tree of B's included.
+- **An owner that the system does not tell.** On Linux, in a user namespace that maps A alone, root's folder is refused,
+  `found` naming the owner that the system gives, and A's is read.

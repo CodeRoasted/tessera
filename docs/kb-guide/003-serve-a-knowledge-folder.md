@@ -11,11 +11,13 @@ tessr system mcp --kb kb
 ## 1. The folder
 
 The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
-directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
-section 1). Inside a clone, `tessr system mcp --kb <folder>` serves the folder it names, and a door started there with
-no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. A repository that declares no Scope exports a
-file of no Scope: the engine serves it when it serves no other file of the folder, and `tessr kb merge` refuses it, as
-every part of a merged file needs a Scope.
+directory or above. One that it finds so must be yours or root's: another account's is refused `E-ENGINE-UNREACHABLE`.
+If you trust that account, name its folder with `TESSR_KB_DIR` or `--kb`. A folder that root owns serves every account
+of the machine. On Windows, `tessr` does not look at the owner. The folder holds the files, each with its signature
+beside it, and the `trust.toml` you write (KBG-2, section 1). Inside a clone, `tessr system mcp --kb <folder>` serves
+the folder it names, and a door started there with no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a
+clone. A repository that declares no Scope exports a file of no Scope: the engine serves it when it serves no other file
+of the folder, and `tessr kb merge` refuses it, as every part of a merged file needs a Scope.
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest

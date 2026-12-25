@@ -748,8 +748,8 @@ nothing is queued, or the engine has not answered by the deadline, the session p
 ## 9. Over an imported knowledge base
 
 Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
-`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `--kb` serves its folder
-inside a clone too; `TESSR_KB_DIR` is not read there.
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it, if it is yours or root's
+(KBG-3.1). `--kb` serves its folder inside a clone too; `TESSR_KB_DIR` is not read there.
 
 The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
 one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,
