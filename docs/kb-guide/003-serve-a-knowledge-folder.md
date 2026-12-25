@@ -13,7 +13,8 @@ tessr system mcp --kb kb
 The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
 directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
 section 1). Inside a clone, `tessr system mcp --kb <folder>` serves the folder it names, and a door started there with
-no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. A repository that declares no Scope exports a
+no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. To root, a `.tessera/kb/` of another account is
+refused until root trusts it (UG-19.1). A repository that declares no Scope exports a
 file of no Scope: the engine serves it when it serves no other file of the folder, and `tessr kb merge` refuses it, as
 every part of a merged file needs a Scope.
 

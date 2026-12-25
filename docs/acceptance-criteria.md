@@ -704,6 +704,14 @@ condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-6
 each with its condition; the judge is proven first on one planted text per pattern, each refused, and on a planted
 one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
+No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, two spaces,
+`next: rm y`, an escape character, U+009B, U+2028 and U+202E, each refusal, notice, plan and answer that holds the path
+writes each of them as its escape. So it is for a file, a title and a branch that hold those of them that git takes
+there, for a byte that is no UTF-8, and for words of git's that quote such a name. Read line by line, no output has a
+`next:` that Tessera did not write. A command in a `next:` that names such a path runs as printed in bash and in zsh, on
+that very path. The text of a document that `tessr brief` prints is as it is written, and `--json` parses to the value
+itself.
+
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
 prints three such lines before `next:`, nearest first, each holding one command and nothing after it, its title and
@@ -17277,12 +17285,18 @@ number that was never allocated.
   - Where the remote was set back to the head that the reset joins, another clone was given a number there, and git and
     a `tessr status` read that Ledger, the mark stays at its head. The reset exits 1 with `E-ALLOC-REGRESSION`, its
     message ending `; already landed: adr (reset at <12 hex of its commit>)`.
+  - A reset with `--floor 3` was planned on a head at `DEC-1`. While it pushes, a `tessr status` tells `DEC-4`, and the
+    remote is set back to the head of the plan. The push lands, the mark stays at the head that gave `DEC-4`, and the
+    reset exits 1 with the same message. The next mint is refused `E-ALLOC-REGRESSION`, granting no number.
 - **A refusal names what landed.** A `tessr sync` has given a draft `DEC-5` and is held before its last read of the
   Ledger. Git brings a Ledger that holds `DEC-6` too, which the sync then reads. Before the sync ends, the remote is set
   back to `DEC-5`, another clone is given a number there, and git and a `tessr status` read that Ledger. The sync exits
   1 with `E-ALLOC-REGRESSION`, its message ending `; already landed: adr (DEC-5)` and its `next` being `tessr system
   fetch`. The document stands under `DEC-5`, and the mark stays. In place of the sync, a `tessr retire` with no `--now`,
   which pushes nothing, reads the first of these two Ledgers: its message ends `; already written: .tessera/moves`.
+  - While a `tessr mint rul`, then a `tessr adopt` of one document of `rul`, pushes, git and a `tessr status` read a
+    Ledger of `adr` on another history. The command exits 1 with `E-ALLOC-REGRESSION` for `adr`, its message ending
+    `; already landed: rul (RUL-2)`.
 - **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
@@ -17448,6 +17462,21 @@ number that was never allocated.
   command again`. So it is where the user has no `.cache`. Nothing is created or changed in the user's folder nor
   outside, and no engine starts. Once the test has done what `next` says, the command is answered. With the user's
   number in `SUDO_UID`, it is refused, `next` being `run it without sudo`.
+- **What git does by path in a trusted clone.** Root's `safe.directory` names the user's clone. `FETCH_HEAD`, then
+  `config`, is a link to a file of root's that holds what git expects there. Root's `tessr system fetch`, `sync` and
+  `mint` leave the first as it was. Root's `tessr setup hooks` is refused `E-ENGINE-UNREACHABLE`, `found` naming the
+  link, and leaves the second as it was, with no hook written. Once `config` is a file again, it is answered. The
+  user's own `tessr setup hooks` writes through a link of theirs.
+- **A knowledge folder that root did not name is trusted first.** No `safe.directory` is set. The user's folder holds
+  `.tessera/kb/`, where `trust.toml` is a link to `/dev/zero`, then a named pipe, then a file. In that folder and in one
+  below it, root's `tessr status`, `find`, `brief`, `resolve` and `system mcp` are each refused `E-ENGINE-UNREACHABLE`
+  within 1 s, `found` naming the folder and the user, `next` being `run it as <owner>`. No engine starts. So it is where
+  the folder that holds the user's `.tessera/` is root's, as `/tmp` is, and where root's `kb` is a link to a folder of
+  the user's.
+  - Once `safe.directory` names the folder that holds `.tessera/`, the one with a file is answered, and the two others
+    are refused within 1 s, `found` naming `trust.toml`.
+  - With `TESSR_KB_DIR` naming the user's folder, the one with a file is answered with no `safe.directory`. So is root's
+    own `.tessera/kb/`, each of its files a link, as a container platform mounts them.
 - **A container's ordinary clones are served to root.** Root makes a clone under `umask 0000`, in a folder that every
   account can write, and no `safe.directory` is set: `tessr check`, `find` and `mint` are served. So they are in a
   user's checkout that `safe.directory` names, where the user's engine has run and left at least one view: root's engine

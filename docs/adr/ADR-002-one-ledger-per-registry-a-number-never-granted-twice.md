@@ -342,9 +342,10 @@ discover it at merge.
       the refusal a mint that fetches first prints. A remote that does not answer costs two of git's waits, not
       one.
     - **Another Ledger's regression is found after the push**, by the read-back, where a mint that fetches first finds
-      it before. The mint is refused as that one is, and its number is granted and never written: a gap, as a mint that
-      fetches first leaves when a Ledger regresses between its fetch and its push. One number at most per clone and per
-      regression: that Ledger then stands off its mark, and condition 2 sends every later mint to its fetch.
+      it before. The mint is refused as that one is. Its number is granted and never written, so the message ends `;
+      already landed: <key> (<id>)`: a gap, as a mint that fetches first leaves when a Ledger regresses between its
+      fetch and its push. One number at most per clone and per regression: that Ledger then stands off its mark, and
+      condition 2 sends every later mint to its fetch.
   - **The budget** (AC-475). A mint in daily use against a hosted remote takes at most 2.5 s at the median, in a clone
     that pushes first. Expected from GitHub's figures (2026-12-02, git 2.43.0 over HTTPS, a round trip of 24
     ms): 2.56 s, the 3.26 s of 31 traced mints less the 0.70 s of their first fetch; 2.50 s by the sum of the requests
@@ -412,17 +413,17 @@ discover it at merge.
     - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
       number given twice would be off with no word of it.
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1 and UG-19.2).
-  It runs, in one `git fetch --prune --no-auto-maintenance <remote>` (ADR-29.2.5), the refspecs `tessr mint` fetches:
-  each Ledger, the reset witnesses, the floors and the default branch
-  (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote and the branch being the working
-  tree's `allocator.remote` and `project.default_branch`, as every verb reads them. It then does what a mint does after
-  its fetch and nothing more: each fetched Ledger head is checked against the clone's high-water mark
-  (`E-ALLOC-REGRESSION`, which refuses and moves no mark to a head this fetch brought), and each mark moves to its head.
-  It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect on the engine's queue, so it
-  never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything else
-  (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once, when a
-  judgement meets a number above the view or a Ledger it cannot read, and never the default branch (ADR-26.2.8). Every
-  `next:` that asks for a refresh names `tessr sync --plan` (ADR-26.2.7).
+  It runs, in one `git fetch --prune --no-auto-maintenance --no-write-fetch-head <remote>` (ADR-29.2.5), the refspecs
+  `tessr mint` fetches: each Ledger, the reset witnesses, the floors and the default branch (`+refs/heads/<default
+  branch>:refs/remotes/<remote>/<default branch>`), the remote and the branch being the working tree's
+  `allocator.remote` and `project.default_branch`, as every verb reads them. It then does what a mint does after its
+  fetch and nothing more: each fetched Ledger head is checked against the clone's high-water mark (`E-ALLOC-REGRESSION`,
+  which refuses and moves no mark to a head this fetch brought), and each mark moves to its head. It writes no Ledger,
+  no file of the tree and no branch of the user's; it is a side effect on the engine's queue, so it never races a mint's
+  own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything else (ADR-26.2.7). `check`,
+  `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once, when a judgement meets a
+  number above the view or a Ledger it cannot read, and never the default branch (ADR-26.2.8). Every `next:` that asks
+  for a refresh names `tessr sync --plan` (ADR-26.2.7).
   - **Why the default branch too.** One fetch reads the Desired state and the Ledgers at one moment, the property
     the Action's fetch rests on, and a number lands on the default branch only after its Ledger granted it, so a
     view fetched with the branch is never behind it: the view notice cannot follow a `tessr system fetch`. Fetching the
