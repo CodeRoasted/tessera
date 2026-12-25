@@ -14,8 +14,8 @@ Status: running
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `30462b9a` |
-| 2. Tests of the gate | tester running, from the tests of `--compare` | `--gate-tests` | |
-| 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
+| 2. Tests of the gate | pushed; the tester still plants faults | `--gate-tests` | `db78ce23` |
+| 3. Code of the gate | builder running, from the old code joined to main | `--gate-build` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
 | 6. Code of the stray copy | builder running | `--stray-build` | |
@@ -43,7 +43,7 @@ The notice before an export is built in this epic, with the gate's code: two sen
 
 ## Next step
 
-2026-12-25 21:08 UTC: the builder of the stray copy checks the last older tests; the tester of the gate has pushed its files and runs them on the old code; the tester of the unwritable names waits for the one lock of the test runs.
+2026-12-25 21:58 UTC: the builder of the stray copy checks the last older tests; the tester of the gate plants faults; the builder of the gate begins; the judge of the unwritable names runs.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
