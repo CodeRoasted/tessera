@@ -75,9 +75,10 @@ from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembered
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, recorded_parents, remembered
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
+from .states import shallow_error
 
 REF_PREFIX = LEDGER_PREFIX
 RESET_PREFIX = "refs/tessera/reset/"
@@ -1062,33 +1063,6 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     return answer
 
 
-def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[str]]:
-    """Every locator the ledger whose head is `head` recorded for each of `numbers`, on its first-parent chain: where
-    each entry was recorded at any time, its current locator included."""
-    commits = git.check("rev-list", "--first-parent", head).text.split()
-    found = git.read_paths([f"{commit}:entries" for commit in commits])
-    out: dict[int, set[str]] = {number: set() for number in numbers}
-    for commit in commits:
-        data = found[f"{commit}:entries"]
-        for row in (parse_entries(data) or ()) if data else ():
-            if row.number in out and row.locator:
-                out[row.number].add(row.locator)
-    return out
-
-
-def recorded_texts(git: Git, head: str) -> dict[tuple[int, str], frozenset[str]]:
-    """Every blob the ledger whose head is `head` recorded for each entry at each locator, on its first-parent chain, by
-    number and locator."""
-    commits = git.check("rev-list", "--first-parent", head).text.split()
-    found = git.read_paths([f"{commit}:entries" for commit in commits])
-    out: dict[tuple[int, str], set[str]] = {}
-    for data in {data for data in found.values() if data}:
-        for row in parse_entries(data) or ():
-            if row.locator:
-                out.setdefault((row.number, row.locator), set()).add(row.blob)
-    return {place: frozenset(blobs) for place, blobs in out.items()}
-
-
 def require_head(git: Git, registry: str, commit: str) -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
     return require_heads(git, {registry: commit})[registry]
@@ -1180,13 +1154,71 @@ def granted_under(git: Git, head: str, numbers: set[int]) -> dict[int, list[Gran
     return out
 
 
-def granted_titles(git: Git, head: str) -> dict[int, list[str]]:
-    """The titles each number was given under in the history of the Ledger at `head` (`GrantedUnder.named`), newest
+def ordered(git: Git, registry: str, head: str, kept: str | None = None) -> tuple[list[str], bool]:
+    """The commits of the Ledger of `registry` whose head is `head`, a join's every parent followed, by the longest path from
+    one with no parent, then by commit id, so no parent order and no date changes the order; and whether they continue the
+    head `kept`: then only those after it. No git process is started for them.
+    On a line of commits each stands after every one before it, so `kept` is continued only when no join lies between."""
+    parents: dict[str, tuple[str, ...]] = {}
+    hidden: set[str] = set()
+    line = [head]
+    while line[-1] != kept:
+        parents.update(_parents(git, registry, line[-1:], hidden))
+        above = parents[line[-1]]
+        if len(above) != 1:
+            break
+        line.append(above[0])
+    if line[-1] == kept:
+        return line[-2::-1], True
+    asked = [parent for parent in dict.fromkeys(parents[line[-1]])]
+    while asked:
+        parents.update(_parents(git, registry, asked, hidden))
+        asked = [parent for parent in dict.fromkeys(parent for commit in asked for parent in parents[commit])
+                 if parent not in parents]
+    depths = _depths(parents)
+    return sorted(depths, key=lambda commit: (depths[commit], commit)), False
+
+
+def _depths(parents: dict[str, tuple[str, ...]]) -> dict[str, int]:
+    """The length of the longest path to each commit from one with no parent."""
+    children: dict[str, list[str]] = {}
+    waiting = {commit: len(set(above)) for commit, above in parents.items()}
+    for commit, above in parents.items():
+        for parent in set(above):
+            children.setdefault(parent, []).append(commit)
+    depths = {commit: 0 for commit in parents}
+    ready = [commit for commit, count in waiting.items() if not count]
+    while ready:
+        commit = ready.pop()
+        for child in children.get(commit, ()):
+            depths[child] = max(depths[child], depths[commit] + 1)
+            waiting[child] -= 1
+            if not waiting[child]:
+                ready.append(child)
+    return depths
+
+
+def _parents(git: Git, registry: str, commits: list[str], hidden: set[str]) -> dict[str, tuple[str, ...]]:
+    """The parents of each of `commits`, read from its object; `hidden` gains those that the clone's shallow boundary
+    hides. Refused when one of `commits` is hidden: an order drawn from a part of the Ledger could give another document."""
+    if not hidden.isdisjoint(commits):
+        raise TesseraError(shallow_error(ledger_ref(registry), f"what the Ledger of {registry} recorded", "shallow"))
+    boundary = git.view().cut()
+    out = {}
+    for commit, found in zip(commits, git.objects([f"{commit}^{{commit}}" for commit in commits])):
+        out[commit] = tuple(recorded_parents(found))
+        if commit in boundary:
+            hidden.update(out[commit])
+    return out
+
+
+def granted_titles(git: Git, registry: str, head: str) -> dict[int, list[str]]:
+    """The titles each number was given under in the history of the Ledger of `registry` at `head` (`GrantedUnder.named`), newest
     first; a number given under none is left out."""
-    commits = git.check("rev-list", head).text.split()
+    commits = ordered(git, registry, head)[0]
     ops = git.read_paths([f"{commit}:op" for commit in commits])
     out: dict[int, list[str]] = {}
-    for commit in commits:
+    for commit in reversed(commits):
         for line in (ops[f"{commit}:op"] or b"").decode("utf-8", "replace").split("\n"):
             verb, _, rest = line.partition(" ")
             number, _, title = rest.partition(" ")

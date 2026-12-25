@@ -20,7 +20,7 @@ from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand, quoted
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .granting import Places, Taken, following
+from .granting import Places, Taken
 from .held_head import Head, Held
 from .held_head import numbers as giving
 from .kept_places import document_title, entry_title
@@ -389,8 +389,8 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
 class Withheld:
     """A candidate the hook's adoption leaves to a person (ADR-5.2, AC-30): every candidate of a registry holding an
     unbound entry (`unbound`, those entries' ids), a candidate git proves to be an exact move of the file of a retired
-    entry (`retired`) or of another registry's entry (`moved`, whose registry is `owner`), either moved from `moved_from`, and, where the clone lacks the history that proof reads, every candidate of
-    the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
+    entry (`retired`) or of another registry's entry (`moved`), either moved from `moved_from`, and, where the clone lacks
+    the history that proof reads, every candidate of the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
     entry pending in the tree (`pending`, that entry's id): its earlier file, which a relink binds again; a candidate
     whose name or first line states a pending entry's id (`states`, that id, listed as `"pending": [<id>]`,
     ADR-26.2.24.7): that entry's file, which a relink binds; a candidate whose name states an id of another numbering
@@ -409,7 +409,6 @@ class Withheld:
     unbound: tuple[str, ...] = ()
     retired: str | None = None
     moved: str | None = None
-    owner: str | None = None
     moved_from: str | None = None
     unproven: str | None = None
     pending: str | None = None
@@ -445,15 +444,21 @@ class Withheld:
         elif self.retired is not None:
             out.update({"retired": self.retired, "from": self.moved_from})
         elif self.moved is not None:
-            out.update({"moved": self.moved, "owner": self.owner, "from": self.moved_from})
+            out.update({"moved": self.moved, "from": self.moved_from})
         else:
             out["unproven"] = self.unproven
         return out
 
 
+def withheld_json(withheld: list[Withheld]) -> dict[str, Any]:
+    """What an adoption's answer says of the candidates it withheld, nothing where there is none."""
+    return {"withheld": [item.to_json() for item in withheld]} if withheld else {}
+
+
 def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
     """The files an adoption withholds since `changes` says whose they are, by path (ADR-5.2): the documents that moved
-    where names changed hands, the texts left beside their homes and the files the branch did not create."""
+    where names changed hands, the texts left beside their homes and the files the branch did not create, whatever document
+    those hold."""
     out = {}
     for change in changes:
         registry = change.judgement.registry
@@ -461,9 +466,9 @@ def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
             entry = change.judgement.entries[number]
             named = {"retired" if entry.state == RETIRED else "document": entry.entry_id}
             out[path] = Withheld(registry.key, path, moved_from=change.left(number), **named)
-        for path in change.inherited - out.keys():
+        for path in change.inherited:
             out[path] = Withheld(registry.key, path, behind=change.default_ref)
-        for path, number in change.beside.items():
+        for path, number in {**change.beside, **change.asked}.items():
             entry = change.judgement.entries[number]
             out[path] = Withheld(registry.key, path, text=entry.entry_id, file=entry.path)
     return out
@@ -555,7 +560,6 @@ def _chosen_unregistered(state: DesiredState, judgements: dict[str, Judgement], 
             elif moved is not None:
                 withheld.append(Withheld(key, member, retired=moved.entry.entry_id if moved.retired else None,
                                          moved=None if moved.retired else moved.entry.entry_id,
-                                         owner=None if moved.retired else moved.registry,
                                          moved_from=moved.recorded))
             else:
                 chosen.setdefault(key, {})[member] = None
@@ -1037,7 +1041,8 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
                    f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
-    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
+    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves
+                             or entry.state == BOUND and judgement.untold(number, path)):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",
                    "an unbound or pending entry", f"{entry_id} {state}",

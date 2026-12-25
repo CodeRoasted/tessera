@@ -6,7 +6,7 @@ allocated, or no such section: refused with its code; history the clone lacks: e
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from .. import quantity
@@ -641,9 +641,14 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == PENDING:
         held = "row" if registry.is_file else "file"
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
+        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
+        here = next((path for path in judgement.unregistered if path not in changed.inherited
+                     and changed.homeless(path) == parsed.number), None) if landed else None
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but its {held} "
                              f"{relink_path(registry, entry.row.locator)} is not in this tree"
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
+                             f"if this tree holds the document under another name: tessr relink {parsed.entry_id} "
+                             f"{operand(here)}" if here is not None else
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
     if entry.state in (UNBOUND, FOLLOWED):
@@ -655,9 +660,11 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == UNBOUND:
         titles = LastTitles(tree.git, index, judgement, state.coordinate)
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers,
-                                                                              titles.admit),
-                            state.default_ref if landed else None)
+        refused = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers_alone,
+                                                                            titles.admit),
+                                state.default_ref if landed else None)
+        remedy = changed.unbound_next(parsed.number)
+        raise refused if remedy is None else TesseraError(replace(refused.diagnostics[0], next=remedy))
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
         result["followed_from"] = entry.followed_from

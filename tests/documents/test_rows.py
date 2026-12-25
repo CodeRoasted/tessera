@@ -258,15 +258,19 @@ def test_ac64_table_rows_keyed_by_id(world):
     assert entries(world, repo, "roadmap")[4][3] == blob_of(world, repo, b"| RM-5 | Read \\| write |  |\n")
 
 
-def test_ac64_a_mint_meets_a_row_that_carries_the_next_id_and_has_not_landed(world):
-    """No number landed above the counter, so nothing stops the grant: the working tree's row holds the id it wins."""
+@pytest.mark.parametrize("title, end", [("First", ("bound", "docs/roadmap.md", [5, 5])),
+                                        ("Collides", ("E-RESOLVE-PENDING",))], ids=["its-title", "another-title"])
+def test_ac64_a_mint_meets_a_row_that_carries_the_next_id_and_has_not_landed(world, title, end):
+    """No number landed above the counter, so nothing stops the grant: the working tree's row holds the id it wins. The
+    number is that row's where the row has the title it was given under, and a second document's under any other
+    (ADR-5.2)."""
     repo = file_repo(world)
     (repo / "docs/roadmap.md").write_bytes(ROADMAP_TABLE.encode("utf-8"))
-    collision = world.tessr(repo, "mint", "roadmap", "Collides", "--json")
+    collision = world.tessr(repo, "mint", "roadmap", title, "--json")
     assert (collision.code, errors_of(collision)) == (1, [("E-MINT-EXISTS", "docs/roadmap.md#RM-1")]), \
         "an unadopted row already carries the next id; the number stays owned"
     assert (repo / "docs/roadmap.md").read_text("utf-8") == ROADMAP_TABLE, "nothing is written"
-    assert resolved(world, repo, "RM-1") == ("bound", "docs/roadmap.md", [5, 5]), \
+    assert resolved(world, repo, "RM-1") == end, \
         "the owned number's locator is the row that carries it, as a directory mint's is the existing file"
 
 

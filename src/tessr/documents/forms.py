@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..foundation.slug import DEFAULT_POLICY, slug
-from .markdown import Block, Document, front_matter_title, parse, plain_text
+from .markdown import Block, Document, front_matter_title, front_matter_title_lines, parse, plain_text
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
 _ANCHOR_SHAPED = re.compile(r"\{#\S*\}\Z")
@@ -847,6 +847,16 @@ def root_title(document: Document) -> str:
     """The root title of the entry `document` holds, parsed already, as `default_table` reads it: its root title
     heading's text on one line, else the title its front matter states, else empty."""
     return _root(document, "X-1", _structure(document)[0], False).title
+
+
+def body_text(data: bytes) -> str:
+    """A document's text less the lines of its root title (`root_title`), what is blank at the end of a line and around the
+    text left out."""
+    document = parse(data)
+    title = _structure(document)[0]
+    said = range(title.block.start_line - 1, title.block.end_line) if title is not None \
+        else front_matter_title_lines(document.source)
+    return "\n".join(line.text.rstrip() for at, line in enumerate(document.source) if at not in said).strip()
 
 
 def node_table(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str = DEFAULT_POLICY,

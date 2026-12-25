@@ -184,6 +184,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/citers", READ, _MCP),
     Endpoint("POST", "/v1/brief", READ, _MCP),
     Endpoint("POST", "/v1/check", READ, _MCP),
+    Endpoint("POST", "/v1/rewritten", READ),
     Endpoint("POST", "/v1/graph", READ),
     Endpoint("POST", "/v1/hint", READ, _MCP | _HINT),
     Endpoint("POST", "/v1/session", READ, _HINT),
@@ -284,35 +285,73 @@ AGENTS_NEXT = "tessr setup agents"
 """The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
 `notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
 `setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
-HOOK_CHECKS = {"pre-commit": "commits are", "pre-merge-commit": "merges are", "post-merge": "merge commits are"}
+HOOK_CHECKS = {"pre-commit": "commits are", "pre-merge-commit": "merges are", "post-merge": "merge commits are",
+               "post-rewrite": "rebases are"}
 """What each hook Tessera writes checks, as the notice at one it did not write says it (ADR-26.2.18), in the order
 `tessr setup hooks` reads, writes and prints them."""
 
 
-def hook_run(hook: str) -> str:
-    """The command the hook `hook` runs, its whole behaviour (ADR-26.2.18): git tells a hook nothing about which hook
-    it is, so each names itself by its command."""
+POST_REWRITE = "post-rewrite"
+"""The hook git runs once a rebase or an amend is made (ADR-26.2.18), the one it gives a word: `rebase` or `amend`."""
+
+
+def hook_command(hook: str) -> str:
+    """The command that is the whole behaviour of the hook `hook` (ADR-26.2.18), less the word git gives it: git tells a
+    hook nothing about which hook it is, so each names itself by its command."""
     return f"tessr system {hook}"
 
 
-def hook_gate_lines(hook: str) -> tuple[str, str]:
-    """The two lines that carry `hook`'s verdict to its exit (ADR-26.2.18), compared word by word: `exec` replaces the
-    shell, and `|| exit $?` leaves with the gate's code when it refuses."""
-    return f"exec {hook_run(hook)}", f"{hook_run(hook)} || exit $?"
+def hook_run(hook: str) -> str:
+    """The command as the hook runs it, `$1` after it where git gives the hook a word."""
+    return hook_command(hook) + (" $1" if hook == POST_REWRITE else "")
+
+
+def hook_exec(hook: str) -> str:
+    """The last line of the hook Tessera writes at `hook`: its command in the place of the shell, git's word quoted."""
+    return f"exec {hook_command(hook)}" + (' "$1"' if hook == POST_REWRITE else "")
+
+
+MADE_FIRST = ("post-merge", POST_REWRITE)
+"""The hooks git runs once the work is made, whose exit it ignores (ADR-26.2.18)."""
+
+
+def hook_stop_line(hook: str) -> str:
+    """The line that runs `hook`'s command and leaves with its code when it refuses."""
+    return f"{hook_run(hook)} || exit $?"
+
+
+def hook_line(hook: str) -> str:
+    """The line that runs `hook`'s command in a hook Tessera did not write (ADR-26.2.18). In one of `MADE_FIRST` it lets
+    the rest of that hook run, and leaves it the list git gives on the standard input."""
+    if hook not in MADE_FIRST:
+        return hook_stop_line(hook)
+    return hook_run(hook) + (" </dev/null" if hook == POST_REWRITE else "") + " || true"
+
+
+def hook_gate_lines(hook: str) -> tuple[str, ...]:
+    """The lines known to run `hook`'s command with its verdict (ADR-26.2.18), compared word by word, `"$1"` read as
+    `$1`: `exec`, which replaces the shell and which the hooks Tessera writes hold (`hook_exec`);
+    `hook_stop_line`; and `hook_line`."""
+    return f"exec {hook_run(hook)}", hook_stop_line(hook), hook_line(hook)
 
 
 def hook_gate_next(hook: str) -> str:
     """The `next:` of the notice at a `hook` Tessera did not write and does not recognise as running its command
     (ADR-26.2.18): the line that runs it, in that hook or in the hook manager's configuration."""
     return (f"make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
-            f'"{hook_run(hook)} || exit $?"')
+            f'"{hook_line(hook)}"')
 
 
 def hook_lost_next(hook: str) -> str:
     """The `next:` of the notice at a line of `hook` that runs a hook's command in another form, whose verdict may not
     reach the hook's exit (ADR-26.2.18, ADR-26.2.24.7): a line to write is a value, between double quotes, and no
     command; run as one, it would end the reader's shell when the check refuses."""
-    return f'make it the first command of that hook, after its #! line: "{hook_run(hook)} || exit $?"'
+    return f'make it the first command of that hook, after its #! line: "{hook_line(hook)}"'
+
+
+def hook_stops_next(hook: str) -> str:
+    """The `next:` of the notice at a line that ends `hook` at a finding, with commands below it (ADR-26.2.18)."""
+    return f'write that line: "{hook_line(hook)}"'
 
 
 INSTALL_LINE = "uv tool install tessr"
@@ -333,12 +372,14 @@ def hook_guard(hook: str, line: str) -> str:
     gives the hook holds no `tessr`, the commit, or for `pre-merge-commit` the merge, is refused with
     `E-HOOK-TESSR` and the install as its `next:`, printed by `printf '%s\\n'`, which prints each line as written, each
     quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing. The `post-merge` hook runs once the
-    merge commit exists, so it cannot refuse, and its line says that the merge it made is not checked. `line` is the
+    merge commit exists, and the `post-rewrite` hook once the rebase or the amend is made, so neither can refuse, and its
+    line says what is not checked. `line` is the
     install it names: `INSTALL_LINE` for the hook this build writes, one of `INSTALL_LINES_WRITTEN` for one an earlier
     build wrote."""
     said = {"pre-commit": "the commit is not checked and is refused",
             "pre-merge-commit": "the merge is not checked and is refused",
-            "post-merge": "the merge it made is not checked"}[hook]
+            "post-merge": "the merge it made is not checked",
+            POST_REWRITE: "what a rebase or an amend moved is not checked"}[hook]
     refusal = (f"tessr: error[E-HOOK-TESSR]: {hook}: this hook runs tessr, which is not on the PATH git gave it, so "
                f"{said}; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.")
     lines = " ".join(shlex.quote(printed) for printed in (refusal, f"  next: {line}"))
@@ -512,17 +553,12 @@ def moved_file(entry_id: str, recorded: str, retired: bool) -> str:
     return f"the file of {entry_id}, {'retired, ' if retired else ''}moved from {recorded}"
 
 
-def moved_document(entry_id: str, home: str) -> str:
-    """The words for a file that holds an active entry's document, moved where names changed hands (ADR-5.2): the
-    message of `check`'s finding (AC-28) and the reason an adoption withholds it say it in these words."""
-    return f"the document of {entry_id}, moved from {home}"
-
-
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the entry whose file it is, moved, the `storage` table the commit changes, or the history the
-    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
+    registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
+    `storage` table the commit changes, or the history the clone lacks to tell; or the id of another numbering its name
+    states (`"states"`, ADR-5.2), with the way to adopt it.
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
     if "states" in item:
         return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
@@ -538,9 +574,7 @@ def withheld_reason(item: dict[str, Any]) -> str:
     if "behind" in item:
         return f"{item['behind']} changed it since this branch forked"
     if "text" in item:
-        return f"the text of {item['text']}, whose file {item['file']} holds another"
-    if "moved" in item and "owner" not in item:
-        return moved_document(item["moved"], item["from"])
+        return f"it may be {item['text']}, whose file {item['file']} holds another text"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item or "moved" in item:
@@ -672,11 +706,16 @@ def coordinate_text(coordinate: dict[str, Any]) -> str:
     """A coordinate stamp as its line writes it after `coordinate: `, and as a declaration's ledger commit
     records the working tree it previewed."""
     if coordinate["tree"] == "commit":
-        return (f"commit {coordinate['commit']}" if coordinate["commit"] is not None
+        return (f"commit {coordinate['commit']}{was_text(coordinate)}" if coordinate["commit"] is not None
                 else "none (the default branch's configuration did not load)")
     text = (f"{coordinate['tree']} at {coordinate['head']}, "
             f"{quantity(coordinate['differ'], 'path differs', 'paths differ')}")
-    return text + (f" (digest {coordinate['digest']})" if coordinate["digest"] else "")
+    return text + (f" (digest {coordinate['digest']})" if coordinate["digest"] else "") + was_text(coordinate)
+
+
+def was_text(coordinate: dict[str, Any]) -> str:
+    """What ends a stamp's tree part when the request named the old tips of a rewritten work (`--was`, ADR-8.2)."""
+    return "".join(f", was {commit[:12]}" for commit in coordinate.get("was", ()))
 
 
 HORIZON_LIMIT = "an old id outside the repository now points at a different document"

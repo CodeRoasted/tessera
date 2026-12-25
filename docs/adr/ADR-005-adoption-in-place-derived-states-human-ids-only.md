@@ -699,8 +699,11 @@ guessing which file a vanished one became.
       that Entry, in `check` and in `resolve`, names `<its file>`, never the file asked about.
     - Nothing is asked where the default branch holds the Entry's file as the tree does, and holds none of the others.
   - **While one of these two questions stands,** a line that puts the Entry at either file is no `E-MOVES-LINE`, whose
-    `next:` would delete a true line. No notice names the Entry. On the default branch, `sync` records nothing of it: a
-    false line, once recorded, could no longer be taken back by its deletion.
+    `next:` would delete a true line. No notice names the Entry. No `sync` run in a working tree that asks records a
+    place for it, on any branch: neither `tessr sync` nor the one that `adopt`, the commit hook and other commands run
+    first. On the default branch, a false line, once recorded, could no longer be taken back by its deletion. On a
+    branch, the place of a landed line, recorded by the adoption that is the answer, would have that adoption refused. A
+    clone whose tree asks nothing still records it.
   - **A blank gets no such question.** An empty file, a text that the default branch holds at two paths, or a text
     recorded for two entries says nothing of whose it is: its copy is adopted as any new file. So is a branch's copy of
     a text recorded for an Entry whose file the default branch has rewritten since, as a template filled in, then copied

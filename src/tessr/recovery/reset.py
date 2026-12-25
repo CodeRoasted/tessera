@@ -31,7 +31,7 @@ from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
 from ..registries.held_head import Choice, Known
-from ..registries.entries import judge, proven_path, stated_number
+from ..registries.entries import judge, proven_path, relink_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
 from ..registries.converge import check_unaccepted
@@ -525,6 +525,7 @@ class Reset:
             "kept": [registry.entry_id(number) for number in kept],
             "kept_by_path": [{"id": registry.entry_id(number), "number": number,
                               "path": place if registry.is_file else registry.repo_path(place)} for number, place in by_path],
+            **self._kept_twice(registry, heads, kept, rows),
             "retired": [registry.entry_id(number) for number in retired],
             "removed": [registry.entry_id(number) for number in removed],
             "released": [{"id": registry.entry_id(number), "number": number, "reason": reason,
@@ -546,6 +547,20 @@ class Reset:
                     tuple(sorted(successors.items())), tuple(number for number, _ in released),
                     tuple(sorted({pair for head in heads for pair in head.drafts})), tuple(read_from),
                     acts=ledger.joined_acts(heads, rows.values(), (), lambda head, row: row.number))
+
+    def _kept_twice(self, registry: Registry, heads: list[LedgerHead], kept: list[int], rows: dict[int, Row]) -> dict[str, Any]:
+        """The kept numbers that two histories gave to one place under titles that differ, each with those titles
+        (ADR-13.2); nothing where there is none. A title that both recorded, or none in one, says nothing."""
+        if len(heads) < 2:
+            return {}
+        given = [ledger.granted_titles(self.git, registry.key, head.commit) for head in heads]
+        out = []
+        for number in kept:
+            named = [dict.fromkeys(titles[number]) for titles in given if titles.get(number)]
+            if len(named) > 1 and not set(named[0]).intersection(*named[1:]):
+                out.append({"id": registry.entry_id(number), "number": number, "path": relink_path(registry, rows[number].locator),
+                            "titles": list(dict.fromkeys(title for titles in named for title in titles))})
+        return {"kept_twice": out} if out else {}
 
     def _joined(self, request: Request, registry: GlobalRegistry, common: dict[str, Any], remote_head: str | None,
                 parents: list[tuple[str, str, LedgerHead | None]], unread: dict[str, tuple[str, ...]],

@@ -119,14 +119,17 @@ def refusal(kind: str, number: int, standing: str, was: str, title: str, main: s
             choice(kind, number, was, title) if asks else way_out(kind, number, title))
 
 
-def told(kind: str, number: int, was: str, title: str, how: str, main: str = "origin/main") -> tuple[dict, list[str]]:
+def told(kind: str, number: int, was: str, title: str, how: str, main: str = "origin/main", of: int | None = None
+         ) -> tuple[dict, list[str]]:
     """The item of `retitled` and the printed lines of `notice[title]`: `landed` where the default branch holds the
-    document, `asks` where it does not, `line` where the tree holds the relink line."""
+    document, or held it, `asks` where it never did, `line` where the tree holds the relink line. `of` is the number whose
+    title the document has now."""
     item = {"id": f"COIN-{number}", "path": place(kind, number), "was": was, "title": title}
     end = "if this is another document, it needs a number of its own"
     head = f"tessr: notice[title]: COIN-{number} "
     if how == "landed":
-        return {**item, "on": main}, [f'{head}was "{was}" on {main} and is "{title}" here; {end}']
+        whose, of_ = (f", the title of COIN-{of}", {"of": f"COIN-{of}"}) if of else ("", {})
+        return {**item, "on": main, **of_}, [f'{head}was "{was}" on {main} and is "{title}" here{whose}; {end}']
     if how == "line":
         return item, [f'{head}was given to "{was}" and is "{title}" here; {end}']
     then = f"if it is still that document: {relink(kind, number)}; if it is another: {way_out(kind, number, title)}"

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cache, cached_property
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, Registry, registries_at_many
@@ -75,6 +75,14 @@ def _file_document(registry: Registry, data: bytes) -> Document:
 
 def _row_document(data: bytes, row: FileRow) -> Document:
     return Document(data[row.start:row.end], title_line(row.title))
+
+
+def _rows_by_number(data: bytes, table: RowTable) -> dict[int, tuple[Document, ...]]:
+    out: dict[int, tuple[Document, ...]] = {}
+    for row in (*table.rows, *table.duplicates):
+        if row.number is not None:
+            out[row.number] = (*out.get(row.number, ()), _row_document(data, row))
+    return out
 
 
 def says_number_alone(registry: Registry, row: Row) -> bool:
@@ -151,9 +159,9 @@ class SecondDocument:
 
 @dataclass(frozen=True)
 class Retitled:
-    """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: the
-    default branch holds the document; `asks`: a squash or an amend would make `check` ask whose document it is, which
-    the `relink` line of the place answers."""
+    """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: `was`
+    is a title that the default branch holds or held; `asks`: a squash or an amend would make `check` ask whose document it
+    is, which the `relink` line of the place answers; `of`: the Entry whose document's title it now is."""
 
     registry: Registry
     number: int
@@ -162,6 +170,7 @@ class Retitled:
     title: str
     landed: bool
     asks: bool
+    of: str | None = None
 
     @property
     def entry_id(self) -> str:
@@ -169,9 +178,11 @@ class Retitled:
 
     def to_json(self, default_ref: str) -> dict[str, str]:
         out = {"id": self.entry_id, "path": self.member, "was": self.was, "title": self.title}
+        if self.of is not None:
+            out["of"] = self.of
         if self.landed:
             out["on"] = default_ref
-        elif self.asks:
+        if self.asks:
             out["next"] = (f"if it is still that document: tessr relink {self.entry_id} {operand(self.member)}; if it is "
                            f"another: {own_number(self.registry, self.entry_id, self.title)}")
         return out
@@ -188,7 +199,7 @@ class _Commits:
         self.git, self.index, self.judgement, self.default = git, index, judgement, default
         self._folders: dict[tuple[str, str], str | None] = {}
         self._names: dict[str, dict[str, str]] = {}
-        self._tables: dict[tuple[str, str], RowTable] = {}
+        self._rows: dict[tuple[str, str], dict[int, tuple[Document, ...]]] = {}
         self._files: dict[str, Document] = {}
 
     @cached_property
@@ -196,7 +207,7 @@ class _Commits:
         """The registry as the default branch declares it, None where the judged tree declares it alike."""
         ours, tree = self.judgement.registry, self.judgement.tree
         spec = f"{self.default}:{REGISTRIES_FILE}"
-        if self.git.read_paths([spec])[spec] == tree.read(REGISTRIES_FILE):
+        if self.git.read_paths([spec])[spec] == tree.shown(REGISTRIES_FILE):
             return None
         declared = (registries_at_many(self.git, [self.default])[self.default] or {}).get(ours.key)
         if declared is None or declared.is_file != ours.is_file:
@@ -236,14 +247,14 @@ class _Commits:
             if blob not in self._files:
                 self._files[blob] = _file_document(registry, self.git.read_paths([blob])[blob])
             return (self._files[blob],)
-        data = self.git.read_paths([blob])[blob]
-        if (registry.prefix + registry.path, blob) not in self._tables:
+        slot = registry.prefix + registry.path, blob
+        if slot not in self._rows:
+            data = self.git.read_paths([blob])[blob]
             # Only the default branch's own version is worth a record: the walk's versions are read for a suspect alone.
-            self._tables[registry.prefix + registry.path, blob] = self.index.rows(data, registry) \
-                if commit == self.default else read_rows(data, registry.rows, registry.prefix, list(registry.peers),
-                                                         registry.slugs, registry.former)
-        table = self._tables[registry.prefix + registry.path, blob]
-        return tuple(_row_document(data, row) for row in (*table.rows, *table.duplicates) if row.number == number)
+            table = self.index.rows(data, registry) if commit == self.default else read_rows(
+                data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+            self._rows[slot] = _rows_by_number(data, table)
+        return self._rows[slot].get(number, ())
 
     def held(self, numbers: list[int], keys_seen: KeysSeen) -> dict[int, tuple[Document, ...]]:
         """Every document that the first-parent history of the default branch has held at each place, the newest first:
@@ -258,7 +269,7 @@ class _Commits:
         paths = sorted({self.path(each, number) for each in declared for number in numbers})
         ids = f"({'|'.join(registry.prefixes)})-({'|'.join(map(str, numbers))})([^0-9]|$)"
         commits = self.git.check(
-            "--no-replace-objects", "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
+            "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
             "--root", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             *([f"-G{ids}"] if registry.is_file else []), self.default, "--",
             *(f":(literal){path}" for path in paths)).text.split()
@@ -356,7 +367,7 @@ def _above(git: Git, heads: tuple[str, ...], default: str) -> dict[str, tuple[st
         return {}
 
     def listed() -> dict[str, tuple[str, ...]]:
-        out = git.check("--no-replace-objects", "rev-list", "--parents", *heads, f"^{default}").text
+        out = git.check("rev-list", "--parents", *heads, f"^{default}").text
         return {commit: tuple(parents) for commit, *parents in (line.split() for line in out.splitlines())}
 
     return remembered(("kept-places-commits", str(git.worktree), heads, default), listed)
@@ -368,13 +379,13 @@ GRANTED_TITLES = "granted-titles"
 """The derived index's record of the titles a Ledger's head gave its numbers under (`ledger.granted_titles`)."""
 
 
-def _given(git: Git, index: DerivedIndex, registry: Registry, head: str) -> dict[int, list[str]]:
+def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -> dict[int, list[str]]:
     """The titles each number was given under, the newest first, as a read of its document gives them: a row's title is
     the plain text of what a mint was asked, a file's the text itself."""
     key = {"head": head}
     stored = index.get(GRANTED_TITLES, key)
     if stored is None:
-        stored = {str(number): titles for number, titles in sorted(granted_titles(git, head).items())}
+        stored = {str(number): titles for number, titles in sorted(granted_titles(git, registry.key, head).items())}
         index.put(GRANTED_TITLES, key, stored)
     return {int(number): [title_line(plain_text(title, {}) if registry.is_file else title) for title in titles]
             for number, titles in stored.items()}
@@ -389,7 +400,7 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         return
     commits = _Commits(git, index, judgement, default)
     if registry.is_file and judgement.rows.duplicates:
-        judgement.twins = _twins(judgement, commits, _given(git, index, registry, head.commit))
+        judgement.twins = _twins(judgement, commits, given_titles(git, index, registry, head.commit))
     if tree.kind == "commit" and tree.commit == default:
         return
     here, absent = _suspects(git, index, judgement, commits)
@@ -397,7 +408,7 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         return
     branch = _Branch(git, judgement, commits, here)
     lives = {number: life for number in sorted([*here, *absent]) if (life := branch.life(number)).own}
-    given = _given(git, index, registry, head.commit)
+    given = given_titles(git, index, registry, head.commit)
     landed = {number: commits.at(default, number) for number in lives}
     told: dict[int, list[str]] = {number: [document.title for document in landed[number]] + given.get(number, [])
                                   for number in lives}
@@ -427,8 +438,8 @@ def keep(git: Git, index: DerivedIndex, judgement: Judgement, default: str | Non
         if its_own or lined:
             if now is not None and now.title not in {*recorded, *(document.title for document in life.had)}:
                 judgement.retitled.append(Retitled(
-                    registry, number, entry.member, was or next(iter(given.get(number, [])), None) or last, now.title,
-                    bool(landed[number]), not (landed[number] or retired or lined)))
+                    registry, number, entry.member, was or last or given[number][-1], now.title,
+                    bool(was or last), not (landed[number] or retired or lined)))
                 if lined:
                     judgement.entries[number] = replace(entry, state=RELINKED)
             continue
@@ -452,36 +463,38 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
               if number not in doubled and entry.row is not None and says_number_alone(registry, entry.row)}
     standing = {number: entry for number, entry in judged.items()
                 if entry.path is not None and entry.state in (BOUND, RETIRED)}
-    here = _standing(git, judgement, commits, standing)
-    given: dict[int, list[str]] | None = None
-    suspects = {}
-    for number, document in here.items():
+    given = cache(lambda: given_titles(git, index, registry, head.commit))
+
+    def suspect(number: int, document: Document) -> bool:
         titles = [each.title for each in commits.at(commits.default, number)]
         if not document.title or not titles and _records(git, head.row(number), document):
-            continue
-        if not titles:
-            given = _given(git, index, registry, head.commit) if given is None else given
-            titles = given.get(number, [])
-        if document.title not in titles:
-            suspects[number] = document
+            return False
+        return document.title not in (titles or given().get(number, []))
+
+    suspects = _standing(git, judgement, commits, standing, suspect)
     absent = [number for number, entry in judged.items() if entry.row.state == ACTIVE and (
         entry.state == UNBOUND or entry.state == REMOVED
         or entry.state == FOLLOWED and not _followed_own(judgement, commits, number))]
     return suspects, absent
 
 
-def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict) -> dict[int, Document]:
-    """The document at each place of `standing` that differs from what the default branch holds in the same file."""
+def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict,
+              suspect: Callable[[int, Document], bool]) -> dict[int, Document]:
+    """The document at each place of `standing` that differs from what the default branch holds in the same file, and is a
+    `suspect`. A file is read as it stands on the disk, then as git would commit it where that leaves it one."""
     registry, tree = judgement.registry, judgement.tree
     if registry.is_file:
         if not standing or commits.blob(commits.default, registry.path) == git.object_oid("blob", judgement.data):
             return {}
-        return {row.number: _row_document(judgement.data, row) for row in judgement.rows.rows if row.number in standing}
-    blobs = tree.blobs([entry.path for entry in standing.values()])
-    changed = {number: entry.path for number, entry in standing.items()
-               if commits.blob(commits.default, entry.path) != blobs[entry.path]}
+        rows = {row.number: _row_document(judgement.data, row) for row in judgement.rows.rows if row.number in standing}
+        return {number: document for number, document in rows.items() if suspect(number, document)}
+    differing = set(tree.differing_from({entry.path: commits.blob(commits.default, entry.path)
+                                         for entry in standing.values()}))
+    changed = {number: entry.path for number, entry in standing.items() if entry.path in differing
+               and suspect(number, _file_document(registry, tree.shown(entry.path) or b""))}
     texts = tree.read_many(list(changed.values())) if changed else {}
-    return {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    documents = {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    return {number: document for number, document in documents.items() if suspect(number, document)}
 
 
 def _followed_own(judgement: Judgement, commits: _Commits, number: int) -> bool:
@@ -549,7 +562,7 @@ class LastTitles:
         landed = self.landed(number)
         if landed is not None or head is None or head.projected or not head.commit:
             return landed or None
-        return next(iter(_given(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
+        return next(iter(given_titles(self.git, self.index, self.judgement.registry, head.commit).get(number, [])), None)
 
     def title(self, member: str) -> str:
         """The title of the candidate `member`, an id of the registry before it left out."""

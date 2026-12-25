@@ -2,7 +2,7 @@
 rewrite, a new title, a template filled in, the host's squash, one's own, an amend, a rebase, a merge by hand, a
 cherry-pick, a branch that is behind, a validated draft. Each is judged once in its three kinds of place, with all that
 `check` says of it: no finding, and the changed title told where the branch changed one. The pair of each of them, a
-second document refused, is in `test_places_taken.py`."""
+second document refused, is in `test_kept_places_taken.py`."""
 
 from __future__ import annotations
 

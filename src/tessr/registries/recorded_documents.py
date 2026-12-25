@@ -1,0 +1,250 @@
+"""What the Ledger says each number names (ADR-5.2, *A number stays with its document when names change hands*): every text
+its rows recorded, the titles of those texts and the titles it was given under, and every place it was recorded at. A
+commit says which file stood at a name once; this alone says whose a document is, wherever it stands.
+
+The rows are those of every commit of the Ledger, a join's every parent followed, in the order of `ledger.ordered`."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from functools import cached_property
+from typing import Any
+
+from ..config.config import Registry
+from ..documents.forms import body_text
+from ..documents.markdown import front_matter_end, parse
+from ..foundation.errors import literal, quoted
+from ..foundation.gitio import Git, remembered
+from .index import DerivedIndex
+from .kept_places import document_title, entry_title, given_titles
+from .ledger import VACATED, LedgerHead, ordered, read_heads, title_line
+
+RECORDS = "ledger-records"
+"""The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
+RECORDED_TITLES = "recorded-titles"
+"""The derived index's record of the title of each text a Ledger recorded, by its blob."""
+TITLES = "titles"
+"""The derived index's record of the title of one other document, by its blob."""
+HEADS_READ = 64
+"""How many commits of a Ledger are held in memory at once while its records are read."""
+TEXTS_READ = 256
+"""How many recorded texts are held in memory at once while their titles are read."""
+
+FIRST_LINE = 60
+"""How many characters of a document's first line a message quotes."""
+
+Record = tuple[str, str]
+"""What a Ledger commit records of one Entry: its locator and its blob."""
+Bytes = Callable[[], bytes | None]
+"""The bytes of a document that git may not store yet, a file of the working tree's."""
+
+
+class RecordedDocuments:
+    """The record of one directory registry at one Ledger head. A number that the head records released or removed names
+    no document. A text or a title recorded for two entries says only that a document is no third one's."""
+
+    def __init__(self, git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead):
+        self.git, self.index, self.registry, self.head = git, index, registry, head
+        self._read: dict[str, str] = {}
+        self._obtained: dict[str, bool] = {}
+
+    # -- what is recorded ------------------------------------------------------------------------------------------------
+
+    @cached_property
+    def _records(self) -> dict[int, list[Record]]:
+        ended = {row.number for row in self.head.rows if row.state in VACATED}
+        return {number: records for number, records in recorded(self.git, self.index, self.head).items()
+                if number not in ended}
+
+    @cached_property
+    def _given(self) -> dict[int, list[str]]:
+        return given_titles(self.git, self.index, self.registry, self.head.commit)
+
+    @cached_property
+    def _by_text(self) -> dict[str, frozenset[int]]:
+        return _gathered((blob, number) for number, records in self._records.items() for _, blob in records)
+
+    @cached_property
+    def _by_title(self) -> dict[str, frozenset[int]]:
+        known = self._recorded_titles
+        return _gathered((title, number) for number, records in self._records.items() for title in
+                         (*self._given.get(number, ()), *(known.get(blob, "") for _, blob in records)))
+
+    @cached_property
+    def _recorded_titles(self) -> dict[str, str]:
+        """The title of each recorded text that this clone holds, an id of the registry before it left out."""
+        key = {"registry": self.registry.key}
+        kept = dict(self.index.get(RECORDED_TITLES, key) or {})
+        unread = [blob for blob in self._by_text if blob not in kept]
+        for start in range(0, len(unread), TEXTS_READ):
+            read = self._texts(unread[start:start + TEXTS_READ])
+            kept.update((blob, document_title(data)) for blob, data in read.items())
+        if any(blob in kept for blob in unread):
+            self.index.put(RECORDED_TITLES, key, kept)
+        return {blob: self._shown(title) for blob, title in kept.items()}
+
+    @cached_property
+    def empty(self) -> str:
+        """The blob of an empty document."""
+        return self.git.object_oid("blob", b"")
+
+    def places(self, number: int) -> frozenset[str]:
+        """Every locator the Ledger recorded for the entry, the current one included."""
+        return frozenset(locator for locator, _ in self._records.get(number, ()))
+
+    # -- the title of a text ---------------------------------------------------------------------------------------------
+
+    def _shown(self, title: str) -> str:
+        return title_line(entry_title(self.registry, title))
+
+    def title(self, blob: str, read: Bytes | None = None) -> str:
+        """The title of the document whose text is `blob`, on one line, an id of the registry before it left out; empty for
+        one with none, or that this clone does not hold."""
+        if blob not in self._read:
+            kept = self.index.get(TITLES, {"blob": blob})
+            if kept is None:
+                data = read() if read is not None else self._texts([blob]).get(blob)
+                if data is None:
+                    return ""
+                kept = {"title": document_title(data)}
+                self.index.put(TITLES, {"blob": blob}, kept)
+            self._read[blob] = self._shown(kept["title"])
+        return self._read[blob]
+
+    def title_of_entry(self, number: int, blob: str) -> str:
+        """The title of the entry's document, whose text is `blob`: the one it was given under last where this clone lacks
+        that text."""
+        return self.title(blob) or ("" if self.held(blob) else next(iter(self._given.get(number, ())), ""))
+
+    def said(self, number: int, blob: str) -> str:
+        """What a person can know the entry's recorded document `blob` by, said of the entry: its title, else its first
+        line of text; empty where this clone lacks the text and the entry was given under no title."""
+        if title := self.title_of_entry(number, blob):
+            return f"was {quoted(title)}"
+        data = self._texts([blob]).get(blob)
+        if data is None:
+            return ""
+        lines = parse(data).source
+        line = next((title_line(line.text) for line in lines[front_matter_end(lines):] if line.text.strip()), "")
+        if not line:
+            return "was a page with no text"
+        return f"began {literal(line if len(line) <= FIRST_LINE else line[:FIRST_LINE] + '…')}"
+
+    def retitled(self, blob: str, was: str, read: Bytes | None = None) -> bool:
+        """Whether the document `blob` is the text `was` under another title, a text that is not empty."""
+        body = self._body(blob, read)
+        return bool(body) and body == self._body(was)
+
+    def _body(self, blob: str, read: Bytes | None = None) -> str:
+        data = read() if read is not None else self._texts([blob]).get(blob) if blob else None
+        return body_text(data) if data is not None else ""
+
+    def held(self, blob: str) -> bool:
+        """Whether this clone holds the text: a mint records one that no commit may ever hold."""
+        return self._stored([blob]) == [blob]
+
+    def _texts(self, blobs: list[str]) -> dict[str, bytes]:
+        """The bytes of those of `blobs` that this clone holds."""
+        read = self.git.read_paths(self._stored(blobs))
+        return {blob: data for blob, data in read.items() if data is not None}
+
+    def _stored(self, blobs: list[str]) -> list[str]:
+        """Those of `blobs` that this clone holds, once those that a partial clone left out are fetched."""
+        unasked = [blob for blob in blobs if blob not in self._obtained]
+        if unasked:
+            obtained = self.git.recorded(unasked)
+            self._obtained.update((blob, blob in obtained) for blob in unasked)
+        return [blob for blob in blobs if self._obtained[blob]]
+
+    def has_title(self, number: int, title: str) -> bool:
+        """Whether `title` is one that the entry was given under, or the title of a text recorded for it."""
+        return bool(title) and (title in self._given.get(number, ()) or any(
+            title == self.title(blob) for blob in dict.fromkeys(blob for _, blob in self._records.get(number, ()))))
+
+    # -- whose a document is ---------------------------------------------------------------------------------------------
+
+    def holds(self, number: int, blob: str | None) -> bool:
+        """Whether the text is recorded for the entry, for another too or not."""
+        return blob is not None and number in self._by_text.get(blob, ())
+
+    def knows(self, blob: str) -> bool:
+        """Whether the text is recorded for an entry, one or more."""
+        return blob in self._by_text
+
+    def knows_title(self, title: str) -> bool:
+        """Whether an entry was given under the title, or a text of that title is recorded for one."""
+        return title in self._by_title
+
+    def of_text(self, blob: str) -> int | None:
+        """The one entry that the text is recorded for; None for none, or for two."""
+        return _alone(self._by_text.get(blob, frozenset()))
+
+    def owner(self, blob: str, read: Bytes | None = None) -> int | None:
+        """The one entry whose document it is, by its text, else by its title; None where nothing says one."""
+        if blob in self._by_text:
+            return self.of_text(blob)
+        title = self.title(blob, read)
+        return _alone(self._by_title.get(title, frozenset())) if title else None
+
+    def of_another(self, number: int, blob: str, read: Bytes | None = None) -> bool:
+        """Whether the document is recorded for others, one or more, and not for entry `number`. The entry's own title is
+        asked first: a document that keeps it needs no title of any other."""
+        if blob in self._by_text:
+            return number not in self._by_text[blob]
+        title = self.title(blob, read)
+        return bool(title) and not self.has_title(number, title) and title in self._by_title
+
+    def untold(self, blob: str, read: Bytes | None = None) -> bool:
+        """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""
+        return blob not in self._by_text and not self.title(blob, read)
+
+    def text_of_another(self, number: int, blob: str) -> bool:
+        """`of_another`, by the text alone."""
+        return blob in self._by_text and number not in self._by_text[blob]
+
+
+def recorded_documents(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead) -> RecordedDocuments:
+    """The record of `registry` at `head`, one for a request: what it computed ends with the request (ADR-29.2.2)."""
+    return remembered(("recorded-documents", git.reader_key, registry, head.commit),
+                      lambda: RecordedDocuments(git, index, registry, head))
+
+
+def _alone(numbers: frozenset[int]) -> int | None:
+    return next(iter(numbers)) if len(numbers) == 1 else None
+
+
+def _gathered(pairs: Iterable[tuple[str, int]]) -> dict[str, frozenset[int]]:
+    out: dict[str, set[int]] = {}
+    for value, number in pairs:
+        if value:
+            out.setdefault(value, set()).add(number)
+    return {value: frozenset(numbers) for value, numbers in out.items()}
+
+
+# -- the records of a Ledger -----------------------------------------------------------------------------------------
+
+def recorded(git: Git, index: DerivedIndex, head: LedgerHead) -> dict[int, list[Record]]:
+    """Every locator and blob the Ledger whose head is `head` recorded for each number, each once, in the order of the
+    Ledger's commits. A commit that is no Ledger commit records nothing. The record kept for an earlier head on the
+    same line of commits is continued, so each commit is read once."""
+    key = {"registry": head.registry}
+    kept = index.get(RECORDS, key)
+    if kept is not None and kept["head"] == head.commit:
+        return _by_number(kept["rows"])
+    commits, continued = ordered(git, head.registry, head.commit, kept["head"] if kept is not None else None)
+    rows = {(number, locator, blob): None for number, locator, blob in (kept["rows"] if continued else ())}
+    for start in range(0, len(commits), HEADS_READ):
+        read = read_heads(git, commits[start:start + HEADS_READ])
+        for commit in commits[start:start + HEADS_READ]:
+            found = read[commit]
+            if found is not None and found.registry == head.registry:
+                rows.update(((row.number, row.locator, row.blob), None) for row in found.rows if row.locator)
+    index.put(RECORDS, key, {"head": head.commit, "rows": [list(row) for row in rows]})
+    return _by_number(rows)
+
+
+def _by_number(rows: Iterable[Any]) -> dict[int, list[Record]]:
+    out: dict[int, list[Record]] = {}
+    for number, locator, blob in rows:
+        out.setdefault(number, []).append((locator, blob))
+    return out

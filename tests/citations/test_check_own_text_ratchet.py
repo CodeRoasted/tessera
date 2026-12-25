@@ -140,7 +140,7 @@ def test_ac598_a_later_commit_that_puts_the_old_texts_back_passes(world):
 def test_ac598_the_refusal_of_a_changed_old_text_is_the_one_a_new_entry_gets(world):
     """Word for word the finding of the same text in an Entry added after B, its place and its number aside."""
     repo = notes_at_p(world)
-    minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
+    minted = ok(world.tessr(repo, "mint", "notes", TITLE.split(" — ")[1], "--json"), "mint NOTE-3").json()
     text = CHANGED["a-letter-added"][0]()
     write_lf(repo / minted["path"], text.replace("NOTE-1", "NOTE-3"))
     found = {error["location"].split(":")[0]: [] for error in errors_of(staged(world, repo, {1: text}))}
@@ -288,14 +288,14 @@ def shaped(result) -> list[tuple[str, str]]:
 def test_a_new_entry_holding_an_exact_copy_of_an_old_file_passes(world):
     # refs: AC-598, AC-612
     repo = notes_at_p(world)
-    minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
+    minted = ok(world.tessr(repo, "mint", "notes", TITLE.split(" — ")[1], "--json"), "mint NOTE-3").json()
     assert minted["path"] == note(3)
     assert shaped(staged(world, repo, {3: ONE})) == []
 
 
 def test_ac598_a_new_entry_holding_the_text_of_an_old_one_is_refused_at_each_text_over_the_cap(world):
     repo = notes_at_p(world)
-    minted = ok(world.tessr(repo, "mint", "notes", "Three", "--json"), "mint NOTE-3").json()
+    minted = ok(world.tessr(repo, "mint", "notes", TITLE.split(" — ")[1], "--json"), "mint NOTE-3").json()
     assert minted["path"] == note(3)
     assert read(staged(world, repo, {3: ONE.replace("NOTE-1", "NOTE-3")}), CAP) == {3: AS_NEW}
 

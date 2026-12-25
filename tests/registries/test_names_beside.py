@@ -151,7 +151,7 @@ def test_a_file_that_states_a_pending_number_is_relinked_to_it_whoever_had_its_t
     assert names.lines().get((UNREGISTERED, at("DEC-7-moved"))) == relink(7, "DEC-7-moved")
 
 
-REASON = f"withheld\t{at('third')}\t(the text of DEC-5, whose file {at('old')} holds another)"
+REASON = f"withheld\t{at('third')}\t(it may be DEC-5, whose file {at('old')} holds another text)"
 
 
 def test_the_adoption_of_the_folder_withholds_a_text_beside_its_home(world):

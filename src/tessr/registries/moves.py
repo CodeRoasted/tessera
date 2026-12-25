@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -311,19 +311,22 @@ class Moves:
         """Each `relink` line: the line, the entry's id and the path (`<file>#<key>` for a row), in file order."""
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELINK)]
 
-    def relink_conflicts(self, recorded: Callable[[str], str | None]) -> list[tuple[Line, str, str, list[Line]]]:
+    def relink_conflicts(self, recorded: Callable[[str], str | None], old: Collection[int] = ()
+                         ) -> list[tuple[Line, str, str, list[Line]]]:
         """Each `relink` line whose id another line relinks to a different path, with the lines it conflicts with; a
-        line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none."""
-        found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines if recorded(entry_id) != path]
+        line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none, nor is one
+        of the numbers `old` (`entries.old_lines`)."""
+        found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines
+                 if recorded(entry_id) != path and line.number not in old]
         return [(line, entry_id, path, others) for line, entry_id, path in found
                 if (others := [other for other, named, elsewhere in found if named == entry_id and elsewhere != path])]
 
-    def relinks(self, recorded: Callable[[str], str | None]) -> dict[str, str]:
+    def relinks(self, recorded: Callable[[str], str | None], old: Collection[int] = ()) -> dict[str, str]:
         """The relinks a tree holding the file follows: each id's path, a line naming the entry's recorded locator
-        left out as inert, and an id two other lines relink to different paths left out (`relink_conflicts`)."""
-        conflicted = {entry_id for _, entry_id, _, _ in self.relink_conflicts(recorded)}
-        return {entry_id: path for _, entry_id, path in self.relink_lines
-                if entry_id not in conflicted and recorded(entry_id) != path}
+        left out as inert, one of the numbers `old` too, and an id two other lines relink to different paths left out (`relink_conflicts`)."""
+        conflicted = {entry_id for _, entry_id, _, _ in self.relink_conflicts(recorded, old)}
+        return {entry_id: path for line, entry_id, path in self.relink_lines
+                if entry_id not in conflicted and recorded(entry_id) != path and line.number not in old}
 
     def released_lines(self) -> list[tuple[Line, str, str]]:
         """Each `released` line: the line, the released id and the id its document was adopted again under."""
@@ -398,6 +401,10 @@ def relink_refused(line: int, entry_id: str, held: str, path: str) -> Diagnostic
                       f"this line of the moves file relinks {entry_id} to another path; nothing is written",
                       f"one path per entry, as this relink says {path}", f"{held} at line {line}",
                       relink_conflict_next(entry_id), path=MOVES_FILE)
+
+
+LINE_ELSEWHERE_NEXT = f"edit or delete the line of {MOVES_FILE} that says where it is"
+"""The act of a `next:` that would offer an entry a file while a `relink` line takes that entry elsewhere (ADR-5.2)."""
 
 
 def relink_conflict_next(entry_id: str) -> str:

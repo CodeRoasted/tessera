@@ -6,10 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from support.check import shim
-from support.exchanged import (ACTS, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, at, document, exchanged, new_text, beside, offers,
-                               own, plan, relink, relinks, with_its_lines)
-from support.world import run_bounded
+from support.exchanged import (ACTS, ADOPTING, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, actions, answered, at, back_in_a_round,
+                               beside, changed_or_right, document, exchanged, hooked, new_text, offers, own, plan, refused,
+                               relink, relinks, with_its_lines)
 
 BACK = f"git mv {at('other')} {at('old')}"
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -75,7 +74,7 @@ def test_a_document_put_over_anothers_gets_the_choice_and_the_other_entry_no_fin
     names = put_over(world, commits)
     [error] = names.errors()
     assert (error["code"], error["location"], error["next"]) == (UNBOUND, at("old"), OVER)
-    assert error["message"].endswith(f"its document stands at {at('other')}, over DEC-6's, which no file here holds")
+    assert error["message"].endswith(f'its document, "{SUBJECTS[5]}", stands at {at("other")}, over DEC-6\'s, which no file here holds')
     ends = names.ends(5, 6)
     assert ends["DEC-5"][1] == OVER and ends["DEC-6"] == (at("other"), SUBJECTS[5])
 
@@ -200,10 +199,11 @@ def test_beside_a_shift_the_file_of_a_pending_entry_keeps_its_own_relink(world):
     assert (lines.get((UNBOUND, at("old"))), lines.get((UNREGISTERED, at("third")))) == (relink(5, "other"), relink(6, "third"))
 
 
-def test_a_shift_whose_last_file_was_edited_puts_the_first_name_back(world):
+def test_a_shift_whose_last_file_was_edited_and_retitled_puts_the_first_name_back(world):
     # refs: AC-28
     names = exchanged(world, "shift")
     names.append("third")
+    names.retitle("third")
     names.git("add", "-A")
     assert names.lines() == {(UNBOUND, at("old")): BACK, (UNREGISTERED, at("third")): BACK}
     names.run(BACK)
@@ -211,13 +211,14 @@ def test_a_shift_whose_last_file_was_edited_puts_the_first_name_back(world):
     assert set(lines) == {(UNBOUND, at("other")), (UNREGISTERED, at("third"))}
     assert lines.get((UNREGISTERED, at("third"))) == choice(6, "third")
     names.run(relink(6, "third"))
-    assert (names.errors(), names.ends(5, 6)) == ([], own(_5="old", _6="third"))
+    assert (names.errors(), names.ends(5, 6)) == ([], {**own(_5="old"), "DEC-6": (at("third"), f"{SUBJECTS[6]}, as numbered")})
 
 
-def test_a_shift_whose_first_document_was_edited_never_offers_it_the_other(world):
+def test_a_shift_whose_first_document_was_edited_and_retitled_never_offers_it_the_other(world):
     # refs: AC-28
     names = exchanged(world, "shift")
     names.append("other")
+    names.retitle("other")
     names.git("add", "-A")
     lines = names.lines()
     assert lines.get((UNREGISTERED, at("third"))) == beside(6, "other", "third")
@@ -245,18 +246,43 @@ def test_a_shift_with_a_retired_entry_puts_the_name_back(world, retired, recorde
     assert names.ends(active) == (own(_5="old") if active == 5 else own(_6="third"))
 
 
-@pytest.mark.parametrize("recorded", [False, True], ids=["drafted", "recorded"])
+ROUND = changed_or_right(back_in_a_round("old", "other"), "old", "other")
+"""The choice of an exchange that no relink line can hold."""
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["as-they-were", "edited"])
+@pytest.mark.parametrize("where, recorded", [("branch", False), ("branch", True), ("main", True)],
+                         ids=["drafted", "recorded", "landed-with-no-check"])
 @pytest.mark.parametrize("retired", [5, 6])
-def test_an_exchange_with_a_retired_entry_takes_both_files_from_main(world, retired, recorded):
+def test_an_exchange_with_a_retired_entry_gets_the_git_mv_round_or_new_titles_and_keeps_every_edit(
+        world, retired, where, recorded, edited):
     # refs: AC-28, ADR-5.2
+    """Each action is followed on the same tree, with a line of the author's that nothing has staged."""
     names = Names(world)
     names.retired_on_main(retired, recorded)
-    names.renamed(ACTS["exchange"])
     active = 11 - retired
-    both = checkout(at("old"), at("other"))
-    assert names.lines() == {(UNBOUND, at(HOMES[active])): both}
-    names.run(both)
-    assert (names.errors(), names.ends(active)) == ([], {f"DEC-{active}": MAIN[f"DEC-{active}"]})
+
+    def act() -> None:
+        names.renamed(ACTS["exchange"])
+        if edited:
+            names.append("old")
+            names.append("other")
+
+    if where == "main":
+        names.on_main(act)
+    else:
+        act()
+        names.commit()
+    assert names.lines() == {(UNBOUND, at(HOMES[active])): ROUND}
+    start = names.git("rev-parse", "HEAD")
+    for index, title in ((0, SUBJECTS[active]), (1, f"{SUBJECTS[11 - active]}, as numbered")):
+        names.git("checkout", "-q", "-B", "work", start)
+        names.append("old", "\nA line that nobody staged.\n")
+        for line in actions(ROUND, at("fresh"))[index]:
+            names.run(line)
+        assert (names.errors(), names.ends(active)) == ([], {f"DEC-{active}": (at(HOMES[active]), title)})
+        assert "A line that nobody staged." in names.text("other" if index == 0 else "old")
+        names.commit("the choice made")
 
 
 @pytest.mark.parametrize("lines_written", [False, True], ids=["before-the-lines", "after-them"])
@@ -277,26 +303,30 @@ def test_a_shift_then_a_second_rename_gives_the_last_places_and_no_move_notice_o
     assert "DEC-6" not in [item["id"] for item in names.answer().get("unfollowed", [])]
 
 
-def test_two_numbered_names_whose_bytes_are_exchanged_are_taken_from_main(world):
+@pytest.mark.parametrize("way", [0, 1], ids=["put-back", "new-titles"])
+def test_two_numbered_names_whose_bytes_are_exchanged_get_the_git_mv_round_or_new_titles(world, way):
     # refs: AC-28, ADR-5.2
     first, second = at("DEC-5-a"), at("DEC-6-b")
     names = Names(world, texts={}, extra={first: document(5), second: document(6)}, registries=NUMBERED)
     assert names.ends(5, 6) == {"DEC-5": (first, SUBJECTS[5]), "DEC-6": (second, SUBJECTS[6])}, "the premise"
     names.holds({first: document(6), second: document(5)})
-    both = checkout(first, second)
-    assert names.lines() == {(UNBOUND, first): both, (UNBOUND, second): both}
-    names.run(both)
+    line = changed_or_right(back_in_a_round(first, second), first, second)
+    assert names.lines() == {(UNBOUND, first): line, (UNBOUND, second): line}
+    for run in actions(line, at("fresh"))[way]:
+        names.run(run)
+    titles = SUBJECTS if way == 0 else {5: f"{SUBJECTS[6]}, as numbered", 6: f"{SUBJECTS[5]}, as numbered"}
     assert names.errors() == []
-    assert names.ends(5, 6) == {"DEC-5": (first, SUBJECTS[5]), "DEC-6": (second, SUBJECTS[6])}
+    assert names.ends(5, 6) == {"DEC-5": (first, titles[5]), "DEC-6": (second, titles[6])}
 
 
-@pytest.mark.parametrize("act, line", [("shift", BACK), ("exchange", checkout(at("old"), at("other")))])
-def test_in_a_temporary_registry_the_names_are_put_back_and_no_relink_is_offered(world, act, line):
+@pytest.mark.parametrize("act, line", [("shift", BACK), ("exchange", ROUND)])
+def test_in_a_temporary_registry_the_names_are_put_back_by_git_mv_and_no_relink_is_offered(world, act, line):
     # refs: AC-28, ADR-5.2
     names = exchanged(world, act, registries=TEMPORARY)
     lines = names.lines()
     assert lines and set(lines.values()) == {line}
-    names.run(line)
+    for run in [BACK] if act == "shift" else actions(line, at("fresh"))[0]:
+        names.run(run)
     assert names.errors() == []
     assert names.ends(5, 6) == (MAIN if act == "exchange" else own(_5="old", _6="third"))
 
@@ -326,22 +356,6 @@ def test_a_relink_typed_for_anothers_document_is_refused_and_writes_nothing(worl
     assert names.moves() == []
 
 
-@pytest.mark.parametrize("act, landed", [("shift", False), ("exchange", False), ("shift", True)],
-                         ids=["shift", "exchange", "shift-landed-with-no-check"])
-def test_with_now_no_line_of_a_change_of_names_is_recorded(world, act, landed):
-    # refs: AC-28, ADR-5.2
-    names = exchanged(world, act)
-    if landed:
-        names.commit()
-        names.land("merge")
-    head = names.git("rev-parse", "refs/tessera/alloc/adr")
-    for entry, (path, _) in ENDS[act].items():
-        refused = names.refusal(lambda entry=entry, path=path: names.service.relink(entry, path, now=True))
-        assert refused["code"] == "E-RELINK-BOUND", refused
-        assert refused["next"].endswith(f"tessr relink {entry} {path}"), refused
-    assert (names.moves(), names.git("rev-parse", "refs/tessera/alloc/adr")) == ([], head)
-
-
 def test_the_displaced_document_adopted_by_hand_leaves_three_numbers_on_three_files(world):
     # refs: AC-28, ADR-5.2
     names = exchanged(world, "shift")
@@ -355,8 +369,19 @@ def test_the_displaced_document_adopted_by_hand_leaves_three_numbers_on_three_fi
     assert names.ends(5, 6, 7) == {**MAIN, "DEC-7": (at("third"), SUBJECTS[6])}
 
 
+def test_the_displaced_document_drafted_by_hand_is_offered_to_no_second_number(world):
+    # refs: AC-28, ADR-5.2
+    """A draft names the file, and no Ledger does: the names are put back, as where the adoption is granted."""
+    names = exchanged(world, "shift", drafting=True)
+    names.service.adopt([at("third")], False)
+    names.git("add", "-A")
+    assert names.lines() == {(UNBOUND, at("old")): BACK, (UNBOUND, at("other")): BACK}
+    names.run(BACK)
+    assert (names.errors(), names.ends(5, 6)) == ([], own(_5="old", _6="third"))
+
+
 WITHHELD = {"registry": "adr", "path": at("third"), "moved": "DEC-6", "from": at("other")}
-WITHHELD_LINE = f"withheld\t{at('third')}\t(the document of DEC-6, moved from {at('other')})"
+WITHHELD_LINE = f"withheld\t{at('third')}\t(the file of DEC-6, moved from {at('other')})"
 
 
 @pytest.mark.parametrize("drafting", [False, True], ids=["planned", "drafted"])
@@ -377,20 +402,6 @@ def test_the_adoption_of_the_folder_withholds_the_displaced_document(world, draf
         assert answer["withheld"] == [WITHHELD]
 
 
-ADOPTING = "\n[policy]\nadopt_on_commit = true\n"
-
-
-def hooked(world, names: Names, tmp_path) -> list[str]:
-    """The lines a commit prints when the hook that adopts refuses it; the Ledger stays as it was."""
-    head = names.git("rev-parse", "refs/tessera/alloc/adr")
-    names.git("add", "-A")
-    assert world.tessr(names.repo, "setup", "hooks").code == 0
-    commit = run_bounded(["git", "commit", "-q", "-m", "an act"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
-                         capture_output=True, encoding="utf-8")
-    said = commit.stdout + commit.stderr
-    assert commit.returncode != 0, said
-    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head, said
-    return said.splitlines()
 
 
 def test_the_commit_hook_withholds_the_displaced_document_for_the_same_reason(world, tmp_path):
@@ -501,7 +512,7 @@ def test_a_new_page_at_a_name_the_branch_saw_freed_is_adopted(world):
     assert (names.errors(), names.ends(5, 6, 7)) == ([], {**ENDS["shift"], "DEC-7": (at("old"), "Arrivals")})
 
 
-def test_an_edit_that_main_alone_made_puts_the_name_back_and_merges_nothing(world):
+def test_an_edit_that_main_alone_made_leaves_the_two_lines_of_the_shift_and_merges_nothing(world):
     # refs: AC-28, ADR-5.2
     names = Names(world)
     names.git("checkout", "-q", "main")
@@ -509,13 +520,14 @@ def test_an_edit_that_main_alone_made_puts_the_name_back_and_merges_nothing(worl
     names.commit("main edits other.md")
     names.git("checkout", "-q", "work")
     names.renamed(ACTS["shift"])
-    assert names.lines() == {(UNBOUND, at("old")): BACK, (UNREGISTERED, at("third")): BACK}
-    names.run(BACK)
-    assert names.ends(5) == own(_5="old")
+    assert answered(names.lines()) == refused("shift")
+    for line in relinks("shift"):
+        names.run(line)
+    assert (names.errors(), names.ends(5, 6)) == ([], ENDS["shift"])
 
 
 @pytest.mark.parametrize("remote", [False, True], ids=["local", "remote"])
-def test_a_branch_behind_another_commit_gets_the_relinks_of_its_own_exchange(world, remote):
+def test_a_branch_behind_another_commit_gets_the_choices_of_its_own_exchange(world, remote):
     # refs: AC-28
     names = Names(world, remote=remote)
     names.git("checkout", "-q", "main")
@@ -524,16 +536,16 @@ def test_a_branch_behind_another_commit_gets_the_relinks_of_its_own_exchange(wor
     names.push()
     names.git("checkout", "-q", "work")
     names.renamed(ACTS["exchange"])
-    assert names.lines() == {(UNBOUND, at("old")): relink(5, "other"), (UNBOUND, at("other")): relink(6, "old")}
+    assert answered(names.lines()) == refused("exchange")
 
 
-def test_with_a_remote_the_names_are_put_back_from_origin(world):
+def test_with_a_remote_the_names_are_put_back_by_the_same_git_mv_round(world):
     # refs: AC-28
     names = exchanged(world, "exchange", remote=True, registries=TEMPORARY)
-    both = checkout(at("old"), at("other"), main="origin/main")
     lines = names.lines()
-    assert lines and set(lines.values()) == {both}
-    names.run(both)
+    assert lines and set(lines.values()) == {ROUND}
+    for line in actions(ROUND, at("fresh"))[0]:
+        names.run(line)
     assert (names.errors(), names.ends(5, 6)) == ([], MAIN)
 
 

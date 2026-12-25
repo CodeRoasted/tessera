@@ -227,6 +227,12 @@ def _plain(value: str) -> str | None:
     return text
 
 
+def front_matter_title_lines(lines: list[SourceLine]) -> list[int]:
+    """The index in `lines` of each `title` line of the front matter."""
+    end = front_matter_end(lines)
+    return [index for index, line in enumerate(lines[1:end - 1], 1) if _FRONT_MATTER_TITLE.match(line.text) is not None]
+
+
 def front_matter_title(lines: list[SourceLine]) -> str | None:
     """The title the front matter states (UGD-8.1.6), None when it states none: the value of its one top-level
     `title` key, written at the start of its line, when that value is a YAML scalar on that line alone, plain,

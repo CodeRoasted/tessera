@@ -49,7 +49,7 @@ class Step:
 
 
 _DESTINATION = re.compile(rb"\](?=[(:])")
-"""Where the first link destination of a blob can start (`masked_form`)."""
+"""Where a link destination can start (`masked_form`)."""
 
 
 class BlobForms:
@@ -68,10 +68,13 @@ class BlobForms:
         self._unstored = unstored
         self._held: dict[str, bytes] = {}
         self._outlines: dict[str, tuple[bytes, int]] = {}
+        self._plain: dict[str, bytes | None] = {}
 
     def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
         """The same memos, reading first through `unstored`."""
-        return BlobForms(self.git, self._canonical, self._masked, unstored)
+        forms = BlobForms(self.git, self._canonical, self._masked, unstored)
+        forms._plain = self._plain
+        return forms
 
     def ids(self, blobs: list[str], keep: frozenset[str] = frozenset()) -> dict[str, str]:
         """The canonical ids of `blobs`. The bytes of each blob of `keep` whose masked id is not known are read in the
@@ -86,8 +89,10 @@ class BlobForms:
                 found.update((blob, item[1]) for blob, item in self.git.read_objects(stored).items())
             for blob in missing:
                 data = found[blob]
-                if blob not in self._canonical:
-                    self._canonical[blob] = self.git.object_oid("blob", canonical_body(data))
+                text = canonical_body(data)
+                self._canonical.setdefault(blob, self.git.object_oid("blob", text))
+                if blob in keep:
+                    self._plain[blob] = _plain_lines(text)
                 if blob in self._masked:
                     continue
                 if b"\0" not in data and b"](" not in data and b"]:" not in data:
@@ -101,9 +106,18 @@ class BlobForms:
         first link destination, and how many lines there are."""
         missing = sorted({blob for blob in blobs if blob not in self._outlines})
         for blob, item in (self.git.read_objects(missing) if missing else {}).items():
-            text = canonical_body(item[1]) if item is not None else b""
-            self._outlines[blob] = (hashlib.sha256(_DESTINATION.split(text, maxsplit=1)[0]).digest(), text.count(b"\n"))
+            self._outlines[blob] = _outline(canonical_body(item[1]) if item is not None else b"")
         return {blob: self._outlines[blob] for blob in blobs}
+
+    def under_mask(self, blob: str, others: Iterable[str]) -> set[str]:
+        """Those of `others` that are `blob` under the masked form, each known or held by the last `ids` call that kept it:
+        only blobs whose lines with no destination are the same are parsed."""
+        mine = self._plain.get(blob)
+        alike = [other for other in dict.fromkeys(others) if mine is None or self._plain.get(other) in (None, mine)]
+        if not alike:
+            return set()
+        masked = self.masked_ids([blob, *alike])
+        return {other for other in alike if masked[blob] is not None and masked[other] == masked[blob]}
 
     def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
         """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
@@ -112,6 +126,25 @@ class BlobForms:
                 masked = masked_form(self._held[blob])
                 self._masked[blob] = None if masked is None else self.git.object_oid("blob", masked)
         return {blob: self._masked[blob] for blob in blobs}
+
+
+def _outline(text: bytes) -> tuple[bytes, int]:
+    return hashlib.sha256(_DESTINATION.split(text, maxsplit=1)[0]).digest(), text.count(b"\n")
+
+
+def _plain_lines(text: bytes) -> bytes | None:
+    """What two texts of one masked form have in common: their lines that no link destination can stand on, each other one
+    left empty. A destination is on the line of its `](` or `]:`, or on the next one where nothing follows them. None where
+    the one that nothing follows, or one on that next line, may be of a destination itself: such a text tells nothing."""
+    kept, awaited = [], False
+    for line in text.split(b"\n"):
+        found = [each.end() for each in _DESTINATION.finditer(line)]
+        ends = bool(found) and not line[found[-1] + 1:].strip()
+        if found and awaited or ends and len(found) > 1:
+            return None
+        kept.append(b"" if found or awaited else line)
+        awaited = ends
+    return hashlib.sha256(b"\n".join(kept)).digest()
 
 
 def _utf8(data: bytes) -> bool:
@@ -141,9 +174,8 @@ def same_entries(moving: dict[str, tuple[str, str]], candidates: dict[str, str],
         wanted = ids.get(blob, blob)
         targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
         if not targets and path.endswith(".md"):
-            masked = forms.masked_ids([blob, *candidates.values()])
-            if masked[blob] is not None:
-                targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
+            alike = forms.under_mask(blob, candidates.values())
+            targets = [name for name, added in candidates.items() if added in alike]
         out[key] = targets
     return out
 

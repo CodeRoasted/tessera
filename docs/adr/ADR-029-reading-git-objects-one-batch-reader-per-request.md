@@ -486,10 +486,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     asked for it. The head then counts for nothing;
   - the Derived index, for the tip of an earlier record, and the reading of an id that the user gave;
   - a refusal, for each id that git names in a failure;
-  - the reading of a released Entry's last text, whose blob its Ledger names. That text may never have been committed,
-    so it can be in no repository, and no fetch would repair the clone. On a no, the engine fetches the blob, as below,
-    then asks again. After a second no, the refusal says `not in this clone` and asks for a rewrite by hand. That is
-    safe while the remote cannot be reached: the refusal stays one, and the next request asks again.
+  - the reading of a text that a Ledger recorded, whose blob the Ledger names: the last text of a released Entry, and
+    each text by which the rule on names knows a document (ADR-5.2). That text may never have been committed, so it can
+    be in no repository, and no fetch would repair the clone. On a no, the engine fetches the blob, as below, then asks
+    again. After a second no, the refusal about a released Entry says `not in this clone` and asks for a rewrite by
+    hand. That is safe while the remote cannot be reached: the refusal stays one, and the next request asks again. The
+    rule on names compares texts by their ids, so a no hides a title alone, and it takes the one that the number was
+    given under.
 - **To fetch, git runs in an empty repository of the engine's own, never in the clone.** It lies beside the views, holds
   a copy of the view's `shallow`, and is deleted after the fetch. An engine that starts deletes one that was left. For
   each promisor remote of the clone, until one gives the objects, the engine runs the line below. `GIT_DIR` names that

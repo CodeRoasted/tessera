@@ -8,8 +8,12 @@ import json
 
 import pytest
 
-from support.nocaps import canonical
+from support.nocaps import canonical, item_retitled, without_titles
 from support.owntextabsent import ENFORCE, RECORDED, REQUESTS, othercaps_repo
+
+
+TOLD = [item_retitled(1, "One", "o" * 40), item_retitled(2, "t" * 60, "t" * 61)]
+"""The titles that `othercaps_repo` changes."""
 
 
 @pytest.mark.parametrize("enforce", ENFORCE)
@@ -17,7 +21,8 @@ def test_ac597_with_every_other_cap_and_no_section_max_bytes_check_prints_the_by
     repo = othercaps_repo(world, enforce)
     for name, argv in REQUESTS.items():
         result = world.tessr(repo, *argv)
-        printed = canonical(f"exit {result.code}\n{result.out}", world.root)
+        told = TOLD if name in ("staged", "worktree") else []
+        printed = canonical(f"exit {result.code}\n{without_titles(result.out, told)}", world.root)
         assert printed == (RECORDED / f"{enforce}-{name}.txt").read_text("utf-8"), f"tessr {' '.join(argv)}"
 
 

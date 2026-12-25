@@ -10,7 +10,8 @@ from collections.abc import Callable
 
 import pytest
 
-from support.exchanged import HOMES, REGISTRIES, SUBJECTS, Names, at, document, new_text
+from support.exchanged import (EXCHANGE, HOMES, REGISTRIES, SUBJECTS, UNTITLED, Names, answered, at, document,
+                               new_text, relink, title_of)
 
 STUB = "# Title\n\nWhat was decided, and why.\n"
 TEMPLATE = {"docs/templates/decision.md": STUB}
@@ -110,15 +111,85 @@ def test_a_document_moved_to_the_folder_of_another_registry_takes_no_number_ther
     assert (names.errors(), names.ends(5, 6)) == ([], names_as_main())
 
 
-@pytest.mark.parametrize("edited", ["old", "other"])
-def test_two_pages_exchanged_with_one_of_them_edited_get_no_finding(world, edited):
+ALIKE = {number: f"# Untold\n\n{text}" for number, text in UNTITLED.items()}
+
+
+@pytest.mark.parametrize("texts", [UNTITLED, ALIKE], ids=["no-title", "one-title"])
+def test_two_pages_that_no_title_tells_apart_exchanged_and_both_edited_get_no_finding(world, texts):
     # refs: AC-28, ADR-5.2
-    """The rule compares texts with `main`'s, and a page copied over its previous version, then rewritten, gives the
-    same tree: nothing is refused, and each number names the other document."""
-    names = Names(world)
-    names.holds({"old": document(6), "other": document(5)})
+    """A limit that ADR-5.2 states: neither a recorded text nor a title says that the names changed. Without the edits
+    the texts say it."""
+    names = Names(world, texts={"old": texts[5], "other": texts[6]})
+    names.renamed(EXCHANGE)
+    assert len(names.errors()) == 2, "the pair: the same exchange with no edit is told"
+    for name in ("old", "other"):
+        names.append(name)
+    answers(names, [], {"DEC-5": (at("old"), title_of(texts[6])), "DEC-6": (at("other"), title_of(texts[5]))})
+
+
+# -- one of two pages edited: the other one's recorded text says that the names changed --------------------------------------
+
+PAIRS = {"no-title": (UNTITLED[5], UNTITLED[6]), "one-title": (ALIKE[5], ALIKE[6]),
+         "first-with-no-title": (UNTITLED[5], document(6)), "second-with-no-title": (document(5), UNTITLED[6])}
+
+
+def asked_of(first: str, second: str, number: int) -> dict[tuple[str, str], tuple[str, tuple[str, ...]]]:
+    """What `answered` reads of DEC-5 at `first` and `number` at `second`, their names exchanged."""
+    both = tuple(sorted((at(first), at(second))))
+    return {("E-ENTRY-UNBOUND", at(first)): (relink(5, second), both),
+            ("E-ENTRY-UNBOUND", at(second)): (relink(number, first), both)}
+
+
+def one_edited(world, texts: dict[str, str], taker: str, edited: str, tree: str) -> Names:
+    """`old.md` and `taker` exchanged, the file `edited` then edited, on the branch or landed with no check."""
+    names = Names(world, texts=texts)
+    names.renamed([("old", "between"), (taker, "old"), ("between", taker)])
     names.append(edited)
-    answers(names, [], {"DEC-5": (at("old"), SUBJECTS[6]), "DEC-6": (at("other"), SUBJECTS[5])})
+    names.git("add", "-A")
+    if tree == "default":
+        names.commit("the exchange, unanswered")
+        names.land("squash")
+    return names
+
+
+@pytest.mark.parametrize("tree", ["staged", "default"])
+@pytest.mark.parametrize("edited", ["old", "other"])
+@pytest.mark.parametrize("pair", PAIRS)
+def test_two_pages_exchanged_and_one_of_them_edited_get_the_choice_of_the_exchange(world, pair, edited, tree):
+    # refs: AC-28, ADR-5.2
+    first, second = PAIRS[pair]
+    names = one_edited(world, {"old": first, "other": second}, "other", edited, tree)
+    assert answered(names.lines(tree)) == asked_of("old", "other", 6), names.ends(5, 6, tree=tree)
+
+
+@pytest.mark.parametrize("tree", ["staged", "default"])
+def test_a_page_of_a_shared_title_edited_and_exchanged_with_a_third_page_gets_the_choice(world, tree):
+    # refs: AC-28, ADR-5.2
+    names = one_edited(world, {"old": ALIKE[5], "other": ALIKE[6], "last": document(7)}, "last", "last", tree)
+    assert answered(names.lines(tree)) == asked_of("old", "last", 7), names.ends(5, 6, 7, tree=tree)
+
+
+@pytest.mark.parametrize("pair", PAIRS)
+def test_the_lines_of_two_pages_one_of_them_edited_land_and_are_recorded(world, pair):
+    # refs: AC-28, ADR-5.2
+    first, second = PAIRS[pair]
+    names = one_edited(world, {"old": first, "other": second}, "other", "other", "staged")
+    names.run(relink(5, "other"))
+    names.run(relink(6, "old"))
+    ends = {"DEC-5": (at("other"), title_of(first)), "DEC-6": (at("old"), title_of(second))}
+    assert (names.errors(), names.ends(5, 6)) == ([], ends)
+    names.commit("answered")
+    names.lands("squash", ends)
+
+
+# -- a text at two paths ------------------------------------------------------------------------------------------------------
+
+def test_a_template_that_main_filled_in_and_a_branch_copied_again_is_a_new_document(world):
+    # refs: AC-28, ADR-5.2
+    names = Names(world, texts={"old": document(5), "other": document(6), "last": STUB})
+    names.on_main(lambda: names.write("last", new_text("Filled in")))
+    names.holds({"third": STUB})
+    answers(names, [unregistered(at("third"))], names_as_main())
 
 
 @pytest.mark.parametrize("filled", [("old",), ("other",), ("old", "other")], ids=["one", "the-other", "both"])

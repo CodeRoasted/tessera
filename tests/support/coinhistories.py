@@ -60,7 +60,10 @@ LIMITS = {
 
 
 def shapes() -> list[Shape]:
-    return [Shape(*each) for each in itertools.product((False, True), ("", "merge", "squash"), (False, True), (False, True))]
+    """Every shape but her squash landed by a squash: the host's squash of one commit is that commit, so `main` holds
+    what it holds without hers."""
+    return [Shape(*each) for each in itertools.product((False, True), ("", "merge", "squash"), (False, True), (False, True))
+            if each[:2] != (True, "squash")]
 
 
 def acts(shape: Shape) -> list[Acts]:

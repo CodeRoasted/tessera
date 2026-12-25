@@ -34,15 +34,16 @@ from ..foundation.gitio import Git
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
-from .ledger import recorded_locators as ledger_history
 from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
 from .kept_places import Retitled, SecondDocument, keep
+from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
 from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
+from .states import shallow_error as shallow_error
 from .trees import (DEFAULT, CommitTree, IndexTree, Tree, WorktreeTree, history_cut, index_beneath,
                     parse_raw)
 
@@ -135,6 +136,37 @@ class Judgement:
     unproven: str | None = None
     """Why those moves cannot be proven (`shallow` or `grafts`), when the registry holds an unregistered candidate and
     a retired entry whose recorded file the judged tree lacks."""
+
+    index: DerivedIndex | None = None
+    """The Derived index that `recorded` is read through; None for a File registry, whose rows their keys name, and where
+    no Ledger is."""
+    old_lines: dict[int, tuple[int, str]] = field(default_factory=dict)
+    """Each old line of the tree's moves file (ADR-5.2, *A line met again*), by its number: its entry and its path."""
+
+    @property
+    def recorded(self) -> RecordedDocuments | None:
+        """What the Ledger says each number names, read once a request and kept no longer; None where `index` is."""
+        return None if self.index is None else recorded_documents(self.tree.git, self.index, self.registry, self.head)
+
+    def owner(self, path: str) -> int | None:
+        """The entry whose document the file at `path` is by the Ledger's record, None where nothing says it."""
+        return None if self.recorded is None else _document_of(self.registry, self.tree, self.recorded, path)
+
+    def holds_another(self, number: int) -> bool:
+        """Whether the file that entry `number` is at holds a text recorded for others and not for it."""
+        path = self.entries[number].path
+        return self.recorded is not None and path in self.tree.files(self.registry.path) \
+            and self.recorded.text_of_another(number, self.tree.blobs([path])[path])
+
+    def untold(self, number: int, path: str) -> bool:
+        """Whether nothing but its author's word says which is the document of entry `number`: the file at its recorded place,
+        or the one at `path`. The Ledger knows the text of neither, and neither has a title."""
+        row = self.head.row(number)
+        if self.recorded is None or row is None or row.locator.startswith(LOCATOR_MARK):
+            return False
+        files = self.tree.files(self.registry.path)
+        return all(place in files and self.recorded.untold(self.tree.blobs([place])[place], lambda place=place: self.tree.read(place))
+                   for place in (self.registry.repo_path(row.locator), path))
 
     def second_at(self, number: int) -> SecondDocument | None:
         """The second document at the place of entry `number`, None where none stands."""
@@ -244,7 +276,10 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
             judgement.entries[row.number] = EntryState(row, entry_id, BOUND, path)
         else:
             absent.append(row)
-    judgement.lines = relinks(registry, tree, head)
+    if head is not None and not head.projected and head.commit:
+        judgement.index = index
+    lines = relinks(git, index, registry, head, tree, judgement.recorded)
+    judgement.lines, judgement.old_lines = lines.paths, lines.old
     if judgement.lines:
         for number, path in holding(judgement, judgement.lines).items():
             judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), RELINKED, path)
@@ -262,7 +297,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
     judgement.unregistered = [path for path in judgement.candidates if path not in resolved]
     if judgement.unregistered and retired:
         _retired_moves(git, registry, rows, retired, tree, index, judgement)
-    _earlier_files(git, registry, head, judgement)
+    _earlier_files(registry, judgement)
     _stated_pending(registry, judgement)
     return judgement
 
@@ -272,17 +307,17 @@ def _keys_reader(git: Git, index: DerivedIndex) -> Callable[[Registry, str], lis
     return lambda registry, tip: keys_seen(git, registry, tip, index)
 
 
-def _earlier_files(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement) -> None:
+def _earlier_files(registry: Registry, judgement: Judgement) -> None:
     """Name each unregistered candidate the ledger once recorded, at another locator, for an entry pending in the
     judged tree (`Judgement.earlier_files`): read from the ledger's history only when the tree holds both. A projected
     head is a ledger's creation, written nowhere: it has no history, and records each entry at the one
     locator its row holds, so it names no earlier file."""
     pending = {number: entry for number, entry in judgement.entries.items() if entry.state == PENDING}
-    if not pending or not judgement.unregistered or head is None or head.projected:
+    if not pending or not judgement.unregistered or judgement.recorded is None:
         return
     unregistered = set(judgement.unregistered)
-    for number, locators in ledger_history(git, head.commit, set(pending)).items():
-        for locator in sorted(locators - {pending[number].row.locator}):
+    for number in sorted(pending):
+        for locator in sorted(judgement.recorded.places(number) - {pending[number].row.locator}):
             member = registry.repo_path(locator)
             if member in unregistered and member not in judgement.earlier_files:
                 judgement.earlier_files[member] = pending[number]
@@ -318,25 +353,111 @@ def first_line_number(registry: Registry, data: bytes | None) -> int | None:
     return registry.id_number(first[2:].partition(" — ")[0])
 
 
-def relinks(registry: Registry, tree: Tree, head: LedgerHead | None) -> dict[int, str]:
-    """The `relink` lines of `tree`'s moves file that name an entry of `registry` (ADR-5.2), each id read with a
-    former prefix of the registry as its declared one: number -> path (`<file>#<key>` for a row). An id two lines
-    relink to different paths is left out, and so is a line naming the entry's recorded locator in `head`, which
-    `sync` has recorded and which is inert (`moves.Moves.relinks`). Which of them bind their entry, the lines read
-    together say (`holding`), before the moves git proves."""
-    out: dict[int, str] = {}
-    for entry_id, path in moving.read(tree, registry.declared_form).relinks(recorded_at(registry, head)).items():
-        number = registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None
-        if number is not None:
-            out[number] = path
-    return out
+@dataclass(frozen=True)
+class RelinkLines:
+    """The `relink` lines of one tree's moves file that name an entry of one registry (ADR-5.2): `paths`, the path
+    (`<file>#<key>` for a row) of each entry that a line may bind, by its number; `old`, each old line's entry and path,
+    by the line's number."""
+
+    paths: dict[int, str]
+    old: dict[int, tuple[int, str]]
+
+
+def relinks(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None, tree: Tree,
+            documents: RecordedDocuments | None = None) -> RelinkLines:
+    """The `relink` lines of `tree` for `registry`, each id read with a former prefix of the registry as its declared one.
+    An id two lines relink to different paths binds by neither, nor does a line naming the entry's recorded locator in
+    `head`, which `sync` has recorded and which is inert (`moves.Moves.relinks`), nor an old line. Which of them bind their
+    entry, the lines read together say (`holding`), before the moves git proves. `documents`: the registry's record at
+    `head`, where the caller holds it."""
+    moves = moving.read(tree, registry.declared_form)
+    if not moves.relink_lines:
+        return RelinkLines({}, {})
+    recorded = recorded_at(registry, head)
+    named = [(line.number, number, path) for line, entry_id, path in moves.relink_lines
+             if (number := registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None) is not None]
+    away = [(line, number, path) for line, number, path in named if recorded(registry.entry_id(number)) not in (None, path)
+            and head.row(number).state not in VACATED]
+    old = _old_lines(index, registry, head, tree, away, documents or recorded_documents(git, index, registry, head)) \
+        if away and head.commit and not head.projected else {}
+    kept = moves.relinks(recorded, old.keys())
+    return RelinkLines({number: kept[entry_id] for _, number, _ in named
+                        if (entry_id := registry.entry_id(number)) in kept}, old)
+
+
+def old_lines(git: Git, index: DerivedIndex, registries: Iterable[Registry], heads: dict[str, LedgerHead | None],
+              tree: Tree) -> frozenset[int]:
+    """The number of each old line of `tree`'s moves file, whatever the registry of its entry."""
+    return frozenset(line for registry in registries
+                     for line in relinks(git, index, registry, heads.get(registry.key), tree).old)
+
+
+def _old_lines(index: DerivedIndex, registry: Registry, head: LedgerHead, tree: Tree, lines: list[tuple[int, int, str]],
+               documents: RecordedDocuments) -> dict[int, tuple[int, str]]:
+    """Those of `lines`, each a line's number, its entry and a path that is not the recorded one, that say a place the Ledger
+    recorded for the entry before, where the files of `tree` do not bear them out (ADR-5.2, *A line met again*)."""
+    before = {number: {declared_place(registry, relink_path(registry, place)) for place in documents.places(number)}
+              for _, number, _ in lines}
+    new = {number for _, number, path in lines if path not in before[number]}
+
+    def counts(number: int, path: str) -> bool:
+        row = head.row(number)
+        if row.state != ACTIVE:
+            return False
+        if number in new and not registry.is_file:
+            return _document_of(registry, tree, documents, path) == number
+        return borne_out(index, registry, tree, documents, row, path)
+
+    return {line: (number, path) for line, number, path in lines if path in before[number] and not counts(number, path)}
+
+
+def _document_of(registry: Registry, tree: Tree, documents: RecordedDocuments, path: str) -> int | None:
+    """The entry whose document the file at `path` is by the record; None where nothing says one, or no file stands."""
+    if path not in tree.files(registry.path):
+        return None
+    return documents.owner(tree.blobs([path])[path], lambda: tree.read(path))
+
+
+def borne_out(index: DerivedIndex, registry: Registry, tree: Tree, documents: RecordedDocuments, row: Row, path: str) -> bool:
+    """Whether `tree` says that the active entry of `row` is at `path`, a place it had before: its document is there and not
+    at the recorded place, or that place is empty and the file is no other entry's document; for a row, its key stands and
+    the recorded one does not."""
+    here = relink_path(registry, row.locator)
+    if registry.is_file:
+        table = index.rows(tree.read(registry.path), registry)
+        return table.find(path.partition(LOCATOR_MARK)[2]) is not None \
+            and table.find(here.partition(LOCATOR_MARK)[2]) is None
+    files = tree.files(registry.path)
+    if path not in files:
+        return False
+    if here in files:
+        return _document_of(registry, tree, documents, path) == row.number \
+            and _document_of(registry, tree, documents, here) != row.number
+    return not documents.of_another(row.number, tree.blobs([path])[path], lambda: tree.read(path))
+
+
+def answered_again(judgement: Judgement) -> dict[int, str]:
+    """The entries of each exchange and turn that only lines met again answer (ADR-5.2, *Lines that answer again*), each with
+    the path its line binds it to: one that the Ledger recorded for it before, and records now for another of them."""
+    registry, head = judgement.registry, judgement.head
+    if registry.is_file or judgement.recorded is None:
+        return {}
+    moved = {number: entry.path for number, entry in judgement.entries.items() if entry.state == RELINKED
+             and entry.path in map(registry.repo_path, judgement.recorded.places(number))}
+    while True:
+        recorded = {registry.repo_path(head.row(number).locator) for number in moved}
+        kept = {number: path for number, path in moved.items() if path in recorded}
+        if kept == moved:
+            return moved
+        moved = kept
 
 
 def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
     """The lines of `lines`, a `relink` path by entry number, that hold in the judged tree of a directory registry, read
     together (ADR-5.2): each names a candidate that the ledger records for no entry, or for one a line that holds takes
-    elsewhere; and its own entry's recorded file is gone, or is given to another entry by a line that holds. Of two
-    lines that name one file, the lower number's holds."""
+    elsewhere; and its own entry's recorded file is gone, or is given to another entry by a line that holds, or tells no
+    more than the line's own file whose it is (`Judgement.untold`). Of two lines that name one file, the lower number's
+    holds."""
     registry, head = judgement.registry, judgement.head
     files = judgement.tree.files(registry.path)
     recorded: dict[str, int] = {}
@@ -354,7 +475,7 @@ def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
         while True:
             given = set(held.values())
             kept = {number: path for number, path in held.items()
-                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given)}
+                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given or judgement.untold(number, path))}
             if kept == held:
                 return held
             held = kept
@@ -529,6 +650,7 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
         if own is None:
             tracks[path] = history.Track()
     files = tree.files(registry.path)
+    said = {entry.path for entry in judgement.entries.values() if entry.state == RELINKED}  # a line is read before a move
     for row in absent:
         entry_id = registry.entry_id(row.number)
         found = next(((declaration, tracks[declaration.repo_path(row.locator)]) for declaration in declarations
@@ -536,7 +658,7 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
         origin = None
         if found is None:
             state, path = PENDING, None
-        elif found[1].current is not None and found[1].current in files:
+        elif found[1].current is not None and found[1].current in files and found[1].current not in said:
             state, path, origin = FOLLOWED, found[1].current, found[0].repo_path(row.locator)
         else:
             left_behind = found[0] is not registry
@@ -745,7 +867,8 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
         else:
             absent.append((row, key))
     reformed = _rekeyed(git, registry, tree, judgement, index, absent) if absent else set()
-    relinked = relinks(registry, tree, head)
+    lines = relinks(git, index, registry, head, tree)
+    relinked, judgement.old_lines = lines.paths, lines.old
     if relinked and absent:
         taken = {entry.member for entry in judgement.entries.values() if entry.member is not None}
         for row, key in list(absent):
@@ -1301,17 +1424,15 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
 
 def restorable(git: Git, index: DerivedIndex, judgement: Judgement, entry: EntryState, coordinate: str | None) -> bool:
     """Whether the default branch's tree at `coordinate` gives the unbound `entry` its file back: it binds the entry
-    (`landed_pending`), and what it holds there is no other entry's document, a file of the judged tree bound to another
-    entry at a path that branch lacks, as a rename over this entry's file that landed with no check leaves it
-    (ADR-5.2)."""
-    registry, tree = judgement.registry, judgement.tree
+    (`landed_pending`), and what it holds there is no other entry's document by the record, as a rename over this entry's
+    file that landed with no check leaves it (ADR-5.2)."""
+    registry = judgement.registry
     if not landed_pending(git, index, registry, entry.row, coordinate):
         return False
     if registry.is_file:
         return True
-    files = CommitTree(git, DEFAULT, coordinate).files(registry.path)
-    moved = [other.path for other in judgement.entries.values() if other.path is not None and other.path not in files]
-    return files[registry.repo_path(entry.row.locator)] not in tree.blobs(moved).values()
+    blob = CommitTree(git, DEFAULT, coordinate).files(registry.path)[registry.repo_path(entry.row.locator)]
+    return judgement.recorded is None or not judgement.recorded.of_another(entry.row.number, blob)
 
 
 def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
@@ -1337,16 +1458,6 @@ def landed_clause(default_ref: str) -> str:
     """What a pending entry's refusal says of the judged tree when the default branch binds the entry
     (`landed_pending`)."""
     return f"{default_ref} holds it, so this tree is behind the default branch"
-
-
-def shallow_error(location: str, subject: str, reason: str, path: str | None = None) -> Diagnostic:
-    if reason == "grafts":
-        return Diagnostic("E-RESOLVE-SHALLOW", location,
-                          f"{subject} needs history, and this repository holds info/grafts, which no flag neutralises",
-                          "a repository without grafts", "a non-empty info/grafts",
-                          "git replace --convert-graft-file", path=path)
-    return Diagnostic("E-RESOLVE-SHALLOW", location, f"{subject} needs history this shallow clone lacks",
-                      "the full history", "a shallow clone", "git fetch --unshallow", path=path)
 
 
 def released_error(code: str, location: str, registry: Registry, entry: EntryState, epoch: int | None,

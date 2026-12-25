@@ -438,10 +438,10 @@ document: DEC-2 was "Cache reads", and its file <path> holds another text`. For 
 line that the page had. Open both files. If the one that the message is at is that page, take the first action.
 
 An empty file, or a template of which main holds another copy, asks nothing: the new file gets its adoption. If the
-rename and the new text have landed with no check, `check` asks on main too, and `tessr sync` records nothing of `DEC-2`
-until you answer. A document with no title or a new one, edited and renamed to a name it never had, gets its adoption
-alone. To give `DEC-2` its document again, delete or rename the
-file at the old name, then run `tessr relink DEC-2 <its file>`.
+rename and the new text have landed with no check, `check` asks on main too. Until you answer, no command that you run
+in that working tree records a new place for `DEC-2`. A document with no title or a new one, edited and renamed to a
+name it never had, gets its adoption alone. To give `DEC-2` its document again, delete or rename the file at the old
+name, then run `tessr relink DEC-2 <its file>`.
 
 ## 4. The rule a move is judged by
 
