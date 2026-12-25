@@ -146,32 +146,33 @@ def _leaves(source: str, target: str) -> bool:
     return bool(segments) and head != source.split(".", 1)[0]
 
 
-NAMED = 10
+NAMED = 5
 """How many of the lines it conflicts with a finding names."""
 
 
-class Apart[Item]:
-    """Which items state another value under one key: the first of them, `NAMED` and one more, for each item, in time
-    linear in the items (ADR-draft-32c1f8-13.2.2). A key keeps no more of one value than that, nor more than twice that
-    in all: what it leaves out follows enough items of another value, whichever value asks."""
+class Apart:
+    """The lines that state another value under the key a line states its own under, as the finding of that line lists
+    them, for every line in time linear in the lines (ADR-draft-32c1f8-13.2.2). A key keeps `NAMED` lines of one value at
+    most, and twice as many in all: what it leaves out follows `NAMED` lines of another value, whichever value asks."""
 
     def __init__(self) -> None:
-        self._first: dict[Hashable, list[tuple[Hashable, Item]]] = {}
-        self._held: Counter[tuple[Hashable, Hashable]] = Counter()
+        self._first: dict[Hashable, list[tuple[Hashable, int]]] = {}
+        self._held: Counter[Hashable] = Counter()
 
-    def add(self, key: Hashable, value: Hashable, item: Item) -> None:
-        first = self._first.setdefault(key, [])
-        if len(first) < 2 * (NAMED + 1) and self._held[key, value] <= NAMED:
+    def add(self, number: int, value: Hashable, *keys: Hashable) -> None:
+        for key in keys:
+            first = self._first.setdefault(key, [])
+            if len(first) < 2 * NAMED and self._held[key, value] < NAMED:
+                first.append((value, number))
             self._held[key, value] += 1
-            first.append((value, item))
+            self._held[key, None] += 1
 
-    def of(self, key: Hashable, value: Hashable) -> list[Item]:
-        return [item for other, item in self._first.get(key, ()) if other != value][:NAMED + 1]
-
-
-def named(numbers: list[int]) -> str:
-    """The lines a finding says its own conflicts with, `numbers` (`Apart`): the first `NAMED`, and whether more do."""
-    return ", ".join(map(str, numbers[:NAMED])) + (" and more" if len(numbers) > NAMED else "")
+    def others(self, value: Hashable, *keys: Hashable) -> str:
+        """The numbers of the lines that state another value than `value` under one of `keys`: the first `NAMED`, then how
+        many more; empty where there is none."""
+        first = sorted(number for key in keys for other, number in self._first.get(key, ()) if other != value)[:NAMED]
+        more = sum(self._held[key, None] - self._held[key, value] for key in keys) - len(first)
+        return ", ".join(map(str, first)) + (f" and {more} more" if more else "")
 
 
 def clashes(one: SectionMove | Confirmation, other: SectionMove | Confirmation) -> bool:
@@ -196,13 +197,13 @@ class Line:
     fields: tuple[str, ...] | None
 
 
-def _apart(found: list[tuple[Line, str, str]]) -> list[tuple[Line, str, str, list[Line]]]:
-    """Each of `found`, a line, what it speaks of and what it says of it, that another line contradicts, with the first
-    of those (`Apart`)."""
-    apart = Apart[Line]()
+def _apart(found: list[tuple[Line, str, str]]) -> list[tuple[Line, str, str, str]]:
+    """Each of `found`, a line, what it speaks of and what it says of it, that another line contradicts, with those
+    (`Apart.others`)."""
+    apart = Apart()
     for line, key, value in found:
-        apart.add(key, value, line)
-    return [(line, key, value, others) for line, key, value in found if (others := apart.of(key, value))]
+        apart.add(line.number, value, key)
+    return [(line, key, value, others) for line, key, value in found if (others := apart.others(value, key))]
 
 
 @dataclass(frozen=True)
@@ -282,20 +283,19 @@ class Moves:
         found: list[tuple[Line, SectionMove | Confirmation]] = [*self.section_lines(), *self.confirm_lines()]
         return sorted(found, key=lambda pair: pair[0].number)
 
-    def conflicts(self) -> list[tuple[Line, SectionMove | Confirmation, list[Line]]]:
+    def conflicts(self) -> list[tuple[Line, SectionMove | Confirmation, str]]:
         """Each `section` or `confirm` line that another line of either kind keys by the same address, title and body
-        and gives a different target (`clashes`), with the first of the lines it conflicts with (`Apart`)."""
-        found, apart = [], Apart[Line]()
+        and gives a different target (`clashes`), with those lines (`Apart.others`)."""
+        found, apart = [], Apart()
         for line, move in self.keyed_lines():
             source, title, body, target = _keyed(move)
             stated = target if _leaves(source, target[0]) else target[0]
             found.append((line, move, (source, title), body, stated))
-            apart.add((source, title), stated, line)
-            apart.add((source, title, body), stated, line)
+            # The key of any body, and that of this line's own, None for a line that agrees with each.
+            apart.add(line.number, stated, (source, title), (source, title, body))
         out = []
         for line, move, key, body, stated in found:
-            others = apart.of(key, stated) if body is None else sorted(
-                apart.of((*key, body), stated) + apart.of((*key, None), stated), key=lambda other: other.number)[:NAMED + 1]
+            others = apart.others(stated, *((key,) if body is None else ((*key, body), (*key, None))))
             if others:
                 out.append((line, move, others))
         return out
@@ -349,8 +349,8 @@ class Moves:
         """Each `relink` line: the line, the entry's id and the path (`<file>#<key>` for a row), in file order."""
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELINK)]
 
-    def relink_conflicts(self, recorded: Callable[[str], str | None]) -> list[tuple[Line, str, str, list[Line]]]:
-        """Each `relink` line whose id another line relinks to a different path, with the first of those (`Apart`); a
+    def relink_conflicts(self, recorded: Callable[[str], str | None]) -> list[tuple[Line, str, str, str]]:
+        """Each `relink` line whose id another line relinks to a different path, with those (`Apart.others`); a
         line naming its entry's recorded locator (`recorded(id)`, what `sync` has written) is inert and in none."""
         found = [(line, entry_id, path) for line, entry_id, path in self.relink_lines if recorded(entry_id) != path]
         return _apart(found)
@@ -366,9 +366,9 @@ class Moves:
         """Each `released` line: the line, the released id and the id its document was adopted again under."""
         return [(line, line.fields[0], line.fields[1]) for line in self._known(RELEASED)]
 
-    def released_conflicts(self) -> list[tuple[Line, str, str, list[Line]]]:
-        """Each `released` line whose released id another line gives a different id, with the first of those
-        (`Apart`)."""
+    def released_conflicts(self) -> list[tuple[Line, str, str, str]]:
+        """Each `released` line whose released id another line gives a different id, with those
+        (`Apart.others`)."""
         return _apart(self.released_lines())
 
     @property
@@ -392,19 +392,17 @@ class Moves:
                 out.append(Diagnostic("E-MOVES-LINE", located(line.number), "the moves file holds a line it cannot read",
                                       f"a line of a known kind: {expected}", found, MOVES_NEXT, path=MOVES_FILE))
         for line, move, others in self.conflicts():
-            numbers = named([other.number for other in others])
             source, title, _, (target, _) = _keyed(move)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
                 f'{source} titled "{title}" is moved by two lines to different targets, so neither is followed',
-                "one target per section", f"{target} here, another at line {numbers}",
+                "one target per section", f"{target} here, another at line {others}",
                 f"keep the one line that says where {source} went: {MOVES_NEXT}", path=MOVES_FILE))
         for line, source, target, others in self.released_conflicts():
-            numbers = named([other.number for other in others])
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
                 f"{source} is given two ids by two released lines, so neither is followed", "one id per released id",
-                f"{target} here, another at line {numbers}",
+                f"{target} here, another at line {others}",
                 f"keep the one line that names the id {source}'s document was adopted under: {MOVES_NEXT}",
                 path=MOVES_FILE))
         return out
@@ -416,13 +414,12 @@ class Moves:
                           f"a {what} of this tree", named, MOVES_NEXT, path=MOVES_FILE)
 
 
-def relink_conflict(line: int, entry_id: str, path: str, others: list[int]) -> Diagnostic:
+def relink_conflict(line: int, entry_id: str, path: str, others: str) -> Diagnostic:
     """`E-MOVES-CONFLICT` at the `relink` line `line`, which relinks `entry_id` to `path` while the lines `others`
     relink it elsewhere: neither is followed."""
-    numbers = named(others)
     return Diagnostic("E-MOVES-CONFLICT", located(line),
                       f"{entry_id} is relinked by two lines to different paths, so neither is followed",
-                      "one path per entry", f"{path} here, another at line {numbers}", relink_conflict_next(entry_id),
+                      "one path per entry", f"{path} here, another at line {others}", relink_conflict_next(entry_id),
                       path=MOVES_FILE)
 
 

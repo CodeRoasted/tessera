@@ -4320,7 +4320,7 @@ def moves_errors(state: DesiredState, moves: moving.Moves, facts: Drafts,
                if adoptable(state, judgements, member) is None]
     recorded = recorded_locators(state, {key: judgement.head for key, judgement in judgements.items()})
     conflicts = moves.relink_conflicts(recorded)
-    errors += [moving.relink_conflict(line.number, entry_id, path, [other.number for other in others])
+    errors += [moving.relink_conflict(line.number, entry_id, path, others)
                for line, entry_id, path, others in conflicts]
     conflicted = {entry_id for _, entry_id, _, _ in conflicts}
     for line, entry_id, path in moves.relink_lines:

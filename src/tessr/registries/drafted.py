@@ -101,7 +101,7 @@ class Overlay:
     applied: list[tuple[Drafted, str, str, tuple[Recorded, ...]]] = field(default_factory=list)
     inert: list[Drafted] = field(default_factory=list)
     contradicted: list[tuple[Drafted, str, str]] = field(default_factory=list)
-    conflicts: list[tuple[Drafted, list[Drafted]]] = field(default_factory=list)
+    conflicts: list[tuple[Drafted, str]] = field(default_factory=list)
     unknown: list[Drafted] = field(default_factory=list)
     above: dict[Drafted, tuple[str, str, int]] = field(default_factory=dict)
 
@@ -138,11 +138,10 @@ class Overlay:
                 f"a {line.kind} the Ledger's acts on {_named(line)} leave to be made at generation {line.generation}",
                 f"{line.text.replace(chr(9), ' ')} at line {line.line.number}", remedy, path=movesfile.MOVES_FILE)))
         for line, others in self.conflicts:
-            numbers = movesfile.named([other.line.number for other in others])
             out.append((line.line.number, Diagnostic(
                 "E-MOVES-CONFLICT", movesfile.located(line.line.number),
                 f"{_named(line)} is given two acts at generation {line.generation} by two lines, so neither is read",
-                "one act per generation", f"{_act_text(line)} here, another at line {numbers}",
+                "one act per generation", f"{_act_text(line)} here, another at line {others}",
                 f"keep the one line that says what becomes of {_named(line)}: {movesfile.MOVES_NEXT}",
                 path=movesfile.MOVES_FILE)))
         for line in self.unknown:
@@ -340,20 +339,20 @@ def _key(line: Drafted, reading: Reading) -> tuple[str, int | None] | None:
 
 
 def _conflicts(pending: list[Drafted], heads: dict[str, LedgerHead | None], reading: Reading
-               ) -> dict[Drafted, list[Drafted]]:
+               ) -> dict[Drafted, str]:
     """Each line that another line of the same Entry or name and the same generation, not yet recorded by the Ledger,
     gives another act, with those lines (`E-MOVES-CONFLICT`): a generation the Ledger recorded settles which line is
     right, each then inert or contradicted."""
-    out: dict[Drafted, list[Drafted]] = {}
-    apart = movesfile.Apart[Drafted]()
+    out: dict[Drafted, str] = {}
+    apart = movesfile.Apart()
     for line in pending:
-        apart.add((line.scope, line.key, line.generation), line.act, line)
+        apart.add(line.line.number, line.act, (line.scope, line.key, line.generation))
     for line in pending:
         key, number = _key(line, reading)
         subject = str(number) if line.scope == "entry" else line.key
         if line.generation < generation(heads.get(key), line.scope, subject):
             continue
-        others = apart.of((line.scope, line.key, line.generation), line.act)
+        others = apart.others(line.act, (line.scope, line.key, line.generation))
         if others:
             out[line] = others
     return out
