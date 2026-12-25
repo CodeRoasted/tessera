@@ -14,7 +14,7 @@ Status: running
 | 1. Contract of the residue gate, on main | designer running | `--gate-contract` | |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | after 2 | `--gate-build` | |
-| 4. Contract of the stray copy of a Ledger, on main | written; reviewer running | `--stray-contract` | `8bec32dd` |
+| 4. Contract of the stray copy of a Ledger, on main | refused by its reviewer (4 blocking, 13 to fix); a second designer repairs it | `--stray-contract` | `8bec32dd` |
 | 5. Tests of the stray copy | after 4 | `--stray-tests` | |
 | 6. Code of the stray copy | after 5 | `--stray-build` | |
 | 7. Judges: one per piece | | `--judges` | |
