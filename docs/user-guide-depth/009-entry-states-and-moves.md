@@ -383,11 +383,11 @@ You may also meet one of these:
   `git rm` the file that a shift left behind. That `git checkout` takes main's files whole: commit your own edits of
   them first.
 - **Main is red, and the message says that main holds this change.** Two files exchanged or shifted their names in the
-  past, and no line said so, so each number may have passed to another document. You need not have made the change. Open
-  the files that the message names, and see which document each Citation means. On a branch, run the `tessr relink`
-  lines to give each number back to the document it was given to. Or, after an exchange, give each file a new title to
-  keep the numbers where they stand. `check` can then ask you to confirm the Citations of their sections. Land the
-  branch, and main is green.
+  past, and no line said so, so each number may have passed to another document. An upgrade can show it for the first
+  time. You need not have made the change. Open the files that the message names, and see which document each Citation
+  means. On a branch, run the `tessr relink` lines to give each number back to the document it was given to. Or, after
+  an exchange, give each file a new title to keep the numbers where they stand. `check` can then ask you to confirm the
+  Citations of their sections. Land the branch, and main is green.
 - **You undo an exchange that landed with its lines.** Exchange the two files again and answer as for the first one. The
   line you write can be one that an older branch still holds, and it counts all the same.
 - **`check` prints `notice[moves]: .tessera/moves:<line> puts DEC-1 at <path>, where the Ledger had it before`.** The
@@ -406,8 +406,16 @@ You may also meet one of these:
 
 - two files with the same text, two empty files for instance, or one document that a merge left at two paths: delete
   one of the two before you exchange names;
-- two documents with one title, both edited, or a document with no title, edited too;
-- a file renamed over another Entry's file, once it has landed;
+- two documents with one title, or with no title, that exchange names and are both edited;
+- a document with no title that you edited while two files shifted their names: `check` refuses its Entry, and can offer
+  it the wrong file. Open the file before you run the `tessr relink`;
+- an exchange that landed, after which one of the two files moved again and `tessr sync` recorded that move under
+  0.1.0.dev6 or earlier: the Ledger holds one text for two numbers, and main stays green. To look for one, run `git log
+  --name-status -- <the folder>`, find each commit that changed two files of the folder, and compare what they held
+  before it and after it;
+- a file renamed over another Entry's file, once it has landed. Or, on your branch too, a file with no title renamed
+  over another's while a new page with no title takes its old name: neither answer of the `next:` is right. Give the
+  renamed file a name of its own, and take the other one from main;
 - a new document written in the file of an Entry: it is an edit of that Entry;
 - a file that takes the name of a retired Entry, while a new text stands at its old name;
 - two files that exchange again while the lines of an earlier exchange are still there: `check` passes, and prints the
@@ -418,15 +426,21 @@ You may also meet one of these:
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name
 
-Both leave the same files: `DEC-2`'s file holds a new text, and an unregistered file holds the text main has for
+Each leaves the same files: `DEC-2`'s file holds a new text, and an unregistered file holds the text main has for
 `DEC-2`. `DEC-2` stays with its file, and `check` asks at the other one:
 
 - it is `DEC-2`, moved: give the file at the old name another name, or delete it, then run the `tessr relink` it prints;
 - it is a new document, as the old text of a page you rewrote is: run its `tessr adopt`.
 
+You may have edited the renamed document too. `check` still asks if you kept its title and the new page has another. It
+also asks when the document has no title, or a new one, and stands at a name it had before: `the file may be DEC-2's
+document: DEC-2 was "Cache reads", and its file <path> holds another text`. For a page with no title, it gives the first
+line that the page had. Open both files. If the one that the message is at is that page, take the first action.
+
 An empty file, or a template of which main holds another copy, asks nothing: the new file gets its adoption. If the
-rename and the new text have landed with no check, `check` still asks on main, as long as the document has the text that
-the Ledger recorded. Edited since, it gets its adoption alone. To give `DEC-2` its document again, delete or rename the
+rename and the new text have landed with no check, `check` asks on main too, and `tessr sync` records nothing of `DEC-2`
+until you answer. A document with no title or a new one, edited and renamed to a name it never had, gets its adoption
+alone. To give `DEC-2` its document again, delete or rename the
 file at the old name, then run `tessr relink DEC-2 <its file>`.
 
 ## 4. The rule a move is judged by
