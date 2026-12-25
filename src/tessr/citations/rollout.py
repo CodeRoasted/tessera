@@ -25,13 +25,13 @@
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
+from ..foundation import toml
 from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
@@ -58,8 +58,8 @@ def _declares_new(data: bytes | None, key: str) -> bool:
     if data is None:
         return False
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return False
     registries = document.get("registries")
     declaration = registries.get(key) if isinstance(registries, dict) else None
@@ -73,8 +73,8 @@ def _declares(data: bytes | None, key: str) -> bool:
     if data is None:
         return False
     try:
-        registries = tomllib.loads(data.decode("utf-8")).get("registries")
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        registries = toml.loads(data.decode("utf-8")).get("registries")
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return True
     return isinstance(registries, dict) and key in registries
 

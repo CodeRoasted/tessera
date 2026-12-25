@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 import threading
 import time
-import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
@@ -18,7 +17,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
-from ..foundation import gitio
+from ..foundation import gitio, toml
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
@@ -477,8 +476,8 @@ def _configuration(held: Git, tip: str) -> bytes | None:
 def _schema_unread(data: bytes | None) -> int | None:
     """`unread_schema` of a configuration's bytes."""
     try:
-        plain = tomllib.loads(data.decode("utf-8")) if data is not None else {}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = toml.loads(data.decode("utf-8")) if data is not None else {}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     schema = plain.get("schema")
     return schema if type(schema) is int and not reads_schema(schema) else None
@@ -913,8 +912,8 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
         found.problem = f"{scope} holds no {REGISTRIES_FILE} at its tip"
         return found
     try:
-        plain = current_spelling(tomllib.loads(data.decode("utf-8")))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = current_spelling(toml.loads(data.decode("utf-8")))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         found.problem = f"{scope}'s {REGISTRIES_FILE} does not parse at its tip"
         return found
     remote = plain.get("allocator", {}).get("remote", "") if isinstance(plain.get("allocator"), dict) else ""

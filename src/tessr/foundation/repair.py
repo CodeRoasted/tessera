@@ -316,10 +316,10 @@ def bringing(git: Git) -> str | None:
 
 
 def _allocator_remote(git: Git) -> str | None:
-    import tomllib
+    from . import toml
 
     try:
-        allocator = tomllib.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
+        allocator = toml.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
     except (OSError, ValueError):
         return None
     return allocator.get("remote") if isinstance(allocator, dict) else None

@@ -26,6 +26,7 @@ from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
@@ -212,7 +213,7 @@ def numbered_by(registry: Registry, locator: str, number: int) -> bool:
 def _stated_counter(git: Git, commit: str) -> int | None:
     """The `counter` a commit that is no ledger commit states, when that file is a number (ADR-34.2.5)."""
     stated = git.read_paths([f"{commit}:counter"])[f"{commit}:counter"]
-    return int(stated) if stated is not None and stated.strip().isdigit() else None
+    return number_of(stated.strip()) if stated is not None else None
 
 
 class Reset:
@@ -374,13 +375,13 @@ class Reset:
                 found = ids[f"{commit}:{name}"]
                 return (found[0], data[found[0]]) if found is not None and data.get(found[0]) is not None else None
             counter, epoch, entries = blob("counter"), blob("epoch"), blob("entries")
-            if counter is None or not counter[1].strip().isdigit():
+            given = number_of(counter[1].strip()) if counter is not None else None
+            if given is None:
                 continue
             if entries is not None and entries[0] not in parsed:
                 parsed[entries[0]] = ledger.parse_entries(entries[1]) or ()
             rows = parsed[entries[0]] if entries is not None else ()
-            out[commit] = (int(counter[1]), int(epoch[1]) if epoch is not None and epoch[1].strip().isdigit() else 0,
-                           rows)
+            out[commit] = (given, (number_of(epoch[1].strip()) or 0) if epoch is not None else 0, rows)
         return out
 
     def _tips(self, registry: Registry) -> tuple[int | None, str | None]:
@@ -784,8 +785,8 @@ class Reset:
         prefix = f"{registry.prefix}-"
 
         def given(entry_id: str) -> bool:
-            number = entry_id.removeprefix(prefix)
-            return entry_id.startswith(prefix) and number.isdigit() and int(number) <= floor and int(number) not in rows
+            number = number_of(entry_id.removeprefix(prefix)) if entry_id.startswith(prefix) else None
+            return number is not None and number <= floor and number not in rows
 
         return {"last": registry.entry_id(max(head.counter for head in heads)), "unseen": self._cited(given)}
 

@@ -26,9 +26,9 @@ def stated_version() -> str:
     fallback number is kept."""
     source = PACKAGE_DIRECTORY.parents[1] / "pyproject.toml"
     if source.is_file():
-        import tomllib
+        from .foundation import toml
 
-        project = tomllib.loads(source.read_text("utf-8")).get("project", {})
+        project = toml.loads(source.read_text("utf-8")).get("project", {})
         if project.get("name") == "tessr":
             return project["version"]
     return installed_version()

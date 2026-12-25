@@ -15,11 +15,11 @@ Every value is a function of D, the Desired state's commit and the Judged tree, 
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..config.config import REGISTRIES_FILE, DesiredState
+from ..foundation import toml
 from ..foundation.gitio import Git
 from ..registries.trees import Tree
 
@@ -55,8 +55,8 @@ def plain(data: bytes | None) -> dict[str, Any]:
     if data is None:
         return {}
     try:
-        return tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return {}
 
 

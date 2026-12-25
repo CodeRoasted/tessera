@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 
+from ..foundation.numbers import number_of
 from ..foundation.slug import category_class, lowercase
 from .markdown import Block, inline, parse, plain_text, split_row
 
@@ -86,9 +87,10 @@ def line_count(data: bytes) -> int:
 
 
 def line_fragment(fragment: str) -> tuple[int, int] | None:
-    """The first and last line `#L<n>` or `#L<n>-L<m>` names, None for any other fragment."""
+    """The first and last line `#L<n>` or `#L<n>-L<m>` names, 0 for a number too long to be one (`number_of`); None for
+    any other fragment."""
     match = LINE_FRAGMENT.fullmatch(fragment)
     if match is None:
         return None
-    first = int(match.group(1))
-    return first, int(match.group(2)) if match.group(2) is not None else first
+    first = number_of(match.group(1)) or 0
+    return first, (number_of(match.group(2)) or 0) if match.group(2) is not None else first

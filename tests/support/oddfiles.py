@@ -1,0 +1,162 @@
+"""A small repository beside a file nobody expects: nested very deep, an id of 5,000 digits, a NUL byte, or one that
+the reader of markdown fails on. The tests of each share the repository, the readings of `check` and of `brief`, and
+the shim that makes the reader fail."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
+from tessr.config.config import SCHEMA_VERSION
+
+LONG = "1" + "0" * 4_999
+"""A number of 5,000 digits, more than any id holds."""
+NOTES = "notes.md"
+CONFIG = ".tessera/registries.toml"
+IGNORE = ".tessera/ignore.toml"
+MOVES = ".tessera/moves"
+ONE, TWO = "docs/adr/DEC-1.md", "docs/adr/DEC-2.md"
+FILES = {ONE: "# DEC-1 — One\n\n## Scope\n\nThe harbour.\n", TWO: "# DEC-2 — Two\n\nThe quay.\n",
+         "docs/words.md": "# Names\n\n| Id | Name |\n|---|---|\n",
+         "docs/jobs.md": "# Jobs\n\n## JOB-1 — Seed\n\nOpen.\n"}
+REGISTRIES = f"""\
+schema = {SCHEMA_VERSION}
+
+[project]
+name = "odd"
+
+[global]
+key = "words"
+files = ["docs/words.md"]
+prefix = "WORD"
+title = "Names"
+
+[global.rows]
+on = "table"
+column = "Name"
+
+[registries.adr]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[registries.empty]
+prefix = "NOTE"
+title = "Notes"
+counter_start = 1
+
+[registries.empty.storage]
+kind = "directory"
+path = "docs/notes"
+
+[registries.jobs]
+prefix = "JOB"
+title = "Jobs"
+counter_start = 1
+
+[registries.jobs.storage]
+kind = "file"
+path = "docs/jobs.md"
+
+[registries.jobs.rows]
+on = "heading"
+level = 2
+"""
+
+
+def odd_repo(world, citations: str = "") -> Path:
+    """A repository in Local mode whose `main` holds DEC-1, DEC-2 and JOB-1, a Global registry of no name and the
+    Registry `empty` of no Entry; `citations` are the lines of its `[citations]` table."""
+    return local_repo_with(world, FILES, REGISTRIES + (f"\n[citations]\n{citations}\n" if citations else ""))
+
+
+def put(world, repo: Path, files: dict[str, str | bytes]) -> None:
+    """Each file written, and staged, so that the working tree's scope holds it."""
+    for path, held in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(held, bytes):
+            (repo / path).write_bytes(held)
+        else:
+            write_lf(repo / path, held)
+    world.git(repo, "add", "-A")
+
+
+def listed(errors: list[dict]) -> list[tuple[str, str]]:
+    return sorted((error["code"], error["location"]) for error in errors)
+
+
+def judged(world, repo: Path, *argv: str) -> tuple[int, list[tuple[str, str]]]:
+    """`check <argv>`: its exit code, and the code and the place of each of its errors, sorted."""
+    result = world.tessr(repo, "check", *argv, "--json")
+    answer = result.json()
+    errors = answer["errors"] if "errors" in answer else [answer["error"]]
+    return result.code, listed(errors)
+
+
+def in_each_tree(world, repo: Path) -> dict[str, tuple[int, list[tuple[str, str]]]]:
+    """`judged` of the working tree, of the staged tree, and of the commit that then holds it."""
+    found = {"worktree": judged(world, repo), "staged": judged(world, repo, "--tree", "staged")}
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "odd files")
+    return {**found, "commit": judged(world, repo, "--tree", "HEAD")}
+
+
+def citers(world, repo: Path, address: str) -> list[str]:
+    """The `<path>:<line>` of each citer that the brief of `address` lists, the brief answered."""
+    result = world.tessr(repo, "brief", address, "--json")
+    assert result.code == 0, (result.out + result.err)[-600:]
+    return sorted(f"{citer['path']}:{citer['line']}" for cited in result.json()["cited_by"]
+                  for citer in cited["citers"])
+
+
+def held(world, *repos: Path) -> dict[str, str]:
+    """What a refused command leaves as it was: each ref of each repository, and in a clone each file of the index and
+    of the working tree."""
+    out = {}
+    for repo in repos:
+        for line in world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)").splitlines():
+            ref, _, commit = line.partition(" ")
+            out[f"{repo.name} {ref}"] = commit
+        if not (repo / ".git").is_dir():
+            continue
+        for line in world.git(repo, "ls-files", "-s").splitlines():
+            entry, _, path = line.partition("\t")
+            out[f"{repo.name} index {path}"] = entry
+        out.update((f"{repo.name} {path.relative_to(repo).as_posix()}", repr(path.read_bytes()))
+                   for path in repo.rglob("*") if path.is_file() and path.relative_to(repo).parts[0] != ".git")
+    return out
+
+
+UNREADABLE = "unreadable-here"
+"""The word whose presence in a markdown file makes its reader fail (`failing_reader`)."""
+FAILS_ENV = "TESSR_TEST_READER_FAILS"
+FAILING_READER = f"""import os
+from tessr.documents import markdown as _markdown
+
+_parse = _markdown._BlockParser.parse
+
+
+def _failing(self):
+    flag = os.environ["{FAILS_ENV}"]
+    if os.path.exists(flag) and any("{UNREADABLE}" in line.text for line in self.source):
+        with open(flag, encoding="utf-8") as held:
+            raise getattr(__import__("builtins"), held.read())("a defect nobody has met")
+    return _parse(self)
+
+
+_markdown._BlockParser.parse = _failing
+"""
+
+
+def failing_reader(world, error: str = "RuntimeError") -> Path:
+    """From here on, each engine this world starts fails to read a markdown file that holds `UNREADABLE`, with the
+    builtin exception `error`, while the file this returns exists."""
+    flag = world.root / "reader-fails"
+    write_sitecustomize(world.root / "failing-reader", FAILING_READER)
+    world.env["PYTHONPATH"] = path_first(world.root / "failing-reader", str(SRC))
+    world.env[FAILS_ENV] = str(flag)
+    write_lf(flag, error)
+    return flag

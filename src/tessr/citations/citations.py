@@ -45,6 +45,7 @@ from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, Writ
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
+from ..foundation.numbers import number_of
 from ..foundation.scope import SCOPE
 from ..foundation.slug import DEFAULT_POLICY, slug_character
 from ..foundation.wire import canonical_json
@@ -102,9 +103,9 @@ _HEAD = re.compile(r"\A([A-Z][A-Z0-9]{0,7})-(0*)([1-9][0-9]*)")
 """An id's head as a token writes it: its prefix, the leading zeros of its number, and the number."""
 
 
-def _number_of(text: str) -> int | None:
+def _number_of(text: str) -> str | None:
     match = _HEAD.match(text)
-    return int(match.group(3)) if match is not None else None
+    return match.group(3) if match is not None else None
 
 
 def padded_as(address: str, zeros: int) -> str:
@@ -676,9 +677,10 @@ def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: lis
                                                                                                       [])):
             written = source.text[start:end]
             match = _READ_ANY.match(written)
-            if match is None:
+            number = number_of(match.group(3)) if match is not None else None
+            if match is None or number is None:
                 continue
-            token = declaring.Written(path, source.number, match.group(1), int(match.group(3)), written)
+            token = declaring.Written(path, source.number, match.group(1), number, written)
             if match.group(2) == "-":
                 dashed.append(token)
             elif not _TITLE_LINE.match(source.text) and not any(low <= start < high

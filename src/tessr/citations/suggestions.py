@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any, Collection, Mapping, NamedTuple
 
 from ..documents import address as grammar
 from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, operand
+from ..foundation.numbers import MAX_DIGITS, number_of
 from ..foundation.slug import casefold, slug
 from ..foundation.spelling import distance, one_apart
 from ..config.config import Registry
@@ -162,7 +163,7 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
 def one_edit(number: int) -> set[int]:
     """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
     inserted, deleted or replaced, or two adjacent digits swapped. An empty string, or a longer one that opens on a
-    zero, writes no number, since `str` never writes one so; nor does one of more than `grammar.MAX_DIGITS` digits.
+    zero, writes no number, since `str` never writes one so; nor does one of more than `MAX_DIGITS` digits.
     Spelled out rather than measured against every number held, so a lookup of each costs the same whatever the
     Registry's size."""
     digits = str(number)
@@ -170,7 +171,7 @@ def one_edit(number: int) -> set[int]:
     spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
     spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
     spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
-    return {int(text) for text in spelled if text != digits and 0 < len(text) <= grammar.MAX_DIGITS
+    return {int(text) for text in spelled if text != digits and 0 < len(text) <= MAX_DIGITS
             and (text[0] != "0" or text == "0")}
 
 
@@ -307,7 +308,7 @@ def _address_candidates(graph: Any, argument: str) -> list[tuple[Any, str, str |
     match = _LOOSE_ID.match(argument)
     if match is None:
         return []
-    prefix, number, rest = match.group(1), grammar.number_of(match.group(2)), match.group(3)
+    prefix, number, rest = match.group(1), number_of(match.group(2)), match.group(3)
     if number is None:
         return []
     folded = casefold(prefix)
