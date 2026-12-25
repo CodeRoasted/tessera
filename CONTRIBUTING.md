@@ -338,17 +338,33 @@ when the workflow installs another one.
 
 **The scheduled legs tell.** No pull request waits for Windows or macOS, so `.github/workflows/nightly.yml` says when
 one is red on the Default branch: it keeps one open issue for each system, edited after each run, with the first red
-commit, the count and the tests that are new since the run before, and closes it on a green run. The release workflow
-publishes nothing while either system's last whole run is red, or is more than 48 hours old; it reads the runs, so an
-issue closed by hand changes nothing. Ask the same question before you tag a release:
+commit, the count and the tests that are new since the run before, and closes it on a green run. To judge a repair on
+the Default branch before the next schedule, `gh workflow run tests-macos --ref main` or `tests-windows`, with its
+default inputs: a dispatch counts as a scheduled run does. A part that has run for 75 minutes fails the test it is on, by
+its name, and stops.
+
+**A release waits for Windows and macOS on its own commit.** The release workflow publishes nothing unless the newest
+whole run of each system on the tagged commit itself is green; what `main` says is of other code. They take up to two
+hours, so start both before you ask for the tag. A dispatch takes a branch or a tag, never a commit, and the release
+commit is the tip of neither `main` nor the release pull request: give it a branch of its own.
 
 ```
-GH_TOKEN="$(gh auth token)" REPOSITORY=CodeRoasted/tessera DEFAULT_BRANCH=main python3 -I ci/nightly.py release
+git push origin <release commit>:refs/heads/runs-of-v<version>
+gh workflow run tests-macos --ref runs-of-v<version>
+gh workflow run tests-windows --ref runs-of-v<version>
 ```
 
-To judge a repair on the Default branch before the next schedule, `gh workflow run tests-macos --ref main` or
-`tests-windows`, with its default inputs: a dispatch counts as a scheduled run does. A part that has run for 75 minutes
-fails the test it is on, by its name, and stops.
+Once both have ended, ask what the release workflow will ask, then delete the branch: the runs stay.
+
+```
+GH_TOKEN="$(gh auth token)" REPOSITORY=CodeRoasted/tessera DEFAULT_BRANCH=main \
+  python3 -I ci/nightly.py release <release commit> runs-of-v<version>
+git push origin --delete runs-of-v<version>
+```
+
+When the tag is already there, start the missing run on the tag, as the refusal says, then re-run the refused job. A red
+commit is not repaired by another run: repair `main` and cut a new release, with a new number. Re-run the red run only
+when its machine failed, and no test.
 
 **The preflight runs first.** On every event, the job `preflight` runs `python3 tools/suite.py --preflight` on two
 runners, half on each, and no other test job starts unless both are green. It holds the tests that go red most: the test

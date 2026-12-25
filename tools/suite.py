@@ -367,7 +367,7 @@ def preflight(args: list[str], workers: str, scratch: str, seconds: float | None
         later = left(report) if report.exists() else 0
     if later:
         print(f"suite.py: this branch changes more tests than the preflight has time for: after {changed_seconds:.0f} s, "
-              f"{later} of them were left to their parts, which run them all", flush=True)
+              f"{later} of them were left to the parts of a run of every test (one of `marks: slow` holds none)", flush=True)
     if idle:
         print("suite.py: tools/preflight.tsv lists tests that skip here, and prove nothing: " + ", ".join(sorted(idle))
               + "\n  next: delete their lines", flush=True)

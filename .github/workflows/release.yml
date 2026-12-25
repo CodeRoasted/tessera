@@ -13,8 +13,8 @@
 #   version pyproject.toml states and the cloud plugin's pin), and the test gates passed on it. Those gates run on the
 #   release pull request's head, the release commit's one child, which states V+unreleased and nothing else apart
 #   (ADR-32.2.6): so the head's App check `verdict`, which passes only when every check the ruleset requires passed
-#   on it and its review covers it, is read, and the two trees are compared line for line. The last whole runs on
-#   Windows and macOS are green too, which no pull request waits for (ci/nightly.py).
+#   on it and its review covers it, is read, and the two trees are compared line for line. The newest whole
+#   run on Windows and on macOS of the tagged commit itself is green too, which no pull request waits for (ci/nightly.py).
 # - build: the sdist and the wheel, built from the tagged commit with no git history by hatchling, installed with
 #   --require-hashes; each states V, and the wheel installed in an empty venv prints `tessr V, build <digest>`.
 # - attest: build provenance for both files (actions/attest-build-provenance), before anything leaves the run.
@@ -40,7 +40,6 @@ jobs:
       actions: read
       checks: read
       contents: read
-      issues: read
       pull-requests: read
     outputs:
       commit: ${{ steps.release.outputs.commit }}
@@ -99,15 +98,17 @@ jobs:
             exit 1
           fi
           echo "release: the head $head of #$number, the one child of the tagged commit $commit, states $version+unreleased and passed verdict"
-      # The README promises Windows and macOS, which no required check reads: their last whole runs on the Default branch
-      # are green, or nothing is published (ci/nightly.py). Once they are, re-running this job goes on with the same tag.
-      - name: Windows and macOS are green on the default branch
+      # The README promises Windows and macOS, which no required check reads: the newest whole run of each on the tagged
+      # commit itself is green, or nothing is published (ci/nightly.py). CONTRIBUTING.md starts them before the tag; one
+      # started on the tag serves too, and re-running this job then goes on.
+      - name: Windows and macOS are green on the tagged commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: python3 -I ci/nightly.py release
+          TAG: ${{ github.ref_name }}
+        run: python3 -I ci/nightly.py release "$(git rev-parse HEAD)" "$TAG"
       - name: the release check
         id: release
         shell: bash

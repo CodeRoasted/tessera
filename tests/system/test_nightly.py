@@ -62,8 +62,10 @@ if method != "GET":
     state["writes"] += 1
     (root / "state.json").write_text(json.dumps(state), "utf-8")
 elif found := re.fullmatch(r"actions/workflows/([\w-]+)\.yml/runs", path):
-    assert query["status"] == "completed", query
-    answer = {"workflow_runs": [run for run in state["runs"].get(found[1], []) if run["head_branch"] == query["branch"]]}
+    asked = {"branch": "head_branch", "head_sha": "head_sha", "event": "event"}
+    assert set(query) - {"per_page"} <= set(asked), query
+    answer = {"workflow_runs": [run for run in state["runs"].get(found[1], []) if all(
+        run[asked[name]] == value for name, value in query.items() if name in asked)][:int(query["per_page"])]}
 elif found := re.fullmatch(r"actions/runs/(\d+)/artifacts", path):
     answer = {"artifacts": [{"name": name, "expired": False} for name in runs()[found[1]]["artifacts"]]}
 elif found := re.fullmatch(r"actions/runs/(\d+)/jobs", path):
@@ -96,14 +98,16 @@ class Repository:
     def write(self) -> None:
         write_lf(self.root / "state.json", json.dumps(self.state))
 
-    def ran(self, conclusion: str, *failed: str, leg: str = "macos", hours: float = 1, branch: str = "main",
-            silent: bool = False, event: str = "schedule", title: str = "") -> dict:
-        """A run of `leg` that ended, `hours` ago, its part 1 with the `failed` cases of `NAME`, or with no list."""
+    def ran(self, conclusion: str | None, *failed: str, leg: str = "macos", hours: float = 1, branch: str = "main",
+            silent: bool = False, event: str = "schedule", title: str = "", sha: str = "",
+            attempt: int = 1, fork: str = "") -> dict:
+        """A run of `leg` that ended, or goes when `conclusion` is None, `hours` ago, its part 1 with the `failed` cases of `NAME`, or with no list."""
         found = self.state["runs"].setdefault(f"tests-{leg}", [])
         number = 100 + sum(map(len, self.state["runs"].values()))
         rows = [f"{NAME}\ttest_fine\tpassed\t0.1\n", *(f"{NAME}\t{name}\tfailure\t0.1\n" for name in failed)]
         run = {"id": number, "event": event, "conclusion": conclusion, "head_branch": branch,
-               "display_title": title or f"tests-{leg}", "head_sha": f"{number:040x}",
+               "display_title": title or f"tests-{leg}", "head_sha": sha or f"{number:040x}", "run_attempt": attempt,
+               "status": "completed" if conclusion else "in_progress", "head_repository": {"full_name": fork or "o/r"},
                "created_at": f"{datetime.now(timezone.utc) - timedelta(hours=hours):%Y-%m-%dT%H:%M:%SZ}",
                "html_url": f"https://github.com/o/r/actions/runs/{number}",
                "jobs": [{"name": f"{leg} part 1", "conclusion": conclusion}, {"name": leg, "conclusion": conclusion}],
@@ -114,6 +118,7 @@ class Repository:
 
     def step(self, step: dict, event: dict) -> tuple[int, str]:
         github = {"token": "t", "repository": "o/r", "ref": "refs/heads/main",
+                  "ref_name": "v0.1.0.dev7",
                   "event": {**event, "repository": {"default_branch": "main"}}}
         env = {**self.world.env, "PATH": path_first(self.shim, self.world.env["PATH"]), "STAND_IN": str(self.root),
                **{name: filled(value, {"github": github}) for name, value in step["env"].items()}}
@@ -134,7 +139,10 @@ class Repository:
         return said
 
     def release(self) -> tuple[int, str]:
-        return self.step(step_of("release", "check", "release")[1], {})
+        """The release's own step, in a checkout whose HEAD is `COMMIT`."""
+        step = dict(step_of("release", "check", "release")[1])
+        assert step["run"].count("$(git rev-parse HEAD)") == 1, step
+        return self.step({**step, "run": step["run"].replace("$(git rev-parse HEAD)", COMMIT)}, {})
 
     def open(self) -> list[dict]:
         return [issue for issue in self.state["issues"] if issue["state"] == "open"]
@@ -232,39 +240,98 @@ def test_only_a_whole_run_of_the_default_branch_counts(repository):
     assert not repository.open()
 
 
-def test_a_release_waits_for_both_systems_whatever_a_hand_did_to_the_issue(repository):
-    repository.ran("success", leg="windows")
-    red = repository.ran("failure", "test_one", hours=9)
-    repository.tell(red)
-    [issue] = repository.open()
+COMMIT = "c0" * 20
+"""The tagged commit."""
+OTHER = "0d" * 20
+
+
+def both(repository, conclusion: str | None = "success", **more) -> dict:
+    """Windows green on the tagged commit, and macOS as told."""
+    repository.ran("success", leg="windows", sha=COMMIT)
+    return repository.ran(conclusion, **{"sha": COMMIT, **more})
+
+
+def refused(repository, *words: str) -> None:
     code, said = repository.release()
-    assert code == 1 and "Windows is green" in said, said
-    assert f"macOS is red on main since {red['head_sha'][:8]}" in said and issue["html_url"] in said, said
-    assert "nothing is published\n  next: " in said and "gh workflow run tests-macos --ref main" in said, said
-    repository.state["issues"][0]["state"] = "closed"
+    assert code == 1 and "Windows is green on c0c0c0c0" in said and "nothing is published\n  next: " in said, said
+    assert all(word in said for word in words), said
+
+
+def test_a_release_passes_on_a_green_whole_run_of_each_system_on_its_own_commit_however_old(repository):
+    both(repository, hours=900)
+    code, said = repository.release()
+    assert code == 0 and "macOS is green on c0c0c0c0" in said and "::error" not in said, said
+
+
+def test_a_repair_that_landed_after_the_tagged_commit_does_not_release_it(repository):
+    red = both(repository, "failure", hours=3)
+    repository.ran("success", sha=OTHER)
+    refused(repository, "macOS is red on c0c0c0c0", red["html_url"], "cut a new release")
+    repository.state["runs"]["tests-macos"].pop()
     repository.write()
-    code, said = repository.release()
-    assert code == 1 and red["html_url"] in said, said
-    repository.ran("success")
+    refused(repository, "macOS has no whole run on c0c0c0c0", "gh workflow run tests-macos --ref v0.1.0.dev7")
+
+
+@pytest.mark.parametrize("attempt", [1, 2])
+def test_a_run_that_still_goes_or_goes_again_hides_nothing_behind_an_older_green_one(repository, attempt):
+    repository.ran("success", sha=COMMIT, hours=9)
+    both(repository, None, attempt=attempt)
+    refused(repository, "macOS still runs on c0c0c0c0", "next: wait")
+
+
+@pytest.mark.parametrize("conclusion, words", [
+    ("cancelled", "was cancelled"), ("timed_out", "is red"), ("skipped", "is red"), ("startup_failure", "is red")])
+def test_a_newest_run_that_is_no_success_refuses_over_an_older_green_one(repository, conclusion, words):
+    repository.ran("success", sha=COMMIT, hours=9)
+    both(repository, conclusion)
+    refused(repository, words)
+
+
+def test_a_partial_run_of_the_commit_neither_releases_it_nor_hides_the_whole_one(repository):
+    slow = {"event": "workflow_dispatch", "title": "tests-macos: slow, Python 3.12"}
+    both(repository, **slow)
+    refused(repository, "has no whole run")
+    repository.ran("success", sha=COMMIT, event="workflow_dispatch", title="tests-macos: all, Python 3.12", hours=5)
     assert repository.release()[0] == 0
 
 
-@pytest.mark.parametrize("hours, code", [(47, 0), (49, 1), (None, 1)])
-def test_a_release_refuses_a_green_run_that_is_too_old_and_a_system_never_run(repository, hours, code):
-    repository.ran("success", leg="windows")
-    if hours:
-        repository.ran("success", hours=hours)
-    found, said = repository.release()
-    assert found == code and ("macOS has no whole run on main in the last 48 hours" in said) == bool(code), said
+def test_a_ref_named_as_the_default_branch_stands_for_no_commit(repository):
+    both(repository, sha=OTHER, event="workflow_dispatch", title="tests-macos: all, Python 3.12")
+    refused(repository, "has no whole run")
+
+
+def test_a_forks_runs_neither_release_a_commit_nor_hide_its_run_nor_a_red_night(repository):
+    red = both(repository, "failure", hours=3)
+    for n in range(100):
+        repository.ran("success", sha=COMMIT, event="pull_request", title="tests-macos: all, Python 3.12", hours=n / 100,
+                       fork="f/r")
+    refused(repository, "macOS is red")
+    repository.tell(red)
+    assert len(repository.open()) == 1
+    repository.ran("success", sha=COMMIT, fork="f/r", hours=0)
+    refused(repository, "macOS is red")
+
+
+def test_a_red_night_that_runs_again_is_not_told_green(repository):
+    green = repository.ran("success", hours=9)
+    repository.tell(repository.ran("failure", "test_one", hours=5))
+    repository.state["runs"]["tests-macos"][0].update(status="in_progress", conclusion=None, run_attempt=2)
+    repository.write()
+    assert "runs again" in repository.tell(green) and len(repository.open()) == 1
 
 
 def test_a_release_refuses_when_github_does_not_answer(repository):
-    repository.ran("success", leg="windows")
-    repository.ran("success")
+    both(repository)
     repository.state["down"] = True
     repository.write()
     code, said = repository.release()
     assert code == 1 and "GitHub did not answer" in said, said
+
+
+def test_telling_of_no_run_fails(repository):
+    job, step = step_of("nightly", "tell", "tell")
+    code, said = repository.step(step, {"workflow_run": {"name": "tests-macos", "head_branch": "main"}})
+    assert code == 1 and "no whole run on main" in said, said
 
 
 def test_the_legs_give_what_the_issue_reads_and_hold_no_right_to_write():
