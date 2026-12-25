@@ -31,6 +31,7 @@ STARTERS = {"Popen", "run", "call", "check_call", "check_output", "getoutput", "
 `spawn*`."""
 STARTS = {("foundation/gitio.py", "popen"): "the one function that starts git",
           ("foundation/gitio.py", "asked"): "`git --exec-path`, which finds git's own program",
+          ("foundation/ownercheck.py", "_ended"): "root's git asked whether it checks who owns a clone",
           ("doors/client.py", "_start"): "the engine, a Python process",
           ("foundation/environment.py", "in_utf8"): "this command again, a Python process"}
 HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees that it need not write",
