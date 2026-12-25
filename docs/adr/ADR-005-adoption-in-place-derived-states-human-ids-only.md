@@ -716,7 +716,8 @@ guessing which file a vanished one became.
     where the Entry moved with its document. One of these says that it did:
     - a `relink` line takes the Entry to the name that its document took. The step's commit adds the line, or a later
       commit or the Judged tree does, before the Entry's next move;
-    - a `relink` line from before the step had the Entry at the name that its document left;
+    - a `relink` line from before the step had the Entry at the name that its document left, and the Judged tree, or a
+      commit before the Entry's next move, has the Entry at the name that its document took;
     - the name that its document took held no file before the step.
 
     The lines are read in the history of `.tessera/moves`, so one that `sync` has recorded and deleted still counts.
