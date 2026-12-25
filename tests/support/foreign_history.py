@@ -26,9 +26,10 @@ from typing import NamedTuple
 
 from support.appending import APPEND
 from support.recording_git import subcommand_at
-from support.scopes import CITING, Scopes, configured, scopes_fixture, spelled
+from support.scopes import CITING, ENGINE, Scopes, configured, scopes_fixture, spelled
 from support.view import ok
-from support.world import alive, command_shim, path_first, write_lf
+from support.world import (TEMPLATE_DONE, TEMPLATE_LEFT_BEHIND, alive, command_shim, path_first,
+                           run_bounded, write_lf)
 
 ENGINE_FILE = "docs/adr/@-1.md"
 MOVES = ".tessera/moves"
@@ -66,8 +67,8 @@ def document(*sections: Section, entry: str = "@-1 — Engine") -> str:
 
 def body_hash(section: Section) -> str:
     """The body hash a line of the Moves file records (ADR-6.2): the blob id of the body as written, here one line
-    between the blank line under its heading and the next heading's."""
-    data = f"\n{section.body}\n".encode("utf-8")
+    between the blank line under its heading and the next heading's; no byte, where the section holds none."""
+    data = f"\n{section.body}\n".encode("utf-8") if section.body else b""
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
@@ -458,3 +459,192 @@ class Locked:
         self.server.shutdown()
         self.thread.join(30)
         self.server.server_close()
+
+
+# -- one history for each case, built fast -------------------------------------------------------------------------
+
+BOOK_FILE = "docs/book.md"
+BOOK = """
+[registries.book]
+prefix = "BOOK"
+title = "One file"
+counter_start = 1
+
+[registries.book.storage]
+kind = "file"
+path = "docs/book.md"
+
+[registries.book.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+
+[registries.book.document]
+kind = "markdown"
+
+[[registries.book.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+"""
+"""A File registry of `pub`, its Entries heading rows whose sections are numbered as those of `@-1` are."""
+
+
+def row(*sections: Section, entry: str = "BOOK-1 — Engine") -> str:
+    """The row `entry` of `pub`'s File registry, holding `sections`."""
+    return f"## {entry}\n" + "".join(f"\n### {held.number}. {held.title}\n\n{held.body}\n" for held in sections) + "\n"
+
+
+def book(*rows: str) -> dict[str, str]:
+    """The files of a step that writes `pub`'s File registry with `rows` alone."""
+    return {BOOK_FILE: "# Book\n\n" + "".join(rows)}
+
+
+BESIDE = row(Section(2, "Another"), entry="BOOK-2 — Beside")
+"""The other row of the File registry, which holds another section at `.2`."""
+
+
+def _begun(world) -> None:
+    assert ENGINE == document(SECOND), "a step that holds SECOND alone does not return the fixture's bytes"
+    scopes = scopes_fixture(world)
+    configured(world, scopes.pub, BOOK, "pub declares a File registry")
+    for number, title in enumerate(("Engine", "Beside"), start=1):
+        minted = ok(world.tessr(scopes.pub, "mint", "book", title, "--json"), f"mint {title}").json()["id"]
+        assert minted == f"BOOK-{number}", minted
+    for path, text in book(row(SECOND), BESIDE).items():
+        write_lf(scopes.pub / path, text)
+    world.commit_all(scopes.pub, "pub: two rows")
+    world.git(scopes.pub, "push", "-q", "origin", "main")
+    write_lf(scopes.priv / CITING, spelled("See pub::@-1.2.\n"))
+    world.commit_all(scopes.priv, "priv cites pub")
+    world.git(scopes.priv, "push", "-q", "origin", "main")
+    for clone in (scopes.pub, scopes.priv):
+        world.git(clone, "config", "core.hooksPath", os.devnull)
+
+
+def begun(world) -> Scopes:
+    """The scopes fixture, its File registry `BOOK` declared beside `@`, before `priv` has fetched `pub`: built once per
+    session in a world of its own and copied for each test. The copies keep the URLs of the ones they are copies of,
+    which `priv`'s landed configuration holds, and this world's git reads each as its own remote (`insteadOf`)."""
+    template = world.templates / "foreign-history"
+    names = Scopes(*(Path(name) for name in ("pub-clone", "priv-clone", "pub.git", "priv.git")))
+    if not (template / TEMPLATE_DONE).exists():
+        template.mkdir()
+        builder = type(world)(template)
+        try:
+            _begun(builder)
+        finally:
+            builder.stop_all()
+        write_lf(template / TEMPLATE_DONE, "")
+    for name in vars(names).values():
+        runtime = template / name / ".git/tessera"
+        shutil.copytree(template / name, world.root / name, symlinks=True, ignore=lambda directory, held: (
+            set(held) & TEMPLATE_LEFT_BEHIND if Path(directory) == runtime else set()))
+    here, there = f"{world.root.as_posix()}/", f"{template.as_posix()}/"
+    world.git(world.root, "config", "--global", f"url.{here}.insteadOf", there)
+    world.clones += [world.root / names.pub, world.root / names.priv]
+    world.owned |= {world.root / names.pub_remote, world.root / names.priv_remote}
+    return Scopes(*(world.root / name for name in vars(names).values()))
+
+
+def followed(world, steps: Sequence[Step | Callable], cites: str = "@-1.2") -> Scopes:
+    """`begun` where `priv`, which cites `pub::<cites>`, fetched `pub` before `steps` landed there, and after."""
+    scopes = begun(world)
+    ok(world.tessr(scopes.priv, "system", "fetch"), "priv fetches pub as it cites it")
+    write_lf(scopes.priv / CITING, spelled(f"See pub::{cites}.\n"))
+    advanced(world, scopes, steps)
+    return scopes
+
+
+def moved(section: Section, to: int = 3, beside: Sequence[Section] = (), body: bool = True) -> Step:
+    """`section` moved to `to` with its line, `beside` the other sections of the document."""
+    return Step([section._replace(number=to), *beside], [goes(section, to, body=body)])
+
+
+def configures(change: Callable[[str], str], held: Sequence[Section] | None = None,
+               files: dict[str, str | None] = {}) -> Callable:
+    """The step whose configuration is `change` of the one before it, with what a `Step` of `held` and `files` lands."""
+    def act(world, pub: Path) -> None:
+        text = (pub / CONFIGURATION).read_text("utf-8")
+        assert change(text) != text, "the configuration does not change"
+        land(world, pub, Step(held, files={CONFIGURATION: change(text), **files}), "pub: configuration")
+    return act
+
+
+def restores(held: Sequence[Section] | None = None, files: dict[str, str | None] = {}) -> Callable:
+    """The step that writes again the configuration that stood before the last commit."""
+    def act(world, pub: Path) -> None:
+        world.git(pub, "checkout", "-q", "HEAD~1", "--", CONFIGURATION)
+        land(world, pub, Step(held, files=files), "pub: configuration again")
+    return act
+
+
+def replaces(old: str, new: str, table: str = "") -> Callable[[str], str]:
+    """A change of a configuration: the first `old` after `table` made `new`."""
+    def change(text: str) -> str:
+        at = text.index(old, text.index(table))
+        return text[:at] + new + text[at + len(old):]
+    return change
+
+
+def merges(ours: Sequence[Step], theirs: Sequence[Step], merged: Step) -> Callable:
+    """The steps `theirs` landed on a branch that leaves here, `ours` on the Default branch, and the branch merged
+    there, `merged` being what the merge commit holds."""
+    def act(world, pub: Path) -> None:
+        world.git(pub, "switch", "-q", "-c", "side")
+        for step in theirs:
+            land(world, pub, step, "pub: on a branch")
+        world.git(pub, "switch", "-q", "main")
+        for step in ours:
+            land(world, pub, step, "pub: beside the branch")
+        world.git(pub, "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", "side")
+        land(world, pub, merged, "pub: the branch merged")
+        assert len(world.git(pub, "rev-parse", "HEAD^@").split()) == 2, "no merge was made"
+    return act
+
+
+def synced(world, pub: Path) -> None:
+    """What landed on `pub`'s Default branch recorded in its Ledger by `tessr sync`, and what the sync wrote landed."""
+    world.git(pub, "push", "-q", "origin", "main")
+    ok(world.tessr(pub, "sync"), "pub's sync")
+    world.commit_all(pub, "pub: what tessr sync wrote")
+
+
+def many(world, parents: Sequence[Sequence[int]], histories: dict[str, NamedTuple]) -> Scopes:
+    """`begun` where `pub` holds one Entry for each of `histories` (`support.foreign_rule.History`), all given the
+    commits whose parents are `parents`, the first of them the one `priv` fetched as it cites the section `.2` of each,
+    the last one holding every line."""
+    scopes = begun(world)
+
+    def path(entry: str) -> str:
+        return f"docs/adr/{entry}.md"
+
+    def text(entry: str, version: Sequence[Section]) -> str:
+        return document(*version, entry=f"{entry} — Entry")
+
+    for entry, history in histories.items():
+        write_lf(scopes.pub / spelled(path(entry)), spelled(text(entry, history.held[0])))
+    world.commit_all(scopes.pub, "pub: the entries")
+    world.git(scopes.pub, "push", "-q", "origin", "main")
+    ok(world.tessr(scopes.pub, "adopt", "docs/adr"), "pub adopts its entries")
+    ok(world.tessr(scopes.priv, "system", "fetch"), "priv fetches pub as it cites it")
+    write_lf(scopes.priv / CITING, spelled("".join(f"See pub::{entry}.2.\n" for entry in histories)))
+    stream = ""
+    for number, own in enumerate(parents[1:], start=1):
+        names = [f":{parent}" if parent else "refs/heads/main^0" for parent in own]
+        stream += (f"commit refs/heads/drawn\nmark :{number}\ncommitter Test <test@example.invalid> "
+                   f"{1_800_000_000 + number} +0000\ndata 0\nfrom {names[0]}\n"
+                   + "".join(f"merge {name}\n" for name in names[1:]))
+        files = {path(entry): text(entry, history.held[number]) for entry, history in histories.items()}
+        if number == len(parents) - 1:
+            files[MOVES] = "".join(line.written(entry) for entry, history in histories.items()
+                                   for line in history.lines)
+        for rel, content in files.items():
+            stream += (f"M 644 inline {spelled(rel)}\n"
+                       f"data {len(spelled(content).encode('utf-8'))}\n{spelled(content)}\n")
+    ran = run_bounded(["git", "fast-import", "--quiet"], cwd=scopes.pub, env=world.env, input=stream.encode("utf-8"),
+                      capture_output=True)
+    assert ran.returncode == 0, ran.stderr.decode("utf-8", "replace")
+    world.git(scopes.pub, "reset", "-q", "--hard", "drawn")
+    advanced(world, scopes, [])
+    return scopes
