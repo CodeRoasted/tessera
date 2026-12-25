@@ -10,7 +10,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`); markdown next; one file's failure last | `--linear-tests`, `--depth-tests`, `--limits` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | last, small; not begun | |
@@ -50,6 +50,9 @@ The short branch names above begin with `epic/hostile-files`.
   `"run"`. `find` has no such key.
 - UGD-21.13.20 says that a refusal of `find` reads nothing else. In a fresh clone it fetches once first.
 
+- `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
+  `mint` then refuse, and no number is lost. ADR-34 says that any command that fetches refuses it. The row or the
+  command should change.
 - `find` offline: the contract answered from the ledgers it had and named the others; main refuses. The join follows
   main. Recommendation: keep main's, which is built and tested.
 
