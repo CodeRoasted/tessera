@@ -20,7 +20,7 @@ from support.ledgerlanded import ADR, CONFIG, REGISTRIES, TASKS, configured, int
 from support.question import at_a_console
 from support.racing import Raced, raced
 from support.view import ok
-from support.world import Result, command_shim, path_first, run_bounded
+from support.world import Result, command_shim, path_first, run_bounded, shell_path
 
 CLAIM = "tessr adopt docs/adr --plan"
 BEHIND = "git merge --ff-only origin/main && "
@@ -961,7 +961,7 @@ def lands_after(world, remote: Path, twin: Path) -> str:
     script = world.root / "lands-after.sh"
     write_lf(script, f"""set -e
 unset GIT_DIR GIT_PREFIX GIT_WORK_TREE
-PATH='{world.env["PATH"]}'
+PATH='{shell_path(world.env["PATH"])}'
 cd '{twin.as_posix()}'
 tessr mint adr Later
 git add -A
