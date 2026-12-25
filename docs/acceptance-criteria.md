@@ -7707,7 +7707,7 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
 - (decided, not built) gives each root `recorded`, the path its Ledger row records, whole from the repository's root:
   `ADR-1`'s is the path before its rename, `ADR-3`'s the path of its removed file, `JOB-1`'s the file of `tasks` with no
   row key, and `null` is that of a root whose row records no path; and gives `ADR-3`, whose `title` is `null`,
-  `last_title` `Old decision`, as it gives a removed row of `tasks` its title, and no other root that key;
+  `last_title` `Old decision`, and no other root that key;
 - with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
   lists it in `ended` as `tessr list lexicon` lists it, and no other item names it;
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
@@ -17323,11 +17323,11 @@ The property AC-569 states, over what cites nothing. On two committed trees of a
 the withheld things alone, each form below written at each place below gives equal files or an export refused
 `E-KB-RESIDUE`.
 
-- **The rule is computed twice.** The test holds a computation of its own, with no import of the product but its
-  Unicode 15.0 tables: a string decoded, read three times (as decoded; its markup out; its markup out, with a space for
-  each HTML tag and for each backslash followed by `n`, `t` or `r`), and cut into words, a letter with no case being one
-  by itself; the withheld things reduced by the same three readings. Over every string of the generated repository, the
-  places the export refuses are the places it finds.
+- **The rule is computed twice.** The test holds a computation of its own, with no import of the product, over
+  characters that Unicode 15.0 assigns: a string decoded, read three times (as decoded; its markup out; its markup out,
+  with a space for each HTML tag and for each backslash followed by `n`, `t` or `r`), and cut into words, a letter with
+  no case being one by itself; the withheld things reduced by the same three readings. Over every string of the
+  generated repository, the places the export refuses are the places it finds.
 - **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
   relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, that reference
   without its `;` too, encoded twice, between backslashes, `docs\priv\001-acquire-initech.md`, in another case, or tied
@@ -17383,10 +17383,11 @@ the withheld things alone, each form below written at each place below gives equ
     configuration file, a Registry's own names withheld;
   - under every policy but `redact`, a last name that a shown Entry's file has too; `feature-PRIV-1` and `fix_PRIV-1`;
     and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
-  - under every policy, a name, a title of two words or more, and a page that is the project's name, the scope, a scope
-    of `open`, or of a shown Registry the title, the key, the prefix, a former prefix, or a section's title, a field's
-    name or an enum's value it declares: a view of `ADR-1` that excludes each section titled `Alternatives rejected`,
-    which the Registry declares, exports;
+  - under every policy, a page that is the project's name, the scope, a scope of `open` or a shown Registry's key; and a
+    name, or a title of two words or more, that is one of these, or of a shown Registry the title, the prefix, a former
+    prefix, or a section's title, a field's name or an enum's value it declares: a view of `ADR-1` that excludes each
+    section titled `Alternatives rejected`, which the Registry declares, exports. A withheld `docs/status.md` is still
+    refused written `docs/status`, where a shown Registry declares a field `Status`;
   - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
     still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
     `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is
@@ -17396,6 +17397,14 @@ the withheld things alone, each form below written at each place below gives equ
   `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
   once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
   too is not counted, and the export exits 0 where no place is refused. Under another policy the list is empty.
+- **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints that no
+  policy hides what a text says in its own words, and under `redact` that list with its counts. With standard input and
+  output on a terminal it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another
+  word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written,
+  neither the archive nor its manifest. With either one no terminal it asks nothing, prints the same to standard error,
+  standard output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and the
+  record holds `notice` and `unrefused`. An export that is refused, `--plan`, and a view that withholds nothing print no
+  such sentence and ask nothing, and the record of the last holds neither key.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each

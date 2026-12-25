@@ -81,7 +81,10 @@ citations per Scope, and any residue (section 6.7). It reads any tree, the worki
 and writes nothing. Run it before the first export of a view, and after you change its policy. `--json` prints the
 same plan as one JSON object.
 
-Before you publish a file, read section 4.1: it says what no policy hides.
+Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1) and,
+under `redact`, names each withheld title your text may still show, with its count of lines. At a terminal it then asks
+`write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is refused `E-KB-CONFIRM`. With no terminal
+it says the same on standard error and writes. With `--json` the record holds it, in `notice` and `unrefused`.
 
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
