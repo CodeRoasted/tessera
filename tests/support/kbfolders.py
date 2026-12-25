@@ -131,7 +131,7 @@ def ended(world) -> None:
         left = knowledge_engines_left(world.root)
         for engine in left:
             try:
-                os.kill(json.loads((engine / "engine.json").read_bytes())["pid"], signal.SIGTERM)
+                os.kill(json.loads((engine / "engine.json").read_bytes())["pid"], getattr(signal, "SIGKILL", signal.SIGTERM))
             except (OSError, ValueError):
                 pass  # it holds its lock and has not said yet where it serves
         if not starting and not left:
