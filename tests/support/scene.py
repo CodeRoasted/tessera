@@ -51,6 +51,9 @@ def _copied(world: World, template: Path, name: str) -> Path:
     if (path / ".git").is_dir():
         world.clones.append(path)
         config = path / ".git/config"
-        write_lf(config, config.read_text("utf-8").replace(template.as_posix(), world.root.as_posix()))
-        assert str(template) not in config.read_text("utf-8"), config
+        text = config.read_text("utf-8")
+        for spelled in (Path.as_posix, lambda folder: str(folder).replace("\\", "\\\\")):  # git doubles each backslash
+            text = text.replace(spelled(template), spelled(world.root))
+        write_lf(config, text)
+        assert template.name not in text, text
     return path

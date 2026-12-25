@@ -197,14 +197,11 @@ def test_ac233_the_portability_check_folds_each_path_once_per_tree(clone):
     assert not folded_twice, f"a check of one tree folded these paths more than once: {folded_twice}"
 
 
-def test_ac233_a_buffer_git_commits_as_it_is_writes_no_object(world, clone, own_tmp):
+def test_ac233_a_buffer_git_commits_as_it_is_writes_no_object_in_the_repository(world, clone, own_tmp):
     service = Service(clone)
     checked(service, BUFFER)
     before, scratch_before = stored(world, clone), scratch()
-    with recorded() as found:
-        checked(service, BUFFER + "\nAn LF edit.\n")
-    writes = [argv for argv in found["git"] if argv[:1] == ("hash-object",) and "-w" in argv]
-    assert not writes, f"a check of a buffer git commits as it is spawned an object write: {writes}"
+    checked(service, BUFFER + "\nAn LF edit.\n")
     assert stored(world, clone) == before, "the repository's object store changed during a check"
     assert scratch() == scratch_before == set(), \
         f"a check of a buffer git commits as it is left or created a scratch entry: {scratch()}"

@@ -25,6 +25,7 @@ LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
 """How long git's log of a view is read alone after a search: by default, git can drop an entry once it is 30 days old."""
 _READ_AT_ONCE = 4096
 _COMMITTED = b"\ncommitter " + ledger.IDENTITY + b"\n"
+_TREE_AND_ITS_FILES = "--filter=tree:2"
 _LACKED = re.compile(rb"\bnot our ref ([0-9a-f]{40,64})\b")
 """What a remote answers a fetch that asks for an object it does not have."""
 
@@ -241,26 +242,18 @@ def _borrowed(folder: str) -> list[str]:
 
 def _lacking(git: Git, commits: Collection[str]) -> dict[str, frozenset[str]]:
     """The files each of `commits` has and this clone lacks, its tree alone where that is what lacks: asked of the clone, and of
-    no remote. A commit that git cannot read is left out."""
+    no remote. The clone holds each of these commits."""
     order = sorted(commits)
-
-    def absent(asked: list[str]) -> set[str] | None:
-        listed = git.run("rev-list", "--no-walk", "--objects", "--no-object-names", "--missing=print", "--stdin",
-                         input_bytes="".join(f"{commit}\n" for commit in asked).encode("ascii"))
-        return {line[1:] for line in listed.lines if line.startswith("?")} if listed.returncode == 0 else None
-
-    whole = absent(order) if order else set()
-    if whole is None:
-        by_commit = {commit: found for commit in order if (found := absent([commit])) is not None}
-    else:
-        by_commit = dict.fromkeys(order, whole)
-    if not any(by_commit.values()):
-        return dict.fromkeys(by_commit, frozenset())
+    listed = git.check("rev-list", "--no-walk", "--objects", "--no-object-names", "--missing=print", "--stdin",
+                       input_bytes="".join(f"{commit}\n" for commit in order).encode("ascii")).lines if order else []
+    absent = {line[1:] for line in listed if line.startswith("?")}
+    if not absent:
+        return dict.fromkeys(order, frozenset())
     trees = {commit: found[2].split(b"\n", 1)[0].removeprefix(b"tree ").decode("ascii")
-             for commit, found in zip(by_commit, git.objects(list(by_commit))) if found is not None}
-    held = [tree for tree in dict.fromkeys(trees.values()) if not any(tree in gone for gone in by_commit.values())]
+             for commit, found in zip(order, git.objects(order)) if found is not None}
+    held = [tree for tree in dict.fromkeys(trees.values()) if tree not in absent]
     files = {tree: _files_of(found[2], len(tree) // 2) for tree, found in zip(held, git.objects(held)) if found is not None}
-    return {commit: frozenset(files.get(tree, {tree}) & by_commit[commit]) for commit, tree in trees.items()}
+    return {commit: frozenset(files.get(tree, {tree}) & absent) for commit, tree in trees.items()}
 
 
 def _files_of(tree: bytes, width: int) -> set[str]:
@@ -284,16 +277,15 @@ class _Fetch:
 
 def _fetch(git: Git, remote: str, files: Collection[str]) -> _Fetch:
     """One fetch of `files` by id: the remote refuses it whole for one it no longer has."""
-    done = git.run("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
-                   "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no", "--refmap=", "--no-filter",
-                   "--stdin", remote, input_bytes="".join(f"{one}\n" for one in sorted(files)).encode("ascii"))
+    done = git.fetch_apart(gitio.Repository(remote), sorted(files), _TREE_AND_ITS_FILES)
     named = {one.decode("ascii") for one in _LACKED.findall(done.stderr)} if done.returncode != 0 else set()
     return _Fetch(done.returncode == 0, frozenset(named.intersection(files)))
 
 
 @dataclass(frozen=True)
 class _Logged:
-    """git's log of a view: the commits it names, and the text of each entry."""
+    """git's log of a view: the commits it names, less those that git was asked for and holds no more, and the text of each
+    entry."""
 
     commits: frozenset[str] = frozenset()
     entries: frozenset[str] = frozenset()
@@ -303,12 +295,15 @@ def _log_key(git: Git, ref: str) -> tuple:
     return git.reader_key, "ledger-log", ref
 
 
-def _logged(git: Git, ref: str) -> _Logged:
-    """The log of `ref`, read once a request; empty where git holds none."""
+def _logged(git: Git, ref: str, known: Collection[str]) -> _Logged:
+    """The log of `ref`, read once a request; empty where git holds none. The store is asked for none of `known`, the commits
+    read before, so that a log which grows costs no more: one thrown away since is left out where it is judged (`_apart`)."""
     def read() -> _Logged:
-        listed = git.run("log", "-g", "--no-show-signature", "--format=%H%x09%gs", ref, "--")
-        lines = [line.partition("\t") for line in listed.lines] if listed.returncode == 0 else []
-        return _Logged(frozenset(line[0] for line in lines), frozenset(line[2] for line in lines))
+        entries = git.reflog(ref)
+        named = {commit for commit, _ in entries if commit is not None}
+        asked = {f"{commit}^{{commit}}": commit for commit in sorted(named) if commit not in known}
+        lacked = {asked[name] for name in asked.keys() - git.stored(list(asked))}
+        return _Logged(frozenset(named - lacked), frozenset(words for _, words in entries))
 
     return gitio.remembered(_log_key(git, ref), read)
 
@@ -366,13 +361,13 @@ def _shares_a_row(git: Git, commit: str, base: str) -> bool:
 
 def _apart(git: Git, base: str, commits: Collection[str]) -> list[_Apart]:
     """`commits`, and what leads to them, less what leads to `base`: in one git process, or each commit alone where the
-    history of one is broken, which then counts for nothing."""
+    history of one is broken, which then counts for nothing, as one that git threw away does."""
     order = tuple(sorted(commits))
 
     def read(asked: tuple[str, ...]) -> _Apart | None:
-        listed = git.run("rev-list", "--parents", "--stdin", input_bytes="".join(
+        listed = git.left_history("--ignore-missing", "--parents", "--stdin", input_bytes="".join(
             f"{line}\n" for line in (*asked, f"^{base}")).encode("ascii"))
-        return None if listed.returncode != 0 else _Apart(base, {
+        return None if listed is None else _Apart(base, {
             words[0]: tuple(words[1:]) for words in (line.split() for line in listed.lines) if words})
 
     def asked() -> list[_Apart]:
@@ -434,7 +429,7 @@ class Holder:
         git has dropped none of them yet."""
         saved = self.runtime.held_read().get(ref, {})
         return (0 <= time.time() - saved.get("at", 0) < LOG_TRUSTED_SECONDS
-                and saved.get("log") in _logged(self.git, ref).entries)
+                and saved.get("log") in _logged(self.git, ref, self.known.said).entries)
 
     def _searched(self, asked: Asked) -> _Search:
         """The one search of a command that gives a number: the entry of every Ledger first, then the search, then the record of
@@ -467,7 +462,7 @@ class Holder:
         base = self._base(asked)
         assert base is not None
         saved = self.runtime.held_read().get(asked.ref, {})
-        named = {*_logged(self.git, asked.ref).commits, *asked.also}
+        named = {*_logged(self.git, asked.ref, self.known.said).commits, *(one for one in asked.also if self.git.has_commit(one))}
         kept = {head["head"]: head for head in saved.get("heads", ())}
         gone = [head for commit, head in kept.items() if not self.git.has_commit(commit)] if kept else []
         found = named | (kept.keys() - {head["head"] for head in gone})
