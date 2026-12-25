@@ -55,6 +55,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H15. Piece 6, question 3, names declared and never started, read offline: the cost is accepted, on one condition: the
   refusal names both ways out, the fetch once there is a network, and the start of the numbers for who owns them.
 - H16. H15 holds for the export online too, and for the notice in CI: accepted, with the same two ways out in the words.
+- H17. Question 4, RUL-174.2 and the numbers of names that four commands print: leave the commands as they are, and the
+  ruling too: its words are the owner's: I bring it to him after the release. The whole cost of question 3, as you say it
+  now, is accepted. To lower the noise: a question that waits for nothing goes under "Found beside the pieces".
 
 ## Safe exports
 
