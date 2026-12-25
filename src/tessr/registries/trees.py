@@ -18,7 +18,8 @@ from ..config.template import Folded
 from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import leads_to_file
+from ..foundation import ownfiles
+from ..foundation.runtime import read_regular, regular
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -293,7 +294,7 @@ class WorktreeTree(Tree):
         self.proposed = proposed
         root = Path(git.worktree)
         self.overlay = {path: data for path, data in (overlay or {}).items()
-                        if path == proposed or ((root / path).is_file() and not (root / path).is_symlink())}
+                        if path == proposed or regular(root / path)}
 
     def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
         out = self.git.check("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--",
@@ -320,8 +321,7 @@ class WorktreeTree(Tree):
         return path in self._index()
 
     def _on_disk(self, path: str) -> bool:
-        full = Path(self.git.worktree) / path
-        return full.is_file() and not full.is_symlink()
+        return regular(Path(self.git.worktree) / path)
 
     def index_entries(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, path -> (mode, blob id), as this tree read them once: the listing its stamp
@@ -360,11 +360,16 @@ class WorktreeTree(Tree):
         return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
 
     def modified(self) -> set[str]:
-        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included)."""
+        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included).
+        Git says on its standard error which files it could not look at, those below a link into a folder that the account
+        may not enter, and leaves them out: they are modified too, as below a link that leads nowhere."""
         found = self._modified
         if found is None:
-            found = {raw.decode("utf-8", "surrogateescape")
-                     for raw in self.git.check(*MODIFIED).stdout.split(b"\0") if raw}
+            listed = self.git.check(*MODIFIED)
+            found = {raw.decode("utf-8", "surrogateescape") for raw in listed.stdout.split(b"\0") if raw}
+            if listed.stderr:
+                found.update(path for path, (mode, _) in self._index().items() if mode in _REGULAR_MODES
+                             and not regular(Path(self.git.worktree) / path))
             if not failed():
                 self._modified = found
         return found
@@ -415,6 +420,7 @@ class WorktreeTree(Tree):
         """`read_many`'s bytes of each path, and the blob id git computed for each path it read whose bytes it
         converted or no index entry names; both kept unless the request's reader has failed (ADR-29.2.2)."""
         missing = sorted({path for path in paths if path not in self._committed})
+        ownfiles.allow(self.git.worktree, *(path for path in missing if path.startswith(ownfiles.FOLDER)))
         committed: dict[str, bytes | None] = {}
         hashed: dict[str, str] = {}
         unchanged: dict[str, str] = {}
@@ -452,24 +458,25 @@ class WorktreeTree(Tree):
 
     def _disk(self, path: str) -> bytes | None:
         """A regular file's bytes, read from the disk unless `shown` holds them, then held there: a path is read from
-        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file."""
+        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file, or
+        a link took the file's place since. A file of Tessera's own is refused then (`ownfiles.held`)."""
         if path in self._shown:
             return self._shown[path]
-        return self._shown.setdefault(path, (Path(self.git.worktree) / path).read_bytes())
+        return self._shown.setdefault(path, ownfiles.held(self.git.worktree, path) if path.startswith(ownfiles.FOLDER)
+                                      else read_regular(Path(self.git.worktree) / path))
 
     def followed(self, path: str) -> bytes | None:
-        """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None
-        when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
+        """The bytes of `path`, a file that Tessera names itself, the links of its folders followed and none at its own
+        name (`ownfiles`), or the editor buffer overlaying that file; None when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
         second judgement of the tree reads the bytes the first read (ADR-26.2.8). A regular file of the tree is read
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:
-            full = Path(self.git.worktree) / path
-            if not leads_to_file(full):
+            if not ownfiles.is_file(self.git.worktree, path):
                 data = None
             elif path in self.overlay:
                 data = self.overlay[path]
             else:
-                data = self._disk(path) if self.regular(path) else full.read_bytes()
+                data = self._disk(path) if self.regular(path) else ownfiles.held(self.git.worktree, path)
             return self._followed.setdefault(path, data)
         return self._followed[path]
 
