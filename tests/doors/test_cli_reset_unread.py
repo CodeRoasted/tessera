@@ -167,7 +167,7 @@ def test_a_commit_left_that_the_clone_no_longer_holds_whole_is_said(world, what,
         if damage == "closed":
             path.chmod(0o644)
     assert here.at("HEAD~") == before
-    assert_said(lines, old=old)
+    assert_said(lines, *(["tree"] if what == "^{tree}" and damage == "missing" else []), old=old)
 
 
 def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):
@@ -183,6 +183,28 @@ def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):
     before = here.at()
     lines = here.said("commit", "-m", "again")
     assert here.at("HEAD~") == before
+    assert_said(lines, old=old)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a document of the commit left that cannot be read counts as "
+                   "one that holds no section, and nothing is said")
+@pytest.mark.parametrize("damage", ["missing", "cut"])
+def test_a_document_that_the_commit_left_changed_and_the_clone_no_longer_holds_is_said(world, damage):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """What the line cited there is in that document alone."""
+    here = desk(world)
+    old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING, DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
+    path = git_objects(here, f"{old}:{DEC_1}")
+    here.must("reset", "-q", "--soft", "HEAD~")
+    here.write({DEC_1: SHIFTED})
+    here.must("add", "-A")
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_bytes(path.read_bytes()[:9])
+    before = here.at()
+    lines = here.said("commit", "-m", "again")
+    assert here.at("HEAD~") == before, "the commit is made"
     assert_said(lines, old=old)
 
 
