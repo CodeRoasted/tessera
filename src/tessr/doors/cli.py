@@ -300,7 +300,8 @@ COMMANDS = _sections((
                  "alone, outside the files citations.debt lists, and prints each file it wrote;",
                  "given paths, it writes inside the files they name alone, debt files included,",
                  "a folder naming every file under it. --plan prints them as a diff and writes",
-                 "nothing. A finding that offers a choice is left to you: tessr check lists it."), operands="[<path>…]",
+                 "nothing. A finding that offers a choice is left to you: tessr check lists it.",
+                 "Another project's section is rewritten only once its history proves it."), operands="[<path>…]",
                 subcommands=(
             Command("renumber", "rewrite citations of a moved section, recording where it went", ('Rewrites every refused citation of a section that moved, <from>, to its new', 'address, <to>, and records the move in .tessera/moves, so that a citation', "written later follows it too. It reads the default branch's configuration;", '--plan prints the diff and writes nothing.')),
             Command("confirm", "record that a renamed section is the one its citers meant", ('Records in .tessera/moves that each section renamed since its citers wrote', 'them is still the section they meant, so that their citations resolve again. It', "reads the default branch's configuration and rewrites no citation; --plan", 'prints the lines and writes nothing.')),
@@ -4244,7 +4245,7 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         staged = (f", tessr check --tree staged the {quantity(shaped, 'shape finding', 'shape findings')}"
                   if shaped else "")
         why = f" (each offers a choice or no rewrite: tessr check lists them{staged})" if plan["not_planned"] else ""
-        lines.append(f"fix: {plan['planned']} planned, {plan['not_planned']} not planned{why}"
+        lines.append(f"fix: {plan['planned']} planned, {plan['not_planned']} not planned{why}{_unproved_clause(payload)}"
                      f"{_scoped_clauses(plan, 'outside the paths', 'in debt not planned')}")
     skipped = [arm for arm, _ in CHECK_ARMS if arm not in payload["arms_run"]]
     if skipped and "errors" not in payload:
@@ -4358,6 +4359,25 @@ def _scoped_clauses(plan: dict[str, Any], outside: str, debt: str) -> str:
     return "".join(clauses)
 
 
+def _unproved_clause(payload: dict[str, Any]) -> str:
+    count = len(payload["unproved"])
+    return f", {count} not proved (each is printed below)" if count else ""
+
+
+def _unproved_shown(unproved: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What `tessr fix` prints of the rewrites it could not prove (ADR-33.2.6.3): for each foreign Address, the refusal
+    of its first Citation, which counts the others."""
+    said: dict[str, list[dict[str, Any]]] = {}
+    for error in unproved:
+        said.setdefault(error["message"].partition(": ")[2], []).append(error)
+    shown = []
+    for first, *others in said.values():
+        head, scope, tip = first["message"].rpartition(", in scope ")
+        more = f", and {quantity(len(others), 'more citation', 'more citations')}" if others else ""
+        shown.append({**first, "message": f"{head}{more}{scope}{tip}"})
+    return shown
+
+
 def _fixed_text(payload: dict[str, Any], paint: _Paint) -> str:
     """`tessr fix` (ADR-26.2.5, AC-289): each file it wrote, then how many findings it rewrote and how many it left,
     the parenthesis only when it left one, then, when it wrote a file, the `next:` that stages them."""
@@ -4365,7 +4385,7 @@ def _fixed_text(payload: dict[str, Any], paint: _Paint) -> str:
     left = plan["not_planned"]
     why = " (each offers a choice or no rewrite: tessr check lists them)" if left else ""
     return "\n".join([*(f"wrote {path} (not committed)" for path in payload["written"]),
-                      f"fixed: {plan['planned']} rewritten, {left} left{why}"
+                      f"fixed: {plan['planned']} rewritten, {left} left{why}{_unproved_clause(payload)}"
                       f"{_scoped_clauses(plan, 'outside the paths', 'left in debt')}",
                       *([paint.next(payload["next"])] if payload["next"] is not None else [])])
 
@@ -4787,14 +4807,17 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
     (AC-368), and both exit with the judgement's code; `check` prints its verdict first, written before any finding
     (ADR-26.2.13), and with a `selection` (`--code`, `--path`) only the findings it selects, the verdict counting them
-    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5)."""
+    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5), and prints those whose rewrite it could not prove."""
     if command == "fix" and "error" not in payload and not payload["plan"]:
         if as_json:
             print(canonical_json(payload).decode("utf-8"))
         else:
             print(_text(command, payload, colour.out))
+            if payload["unproved"]:
+                print(colour.errors(rendered(_unproved_shown(payload["unproved"]), CHECK_SUGGESTS)), file=sys.stderr)
         plan = payload["fix_plan"]
-        return EXIT_OK if plan["not_planned"] == 0 and not plan.get("outside_left") else EXIT_REFUSED
+        left = plan["not_planned"] or plan.get("outside_left") or any(not item["debt"] for item in payload["unproved"])
+        return EXIT_REFUSED if left else EXIT_OK
     if command == "init" and "steps" in payload and not as_json:
         return _init_printed(payload, colour, verbose)
     if command in ("check", "fix") and "error" not in payload:
@@ -4847,6 +4870,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
             for line in floor_notices(payload, colour.out):
                 print(line)
+            if payload.get("unproved"):
+                print(colour.errors(rendered(_unproved_shown(payload["unproved"]), CHECK_SUGGESTS)), file=sys.stderr)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))

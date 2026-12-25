@@ -17,7 +17,7 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry,
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
+from ..foundation.errors import Diagnostic, Rewrite, TesseraError, escaped, fail, from_folder
 from ..foundation import gitio
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
@@ -1258,8 +1258,8 @@ def names_former(names: NamesJudgement) -> tuple[str, ...]:
 def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Address, registry: Registry,
                  entry: EntryState, fetched: bool) -> Diagnostic | None:
     """The finding of a section the scope's moves file records as moved (ADR-33.2.6): `E-CITE-STALE` with its rewrite,
-    the scope written, which `tessr fix` writes in this repository's text alone, where every line that can speak of it
-    leads to one Address that is verified; else `E-CITE-SECTION`, with where the lines are lost and no rewrite. None
+    the scope written, which `tessr fix` writes in this repository's text alone once it proved it (`foreign_history`),
+    where every line that can speak of it leads to one Address that is verified; else `E-CITE-SECTION`, with where the lines are lost and no rewrite. None
     for a section that stands at the tip (ADR-33.2.4), but for the one of a retired Entry given to another (AC-431);
     where the tip's document holds a form error, so that no section of it can be told gone; and where no line speaks
     of the Address, or each says it was dropped."""
@@ -1278,8 +1278,9 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
     target = next(iter(reached)) if len(reached) == 1 else None
     if target is not None and trail.rests(target):
         new = f"{citation.scope}::{target}"
-        return _refusal("E-CITE-STALE", citation, view, f"{address} moved to {target}, as {citation.scope}'s "
-                        f"{moving.MOVES_FILE} records", new, citation.written, f"rewrite it to {new}: tessr fix",
+        left = escaped([step.source_title for step in trail.steps if step.source == address != step.target][-1])
+        return _refusal("E-CITE-STALE", citation, view, f"{citation.scope}'s {moving.MOVES_FILE} takes \"{left}\" from "
+                        f"{address} to {target}", f'{new}, if you cited "{left}"', citation.written, "tessr fix",
                         rewrites=(Rewrite(citation.path, citation.line, citation.start, citation.end,
                                           citation.written, new),))
     if standing is not None or not ends or trail.dropped(address):

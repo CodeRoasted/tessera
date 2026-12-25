@@ -689,7 +689,8 @@ CATALOG: dict[str, Code] = {
         (
          "The cited section moved to another Address, or the Citation is written in a former prefix or "
          "names a Provisional id that has its number. tessr fix rewrites it, unless two documents had that "
-         "Provisional id: the next: line then says which number means which."),
+         "Provisional id: the next: line then says which number means which. Another project's section is "
+         "rewritten only once its history proves it."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-CITE-IDENTITY": Code(
         EXIT_REFUSED,

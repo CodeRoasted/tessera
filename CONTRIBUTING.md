@@ -305,7 +305,7 @@ standard error, and again each 600 s more; a failing test's report carries every
 | `engine/` | the engine process, its operations, its response bounds, its limits, its connections, and its answers read from a folder above the clone | `engine`, `service`, `bounds`, `limits`, `connections`, `folder` |
 | `recovery/` | the red buttons (ADR-13) | `reset`, `purge` |
 | `migrations/` | form migrations and moves that keep every id | `migrate`, `move` |
-| `citations/` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `links`, `resolution`, `brief`, `suggestions`, `hints`, `navigation`, `ignore`, `naming`, `scopes`, `horizon`, `check` |
+| `citations/` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `links`, `resolution`, `brief`, `suggestions`, `hints`, `navigation`, `ignore`, `naming`, `scopes`, `foreign_history`, `horizon`, `check` |
 | `registries/` | a Registry's state: judged trees, the Ledger, Entry states, convergence | `trees`, `history`, `index`, `ledger`, `granted`, `allocator`, `entries`, `names`, `adoption`, `converge`, `agents` |
 | `config/` | the declaration: parse, validate, name files, propose; its schema and presets | `config`, `wildmatch`, `template`, `detect` |
 | `documents/` | a document's bytes read into addressable text | `markdown`, `anchors`, `address`, `forms`, `rows`, `shapes` |

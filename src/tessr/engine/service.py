@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, TypeVar
 
 from .. import product_version, quantity
-from ..citations import check as checking, identity, released, scanpool
+from ..citations import check as checking, foreign_history, identity, released, scanpool
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, ForeignCitation, NameCitation, Parsed, byte_offset, citation_table,
@@ -57,8 +57,8 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
-                                 from_folder, quoted, sent)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, Rewrite, TesseraError, escaped, fail,
+                                 operand, from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
@@ -3102,7 +3102,8 @@ class Service:
                                                    != NOWHERE})
         return outcome
 
-    def fix(self, plan_only: bool, paths: list[str] | None = None) -> dict[str, Any]:
+    def fix(self, plan_only: bool, paths: list[str] | None = None, proofs: foreign_history.Proofs | None = None
+            ) -> dict[str, Any] | foreign_history.Proofs:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
         working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
         `check` asks (`first`, ADR-8.2), so that a `next: tessr fix` printed before the first landing does what it
@@ -3119,7 +3120,10 @@ class Service:
         Nothing is committed, staged or
         written to a ledger: `next` stages each file the act wrote, and each path whose change a rewrite it wrote
         follows (`Rewrite.follows`) while its working-tree file differs from the index (`_unstaged`), in path order, so that `check
-        --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan."""
+        --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan.
+
+        A rewrite of a foreign section is planned once the history of its Scope proves it (ADR-33.2.6.1): where one is
+        offered in the run's scope and no `proofs` are given, the answer is the `Proofs` to read and to give. The refusals of those not proved are `unproved`, `debt` true for one in a debt file."""
         named = [self._fix_path(path) for path in paths or []]
         judged = checking.run(self.git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
                               _buffers(None), None, False, plan_shapes=True, first=True)
@@ -3127,8 +3131,19 @@ class Service:
                    "exit": judged.findings_exit}
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
+        offers = foreign_history.offers(judged.foreign)
+        asked = [(finding, offers[finding.rewrites[0]], in_debt)
+                 for findings, in_debt in ((judged.errors, False), (judged.debt or [], True)) for finding in findings
+                 if _plannable(finding) and finding.rewrites[0] in offers and scope(finding.rewrites[0].path)]
+        if asked and proofs is None:
+            return foreign_history.Proofs.asked(self.git, judged.snapshot.state.scopes, judged.foreign,
+                                                [offer for _, offer, _ in asked])
+        refused = [(said, in_debt) for finding, offer, in_debt in asked
+                   if (said := proofs.refused(finding, offer, judged.foreign)) is not None]
+        outcome["unproved"] = [{**said.to_json(), "debt": in_debt} for said, in_debt in refused]
         after, follows = self._fix_plan(judged.errors, judged.planned_shapes, judged.unfinished, outcome,
-                                        judged.debt or [], scope, [path or ROOT for path in paths or []])
+                                        judged.debt or [], scope, [path or ROOT for path in paths or []],
+                                        frozenset(said.rewrites[0] for said, _ in refused))
         if not plan_only:
             for path in after:
                 full = self.worktree / path
@@ -3159,7 +3174,8 @@ class Service:
 
     def _fix_plan(self, errors: list[Diagnostic], shapes: list[Diagnostic], unfinished: list[Diagnostic],
                   outcome: dict[str, Any], debt: list[Diagnostic], scope: Callable[[str], bool] = lambda path: True,
-                  paths: list[str] | None = None) -> tuple[dict[str, bytes], set[str]]:
+                  paths: list[str] | None = None, unproved: frozenset[Rewrite] = frozenset()
+                  ) -> tuple[dict[str, bytes], set[str]]:
         """`tessr fix`'s additions to `outcome` (ADR-26.2.5): `fix_plan`, the diff of every finding holding
         exactly one rewrite that is no answer of a choice (`Diagnostic.choice`, ADR-7.2), with the counts planned and
         not planned; `rewrites`, one `{"location", "code", "rewrites", "planned"}` per finding of the judgement or
@@ -3174,6 +3190,7 @@ class Service:
         counted not planned, since debt blocks no commit. A rewrite is planned only in a file of the run's `scope`
         (ADR-26.2.25.7); one outside it is listed with `"outside": true` and counted apart: `outside_left`, the
         findings of the verdict, with `paths` given; `debt_left`, the debt findings. `paths`, the operands as given.
+        One of `unproved` is listed, never planned, and counted neither planned nor not planned.
         History is never judged, so never rewritten. Returns each file the plan rewrites, in path order, with its bytes
         after the rewrite, and the paths whose change a planned rewrite follows (`Rewrite.follows`)."""
         edits: dict[str, list[tuple[int, int, int, str]]] = {}
@@ -3200,6 +3217,8 @@ class Service:
                     left += 1
                     continue
                 (item,) = finding.rewrites
+                if item in unproved:
+                    continue
                 if finding.code == "E-DEBT-STALE":
                     paid.append(tomllib.loads(f"v = {item.old}")["v"])
                     count += 1
@@ -3216,7 +3235,8 @@ class Service:
         repaid, debt_left = plan(debt)
         offered = [{"location": finding.location, "code": finding.code,
                     "rewrites": [item.to_json() for item in finding.rewrites],
-                    "planned": _plannable(finding) and inside(finding), "outside": not inside(finding)}
+                    "planned": _plannable(finding) and inside(finding) and finding.rewrites[0] not in unproved,
+                    "outside": not inside(finding)}
                    for finding in [*errors, *behind, *debt] if finding.rewrites]
         WorktreeTree(self.git, "worktree", head_commit(self.git)).rewritable(list(edits))
         touched, _, after, diff = _planned(lambda path: (self.worktree / path).read_bytes(), edits)

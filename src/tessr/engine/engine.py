@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..citations import identity, scanpool, scopes
+from ..citations import foreign_history, identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
@@ -284,6 +284,18 @@ def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
                                       "send each key --new-ledger names, as a string"))
     asked = _asked("/v1/converge", body)
     return lambda: engine.service.converge(body["plan"], keys, **asked)
+
+
+def _fix(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
+    """`tessr fix`'s judgement, given what its last answer asked for once that is read (`Engine.dispatch`)."""
+    given: list[foreign_history.Proofs] = []
+
+    def job() -> Any:
+        answer = engine.service.fix(body["plan"], body.get("paths"), *given)
+        if isinstance(answer, foreign_history.Proofs):
+            given.append(answer)
+        return answer
+    return job
 
 
 def _optional(body: dict[str, Any], name: str) -> str | None:
@@ -736,8 +748,15 @@ class Engine:
                  client_build: str | None) -> Any:
         """Serve `method` `path` with `body`, a JSON object: refused `unknown endpoint` off the table, then for a field
         that classes it (`_fields`), then run. `client_build`: the build the request names (`X-Tessera-Build`), which a
-        `shutdown` writes to the engine log with the stop."""
-        return self._route(method, path, body, progress, door, client_build)()
+        `shutdown` writes to the engine log with the stop. A `tessr fix` that answers with the histories it asks for is
+        served again once they are read, on this thread, beside the serial queue (ADR-33.2.6.2)."""
+        serve = self._route(method, path, body, progress, door, client_build)
+        answer = serve()
+        if isinstance(answer, foreign_history.Proofs):
+            answer.read()
+            progress.memory = gitio.Memory()
+            answer = serve()
+        return answer
 
     def request_body(self, method: str, path: str, raw: bytes) -> dict[str, Any]:
         """A request's body as the engine reads it, once a door's gate has passed: refused `unknown endpoint`
@@ -1112,7 +1131,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         body["plan"], *_pair(body)),
     ("POST", "/v1/confirm"): lambda engine, body, door, build: lambda: engine.service.confirm(
         [str(address) for address in body.get("addresses", [])], body["plan"]),
-    ("POST", "/v1/fix"): lambda engine, body, door, build: lambda: engine.service.fix(body["plan"], body.get("paths")),
+    ("POST", "/v1/fix"): lambda engine, body, door, build: _fix(engine, body),
     ("POST", "/v1/reset"): lambda engine, body, door, build: lambda: engine.service.reset(body, body["plan"]),
     ("POST", "/v1/purge"): lambda engine, body, door, build: lambda: engine.service.purge(body, body["plan"]),
     ("POST", "/v1/restore"): lambda engine, body, door, build: lambda: engine.service.restore(body, body["plan"]),
