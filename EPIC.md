@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | 1 | Join of `contract/hostile-files` with main | merged, being refined | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
 | 3 | Underscores and `find` | testers at work | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract reviewed once, being corrected | `--kb-contract` |
+| 4 | The knowledge folder | contract corrected, in its second review | `--kb-contract` |
 | 5 | Writes through links | last, small; not begun | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -31,8 +31,13 @@ The short branch names above begin with `epic/hostile-files`.
 3. **A knowledge folder of root's is read by every account.** Recommendation: yes; images and deployments need it.
 4. **A knowledge folder of the account's own that others can write.** The rule asks the owner, not the mode.
    Recommendation: keep it so, and say it in the guide; containers with an open umask would break.
-5. **RUL-212, point 3** says that the nearest `.tessera/kb/` is served, with no condition. It needs the condition of
-   the owner of the folder. The old and the new sentence follow when the contract is corrected.
+5. **RUL-212, point 3, first sentence.** Recommendation: change it as follows.
+   - Old: "**Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the
+     command, else `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one."
+   - New: the same, ending "its nearest ancestor holding one, refused where it is neither the account's nor root's (the
+     draft record on hostile files, section 2.9)."
+6. **A file system that invents the owner**, as FAT and some network shares do. Recommendation: trust the owner that it
+   reports; `tessr` sees no other.
 
 ## Next step
 
