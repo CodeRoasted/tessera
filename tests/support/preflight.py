@@ -6,8 +6,8 @@ itself, so a new test that reads the repository joins with no list to edit.
 
 A part is cut by cost, whole functions at a time (`support.shards.spread`), so it depends on the plan and the collection
 alone. The tests of a file that shares one costly build (`support.order.WHOLE_FILES`, `SHARED`) go to one part and,
-under pytest-xdist's `--dist loadgroup`, to one worker, which builds it once. The tests marked `slow` go to one part
-too, and are charged as `ALONE` times their seconds, since the runner does nothing else meanwhile."""
+under pytest-xdist's `--dist loadgroup`, to one worker, which builds it once. A test marked `slow` is left to its own part,
+even a changed one: serial, those of one branch took minutes that every part then waited for."""
 
 from __future__ import annotations
 
@@ -29,9 +29,6 @@ SHARED = ("tests/system/test_dogfood.py",)
 LATER = ("tests/system/test_validator.py", "tests/system/test_validator_attack.py")
 """The files whose tests, marked or changed, run in their part alone: each plays whole workflows of the validator for up to
 minutes, over 50 minutes of one worker together, and they would take more than the preflight's whole time."""
-SLOW = "slow"
-ALONE = 5
-"""The workers that a hosted runner has, which a serial test leaves idle, and one for the collection of its own run."""
 UNKNOWN = 2
 """The seconds of a test that the plan does not know: the mean of a test, about."""
 
@@ -54,17 +51,17 @@ def group(nodeid: str) -> str | None:
 
 
 def planned(items: Sequence[Item], taken: set[str], order: Sequence[str], seconds: Mapping[str, float],
-            slow: set[str], part: tuple[int, int]) -> list[Item]:
+            part: tuple[int, int]) -> list[Item]:
     """The items of the functions `taken`, in `order`, then as collected: those of `part`, none of a file of `LATER`."""
     ranks = {test: rank for rank, test in enumerate(order)}
     kept = [item for item in items if function(item.nodeid) in taken and item.nodeid.partition("::")[0] not in LATER]
 
     def unit(item: Item) -> str:
-        return SLOW if function(item.nodeid) in slow else group(item.nodeid) or function(item.nodeid)
+        return group(item.nodeid) or function(item.nodeid)
 
     costs: dict[str, float] = collections.defaultdict(float)
     for test, item in {function(item.nodeid): item for item in kept}.items():
-        costs[unit(item)] += seconds.get(test, UNKNOWN) * (ALONE if test in slow else 1)
+        costs[unit(item)] += seconds.get(test, UNKNOWN)
     where = spread(list(costs.items()), part[1])
     return sorted((item for item in kept if where[unit(item)] == part[0] - 1),
                   key=lambda item: ranks.get(function(item.nodeid), len(ranks)))
@@ -78,9 +75,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         return
     plan = json.loads(path.read_text("utf-8"))
     holding = {mark: {function(item.nodeid) for item in items if item.get_closest_marker(mark)}
-               for mark in (MARK, SCRIPTS_MARK, SLOW)}
-    kept = planned(items, holding[MARK] | holding[SCRIPTS_MARK] | set(plan["named"]), plan["order"], plan["seconds"],
-                   holding[SLOW], config.getoption(PART))
+               for mark in (MARK, SCRIPTS_MARK)}
+    fast = [item for item in items if not item.get_closest_marker("slow")]
+    kept = planned(fast, holding[MARK] | holding[SCRIPTS_MARK] | set(plan["named"]), plan["order"], plan["seconds"],
+                   config.getoption(PART))
     held = {id(item) for item in kept}
     config.hook.pytest_deselected(items=[item for item in items if id(item) not in held])
     items[:] = kept
