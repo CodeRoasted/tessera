@@ -137,7 +137,9 @@ setting that bounds what one request reads or writes. A text written to make the
 | A day, `USD_PER_DAY` | $5.00 | $8.78: $3.50 already spent, then one call at its worst |
 
 These are the prices of Claude Sonnet 5.6 in December 2026; the time a session runs adds two or three cents. A day
-begins at midnight UTC, so two days' money can go in one hour. **The real ceiling is the monthly limit of step 1.**
+begins at midnight UTC, so two days' money can go in one hour. The day's worst case supposes that no earlier reading
+still runs: one that could not be stopped, which its comment says, counts for $1.50 until it ends. **The real ceiling is
+the monthly limit of step 1.**
 
 ### Set it up
 
