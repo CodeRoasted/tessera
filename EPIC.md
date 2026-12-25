@@ -14,7 +14,7 @@ Status: running
 | 1. Contract of the residue gate, on main | designer running | `--gate-contract` | |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | after 2 | `--gate-build` | |
-| 4. Contract of the stray copy of a Ledger, on main | designer running | `--stray-contract` | |
+| 4. Contract of the stray copy of a Ledger, on main | written; reviewer running | `--stray-contract` | `8bec32dd` |
 | 5. Tests of the stray copy | after 4 | `--stray-tests` | |
 | 6. Code of the stray copy | after 5 | `--stray-build` | |
 | 7. Judges: one per piece | | `--judges` | |
@@ -32,11 +32,14 @@ None yet.
 
 ## Questions for the owner
 
-None yet.
+1. Declaring a key under which a Ledger already stands resumes that Ledger, with no question. A colleague's Ledger looks the same as a stranger's. Recommendation: leave it so.
+2. In a shallow clone, the history that says whether a key was declared before may be missing. The contract refuses there and asks for the whole history. Recommendation: accept, one local command ends it.
+3. `epic/numbers--wrong-ref` (not landed) refuses every converging command on a stray copy, which contradicts ADR-1.2 as this epic writes it. Recommendation: drop its clauses on undeclared keys (its second criterion, and its text in ADR-34), and keep its repair of a declared key.
+4. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
 
 ## Next step
 
-Read the three subagents of the first wave, then decide on join or rebuild and write the reason here.
+Read the comparison and the gate's designer, and the reviewer of the stray copy, then decide on join or rebuild and write the reason here.
 
 ## For a successor
 
