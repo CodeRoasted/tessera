@@ -17231,6 +17231,88 @@ an older commit. The wanted ones come from a clone that holds every object.
   damaged too, the line of `next:` repairs the clone.
 - All of it holds with git 2.34.1 and with the newest git.
 
+## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
+
+An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
+**object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each
+Scope's store. The test records each object command that an engine starts while it answers `check`, `find`, `brief` and
+the Prompt hint at one commit, then at a later one, then with text staged and text not staged. So a command added later
+is tried too.
+
+The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
+has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
+written in ISO-8859-1, a path with an accent, and a `.mailmap`. It cites a Scope that is fetched. The recorded commands,
+run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`,
+`log.showSignature=true`, `i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and
+`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect. Each command that
+lists a merge's files names the form itself, so `log.diffMerges` is only among the settings tried below.
+
+- **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
+  `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
+  the clone, the Scope's store, the user and the system, and in the environment. Each recorded command, run in the
+  object view, gives the same bytes and exit code as with none. One run may try many settings, since a value that git
+  refuses would fail it.
+- **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
+  environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
+  records each object command.
+- **A long path, on Windows.** `tessr check` of the Default branch answers in a clone whose path has 215 characters,
+  whole and partial, and in one of 200 characters that cites a Scope named `pub`, once `tessr system fetch` has run
+  there. So it does with the machine's `LongPathsEnabled` at 0 and at 1.
+- **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
+  Scope's store, the user or the system's git configuration, the object directories and the two folders of views, the
+  clone's and the Scope's, aside.
+- **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
+  over a cited document's blob and one over a commit, and the same in the Scope's store. Each record it shares with the
+  index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
+  With all of them removed, a new engine that keeps that index answers the same.
+- **Text not yet committed.** With a replace ref over the commit of `HEAD` and one over its tree, `tessr check` of the
+  staged tree and of the working tree answers as with none: after an edit, after a staged rename, beside a folder and a
+  file named `a` and `a.md`, and during a merge. So it does in a merge with unresolved files, one that both sides
+  changed and one that `HEAD` had deleted, while a new staged file holds the text of each and cites a section. A line
+  there has the commit that `git blame --contents` gives it in the clone. In a repository with no commit yet, no `git
+  blame` starts. After each check, the clone's object store holds the same files as before, and the folder of the commit
+  is gone.
+- **Several bases.** `HEAD` and the Default branch have two best common ancestors, whose configurations differ. `tessr
+  check` gives the same answer before and after `git commit-graph write --reachable`, which is that of the base with the
+  latest committer date, then the smallest id. It is tried where every commit has one committer date, where the dates
+  differ and one base is older than its own parent, and where the committer line of one base holds no date, which counts
+  as the date 0. In the first two, the test fails if `git merge-base` without `--all` names the same base before and
+  after the write.
+- **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
+  and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
+  in the object view, and every other command in the clone. The client's question whether `HEAD` holds the configuration
+  file runs in a view of the client's own, and the fetch of an object that the store lacks in a repository of its own. A
+  command that runs in the clone has `GIT_NO_REPLACE_OBJECTS=1` and the setting `core.commitGraph=false` in its
+  environment. A git command that the table does not name starts no process.
+- **A name.** `HEAD`, a branch and a tag each fail in the object view.
+- **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
+  Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
+  check` answers as with an empty Derived index, and no view holds any of these changes. So it answers where a file, or
+  a link to a folder, stands in the place of the folder of views. An engine that waits for the lock writes no view and
+  deletes none. When eight threads ask at once for a view that is not there, each finds all its files.
+- **After an upgrade.** An engine of another build, its package one byte apart, fills the Derived index of a clone with
+  the replace refs above, and the test puts false values in some records. That engine ends, and the refs are removed.
+  The first `tessr check` of this build refuses the bad citation, as with an empty index, and reads no record of the
+  other build.
+- **History that is cut.** With an id in `shallow`, then another id in its place, and again once the file is removed,
+  `tessr check`, `status`, `find`, `brief` and the Prompt hint answer as with an empty Derived index, the engine left
+  running as well as ended. The id is one of the Default branch's history, then one of a Ledger's. So they do with a
+  line in `info/grafts` that cuts the history behind the Horizon, its ids in small letters, then in capitals, and again
+  once the Horizon and the line are removed. One request that reads the history, runs `git fetch --unshallow` and reads
+  it again finds it whole. An empty `shallow` makes a clone shallow, as git says. A replace ref over a commit after the
+  Horizon, in a clone cut at the Horizon, changes no answer.
+- **Each record names its views.** No record is read under two of these histories, save of the kinds that the index
+  lists as made from texts alone. The test holds that list itself, and the index's list has no other kind. The test
+  fills each listed kind, and finds the same bytes with and without the cut. The key of a kind that the test adds, and
+  does not list, holds the digest of the clone's view, that of a Scope's, or both, as the index was opened for the
+  clone, the Scope's store or both. An index opened for none finds and keeps no record of that kind, and keeps the
+  listed ones.
+- **A record that stops the engine is made again.** In the record of a tip's first-parent history, one commit's id is
+  changed to one that no store holds. `tessr check` answers as with an empty Derived index, and the engine log says once
+  that the index was deleted. With a defect planted in the read itself, `tessr check` is `E-ENGINE-INTERNAL` after two
+  runs of the read, and the next one after a single run, with the index kept. With one planted in a mint after its
+  grant, one number is granted.
+
 ## AC-draft-6aa761-1 — A command's answer is that of its own environment, whichever command started the engine
 
 A command's **own answer** in an environment is its standard output, standard error and exit code there just after
@@ -17676,85 +17758,3 @@ Decided, not built: the native command.
   user's engine running and with none. It sends no variable, and writes no file.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
-
-## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
-
-An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
-**object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each
-Scope's store. The test records each object command that an engine starts while it answers `check`, `find`, `brief` and
-the Prompt hint at one commit, then at a later one, then with text staged and text not staged. So a command added later
-is tried too.
-
-The fixture is a repository with a configuration file that was renamed, a merge resolved by hand, a merged branch that
-has a root commit of its own, a submodule in a Registry's folder whose commit changed, a signed commit, an author's name
-written in ISO-8859-1, a path with an accent, and a `.mailmap`. It cites a Scope that is fetched. The recorded commands,
-run in the clone itself, print other bytes under each of `log.follow=true`, `log.showRoot=false`,
-`log.showSignature=true`, `i18n.commitEncoding=ISO-8859-1`, `diff.orderFile`, `diff.ignoreSubmodules=all` and
-`submodule.<name>.ignore=all`. So the test fails if the fixture no longer shows a setting's effect. Each command that
-lists a merge's files names the form itself, so `log.diffMerges` is only among the settings tried below.
-
-- **Every setting.** Each name that `git help --config` lists, its placeholders filled in, is given `true`, `false`,
-  `1`, a word, the path of a file that exists, and each value that the test holds for it. It is written in the files of
-  the clone, the Scope's store, the user and the system, and in the environment. Each recorded command, run in the
-  object view, gives the same bytes and exit code as with none. One run may try many settings, since a value that git
-  refuses would fail it.
-- **Every variable.** So it is with each variable that git's manual names and that starts with `GIT_`, set in the
-  environment from which the engine makes the view's, save the two that say where objects are. `GIT_TRACE` still
-  records each object command.
-- **A long path, on Windows.** `tessr check` of the Default branch answers in a clone whose path has 215 characters,
-  whole and partial, and in one of 200 characters that cites a Scope named `pub`, once `tessr system fetch` has run
-  there. So it does with the machine's `LongPathsEnabled` at 0 and at 1.
-- **No other file.** On Linux, `strace` shows that each recorded command opens or looks for no file of the clone, the
-  Scope's store, the user or the system's git configuration, the object directories and the two folders of views, the
-  clone's and the Scope's, aside.
-- **The same records.** `tessr check` fills an empty Derived index in a clone with the settings above, a replace ref
-  over a cited document's blob and one over a commit, and the same in the Scope's store. Each record it shares with the
-  index of a clone that has none of them, at another path, is the same bytes under the same key, and so is the answer.
-  With all of them removed, a new engine that keeps that index answers the same.
-- **Text not yet committed.** With a replace ref over the commit of `HEAD` and one over its tree, `tessr check` of the
-  staged tree and of the working tree answers as with none: after an edit, after a staged rename, beside a folder and a
-  file named `a` and `a.md`, and during a merge. So it does in a merge with unresolved files, one that both sides
-  changed and one that `HEAD` had deleted, while a new staged file holds the text of each and cites a section. A line
-  there has the commit that `git blame --contents` gives it in the clone. In a repository with no commit yet, no `git
-  blame` starts. After each check, the clone's object store holds the same files as before, and the folder of the commit
-  is gone.
-- **Several bases.** `HEAD` and the Default branch have two best common ancestors, whose configurations differ. `tessr
-  check` gives the same answer before and after `git commit-graph write --reachable`, which is that of the base with the
-  latest committer date, then the smallest id. It is tried where every commit has one committer date, where the dates
-  differ and one base is older than its own parent, and where the committer line of one base holds no date, which counts
-  as the date 0. In the first two, the test fails if `git merge-base` without `--all` names the same base before and
-  after the write.
-- **The source.** The test reads the package's source and the engine's table of git commands. One function starts git,
-  and beside it only the question `git --exec-path`. The test holds the eight names itself: the table runs each of them
-  in the object view, and every other command in the clone. The client's question whether `HEAD` holds the configuration
-  file runs in a view of the client's own, and the fetch of an object that the store lacks in a repository of its own. A
-  command that runs in the clone has `GIT_NO_REPLACE_OBJECTS=1` and the setting `core.commitGraph=false` in its
-  environment. A git command that the table does not name starts no process.
-- **A name.** `HEAD`, a branch and a tag each fail in the object view.
-- **A view that another wrote.** With no engine running, the test changes the `config` of the clone's view and of the
-  Scope's, removes their `shallow` and adds a `packed-refs` that holds a replace ref over a cited blob. The next `tessr
-  check` answers as with an empty Derived index, and no view holds any of these changes. So it answers where a file, or
-  a link to a folder, stands in the place of the folder of views. An engine that waits for the lock writes no view and
-  deletes none. When eight threads ask at once for a view that is not there, each finds all its files.
-- **After an upgrade.** An engine of another build, its package one byte apart, fills the Derived index of a clone with
-  the replace refs above, and the test puts false values in some records. That engine ends, and the refs are removed.
-  The first `tessr check` of this build refuses the bad citation, as with an empty index, and reads no record of the
-  other build.
-- **History that is cut.** With an id in `shallow`, then another id in its place, and again once the file is removed,
-  `tessr check`, `status`, `find`, `brief` and the Prompt hint answer as with an empty Derived index, the engine left
-  running as well as ended. The id is one of the Default branch's history, then one of a Ledger's. So they do with a
-  line in `info/grafts` that cuts the history behind the Horizon, its ids in small letters, then in capitals, and again
-  once the Horizon and the line are removed. One request that reads the history, runs `git fetch --unshallow` and reads
-  it again finds it whole. An empty `shallow` makes a clone shallow, as git says. A replace ref over a commit after the
-  Horizon, in a clone cut at the Horizon, changes no answer.
-- **Each record names its views.** No record is read under two of these histories, save of the kinds that the index
-  lists as made from texts alone. The test holds that list itself, and the index's list has no other kind. The test
-  fills each listed kind, and finds the same bytes with and without the cut. The key of a kind that the test adds, and
-  does not list, holds the digest of the clone's view, that of a Scope's, or both, as the index was opened for the
-  clone, the Scope's store or both. An index opened for none finds and keeps no record of that kind, and keeps the
-  listed ones.
-- **A record that stops the engine is made again.** In the record of a tip's first-parent history, one commit's id is
-  changed to one that no store holds. `tessr check` answers as with an empty Derived index, and the engine log says once
-  that the index was deleted. With a defect planted in the read itself, `tessr check` is `E-ENGINE-INTERNAL` after two
-  runs of the read, and the next one after a single run, with the index kept. With one planted in a mint after its
-  grant, one number is granted.
