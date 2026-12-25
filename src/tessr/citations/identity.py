@@ -51,6 +51,7 @@ from ..foundation.wire import canonical_json
 from ..registries.entries import EntryState, Judgement, judge
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
+from ..registries.kept_places import document_title
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
@@ -2689,11 +2690,32 @@ class CitationJudge:
                            owner.follows, self.history.forms)
         return before if before else None
 
+    def _as_forked(self, forked: tuple[str, str], path: str, earlier: dict[str, str]) -> bool:
+        """Whether the introducing commit, whose listing is `earlier`, holds the entry's document at the name of `forked`,
+        its state where the two histories part, and not at `path`: that state's text, or its title, which the text at
+        `path` has not."""
+        name, blob = forked
+        if name == path or name not in earlier:
+            return False
+        if earlier[name] == blob:
+            return True
+
+        title = self._entry_title
+        return bool(title(blob)) and title(earlier[name]) == title(blob) != title(earlier.get(path))
+
+    def _entry_title(self, blob: str | None) -> str | None:
+        """The title of the document whose text is `blob`, None for no text."""
+        if blob is None:
+            return None
+        self._read([blob])
+        return document_title(self._bytes[blob])
+
     def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
         """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
         (`_changed_hands`), told from their listings, which start no process for a commit; None when they did not, where
         the entry's steps between the two say that its number stayed, and nothing is listed for an entry whose path never
-        changed by then."""
+        changed by then. Where a text was edited too, so that no comparison of the two listings tells it, the entry's own
+        steps do (`_as_forked`)."""
         path, blob = origin.state
         timeline = entry.timeline
         point = origin.diff[2] if origin.diff[0] == "diff-tree" else None
@@ -2716,6 +2738,8 @@ class CitationJudge:
                           _REGULAR[0], _REGULAR[0], earlier.get(name, none), later.get(name, none))
                    for name in earlier.keys() | later.keys() if earlier.get(name) != later.get(name)}
         held = _changed_hands(records, path, owner.follows, self.history.forms)
+        if held is None and steps and self._as_forked(steps[0], path, earlier):
+            return steps[0][0], earlier[steps[0][0]]
         return None if held is None or path in earlier and held != next((name for name, _ in steps), None) \
             else (held, earlier[held])
 

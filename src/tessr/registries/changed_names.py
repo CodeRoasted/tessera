@@ -52,7 +52,8 @@ class Turn:
     """The entries one chain or cycle of taken names links: the home of each that `commit` binds, those whose document
     no file holds any more, and where the document of each that moved stands now. `left`: the name each of those left,
     `Base.names`, or the path the tree binds it to where its home still holds its document. `filled`: the entry whose left
-    name holds a text that is no moved document, None when every left name is free or taken."""
+    name holds a text that is no moved document, nor that of an entry that the tree binds there, None when no left name
+    does."""
 
     commit: str
     members: frozenset[int]
@@ -751,6 +752,8 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
     moved = _changing(judgement, base, moved, names)
     links = _links(judgement, base, moved, names)
     held = judgement.tree.files(judgement.registry.path)
+    settled = {home for number, home in base.homes.items() if number not in stands and number not in moved
+               and judgement.entries[number].state != FOLLOWED and judgement.entries[number].path == home}
     turns, seen = [], set()
     for number in sorted(moved):
         if number in seen or not (links.get(number) or _followed_onto_another(judgement, number, moved[number], stands)):
@@ -765,8 +768,8 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
         turns.append(Turn(base.commit, frozenset(members), {n: base.homes[n] for n in members if n in base.homes},
                           frozenset(n for n in members if n in stands and not stands[n]), away,
                           {member: names[member] for member in away},
-                          next((member for member in away
-                                if names[member] in held and names[member] not in moved.values()), None)))
+                          next((member for member in away if names[member] in held
+                                and names[member] not in moved.values() and names[member] not in settled), None)))
     return turns, stands
 
 
