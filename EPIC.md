@@ -10,7 +10,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`); markdown next; one file's failure last | `--linear-tests`, `--depth-tests`, `--limits` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | last, small; not begun | |
@@ -80,4 +80,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-The testers of piece 2 deliver, then a fresh builder starts from this branch.
+When `--limits` and `--markdown` are done: join them, build one file's failure on top, then a judge of piece 2. The
+underscores follow on the new markdown parser. Merge the newer main (72030e9c) at the end of a piece.
