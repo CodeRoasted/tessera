@@ -160,6 +160,11 @@ class Tree:
                     out[path] = files[path]
         return out
 
+    def differing_from(self, held: dict[str, str | None]) -> list[str]:
+        """The paths of `held` whose file may not be the blob that `held` gives, None for none."""
+        blobs = self.blobs(list(held))
+        return [path for path, oid in held.items() if blobs[path] != oid]
+
 
 class StoredTree(Tree):
     """A tree whose files are blobs git already stores (a commit's, the index's): every path is read once per tree,
@@ -555,6 +560,14 @@ class WorktreeTree(Tree):
                 return self._disk(path)
             return self._shown.setdefault(path, data)
         return self._shown[path]
+
+    def differing_from(self, held: dict[str, str | None]) -> list[str]:
+        """As for any tree; while no listing says which files changed, each whose bytes on the disk are not the blob's,
+        so none is asked of git."""
+        if self._modified is not None:
+            return super().differing_from(held)
+        return [path for path, oid in held.items() if (data := self.shown(path)) is None
+                or self.git.object_oid("blob", data) != oid]
 
     def differing(self, paths: set[str]) -> list[str]:
         """The paths of `paths` whose bytes may differ from the index's: a `diff-files` record or an editor buffer."""

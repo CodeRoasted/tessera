@@ -40,7 +40,7 @@ from .ledger import RELEASED as RELEASED  # re-exported: the citations package r
 from . import moves as moving
 from .drafts import row_draft
 from .kept_places import Retitled, SecondDocument, keep
-from .recorded_documents import RecordedDocuments
+from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
 from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
@@ -138,11 +138,16 @@ class Judgement:
     """Why those moves cannot be proven (`shallow` or `grafts`), when the registry holds an unregistered candidate and
     a retired entry whose recorded file the judged tree lacks."""
 
-    recorded: RecordedDocuments | None = None
-    """What the Ledger says each number names; None for a File registry, whose rows their keys name, and where no Ledger
-    is."""
+    index: DerivedIndex | None = None
+    """The Derived index that `recorded` is read through; None for a File registry, whose rows their keys name, and where
+    no Ledger is."""
     old_lines: dict[int, tuple[int, str]] = field(default_factory=dict)
     """Each old line of the tree's moves file (ADR-5.2, *A line met again*), by its number: its entry and its path."""
+
+    @property
+    def recorded(self) -> RecordedDocuments | None:
+        """What the Ledger says each number names, read once a request and kept no longer; None where `index` is."""
+        return None if self.index is None else recorded_documents(self.tree.git, self.index, self.registry, self.head)
 
     def owner(self, path: str) -> int | None:
         """The entry whose document the file at `path` is by the Ledger's record, None where nothing says it."""
@@ -263,7 +268,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
         else:
             absent.append(row)
     if head is not None and not head.projected and head.commit:
-        judgement.recorded = RecordedDocuments(git, index, registry, head)
+        judgement.index = index
     lines = relinks(git, index, registry, head, tree, judgement.recorded)
     judgement.lines, judgement.old_lines = lines.paths, lines.old
     if judgement.lines:
@@ -364,7 +369,7 @@ def relinks(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead 
              if (number := registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None) is not None]
     away = [(line, number, path) for line, number, path in named if recorded(registry.entry_id(number)) not in (None, path)
             and head.row(number).state not in VACATED]
-    old = _old_lines(index, registry, head, tree, away, documents or RecordedDocuments(git, index, registry, head)) \
+    old = _old_lines(index, registry, head, tree, away, documents or recorded_documents(git, index, registry, head)) \
         if away and head.commit and not head.projected else {}
     kept = moves.relinks(recorded, old.keys())
     return RelinkLines({number: kept[entry_id] for _, number, _ in named

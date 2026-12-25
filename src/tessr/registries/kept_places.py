@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cache, cached_property
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, Registry, registries_at_many
@@ -207,7 +207,7 @@ class _Commits:
         """The registry as the default branch declares it, None where the judged tree declares it alike."""
         ours, tree = self.judgement.registry, self.judgement.tree
         spec = f"{self.default}:{REGISTRIES_FILE}"
-        if self.git.read_paths([spec])[spec] == tree.read(REGISTRIES_FILE):
+        if self.git.read_paths([spec])[spec] == tree.shown(REGISTRIES_FILE):
             return None
         declared = (registries_at_many(self.git, [self.default])[self.default] or {}).get(ours.key)
         if declared is None or declared.is_file != ours.is_file:
@@ -385,7 +385,7 @@ def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -
     key = {"head": head}
     stored = index.get(GRANTED_TITLES, key)
     if stored is None:
-        stored = {str(number): titles for number, titles in sorted(granted_titles(git, head).items())}
+        stored = {str(number): titles for number, titles in sorted(granted_titles(git, registry.key, head).items())}
         index.put(GRANTED_TITLES, key, stored)
     return {int(number): [title_line(plain_text(title, {}) if registry.is_file else title) for title in titles]
             for number, titles in stored.items()}
@@ -463,36 +463,38 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
               if number not in doubled and entry.row is not None and says_number_alone(registry, entry.row)}
     standing = {number: entry for number, entry in judged.items()
                 if entry.path is not None and entry.state in (BOUND, RETIRED)}
-    here = _standing(git, judgement, commits, standing)
-    given: dict[int, list[str]] | None = None
-    suspects = {}
-    for number, document in here.items():
+    given = cache(lambda: given_titles(git, index, registry, head.commit))
+
+    def suspect(number: int, document: Document) -> bool:
         titles = [each.title for each in commits.at(commits.default, number)]
         if not document.title or not titles and _records(git, head.row(number), document):
-            continue
-        if not titles:
-            given = given_titles(git, index, registry, head.commit) if given is None else given
-            titles = given.get(number, [])
-        if document.title not in titles:
-            suspects[number] = document
+            return False
+        return document.title not in (titles or given().get(number, []))
+
+    suspects = _standing(git, judgement, commits, standing, suspect)
     absent = [number for number, entry in judged.items() if entry.row.state == ACTIVE and (
         entry.state == UNBOUND or entry.state == REMOVED
         or entry.state == FOLLOWED and not _followed_own(judgement, commits, number))]
     return suspects, absent
 
 
-def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict) -> dict[int, Document]:
-    """The document at each place of `standing` that differs from what the default branch holds in the same file."""
+def _standing(git: Git, judgement: Judgement, commits: _Commits, standing: dict,
+              suspect: Callable[[int, Document], bool]) -> dict[int, Document]:
+    """The document at each place of `standing` that differs from what the default branch holds in the same file, and is a
+    `suspect`. A file is read as it stands on the disk, then as git would commit it where that leaves it one."""
     registry, tree = judgement.registry, judgement.tree
     if registry.is_file:
         if not standing or commits.blob(commits.default, registry.path) == git.object_oid("blob", judgement.data):
             return {}
-        return {row.number: _row_document(judgement.data, row) for row in judgement.rows.rows if row.number in standing}
-    blobs = tree.blobs([entry.path for entry in standing.values()])
-    changed = {number: entry.path for number, entry in standing.items()
-               if commits.blob(commits.default, entry.path) != blobs[entry.path]}
+        rows = {row.number: _row_document(judgement.data, row) for row in judgement.rows.rows if row.number in standing}
+        return {number: document for number, document in rows.items() if suspect(number, document)}
+    differing = set(tree.differing_from({entry.path: commits.blob(commits.default, entry.path)
+                                         for entry in standing.values()}))
+    changed = {number: entry.path for number, entry in standing.items() if entry.path in differing
+               and suspect(number, _file_document(registry, tree.shown(entry.path) or b""))}
     texts = tree.read_many(list(changed.values())) if changed else {}
-    return {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    documents = {number: _file_document(registry, texts[path] or b"") for number, path in changed.items()}
+    return {number: document for number, document in documents.items() if suspect(number, document)}
 
 
 def _followed_own(judgement: Judgement, commits: _Commits, number: int) -> bool:

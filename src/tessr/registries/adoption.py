@@ -463,7 +463,8 @@ def withheld_json(state: DesiredState, withheld: list[Withheld]) -> dict[str, An
 
 def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
     """The files an adoption withholds since `changes` says whose they are, by path (ADR-5.2): the documents that moved
-    where names changed hands, the texts left beside their homes and the files the branch did not create."""
+    where names changed hands, the texts left beside their homes and the files the branch did not create, whatever document
+    those hold."""
     out = {}
     for change in changes:
         registry = change.judgement.registry
@@ -471,7 +472,7 @@ def moved_documents(changes: Iterable[ChangedNames]) -> dict[str, Withheld]:
             entry = change.judgement.entries[number]
             named = {"retired" if entry.state == RETIRED else "document": entry.entry_id}
             out[path] = Withheld(registry.key, path, moved_from=change.left(number), **named)
-        for path in change.inherited - out.keys():
+        for path in change.inherited:
             out[path] = Withheld(registry.key, path, behind=change.default_ref)
         for path, number in change.beside.items():
             entry = change.judgement.entries[number]
