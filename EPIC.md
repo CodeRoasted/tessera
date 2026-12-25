@@ -11,7 +11,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | written; reviewer running | `--gate-contract` | `09ba2e83` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | refused by its reviewer (5 blocking, 9 to fix); a second designer repairs it | `--gate-contract` | `09ba2e83` |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
 | 4. Contract of the stray copy of a Ledger, on main | rewritten smaller after its review; second review running | `--stray-contract` | `32cf0370` |
