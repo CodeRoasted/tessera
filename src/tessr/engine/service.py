@@ -4347,12 +4347,11 @@ class Service:
 
     def _stale_apply(self) -> tuple[list[dict[str, Any]], set[str]]:
         """Sync's rewrite of every stale Citation of the working tree, as `tessr fix` rewrites it: the rewrites, and
-        the paths whose change they follow (`_stale_rewrites`) and the index does not hold yet (`_unstaged`), which
-        sync's `next:` commits with them."""
+        the paths whose change they follow (`_stale_rewrites`)."""
         tree, state, _ = self.judged(WORKTREE, git=self.history_git)
         rewrites, follows = self._stale_rewrites(state, self._judged_view(state, tree), tree)
         self._write_rewrites(tree, _citation_edits(rewrites))
-        return _rewrites_json(rewrites), self._unstaged(follows)
+        return _rewrites_json(rewrites), follows
 
     def _former_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                          tree: Tree) -> list[tuple[Citation, str]]:
@@ -7010,16 +7009,19 @@ class Service:
     def _synced_next(self, state: DesiredState, written: set[str], follows: set[str],
                      message: str = SYNC_COMMIT, then: str = "", why: str = "",
                      heads: Mapping[str, ledger.LedgerHead | None] | None = None) -> str | None:
-        """The `next` of a sync that wrote files, as `tessr fix`'s names every file it wrote: the commit of
-        each path of `written`, and of `follows`, the paths whose change its rewrites follow (`Rewrite.follows`) not
-        staged yet, git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and the Moves file
-        with `.tessera/.gitattributes` while git reports it untracked or changed, then the commit's landing
-        (`_named_next`), `then` after the landing; None when git reports none of them, as for a sync that wrote nothing
-        or deleted whole a file it never tracked. A rewrite committed without the change it follows would commit a Citation the commit's own
-        tree cannot resolve, which the commit hook refuses. `why`, a clause after the commit saying why it is due, the
-        validation's (`VALIDATE_WHY`). With `heads`, the Ledger heads the sync began at, the commit holds what an earlier
-        run gave its number there and no commit holds yet too (`_left_uncommitted`): a stopped run named none of it."""
-        written = written | follows
+        """The `next` of a sync that wrote files, as `tessr fix`'s names every file it wrote: the commit of each path of
+        `written` git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and
+        the Moves file with `.tessera/.gitattributes` while git reports it untracked or changed, then the commit's
+        landing (`_named_next`), `then` after the landing; None when git reports none of them, as for a sync that wrote
+        nothing or deleted whole a file it never tracked. Where a rewrite follows a change of its reader's that no commit
+        holds, one of `follows` (`Rewrite.follows`) but the Moves file, the commit hook takes the two only together, and
+        that commit is the reader's: the `git add` alone, of what the index lacks, then words that name each such file
+        (ADR-26.2.24.2). `why`, a clause after the commit saying why it is due, the validation's (`VALIDATE_WHY`). With
+        `heads`, the Ledger heads the sync began at, the commit holds what an earlier run gave its number there and no
+        commit holds yet too (`_left_uncommitted`): a stopped run named none of it."""
+        theirs = sorted((follows - {movesfile.MOVES_FILE}) & landings.changes(self.git).changed,
+                        key=lambda path: path.encode("utf-8", "surrogateescape")) if follows else []
+        written = written | self._unstaged(follows)
         if written and heads is not None and any(head is not None and head.drafts for head in heads.values()):
             dirty = set(self._changed_paths())
             written = written | self._left_uncommitted(state, heads, dirty)
@@ -7029,8 +7031,14 @@ class Service:
             written = written | {movesfile.ATTRIBUTES_FILE}
         pending = sorted((path for path in written if path in dirty and not _TEMPORARY.search(path)),
                          key=lambda path: path.encode("utf-8", "surrogateescape"))
-        return self._named_next(state, pending, message, landed=False, holding="it", then=then, why=why) if pending \
-            else None
+        if not pending:
+            return None
+        if theirs:
+            lacking = self._unstaged(set(pending))
+            return "; ".join(clause for clause in (
+                landings.stage(path for path in pending if path in lacking),
+                f"commit that with your change to {' and '.join(map(operand, theirs))}", why) if clause)
+        return self._named_next(state, pending, message, landed=False, holding="it", then=then, why=why)
 
     def _left_uncommitted(self, state: DesiredState, heads: Mapping[str, ledger.LedgerHead | None],
                           changed: set[str]) -> set[str]:
@@ -9583,8 +9591,8 @@ class Service:
     def move(self, key: str, path: str | None, template: str | None, plan_only: bool) -> dict[str, Any]:
         """`tessr registry move <registry> [--path <path>] [--template <template>] [--plan]`: the working
         tree's declaration of the registry is the source; without `--plan` it runs the moves with `git mv` and stages both
-        configuration files, never a commit and never a ledger write. Configuration files whose uncommitted changes
-        are themselves a relocation (an earlier move of this change) are not dirty for it."""
+        configuration files, never a commit and never a ledger write. An uncommitted change of the configuration, an
+        earlier move's included, refuses it `E-REWRITE-DIRTY`: two moves make two commits (ADR-26.2.24.2)."""
         if path is None and template is None:
             raise fail("E-CLI-USAGE", "--path", "move names what moves", "--path, --template or both",
                        "neither", f"name the new path, the new template or both: tessr registry move {key} --path <path> --template <template>")
@@ -9663,10 +9671,8 @@ class Service:
         edited = sorted({link.path for link in links if link.rewritten},
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         moved_from = {move.source for move in planned}
-        touched = [move.source for move in planned] + [path for path in edited if path not in moved_from]
         configs = [label for label in rewritten if rewritten[label] != files[label]]
-        if not self._moved_only(state):
-            touched += configs
+        touched = [*(move.source for move in planned), *(path for path in edited if path not in moved_from), *configs]
         typed = " ".join(["tessr registry move", operand(key), *(
             f"{flag} {operand(value)}" for flag, value in (("--path", path), ("--template", template))
             if value is not None)])
@@ -9709,30 +9715,16 @@ class Service:
                               "next": self._moved_next(state, registry, target, [*written, *sorted(moved_from)])
                               if written else None}, dirty)
 
-    def _moved_next(self, state: DesiredState, registry: Registry, target: str, staged: list[str]) -> str | None:
+    def _moved_next(self, state: DesiredState, registry: Registry, target: str, staged: list[str]) -> str:
         """The `next` of `tessr registry move` (ADR-26.2.24.2): the commit of what it `staged`, the old names among it,
         with each agent file the move leaves stale, which `tessr setup agents` rewrites first (ADR-26.2.21), then that
-        commit's landing (`_named_next`). An earlier move not committed yet goes with it, since one configuration
-        declares both: what the index holds in the folders the two moved between."""
-        index, stale = landings.changes(self.git), self._stale_agents()
+        commit's landing (`_named_next`)."""
         folders = {"" if place == ROOT else place for place in (registry.path, target)}
-        head = self.git.resolve("HEAD")
-        before = tomllib.loads(self.git.read_paths([f"{head}:{REGISTRIES_FILE}"])[f"{head}:{REGISTRIES_FILE}"].decode(
-            "utf-8")).get("registries", {}) if head is not None else {}
-        after = validate_worktree(self.git).registries
-        for key, declared in before.items():
-            place = declared["storage"]["path"]
-            if key != registry.key and key in after and not after[key].is_file and after[key].path != place:
-                folders |= {place, after[key].path}
-                staged = [*staged, *sorted(path for path in index.staged
-                                           if path.startswith((f"{place}/", f"{after[key].path}/")))]
-        staged = [path for path in staged if path in index.changed]
-        if not staged and not stale:
-            return None
-        held = landings.Files(tuple(landings.grouped(staged, folders, index)), frozenset(staged))
+        held = landings.Files(tuple(landings.grouped(staged, folders, landings.changes(self.git))), frozenset(staged))
         message = f"Move {registry.key} to {target}" if target != registry.path else f"Rename the files of {registry.key}"
+        stale = self._stale_agents()
         line = self._named_next(state, stale, message, landed=False, holding="it", held=held)
-        return f"{AGENTS_NEXT} && {line}" if stale and line else line
+        return f"{AGENTS_NEXT} && {line}" if stale else line
 
     def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s
@@ -9872,25 +9864,6 @@ class Service:
         while directory != Path(".") and (self.worktree / directory).is_dir() and not any((self.worktree / directory).iterdir()):
             (self.worktree / directory).rmdir()
             directory = directory.parent
-
-    def _moved_only(self, state: DesiredState) -> bool:
-        """Whether the working tree's configuration differs from `HEAD`'s by relocations alone (UGD-7.1), or by
-        redeclarations of registries whose Ledger holds no row alone (ADR-8.2): then its uncommitted changes are an
-        earlier move's, and a further move may add to them."""
-        commit = head_commit(self.git)
-        if commit is None:
-            return False
-        before = checking.plain_config(self.git, commit)
-        try:
-            after = {REGISTRIES_FILE: tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))}
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
-            return False
-        keys = checking.relocated_keys(before, after)
-        if keys and not checking.relocation_changes(before, after, keys):
-            return True
-        redeclared = checking.redeclared_keys(before, after, checking.tightened_keys(before, after), self._view(state))
-        return bool(redeclared) and not [change for change in checking.declaration_changes(before, after, [])
-                                         if not checking.redeclarable(change, redeclared)]
 
     def _migrate_rows(self, state: DesiredState, registry: Registry, target: Registry, plan_only: bool) -> dict[str, Any]:
         """Pair 3: the directory registry's entries become heading rows of the target file, in id order;
