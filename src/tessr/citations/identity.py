@@ -2819,6 +2819,10 @@ class _Sections:
                 or self.beneath(commit).read(path) is not None
         if self._there[(commit, path)]:
             return path
+        holders = [other for other in (self.tree.commit, *self.merging) if other != commit
+                   and self.beneath(other).read(path) is not None] if self.merging else []
+        if holders and (former := self.graph(path).former(holders, commit)) is not None:
+            return former
         if commit not in self._renamed:
             cached = ["--cached"] if self.tree.kind == "index" else []
             fields = self.judge.git.check("diff-index", *cached, *pending.RENAMES, commit).stdout.split(b"\0")

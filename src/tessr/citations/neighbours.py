@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable, Iterator
 
@@ -173,8 +173,9 @@ class Graph:
     (`before`), one for each side of a merge that holds the file. A merge is a version where it wrote the file, or where two
     of its sides gave it the same bytes by two versions: these can mean two things, and no side is preferred."""
 
-    def __init__(self, git: Git, written: Written, path: str) -> None:
-        self.written, self.path = written, path
+    def __init__(self, git: Git, written: Written, path: str, graph: Callable[[str], Graph]) -> None:
+        """`graph`: the versions of a file by its path, those of another name of this one included."""
+        self.written, self.path, self.graph = written, path, graph
         wrote = {write.commit: write.blob for write in written.files.get(path, ())}
         merged: dict[str, str | None] = {}
         self.at, self.before, unread = self._walked(written, wrote, merged)
@@ -219,8 +220,27 @@ class Graph:
 
     def renamed(self, commit: str) -> list[tuple[str, str]]:
         """Each parent of the version `commit` that lacks the file and holds it under another name, with that name."""
-        return [(parent, name) for parent in self.written.parents[commit] if self.at.get(parent) is None
-                for name in [self.written.renames(parent, commit).get(self.path)] if name is not None]
+        parents = self.written.parents[commit]
+        lacking = [parent for parent in parents if self.at.get(parent) is None]
+        holders = [parent for parent in parents if parent not in lacking]
+        return [(parent, name) for parent in lacking
+                for name in [self.former(holders, parent) or self.written.renames(parent, commit).get(self.path)] if name is not None]
+
+    def former(self, holders: Iterable[str], commit: str) -> str | None:
+        """The last name that `commit` knows the file by, among those it had in the history of `holders`, commits that hold
+        it."""
+        pending = deque((self.path, held[0]) for holder in holders if (held := self.at.get(holder)) is not None)
+        seen = set(pending)
+        while pending:
+            name, version = pending.popleft()
+            graph = self if name == self.path else self.graph(name)
+            if graph.at.get(commit) is not None:
+                return name
+            older = [(name, before) for before in graph.before.get(version, ())]
+            older += [(old, held[0]) for parent, old in graph.renamed(version) if (held := self.graph(old).at.get(parent)) is not None]
+            pending += [one for one in older if one not in seen]
+            seen.update(older)
+        return None
 
 
 class Neighbours:
@@ -245,7 +265,7 @@ class Neighbours:
 
     def graph(self, path: str) -> Graph:
         if path not in self._graphs:
-            self._graphs[path] = Graph(self.git, self.written, path)
+            self._graphs[path] = Graph(self.git, self.written, path, self.graph)
         return self._graphs[path]
 
     @property
