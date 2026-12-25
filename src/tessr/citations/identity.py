@@ -2766,6 +2766,9 @@ class _Leads:
     def holds(self, address: str) -> bool:
         return self.sections.title(address, self.at) is not None
 
+    def enters(self, address: str, credit: str) -> bool:
+        return self.sections.introduced(address, credit, self.at) == self.at
+
     def gone(self, address: str, credit: str) -> _Gone | pending.Unread | str:
         return self.sections.led(address, credit, self.at)
 
@@ -2920,7 +2923,7 @@ class _Sections:
             return credit
         point = history.entry_point(tip, credit)
         if point is None:
-            return credit
+            return TREE if at == TREE and self.merging else credit
         return bound.mark + floor if history.behind(point, floor, self.tree.commit) else point
 
     # -- sections
@@ -2942,8 +2945,8 @@ class _Sections:
             return None
         address, commit = self.judge.state.as_declared(address), introducing(credit)
         parsed = grammar.parse(address)
-        if parsed is None:
-            return address
+        if parsed is None or commit != credit and at != TREE and not self.within(credit, at):
+            return address  # a side that parted before an adoption: nothing written there is counted from it
         entry = self._entry(parsed.entry_id, at)
         if entry is None or not self._read(entry, commit):
             return None

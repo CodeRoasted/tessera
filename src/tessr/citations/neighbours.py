@@ -95,6 +95,8 @@ class Written:
         self._out: dict[str, list[tuple[str, str]]] = {}
         self._without: set[tuple[str, str]] = set()
         """Each parent and commit between which a file is taken out."""
+        self._joined: dict[str, list[str]] = {}
+        """The merges that hold a file and one of whose sides does not, by the file's name."""
         self._first: dict[str, list[Step]] = {}
         self._under: dict[tuple[str, ...], dict[str, list[Step]]] = {}
         for commit, changes in self._listed(tips):
@@ -139,6 +141,8 @@ class Written:
                 self.held.setdefault(path, {})[commit] = blob
                 if blob is None:
                     self._without.add((parent, commit))
+                elif len(parents) > 1 and not old_mode.startswith("100"):
+                    self._joined.setdefault(path, []).append(commit)
         for path, blobs in before.items():
             blob, older = self.held[path][commit], tuple(blob for blob in blobs if blob is not None)
             if len(blobs) == len(parents) and (older or blob is not None):
@@ -183,10 +187,14 @@ class Written:
 
     def since(self, path: str, credits: Iterable[str]) -> list[Write]:
         """The writes of `path` that the author of a line credited to one of `credits` had not read (`stands`)."""
+        held = self._read_by(credits)
+        return [write for write in self.files.get(path, ()) if not self.bits[write.commit] & held]
+
+    def _read_by(self, credits: Iterable[str]) -> int:
         held = -1
         for credit in credits:
             held &= self.stands(credit)
-        return [write for write in self.files.get(path, ()) if not self.bits[write.commit] & held]
+        return held
 
     def renames(self, parent: str, commit: str) -> dict[str, str]:
         """The files that `commit` renames since `parent`, each by its new name; git is asked once, and only where one
@@ -201,19 +209,18 @@ class Written:
     def names(self, paths: Iterable[str], credits: Iterable[str]) -> set[str]:
         """`paths`, and the names their files had since `credits`: where a commit adds one, the file it takes out with the
         same bytes, or else each file it takes out; where a side of a merge lacks one, those of the commit that added it."""
-        found = set(paths)
+        found, held = set(paths), self._read_by(credits)
         pending = list(found)
         while pending:
             name = pending.pop()
-            for write in self.since(name, credits):
-                if write.blob is None or write.before and len(write.before) == len(self.parents[write.commit]):
-                    continue
-                former = set()
-                for added in [one for one in self.files[name] if not one.before] if write.before else [write]:
+            joined = any(not self.bits[commit] & held for commit in self._joined.get(name, ()))
+            former = set()
+            for added in self.files.get(name, ()) if joined else self.since(name, credits):
+                if added.blob is not None and not added.before:
                     out = self._out.get(added.commit, ())
                     former |= {path for path, blob in out if blob == added.blob} or {path for path, _ in out}
-                pending += former - found
-                found |= former
+            pending += former - found
+            found |= former
         return found
 
 
@@ -395,8 +402,8 @@ class Neighbours:
         return bool(ends) and row.address in self._others(replace(row, path="", shape="", address=_entry_id(row.address)), ends)
 
     def _others(self, row: Row, ends: frozenset[str]) -> frozenset[str]:
-        """The Addresses of the Entry `row.address` that were another section's, or one that nothing leads to from another
-        version, in a version that one of `row.credit` and `ends` reaches and the other does not."""
+        """The Addresses of the Entry `row.address` that were another section's, one that nothing leads to from another version,
+        or none, in a version that one of `row.credit` and `ends` reaches and the other does not."""
         if (row, ends) in self._moved:
             return self._moved[(row, ends)]
         written, between = self.written, 0
@@ -415,13 +422,16 @@ class Neighbours:
                         for found in self.git.read_objects([f"{row.credit}:{path}"]).values() if found is not None}
         stood: dict[Any, set[str]] = {}
         texts: dict[str, set[frozenset[Any]]] = {}
-        for version in self.sections(row, versions, {row.credit, *declaring}) if versions else ():
+        read = list(self.sections(row, versions, {row.credit, *declaring})) if versions else []
+        for version in read:
             for address, marks in version:
                 texts.setdefault(address, set()).add(frozenset(marks))
                 for mark in marks:
                     stood.setdefault(mark, set()).add(address)
+        always = frozenset.intersection(*(frozenset(address for address, _ in version) for version in read)) if read else frozenset()
         found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses) | {
-            address for address, held in texts.items() if any(one.isdisjoint(other) for one, other in combinations(held, 2))}
+            address for address, held in texts.items()
+            if address not in always or any(one.isdisjoint(other) for one, other in combinations(held, 2))}
         self._moved[(row, ends)] = found
         return found
 

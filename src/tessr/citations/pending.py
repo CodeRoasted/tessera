@@ -50,11 +50,13 @@ class Unread:
 class Leads(Protocol):
     """Where the section that an Address named at a credit is, in one version (`identity._Leads`): its Address there, or None
     where nothing leads to one; `gone`, what tells such a section from another, or `Unread`; `holds`, whether an Address
-    holds a section in that version."""
+    holds a section in that version; `enters`, whether that version is the first that counts for a credit, one of a side
+    that parted before the documents were adopted."""
 
     def __call__(self, address: str, credit: str) -> str | None: ...
     def gone(self, address: str, credit: str) -> object: ...
     def holds(self, address: str) -> bool: ...
+    def enters(self, address: str, credit: str) -> bool: ...
 
 
 @dataclass(frozen=True)
@@ -335,7 +337,8 @@ def _went_on(word: Word, other: Word, within: Callable[[str, str], bool]) -> boo
 def _against(commit: str, old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool
              ) -> list[dict[int, list[Word]]]:
     """What the parent `commit`, whose rows are `old`, says of each Citation of `new`, by its place: nothing of one that its
-    rows do not hold, as they are written or as repaired."""
+    rows do not hold, as they are written or as repaired, nor of a row whose every Citation counts from the merge alone."""
+    old = [row for row in old if not all(map(leads.enters, row.addresses, row.credits))]
     if len(old) == len(new) == 1:
         return [_of_lone(commit, old[0], new[0], leads)]
     moved = [(row, to) for row in old if (to := repaired(row, leads)) != row.addresses]
@@ -667,7 +670,8 @@ class _File:
         return self._older[(commit, path)].get(shape, [])
 
     def _committed(self, commit: str, shape: Shape) -> list[Line]:
-        """The lines of the shape in `commit`, credited, and kept (`_credited`)."""
+        """The lines of the shape in `commit`, credited, and kept (`_credited`); by the history of the file for a parent of a
+        merge in progress, as the commit of that merge will read it, and where a credit leads nowhere in the judged tree."""
         cited = [address for _, addresses in self._lines(commit, shape) for address in addresses]
         if self.sections.merging:
             return self._followed(commit, shape, cited)
@@ -676,6 +680,9 @@ class _File:
         if held is None:
             held = self._credited(commit, shape)
             kept.write(held)
+        judged = self.sections.leads(self.sections.uncommitted)
+        if any(judged(address, credit) is None for row in held for address, credit in zip(row.addresses, row.credits)):
+            return self._followed(commit, shape, cited)
         return held
 
     def _credited(self, commit: str, shape: Shape) -> list[Line]:
@@ -692,8 +699,7 @@ class _File:
         return self._followed(commit, shape, [address for _, addresses in lines for address in addresses])
 
     def _followed(self, commit: str, shape: Shape, cited: list[str]) -> list[Line]:
-        """The lines of the shape in `commit`, which cite `cited`, credited by the history of the file: so is each parent of
-        a merge in progress, as the commit of that merge will read it."""
+        """The lines of the shape in `commit`, which cite `cited`, credited by the history of the file."""
         node = self.versions.newest(commit, self._name(commit)) if cited else None
         found = self._history(shape, cited).at(node) if node is not None else []
         return [replace(row, number=number) for row, (number, _) in zip(found, self._lines(commit, shape), strict=True)]
