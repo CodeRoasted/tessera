@@ -1181,8 +1181,9 @@ the remote. So it is under `--fetched` once Tessera has fetched in the clone (se
 Citation of the prefix is the same case with nothing adopted.
 
 A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
-`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`. So they do for the Global
-registry where its names moved after its declaration (UGD-12.5.2).
+`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`. `check` judges an absent
+Ledger of the Global registry as any other, and `--json` always lists it there, since no row states its number. A read
+that needs that number fetches first (UGD-12.5.2).
 
 #### 1.19.1. What the projection is
 

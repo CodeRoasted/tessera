@@ -50,8 +50,7 @@ or test its text output.
    - `TITLE` is the one `registries.<key>.title` declares (UGD-15).
 5. `global registry:`, then the Global registry's row (UG-12), in the same columns, with no header of its own. Its
    path is its declaring files, joined by `, `. Its title is the one `global.title` declares. The line and its row are
-   absent when no Global registry is declared. Its `COUNTER` reads `-` while your clone holds no Ledger of it
-   (UGD-12.5.2).
+   absent when no Global registry is declared.
 6. One line per ref under `refs/tessera/alloc/` that no Registry declares, each with its `next:` when it has one
    (UGD-16.2).
 7. `debt: <n> findings in <m> files (+<k> since adoption)`, whenever `citations.debt` lists a file (UGD-8.2). It counts

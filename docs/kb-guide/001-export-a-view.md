@@ -143,9 +143,8 @@ An export without `--plan` of the working tree or the staged tree: a file names 
 `tessr check` refuses the commit exported, under the same Ledgers and fetched scopes. Run `tessr check --tree <commit>`
 and fix what it lists.
 
-A clone that cannot know the numbers of an Entry writes no file either: the export is refused `E-CHECK-LEDGER`, exit 2,
-where it never fetched its ledgers, or lacks the Ledger of a names file that changed after its declaration (UGD-12.5.2).
-Run its `next:`.
+An export from a clone that lacks its ledgers, or the Global registry's alone, is refused `E-CHECK-LEDGER`, exit 2. Run
+its `next:`.
 
 ### 6.4. `E-KB-IDENTITY`
 

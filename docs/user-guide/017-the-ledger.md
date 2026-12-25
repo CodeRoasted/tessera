@@ -17,8 +17,8 @@ A `git clone` does not bring the ledgers. Once `tessr init` or `tessr setup hook
 view; one that gives a number fetches your Default branch too. `tessr check`, `tessr brief` and `tessr resolve` read
 that view, and fetch once when they meet a number above it, or no Ledger. `tessr find` fetches once where your clone
 lacks a Ledger that a fetch could bring. The commit hook fetches once, only before it refuses a commit for numbers above
-the view. Your editor never fetches. The MCP door fetches once, in a clone that has never fetched its ledgers. `tessr
-system fetch` fetches them on demand.
+the view. Your editor never fetches. The MCP door fetches once where your clone lacks a Ledger that a fetch could
+bring. `tessr system fetch` fetches them on demand.
 
 A host's fork, or a copy made by `git clone --bare`, has the branches and none of the ledgers. In a clone of one, a mint
 is refused `E-ALLOC-ABSENT`: ask the repository's owner which remote gives the numbers, and make it your `origin` as
@@ -29,11 +29,6 @@ A copy made by `git clone --mirror` has the ledgers too, and Tessera cannot tell
 one: the original gives the same numbers to other documents. Where the remote holds no Ledger, `tessr check` judges from
 the files alone, and lets a Citation of a retired Entry pass. When a number that landed shows that a Ledger may be
 missing, it prints `notice[ledger]`, and a CI job stays green and shows a warning.
-
-The row of a name states no number: the Ledger alone holds it (UG-12). So when the names file changed after its
-declaration and your clone lacks its Ledger, a command that needs the number fetches first. Offline, it is refused
-`E-CHECK-LEDGER`, and its `next:` is the fetch. Where your remote holds no such Ledger, the command counts the rows, and
-`notice[ledger]` says that the number may be another name's.
 
 `tessr status` prints the view beside your configuration. It fetches only when nothing shows that the ledgers were
 fetched, as in a fresh clone:

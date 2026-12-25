@@ -204,22 +204,15 @@ names that refusal. Change the Registry's names first, in a commit of its own.
 Before a clone creates the Ledger, `check` judges against this creation's projection on the Judged tree. `--json`
 names it under `projected`, the commit convergence will write once the declaration has landed.
 
-A name's number is then a count of the rows. The count is right while the names have not moved since the commit that
-declared the Global registry. They have moved when any later commit of your Default branch, or the Judged tree, would
-bind other names or in another order; when an earlier commit had already declared that key or that prefix; or when your
-clone lacks the history that would tell. A change of a Meaning moves nothing. Where they have moved and your clone lacks
-the Ledger:
+Without the Ledger, a name's number is only a count of the rows. A read that needs the number fetches first: `find`,
+`tessr status <key>`, `brief` and `resolve`. Offline it is refused `E-CHECK-LEDGER`, and `tessr status <key>` prints
+`counter unknown (ledgers not fetched)`. Once a fetch found no Ledger, in Local mode, and on a branch whose declaration
+has not landed, the read answers with the count, and `tessr status <key>` with none. `--json` then lists the Registry
+under `missing` (`missing_ledgers` for the Prompt hint), and a text that prints a number adds `notice[ledger]`. `tessr
+kb export` and `tessr system graph` write no count: they are refused `E-CHECK-LEDGER`.
 
-| Command | A fetch could bring the Ledger | The fetch found none, or Local mode |
-|---|---|---|
-| a read that needs the number: `find`, `status <key>`, `brief` and `resolve` | fetches once; offline, refused `E-CHECK-LEDGER`, and `status <key>` prints `counter unknown (ledgers not fetched)` | answers, with `notice[ledger]` |
-| `check`, and the commit hook, which does not fetch for it | judges, with `notice[ledger]` when the fetch fails | judges, with `notice[ledger]` |
-| `tessr kb export` and `tessr system graph` | refused `E-CHECK-LEDGER` | refused `E-CHECK-LEDGER` |
-
-`check`, the hook and `tessr status` print the notice only for names that moved on your Default branch. `--json` lists
-the Global registry under `missing` (`missing_ledgers` for the Prompt hint): `landed` is the file that shows the move,
-and `commit` the oldest commit where it does, null when none does. Start the numbers with `tessr setup converge`
-(UGD-17.7) and the notice ends.
+Whoever owns the numbers starts them, with `tessr setup converge`. In a fork, or when the Ledger was lost, start none:
+`tessr explain E-ALLOC-ABSENT` says how to reach the one that gave them.
 
 ### 5.3. A Registry declared, edited or removed
 

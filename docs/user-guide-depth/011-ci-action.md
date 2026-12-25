@@ -108,13 +108,13 @@ title=identity baseline::<commit> can be the identity baseline: [identity] basel
 the full commit id.
 
 A missing Ledger's warning appears for each Registry that `check`'s `--json` lists under `missing` (UGD-7.1.19): the
-remote holds no Ledger of it, though a number landed after its declaration. The job stays green when `check` finds
-nothing else:
+remote holds no Ledger of it, though a number landed after its declaration, or it is the Global registry. The job stays
+green when `check` finds nothing else:
 
 <!-- replay: not run: the log of a GitHub job, which the replay does not run -->
 
 ```
-::warning title=missing ledger::adr: this job found no ledger of adr, though ADR-2 landed at 60ae25dea762 after its declaration: it judged the files alone, where a retired entry reads as bound; see tessr explain E-ALLOC-ABSENT
+::warning title=missing ledger::adr: this job found no ledger of adr: it judged the files alone, where a retired entry or name reads as bound; see tessr explain E-ALLOC-ABSENT
 ```
 
 The stop step's warning appears when `tessr system engine stop` fails, whether a Tessera engine keeps its lock
