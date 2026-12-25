@@ -1511,10 +1511,16 @@ class Git:
         self._bring(lacked)
         return held | self.stored(lacked)
 
-    def partial(self) -> bool:
-        """Whether git filled a pack of this store from a promisor remote, which may leave objects out: the mark that git
-        writes beside each such pack, asked with no process."""
-        return any((self.store().objects / "pack").glob("pack-*.promisor"))
+    def recorded(self, oids: list[str]) -> set[str]:
+        """`obtained`, for the texts that a Ledger recorded, which every check asks for: a whole store is asked with no
+        process and no fetch."""
+        return self.stored(oids) if self._whole() else self.obtained(oids)
+
+    def _whole(self) -> bool:
+        """Whether this store lacks nothing that its history names: git filled no pack of it from a promisor remote, each of
+        which it marks, and it borrows from no other store."""
+        objects = self.store().objects
+        return not (objects / "info" / "alternates").exists() and not any((objects / "pack").glob("pack-*.promisor"))
 
     def merge_base(self, left: str, right: str) -> str | None:
         """The best common ancestor of two commits; of several, the newest, then the one of the smallest id: git alone

@@ -128,7 +128,7 @@ class RecordedDocuments:
         """Those of `blobs` that this clone holds, once those that a partial clone left out are fetched."""
         unasked = [blob for blob in blobs if blob not in self._obtained]
         if unasked:
-            obtained = self.git.obtained(unasked) if self.git.partial() else self.git.stored(unasked)
+            obtained = self.git.recorded(unasked)
             self._obtained.update((blob, blob in obtained) for blob in unasked)
         return [blob for blob in blobs if self._obtained[blob]]
 
