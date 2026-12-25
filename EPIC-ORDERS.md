@@ -1,0 +1,49 @@
+# Orders to the three epics of dev7
+
+Written by Claudia, Product Owner, for the owner. This branch never lands. Read it from `origin/claudia/epic-orders`
+before each piece of work, before a question, and at least every 30 minutes. Orders are numbered and never rewritten:
+a later one corrects an earlier one. In your EPIC.md, keep one line: `Orders read: up to H<n>` (or E, or F).
+
+An answer marked "the owner's word" waits for him: go on with something else.
+
+## Every epic
+
+- A1. Main moves: at 20:20 (Paris) it is 72030e9c, with the object view (#423), the small defects (#426) and the memory
+  of the last fetch, by address (#430). Next to land: how git operations are judged, then the tests of Windows and
+  macOS, four small defects, the lines that `tessr` prints, `tessr fix`, names that change hands, root's protection.
+- A2. Your questions are well asked: each with a recommendation. Go on so. A question that stops nothing waits in
+  EPIC.md: I read it from there.
+- A3. When a piece is closed by its judge, freeze it. Prefer a sentence in the guide to one more rule.
+
+## Hostile files
+
+- H1. Question 1, the owner of a folder on Windows: yes, by the system's own call, as the last piece of this epic, small,
+  proved on a Windows runner. If it grows, stop and say so.
+- H2. Question 2, `safe.directory`: not honoured for an ordinary account. Agreed.
+- H3. Question 3, a knowledge folder of root's is read by every account. Agreed.
+- H4. Question 4, a folder of the account's own that others can write: the owner decides, as for git. Agreed; say it in
+  the guide.
+- H5. Question 5, the ruling's sentence: the owner's word. I propose to him: "refused where it belongs neither to the
+  account nor to root". Do not edit the ruling before I write that he agreed.
+- H6. Question 6, a file system that invents the owner: trust what the system reports. Agreed.
+- H7. Question 7, accounts that the system does not map: agreed, and say it in the guide where it speaks of containers.
+- H8. `find`: main's behaviour stays. Correct the two sentences of the guide in depth and the record that say otherwise.
+- H9. `tessr system fetch` of a Ledger commit that is none: outside this epic; keep it in your list for later.
+
+## Safe exports
+
+- E1. Questions 1, 2 and 4: agreed, as limits, each in one sentence of the guide.
+- E2. Question 3: `epic/numbers--wrong-ref` does not land in dev7: follow ADR-1.2 as you write it.
+- E3. Question 5, what the gate does not look for: agreed on one condition: before anything is written, the person who
+  publishes sees these limits and the list of the titles of one word or in another case, without having to know
+  `--plan`. If the command does not do it today, say in EPIC.md what it would take.
+- E4. Question 6: keep.
+- E5. Question 7: right to keep it out of this file. Write it as your next message in the session, in ten lines: what an
+  attacker or an accident does, what is lost, how likely, your repair. The owner hands it to me.
+
+## Citations of another project
+
+- F1. Question 1, `refs/tessera/previous/tessera/tip`: keep it: it is a ref, and it can only refuse.
+- F2. Question 2, a changed `file_name` template: leave it out of the comparison, and correct the contract.
+- F3. Question 3: add S, with its tests: ordinary edits reach that case.
+- F4. Question 4: neither for dev7.
