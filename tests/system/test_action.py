@@ -21,7 +21,10 @@ import pytest
 from support.bump import bump_remote, fresh_clone
 from support.check import NEXT_FETCH
 from support.identity import DEC_DOC, PLAN, SPEC_DOC
-from support.world import (FORMS_REGISTRIES, REPO, SRC, TESSR_SHIM, command_shim, git_shell,
+from support.landedrepo import CONFIG
+from support.linked import TARGETS
+from support.linked import stranger as branch_of_a_stranger
+from support.world import (FORMS_REGISTRIES, REPO, SRC, SYMLINKS, TESSR_SHIM, command_shim, git_shell,
                            path_first, remove_tree, run_bounded, venv_executable, write_lf)
 from tessr.foundation.gitio import END_OF_OPTIONS
 from tessr.registries.ledger import fetch_argv
@@ -178,6 +181,24 @@ def test_ac113_the_exit_code_is_checks(world):
     assert failed.returncode == 1, failed.stdout + failed.stderr
     assert codes(failed.stderr) == ["E-CITE-UNKNOWN"], failed.stderr
     assert failed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 1", failed.stdout
+
+
+@pytest.mark.reads_repository
+@SYMLINKS
+@pytest.mark.parametrize("tree", ["HEAD", "worktree"])
+@pytest.mark.parametrize("kind", TARGETS)
+def test_the_judge_step_prints_nothing_of_a_file_that_a_link_of_the_branch_leads_to(world, kind, tree):
+    # refs: AC-634
+    """The configuration a pull request turned into a link to a file of the runner, or to the checkout's own git
+    configuration, where a token can stand: the job fails, and its log holds no text of the target, plain or in an
+    annotation."""
+    clone = branch_of_a_stranger(world)
+    clone.link(CONFIG, clone.target(kind))
+    clone.commit()
+    judged = phase(world, clone.path, "judge", tree=tree)
+    clone.said.append(f"the judge step: {judged.stdout}{judged.stderr}")
+    assert judged.returncode != 0, clone.said
+    assert (clone.holding(), clone.reads()) == ([], []), clone.said
 
 
 @pytest.mark.reads_repository

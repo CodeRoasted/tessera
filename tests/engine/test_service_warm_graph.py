@@ -1069,65 +1069,41 @@ def test_ac225_key_16_the_tracked_listing_alone(world, doors):
 
 
 CONFIGURATION = ".tessera/registries.toml"
-UNREADABLE = b'"unreadable_configuration":true'
 
 
 @SYMLINKS
-@pytest.mark.parametrize("where", ["ignored", "outside"])
-def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_followed(world, doors, where):
-    """`.tessera/registries.toml` is a symbolic link, left in the working tree, to a file git never lists: one in
-    `scratch/`, which `.gitignore` ignores, or one outside the working tree, holding the committed configuration's
-    bytes. C1 opens the configuration through the
-    link, so its target's bytes are what the build reads, while git's listings name the link alone, every step
-    alike, and the key reads the link's target path from the listing. Each step changes only the target: its bytes
-    made unreadable TOML (*differs*: `/v1/locate` at the refused `DEC-3` reports the configuration unreadable), its
-    bytes restored (*differs*: readable again), the target replaced by a directory (*differs*: unreadable, as C1
-    reads no file there) and by the file again (*differs*: readable), then the target removed, the link left dangling
-    (*differs*: unreadable), and last written again empty: as unreadable as the dangling link, so the answer need not
-    differ, but an empty file is not an absent one, and the request builds."""
+@pytest.mark.parametrize("where", ["scratch/registries.toml", "docs/registries.toml", "../registries.toml"],
+                         ids=["ignored", "tracked", "outside"])
+def test_ac225_key_17_a_configuration_that_is_a_link_is_refused_whatever_its_target_holds(world, doors, where):
+    # refs: AC-635, AC-634
+    """`.tessera/registries.toml` becomes a link to a file that holds the committed configuration's bytes: one that git
+    ignores, one that it tracks, or one outside the working tree. The graph kept before is not served: each read is
+    refused, in the same bytes whether that file holds the configuration, another text or nothing. The first answers come
+    back once the committed file does."""
     clone = Clone(world)
-    target = clone.path / "scratch" / "registries.toml" if where == "ignored" else clone.path.parent / "registries.toml"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    link = clone.path / CONFIGURATION
+    link, target = clone.path / CONFIGURATION, clone.path / where
     committed = link.read_bytes()
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(committed)
+    if where.startswith("docs/"):
+        clone.git("add", where)
+        clone.git("commit", "-q", "--no-verify", "-m", "a copy of the configuration")
+    door, batch = doors(clone.path), reads(BASE_OVERLAY)
+    served = door.answers(batch)
+    assert all(answer.startswith(b"200 ") for answer in served), served
     link.unlink()
-    link.symlink_to(os.path.relpath(target, link.parent))
-    listed = clone.listing()
-    assert listed == CONFIGURATION + "\0", f"the warmed listing is {listed!r}"
-
-    def unreadable() -> None:
-        target.write_bytes(committed + b"\n[[[\n")
-        assert clone.listing() == listed, f"the listing after the edit is {clone.listing()!r}"
-
-    def readable() -> None:
-        target.write_bytes(committed)
-        assert clone.listing() == listed, f"the listing after the restore is {clone.listing()!r}"
-
-    def directory() -> None:
-        target.unlink()
-        target.mkdir()
-        assert clone.listing() == listed, f"the listing with a directory there is {clone.listing()!r}"
-
-    def file_again() -> None:
-        target.rmdir()
-        readable()
-
-    def removed() -> None:
-        target.unlink()
-        assert link.is_symlink() and not link.exists(), "the link does not dangle"
-        assert clone.listing() == listed, f"the listing after the removal is {clone.listing()!r}"
-
-    def emptied() -> None:
-        target.write_bytes(b"")
-        assert clone.listing() == listed, f"the listing with an empty target is {clone.listing()!r}"
-
-    walk(doors, clone.path, [(unreadable, {DEC_3_LOCATED: holds(UNREADABLE)}),
-                             (readable, {DEC_3_LOCATED: holds(UNREADABLE, absent=True)}),
-                             (directory, {DEC_3_LOCATED: holds(UNREADABLE)}),
-                             (file_again, {DEC_3_LOCATED: holds(UNREADABLE, absent=True)}),
-                             (removed, {DEC_3_LOCATED: holds(UNREADABLE)}),
-                             (emptied, {})])
+    link.symlink_to(f"../{where}")
+    refused = door.answers(batch)
+    assert all(b"E-ENGINE-UNREACHABLE" in answer and not answer.startswith(b"200 ") for answer in refused), refused
+    [error] = json.loads(refused[DEC_3_LOCATED].partition(b" ")[2])["error"]
+    assert CONFIGURATION in error["found"] and f"../{where}" in error["found"], error
+    target.write_bytes(committed + b"\n[[[\n")
+    assert door.answers(batch) == refused
+    target.unlink()
+    assert door.answers(batch) == refused
+    link.unlink()
+    link.write_bytes(committed)
+    assert door.answers(batch) == served
 
 
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):

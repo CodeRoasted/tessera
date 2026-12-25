@@ -75,10 +75,11 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
+from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.runtime import held_clone_id
+from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
@@ -239,8 +240,7 @@ def worktree_differs(git: Git, commit: str, ignore_list: bool = False) -> list[s
     committed = git.read_paths([f"{commit}:{label}" for label in labels])
     differs = []
     for label in sorted(labels, key=lambda label: label.encode("utf-8")):
-        path = Path(git.worktree) / label
-        if (path.read_bytes() if path.is_file() else None) != committed[f"{commit}:{label}"]:
+        if ownfiles.held(git.worktree, label) != committed[f"{commit}:{label}"]:
             differs.append(label)
     return differs
 
@@ -5908,7 +5908,7 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     debt"): the new paths read are the files `git add` would hold, hashed by `Git.hashed`. A blob found at two new
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
-    gone = [path for path in listed if not (root / path).exists()]
+    gone = [path for path in listed if not os.path.exists(root / path)]
     head = head_commit(git) if gone else None
     if head is None:
         return {}
@@ -5920,7 +5920,7 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
             head_blobs[path.decode("utf-8", "surrogateescape")] = meta.split()[2].decode("ascii")
     listed_now = git.check("ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout
     new = [path for path in (record.decode("utf-8", "surrogateescape") for record in listed_now.split(b"\0") if record)
-           if path not in head_blobs and (root / path).is_file()]
+           if path not in head_blobs and os.path.isfile(root / path)]
     if not new:
         return {}
     by_blob: dict[str, list[str]] = {}
@@ -6179,9 +6179,8 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
             meta, _, path = record.partition(b"\t")
             mode, _, blob = meta.decode("ascii").split()
             committed[path.decode("utf-8", "surrogateescape")] = (mode, blob)
-    regular = [path for path in listed if path in committed and (git.worktree / path).is_file()
-               and not (git.worktree / path).is_symlink()]
-    hashed = dict(zip(regular, git.check("hash-object", "--", *regular).text.split())) if regular else {}
+    files = [path for path in listed if path in committed and regular(git.worktree / path)]
+    hashed = dict(zip(files, git.check("hash-object", "--", *files).text.split())) if files else {}
     modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
     differ = set()
     for path in listed:
