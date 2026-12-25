@@ -2,7 +2,8 @@
 fields a place holds are named here and nowhere else in the tests.
 
 A place of the plan's `residue` holds `root`, the shown root it stands in, None for the configuration's and the policy
-file's; `path` and `line`, its file's, or `field`, the field, where it has no line; `literal`, the withheld thing as the
+file's; `path` and `line`, its file's, or `field`, the field, where it has no line, `path` then
+None but for a shown file's own path, whose `field` is `path`; `literal`, the withheld thing as the
 repository writes it; and `group`, which of the four ways out it is listed under (ADR-30.2.5)."""
 
 from __future__ import annotations

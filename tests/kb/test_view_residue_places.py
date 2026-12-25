@@ -153,7 +153,8 @@ def test_the_plan_s_json_gives_each_place_its_group_its_root_and_the_thing_as_th
     residue = json.loads(planned.stdout)["residue"]
     for place in residue:
         assert set(place) == set(KEYS), place
-        assert (place["line"], place["path"]) == (None, None) if place["field"] else place["line"] and place["path"], place
+        assert place["line"] is None if place["field"] else place["line"], place
+        assert (place["path"] is not None) == (place["field"] in (None, "path")), place
         assert (place["root"] is None) == (place["group"] == "configuration"), place
     places = listed(residue)
     assert [place.group for place in places] == sorted((place.group for place in places), key=GROUPS.index), places
@@ -163,6 +164,7 @@ def test_the_plan_s_json_gives_each_place_its_group_its_root_and_the_thing_as_th
     assert sorted(by_group["history"]) == [("ADR-4", None, None, A.file), ("ADR-4", None, None, "priv")], places
     assert {place.field for place in places if place.group == "history"} == {"reason"}, places
     page = A.file.removesuffix(".md")
+    assert {place.path for place in places if place.group == "name"} == {ADR_3, SEVERAL}, places
     assert {(root, literal) for root, _, _, literal in by_group["name"]} in (
         {("ADR-3", A.title), *((row, page) for row in rows)} for rows in (("SEV-1",), ("SEV-2",), ("SEV-1", "SEV-2"))), \
         places

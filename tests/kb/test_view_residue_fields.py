@@ -104,7 +104,7 @@ def test_a_withheld_thing_in_a_string_of_the_file_is_refused_naming_its_field(ex
             assert not places, (said, places)
             continue
         assert places and {(place.root, place.group, place.path, place.line) for place in places} == {
-            (field.root, field.group, None, None)}, (said, places)
+            (field.root, field.group, node_of(answer, "ADR-1")["path"] if field.field == "path" else None, None)}, (said, places)
         assert all(place.field and place.field.startswith(field.field) for place in places), (said, places)
         assert {place.literal for place in places} == {said}, places
         if dangling != "block":
@@ -119,8 +119,8 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
     answer = graph("view")
     node_of(answer, "ADR-1").update(path="docs/adr/of-secret-plan.md")
     places, ways = judged(exporter, "redact", answer, public("redact"))
-    assert [(place.root, place.field, place.group, place.literal) for place in places] == [
-        ("ADR-1", "path", "name", "Secret plan")], places
+    assert [(place.root, place.field, place.path, place.group, place.literal) for place in places] == [
+        ("ADR-1", "path", "docs/adr/of-secret-plan.md", "name", "Secret plan")], places
     lexicon = "docs/secret-plan/lexicon.md"
     answer = graph("view")
     node_of(answer, "WORD-1").update(path=lexicon)
@@ -129,6 +129,27 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
     assert [(place.root, place.group) for place in globally] == [("WORD-1", "name"), (None, "configuration")], globally
     assert globally[1].field.startswith("registries.lexicon"), globally
     assert ways == ['add "ADR-1" to exclude under [views.public] in views.toml, then run: tessr kb export public --plan']
+
+
+@pytest.mark.parametrize("dangling", POLICIES)
+def test_every_shown_path_that_holds_a_withheld_name_is_listed_whole_in_one_run(exporter, dangling):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    """In the refusal as in the plan; `block` refuses the fixture's own citations first."""
+    answer = graph("view")
+    for address, path in (("ADR-2", "docs/priv/011-ci.md"), ("WORD-2", "docs/priv/012-start.md")):
+        node_of(answer, address).update(path=path, recorded=path)
+    held = (("ADR-1", "docs/adr/011-ci-action.md", "011-ci"), ("WORD-1", "docs/adr/012-start-here.md", "012-start"))
+    for address, path, _ in held:
+        node_of(answer, address).update(path=path)
+    places = planned(exporter, public(dangling), answer).places
+    assert [(place.root, place.path, place.line, place.field, place.literal, place.group) for place in places] == [
+        (address, path, None, "path", literal, "name") for address, path, literal in held], places
+    printed = [exporter.run(public(dangling), "public", "--plan", answer=answer).out]
+    printed += [] if dangling == "block" else [exporter.run(public(dangling), "public", answer=answer).err]
+    for text in printed:
+        lines = text.splitlines()
+        at = next(at for at, line in enumerate(lines) if "rename it, or exclude the Entry" in line)
+        assert lines[at + 1:at + 3] == [f"  {address}  {path}  holds {literal}" for address, path, literal in held], text
 
 
 @pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
