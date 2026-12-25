@@ -1,0 +1,485 @@
+"""Every line that ends an act on its commit, run whole by a reader who thinks of nothing (`support.printed`): beside a
+`.env`, a dump, a file staged for something else and an edit begun, from the top, from a folder below it and in a linked
+worktree. What reaches the remote is what the line names, and every other file ends as it was, in the index too."""
+
+from __future__ import annotations
+
+import re
+import shlex
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from support.check import shim
+from support.declaring import AGENTS, LANDING, STEPS, Reader
+from support.paste import judge
+from support.printed import (ACTS, AGENT_FILES, COMMITS, CONFIG, MOVED, NAMING, PARTLY, STAGED, TOKEN, Scene, commands,
+                             printed, stated, with_agents)
+from support.view import ok
+from support.world import run_bounded, write_lf
+
+EVERY_ACT = pytest.mark.parametrize("name", ACTS)
+DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
+
+
+def plain(paths) -> list[str]:
+    return sorted(DRAFT.sub("DEC-draft-<draft>-1", path) for path in paths)
+
+
+def scene(world, tmp_path, name: str, where: str = "top", strangers: bool = True) -> Scene:
+    repo = ACTS[name].prepare(world)
+    if where == "linked-worktree":
+        branch, linked = world.git(repo, "branch", "--show-current"), world.root / "linked"
+        loose = world.git(repo, "ls-files", "--others", "--exclude-standard").splitlines()
+        world.git(repo, "checkout", "-q", "--detach")
+        world.git(repo, "worktree", "add", "-q", str(linked), branch)
+        for path in loose:
+            (linked / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).rename(linked / path)
+        repo = linked
+    return Scene(world, tmp_path, repo, "" if where == "top" else "docs", strangers)
+
+
+def acted(at: Scene, name: str) -> str:
+    done = at.tessr(*ACTS[name].argv(at))
+    assert done.code == 0, at.story()
+    return printed(done)
+
+
+def named(line: str, program: str) -> list[list[str]]:
+    """The words after `program` in each command of `line`, as a shell reads them."""
+    return [words[2:] for command in commands(line) for part in command.split(" && ")
+            for words in [shlex.split(part)] if words[:2] == program.split()]
+
+
+@pytest.mark.parametrize("where", ["top", "subfolder", "linked-worktree"])
+@EVERY_ACT
+def test_a_printed_commit_holds_what_its_line_names_and_leaves_the_rest(world, tmp_path, name, where):
+    # refs: AC-296, AC-348, ADR-26.2.24.2
+    at = scene(world, tmp_path, name, where)
+    line, before = acted(at, name), at.state()
+    [first, *_] = commands(line)
+    ran = at.run(first)
+    assert ran.returncode == 0, "the line fails where its reader stands\n" + at.story()
+    assert [plain(paths) for paths in at.commits()] == [plain(ACTS[name].files)], at.story()
+    assert at.state() == before, "a file that no line named has changed\n" + at.story()
+    at.nothing_leaked()
+    if at.branch == "main":
+        assert world.git(at.repo, "rev-parse", "origin/main") == world.git(at.repo, "rev-parse", "HEAD"), at.story()
+
+
+@EVERY_ACT
+def test_beside_a_staged_file_the_commit_names_its_own(world, tmp_path, name):
+    # refs: AC-296, AC-348, ADR-26.2.24.2
+    at = scene(world, tmp_path, name)
+    line = acted(at, name)
+    [committed] = named(line, "git commit")
+    assert "--" in committed, line
+    own = committed[committed.index("--") + 1:]
+    assert plain(own) == plain(ACTS[name].files), line
+    assert all(set(added) <= set(own) for added in named(line, "git add")), line
+
+
+# -- what a reader reads ------------------------------------------------------------------------------------------------
+
+@EVERY_ACT
+def test_at_the_top_with_nothing_else_staged_the_line_is_the_short_one(world, tmp_path, name):
+    # refs: AC-39, AC-296, AC-348, ADR-26.2.24.2
+    at = scene(world, tmp_path, name, strangers=False)
+    line = acted(at, name)
+    if name == "draft-stop":
+        assert re.fullmatch(r"git add \S+ \S+ \S+ && git commit -m \"Validate the draft\"; until this commit, .+; land that "
+                            r"commit on main \(merge or pull request\)", line), line
+        assert [plain(added) for added in named(line, "git add")] == [plain(ACTS[name].files)], line
+    else:
+        assert ACTS[name].reads(line), line
+
+
+@EVERY_ACT
+def test_below_the_top_the_same_line_opens_with_the_top(world, tmp_path, name):
+    # refs: AC-39, ADR-26.2.24.2
+    at = scene(world, tmp_path, name, "subfolder", strangers=False)
+    line = acted(at, name)
+    opening = f"cd {at.repo} && "
+    assert commands(line) and all(command.startswith(opening) and command.count(opening) == 1
+                                  for command in commands(line)), line
+    if name != "draft-stop":
+        assert ACTS[name].reads(line.replace(opening, "")), line
+
+
+@EVERY_ACT
+def test_json_writes_the_line_of_the_top_from_every_folder(world, tmp_path, name):
+    # refs: AC-39, ADR-26.2.24.2
+    at = scene(world, tmp_path, name, "subfolder", strangers=False)
+    done = at.tessr(*ACTS[name].argv(at), "--json")
+    assert done.code == 0, at.story()
+    line = stated(done)
+    assert "cd " not in line, line
+    if name != "draft-stop":
+        assert ACTS[name].reads(line), line
+
+
+# -- the lines of a refusal ---------------------------------------------------------------------------------------------
+
+def refused(at: Scene, *argv: str) -> str:
+    done = at.tessr(*argv)
+    assert done.code == 1, at.story()
+    return done.err.splitlines()[-1].removeprefix("  next: ")
+
+
+NOTES = ('[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.notes.storage]\n'
+         'kind = "directory"\npath = "docs/notes"\n\n')
+
+
+@pytest.mark.parametrize("where", ["top", "subfolder"])
+def test_a_mint_that_waits_for_a_declaration_lands_the_configuration_alone(world, tmp_path, where):
+    # refs: ADR-26.2.24.2
+    at = scene(world, tmp_path, "move", where)
+    write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8").replace("[global]\n", NOTES + "[global]\n", 1))
+    before = at.state()
+    assert at.run(refused(at, "mint", "notes", "X")).returncode == 0, at.story()
+    assert at.commits() == [[CONFIG]], at.story()
+    assert at.state() == before, at.story()
+    at.nothing_leaked()
+
+
+@pytest.mark.parametrize("where", ["top", "subfolder"])
+def test_records_brought_into_a_registry_are_committed_by_name_never_with_their_folder(world, tmp_path, where):
+    # refs: ADR-26.2.24.2
+    """The records of another numbering, in two folders, which a first mint names with their moves: `docs/dec` holds a
+    `.env` and a page nobody declared."""
+    records = ["dec-001-git.md", "dec-002-markdown.md", "notes/dec-003-cache.md"]
+    remote = world.seeded_remote('schema = 15\n\n[project]\nname = "acme"\n\n[registries.dec]\nprefix = "DEC"\ntitle = '
+                                 '"Decisions"\ncounter_start = 1\n\n[registries.dec.storage]\nkind = "directory"\npath = '
+                                 '"docs/dec"\n', {name: f"# {name[-8:-3]}\n" for name in [*records, "docs/a.txt"]})
+    repo = world.clone(remote, "a")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    at = Scene(world, tmp_path, repo, "" if where == "top" else "docs")
+    (repo / "docs/dec").mkdir(exist_ok=True)
+    write_lf(repo / "docs/dec/.env", TOKEN)
+    write_lf(repo / "docs/dec/dump.sql", TOKEN)
+    before = at.state()
+    line = refused(at, "mint", "dec", "Use Postgres")
+    [route] = commands(line)
+    assert at.run(route).returncode == 0, at.story()
+    moved = [f"docs/dec/{Path(name).name}" for name in records]
+    assert at.commits()[0] == sorted([CONFIG, *records, *moved]), at.story()
+    assert at.state() == before, at.story()
+    at.nothing_leaked()
+
+
+# -- while another commit is under way ----------------------------------------------------------------------------------
+
+def under_way(at: Scene, how: str) -> None:
+    """A merge, or a cherry-pick whose conflict is resolved, that waits for its commit."""
+    git, repo = at.world.git, at.repo
+    git(repo, "switch", "-q", "-c", "other")
+    write_lf(repo / PARTLY, "other\n")
+    git(repo, "commit", "-q", "-a", "-m", "other")
+    git(repo, "switch", "-q", at.branch)
+    if how == "merge":
+        git(repo, "merge", "-q", "--no-ff", "--no-commit", "other")
+    else:
+        write_lf(repo / PARTLY, "here\n")
+        git(repo, "commit", "-q", "-a", "-m", "here")
+        git(repo, "cherry-pick", "other", check=False)
+        write_lf(repo / PARTLY, "both\n")
+        git(repo, "add", PARTLY)
+    head = "MERGE_HEAD" if how == "merge" else "CHERRY_PICK_HEAD"
+    assert git(repo, "rev-parse", "--verify", head), "the premise: a commit waits"
+
+
+@pytest.mark.parametrize("how", ["merge", "cherry-pick"])
+@EVERY_ACT
+def test_while_a_commit_waits_the_line_stages_and_that_commit_takes_the_files(world, tmp_path, name, how):
+    # refs: AC-296, ADR-26.2.24.2
+    at = scene(world, tmp_path, name, strangers=False)
+    under_way(at, how)
+    since = world.git(at.repo, "rev-parse", "HEAD")
+    write_lf(at.repo / ".env", TOKEN)
+    done = at.tessr(*ACTS[name].argv(at))
+    assert done.code == 0, at.story()
+    lines = [text for text in done.out.splitlines() if text.startswith("next: ")]
+    assert not any(COMMITS.search(line) or "git push" in line for line in lines), lines
+    for line in lines:
+        for command in commands(line.removeprefix("next: ")):
+            assert at.run(command).returncode == 0, at.story()
+    assert world.git(at.repo, "rev-parse", "HEAD") == since, "the line committed\n" + at.story()
+    if name == "horizon":
+        return  # the hook takes a move of the horizon alone in its commit, `E-CHECK-START`
+    assert at.run("git commit --no-edit").returncode == 0, at.story()
+    assert [plain(paths) for paths in at.commits(since)] == [plain([*ACTS[name].files, PARTLY])], at.story()
+
+
+# -- a move and the agent files, each its own commit --------------------------------------------------------------------
+
+def names_its_own_storage(world, repo: Path, base: str) -> None:
+    """At every commit since `base`, the agent files name the folder that the configuration of that commit declares."""
+    for commit in world.git(repo, "rev-list", f"{base}..HEAD").split():
+        held = world.git(repo, "ls-tree", "-r", "--name-only", commit).splitlines()
+        path = tomllib.loads(world.git(repo, "show", f"{commit}:{CONFIG}"))["registries"]["decisions"]["storage"]["path"]
+        for name in set(NAMING) & set(held):
+            assert path in world.git(repo, "show", f"{commit}:{name}"), f"{name} at {commit} names another folder"
+
+
+def step(at: Scene, name: str) -> None:
+    assert at.run(commands(acted(at, name))[0]).returncode == 0, at.story()
+
+
+@pytest.mark.parametrize("where", ["top", "subfolder"])
+def test_the_move_then_the_agent_files(world, tmp_path, where):
+    # refs: AC-348, ADR-26.2.21, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move", where)
+    before = at.state()
+    step(at, "move")
+    step(at, "agents")
+    assert at.commits() == [sorted([CONFIG, *MOVED]), sorted([*AGENT_FILES, CONFIG])], at.story()
+    names_its_own_storage(world, at.repo, at.base)
+    assert at.state() == before, at.story()
+
+
+@pytest.mark.parametrize("where", ["top", "subfolder"])
+def test_the_agent_files_then_the_move(world, tmp_path, where):
+    # refs: AC-348, ADR-26.2.21, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move", where)
+    before = at.state()
+    step(at, "agents")
+    step(at, "move-with-agents")
+    assert at.commits() == [sorted([*AGENT_FILES, CONFIG]), sorted([CONFIG, *MOVED, *NAMING])], at.story()
+    names_its_own_storage(world, at.repo, at.base)
+    assert at.state() == before, at.story()
+
+
+@pytest.mark.parametrize("staged", [False, True], ids=["alone", "beside-strangers"])
+def test_the_agent_files_run_between_a_move_and_its_commit_are_staged_for_it(world, tmp_path, staged):
+    # refs: AC-348, ADR-26.2.21, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move-with-agents", strangers=staged)
+    line, before = acted(at, "move-with-agents"), at.state()
+    between = acted(at, "agents")
+    assert between == f"git add {' '.join(NAMING)}", at.story()
+    assert at.run(between).returncode == 0 and at.commits() == [], at.story()
+    assert at.run(line).returncode == 0, at.story()
+    assert at.commits() == [sorted([CONFIG, *MOVED, *NAMING])], at.story()
+    names_its_own_storage(world, at.repo, at.base)
+    assert at.state() == before, at.story()
+
+
+def test_the_agent_files_beside_a_configuration_edited_by_hand_are_staged_alone(world, tmp_path):
+    # refs: AC-348, ADR-26.2.21, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move")
+    write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8").replace("[registries.decisions]\n",
+                                                                         "[registries.decisions]\n# mine\n", 1))
+    assert acted(at, "agents") == f"git add {' '.join(AGENT_FILES)}", at.story()
+
+
+# -- what a move brings -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside-strangers"])
+@pytest.mark.parametrize("count", [4, 14])
+def test_a_move_commits_the_images_and_every_document_of_the_folder(world, tmp_path, count, beside):
+    # refs: AC-348, ADR-26.2.24.2
+    repo = with_agents(world)
+    brought = ["scheme.png", "parts/table.csv"]
+    (repo / "docs/decisions/parts").mkdir()
+    for name in brought:
+        write_lf(repo / "docs/decisions" / name, "bytes\n")
+    for number in range(6, 6 + count):
+        ok(world.tessr(repo, "mint", "decisions", f"Decision {number}"), "mint")
+    world.commit_all(repo, "more documents")
+    world.git(repo, "push", "-q", "origin", "main")
+    standing = world.git(repo, "ls-files", "docs/decisions").splitlines()
+    at = Scene(world, tmp_path, repo, strangers=beside)
+    if beside:
+        write_lf(repo / "docs/decisions/.env", TOKEN)
+        write_lf(repo / "docs/decisions/loose.md", f"# Loose {TOKEN}\n")
+    line, before = acted(at, "move-with-agents"), at.state()
+    assert at.run(line).returncode == 0, at.story()
+    moved = [path.replace("docs/decisions", "docs/moved", 1) for path in standing]
+    assert at.commits() == [sorted([CONFIG, *NAMING, *standing, *moved])], at.story()
+    assert at.state() == before, at.story()
+    at.nothing_leaked()
+
+
+@pytest.mark.parametrize("folder", ["docs/my moves", "docs/l'été", "-moved", "docs/a $5 & b"],
+                         ids=["a-space", "a-quote-and-an-accent", "a-leading-dash", "a-dollar"])
+@pytest.mark.parametrize("where", ["top", "subfolder"])
+def test_a_folder_that_a_shell_reads_otherwise_is_moved_and_committed_whole(world, tmp_path, folder, where):
+    # refs: AC-39, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move", where)
+    done = at.tessr("registry", "move", "decisions", f"--path={folder}")
+    assert done.code == 0, at.story()
+    before = at.state()
+    assert at.run(printed(done)).returncode == 0, at.story()
+    assert at.commits() == [sorted([CONFIG, *(f"{held}/DEC-{number}.md" for held in ("docs/decisions", folder)
+                                              for number in range(1, 6))])], at.story()
+    assert world.git(at.repo, "log", "-1", "--format=%s") == f"Move decisions to {folder}", at.story()
+    assert at.state() == before, at.story()
+
+
+# -- the first configuration of a repository with documents -------------------------------------------------------------
+
+OLD, UNNUMBERED = ["docs/adr/001-a.md", "docs/adr/002-b.md"], ["docs/adr/003-c.md", "docs/adr/notes.md"]
+BESIDE = ("docs/adr/.env", ".env", "docs/adr/dump.sql", STAGED)
+
+
+class Standing(Reader):
+    """The reader whose shell keeps the folder that a line leaves it in."""
+
+    def __init__(self, world, tmp_path: Path, repo: Path, at: str, remote: bool, squash: bool):
+        super().__init__(world, tmp_path, repo, remote, squash)
+        self.at, self.stood = repo / at, tmp_path / "stood"
+        self.env["STOOD"] = str(self.stood)
+
+    def sh(self, line: str):
+        ran = run_bounded(["sh", "-c", f'{line}\nended=$?\npwd -P > "$STOOD"\nexit $ended'], cwd=self.at, env=self.env,
+                          capture_output=True, encoding="utf-8")
+        self.told.append(f"{self.at}$ {line}\nexit {ran.returncode}\n{ran.stdout}{ran.stderr}")
+        self.at = Path(self.stood.read_text("utf-8").removesuffix("\n"))
+        return ran
+
+    def follow(self, line: str) -> None:
+        """`line`, then the last `next:` of what each line prints, a refusal of `tessr init` that waits for the landing
+        among them; the line that names the agent files ends the route."""
+        waiting = judge().clauses(line)
+        for _ in range(STEPS * 2):
+            if not waiting:
+                return
+            clause = waiting.pop(0)
+            if LANDING.search(clause):
+                self.land()
+            for command in commands(clause):
+                ran = self.sh(command)
+                then = last_next(ran.stdout) or last_next(ran.stderr)
+                if ran.returncode != 0:
+                    assert "error[E-CONFIG-SOURCE]" in ran.stderr and then, "\n".join(self.told)
+                    waiting = []
+                if then and AGENTS not in then and (command.endswith("--plan") or not waiting):
+                    waiting = [*judge().clauses(then), *waiting]
+        raise AssertionError("the route does not end\n" + "\n".join(self.told))
+
+
+def last_next(text: str) -> str:
+    return next((line.strip().removeprefix("next: ") for line in reversed(text.splitlines())
+                 if line.strip().startswith("next: ")), "")
+
+
+def first(world, history: bool, remote: bool) -> Path:
+    """A repository that never held a configuration: its two numbered documents committed with `history`, else beside
+    the others and never committed; a clone of its remote, an empty one with no `history`."""
+    documents = {path: f"# {path[9:12]}\n" for path in OLD}
+    bare = world.bare("acme.git") if remote else None
+    if remote and not history:
+        repo = world.clone(bare, "acme")
+    else:
+        seed = repo = world.repo("seed" if remote else "acme")
+        if history:
+            (seed / "docs/adr").mkdir(parents=True)
+            for path, text in documents.items():
+                write_lf(seed / path, text)
+            world.commit_all(seed, "two decisions")
+        if remote:
+            world.git(seed, "remote", "add", "origin", str(bare))
+            world.git(seed, "push", "-q", "origin", "main")
+            world.record_default(seed, bare)
+            repo = world.clone(bare, "acme")
+    (repo / "docs/adr").mkdir(parents=True, exist_ok=True)
+    for path, text in {**({} if history else documents), "docs/adr/003-c.md": "# C\n", "docs/adr/notes.md": "# Notes\n",
+                       **{path: TOKEN for path in BESIDE}}.items():
+        write_lf(repo / path, text)
+    world.git(repo, "add", STAGED)
+    return repo
+
+
+def nested(world, repo: Path) -> Path:
+    """Another repository inside the documents' folder, which nobody declared."""
+    inner = repo / "docs/adr/vendor"
+    inner.mkdir()
+    world.git(inner, "init", "-q")
+    write_lf(inner / "004-theirs.md", "# Theirs\n")
+    world.commit_all(inner, "theirs")
+    write_lf(inner / "loose.txt", TOKEN)
+    return inner
+
+
+def drafted_line(world, tmp_path, repo: Path, at: str) -> str:
+    done = world.tessr(repo / at, "init", "--defaults", env=shim(tmp_path))
+    assert done.code == 0, done.out + done.err
+    return printed(done)
+
+
+DOCUMENTS = ('git add docs/adr/003-c.md docs/adr/notes.md && git commit -m "Add the documents" -- docs/adr/003-c.md '
+             "docs/adr/notes.md && git push origin main")
+
+
+def test_init_lands_the_documents_and_then_its_configuration(world, tmp_path):
+    # refs: AC-421, ADR-26.2.24.2
+    repo = first(world, history=True, remote=True)
+    assert drafted_line(world, tmp_path, repo, "") == (
+        f'{DOCUMENTS} && git add {CONFIG} && git commit -m "Declare Tessera registries" -- {CONFIG} && git push origin main '
+        "&& tessr init")
+
+
+ROUTES = pytest.mark.parametrize("branch, squash", [("main", False), ("topic", False), ("topic", True)],
+                                 ids=["on-main", "merged", "squashed"])
+
+
+def followed(world, tmp_path, repo: Path, at: str, remote: bool, squash: bool = False) -> tuple[Standing, str]:
+    """`tessr init` in `at` and its `next:` to the last: every stranger as it was, and none of them landed."""
+    git = world.git
+    mine = {path: (repo / path).read_bytes() for path in BESIDE}
+    inner = nested(world, repo)
+    inside = git(inner, "rev-parse", "HEAD"), git(inner, "status", "--porcelain")
+    base = git(repo, "rev-parse", "--verify", "-q", "HEAD", check=False)
+    reader = Standing(world, tmp_path, repo, at, remote, squash)
+    reader.follow(drafted_line(world, tmp_path, repo, at))
+    told = "\n".join(reader.told)
+    assert {path: (repo / path).read_bytes() for path in BESIDE} == mine, told
+    assert git(repo, "diff", "--cached", "--name-only") == STAGED, told
+    assert (git(inner, "rev-parse", "HEAD"), git(inner, "status", "--porcelain")) == inside, told
+    held = Path(git(repo, "remote", "get-url", "origin")) if remote else repo
+    landed = git(held, "ls-tree", "-r", "--name-only", "main").splitlines()
+    assert sorted(set(landed) - {".gitattributes"}) == sorted([CONFIG, *OLD, *UNNUMBERED]), told
+    rows = git(held, "cat-file", "-p", "refs/tessera/alloc/adr:entries").splitlines()
+    assert len(rows) == 4, told
+    return reader, base
+
+
+@pytest.mark.parametrize("at", ["", "docs"], ids=["top", "subfolder"])
+@ROUTES
+def test_inits_line_followed_to_its_last_adopts_every_document_and_lands_nothing_else(world, tmp_path, branch,
+                                                                                         squash, at):
+    # refs: AC-421, ADR-26.2.24.2
+    repo = first(world, history=True, remote=True)
+    if branch != "main":
+        world.git(repo, "switch", "-q", "-c", branch)
+    followed(world, tmp_path, repo, at, True, squash)
+
+
+@pytest.mark.parametrize("at", ["", "docs"], ids=["top", "subfolder"])
+@pytest.mark.parametrize("history, remote", [(True, False), (False, False), (False, True)],
+                         ids=["local", "no-commit", "an-empty-remote"])
+def test_init_with_no_remote_or_no_commit_takes_nothing_else(world, tmp_path, history, remote, at):
+    # refs: AC-421, ADR-26.2.24.2
+    repo = first(world, history=history, remote=remote)
+    followed(world, tmp_path, repo, at, remote)
+
+
+# -- another repository's folder ----------------------------------------------------------------------------------------
+
+def test_in_another_repository_inside_this_one_the_line_commits_in_that_one(world, tmp_path):
+    # refs: AC-39, AC-421, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move")
+    inner = at.repo / "docs/lib"
+    (inner / "docs/adr").mkdir(parents=True)
+    world.git(inner, "init", "-q")
+    world.clones.append(inner)
+    write_lf(inner / "docs/adr/0001-a.md", "# A\n")
+    world.commit_all(inner, "theirs")
+    outside = world.git(at.repo, "rev-parse", "HEAD"), at.state()
+    at.at = inner / "docs"
+    line = printed(at.tessr("init", "--defaults"))
+    assert line.startswith(f"cd {inner} && git add {CONFIG} && git commit "), at.story()
+    assert at.run(f'cd {inner} && git add {CONFIG} && git commit -m "Declare Tessera registries"').returncode == 0
+    assert world.git(inner, "show", "--format=", "--name-only", "HEAD") == CONFIG, at.story()
+    assert (world.git(at.repo, "rev-parse", "HEAD"), at.state()) == outside, at.story()

@@ -26,7 +26,7 @@ POST_HOOK = ".git/hooks/post-merge"
 WROTE_FETCH = "wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers"
 UNCHANGED_FETCH = "unchanged remote.origin.fetch"
 """The line of git's fetch configuration `tessr setup hooks` writes, and so `init`, after the hooks' (ADR-2.2)."""
-LANDING_NEXT = ('next: git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && '
+LANDING_NEXT = ('next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && '
                 "tessr init")
 AGENTS_LINE = "next: tessr setup agents"
 AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plugin"
@@ -121,7 +121,7 @@ def test_ac285_in_local_mode_a_default_branch_with_no_commit_stops_the_chain_wit
     assert result.code == 1, shown(result)
     assert lines(result) == [f"unchanged {CONFIG}", f"unchanged {HOOK}", f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}"], shown(result)
     assert "error[E-CONFIG-SOURCE]" in result.err and result.err.rstrip("\n").splitlines()[-1] == \
-        '  next: git add .tessera && git commit -m "Declare Tessera registries" && tessr init', shown(result)
+        '  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init', shown(result)
     assert world.git(repo, "for-each-ref") == "", shown(result)
     assert ((repo / HOOK).read_bytes(), (repo / MERGE_HOOK).read_bytes(), (repo / POST_HOOK).read_bytes()) == hooks, "the run wrote a hook"
     world.git(repo, "add", ".tessera")
@@ -148,7 +148,7 @@ def test_ac285_in_local_mode_on_another_branch_the_next_lands_the_commit_on_the_
     world.commit_all(repo, "a first commit")
     assert world.tessr(repo, "init", "--defaults", "--preset", "decisions").code == 0
     world.git(repo, "switch", "-q", "-c", "feature")
-    assert refused_next(world, repo) == ('git add .tessera && git commit -m "Declare Tessera registries"; then land '
+    assert refused_next(world, repo) == ('git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land '
                                          "that commit on main (merge or cherry-pick), and set up this clone: tessr init")
     world.git(repo, "add", ".tessera")
     world.git(repo, "commit", "-q", "-m", "Declare Tessera registries")
@@ -669,8 +669,8 @@ def test_ac299_a_hook_tessera_did_not_write_still_ends_the_route_with_tessr_init
 
 UNTRACKED_DOCS = {"technical_docs/adr/001-a.md": "# A\n", "technical_docs/adr/002-b.md": "# B\n",
                   "notes/todo.md": "# Todo\n", "build/adr/001-x.md": "# X\n", ".gitignore": "build/\n"}
-FIRST_COMMIT_NEXT = ('next: git add .tessera technical_docs/adr && git commit -m "Declare Tessera registries" && '
-                     "tessr init")
+FIRST_COMMIT_NEXT = ("next: git add .tessera/registries.toml technical_docs/adr/001-a.md technical_docs/adr/002-b.md && "
+                     'git commit -m "Declare Tessera registries" && tessr init')
 
 
 def untracked_repo(world, name: str, files: dict[str, str]) -> Path:
@@ -708,7 +708,7 @@ def test_ac299_before_a_first_commit_a_repository_whose_documents_are_all_ignore
     result = world.tessr(repo, "init", "--defaults")
     assert result.code == 0, shown(result)
     assert configuration(repo)["registries"]["adr"]["storage"]["path"] == "docs/adr", shown(result)
-    assert lines(result)[-1] == 'next: git add .tessera && git commit -m "Declare Tessera registries" && tessr init', \
+    assert lines(result)[-1] == 'next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init', \
         shown(result)
 
 
