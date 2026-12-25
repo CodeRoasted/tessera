@@ -208,11 +208,14 @@ Without the Ledger, a name's number is only a count of the rows. A read that nee
 `tessr status <key>`, `brief` and `resolve`. Offline it is refused `E-CHECK-LEDGER`, and `tessr status <key>` prints
 `counter unknown (ledgers not fetched)`. Once a fetch found no Ledger, in Local mode, and on a branch whose declaration
 has not landed, the read answers with the count, and `tessr status <key>` with none. `--json` then lists the Registry
-under `missing` (`missing_ledgers` for the Prompt hint), and a text that prints a number adds `notice[ledger]`. `tessr
-kb export` and `tessr system graph` write no count: they are refused `E-CHECK-LEDGER`.
+under `missing`, and a text that prints a number adds `notice[ledger]`.
 
-Whoever owns the numbers starts them, with `tessr setup converge`. In a fork, or when the Ledger was lost, start none:
-`tessr explain E-ALLOC-ABSENT` says how to reach the one that gave them.
+`tessr check` fetches too. When that fetch fails, it judges the files alone and says so with `notice[ledger]`: a retired
+name then reads as bound. It lists nothing under `missing` for a declaration that has not landed. `tessr kb export` and
+`tessr system graph` write no count: they are refused `E-CHECK-LEDGER`.
+
+In a fork, or when the Ledger was lost, read `tessr explain E-ALLOC-ABSENT` first: it says how to reach the Ledger that
+gave the numbers. Only where nobody ever started them does their owner run `tessr setup converge`.
 
 ### 5.3. A Registry declared, edited or removed
 

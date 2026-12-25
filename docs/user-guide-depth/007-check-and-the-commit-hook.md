@@ -435,9 +435,8 @@ holds one of these:
 - a number above the fetched counter, as a Citation (`E-CITE-UNKNOWN`), as a candidate's stated number
   (`E-ENTRY-UNREGISTERED`), or as the id or the successor of a drafted act (`E-DRAFT-CONFLICT`);
 - a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`);
-- no Ledger of the Global registry in the view. Its creation is then projected on the Judged tree, and a name of a
-  declaring row reads as bound through that projection alone. Your Default branch's commit holds no row declaring the
-  name, so the creation a convergence writes may not bind it (UGD-12).
+- no Ledger of the Global registry in the view, where your Default branch declares it, or where a declaring row holds a
+  name. The files alone do not show a bound name that lost its row (UGD-12.5.2).
 
 It then judges again, and answers the second judgement alone.
 
@@ -1181,9 +1180,8 @@ the remote. So it is under `--fetched` once Tessera has fetched in the clone (se
 Citation of the prefix is the same case with nothing adopted.
 
 A number that landed after the declaration shows that a Ledger may be missing (UGD-17.7). `check`, the commit hook and
-`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`. `check` judges an absent
-Ledger of the Global registry as any other, and `--json` always lists it there, since no row states its number. A read
-that needs that number fetches first (UGD-12.5.2).
+`tessr status` then print `notice[ledger]`, and `--json` lists the Registry under `missing`. For an absent Ledger of
+the Global registry, see UGD-12.5.2.
 
 #### 1.19.1. What the projection is
 

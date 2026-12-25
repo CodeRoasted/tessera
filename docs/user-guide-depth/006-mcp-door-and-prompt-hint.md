@@ -682,7 +682,8 @@ answer. `tessr brief`, on the command line or through the MCP door, has no deadl
 `tessr system hint --json` carries `"partial"`, `"partial_reason"`, the reason or `null`, and `"missing"`, the classes
 the answer lacks in class order: `["address", "name", "title", "near", "unresolved"]` under `unfetched`, `["title",
 "near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
-registry's creation is read, and `[]` when whole.
+registry's creation is read, and `[]` when whole. An answer that counts the rows of names, for want of their Ledger
+(UGD-12.5.2), adds `"missing_ledgers"`; an `unfetched` one never does.
 
 The deadline of 1,000 ms counts from the hook process's creation, as the system reports it, or from the hook's first
 line where the system reports none. With no engine running, the hook starts one and waits for it within that
