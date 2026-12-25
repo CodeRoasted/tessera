@@ -392,6 +392,19 @@ def test_ac307_a_reader_late_on_every_request_adds_at_most_one_line_a_minute(wor
     assert problems == [], "\n".join(problems) + "\n" + "\n".join(lines)
 
 
+def failed_mint(world, clone: Path, gitlog: GitLog, mode: str, k: int, only: int | None = None) -> tuple[int, Served]:
+    """The numbers granted before a mint whose reader fails as `mode` says, and that mint. One mint asks fewer questions
+    than another now and then (a loaded runner, run 51790359923): a reader that dies after `k` answers fails nothing where
+    no reader was asked more, so the mint is sent again."""
+    for _ in range(3):
+        before = granted(world, clone, gitlog)
+        gitlog.case(mode, k, only)
+        served = Served(world, clone, gitlog, MINT)
+        if mode != "die" or served.result.code != 0 or max(map(len, served.asked.values())) > k:
+            return before, served
+    raise AssertionError(f"three mints asked no reader more than {k} questions, so none of them failed\n{served.shown()}")
+
+
 def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_path):
     clone, gitlog = fixture
     reader_shim(gitlog, tmp_path / "shim")
@@ -402,9 +415,7 @@ def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_pat
     readers = len(Served(world, clone, gitlog, mint).batches)
     cases = [("die", k, None) for k in first_and_last(exchange_starts(world, clone, gitlog, mint))]
     for mode, k, only in [*cases, *((mode, k, None) for mode, k in CASES), *(("exit", 0, n) for n in range(1, readers + 1))]:
-        before = granted(world, clone, gitlog)
-        gitlog.case(mode, k, only)
-        served = Served(world, clone, gitlog, mint)
+        before, served = failed_mint(world, clone, gitlog, mode, k, only)
         problems = case_findings(served, mode)
         error = json.loads(served.result.out).get("error", {}) if not problems else {}
         phase = "after" if "after mint completed" in error.get("found", "") else \
@@ -433,12 +444,14 @@ def granted(world, clone: Path, gitlog: GitLog) -> int:
     return next(item for item in registries if item["registry"] == "adr")["counter"]
 
 
-CAUGHT_SHIM = '''import threading
+CAUGHT_SHIM = '''import os
+import threading
 
 import tessr.foundation.gitio as gitio
 
 _objects = gitio.Git.objects
 _serve = gitio.serve
+_started_by = gitio.started_by
 _outside = {}
 _lock = threading.Lock()
 
@@ -475,8 +488,14 @@ def _served(job, phase=None):
     return _serve(run, phase)
 
 
+def _straight(path, args, env):
+    program, env = _started_by(path, args, env)
+    return (program if "cat-file" in args else os.environ["TESSR_TEST_REAL_GIT"]), env
+
+
 gitio.Git.objects = _caught
 gitio.serve = _served
+gitio.started_by = _straight
 '''
 """A `sitecustomize` for AC-312's engine: each object read of a request whose reader has failed, the failing one
 included, is answered outside the request, by a scope of its own that the request keeps until it ends, as a call site
@@ -485,7 +504,10 @@ request, ended before its answer, as the request's own would have been. So the r
 without a failure, and every write it makes once the failure is recorded is a write the stores must drop
 (ADR-29.2.2); without such a call site, a failure ends the computation before any write, and no write follows it to
 prove the guard. A scope per read instead started a reader, and asked the clone's remembered facts again, for every
-read: about 400 git processes for one cold `check` (measured 2026-11-20), each through the `git` shim's interpreter."""
+read: about 400 git processes for one cold `check` (measured 2026-11-20), each through the `git` shim's interpreter.
+The facts that outlive a request are still asked again, since a store drops what a failed request writes: 439 processes
+for `check --tree worktree --changed` on Windows, 90 s through that interpreter, the answer's whole bound (run
+51803326272). So a git that is no reader starts straight, and `GitLog` logs the readers alone."""
 
 
 def caught_shim(gitlog: GitLog, directory: Path) -> None:

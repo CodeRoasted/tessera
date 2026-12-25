@@ -29,7 +29,8 @@ def test_ac192_the_hooks_path_is_written_with_slashes(world):
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n"})
     installed = world.tessr(repo, "setup", "hooks", "--json")
     assert installed.code == 0 and [hook["path"] for hook in installed.json()["hooks"]] == [
-        ".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge"], installed.out
+        ".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge",
+        ".git/hooks/post-rewrite"], installed.out
 
 
 LOCKS = {
