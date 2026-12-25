@@ -7412,8 +7412,8 @@ class Service:
         """The rows of `registry` whose new locator `sync` records against `head`: every entry in one of `states` in
         `tree`, the default branch's commit (`adoption.moves_of`), save one that stands elsewhere than at its document
         where names changed hands, one whose file's text is recorded for another and not for it, and one that goes to the
-        place of another active entry which is not recorded elsewhere in the same sync (ADR-5.2); and where each pointed
-        before, by number."""
+        place of another active entry which is not recorded elsewhere in the same sync, and one that the working tree asks
+        about (`_questioned_here`, ADR-5.2); and where each pointed before, by number."""
         if head is None:
             return [], {}
         judgement = judge(self.git, registry, head, tree, self.index)
@@ -7427,9 +7427,18 @@ class Service:
                         if held_by.get(row.locator, number) not in (number, *movable)]:
             for number in waits:
                 del movable[number]
+        if movable:
+            for number in self._questioned_here(state, registry, head):
+                movable.pop(number, None)
         moved = [row for number, row in movable.items() if judgement.entries[number].state in states]
         return moved, {row.number: judgement.entries[row.number].followed_from
                        or self._recorded(registry, head.row(row.number).locator) for row in moved}
+
+    def _questioned_here(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead) -> frozenset[int]:
+        """The entries of which `check` asks, in the working tree, which of two files is their document (ADR-5.2, *Two files
+        for one Entry*): a place recorded before the answer, by the adoption that is that answer too, would contradict it."""
+        judgement = judge(self.git, registry, head, WorktreeTree(self.git, "worktree", head_commit(self.git)), self.index)
+        return frozenset(changed_names(self.git, self.index, judgement, state.coordinate, state.default_ref).questioned)
 
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:

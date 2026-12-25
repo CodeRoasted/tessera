@@ -83,6 +83,11 @@ class RecordedDocuments:
             self.index.put(RECORDED_TITLES, key, kept)
         return {blob: self._shown(title) for blob, title in kept.items()}
 
+    @cached_property
+    def empty(self) -> str:
+        """The blob of an empty document."""
+        return self.git.object_oid("blob", b"")
+
     def places(self, number: int) -> frozenset[str]:
         """Every locator the Ledger recorded for the entry, the current one included."""
         return frozenset(locator for locator, _ in self._records.get(number, ()))

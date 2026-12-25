@@ -27,7 +27,7 @@ from ..foundation.errors import Diagnostic, operand, quoted
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
-from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, holding, judge
+from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, EntryState, Judgement, borne_out, holding, judge
 from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
@@ -256,18 +256,17 @@ class ChangedNames:
     def homeless(self, path: str) -> int | None:
         """The active entry that the tree binds nowhere, and whose document the file at `path` is: it holds a text recorded
         for that entry, or has the title of one that the default branch binds and this tree lacks."""
-        if self.reading is None:
+        lost = {number: entry for number, entry in sorted(self.judgement.entries.items())
+                if entry.row.state == ACTIVE and (entry.path is None or entry.state == PENDING)}
+        blob = self.reading.blobs.get(path) if self.reading is not None else None
+        if blob is None or not lost:
             return None
-        blob = self.reading.blobs.get(path)
-        found = next((number for number, entry in sorted(self.judgement.entries.items())
-                      if entry.row.state == ACTIVE and entry.path is None
-                      and self.judgement.recorded.holds(number, blob)), None)
-        if found is not None or blob is None:
+        found = next((number for number, entry in lost.items()
+                      if entry.path is None and self.judgement.recorded.holds(number, blob)), None)
+        if found is not None:
             return found
         owner = self.judgement.owner(path)
-        entry = self.judgement.entries.get(owner)
-        return owner if entry is not None and entry.state == PENDING and entry.row.state == ACTIVE \
-            and owner in self.reading.base.known else None
+        return owner if owner in lost and lost[owner].state == PENDING and owner in self.reading.base.known else None
 
     def again(self, number: int, path: str) -> bool:
         """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
@@ -384,23 +383,39 @@ class ChangedNames:
         if reading is None:
             return {}
         recorded, registry, out = judgement.recorded, judgement.registry, {}
-        here = {path: self._recorded_title(path) for path in judgement.unregistered if path not in self.documents
-                and path not in self.beside and path not in judgement.stated_pending and path not in judgement.earlier_files
-                and path not in self.inherited and not recorded.knows(reading.blobs[path])}
-        if not here:
-            return {}
+        here = [path for path in judgement.unregistered if path not in self.documents and path not in self.beside
+                and path not in judgement.stated_pending and path not in judgement.earlier_files
+                and path not in self.inherited and not self._blank(reading.blobs[path])]
         landed = judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate
-        for number, entry in sorted(judgement.entries.items()):
-            if entry.row.state != ACTIVE or entry.path not in reading.blobs or number in self.members:
-                continue
+        doubtful = [number for number, entry in sorted(judgement.entries.items())
+                    if entry.row.state == ACTIVE and entry.path in reading.blobs and number not in self.members
+                    and (landed or reading.files.get(entry.path) != reading.blobs[entry.path]
+                         or any(path in reading.files for path in here))
+                    and not self._as_recorded(entry)] if here else []
+        if not doubtful:
+            return {}
+        known = {path: self._recorded_title(path) for path in here if not recorded.knows(reading.blobs[path])}
+        for number in doubtful:
+            entry = judgement.entries[number]
             places = {registry.repo_path(place) for place in recorded.places(number)} | {judgement.lines.get(number)}
-            files = [path for path, known in here.items()
-                     if (judgement.owner(path) == number if known else path in places)]
+            files = [path for path, titled in known.items()
+                     if (judgement.owner(path) == number if titled else path in places)]
             if not files or recorded.knows(reading.blobs[entry.path]) or self._recorded_title(entry.path):
                 continue
             if landed or reading.files.get(entry.path) != reading.blobs[entry.path] or any(path in reading.files for path in files):
                 out.update((path, number) for path in files if path not in out)
         return out
+
+    def _blank(self, blob: str) -> bool:
+        """Whether a text says nothing of whose it is: an empty one, or one that the default branch holds at two paths."""
+        return blob == self.judgement.recorded.empty or len(self._landed_at(blob)) > 1
+
+    def _as_recorded(self, entry: EntryState) -> bool:
+        """Whether the entry's file has the text or the title of its row, told with no read of the Ledger's history."""
+        if self.reading.blobs[entry.path] == entry.row.blob:
+            return True
+        title = _title(self.judgement, entry.path)
+        return bool(title) and title == self.judgement.recorded.title(entry.row.blob)
 
     def _recorded_title(self, path: str) -> bool:
         """Whether the file has a title recorded for an entry, one or more."""
@@ -549,15 +564,15 @@ class ChangedNames:
         return other if active and other in turn.lost and turn.homes[other] in turn.moved.values() else None
 
     def _put_back(self, turn: Turn, chosen: bool) -> str:
-        """What puts the names of `turn` back: the document of an absent name, else a whole round through a free name, with
+        """What puts the names of `turn` back: the document of an absent home, else a whole round through a free name, with
         words before it unless it is an action of a choice (`chosen`)."""
         files, names = self.judgement.tree.files(self.judgement.registry.path), {**turn.homes, **turn.left}
         for other, path in sorted(turn.moved.items()):
-            if names[other] not in files:
-                return f"{self._renames(path)} {operand(names[other])}"
+            if turn.homes[other] not in files:
+                return f"{self._renames(path)} {operand(turn.homes[other])}"
         free = first = names[min(turn.moved)]
         if names.keys() != turn.moved.keys() or set(names.values()) != set(turn.moved.values()):
-            return self.renamed(first, chosen)
+            return self.renamed(first if first in files else turn.moved[min(turn.moved)], chosen)
         owner = {name: number for number, name in names.items()}
         acts = [self.renamed(first, chosen=True)]
         while (path := turn.moved[owner[free]]) != first:
