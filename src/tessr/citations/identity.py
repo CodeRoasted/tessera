@@ -2506,6 +2506,7 @@ class CitationJudge:
         choice = f"if the section moved: tessr fix renumber --plan {address}=<its new address>"
         if now is not None:
             choice += f"; if it is the same section renamed: tessr fix confirm --plan {address}"
+        choice += "; if it was taken out: take this citation out"
         diagnostic = Diagnostic("E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(lineage.title)}; {what}",
                                 _quote(lineage.title), found, choice, path=citation.path)
         return Verdict(citation, IDENTITY, meaning, lineage.title, None, diagnostic, lineage.address,

@@ -162,14 +162,21 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
     for at in rest:
         asked = tuple(position for position in positions if entry_of(new[at].addresses[position]) in entries)
         if asked:
-            out[at] = replace(new[at], asked=asked, since=version, rests=tuple(credit for row, _ in moved for credit in row.credits))
+            out[at] = replace(new[at], asked=asked, since=version, rests=_can_be(new[at], moved))
     return out
+
+
+def _can_be(row: Line, moved: Sequence[tuple[Line, tuple[str, ...]]]) -> tuple[str, ...]:
+    """The credits of the rows of `moved`, each with the Addresses its repair writes, that `row` can be: those that have or
+    would have its bytes, else any."""
+    held = [old for old, to in moved if row.addresses in (old.addresses, to)] or [old for old, _ in moved]
+    return tuple(credit for old in held for credit in old.credits)
 
 
 def read_change(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool) -> list[Line]:
     """`read_rows`, with one answer for the rows of the same bytes."""
     rows = read_rows(old, new, leads, version, keep)
-    return rows if [row.addresses for row in old] == [row.addresses for row in new] else apart(rows, new, leads, version)
+    return rows if [row.addresses for row in old] == [row.addresses for row in new] else apart(rows, leads, version)
 
 
 def means(row: Line, leads: Leads) -> tuple[object, ...]:
@@ -178,21 +185,23 @@ def means(row: Line, leads: Leads) -> tuple[object, ...]:
     return tuple(leads(address, credit) or (address, credit) for address, credit in zip(row.addresses, row.credits, strict=True))
 
 
-def apart(rows: Sequence[Line], new: Sequence[Line], leads: Leads, version: str,
-          said: Sequence[set[tuple[object, ...]]] | None = None) -> list[Line]:
+def apart(rows: Sequence[Line], leads: Leads, version: str,
+          said: Sequence[Sequence[set[object]]] | None = None) -> list[Line]:
     """`rows`, where those of the same bytes that mean two sections, or one of which is asked about, are all asked about.
-    `said`: every meaning found for each row, its own by default."""
-    meant: dict[tuple[str, ...], set[tuple[object, ...]]] = {}
+    `said`: every meaning found for each Citation of each row, its own by default."""
+    meant: dict[tuple[str, ...], list[set[object]]] = {}
     doubtful: dict[tuple[str, ...], set[int]] = {}
     for at, row in enumerate(rows):
-        meant.setdefault(row.addresses, set()).update(said[at] if said is not None and said[at] else {means(row, leads)})
+        held = meant.setdefault(row.addresses, [set() for _ in row.addresses])
+        for place, meaning in enumerate(means(row, leads)):
+            held[place] |= said[at][place] if said is not None and said[at][place] else {meaning}
         if row.asked and row.since == version:
             doubtful.setdefault(row.addresses, set()).update(row.asked)
     out = []
-    for row, now in zip(rows, new, strict=True):
-        found, doubt = meant[row.addresses], doubtful.get(row.addresses, ())
-        asked = tuple(at for at in range(len(row.addresses)) if at in doubt or len({meaning[at] for meaning in found}) > 1)
-        out.append(row if row.asked or not asked else replace(now, asked=asked, since=version))
+    for row in rows:
+        doubt = doubtful.get(row.addresses, ())
+        asked = tuple(at for at, found in enumerate(meant[row.addresses]) if at in doubt or len(found) > 1)
+        out.append(row if row.asked or not asked else replace(row, asked=asked, since=version))
     return out
 
 
@@ -215,44 +224,72 @@ def repaired(row: Line, leads: Leads) -> tuple[str, ...]:
     return tuple(leads(address, credit) or address for address, credit in zip(row.addresses, row.credits, strict=True))
 
 
+@dataclass(frozen=True)
+class Word:
+    """What the parent `commit` of a merge says of one Citation: the section it means, None for a question, and the credits
+    that rests on; `row`, the line as that parent reads it."""
+
+    commit: str
+    meaning: object | None
+    rests: tuple[str, ...]
+    row: Line
+
+
 def read_merge(parents: Sequence[tuple[str, Sequence[Line]]], new: Sequence[Line], leads: Leads, version: str, keep: bool,
                within: Callable[[str, str], bool]) -> list[Line]:
     """`new`, the rows of a merge, read against its `parents`, each a commit and its rows: those that equal them, else every
-    one. A row means what the parents say of it; two sections said, or a question left, are asked about. `within(credit,
-    commit)`: whether `commit` holds the commit of a credit."""
+    one. A Citation means what the parents say of it; two sections said, or a question left, are asked about.
+    `within(credit, commit)`: whether `commit` holds the commit of a credit."""
     addresses = [row.addresses for row in new]
-    said = [(commit, [replace(row, number=now.number, before=row.credits[0]) for row, now in zip(rows, new)])
+    said = [(commit, [_words(commit, replace(row, before=row.credits[0]), leads) for row in rows])
             for commit, rows in parents if [row.addresses for row in rows] == addresses] \
-        or [(commit, _against(rows, new, leads, version, keep)) for commit, rows in parents]
+        or [(commit, _against(commit, rows, new, leads, version, keep)) for commit, rows in parents]
     out: list[Line] = []
-    meant: list[set[tuple[object, ...]]] = []
+    meant: list[list[set[object]]] = []
     for at, now in enumerate(new):
-        words = [(commit, rows[at]) for commit, rows in said if rows[at].before or rows[at].asked]
-        held = [row for commit, row in words if not any(_went_on(commit, row, *other, leads, within) for other in words)]
-        out.append(next((row for row in held if row.asked), held[0] if held else now))
-        meant.append({means(row, leads) for row in held if not row.asked})
-    return apart(out, new, leads, version, meant)
+        held = [[word for word in words if not any(_went_on(word, other, within) for other in words)]
+                for place in range(len(now.addresses))
+                for words in [[rows[at][place] for _, rows in said if place in rows[at]]]]
+        meanings: list[set[object]] = [{word.meaning for word in words if word.meaning is not None} for words in held]
+        doubts = [word.row for words in held for word in words if word.meaning is None]
+        asked = tuple(place for place, words in enumerate(held)
+                      if len(meanings[place]) > 1 or any(word.meaning is None for word in words))
+        out.append(replace(now, asked=asked, since=doubts[0].since if doubts else version if asked else "",
+                           before=next((word.row.before for words in held for word in words if word.row.before), ""),
+                           credits=tuple(credit if place in asked or not words else words[0].row.credits[place]
+                                         for place, (credit, words) in enumerate(zip(now.credits, held)))))
+        meant.append(meanings)
+    return apart(out, leads, version, meant)
 
 
-def _went_on(commit: str, row: Line, other: str, newer: Line, leads: Leads, within: Callable[[str, str], bool]) -> bool:
-    """Whether what the parent `commit` says, `row`, is set aside for `newer`, what the parent `other` says: another meaning,
-    from a side that holds the commits `row` rests on and wrote more since."""
-    if not newer.before or not row.asked and means(row, leads) == means(newer, leads):
-        return False
-    return all(within(credit, other) for credit in row.rests or row.credits) \
-        and not all(within(credit, commit) for credit in newer.rests or newer.credits)
+def _went_on(word: Word, other: Word, within: Callable[[str, str], bool]) -> bool:
+    """Whether `word` is set aside for `other`: another section, from a side that holds the commits `word` rests on and
+    wrote more since."""
+    return other.meaning is not None and other.meaning != word.meaning \
+        and all(within(credit, other.commit) for credit in word.rests) \
+        and not all(within(credit, word.commit) for credit in other.rests)
 
 
-def _against(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool) -> list[Line]:
-    """`new` read against one parent of a merge: a line alone on both sides is the parent's as it is, or not its own; a row
-    left over with the bytes of a row of the parent whose section moved is one that nothing tells."""
+def _words(commit: str, row: Line, leads: Leads) -> dict[int, Word]:
+    """What a parent says of each Citation of a line it holds as `row`, by its place."""
+    return {place: Word(commit, None, row.rests or row.credits, row) if place in row.asked
+            else Word(commit, meaning, (row.credits[place],), row)
+            for place, meaning in enumerate(means(row, leads)) if place in row.asked or row.before}
+
+
+def _against(commit: str, old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool
+             ) -> list[dict[int, Word]]:
+    """What the parent `commit`, whose rows are `old`, says of `new`. Of a line alone on both sides, it says what it holds of
+    each Address that is there as it was. A row left over with the bytes of a row of its own whose section moved is one that
+    nothing tells."""
     if len(old) == len(new) == 1:
-        return [replace(old[0], number=new[0].number, before=old[0].credits[0])] if old[0].addresses == new[0].addresses \
-            else list(new)
+        was, now = old[0], new[0]
+        held = _words(commit, replace(was, before=was.credits[0]), leads)
+        return [{place: word for place, word in held.items() if was.addresses[place] == now.addresses[place]}]
     moved = {row.addresses: row for row in old if None not in (led := tuple(map(leads, row.addresses, row.credits)))
              and led != row.addresses}
-    return [row if row.before or row.asked or row.addresses not in moved else replace(
-        row, asked=tuple(range(len(row.addresses))), since=version, rests=moved[row.addresses].credits)
+    return [_words(commit, row if row.before or row.asked or row.addresses not in moved else replace(
+        row, asked=tuple(range(len(row.addresses))), since=version, rests=moved[row.addresses].credits), leads)
         for row in read_rows(old, new, leads, version, keep)]
 
 
