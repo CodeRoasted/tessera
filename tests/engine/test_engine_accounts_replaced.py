@@ -370,8 +370,6 @@ def test_a_link_in_a_clone_put_in_the_place_of_root_s_leads_nothing_outside(two,
     assert "engine.json" not in two.tree(exchange.aside / ".git/tessera"), "the ended engine's file is still there"
 
 
-@pytest.mark.xfail(strict=True, reason="after the grant, the mint's engine asks git for its notice on the floors, whose "
-                                       "refusal fails the mint: ADR-3.2.2, for its builder")
 def test_a_mint_whose_clone_is_replaced_once_its_number_is_granted_prints_that_number(two):
     # refs: AC-draft-6aa761-1
     """What git is asked after the grant serves notices alone, on the floors in the engine and on the hooks in the command,

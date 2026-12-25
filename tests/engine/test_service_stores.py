@@ -337,6 +337,9 @@ def graph_entry(graph: Any) -> tuple[Any, Any]:
 
 @pytest.fixture
 def clone(world, monkeypatch) -> Path:
+    """A clone, and no module memo filled by a test before this one, nor left to the next."""
+    for memo in MODULE_MEMOS.values():
+        memo().clear()
     world.sandbox_this_process(monkeypatch)
     path = world.from_template("clone", "ac306-decisions", decisions)
     edit_staged(world, path)

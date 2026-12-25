@@ -211,7 +211,6 @@ def test_a_text_of_root_s_met_at_the_opening_of_a_file_reaches_nobody(two, comma
         raise AssertionError("no run came to the end of the command")
 
 
-@pytest.mark.xfail(strict=True, reason="a link met at the opening has root's line, not the one of every account (ADR-39.2.2)")
 @pytest.mark.parametrize("place", [CONFIGURATION, MOVES])
 def test_a_link_met_at_the_opening_of_a_file_that_tessera_names_has_the_line_of_every_account(two, place):
     # refs: AC-draft-6aa761-1
