@@ -94,16 +94,3 @@ def titled(node: dict[str, Any], text: bytes, inner: list[list[int]], edits: lis
         at = edit.end
     return " ".join(b"".join([*out, text[at:stands[1]]]).decode("utf-8").split()), True
 
-
-def last_title(node: dict[str, Any]) -> str | None:
-    """The title of an Entry the tree no longer holds: the first heading of its last text, less its marks and the
-    Entry's Address it opens with."""
-    text = (node.get("text") or "").encode("utf-8")
-    front = FRONT_MATTER.match(text)
-    first = next(headings(text, front.end() if front else 0, []), None)
-    if first is None:
-        return None
-    written = " ".join(text[slice(*first)].decode("utf-8").split())
-    bare = re.sub(r"^#+ *| +#+$", "", written)
-    prefix, _, number = node["address"].rpartition("-")
-    return re.sub(rf"^{re.escape(prefix)}-0*{number}\b[\s—–:.-]*", "", bare) or None

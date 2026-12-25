@@ -5387,7 +5387,8 @@ def _run(argv: list[str] | None) -> int:
             return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))
+            return export(args, _graph_read(client), _own_policy(client) if args.policy == POLICY_FILE else Path.read_bytes,
+                          _typed_line)
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)

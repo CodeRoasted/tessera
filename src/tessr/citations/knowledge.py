@@ -239,6 +239,8 @@ class Knowledge:
                 "resolve": self._resolve(address), "recorded": recorded_path(registry, entry)}
         own = self._root_brief(node)
         if own is None or root is None:
+            if node.get("text"):
+                node["last_title"] = self._last_title(registry, entry)
             node["fields"] = []
             return [node], []
         data = self.graph.document(registry, root.path)
@@ -259,6 +261,14 @@ class Knowledge:
                 section["equal_titles"] = self._equal_titles(span.address, None if ended else span.title)
             nodes.append(section)
         return nodes, self._citations_of(node, own, spans, offsets)
+
+    def _last_title(self, registry: Registry, entry: EntryState) -> str | None:
+        """The title an Entry the tree no longer holds had in its last text (ADR-30.2.1), read as the tree's are."""
+        data = self.graph.last_text(registry, entry).data
+        if registry.is_file:
+            return self.graph.index.rows(data, registry).find(entry.row.locator[len(LOCATOR_MARK):]).title
+        root = self.graph.index.entry_addresses(registry, data, entry.entry_id, None)["root"]
+        return briefing.root_title(entry.entry_id, root[6], registry.former)
 
     def _global(self, number: int) -> tuple[dict[str, Any], tuple[str, int, int] | None]:
         """A global entry, its row: the node and the lines its brief's cites are read on."""

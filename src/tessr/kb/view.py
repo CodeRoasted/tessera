@@ -25,10 +25,10 @@ from typing import Any
 from ..foundation.wire import ledger_digest
 from .container import KEYS
 from .edits import MARKER, Edit, Offsets, applied, link_edits
-from .gate import folder_of
 from .policy import STATES_CARDED, Selection
-from .residue import LINE, Read, Residue, ordered, residue, withheld_paths
+from .residue import TEXT, Read, Residue, ordered, residue
 from .title import place, regions, titled
+from .withheld import Withheld, served_folder
 
 REFUSED = "refused"
 """The verdict `check` gives a foreign Citation it refuses (ADR-33.2.4)."""
@@ -65,7 +65,8 @@ class Cut:
     holding its Ledger head `ledger` while the file withholds nothing and `null` while it withholds, since a head moves
     with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
     the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
-    alone, so a mint in a withheld Registry changes no byte; `residue`, the places the export refuses."""
+    alone, so a mint in a withheld Registry changes no byte; `residue`, the places the export refuses; `unrefused`, the
+    withheld titles its text may still show, each `{"address", "title", "lines"}`."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
@@ -78,6 +79,7 @@ class Cut:
     shown: dict[str, Counter] = field(default_factory=dict)
     ledger_digest: str = ""
     residue: list[Residue] = field(default_factory=list)
+    unrefused: list[dict[str, Any]] = field(default_factory=list)
 
 
 CARD_KEYS = ("address", "registry", "kind", "parent", "title", "state")
@@ -186,19 +188,22 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             sources[root] = by_address[root]["text"].encode("utf-8")
         return sources[root]
 
-    withheld = {place for path in withheld_paths(graph, shown) for place in (path, folder_of(path)) if place}
+    withheld = Withheld(graph, shown, roots_of, view.open)
+    files = {place for path in withheld.files_held() for place in (path, served_folder(path)) if place}
 
     def cuts(citation: dict[str, Any]) -> list[Edit]:
-        """What `dangling` makes in the text of a link that leaves the view: `redact` writes over the whole link, the
-        others leave its text; `allow` leaves a link to a file that is no Entry's document as it is."""
-        if citation["kind"] != "link":
-            return []
+        """What `dangling` makes in the text of a Citation that leaves the view: `block`, which refuses it, takes its
+        bytes from what the gate reads; `redact` writes over it, a whole link included; the others leave an Address and a
+        name, and a link its text; `allow` leaves a link to a file that is no Entry's document as it is."""
+        over = [Edit(*citation["within"], MARKER)]
+        if citation["kind"] != "link" or view.dangling == "block":
+            return over if view.dangling in ("block", "redact") else []
         text = source(citation["root"])
         if view.dangling == "allow" and citation["to"] is None and not names_withheld(
-                by_address[citation["root"]]["path"], text[slice(*citation["destination"])].decode("utf-8"), withheld):
+                by_address[citation["root"]]["path"], text[slice(*citation["destination"])].decode("utf-8"), files):
             return []
         made = link_edits(text, citation["within"], citation["destination"])
-        return [Edit(*citation["within"], MARKER)] if view.dangling == "redact" and len(made) > 1 else made
+        return over if view.dangling == "redact" and len(made) > 1 else made
 
     def names_entry(citation: dict[str, Any]) -> bool:
         return citation["scope"] == own and citation["to"] in by_address
@@ -223,7 +228,8 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
 
     kept_citations: dict[int, dict[str, Any]] = {}
     cut_edits: dict[str, list[Edit]] = {}
-    marks: dict[str, list[Edit]] = {}
+    path_edits: dict[str, list[Edit]] = {}
+    """The edits a path is read after: all but the ones `redact` writes over an Address or a name."""
     cards: set[str] = set()
     for index, citation in enumerate(graph["citations"]):
         root = citation["root"]
@@ -239,8 +245,8 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                 citation["span"])
         made = cuts(citation)
         cut_edits.setdefault(root, []).extend(made)
-        if citation["kind"] != "link" and view.dangling in ("redact", "block"):
-            marks.setdefault(root, []).append(Edit(*citation["within"], MARKER))
+        if citation["kind"] == "link" or view.dangling == "block":
+            path_edits.setdefault(root, []).extend(made)
         if view.dangling == "allow" and not made:
             if root not in carded:
                 kept_citations[index] = citation
@@ -269,20 +275,18 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         if node["parent"] is not None and node["address"] not in shown and node["parent"] in shown:
             written = node_bytes(by_address, roots_of, node)
             ending = b"\r\n" if written.endswith(b"\r\n") else b"\n" if written.endswith(b"\n") else b""
-            cut_edits.setdefault(roots_of[node["address"]], []).append(Edit(*node["within"], MARKER + ending))
+            for made in (cut_edits, path_edits):
+                made.setdefault(roots_of[node["address"]], []).append(Edit(*node["within"], MARKER + ending))
 
     if view.dangling == "allow":
         for citation in graph["citations"]:
             root = citation["root"]
             if root in cards and citation["kind"] == "link" and not kept(citation) and in_title(citation):
-                cut_edits.setdefault(root, []).extend(cuts(citation))
+                for made in (cut_edits, path_edits):
+                    made.setdefault(root, []).extend(cuts(citation))
 
-    edits = {root: applied(source(root), found)[1] for root, found in cut_edits.items()}
-    marked = {root: applied(source(root), [*cut_edits.get(root, []), *found])[1] for root, found in marks.items()}
-    if view.dangling == "redact":
-        made_in = {**edits, **marked}
-    else:
-        made_in = edits
+    edits, before_marks = ({root: applied(source(root), found)[1] for root, found in made.items()}
+                           for made in (cut_edits, path_edits))
 
     def title_with(node: dict[str, Any], made: list[Edit]) -> tuple[str | None, bool]:
         root = roots_of[node["address"]]
@@ -292,7 +296,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     offsets: dict[str, Offsets] = {}
     for node in nodes:
         if node["address"] in shown and node["parent"] is None and node["address"] not in carded and "text" in node:
-            texts[node["address"]], kept_edits = applied(source(node["address"]), made_in.get(node["address"], []))
+            texts[node["address"]], kept_edits = applied(source(node["address"]), edits.get(node["address"], []))
             offsets[node["address"]] = Offsets(kept_edits, texts[node["address"]])
 
     for index, citation in kept_citations.items():
@@ -310,9 +314,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         address, root = node["address"], roots_of[node["address"]]
         if address not in shown and address not in cards:
             continue
-        titles[address], served = title_with(node, made_in.get(root, []))
-        if not served:
-            result.residue.append(Residue(root, by_address[root]["path"], node["line"], node["title"], LINE))
+        titles[address], served = title_with(node, edits.get(root, []))
+        if not served and view.dangling != "block":
+            result.residue.append(Residue(root, by_address[root]["path"], node["line"], None, node["title"], TEXT))
 
     def copied(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Items that copy the title of a node of the file, each with the title the file gives that node."""
@@ -372,6 +376,13 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
 
     roots = [node for node in nodes if node["parent"] is None and node["address"] in shown]
     shown_kinds = {node["registry"] for node in nodes if node["address"] in shown}
+    shown_paths = {node["path"] for node in roots}
+
+    def shown_files(kind: dict[str, Any]) -> str:
+        """A Registry's `path`; the Global registry's, its files that hold a shown Entry (ADR-30.2.3)."""
+        return ", ".join(path for path in kind["path"].split(", ") if path in shown_paths) if kind.get("global") else \
+            kind["path"]
+
     for kind in graph["kinds"]:
         if not result.withholds:
             result.registries.append(known(kind, KIND_KEYS))
@@ -380,7 +391,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                           for node in roots if node["registry"] == kind["registry"])
         if kind["registry"] in shown_kinds:
             result.registries.append({**known(kind, KIND_KEYS), "counter": None,
-                                      "ledger": None if result.withholds else kind.get("ledger"),
+                                      "ledger": None, "path": shown_files(kind),
                                       "counts": {state: counted[state] for state in ("active", *COUNTED)},
                                       **declared_in(kind, shown_kinds)})
     named = {line["scope"] for line in result.citations if line["scope"] != own}
@@ -390,10 +401,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     result.ledger_digest = ledger_digest({kind["registry"]: kind.get("ledger") for kind in graph["kinds"]
                                           if kind["registry"] in shown_keys}) if result.withholds else \
         graph["ledger_digest"]
-    result.residue += residue(Read(graph, view.dangling, shown, roots_of, result.nodes, result.registries, source, edits,
-                                   marked if view.dangling in ("redact", "block") else {},
-                                   lambda node, made: title_with(node, made)[0], frozenset(texts)))
-    result.residue = ordered(result.residue)
+    if result.withholds:
+        places, result.unrefused = residue(Read(withheld, view, result.nodes, result.registries, source, edits,
+                                                before_marks, lambda node, made: title_with(node, made)[0], frozenset(texts)))
+        result.residue = ordered([*result.residue, *places])
     return result
 
 

@@ -1233,6 +1233,10 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "Something the view withholds stands in the file's text or fields where no Citation is cut, so no file is written. Each place is listed under what to do about it; next: gives the first one's way out.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-CONFIRM": Code(
+        EXIT_REFUSED,
+        "The question asked before a view's file is written got no yes, so no file is written. Read the titles it names, then export again.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-MEMBER": Code(
         EXIT_REFUSED,
         "The file is not a whole knowledge base file: it cannot be read, is no zip archive, holds other bytes or members than its five in order, a member past the load bound, or a member whose size or SHA-256 differs from its manifest's. Name the file tessr kb export wrote.",
