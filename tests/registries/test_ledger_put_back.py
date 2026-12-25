@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from support.question import at_a_console, meanwhile
+from support.regressed import rejoined
 from support.view import ok
 from support.world import Result
 from support.world import write_lf as _write_lf
@@ -191,7 +192,7 @@ def test_with_the_best_clone_gone_a_reset_above_every_number_starts_there(world)
     assert ok(world.tessr(case.b, "mint", "adr", "x", "--json"), "mint").json()["id"] == "DOC-41"
     back = world.tessr(case.a, "mint", "adr", "y")
     assert back.code == 1 and "error[E-ALLOC-REGRESSION]" in back.err, back.out + back.err
-    assert back.err.rstrip().endswith("next: tessr ledger reset adr --plan"), back.err
+    assert back.err.rstrip().endswith(f"next: {rejoined('adr')}"), back.err
 
 
 def test_a_reset_with_no_floor_from_a_clone_that_was_behind_gives_nothing_again(world):
