@@ -2118,6 +2118,9 @@ class LedgerView:
     undo: dict[str, str] = field(default_factory=dict)
     """For each declared registry whose ledger the view lacks, the way back from the purge of it this clone can put
     back (`ledger.held_purge`, ADR-34.2.6), which its refusals name first."""
+    answered: bool = False
+    """Whether the engine's last fetch of the ledgers answers for this view (`Runtime.answers`, ADR-22.2.5): a Ledger absent
+    from it is absent on the remote. Never for a run that makes its own fetch."""
 
 
 @dataclass
@@ -2295,11 +2298,12 @@ def landed_evidences(git: Git, index: DerivedIndex, state: DesiredState, view: L
 
 
 def never_fetched(git: Git, index: DerivedIndex, state: DesiredState, view: LedgerView) -> frozenset[str]:
-    """The key of each Ledger absent from `view` that nothing shows this clone ever fetched (ADR-22.2.5): every one
-    where it fetched none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`), as
-    `Reach.never_fetched` tells a read that projects; read here before any projection."""
+    """The key of each Ledger absent from `view` that a fetch could bring (ADR-22.2.5): every one where the clone holds
+    none (`fetched`), or where a landed number shows that the view lacks one (`landed_evidences`), and none once a fetch
+    answered (`LedgerView.answered`), as `Reach.never_fetched` tells a read that projects; read here before any
+    projection."""
     absent = frozenset(state.ledger_keys()) - view.refs.keys()
-    if state.local_mode or not absent:
+    if state.local_mode or view.answered or not absent:
         return frozenset()
     return absent if not fetched(state, view.refs) or landed_evidences(git, index, state, view) else frozenset()
 
@@ -2320,7 +2324,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     caller holds it, refused as it refuses, or None while the caller has not read it, the Global registry's head then
     None and undecided by nothing (the Prompt hint's, ADR-22.2.4); and each absent ledger
     judged as its initialisation, once the clone shows the ledgers were fetched (another declared registry's
-    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2): the initial commit convergence would write on a working tree equal to `tree`,
+    ledger is present, or local mode) or a fetch of the ledgers found it absent, the run's own (`observed`, ADR-8.2) or
+    the engine's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
     `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
@@ -2340,6 +2345,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     view may only lack one (`Projection.lacks`), then `E-ALLOC-ABSENT`'s. A
     candidate that a `draft` line of the tree names is decided, since the validation grants it (ADR-34.2.9).
     Nothing is written."""
+    observed = observed or view.answered
     heads = {key: landed_removals(git, state.registries[key], head, state.coordinate, index)
              if key in state.registries else head for key, head in view.heads.items()}
     projected: dict[str, Initial | Creation] = {}
@@ -2644,13 +2650,14 @@ class Reach:
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
-        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does
+        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does the
+        engine's last fetch where it answers for the view (`LedgerView.answered`), and
         `--fetched` where Tessera ever fetched in this clone. `read`, a read verb's reading, which judges the tree by its
         own configuration where the default branch cannot be located (`configuration`). `base`, the base of
         `--changed` (`configuration`)."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
-        self.drafting, self.first_allowed, self.observed, self.read, self.base = drafting, first, observed, read, base
+        self.drafting, self.first_allowed, self._observed, self.read, self.base = drafting, first, observed, read, base
         self._viewed: tuple[tuple[Any, ...], LedgerView] | None = None
 
     def _view(self, state: DesiredState) -> LedgerView:
@@ -2707,6 +2714,12 @@ class Reach:
         """The ledgers of the judged tree's configuration; read only where C1 reads it."""
         return self._view(self.configured[1])
 
+    @property
+    def observed(self) -> bool:
+        """Whether a fetch shows that a Ledger absent from the view is absent on the remote: the run's own, or the
+        engine's last where it answers for the view (`LedgerView.answered`)."""
+        return self._observed or self.ledgers.answered
+
     @kept_property
     def projection(self) -> Projection:
         tree, state, _, _, bump = self.configured
@@ -2738,8 +2751,8 @@ class Reach:
         return not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs))
 
     def never_fetched(self, key: str) -> bool:
-        """Whether nothing shows that this clone ever fetched the Ledger of `key`, absent from its view: it fetched none
-        (`unfetched`), or its view lacks one a landed number shows (`Projection.lacks`, ADR-22.2.5)."""
+        """Whether a fetch could bring the Ledger of `key`, absent from the view (ADR-22.2.5): the clone holds none
+        (`unfetched`), or its view lacks one a landed number shows (`Projection.lacks`), and no fetch answered."""
         return self.unfetched or key not in self.ledgers.refs and self.projection.lacks
 
     def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:

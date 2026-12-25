@@ -1921,6 +1921,13 @@ def _put_back_json(absent: Iterable[Absent]) -> list[dict[str, str]]:
     return [{"registry": item.registry, "ledger": item.head} for item in absent]
 
 
+def _prefixes(state: DesiredState, keys: frozenset[str]) -> frozenset[str]:
+    """Every prefix, former ones included, of the registries `keys`, the Global registry among them."""
+    declared = [*state.registries.values(), *([state.names] if state.names is not None else [])]
+    return frozenset(prefix for registry in declared if registry.key in keys
+                     for prefix in (registry.prefix, *registry.former))
+
+
 def _held(held: naming_rows.Creation | TesseraError) -> Callable[[], naming_rows.Creation]:
     """`held`, a creation read, as `checking.project` reads it: the creation, or its refusal raised again."""
 
@@ -2182,13 +2189,12 @@ class Service:
         self._lazy_paused_until = float("-inf")
         # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
         # or running, None when none is, with its deadline, a `time.monotonic()` instant, and the future its end
-        # answers, which an MCP read waits on (`session_wait`); and whether one succeeded, which ends the case for this
-        # engine. A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
+        # answers, which a read waits on (`session_wait`). What a success answers for is the runtime's
+        # (`Runtime.answers`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
         self._session_lock = threading.Lock()
         self._session_queued: str | None = None
         self._session_deadline = float("-inf")
         self._session_ended: Future[bool] | None = None
-        self._session_fetched = False
         self.history_git = self.git.history()
         self.worktree = worktree
         self.retry_seconds = retry_seconds
@@ -2301,11 +2307,11 @@ class Service:
         return self._configured(self._reach(tree_label, overlay, git, opened, read=read))
 
     def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None, observed: bool = False, read: bool = False) -> checking.Reach:
+               opened: Tree | None = None, observed: bool = False, read: bool = False, fetches: bool = False) -> checking.Reach:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
         `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
-        `judged` reads it."""
-        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._ledgers_read, overlay,
+        `judged` reads it; `fetches`, a run that makes its own fetch, and reads that one alone (ADR-22.2.5)."""
+        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._view_reader(fetches), overlay,
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
@@ -2551,6 +2557,21 @@ class Service:
         found = {key: read[view[key]] if key in view else None for key in state.registries}
         return {key: head if head is not None and head.registry == key else None for key, head in found.items()}
 
+    def _view_reader(self, fetches: bool) -> Callable[[DesiredState], checking.LedgerView]:
+        """How a read's run reads the ledgers: the engine's last fetch answers where it does (`_answered_view`), and never
+        for a run that makes its own (`fetches`, ADR-22.2.5)."""
+        return self._ledgers_read if fetches else self._answered_view
+
+    def _answered(self, state: DesiredState) -> bool:
+        """Whether the engine's last fetch of the ledgers answers for `state` (`Runtime.answers`), a state read with no
+        default branch located included, whose coordinate is none of a default branch's."""
+        return self.runtime.answers(state.remote, state.coordinate if state.default_branch else None)
+
+    def _answered_view(self, state: DesiredState) -> checking.LedgerView:
+        """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
+        them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
+        return replace(self._ledgers_read(state), answered=self._answered(state))
+
     def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers and the floors a judgement reads, as last fetched (or local)."""
         allocator = self.allocator(state)
@@ -2563,12 +2584,12 @@ class Service:
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
-    def _judged_view(self, state: DesiredState, tree: Tree) -> dict[str, ledger.LedgerHead | None]:
-        """The ledger heads `tree` is judged against, as `check` judges it: an absent ledger's projection where
-        it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
+    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False) -> dict[str, ledger.LedgerHead | None]:
+        """The ledger heads `tree` is judged against, as `check` judges it, by a read's view where one `reads`
+        (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
         reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._ledgers_read(state))
+        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -2612,7 +2633,8 @@ class Service:
         pending = self._pending(state, heads, tree)
         registries = []
         unfetched = not (observed or listed.lost or checking.fetched(state, view))
-        projection = (checking.project(self.git, self.index, state, tree, self._ledgers_read(state), observed=observed)
+        projection = (checking.project(self.git, self.index, state, tree,
+                                       self._view_reader(refresh is not None)(state), observed=observed)
                       if not unfetched and not listed.lost and any(key not in view for key in state.registries) else None)
         for key, reg in state.registries.items():
             commit, head = view.get(key), heads[key]
@@ -2701,12 +2723,14 @@ class Service:
         ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08), and the listing of the view that Ledger view was
         read from (`Allocator.trusted`), which holds its floor refs too, and each Ledger `status` leaves out as lost:
         `refresh`, the CLI door's lazy fetch, run once
-        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; never from another
-        door."""
+        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; from another door,
+        the engine's last fetch, where it answers (`_answered`)."""
         state = self.desired()
         listed = self.allocator(state).trusted()
         view = self.allocator(state).local_view(listed.refs)
-        if refresh is None or checking.fetched(state, view) or refresh() is None:
+        if refresh is None:
+            return state, view, self._answered(state), listed
+        if checking.fetched(state, view) or refresh() is None:
             return state, view, False, listed
         state = self.desired()
         listed = self.allocator(state).trusted()
@@ -3002,7 +3026,8 @@ class Service:
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
-        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read,
+        ledgers = self._view_reader(lazy)
+        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, ledgers,
                                                   buffers, proposed, fetched, first=first, history=history,
                                                   editor=editor, looked=fetched and self.runtime.has_fetched()))
         asked = judged.errors
@@ -3019,7 +3044,7 @@ class Service:
                                                       judged.snapshot.coordinate):
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
-                git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers, proposed, True,
+                git, self.index, tree_label, changed, self._cache, ledgers, buffers, proposed, True,
                 snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
@@ -3214,7 +3239,7 @@ class Service:
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
@@ -3249,24 +3274,27 @@ class Service:
     def hint(self, text: str, tree_label: str) -> dict[str, Any]:
         """`POST /v1/hint` (ADR-22): the declared addresses a prompt names, in the judged tree (the working
         tree), stamped with that tree's coordinate; reads the ledgers as last fetched, writes nothing, and never
-        writes or logs the prompt's text. A clone that shows no fetch of the ledgers (`checking.fetched`), or of one
-        (`checking.never_fetched`), gets the `unfetched` answer before any projection; a Global registry whose creation is not read yet gets `reading`
+        writes or logs the prompt's text. Where a fetch could bring declared Ledgers (`checking.never_fetched`), the
+        answer is `unfetched`: before any projection where the clone holds none, else with no item of their registries,
+        the Global registry's creation then left unread; a Global registry whose creation is not read yet gets `reading`
         (`_hint_creation`, ADR-22.2.4)."""
         with self._hint_prompts:
             self._hint_answering += 1
         try:
             tree, state, _ = self.judged(tree_label, read=True)
             coordinate = checking.stamp(self.git, tree, state)
-            view = self._ledgers_read(state)
-            if not checking.fetched(state, view.refs) or checking.never_fetched(self.git, self.index, state, view):
+            view = self._answered_view(state)
+            unread = checking.never_fetched(self.git, self.index, state, view)
+            if unread and not checking.fetched(state, view.refs):
                 return {"coordinate": coordinate, **hints.unfetched(text)}
-            creation, named = self._hint_creation(state, tree, view, coordinate)
+            creation, named = ((_unread, False) if state.names is not None and state.names.key in unread
+                               else self._hint_creation(state, tree, view, coordinate))
             projection = checking.project(self.git, self.index, state, tree, view, creation=creation)
             if projection.shallow is not None:
                 raise TesseraError(projection.shallow)
             graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
             return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named,
-                                                           state.scope)}
+                                                           state.scope, _prefixes(state, unread))}
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1
@@ -3411,12 +3439,12 @@ class Service:
     def kinds(self) -> dict[str, Any]:
         """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
         and row counts by state from its ledger as last fetched (or local), the address forms it serves, and
-        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2), null, as its counter, where this
-        clone never fetched its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
+        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2), null, as its counter, where a
+        fetch could bring its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
-        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree))
-        unread = checking.never_fetched(self.git, self.index, state, self._ledgers_read(state))
+        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree, reads=True))
+        unread = checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         return {"registries": [{**row, "highest": None} if row["registry"] in unread else row
                                for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration}
 
@@ -3457,14 +3485,14 @@ class Service:
         """`tessr status <registry> [--tree …] [--offset n]` (`POST /v1/registry`, ADR-26.2.4): the Registry's row as
         `kinds` lists it, as `kind`, then its numbers as `list` lists them, both read from the one configuration the
         judged tree selects, under one stamp, whose `ledger_digest` names the Ledger heads its counter and its states
-        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once when the view shows that this
-        clone never fetched the Registry's Ledger (`checking.Reach.never_fetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
+        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once where a
+        fetch could bring the Registry's Ledger (`checking.Reach.never_fetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
         2026-12-08); where nothing does, the counter is unknown, `null`, the counts `null`, no number is listed,
         `fetched` is false and `next` the fetch, then this `status` again. A Registry whose Ledger is absent is read
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
-        reach = self._reach(tree_label, read=True)
+        reach = self._reach(tree_label, read=True, fetches=refresh is not None)
         if reach.readable and reach.never_fetched(key) and refresh is not None and refresh() is not None:
             reach = self._reach(tree_label, observed=True, read=True)
         tree, state, configuration = self._configured(reach)
@@ -3545,8 +3573,8 @@ class Service:
         do not declare is refused with the tree's configuration alone read. The tree is then judged as `list` judges
         it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
         its `max_results`, and the last hits left out until the answer fits its `max_bytes`. It needs the Ledger of
-        the Registry it names, or every declared one's (`_needed_view`, ADR-22.2.5). Reads only: it writes no file, no
-        Ledger and no ref, and never fetches."""
+        the Registry it names, or every declared one's (`_needed_view`, ADR-22.2.5). Reads only: it writes no file and
+        no Ledger, and the engine fetches before it only as ADR-22.2.5 says (`_fetched_first`)."""
         reach = self._reach(str(body.get("tree", self.default_tree)), read=True)
         tree, state, configuration = self._configured(reach)
         declarations = _declarations(state)
@@ -3611,14 +3639,14 @@ class Service:
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
         tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
-        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
 
     def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> briefing.Graph:
         """`_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
         as `brief` of it is; an Address of a foreign scope names none here."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        heads = (self._judged_view(state, tree) if foreign_scopes.foreign_argument(address, state) is not None
+        heads = (self._judged_view(state, tree, reads=True) if foreign_scopes.foreign_argument(address, state) is not None
                  else self._read_view(reach, foreign_scopes.own_argument(address, state),
                                       f"tessr brief {operand(address)}"))
         return briefing.Graph(self.git, self.index, state, tree, heads)
@@ -3650,7 +3678,8 @@ class Service:
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
         (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
-        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
+        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); what the engine's last fetch
+        answers for (`Runtime.answered`, ADR-22.2.5); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
         (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
@@ -3713,6 +3742,7 @@ class Service:
         _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE))
         _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
+        _keyed(digest, b"answered", json.dumps(self.runtime.answered).encode())
         for path, data in buffered:
             _keyed(digest, b"buffer", path)
             _keyed(digest, b"bytes", data)
@@ -3738,7 +3768,7 @@ class Service:
         the default branch they name cannot be read (it is absent, or holds no `.tessera/`, as on a branch that adds
         Tessera before it lands), whichever configuration code that read carries (AC-83). A readable working tree
         is judged against the ledger heads of the reach's own projection, as `check` judges it."""
-        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, buffers, read=True)
+        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._answered_view, buffers, read=True)
         try:
             tree, state, _ = self._configured(reach)
         except TesseraError as exc:
@@ -3758,7 +3788,7 @@ class Service:
                     raise
                 return None, reach
             tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git), buffers)
-            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree)), reach
+            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True)), reach
         return briefing.Graph(self.git, self.index, state, tree, reach.projection.heads), reach
 
     def _at(self, graph: briefing.Graph, body: dict[str, Any]) -> tuple[briefing.Graph, str, int, int, str]:
@@ -4512,7 +4542,8 @@ class Service:
         run = LazyFetch(None if overlay else refresh)
 
         def first() -> tuple[checking.Reach, Tree, DesiredState, dict[str, Any]]:
-            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True)
+            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True,
+                                fetches=refresh is not None and not overlay)
             return reach, *self._configured(reach)
 
         reach, tree, state, configuration = run.reading(first)
@@ -4615,18 +4646,18 @@ class Service:
         self._lazy_paused_until = self.clock() + LAZY_FETCH_PAUSE_SECONDS
 
     def session_asked(self) -> tuple[str | None, bool]:
-        """`POST /v1/session` (ADR-22.2.5), and an MCP read in a clone that never fetched its ledgers, read on the
+        """`POST /v1/session` (ADR-22.2.5), and a read that waits for the session's fetch, read on the
         request's thread: the remote the session's fetch fetches from, and whether this request queues it, its deadline
         `SESSION_FETCH_SECONDS` from now. The one already queued or running is answered again and queues nothing,
-        so a request sent again after a lost answer queues no second fetch. None, and nothing queued, once one
-        succeeded on this engine, while the lazy fetch is paused (`lazy_fetch_paused`), and where the clone shows the
-        ledgers fetched (`_shows_fetched`). An allocator remote that is no remote of the clone's own git configuration
+        so a request sent again after a lost answer queues no second fetch. None, and nothing queued, while the lazy
+        fetch is paused (`lazy_fetch_paused`), and where no fetch could bring a declared Ledger that the clone lacks
+        (`_shows_fetched`). An allocator remote that is no remote of the clone's own git configuration
         is refused `E-CONFIG-SOURCE` before anything is queued (`fetch_coordinate`): a name the clone lacks fetches
         nothing, and no committed file can name a URL or an option."""
         with self._session_lock:
             if self._session_queued is not None:
                 return self._session_queued, False
-            if self._session_fetched or self.lazy_fetch_paused():
+            if self.lazy_fetch_paused():
                 return None, False
         located = fetch_coordinate(self.git)
         if self._shows_fetched():
@@ -4640,17 +4671,18 @@ class Service:
         return located.remote, True
 
     def _shows_fetched(self) -> bool:
-        """Whether the clone shows the ledgers fetched: the hint's `unfetched` test (`checking.fetched`), which Local
-        mode always passes, over the configuration that judges the working tree and the declared ledgers in the view; a
-        lost Ledger shows it, since this clone saw its head, and the read that follows names the fetch.
-        It reads the view's refs alone, never the heads, floors and purges a judgement reads (`_ledgers_read`), whose
-        refs are the same."""
+        """Whether no fetch could bring a declared Ledger that the clone lacks: the hint's `unfetched` test
+        (`checking.never_fetched`), which Local mode always passes, over the configuration that judges the working tree;
+        a lost Ledger shows it, since this clone saw its head, and the read that follows names the fetch.
+        Where the clone lacks none, it reads the view's refs alone, never the heads, floors and purges a judgement reads
+        (`_ledgers_read`)."""
         try:
             _, state, _ = self.judged("worktree", read=True)
-            view = self.allocator(state).local_view()
+            if state.local_mode or self.allocator(state).local_view().keys() >= set(state.ledger_keys()):
+                return True
+            return not checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         except LedgerLost:
             return True
-        return checking.fetched(state, view)
 
     def cold_scan(self) -> None:
         """The cold Citation scan of the working tree at HEAD, made beside the session's fetch in a clone that never
@@ -4725,7 +4757,7 @@ class Service:
             IN_FLIGHT.release("nodes", list(pending.values()))
 
     def session_wait(self) -> None:
-        """An MCP read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than
+        """A read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than
         its own deadline; at once when none is."""
         with self._session_lock:
             ended, deadline = self._session_ended, self._session_deadline
@@ -4740,7 +4772,7 @@ class Service:
         """The session's fetch (ADR-22.2.5), a job of the serial queue: the ledgers, the reset refs and the floors of
         `remote`, as the lazy fetch fetches them (`Allocator.fetch_within`), never a scope, branch or tag, git given
         what remains before the deadline `session_asked` set, with no prompt, askpass or credential dialog
-        (`Git.noninteractive`). True when they were fetched, which ends the case for this engine. False, fetching
+        (`Git.noninteractive`). True when they were fetched. False, fetching
         nothing, where a command queued ahead of it has fetched them since (`_shows_fetched`), or where the
         remote changed since it was queued; and False, starting the lazy fetch's pause (`pause_lazy_fetch`), when
         git failed or passed the deadline (`fetch_within`, which starts no git with none of it left, the case of a job
@@ -4760,7 +4792,6 @@ class Service:
         finally:
             with self._session_lock:
                 self._session_queued = None
-                self._session_fetched = self._session_fetched or fetched
                 ended, self._session_ended = self._session_ended, None
             if failed:
                 self.pause_lazy_fetch()
@@ -5108,9 +5139,10 @@ class Service:
         else:
             allocator.accept(listed)
         self._lazy_paused_until = float("-inf")
+        tip = self.git.resolve(_tracking(remote, branch)) if branch else None
+        self.runtime.fetch_answered(remote, tip)
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
-        return FetchRead(remote, branch, held, now, tracked,
-                         self.git.resolve(_tracking(remote, branch)) if branch else None, repaired, gone)
+        return FetchRead(remote, branch, held, now, tracked, tip, repaired, gone)
 
     def _level_marks(self, state: DesiredState, view: dict[str, str]) -> None:
         """Move each mark to the head of `view`, the Ledger heads of the view by key as an act finds them before it
