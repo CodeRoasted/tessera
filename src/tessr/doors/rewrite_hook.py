@@ -177,7 +177,7 @@ def _left(git: Git) -> Left:
             found.append(tip)
     heads = [tip for tip in found if not any(other != tip and commits.holds(other, tip) for other in found)]
     return Left(heads, None if lost is None else
-                unread_left(f"commit {lost[:12]} is not in this clone", (heads or [lost])[0]))
+                unread_left(f"commit {lost[:12]}: not in this clone", (heads or [lost])[0]))
 
 
 def _common(folder: Path) -> Path:

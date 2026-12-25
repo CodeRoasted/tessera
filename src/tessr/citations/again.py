@@ -281,5 +281,5 @@ def _entries(tree: bytes, size: int) -> dict[bytes, bytes]:
 
 
 def _absent(what: str) -> Exception:
-    return fail("E-GIT", "git cat-file", "an object of a commit left is not in this clone", "every object of that commit",
-                f"{what} is not in this clone", "git fsck")
+    return fail("E-GIT", what, "an object of a commit left cannot be read", "every object of that commit",
+                "not in this clone", "git fsck")

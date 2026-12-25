@@ -1596,7 +1596,8 @@ def cause_of(exc: BaseException, root: Path) -> str:
         said = f"{(path.relative_to(root) if path.is_relative_to(root) else path).as_posix()}: {exc.strerror}"
     elif isinstance(exc, TesseraError):
         first = exc.diagnostics[0]
-        said = f"{first.location}: {first.found if first.code == 'E-GIT' else first.message}"
+        said = first.found if first.code == "E-GIT" else first.message
+        said = said if said.startswith(first.location) else f"{first.location}: {said}"
     else:
         said = f"{type(exc).__name__}: {exc}"
     return escaped(" ".join(said.split()))
