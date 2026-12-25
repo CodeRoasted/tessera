@@ -3168,13 +3168,14 @@ class Service:
 
     def _apart(self, git: Git, told: Told, label: str) -> tuple[checking.Outcome, checking.Outcome | None]:
         """The tree `label` judged twice in the files the rewritten work changes, the one set a line of it can stand in:
-        told the old tips, and told nothing. Where no citation can be read, what stopped the reading, and None."""
-        reach = checking.Reach(git, self.index, label, self._cache, self._ledgers_read, first=True)
+        told the old tips, and told nothing, the ledgers read as a read's (ADR-22.2.5). Where no citation can be
+        read, what stopped the reading, and None."""
+        reach = checking.Reach(git, self.index, label, self._cache, self._answered_view, first=True)
         if reach.stop is not None:
-            return checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach), None
+            return checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach), None
         tree, state = reach.configured[:2]
         files = frozenset(changed_files(git, tree, told, state.coordinate))
-        told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._ledgers_read, reach=reach,
+        told_so, told_nothing = (checking.run(git, self.index, label, False, self._cache, self._answered_view, reach=reach,
                                               only=files, was=was) for was in (told, NOTHING))
         return told_so, told_nothing
 

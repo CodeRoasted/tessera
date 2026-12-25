@@ -45,9 +45,7 @@ def _checked(here: Desk) -> None:
     assert checked.code == 0 and "✓ 0 findings" in checked.out, checked.out + checked.err
 
 
-UNREPAIRED = pytest.mark.xfail(strict=True, raises=AssertionError, reason="the reads of /v1/rewritten do not take the "
-                               "engine's last fetch for an answer: the hook says to fetch a Ledger that does not exist")
-TEAMS = [pytest.param(_one_missing, id="one missing"), pytest.param(_none_started, id="none started", marks=UNREPAIRED)]
+TEAMS = [pytest.param(_one_missing, id="one missing"), pytest.param(_none_started, id="none started")]
 
 
 @pytest.mark.parametrize("team", TEAMS)
