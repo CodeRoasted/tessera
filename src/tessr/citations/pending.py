@@ -37,9 +37,17 @@ RENAMES = ("-r", "-M50%", "-l1000", "--diff-filter=R", "--name-status", "-z")
 _SECTION = rb"[A-Z][A-Z0-9]{0,7}-(?:draft-[0-9a-f]{6}-)?[0-9]+(?:\.[A-Za-z0-9_\x80-\xff-]+)+"
 
 
+@dataclass(frozen=True)
+class Unread:
+    """What a Citation means where no version that is read tells its section: the commit and the Address it was cited at."""
+
+    credit: str
+    address: str
+
+
 class Leads(Protocol):
     """Where the section that an Address named at a credit is, in one version (`identity._Leads`): its Address there, or None
-    where nothing leads to one; `gone`, what tells such a section from another."""
+    where nothing leads to one; `gone`, what tells such a section from another, or `Unread`."""
 
     def __call__(self, address: str, credit: str) -> str | None: ...
     def gone(self, address: str, credit: str) -> object: ...
@@ -193,13 +201,15 @@ def means(row: Line, leads: Leads) -> tuple[object, ...]:
 def apart(rows: Sequence[Line], leads: Leads, version: str,
           said: Sequence[Sequence[set[object]]] | None = None) -> list[Line]:
     """`rows`, where those of the same bytes that mean two sections, or one of which is asked about, are all asked about.
-    `said`: every meaning found for each Citation of each row, its own by default."""
+    `said`: every meaning found for each Citation of each row, its own by default. One that is `Unread` is no section, and
+    has its own verdict."""
     meant: dict[tuple[str, ...], list[set[object]]] = {}
     doubtful: dict[tuple[str, ...], set[int]] = {}
     for at, row in enumerate(rows):
         held = meant.setdefault(row.addresses, [set() for _ in row.addresses])
         for place, meaning in enumerate(means(row, leads)):
-            held[place] |= said[at][place] if said is not None and said[at][place] else {meaning}
+            found = said[at][place] if said is not None and said[at][place] else {meaning}
+            held[place] |= {one for one in found if not isinstance(one, Unread)}
         if row.asked and row.since == version:
             doubtful.setdefault(row.addresses, set()).update(row.asked)
     out = []

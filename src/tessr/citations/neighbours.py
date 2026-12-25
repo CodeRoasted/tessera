@@ -95,9 +95,11 @@ class Written:
             elif token.startswith(b":"):
                 count = len(token) - len(token.lstrip(b":"))
                 fields, path = token[count:].decode("ascii").split(), next(tokens).decode("utf-8", "surrogateescape")
-                *before, blob = (None if not oid.strip("0") else oid for oid in fields[count + 1:2 * count + 2])
+                *before, blob = (oid if mode.startswith("100") else None
+                                 for mode, oid in zip(fields[:count + 1], fields[count + 1:2 * count + 2]))
                 held = tuple(oid for oid in before if oid is not None)
-                self.files.setdefault(path, []).append(Write(commit, held, blob))
+                if held or blob is not None:
+                    self.files.setdefault(path, []).append(Write(commit, held, blob))
                 if blob is None:
                     self._out.setdefault(commit, []).extend((path, oid) for oid in held)
         self.bits = {commit: 1 << at for at, commit in enumerate(reversed(self.parents))}

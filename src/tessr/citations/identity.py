@@ -1904,19 +1904,13 @@ class CitationJudge:
     def texts(self, oids: list[str]) -> dict[str, bytes]:
         """The bytes of each of `oids`: those kept, git's, or for a text of the working tree that git does not hold, the
         tree's (`_tree_blob`). An object that neither holds is refused, so that no record is made of a text nobody read."""
-        out = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
-        missing = sorted({oid for oid in oids if oid not in out})
-        for oid, found in self.git.read_objects(missing).items() if missing else ():
-            out[oid] = found[1] if found is not None else self._uncommitted(oid)
-        return out
+        def uncommitted(oid: str) -> bytes | None:
+            tree, path = self._written.get(oid, (None, ""))
+            return tree.read(path) if tree is not None else None
 
-    def _uncommitted(self, oid: str) -> bytes:
-        tree, path = self._written.get(oid, (None, ""))
-        data = tree.read(path) if tree is not None else b"" if oid == self.git.object_oid("blob", b"") else None
-        if data is None:
-            raise fail("E-GIT", "git cat-file", "an object that this clone's history or index names cannot be read",
-                       f"blob {oid}", "no such object", "see why git cannot read the objects of this clone: git fsck")
-        return data
+        kept = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
+        missing = sorted({oid for oid in oids if oid not in kept})
+        return {**kept, **(self.git.read_blobs(missing, uncommitted) if missing else {})}
 
     @staticmethod
     def _facts_key(blob: str, entry_id: str, registry: Registry) -> dict[str, Any]:
@@ -2771,8 +2765,7 @@ class CitationJudge:
 
 @dataclass(frozen=True)
 class _Gone:
-    """A section that no proof leads to any more: the step that lost it and its Address before that step, or, where no step
-    did, the commit and the Address it was cited at."""
+    """A section that no proof leads to any more: the step that lost it, and its Address before that step."""
 
     step: str
     address: str
@@ -2789,7 +2782,7 @@ class _Leads:
         led = self.sections.led(address, credit, self.at)
         return led if isinstance(led, str) else None
 
-    def gone(self, address: str, credit: str) -> _Gone | str:
+    def gone(self, address: str, credit: str) -> _Gone | pending.Unread | str:
         return self.sections.led(address, credit, self.at)
 
 
@@ -2807,7 +2800,7 @@ class _Sections:
         self._entries: dict[tuple[str, str], _Entry | None] = {(entry_id, TREE): entry
                                                                for entry_id, entry in entries.items()}
         self._attributors = attributors
-        self._leads: dict[tuple[str, str, str], str | _Gone] = {}
+        self._leads: dict[tuple[str, str, str], str | _Gone | pending.Unread] = {}
         self._floors: dict[str, str | None] = {}
         self._decided: dict[frozenset[str], str] = {}
         self._renamed: dict[str, dict[str, str]] = {}
@@ -2951,10 +2944,10 @@ class _Sections:
     def leads(self, at: str) -> pending.Leads:
         return _Leads(self, at)
 
-    def led(self, address: str, credit: str, at: str) -> "str | _Gone":
+    def led(self, address: str, credit: str, at: str) -> str | _Gone | pending.Unread:
         slot = (address, credit, at)
         if slot not in self._leads:
-            self._leads[slot] = self._lead(address, credit, at) or _Gone(credit, address)
+            self._leads[slot] = self._lead(address, credit, at) or pending.Unread(credit, address)
         return self._leads[slot]
 
     def _lead(self, address: str, credit: str, at: str) -> "str | _Gone | None":

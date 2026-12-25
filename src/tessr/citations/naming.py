@@ -539,16 +539,14 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
     for named in table.unread_foreign_names:
         unread_foreign.setdefault(named.path, []).append(named)
     unread = sorted({table.blobs[path] for path in missing if path not in sources.data})
-    found = git.read_objects(unread) if unread else {}
+    found = git.read_blobs(unread) if unread else {}
     for path in missing:
         if between is not None:
             between()
         oid = table.blobs[path]
-        data = sources.data.get(path)
-        if data is None and found.get(oid):
-            data = found[oid][1]
+        data = sources.data[path] if path in sources.data else found[oid]
         value: dict[str, list[list]] = {"names": [], "unread": []}
-        if data is not None and b"\0" not in data[:BINARY_PROBE]:
+        if b"\0" not in data[:BINARY_PROBE]:
             record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
             if record is None:
                 record = markdown_scope(data)
