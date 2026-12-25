@@ -1744,7 +1744,8 @@ A run that read no Ledger prints `ledgers none read`.
    The first line reads `ledgers: fetched by this run` after the lazy fetch, `ledgers: stated fetched (--fetched)` under
    `--fetched`, and `ledgers:` otherwise. A run that read no Ledger prints `ledgers: none read` and no Ledger line.
 
-`tessr fix --plan` prints this block too, with or without `--verbose`, after its plan and no finding.
+`tessr fix --plan` prints this block too, with or without `--verbose`, after its plan and no finding but those it
+cannot prove (UGD-8.2.4.1).
 
 For example, a branch declares a Registry `notes` over two notes your Default branch already holds,
 `docs/notes/NOTE-1.md` and `docs/notes/NOTE-3.md`. The Default branch holds an ignore list and

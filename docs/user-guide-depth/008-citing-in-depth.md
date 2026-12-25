@@ -935,10 +935,11 @@ $ tessr brief DEC-1 | grep README
   <reason>` in a comment on it (UG-8.7). To leave a whole file unread, such as a script of deliberate fixtures, list it
   in `citations.exclude` and land that change on your Default branch first (section 2.10.5, steps 1 and 2).
 
-`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. `git apply`
-applies that diff to files that are UTF-8; it shows any other byte as U+FFFD, so it is then only to be read. An example
-is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
-`relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, once proved where it is another
+project's section (section 2.4.1), and writes nothing. `git apply` applies that diff to files that are UTF-8; it shows
+any other byte as U+FFFD, so it is then only to be read. An example is `DEC-001` to `DEC-1` in a markdown file's body
+under a `{n:03}` template and `cite_policy = "strict"`. Under `relaxed`, `DEC-001` cites `DEC-1` and is no finding.
+Write each rewrite with `tessr fix`, or edit by hand.
 
 ### 2.8. Prefixes and files that need care
 
