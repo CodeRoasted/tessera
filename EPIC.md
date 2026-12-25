@@ -6,14 +6,14 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E7, A5** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E7, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `30462b9a` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `70d6a95d` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `56bc401f` |
 | 3. Code of the gate | builder running, from the old code joined to main | `--gate-build` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
@@ -40,6 +40,8 @@ None yet.
 **Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, done); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
 
 The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
+
+**Open, and it stops nothing:** under every policy, a withheld file's name is a hit inside a longer one, `011-ci.md` in a shown `011-ci-action.md`, so numbered registries on the same subjects meet it often: here, withholding the user guide refuses 34 lines in place of 11, and five entries of the guide in depth for their own file's name. The way out is to exclude or rename them. Recommendation: keep it, since the other rule lets `001-acquire-initech-old.md` out.
 
 ## Next step
 
