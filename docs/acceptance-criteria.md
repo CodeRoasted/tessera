@@ -17037,12 +17037,15 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   finding; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
   detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged` prints no such
   notice;
-- nothing is told either in these two cases, where `tessr check --was <O>` gives the finding:
+- nothing is told either in these three cases, where `tessr check --was <O>` gives the finding:
   - the commit is made by hand while a `git am` is stopped;
   - the line was told, `DEC-1.2` was written in the next commit, `git reset --hard HEAD~` took that commit back, and the
     new commit holds other work. So it is where a third commit had removed `- New.` and written `DEC-1.1` again, `git
     reset HEAD~2` took both back, and `- New.` is inserted again beside other work. O is the commit that the notice
     named: `tessr check --was` with the last commit left gives no finding;
+  - O holds `Alpha is DEC-1.1.` twice in one file. After `git reset --soft HEAD~`, `- New.` was inserted and committed
+    with one of the two lines alone, and the hook printed the `notice[rewrite]` of AC-draft-0b0003-1. After a second
+    `git reset --soft HEAD~`, the new commit holds both lines. `tessr check --was <O>` finds both;
 - the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
   then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
   later amend that does not write it prints nothing.
