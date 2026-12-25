@@ -883,8 +883,8 @@ Consequences` to `DEC-2.md`, neither change committed:
 - on a Registry whose form the Default branch already declares, a new heading with no label keeps `next: write the
   label as " {#<label>}" (token) in this heading`;
 - `tessr registry move` refused `E-REWRITE-DIRTY` has `next: commit those changes, then run it again:` then the
-  command as it was typed. Over an earlier move that no commit holds, it has `next: commit the move in flight, then run
-  it again:` and that command.
+  command as it was typed. Over a file that an earlier move changed and that no commit holds, it has `next: commit the
+  move in flight, then run it again:` and that command.
 
 ## AC-50 — Runtime never infers a Document form
 
@@ -3734,9 +3734,11 @@ link and whose body is empty (`## See [the logo](../img/logo.png)`), cited with 
   records the four new locators and grants no number. These verdicts are the same after deleting the Derived index,
   and in a clone whose Derived index was built by the previous engine;
 - a second `registry move` of the Registry run after the first and before the commit refuses `E-REWRITE-DIRTY`, naming the
-  files the first moved or rewrote, and writes nothing. So does the move of another Registry, naming
-  `.tessera/registries.toml`, and the second move of a Registry that holds no Entry. Its `next:` followed on a branch,
-  each of the two commits passes the hook, and so does the branch, merged;
+  files the first moved or rewrote, and writes nothing. Its `next:` followed on a branch, each of the two commits passes
+  the hook, and so does the branch, merged. The move of another Registry, which writes none of those files, runs, and
+  its line is `next: commit the moves of adr and spec together`, with no command of git. One commit of what the two
+  staged then passes the hook. Beside a third change of `.tessera/registries.toml`, a Registry's title, that move is
+  refused, naming `.tessera/registries.toml`;
 - an Entry holding a byte that is not UTF-8, whose link the move would rewrite, refuses the plan `E-MOVE-IDENTITY`
   naming its file, and nothing is written;
 - by hand, without `registry move`: one step that moves Entry 3 and rewrites one of its link destinations leaves it bound
@@ -5980,9 +5982,11 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
 - **Beside its reader's change.** In a repository with a remote, `main` checked out, `README.md` cites `ADR-1.2`. An
   edit of `docs/adr/ADR-1-one.md` renumbers that section `3`, and no commit holds the edit. Staged, `tessr sync` ends
   `next: git add README.md; commit that with your change to docs/adr/ADR-1-one.md`. Unstaged, the `git add` names both
-  files. On another branch than the default, the line is the same. With `keys.txt` staged too, the line does not name
-  it. Once the `git add` has run, a commit of the two files passes the commit hook. Where `ADR-1` was also renamed,
-  edited and relinked with `tessr relink`, a commit that also holds `.tessera/moves` and each mended link passes it.
+  files. With a second such change in `docs/adr/ADR-4-four.md`, the clause ends `your change to docs/adr/ADR-1-one.md
+  and docs/adr/ADR-4-four.md`. On another branch than the default, the line is the same. With `keys.txt` staged too, the
+  line does not name it. Once the `git add` has run, a commit of the two files passes the commit hook. Where `ADR-1` was
+  also renamed, edited and relinked with `tessr relink`, a commit that also holds `.tessera/moves` and each mended link
+  passes it.
 - **Once.** In clone B, on a branch holding `docs/adr/DEC-draft-<a6>-1.md` as committed before A's sync,
   `tessr sync` exits 0, leaves the Ledger head of `adr` unchanged, and renames that file to the final id A's sync
   recorded.
@@ -6982,11 +6986,16 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
   | `git am` stopped on a patch | `git am` |
   | `git stash pop` in conflict | `conflict` |
 
-  Once the reader has ended the operation, the commit it made holds no file of ours, set aside with `git stash` where
-  git refuses `git rebase --continue` over a changed file, and the line lands as it does
-  elsewhere, `setup horizon`'s and a declaration's of a folder with an unnumbered document included. Run before that,
-  the line commits no file of the operation. After `git merge --squash` and `git restore --staged --worktree .`, which
-  leave `SQUASH_MSG`, the line is the everyday one. `tessr fix` prints its `git add` alone in each state;
+  Once the reader has ended the operation, the commit it made holds no file of ours, set aside with `git stash push --`
+  and its name where git refuses `git rebase --continue` over a changed file, and the line lands as it does elsewhere,
+  `setup horizon`'s and a declaration's of a folder with an unnumbered document included. Run before that, the line
+  commits no file of the operation. In a merge, `setup horizon`'s line run too soon leaves `.tessera/registries.toml`
+  staged, and `git commit --no-edit` is refused `E-CHECK-START`, its `next:` `if you staged a change of your own in this
+  merge: take it out of the index, keep what the merge brought, finish the merge, then commit that change alone; if the
+  merge brought it all: undo the merge, then ` and the everyday words. After `git restore --staged --
+  .tessera/registries.toml`, that merge being one that did not change the file, the merge commit passes and holds every
+  document that it brought, and the line lands. After `git merge --squash` and `git restore --staged --worktree .`,
+  which leave `SQUASH_MSG`, the line is the everyday one. `tessr fix` prints its `git add` alone in each state;
 
 Where the repository holds no `CLAUDE.md` at the first setup, `tessr setup agents` creates one that imports
 `AGENTS.md`, printed and named in the `next:` after `AGENTS.md`, and prints the line that an agent should draft before
@@ -11370,7 +11379,8 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   stand unchanged after it, and so they do when it runs from `docs/`; with an uncommitted edit of `CLAUDE.md`, whose
   block it would remove, the clear is refused `E-REWRITE-DIRTY` naming it, after its plan with `--plan`, and writes
   nothing. So it is where `CLAUDE.md` is marked `--assume-unchanged` or `--skip-worktree`, edited or not, its `next:`
-  `git update-index --no-assume-unchanged --no-skip-worktree -- CLAUDE.md; then run it again: <the command>`, and so is
+  `git update-index --no-skip-worktree -- CLAUDE.md; then run it again: <the command>` or the same with
+  `--no-assume-unchanged`, one command for each mark, joined by ` && `. That line followed, the clear runs. So is
   `registry move` of a Registry that holds a marked document;
 - **the undo line destroys no later work.** Run after an edit of `CLAUDE.md` that is not staged, staged on the line that
   the clear changed, or hidden by `--assume-unchanged`, or after `llms.txt` is written again, it exits 1 and changes no
@@ -14013,7 +14023,9 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
   the working tree and `widget/vendor/gizmo` a Tessera clone below it, `tessr brief DOC-1` is refused
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `restore the file: git checkout HEAD -- .tessera/registries.toml`, and
   `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`. With a change of the file staged
-  before the deletion, the line reads `restore the file: put .tessera/registries.toml back as you staged it`.
+  before the deletion, the line reads `restore the file: put .tessera/registries.toml back as you staged it`. With a
+  folder at that path, it is `restore the file, once the folder at its path is moved aside: git checkout HEAD --
+  .tessera/registries.toml`, which passes once the folder is moved.
 - **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
   the file, or declare the registries again with init`.
 
