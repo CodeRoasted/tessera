@@ -766,8 +766,12 @@ guessing which file a vanished one became.
       lines, then retitle;
     - two documents with no title, or with one title, that exchange names and are both edited: no finding. Landed so
       after another change of names, their choice can leave out one of the two entries;
+    - a document with no title, edited too, in a shift. Its Entry is unbound with no word of where the document stands,
+      and AC-30's choice can offer that Entry another document;
     - one document put over another's, active or retired, once it has landed, or with a new text at its old name. The
-      branch alone tells it, by the notice on a title that is another Entry's (below);
+      branch alone tells it, by the notice on a title that is another Entry's (below). Where neither the document nor
+      the new text has a title, the tree reads as an exchange with one file edited, and neither action of its choice is
+      true;
     - a new document written in an Entry's file: it is an edit of it;
     - a document renamed to a retired Entry's path, under a new text at its old name: the Entry stays with the new text,
       and the file reads as the retired one's;
