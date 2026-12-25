@@ -30,6 +30,11 @@ one: the original gives the same numbers to other documents. Where the remote ho
 the files alone, and lets a Citation of a retired Entry pass. When a number that landed shows that a Ledger may be
 missing, it prints `notice[ledger]`, and a CI job stays green and shows a warning.
 
+The row of a name states no number: the Ledger alone holds it (UG-12). So when the names file changed after its
+declaration and your clone lacks its Ledger, a command that needs the number fetches first. Offline, it is refused
+`E-CHECK-LEDGER`, and its `next:` is the fetch. Where your remote holds no such Ledger, the command counts the rows, and
+`notice[ledger]` says that the number may be another name's.
+
 `tessr status` prints the view beside your configuration. It fetches only when nothing shows that the ledgers were
 fetched, as in a fresh clone:
 

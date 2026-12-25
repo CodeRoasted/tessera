@@ -20,7 +20,8 @@ and `notice[unfinished]` (AC-350), printed by `tessr check` on the working tree,
 the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told apart by the text after the tag, and
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
-tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: … passed over: …`
+tree, by the commit hook and by `tessr status`, and by no other command, save the second of a Global registry, which
+every answer that counts its numbers prints (AC-draft-636865-1); `notice[ledger]: <key>: … passed over: …`
 (AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
 adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
 (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
@@ -17619,3 +17620,59 @@ One elevated account proves it, that of a hosted runner. A is that account. Only
   command is refused, `next:` being `set LOCALAPPDATA to a folder of yours, then run the command again`.
 - `found` names an owner as `<domain>\<name>`, and one that no account has, such as `S-1-5-21-1-2-3-1001`, by that
   number.
+
+## AC-draft-636865-1 — Where the names of the Global registry moved and this clone lacks its Ledger, a read fetches it or is refused, and no number of a name is given in silence
+
+Decided, not built.
+
+A remote holds its fingerprint, a directory Registry `adr`, its Ledger and `ADR-1`, whose text writes `Keel`. A clone
+`me` has fetched it. A colleague lands `[global]`, key `words`, prefix `WORD`, with an empty table in `docs/lexicon.md`,
+converges it, binds `Vault`, `WORD-1`, then `Keel`, `WORD-2`, and lands the file with the row of `Keel` alone. In `me`,
+a plain `git pull` brings the commits and not the Ledger. `offline` is a copy of `me` whose remote holds no repository.
+
+- **Fetched first.** In a new copy of `me` for each, `tessr find words Keel`, `tessr find words --n 2`, `tessr find
+  --every-registry Keel`, `tessr status words`, `tessr resolve WORD-2` and `tessr brief --json` of `Keel`, `WORD-2` and
+  `ADR-1` each name `Keel` as `WORD-2`, exit 0, with no notice. `tessr resolve WORD-1` exits 1 with `E-RESOLVE-PENDING`.
+  `tessr check` exits 0 with no notice, and the clone then holds the Ledger. The first read of the MCP door, `find`,
+  `list`, `brief` or `resolve`, gives `WORD-2`.
+- **Offline, refused.** In `offline`, `tessr find` of the three forms above, and `tessr brief` and `tessr resolve` of
+  `WORD-1` and `WORD-2`, and `tessr brief Keel`, exit 2 with `E-CHECK-LEDGER` at `refs/tessera/alloc/words`, and hold no
+  number of a name but the one asked. The `next:` is `tessr system fetch && ` then the `brief` or `resolve` as typed, or
+  `tessr status words` for `find`. Through the MCP door, those reads and `list` are refused the same. `tessr status
+  words` exits 0 and prints `counter unknown (ledgers not fetched)`. `tessr system hint` is `unfetched` and has no item
+  of `words`. `tessr find adr` and `tessr brief ADR-1` answer, the second with the notice below.
+- **What it prints.** The notice is, on standard error, `tessr: notice[ledger]: words: this clone holds no ledger of
+  words, though docs/lexicon.md shows that its names moved after its declaration: this answer counts their numbers from
+  the rows that stand, and each may be another name's`, then `  next: fetch the ledgers: tessr system fetch; if this
+  notice stays: tessr explain E-ALLOC-ABSENT`. `--json`, and the answer of the MCP door, hold `"missing"`, the list
+  `[{"registry": "words", "landed": "docs/lexicon.md", "commit": <40 digits>}]`, the commit being the one that added
+  `Keel`. In `offline`, `tessr check` in each tree, the commit hook and `tessr status` exit 0 and print it once, and so
+  does `tessr adopt docs/lexicon.md --plan`.
+- **A fetch that answers without it.** With the Ledger of `words` deleted on the remote before `me` ever fetched it, as
+  in a fork, `tessr find` of the three forms above, `tessr brief Keel`, `tessr brief ADR-1` and `tessr resolve WORD-1`
+  exit 0 and carry the notice, `Keel` being `WORD-1`. `tessr brief WORD-2` and `tessr resolve WORD-2` exit 2 with
+  `E-CHECK-LEDGER`, and the `next:` of the clause below. `tessr system hint --json` of a text that names `Keel` holds
+  that list under `"missing_ledgers"`, and its printed note names `Keel` and no number. In Local mode, so does a second
+  clone of a repository whose first one holds the ledgers, its `next:` being `tessr explain E-ALLOC-ABSENT`.
+- **No file.** In `offline`, in the fork and in that Local mode clone, `tessr system graph` and `tessr kb export` of a
+  view that includes `"*"` exit 2 with `E-CHECK-LEDGER` at `refs/tessera/alloc/words`, and no file is written. The
+  `next:` is that of the notice, with `refusal` in the place of `notice`.
+- **Nothing bound yet.** Where `[global]` lands with the rows of `Vault` and `Keel` and nobody converges it, `offline`
+  answers `tessr find words Keel` and `tessr resolve WORD-2` with `Keel` as `WORD-2`, exit 0, with no notice, and `tessr
+  kb export` writes its file. So it does after a commit that changes only a Meaning. Once a convergence has run, the
+  numbers are the same.
+- **What moves the names.** From that state, each of these alone, landed with no Ledger, makes the first command of the
+  offline clause refuse: a row added, removed, or put above another; a name listed in the `names` of `adr`; the order of
+  two declaring files that hold a row each; `[global]` taken out, then declared again with the same rows, `"landed"`
+  being then `.tessera/registries.toml`; and a commit that adds a row followed by one that removes it. A clone of depth
+  1 that holds the Ledger of `adr` refuses it too. With a row added, then a Horizon declared at a later commit, it is
+  refused.
+- **A branch.** With the last commit of the colleague on a branch that `offline` checks out, `tessr find words Keel` is
+  refused the same. `tessr check` there exits 0 and prints no notice.
+- **An older Ledger.** With `me` at the Ledger of `Vault` and `Keel`, the colleague binds `Reed`, `WORD-3`, and `Quill`,
+  `WORD-4`, and removes the row of `Reed`. After a `git pull` with no fetch, and offline, no answer gives `Quill` a
+  number, `tessr brief Quill` exits 1 with `E-ENTRY-UNREGISTERED`, `Keel` is `WORD-2`, and no notice is printed.
+- **The cost.** In a clone that holds every Ledger, with a new engine and a Derived index that the same command has
+  filled, `tessr find words Keel` starts at most 30 git processes, `tessr brief Keel` 17, `tessr resolve WORD-2` 13,
+  `tessr status` 15, `tessr check` 17 and `tessr check --tree HEAD` 12, with 1 commit that moved the names after the
+  declaration as with 9. In `offline`, `tessr find words Keel` starts as many with 1 such commit as with 9.

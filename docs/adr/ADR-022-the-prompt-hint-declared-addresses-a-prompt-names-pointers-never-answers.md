@@ -984,8 +984,9 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   - **No read answers from a view that lacks it.** A read that needs a Ledger that a fetch could bring is refused
     `E-CHECK-LEDGER` at `refs/tessera/alloc/<key>`, wherever `brief` of an Address of that Registry is. An empty list,
     or `never allocated (counter 0)`, would state a fact of the remote that this clone cannot know, and an agent would
-    tell its user that the document does not exist. The Global registry is read the same: with no Ledger, the number of
-    a name is counted from the rows that stand, and is another's once a row has left.
+    tell its user that the document does not exist. The Global registry is read the same, though the row of a
+    name states no number: where its names have moved since its declaration (ADR-23.2.6), a fetch could bring its
+    Ledger, and a number counted from the rows that stand may be another name's.
   - **`brief`, `resolve`, `cites` and `citers`** need the Ledger of the Registry their argument names, by an Address or
     by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr resolve`
     in place of `tessr brief` for `resolve`.

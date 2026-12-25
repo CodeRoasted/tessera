@@ -204,6 +204,23 @@ names that refusal. Change the Registry's names first, in a commit of its own.
 Before a clone creates the Ledger, `check` judges against this creation's projection on the Judged tree. `--json`
 names it under `projected`, the commit convergence will write once the declaration has landed.
 
+A name's number is then a count of the rows. The count is right while the names have not moved since the commit that
+declared the Global registry. They have moved when any later commit of your Default branch, or the Judged tree, would
+bind other names or in another order; when an earlier commit had already declared that key or that prefix; or when your
+clone lacks the history that would tell. A change of a Meaning moves nothing. Where they have moved and your clone lacks
+the Ledger:
+
+| Command | A fetch could bring the Ledger | The fetch found none, or Local mode |
+|---|---|---|
+| a read that needs the number: `find`, `status <key>`, `brief` and `resolve` | fetches once; offline, refused `E-CHECK-LEDGER`, and `status <key>` prints `counter unknown (ledgers not fetched)` | answers, with `notice[ledger]` |
+| `check`, and the commit hook, which does not fetch for it | judges, with `notice[ledger]` when the fetch fails | judges, with `notice[ledger]` |
+| `tessr kb export` and `tessr system graph` | refused `E-CHECK-LEDGER` | refused `E-CHECK-LEDGER` |
+
+`check`, the hook and `tessr status` print the notice only for names that moved on your Default branch. `--json` lists
+the Global registry under `missing` (`missing_ledgers` for the Prompt hint): `landed` is the file that shows the move,
+and `commit` the oldest commit where it does, null when none does. Start the numbers with `tessr setup converge`
+(UGD-17.7) and the notice ends.
+
 ### 5.3. A Registry declared, edited or removed
 
 Such a change is judged with its own configuration (UGD-7.1), and each part has its Ledger act before the commit lands.
