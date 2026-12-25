@@ -605,7 +605,7 @@ def replaces(old: str, new: str, table: str = "") -> Callable[[str], str]:
     return change
 
 
-def merges(ours: Sequence[Step], theirs: Sequence[Step], merged: Step) -> Callable:
+def merges(ours: Sequence[Step], theirs: Sequence[Step | Callable], merged: Step) -> Callable:
     """The steps `theirs` landed on a branch that leaves here, `ours` on the Default branch, and the branch merged
     there, `merged` being what the merge commit holds."""
     def act(world, pub: Path) -> None:
@@ -622,10 +622,12 @@ def merges(ours: Sequence[Step], theirs: Sequence[Step], merged: Step) -> Callab
 
 
 def synced(world, pub: Path) -> None:
-    """What landed on `pub`'s Default branch recorded in its Ledger by `tessr sync`, and what the sync wrote landed."""
+    """What landed on `pub`'s Default branch recorded in its Ledger by `tessr sync`, and what the sync wrote, if
+    anything, landed."""
     world.git(pub, "push", "-q", "origin", "main")
     ok(world.tessr(pub, "sync"), "pub's sync")
-    world.commit_all(pub, "pub: what tessr sync wrote")
+    if world.git(pub, "status", "--porcelain"):
+        world.commit_all(pub, "pub: what tessr sync wrote")
 
 
 def many(world, parents: Sequence[Sequence[int]], histories: dict[str, NamedTuple]) -> Scopes:
