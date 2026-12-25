@@ -17621,6 +17621,8 @@ each `section` line records its body.
   - `First` replaces `Second` at `.2` with no line, then moves to `.3` with its line;
   - `.2` and `.3` hold two sections of one title and two bodies, or of two titles and one body, and the second takes `.2`
     with no line, the first deleted or given `.3`, then moves to a free Address with its line;
+  - `.3` is given twice, once to a section of `Second`'s title and another body, which then takes `.2` with no line and
+    moves to a free Address with its line;
   - `Second` moves to `.3` with its line, `Third` is written at `.2`, then is deleted with no line;
   - `Second` is renamed and edited in one commit with no `confirm` line, then moves;
   - `Second` moves to `.3` with its line and, in the same commit, a section of the same title and another body takes
@@ -17646,8 +17648,9 @@ each `section` line records its body.
 On the scopes fixture AC-423 describes, `pub` having moved `ADR-1.2` to `ADR-1.3` with its line, `priv` having fetched
 it and citing `pub::ADR-1.2`, with each git process recorded:
 
-- `tessr check`, `tessr check --tree staged`, the commit hook, `tessr sync`, `tessr brief pub::ADR-1.2`, the MCP door
-  and the language server ask `pub`'s remote for no history, and `tessr sync` leaves the citation as written.
+- `tessr check`, `tessr check --tree staged`, every hook that `tessr setup hooks` writes, `tessr sync`, `tessr brief
+  pub::ADR-1.2`, the MCP door and the language server ask `pub`'s remote for no history, and `tessr sync` leaves the
+  citation as written.
 - `tessr fix` asks for none where `priv` cites no moved section of `pub`, or where the only Citation of one is in a debt
   file, or outside the paths it is given. With 40 citations of 3 moved sections, it makes at most three fetches.
 - With a remote that admits partial fetches and a git that obeys `GIT_NO_LAZY_FETCH`, the first fetch brings no file
@@ -17662,8 +17665,15 @@ it and citing `pub::ADR-1.2`, with each git process recorded:
 - Nothing is proved, and no file is written, where `pub`'s remote is gone, asks for a credential, is a clone of depth 1,
   no longer gives the fetched commit, or is still sending after 60 s, and where any git process of the read fails. The
   run then ends within 70 s, with the answer of a rewrite that is not proved, and no git process it started is left.
+- Where one commit of `pub` replaces the document with 8,000 copies of it, the next moves each copy, and a third puts the
+  document back, nothing is proved, and the engine's memory peaks under 500 MB.
 - The same holds where the tip the store kept as the previous one is not in the history of the fetched tip.
 - A `tessr mint` sent while the history is read answers with no wait for it.
+- Where `pub` moves the section again and `priv` fetches it during the read, `tessr fix` writes no file, its refusal
+  holds `pub's history cannot be read whole (a change, or a stop of the engine, interrupted its read: run
+  tessr fix again)`, and another `tessr fix` writes the new rewrite.
+- While a git process of the read does not end, `tessr system engine stop` exits 0 within 10 s, and a `tessr mint` then
+  grants a number. The `tessr fix` writes no file, and its refusal holds the same words.
 
 ## AC-draft-17c682-3 — A foreign rewrite that is not proved is left to a person, with the candidate, its title and one command to run
 
@@ -17678,12 +17688,15 @@ moved to `ADR-1.3` with its line, `priv` having fetched `pub` and citing `pub::A
   brief pub::ADR-1.3`. It writes no file and exits 1.
 - That `next:`, pasted in bash and in zsh, exits 0 and prints the title `First`.
 - `tessr check` then prints what it printed before, byte for byte.
-- `tessr fix --json` lists both citations under `unproved`, and `fix_plan.rewrites` marks each `"planned": false`.
-- With both citations in a file `citations.debt` lists, `tessr fix <that file>` prints the same refusal and exits 0.
+- `tessr fix --json` lists both citations under `unproved`, each with `"debt": false`, and `fix_plan.rewrites` marks
+  each `"planned": false`.
+- With both citations in a file `citations.debt` lists, `tessr fix <that file>` prints the same refusal and exits 0, and
+  `--json` gives each `"debt": true`.
 - Once `priv` writes `pub::ADR-1.3` by hand in both places, `tessr check` exits 0 and `tessr fix` prints `fixed: 0
   rewritten, 0 left`.
 - With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the
   user and the password of a URL removed; with an object of the history missing, `pub's history cannot be read whole (an
-  object of it is missing)`; with a history that takes more than 60 s, `pub's history takes longer to read than fix
+  object of it is missing)`; with a version of the document of more than 8 MB, `pub's history cannot be read whole (it
+  is past the limits of fix)`; with a history that takes more than 60 s, `pub's history takes longer to read than fix
   waits (60 s)`; with one rewritten, `pub's history was rewritten after ` and the previous tip. Where the line records
   no body and `First` stood at `ADR-1.2` with two bodies, it holds `its line does not say which "First" left ADR-1.2`.

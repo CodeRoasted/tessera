@@ -769,8 +769,9 @@ or `debt`), and these fields:
   "rewrites", "planned", "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old",
   "new"}` (`tessr help fix`).
 - `"unproved"`, the findings of another project's sections whose rewrite is not proved (UGD-8.2.4.1), one per Citation,
-  each with its `suggestions`, and `[]` when there is none. `rewrites` holds each with `"planned": false`, as it holds
-  one of a choice, which `unproved` does not list. `not_planned` counts none of them.
+  each with its `suggestions` and `"debt"`, and `[]` when there is none. `"debt"` is true where `citations.debt` lists
+  its file: such an item does not set the exit. `rewrites` holds each with `"planned": false`, as it holds one of a
+  choice, which `unproved` does not list. `not_planned` counts none of them.
 - `"plan"`, and `"written"`, the files written, empty on a plan.
 - `"next"`, the `git add` of each file written and of each file whose change a rewrite follows and the index does not
   hold yet. It is null when the run wrote none.

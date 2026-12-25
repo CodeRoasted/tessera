@@ -394,7 +394,8 @@ may filter on and what each filter leaves, with no text.
   not proved are counted apart on the `fix:` or `fixed:` line, `, <n> not proved (each is printed below)`, right after
   the count of those not planned or left, and `fix` then exits 1, unless each is in a debt file, since debt never sets
   the exit (section 2.25.7). Their refusals are the only findings `fix` prints: `check` does not read what proves them,
-  so it cannot list them.
+  so it cannot list them. `--json` lists them in `"unproved"`, one per Citation, each with `"debt"`, true where
+  `citations.debt` lists its file.
 - **A rewrite onto a removed or retired Entry is withheld** (built on 2026-11-18; RUL-167.1): it is one of a choice,
   listed and never written, and `fix_plan.rewrites` marks each item `"planned"` (section 2.24.1).
 - **`tessr fix --plan`** prints that diff and writes nothing, in `check --fix-plan`'s form, which `git apply`
