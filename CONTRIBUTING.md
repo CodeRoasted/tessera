@@ -113,6 +113,162 @@ A run that stopped part way is run again: the run's "Re-run", or **Actions → v
 of the highest pull request to validate. A number already granted stays granted, and the next run takes the stack where
 the one before left it. Moving `TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
 
+## The command /mnemosyne
+
+The owner comments `/mnemosyne`, that word alone, on an open pull request. Mnemosyne, one agent on the Claude Platform,
+reads what the pull request changes in the knowledge files (`docs/`, `src/tessr/manual/`, the readme, this file and
+`AGENTS.md`) and answers in one comment: where the changed texts contradict each other or the records. It is advice: it
+approves nothing, blocks nothing and writes nothing in the repository. An eye on the comment says that it reads, and the
+answer comes within a quarter of an hour. Anybody else's comment starts nothing and gets no answer.
+
+It reads the commit that is the head when the run starts, and the answer names it: a push made between the comment and
+that moment is read too. The same commit is not read twice. A call that is refused, too dear or failed says so in the
+same comment, with what it spent or may have spent. If GitHub takes no comment, the run's log holds the answer: read it
+there, and do not pay for it again.
+
+`ci/mnemosyne.md` is what the agent is told. `.github/workflows/mnemosyne.yml` holds the two caps.
+
+**What it can cost.** The caps stop the next request to the model, never the one in flight, and the platform has no
+setting that bounds what one request reads or writes. A text written to make the agent spend could reach the worst case.
+
+| | The cap | The worst case |
+|---|---|---|
+| A call, `USD_PER_CALL` | $1.50 | $5.28: the cap, then one request that reads a whole context ($2.50) and writes the longest answer ($1.28) |
+| A day, `USD_PER_DAY` | $5.00 | $8.78: $3.50 already spent, then one call at its worst |
+
+These are the prices of Claude Sonnet 5.6 in December 2026; the time a session runs adds two or three cents. A day
+begins at midnight UTC, so two days' money can go in one hour. The day's worst case supposes that no earlier reading
+still runs: one that could not be stopped, which its comment says, counts for $1.50 until it ends. **The real ceiling is
+the monthly limit of step 1.**
+
+### Set it up
+
+Once, by the owner, in this order: the limit on the money comes first, the switch last. There is no key to keep: GitHub
+signs who runs, and the platform admits that run alone. Until step 4 is done, a call answers "turned off" and spends
+nothing.
+
+1. **A workspace of its own, with a monthly limit.** In the Claude Console, open
+   [Workspaces](https://platform.claude.com/settings/workspaces), **Create workspace**, and name it `mnemosyne`. Put
+   nothing else in it: the day's cap counts every session it holds. Copy its id, `wrkspc_…`.
+
+   Then open [Spend limits](https://platform.claude.com/spending/spend-limits). Under **Workspace limits**, select
+   `mnemosyne`, click **Set limit** beside **Monthly spend limit**, and give the most you accept to lose in a month.
+
+   *Right when:* you load that page again, select `mnemosyne`, and read your amount beside **Monthly spend limit**. **Do
+   not go on without it:** a workspace with no limit has the organization's.
+
+2. **The agent and its environment.** They are two empty shells: each call sends the prompt, the model and the tools
+   this repository holds. Use a terminal of your own, on a machine where no agent works. First see which profile is
+   active:
+
+   ```bash
+   ant profile list
+   ```
+
+   *Right when:* it prints your profiles, a `*` before the active one, most often `default`, or says that there is none.
+   Remember that name. Then sign in, with the workspace's id in the place of `wrkspc_…`:
+
+   ```bash
+   ant auth login --profile mnemosyne --workspace-id wrkspc_…
+   ant --profile mnemosyne beta:agents create --name mnemosyne-command --model claude-sonnet-5-6
+   ant --profile mnemosyne beta:environments create --name mnemosyne-command --config '{type: cloud, networking: {type: limited}}'
+   ```
+
+   *Right when:* the browser says that you are signed in, the second command prints an `id` that begins with `agent_`,
+   and the third one that begins with `env_`. Copy both. Without `--config`, the agent's container reaches the whole
+   network. Look at what you made:
+
+   ```bash
+   ant --profile mnemosyne beta:environments retrieve --environment-id env_…
+   ```
+
+   *Right when:* `networking` says `limited`, with no host in `allowed_hosts` and neither `allow_package_managers` nor
+   `allow_mcp_servers` true. Each call checks it again, and refuses to read otherwise.
+
+   **End the sign-in now.** It is the active one for every program of this machine that uses Claude's tools, and what it
+   spends counts in no cap but the monthly limit:
+
+   ```bash
+   ant auth logout --profile mnemosyne
+   ant profile activate default
+   ant profile list
+   ```
+
+   Write the name you remembered if it was not `default`. *Right when:* the first command says `Logged out of profile
+   "mnemosyne"` with no warning above it, and the last shows the `*` before your own profile. A warning that it `could
+   not revoke` means that the sign-in still lives on the platform: sign in and log out again. If you had no profile, the
+   second command says that `default` doesn't exist, and nothing more is needed.
+
+3. **The rule that admits the run.** On the Console's [Workload
+   identity](https://platform.claude.com/keys/workload-identity) page, click **Connect workload**, then **GitHub
+   Actions**. Give the workspace `mnemosyne` alone, the scope `workspace:developer`, a lifetime of 600 seconds and this
+   match, as it stands. The numbers are the organization's, the repository's and the owner's:
+
+   ```json
+   {
+     "subject_prefix": "repo:CodeRoasted@285715596/tessera@1482016076:environment:mnemosyne",
+     "audience": "https://api.anthropic.com",
+     "claims": {
+       "actor_id": "268995561",
+       "event_name": "issue_comment",
+       "workflow_ref": "CodeRoasted/tessera/.github/workflows/mnemosyne.yml@refs/heads/main"
+     }
+   }
+   ```
+
+   *Right when:* the rule, opened again, shows these five values, that scope and that one workspace. Copy its id,
+   `fdrl_…`, and the organization's, on the [Organization](https://platform.claude.com/settings/organization) page.
+
+4. **The switch.** First, on each machine where agents work, `gh auth status` lists no login of the owner's; if it does,
+   `gh auth logout --hostname github.com --user <the owner's login>`. Whoever holds that login calls as the owner, and
+   approves as him.
+
+   In the repository on GitHub, **Settings → Environments**. If `mnemosyne` is not listed, **New
+   environment**, with that name. If it is, open it: a call made too early has GitHub create it, with no rule. Either
+   way, under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. Then,
+   under **Environment variables**, not secrets, add the four:
+
+   | Name | Value |
+   |---|---|
+   | `ANTHROPIC_ORGANIZATION_ID` | the organization's id |
+   | `ANTHROPIC_FEDERATION_RULE_ID` | `fdrl_…` |
+   | `MNEMOSYNE_AGENT_ID` | `agent_…` |
+   | `MNEMOSYNE_ENVIRONMENT_ID` | `env_…` |
+
+   They are names, not keys, and a public log may show them. *Right when:* the page, loaded again, shows `main` as the
+   one branch allowed, and the four variables.
+
+5. **A first call,** which is paid. Comment `/mnemosyne` on a small pull request that changes a file of `docs/`. *Right
+   when:* an eye appears on your comment, then an answer that says what it cost, and the Console shows one session in
+   the workspace. "Does not admit this run" means that step 3 is not right; the comment links the page that says why.
+
+   An answer does not prove the rest: it comes just as well with no monthly limit, a rule that admits too much, or an
+   environment open to every branch. Load the pages of steps 1, 3 and 4 once more.
+
+   **Never re-run a call from the Actions page:** comment again. A run started again can pay for a second reading.
+
+### Turn it off
+
+The first line is enough to stop new calls. To stop everything, do all five, in this order:
+
+1. **The workflow:** on GitHub, **Actions → mnemosyne → Disable workflow**. *Right when:* the page says that the
+   workflow is disabled. The runs it had already started, or put in the queue, go on.
+2. **The runs:** on the same page, open each run that is queued or in progress, and **Cancel workflow**. A run that is
+   cancelled while it reads stops its session and says so in its comment. *Right when:* no run is queued or in progress.
+3. **The rule:** on the Console's [Workload identity](https://platform.claude.com/keys/workload-identity) page, archive
+   it. No run is admitted from then on; one admitted before keeps its access for ten minutes at most.
+4. **A session still running,** if the comment of a cancelled run does not say that it was stopped. It would go on to
+   its cap. Sign in as in step 2 of the setup, then:
+
+   ```bash
+   ant --profile mnemosyne beta:sessions list --status running --status rescheduling
+   ant --profile mnemosyne beta:sessions:events send --session-id sesn_… --event '{type: user.interrupt}'
+   ```
+
+   *Right when:* the first command, run again a minute later, lists nothing.
+5. **The sign-in:** log out and make your own profile active, with the three commands that end step 2 of the setup.
+   *Right when:* they show what they show there.
+
 ## Where the code lives, and how to run the tests
 
 `src/tessr/` holds `__init__.py` (the version constants), `__main__.py` (`python -m tessr` runs the CLI) and nine
@@ -190,7 +346,7 @@ refuses to run until you correct its line. When such a test skips, or the prefli
 make the list again with `tools/preflight_select.py`, which reads the seconds of a recent green run, the faults of
 `tools/mutation/` and the last red runs.
 The tests of the validator are left to their part, since they alone would outgrow it (`LATER`,
-`tests/support/preflight.py`).
+`tests/support/preflight.py`), and so is every test marked `slow`, changed or not.
 
 **The linter runs before the suite.** The first check of the preflight, and of each part, is
 `ruff check src tests tools ci`, at the version `.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
@@ -255,8 +411,14 @@ every slow test runs when the change names a path that can change their outcome:
   `.github/test-requirements.txt`, the tools' pins;
 - any file under `tests/` that holds a `slow` mark before or after the change.
 
-`.github/workflows/tests.yml` runs every test, both halves, on every dispatch by default and every night at 03:23 UTC,
-as `tools/suite.py --full` runs them.
+`.github/workflows/tests.yml` runs every test, both halves, on every pull request, every push to the Default branch,
+every dispatch by default and every night at 03:23 UTC, as `tools/suite.py --full` runs them. There the slow half is
+divided over four runners, `slow-1` to `slow-4`, by the seconds of `SLOWEST` (`tests/support/order.py`), each test still
+alone on its machine. A new slow test joins with no list to edit: it counts as the mean of the others. The parallel half
+is cut in eight parts, `1` to `8`. Any part that reaches 40 min fails the test that runs on each of its workers, by its
+name, with the seconds it took (`--limit`, `tests/support/limit.py`), before the job's limit of 50 min cancels it without
+a word. Do what its `next:` line says: split a test that fills the part alone, or raise `SHARDS` or `SLOW_SHARDS` and name
+one more part in the matrix.
 
 **The full suite runs every 20 commits or 4 hours, and a red one stops the landings.** The full run is both halves
 over every test, its scratch on disk, the filesystem users have. `tools/suite.py` records its verdict, by the commit
