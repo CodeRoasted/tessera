@@ -1,4 +1,4 @@
-"""The repair a finding of rewritten work prints (ADR-6.2, AC-draft-0b0003-1): run as printed it writes the right address
+"""The repair a finding of rewritten work prints (ADR-6.2, AC-640): run as printed it writes the right address
 and no other byte, and no second run moves the Citation again. A line of O is known by its place among the lines alike:
 the repair of the row `- DEC-1.1` writes the bytes of the row `- DEC-1.2`. And the lines alike that have no match, which a
 notice names where one of them can be wrong. Random histories: test_check_was_property.py."""
@@ -29,7 +29,7 @@ def run(here, command: str) -> None:
 
 @pytest.mark.parametrize("notes, right", [(CITING, "Alpha is DEC-1.2.\n"), (ROWS, RIGHT)], ids=["sentence", "rows"])
 def test_the_printed_repair_is_run_twice_and_once_after_the_commit(world, notes, right):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = rebased(world, notes)
     command = printed(here.check_lines("--was", old, code=1)[1])
     assert command == f"tessr fix --was {old[:12]}"
@@ -46,7 +46,7 @@ def test_the_printed_repair_is_run_twice_and_once_after_the_commit(world, notes,
 
 
 def test_the_plan_prints_the_rewrite_and_writes_nothing(world):
-    # refs: AC-draft-0b0003-1
+    # refs: AC-640
     here, old = rebased(world)
     planned = here.tessr("fix", "--plan", "--was", old)
     assert "-Alpha is DEC-1.1.\n+Alpha is DEC-1.2.\n" in planned.out, planned.out + planned.err
@@ -54,7 +54,7 @@ def test_the_plan_prints_the_rewrite_and_writes_nothing(world):
 
 
 def test_two_citations_side_by_side_are_repaired_each_to_its_own(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = rebased(world, "- DEC-1.1, DEC-1.2\n- DEC-1.2, DEC-1.1\n")
     assert [(place, expected) for _, place, expected, _ in here.told(old)] == [
         ("notes.md:1:12", "DEC-1.3"), ("notes.md:1:3", "DEC-1.2"), ("notes.md:2:12", "DEC-1.2"), ("notes.md:2:3", "DEC-1.3")]
@@ -64,7 +64,7 @@ def test_two_citations_side_by_side_are_repaired_each_to_its_own(world):
 
 
 def test_the_repair_of_a_renumbered_citation_run_as_printed(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2, ADR-26.2.24.7
+    # refs: AC-640, ADR-6.2, ADR-26.2.24.7
     """No section is proven to be the one that was cited: the author gives the address, and the command does the rest."""
     here, old = rebased(world, after=listing("New.", "Alpha, at last."))
     [_, step] = here.check_lines("--was", old, code=1)
@@ -76,7 +76,7 @@ def test_the_repair_of_a_renumbered_citation_run_as_printed(world):
 
 
 def test_a_row_corrected_by_hand_is_the_authors_and_the_other_alone_is_asked_about(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = rebased(world, ROWS)
     here.write({NOTES: "- DEC-1.2\n- DEC-1.2\n"})
     assert here.told(old, "worktree") == ROWS_STALE[1:]
@@ -87,7 +87,7 @@ def test_a_row_corrected_by_hand_is_the_authors_and_the_other_alone_is_asked_abo
 # -- the lines alike ---------------------------------------------------------------------------------------------------------
 
 def test_a_row_alike_added_after_the_rebase_leaves_the_rows_to_the_notice(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2, UG-10.2
+    # refs: AC-640, ADR-6.2, UG-10.2
     here, old = rebased(world, ROWS + "\nAlpha is DEC-1.1.\n")
     here.commit({NOTES: ROWS + "- DEC-1.1\n\nAlpha is DEC-1.1.\n"}, "a third row")
     lines = here.check_lines("--tree", "HEAD", "--was", old, code=1)
@@ -98,7 +98,7 @@ def test_a_row_alike_added_after_the_rebase_leaves_the_rows_to_the_notice(world)
 
 
 def test_the_notice_of_three_rows_accuses_none_and_its_command_shows_both_sides(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2, UG-10.2
+    # refs: AC-640, ADR-6.2, UG-10.2
     here, old = rebased(world, ROWS)
     here.commit({NOTES: ROWS + "- DEC-1.1\n"}, "a third row")
     lines = here.check_lines("--tree", "HEAD", "--was", old)
@@ -108,7 +108,7 @@ def test_the_notice_of_three_rows_accuses_none_and_its_command_shows_both_sides(
 
 
 def test_one_row_left_of_two_is_named_in_the_words_for_one(world):
-    # refs: AC-draft-0b0003-1
+    # refs: AC-640
     here, old = rebased(world, ROWS)
     here.commit({NOTES: "- DEC-1.2\n"}, "a row dropped")
     assert here.check_lines("--tree", "HEAD", "--was", old) == [*alike(old, 1), anchor("DEC-1.2")]
@@ -120,7 +120,7 @@ def test_one_row_left_of_two_is_named_in_the_words_for_one(world):
     ({DEC_1: listing("Alpha.", "Beta.", "Gamma.")}, ROWS + "- DEC-1.3\n"),
 ], ids=["main-unchanged", "another-document", "an-address-new-to-the-old-tip"])
 def test_no_notice_where_no_title_of_the_rows_changed(world, after, notes):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """Beside the same history with the item inserted, whose notice is due."""
     here = desk(world)
     old = here.topic({NOTES: ROWS})
@@ -139,7 +139,7 @@ BODY = "# Notes\n\nOne line.\nAnother line.\nA third line.\nA fourth line.\n\n"
 @pytest.mark.parametrize("path, shown", [pytest.param("renamed.md", "renamed.md", marks=pytest.mark.slow), ("two words.md", "'two words.md'")],
                          ids=["plain", "a-space"])
 def test_the_command_names_a_file_that_main_renamed_by_both_its_names(world, path, shown):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here = desk(world)
     here.land({NOTES: BODY})
     old = here.topic({NOTES: BODY + ROWS})
@@ -176,7 +176,7 @@ def test_nothing_is_said_of_a_file_whose_rows_the_old_tip_did_not_hold(world):
 
 
 def test_the_rows_of_main_beside_the_authors_are_neither_matched_nor_moved(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """`main` holds rows alike above the author's, right in its own tree: they count for nothing in the match."""
     parts = "# Theirs\n\n{}\n# Mine\n\n{}"
     here = desk(world)
@@ -191,7 +191,7 @@ def test_the_rows_of_main_beside_the_authors_are_neither_matched_nor_moved(world
 
 
 def test_an_unchanged_main_asks_nothing(world):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2
+    # refs: AC-640, AC-641
     here, old = forked(world, ROWS, after=BEFORE.replace("Rules", "The rules"))
     here.must(*UNHOOKED, "rebase", "-q", "main")
     assert here.check_lines("--tree", "HEAD", "--was", old) == []

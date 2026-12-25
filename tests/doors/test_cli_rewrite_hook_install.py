@@ -146,7 +146,7 @@ def test_the_plan_to_clear_lists_it_and_the_guides_line_removes_the_four(world):
 # -- each kind of clone ----------------------------------------------------------------------------------------------------------
 
 def test_a_rebase_in_a_linked_worktree_speaks_and_its_command_repairs_there(world):
-    # refs: AC-draft-0b0003-2, AC-draft-0b0003-1
+    # refs: AC-641, AC-640
     here, old = forked(world)
     here.must("switch", "-q", "main")
     beside = here.repo.parent / "beside"
@@ -159,7 +159,7 @@ def test_a_rebase_in_a_linked_worktree_speaks_and_its_command_repairs_there(worl
 
 
 def test_a_rebase_in_a_tree_that_drafts_speaks_and_a_citation_of_a_draft_keeps_its_verdict(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here = desk(world)
     here.must("switch", "-q", "-c", "topic")
     for argv in (("draft", "start"), ("mint", "dec", "Later")):

@@ -1,4 +1,4 @@
-"""One branch written again several times in a row (ADR-6.2, AC-draft-0b0003-3): random lives of a clone and of its tagged
+"""One branch written again several times in a row (ADR-6.2, AC-642): random lives of a clone and of its tagged
 twin (support/meant.py). Their author edits the text git left him, goes back with `git reset`, amends, rebases, merges and
 squashes, reads what the hooks print, and corrects each wrong line, or keeps it for the item it names now. A citing line
 that is wrong while nothing says so counts as a fault, but where one of the limits the documents state holds of it: each is

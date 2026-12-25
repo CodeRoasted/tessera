@@ -1,5 +1,5 @@
 """No citing line that a rewritten work left wrong passes in silence, and none that is right is refused by the rule (ADR-6.2,
-AC-draft-0b0003-1): random histories whose lines carry what their author meant (support/meant.py), through each way git
+AC-640): random histories whose lines carry what their author meant (support/meant.py), through each way git
 writes a work again, the hooks run by git. What the contract states as a limit is counted under its name; anything else
 fails. A pull request plays a few histories of each operation, the slow part many."""
 
@@ -93,7 +93,7 @@ def hook_agrees(twins: Twins, history: History) -> None:
 @pytest.mark.parametrize("operation", OPERATIONS)
 @pytest.mark.parametrize("seeds", SEEDS)
 def test_no_line_is_left_wrong_in_silence_and_none_that_is_right_is_refused(world, seeds, operation):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-640, AC-641, ADR-6.2
     twins, seen, wrongs = Twins(desk(world)), Counter(), []
     for seed in seeds:
         try:

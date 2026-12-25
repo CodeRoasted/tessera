@@ -923,7 +923,7 @@ NAME_NOTICE = "tessr: notice[name]: "
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
 REWRITE_NOTICES = ("tessr: notice[rewrite]: ", "tessr: notice[squash]: ", "tessr: notice[anchor]: ")
-"""The notices of work that git wrote again (ADR-6.2, AC-draft-0b0003-1 to -3): the lines alike that were not matched, the
+"""The notices of work that git wrote again (ADR-6.2, AC-640 to -3): the lines alike that were not matched, the
 lines of a squash kept as written, and the Anchor offered; of `check` and the commit hook."""
 FLOOR_NOTICE = "tessr: notice[floor]: "
 """A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every

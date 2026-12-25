@@ -1,4 +1,4 @@
-"""What git's `post-rewrite` hook says of a line that a rebase brings back (ADR-6.2, ADR-26.2.18, AC-draft-0b0003-2): a
+"""What git's `post-rewrite` hook says of a line that a rebase brings back (ADR-6.2, ADR-26.2.18, AC-641): a
 correction lost with the merge or the commit that held it, a colleague's branch merged into the work, and the old tip that
 git kept, named whatever the list of rewritten commits leaves out. The rule itself: test_check_was_dropped.py."""
 
@@ -20,7 +20,7 @@ def told(old: str) -> list[str]:
 @pytest.mark.parametrize("after", [(), ({"other.md": "Not cited.\n"},), ({"other.md": "Not cited.\n"}, {"last.md": "Last.\n"})],
                          ids=["the-merge-last", "one-commit-after", "two-commits-after"])
 def test_a_correction_lost_with_its_merge_is_told_with_the_tip_the_branch_had(world, after):
-    # refs: AC-draft-0b0003-2, ADR-6.2, ADR-26.2.18, UG-10.2
+    # refs: AC-641, ADR-6.2, ADR-26.2.18, UG-10.2
     here, old = corrected(world, after=after)
     lines = here.said("rebase", "--force-rebase", "main")
     assert here.read() == CITING
@@ -43,7 +43,7 @@ def test_a_row_that_is_back_beside_a_new_one_is_said_by_the_hook_which_then_ends
 
 @pytest.mark.parametrize("last", [True, False], ids=["the-last", "not-the-last"])
 def test_a_correction_whose_commit_the_author_drops_is_told_with_the_tip_the_branch_had(world, last):
-    # refs: AC-draft-0b0003-2, ADR-6.2, ADR-26.2.18
+    # refs: AC-641, ADR-6.2, ADR-26.2.18
     here, _ = forked(world)
     here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-edit", "main")
     old = here.commit({NOTES: RIGHT}, "the correction")
@@ -55,7 +55,7 @@ def test_a_correction_whose_commit_the_author_drops_is_told_with_the_tip_the_bra
 
 
 def test_the_command_that_the_hook_prints_repairs_the_line_for_good(world):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2
+    # refs: AC-640, AC-641
     here, _ = corrected(world)
     lines = here.said("rebase", "--force-rebase", "main")
     assert len(lines) == 4, f"the rebase says nothing of the line that is back: {lines}"
@@ -69,7 +69,7 @@ def test_the_command_that_the_hook_prints_repairs_the_line_for_good(world):
 
 
 def test_an_old_work_that_cites_two_sections_on_the_line_is_said_and_the_hook_exits_0(world):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-640, AC-641, ADR-6.2
     here = desk(world)
     old = here.topic({NOTES: "See DEC-1.2.\n"}, {NOTES: "See DEC-1.1.\n"}, {NOTES: "Nothing.\n"})
     here.land({DEC_1: SHIFTED})
@@ -80,7 +80,7 @@ def test_an_old_work_that_cites_two_sections_on_the_line_is_said_and_the_hook_ex
 
 
 def test_commits_put_in_another_order_are_told_of_the_right_line_that_check_refuses(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here = desk(world)
     old = here.topic({DEC_1: SHIFTED}, {NOTES: RIGHT})
     before = here.at("HEAD~2")
@@ -128,7 +128,7 @@ def test_a_kept_tip_that_does_not_hold_the_whole_list_is_not_used(world):
 
 
 def test_a_branch_that_merged_a_colleagues_is_told_once_with_the_merge_as_its_tip(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2, ADR-26.2.18
+    # refs: AC-641, ADR-6.2, ADR-26.2.18
     """The colleague's branch cites sections too: one finding for each line, however many branches hold it."""
     here = desk(world)
     here.topic({NOTES: CITING})

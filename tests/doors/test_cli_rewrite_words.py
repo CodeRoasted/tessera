@@ -12,7 +12,7 @@ ANCHORED = "# DEC-1 — Rules\n\n- New.\n- {#alpha} Alpha.\n- {#beta} Beta.\n"
 
 
 def test_lines_of_two_sections_are_counted_and_shown_beside_the_old_tip_with_an_anchor(world):
-    # refs: ADR-6.2, AC-draft-0b0003-1, UG-10.2
+    # refs: ADR-6.2, AC-640, UG-10.2
     """Two sentences, each written for one item and then for another; the commit that rewrote them is dropped."""
     here = desk(world)
     old = here.topic({NOTES: "One is DEC-1.1.\n\nTwo is DEC-1.2.\n"}, {NOTES: "One is DEC-1.2.\n\nTwo is DEC-1.1.\n"})
@@ -26,7 +26,7 @@ def test_lines_of_two_sections_are_counted_and_shown_beside_the_old_tip_with_an_
 
 
 def test_rows_that_cite_headings_are_offered_no_anchor(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here = desk(world)
     rows = "- DEC-2.reach\n- DEC-2.reach\n"
     old = here.topic({NOTES: rows})
@@ -53,7 +53,7 @@ def test_the_anchor_that_is_offered_ends_the_question(world):
 
 
 def test_a_finding_then_the_notice_then_one_anchor_then_the_last_line(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     """A sentence that moved, and rows alike of which the solution of a conflict dropped one, in one rebase."""
     here = desk(world)
     here.land({"rows.md": "Rows.\n"})
@@ -69,7 +69,7 @@ def test_a_finding_then_the_notice_then_one_anchor_then_the_last_line(world):
 
 
 def test_two_right_lines_put_before_the_change_are_each_named_and_one_more_word_settles_each(world):
-    # refs: ADR-6.2, AC-draft-0b0003-2
+    # refs: ADR-6.2, AC-641
     here = desk(world)
     here.land({DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
     old = here.topic({DEC_1: listing("New.", "Alpha.", "Beta.", "Gamma.")}, {NOTES: "Alpha is DEC-1.2.\n\nAnd Beta, DEC-1.3.\n"})
@@ -93,7 +93,7 @@ def test_two_right_lines_put_before_the_change_are_each_named_and_one_more_word_
     ("Beta is DEC-1.2.\n", listing("Beta, at last."), "DEC-1.2", "if the section moved: {command}"),
 ], ids=["another-there", "nothing-there"])
 def test_the_words_of_an_address_whose_section_no_rewrite_is_proven_for(world, notes, after, address, choice):
-    # refs: ADR-6.2, ADR-26.2.24.7, AC-draft-0b0003-1
+    # refs: ADR-6.2, ADR-26.2.24.7, AC-640
     """Where another section holds the address, two meanings; where none does, the repair alone."""
     here, old = rebased(world, notes, after)
     command = f"tessr fix renumber --was {old[:12]} --plan {address}=<its new address>"

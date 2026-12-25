@@ -1,4 +1,4 @@
-"""What the fourth hook costs (ADR-26.2.18, AC-draft-0b0003-2), counted and never timed: an ordinary commit runs no git
+"""What the fourth hook costs (ADR-26.2.18, AC-641), counted and never timed: an ordinary commit runs no git
 process more, a line that a rebase brings back is looked for in the commits that changed its
 file and nowhere else, an amend that moves nothing judged asks the engine nothing, and the number of commits rebased adds no
 request, nor a git process for each.
@@ -48,14 +48,14 @@ def _ordinary(here, before: int) -> Counter:
 
 @pytest.mark.parametrize("before", [1, 60])
 def test_an_ordinary_commit_runs_no_git_process_more_however_many_commits_the_reflog_holds(world, before):
-    # refs: AC-draft-0b0003-2, AC-draft-0b0003-3, ADR-26.2.18, ADR-6.2
+    # refs: AC-641, AC-642, ADR-26.2.18, ADR-6.2
     counted = _ordinary(desk(world), before)
     more = counted - Counter(ORDINARY)
     assert not more, f"git processes started beyond the build before's: {more}, of {counted}"
 
 
 def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its_reset(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here = desk(world)
     if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
         pytest.skip("this git keeps no reflog in a reftable")
@@ -73,7 +73,7 @@ def test_a_clone_whose_refs_are_a_reftable_pays_two_processes_and_is_told_of_its
 
 
 def test_a_reftable_clone_whose_branch_keeps_no_reflog_is_told_nothing_and_the_command_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`HEAD` keeps one, so the step back is seen and nothing proves it: no error, and no word."""
     here = desk(world)
     if here.git("refs", "migrate", "--ref-format=reftable").returncode != 0:
@@ -95,7 +95,7 @@ def test_a_reftable_clone_whose_branch_keeps_no_reflog_is_told_nothing_and_the_c
 
 OTHER_WORK, WHERE_A_DOCUMENT_MOVED = 10, 40
 """The git processes more that a commit after a reset can start: one that writes none of the lines left, or writes them
-where no document moved; one that writes them where a document they cite has changed (AC-draft-0b0003-3)."""
+where no document moved; one that writes them where a document they cite has changed (AC-642)."""
 
 
 def after_resets(world, resets: int, kind: str) -> tuple[Counter, int]:
@@ -130,7 +130,7 @@ def after_resets(world, resets: int, kind: str) -> tuple[Counter, int]:
 
 @pytest.mark.parametrize("kind, bound", [("other", OTHER_WORK), ("same", OTHER_WORK), ("documents", WHERE_A_DOCUMENT_MOVED)])
 def test_a_commit_after_ten_resets_costs_what_it_costs_after_one(world, kind, bound):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     counted = {resets: after_resets(world, resets, kind) for resets in (0, 1, 10)}
     totals = {resets: sum(found.values()) for resets, (found, _) in counted.items()}
     print(kind, totals)
@@ -174,7 +174,7 @@ def _packs(here) -> None:
 
 @pytest.mark.parametrize("life", [_switches, _pulls, _merges, _packs], ids=lambda life: life.__name__.strip("_"))
 def test_who_never_rewrites_pays_nothing_whatever_the_reflog_holds(world, life):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The same commit, after the same life, costs what it costs in a clone that keeps no reflog."""
     counted = {}
     for kept in ("true", "false"):
@@ -213,7 +213,7 @@ def relayed(here, *argv: str, prints: int | None = 0) -> tuple[list[bytes], Coun
 
 @pytest.mark.parametrize("operation", ["amend", "rebase"])
 def test_a_rewrite_that_changes_no_judged_path_asks_the_engine_nothing(world, operation):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     here.land({NOTES: CITING})
     here.topic({"tool.bin": "\0one\n"})
@@ -236,7 +236,7 @@ def test_a_rewrite_that_changes_no_judged_path_asks_the_engine_nothing(world, op
 
 
 def test_a_rebase_of_fifty_commits_costs_what_a_rebase_of_one_costs(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     """And it reads no file but those the branch changed: `aside.md`, on `main`, cites sections too."""
     counted = {}
     here = desk(world)
@@ -262,7 +262,7 @@ def test_a_rebase_of_fifty_commits_costs_what_a_rebase_of_one_costs(world):
 
 
 def test_a_line_that_is_back_is_looked_for_in_the_commits_that_changed_its_file(world):
-    # refs: ADR-6.2, AC-draft-0b0003-2
+    # refs: ADR-6.2, AC-641
     """The merge that corrected the line is dropped, among one commit of another file or among forty: the same requests,
     and no git process for each commit."""
     counted = {}

@@ -29,7 +29,7 @@ def _again(here, files: dict[str, str], *how: str) -> list[str]:
     pytest.param(CITING, id="twice"),
     pytest.param(CITING + "\nMore of it.\n", id="twice-and-more-written")])
 def test_a_line_is_told_however_often_its_branch_was_reset(world, first):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The first reset moves nothing: the same line is committed again, for the same item."""
     here = desk(world)
     here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
@@ -58,7 +58,7 @@ def _written(here, files: dict[str, str], **options) -> list[str]:
 
 
 def test_the_reading_goes_past_an_amend_and_past_a_branch_that_is_packed(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = _reset(world, ("switch", "-q", "-c", "fresh"), ("pack-refs", "--all"))
     assert _written(here, {DEC_1: SHIFTED}) == []
     here.write({"plain.md": "Amended.\n"})
@@ -68,14 +68,14 @@ def test_the_reading_goes_past_an_amend_and_past_a_branch_that_is_packed(world):
 
 
 def test_a_line_told_is_not_told_again_when_its_file_is_written_again(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, _ = _reset(world)
     assert _written(here, {DEC_1: SHIFTED, NOTES: CITING}) != []
     assert _written(here, {NOTES: CITING + "\nMore of it.\n"}) == []
 
 
 def test_a_step_to_another_history_ends_the_reading_though_a_later_reset_is_read(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`topic` is put on `other`, two commits that neither hold it nor are held by it; then one more commit is made and left."""
     here = desk(world)
     here.must("switch", "-q", "-c", "other")
@@ -92,7 +92,7 @@ def test_a_step_to_another_history_ends_the_reading_though_a_later_reset_is_read
 
 @pytest.mark.parametrize("command", ["cherry-pick", "revert"])
 def test_the_commit_that_ends_a_cherry_pick_or_a_revert_is_told_nothing(world, command):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = _reset(world, old={"other.md": "Of the old work.\n"})
     here.commit({DEC_1: SHIFTED, "other.md": "One.\n"})
     if command == "revert":
@@ -106,7 +106,7 @@ def test_the_commit_that_ends_a_cherry_pick_or_a_revert_is_told_nothing(world, c
 
 
 def test_a_linked_worktree_is_told_of_its_own_reset_alone(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here = desk(world)
     aside = here.repo.parent / "aside"
     here.must("worktree", "add", "-q", "-b", "topic", str(aside))
@@ -126,7 +126,7 @@ def test_a_linked_worktree_is_told_of_its_own_reset_alone(world):
 # -- rows alike that nothing matches ---------------------------------------------------------------------------------------
 
 def test_rows_that_a_reset_leaves_unjudged_are_said(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here = desk(world)
     old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: ROWS})
     lines = _again(here, {DEC_1: SHIFTED, NOTES: ROWS + "- DEC-1.1\n"}, "--soft")
@@ -142,7 +142,7 @@ LISTED = "# Rules\n\n- DEC-1.1\n\nOne.\n\nTwo.\n\nThree.\n"
     pytest.param("Beta is DEC-1.3.\n", id="a-sentence"),
     pytest.param("- DEC-1.3\n", id="a-row-alike")])
 def test_a_row_that_is_back_is_told_whatever_was_written_after_its_correction(world, more):
-    # refs: AC-draft-0b0003-2, ADR-6.2, UG-10.2
+    # refs: AC-641, ADR-6.2, UG-10.2
     """The branch corrects its row in the merge of `main`, then writes one more line; a flat rebase drops the merge."""
     here, _ = forked(world, LISTED)
     here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
@@ -161,7 +161,7 @@ def test_a_row_that_is_back_is_told_whatever_was_written_after_its_correction(wo
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="a file the user cannot read")
 @pytest.mark.parametrize("path", ["logs/HEAD", "logs/refs/heads/topic"])
 def test_a_reflog_that_cannot_be_read_stops_no_commit(world, path):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Git needs only to write there, and commits."""
     here = desk(world)
     here.topic({NOTES: CITING})
@@ -180,7 +180,7 @@ def test_a_reflog_that_cannot_be_read_stops_no_commit(world, path):
     pytest.param("</dev/null", id="empty"),
     pytest.param("<&-", id="closed")])
 def test_a_tool_that_gives_the_command_no_input_is_told_from_gits_record(world, given):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here, old = forked(world)
     write_lf(here.repo / POST_REWRITE, f"#!/bin/sh\ntessr system post-rewrite $1 {given}\n")
     done = here.git("rebase", "main")

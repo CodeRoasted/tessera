@@ -1,4 +1,4 @@
-"""Counterexamples to the reading of a `git reset` (ADR-6.2, AC-draft-0b0003-3): lines alike and lines beside a kept one, over
+"""Counterexamples to the reading of a `git reset` (ADR-6.2, AC-642): lines alike and lines beside a kept one, over
 two commits left; a file renamed since; what is told nothing, or is said not to be read."""
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def notices(lines: list[str]) -> list[str]:
 
 
 def test_two_lines_alike_are_told_from_the_older_commit_that_holds_both(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The last commit left holds one of them, for the same item: it matches neither, and the older one settles both."""
     here, first = on_topic(world, {NOTES: TWO})
     assert again(here, {NOTES: CITING}) == []
@@ -40,7 +40,7 @@ def test_two_lines_alike_are_told_from_the_older_commit_that_holds_both(world):
 
 
 def test_a_second_line_alike_that_the_last_commit_left_did_not_hold_is_silent_and_the_first_commit_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The last commit left holds one line beside the inserted item, where the older one and this one hold two: neither is told, and `--was` with
     the first commit left finds both."""
     here, first = on_topic(world, {NOTES: TWO})
@@ -50,7 +50,7 @@ def test_a_second_line_alike_that_the_last_commit_left_did_not_hold_is_silent_an
 
 
 def test_a_kept_line_stays_answered_when_an_older_commit_is_asked_about_another(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, first = on_topic(world, {NOTES: CITING + "Beta is DEC-1.2.\n"})
     assert again(here, {NOTES: CITING, DEC_1: SHIFTED}) == [left(first)]
     told = again(here, {NOTES: CITING + "Beta is DEC-1.2.\n"})
@@ -58,7 +58,7 @@ def test_a_kept_line_stays_answered_when_an_older_commit_is_asked_about_another(
 
 
 def test_a_kept_line_is_not_asked_about_when_only_other_items_change(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, first = on_topic(world, {NOTES: CITING})
     assert again(here, {DEC_1: SHIFTED}) == [left(first)]
     assert again(here, {DEC_1: SHIFTED + "- Last.\n"}) == []
@@ -66,7 +66,7 @@ def test_a_kept_line_is_not_asked_about_when_only_other_items_change(world):
 
 @pytest.mark.parametrize("name", ["other.md", "a folder/é.md"])
 def test_a_line_in_a_file_renamed_before_it_is_committed_again_is_told(world, name):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     text = CITING + "\nText enough to know the file by.\nAnd more of it.\n"
     here, first = on_topic(world, {NOTES: text})
     (here.repo / name).parent.mkdir(exist_ok=True)
@@ -75,7 +75,7 @@ def test_a_line_in_a_file_renamed_before_it_is_committed_again_is_told(world, na
 
 
 def test_a_commit_lost_that_the_branch_only_switched_from_is_no_matter(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`HEAD` came from a commit the clone lacks, by a `git switch`: no reset is proved, and nothing is said."""
     here, _ = on_topic(world, {NOTES: CITING})
     here.must("switch", "-q", "-c", "aside")
@@ -88,7 +88,7 @@ def test_a_commit_lost_that_the_branch_only_switched_from_is_no_matter(world):
 
 @pytest.mark.parametrize("folder", ["deep", "deep/er"])
 def test_a_folder_of_the_commit_left_that_the_clone_lacks_is_named(world, folder):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, first = on_topic(world, {"deep/er/notes.md": CITING})
     tree = here.must("rev-parse", f"{first}:{folder}")
     here.must("reset", "-q", "--soft", "HEAD~")

@@ -32,7 +32,7 @@ def _repaired_in_the_merge(world, *after: dict[str, str]):
 
 
 def test_a_repair_that_a_rebase_drops_with_the_merge_that_held_it_is_told(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here, first = _repaired_in_the_merge(world)
     old = here.at()
     lines = here.said("rebase", "main")
@@ -41,7 +41,7 @@ def test_a_repair_that_a_rebase_drops_with_the_merge_that_held_it_is_told(world)
 
 
 def test_the_same_with_one_more_commit_after_the_merge_is_told_too(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here, _ = _repaired_in_the_merge(world, {"other.md": "Not cited.\n"})
     old = here.at()
     lines = here.said("rebase", "--force-rebase", "main")
@@ -63,7 +63,7 @@ def _colleague(world):
 
 
 def test_a_branch_that_merged_a_colleagues_is_refused_when_it_is_squashed(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = _colleague(world)
     here.must("switch", "-q", "main")
     here.must("merge", "-q", "--squash", "topic")
@@ -71,7 +71,7 @@ def test_a_branch_that_merged_a_colleagues_is_refused_when_it_is_squashed(world)
 
 
 def test_a_branch_that_merged_a_colleagues_is_judged_when_it_is_rebased(world):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-640, AC-641, ADR-6.2
     here, old = _colleague(world)
     lines = here.said("rebase", "main")
     assert here.told(old) == [STALE], "told the tip the branch had, check finds it"
@@ -81,7 +81,7 @@ def test_a_branch_that_merged_a_colleagues_is_judged_when_it_is_rebased(world):
 # -- the author who means the new section ----------------------------------------------------------------------------------
 
 def test_the_new_section_at_an_address_whose_old_one_was_dropped_can_be_meant(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.24.7
+    # refs: AC-642, ADR-6.2, ADR-26.2.24.7
     here = desk(world)
     here.commit({"use.md": CITING})
     here.topic({NOTES: "- DEC-1.1\n"})
@@ -117,7 +117,7 @@ def test_the_line_printed_for_a_projects_own_hook_leaves_that_hook_its_input(wor
 # -- what is said ------------------------------------------------------------------------------------------------------------
 
 def test_a_hook_that_cannot_reach_its_engine_names_the_command_that_asks_again(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here, old = forked(world)
     assert here.tessr("system", "engine", "stop").code == 0
     folder, aside = here.repo / ".git/tessera", here.repo / ".git/tessera.aside"
@@ -133,7 +133,7 @@ def test_a_hook_that_cannot_reach_its_engine_names_the_command_that_asks_again(w
 
 
 def test_a_cherry_pick_of_a_squash_is_not_called_a_squash_kept_as_written(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here = desk(world)
     here.topic({NOTES: CITING, "other.md": "One.\n"})
     here.must("switch", "-q", "main")
@@ -151,7 +151,7 @@ def test_a_cherry_pick_of_a_squash_is_not_called_a_squash_kept_as_written(world)
 # -- operations the criteria do not name --------------------------------------------------------------------------------------
 
 def test_a_stack_rebased_at_once_and_a_branch_that_merged_main_are_told_whole(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here = desk(world)
     here.topic({NOTES: CITING}, name="low")
     here.land({"other.md": "Of main.\n"})
@@ -176,7 +176,7 @@ def test_a_hook_that_fails_leaves_the_rebase_whole(world, script):
 
 
 def test_one_line_that_two_branches_wrote_with_two_meanings_is_told_by_neither(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`early` cites Alpha and `late`, begun once New stood above it, cites New: the two files are the same bytes."""
     here = desk(world)
     early = here.topic({NOTES: CITING}, name="early")
@@ -192,7 +192,7 @@ def test_one_line_that_two_branches_wrote_with_two_meanings_is_told_by_neither(w
 
 
 def test_a_line_written_by_hand_in_a_merge_is_the_authors_whatever_squash_text_is_left(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """During a merge no `SQUASH_MSG` is read: the line `topic` holds, written again in the merge of another branch."""
     here, old = forked(world)
     here.topic({"side.md": "Not cited.\n"}, name="side", start="main~1")
@@ -210,7 +210,7 @@ def test_a_line_written_by_hand_in_a_merge_is_the_authors_whatever_squash_text_i
 
 
 def test_a_merge_amended_is_judged_for_the_line_the_merge_itself_wrote(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here = desk(world)
     here.topic({"side.md": "Not cited.\n"}, name="side")
     here.topic({"other.md": "Not cited.\n"})
@@ -227,7 +227,7 @@ def test_a_merge_amended_is_judged_for_the_line_the_merge_itself_wrote(world):
 
 
 def test_a_rebase_that_keeps_its_merges_is_told_of_the_line_a_merged_branch_wrote(world):
-    # refs: AC-draft-0b0003-1, AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-640, AC-641, ADR-6.2
     here = desk(world)
     here.topic({"other.md": "Not cited.\n"})
     here.topic({"side.md": CITING}, name="side", start="main")
@@ -253,7 +253,7 @@ def test_a_document_of_a_squash_taken_out_of_the_index_is_judged_as_the_squashs(
 
 
 def test_a_finding_that_every_check_gives_is_not_repeated_by_the_hook(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     """The branch itself moves the item and leaves its line, past the hook."""
     here = desk(world)
     here.topic({NOTES: CITING}, {DEC_1: SHIFTED})
@@ -267,7 +267,7 @@ LETTERS = ("Alpha.", "Beta.", "Gamma.", "Delta.", "Epsilon.", "Zeta.")
 
 @pytest.mark.parametrize("half, right", [(0, "Epsilon is DEC-1.7.\n"), (1, "Epsilon is DEC-1.6.\n")], ids=["old", "new"])
 def test_each_half_of_the_choice_is_a_command_where_the_branch_moved_the_items_again(world, half, right):
-    # refs: AC-draft-0b0003-2, ADR-26.2.24.7
+    # refs: AC-641, ADR-26.2.24.7
     """The line cites the fifth item; `main` puts New there, and the branch, after its line, an item above all of them. So
     the line is wrong for either meaning, and each half, run as printed, writes the address of its own item."""
     here = desk(world)
@@ -306,7 +306,7 @@ def _adopted(here: Desk, registries: str) -> None:
 
 
 def test_beside_a_second_document_of_a_number_the_way_through_is_to_settle_it(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.24.7
+    # refs: AC-642, ADR-6.2, ADR-26.2.24.7
     here = _bare_desk(world, {"docs/dec/DEC-1-rules.md": BEFORE})
     _adopted(here, REGISTRIES + 'file_name = "{PREFIX}-{n}-{title}.md"\n')
     old = here.topic({NOTES: CITING, "docs/dec/DEC-1-other.md": listing("Else.", title="Other")})
@@ -320,7 +320,7 @@ def test_beside_a_second_document_of_a_number_the_way_through_is_to_settle_it(wo
 
 
 def test_a_line_older_than_the_adoption_gets_the_verdict_of_the_merge(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """The branch began before the repository used Tessera, and `main` inserted an item before it adopted the document."""
     here = _bare_desk(world, {DEC_1: BEFORE})
     old = here.topic({NOTES: CITING})
@@ -334,7 +334,7 @@ def test_a_line_older_than_the_adoption_gets_the_verdict_of_the_merge(world):
 
 
 def test_an_amend_inside_a_rebase_that_applies_patches_waits_for_its_end(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING}, {"other.md": "One, of the branch.\n"})
@@ -347,7 +347,7 @@ def test_an_amend_inside_a_rebase_that_applies_patches_waits_for_its_end(world):
 
 
 def test_an_amend_that_takes_the_insertion_back_is_told_of_the_line_written_beside_it(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     """The old commit alone changed the document: the amended one holds the line and no change of the list."""
     here = desk(world)
     old = here.topic({DEC_1: SHIFTED, NOTES: "Alpha is DEC-1.2.\n"})
@@ -358,7 +358,7 @@ def test_an_amend_that_takes_the_insertion_back_is_told_of_the_line_written_besi
 
 
 def test_a_flat_rebase_of_two_merged_branches_is_told_of_the_lines_of_both(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     """Git lists no merge commit among the rewritten ones, and the old tip is that merge."""
     here = desk(world)
     here.topic({"side.md": CITING}, name="side")

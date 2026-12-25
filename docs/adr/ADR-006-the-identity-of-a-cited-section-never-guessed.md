@@ -58,7 +58,7 @@ stopped for editing a section nobody cites.
     merge itself makes, a node the merged branch or `HEAD`'s side removed, is named `your merge of <MERGE_HEAD sha12>`,
     never `your change`, which tells the author of the merge that they removed what the other side removed.
 - **A rebase, an amend and a squash are judged as the merge that git did not write down**
-  (AC-draft-0b0003-1). Each writes the author's lines again in a commit N whose history no longer holds the old
+  (AC-640). Each writes the author's lines again in a commit N whose history no longer holds the old
   commits. Read from N alone, a line written when `ADR-3.2` was one section means whatever `ADR-3.2` holds in N, and
   `check` passes a Citation that the merge of the same work refuses.
   - **The rule.** Let O be the tip that git says the work had before it was rewritten. A line that a rewritten commit N
@@ -233,7 +233,7 @@ stopped for editing a section nobody cites.
       notice of the lines alike (above) is due, for the last such tip, under the same condition: an Address they hold
       has another title now.
     - **It costs what the commit writes again, never what was left.** Each question is asked only where the one before
-      leaves a doubt. The limits of AC-draft-0b0003-3, 10 processes and 40, leave no margin on purpose: a build that
+      leaves a doubt. The limits of AC-642, 10 processes and 40, leave no margin on purpose: a build that
       needs one more changes this decision first.
       - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
         is asked only where a file cannot be read so. A clone whose refs are a `reftable` keeps no such file, and pays
@@ -242,7 +242,7 @@ stopped for editing a section nobody cites.
         work ends here, for as long as the reflog shows the step.
       - Has a document moved? Where `.tessera/` and each Registry's storage are the same in the staged tree and in every
         commit of O's own, no section moved. A reset followed by the same commit ends here.
-      - Only then are the lines judged, once for each old tip that some line is read from. AC-draft-0b0003-3 gives the
+      - Only then are the lines judged, once for each old tip that some line is read from. AC-642 gives the
         counts.
       - No trace says that a reset is settled. The reflog shows it until a switch, a pull or a rebase, or until git
         forgets it, so the first two questions have to cost nearly nothing.
@@ -1291,8 +1291,8 @@ stopped for editing a section nobody cites.
 - AC-53.a — Incremental equals full
 - AC-617 — No git setting or pathspec mode of the user changes what check answers
 - AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
-- AC-draft-0b0003-1 — A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
-- AC-draft-0b0003-3 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
+- AC-640 — A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
+- AC-642 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
 - AC-56 — Unprovable change, named choice

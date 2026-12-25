@@ -1,4 +1,4 @@
-"""A squash is told as soon as it is staged (ADR-26.2.18, AC-draft-0b0003-3): git runs the `post-merge` hook that `tessr
+"""A squash is told as soon as it is staged (ADR-26.2.18, AC-642): git runs the `post-merge` hook that `tessr
 setup hooks` wrote, while `SQUASH_MSG` still names the old commits. Then what the author does next: he commits, or he
 resets, switches branch, stashes, commits a part; and an abandoned squash, whose text a later merge must not read. The
 refusal of the commit itself: test_cli_squash_hook.py."""
@@ -36,7 +36,7 @@ def squash_text(here: Desk):
 
 @pytest.mark.parametrize("command", [("merge", "--squash", "topic"), ("-c", "pull.rebase=false", "pull", "--squash", "origin", "topic")], ids=["merge", "pull"])
 def test_the_squash_is_told_as_soon_as_it_is_staged_and_its_repair_ends_it(world, command):
-    # refs: AC-draft-0b0003-3, ADR-26.2.18, UG-10.2
+    # refs: AC-642, ADR-26.2.18, UG-10.2
     here, old = on_main(world)
     here.must("push", "-q", "origin", "topic")
     head = here.at()
@@ -49,7 +49,7 @@ def test_the_squash_is_told_as_soon_as_it_is_staged_and_its_repair_ends_it(world
 
 
 def test_two_lines_are_told_with_the_choice_that_takes_both(world):
-    # refs: AC-draft-0b0003-3, ADR-26.2.18, ADR-26.2.24.7
+    # refs: AC-642, ADR-26.2.18, ADR-26.2.24.7
     here, old = on_main(world, ROWS)
     assert here.said("merge", "--squash", "topic") == [
         moved("squash", old, "notes.md:1:3"), every(None, "DEC-1.1", "New."),
@@ -58,7 +58,7 @@ def test_two_lines_are_told_with_the_choice_that_takes_both(world):
 
 
 def test_the_choice_told_when_it_is_staged_keeps_the_line_too(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = on_main(world)
     lines = here.said("merge", "--squash", "topic")
     assert len(lines) == 4, f"the squash says nothing: {lines}"
@@ -68,7 +68,7 @@ def test_the_choice_told_when_it_is_staged_keeps_the_line_too(world):
 
 
 def test_only_what_the_squash_moved_is_told_there(world):
-    # refs: AC-draft-0b0003-3, ADR-26.2.18
+    # refs: AC-642, ADR-26.2.18
     """The branch also cites a number never given: that finding is the commit hook's."""
     here, _ = on_main(world)
     here.must("switch", "-q", "topic")
@@ -81,7 +81,7 @@ def test_only_what_the_squash_moved_is_told_there(world):
 @pytest.mark.parametrize("notes, after", [(CITING, listing("Alpha.", "Beta.", "Gamma.")), ("See DEC-9.\n", SHIFTED)],
                          ids=["same-address", "a-finding-of-another-kind"])
 def test_a_squash_that_moves_nothing_prints_nothing(world, notes, after):
-    # refs: AC-draft-0b0003-3, ADR-26.2.18
+    # refs: AC-642, ADR-26.2.18
     """Beside the same squash of a line that moved, which is told."""
     here, _ = on_main(world, notes, after)
     assert here.said("merge", "--squash", "topic") == []
@@ -108,7 +108,7 @@ def test_a_squash_that_cannot_be_judged_says_so_with_the_command_that_asks_again
 # -- a conflict ------------------------------------------------------------------------------------------------------------------
 
 def test_a_squash_that_stops_on_a_conflict_says_it_is_not_checked_yet(world):
-    # refs: AC-draft-0b0003-3, ADR-26.2.18
+    # refs: AC-642, ADR-26.2.18
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING, "other.md": "One, of the branch.\n"})
@@ -144,7 +144,7 @@ def test_a_conflict_of_a_squash_that_changes_no_judged_path_says_nothing(world):
     [("commit", "-q", "-m", "part", "z.md")],
 ], ids=["reset", "switch", "stash", "a-part"])
 def test_a_squash_put_aside_was_told_and_a_command_still_asks(world, acts):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here = desk(world)
     old = here.topic({NOTES: CITING, "z.md": "Of the branch.\n"})
     here.land({DEC_1: SHIFTED})
@@ -222,7 +222,7 @@ def _repair(keep: str) -> str:
 
 
 def test_a_dropped_section_is_asked_about_when_the_squash_is_staged_and_when_it_is_committed(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.18, ADR-26.2.24.7
+    # refs: AC-642, ADR-6.2, ADR-26.2.18, ADR-26.2.24.7
     here, old = _dropped(world, CITING)
     here.must("switch", "-q", "main")
     lines = here.said("merge", "--squash", "topic")
@@ -234,7 +234,7 @@ def test_a_dropped_section_is_asked_about_when_the_squash_is_staged_and_when_it_
 
 @pytest.mark.parametrize("meant", ["Alpha.", "New."])
 def test_each_choice_of_a_dropped_section_is_followed_to_its_landing(world, meant):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.24.7
+    # refs: AC-642, ADR-6.2, ADR-26.2.24.7
     here, old = _dropped(world, CITING)
     here.must("switch", "-q", "main")
     here.must("merge", "-q", "--squash", "topic")
@@ -255,7 +255,7 @@ def test_each_choice_of_a_dropped_section_is_followed_to_its_landing(world, mean
 
 
 def test_a_dropped_section_is_asked_about_after_a_rebase_too(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2, ADR-26.2.24.7
+    # refs: AC-641, ADR-6.2, ADR-26.2.24.7
     here, old = _dropped(world, CITING)
     lines = here.said("rebase", "main")
     assert lines[0].startswith("tessr: error[E-CITE-DROPPED]: notes.md:1:10: ") and f"your rebase of {old[:12]}" in lines[0], lines
@@ -269,7 +269,7 @@ def test_a_dropped_section_is_asked_about_after_a_rebase_too(world):
 
 @pytest.mark.parametrize("order", [("topic", "side"), ("side", "topic")], ids=["topic-first", "side-first"])
 def test_a_line_that_two_squashed_branches_hold_by_one_commit_is_told_once(world, order):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The finding names the first of the two heads in the order of their ids, whatever the command's."""
     here = desk(world)
     here.topic({NOTES: CITING})
@@ -303,7 +303,7 @@ def _abandoned(world, absent: bool) -> tuple[Desk, str]:
 
 @pytest.mark.parametrize("absent", [False, True], ids=["held", "absent"])
 def test_a_merge_made_while_an_old_squash_text_stands_says_nothing_of_it(world, absent):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.18
+    # refs: AC-642, ADR-6.2, ADR-26.2.18
     here, _ = _abandoned(world, absent)
     assert here.said("merge", "--no-ff", "--no-edit", "side") == []
     assert len(here.must("rev-list", "--parents", "-n", "1", "HEAD").split()) == 3, "the merge is made"
@@ -321,7 +321,7 @@ def test_a_fast_forward_made_while_an_old_squash_text_stands_says_nothing_of_it(
 
 
 def test_the_merge_of_a_branch_whose_squash_was_abandoned_is_judged_as_a_merge(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, AC-243
+    # refs: AC-642, ADR-6.2, AC-243
     """The words are the merge's and so is the repair: the squash's choice, `mv` of git's text, would keep nothing."""
     here, old = _abandoned(world, absent=False)
     done = here.git("merge", "--no-ff", "--no-edit", "topic")
@@ -332,7 +332,7 @@ def test_the_merge_of_a_branch_whose_squash_was_abandoned_is_judged_as_a_merge(w
 
 
 def test_a_cherry_pick_and_a_rebase_of_a_squash_stopped_on_a_conflict_keep_nothing(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Git writes the message of the commit it applies, a squash's, where an author would put it to keep his lines."""
     here = desk(world)
     here.topic({NOTES: CITING, "other.md": "One.\n"})

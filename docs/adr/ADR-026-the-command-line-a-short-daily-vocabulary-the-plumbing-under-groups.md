@@ -1217,7 +1217,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is pushed as it
     is. What the hook guarantees is that the user hears CI's verdict on their own machine before pushing, never
     first from CI.
-  - **`post-rewrite` says what a rebase or an amend moved** (AC-draft-0b0003-2). Git runs this hook once a rebase or an
+  - **`post-rewrite` says what a rebase or an amend moved** (AC-641). Git runs this hook once a rebase or an
     amend is made, and gives it the word `rebase` or `amend` and one line `<old commit> <new commit>` for each commit
     rewritten. It is the one moment git names the old commits. `tessr system post-rewrite` judges `HEAD` with the
     rule of ADR-6.2.
@@ -1276,7 +1276,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     - **What breaks if this is wrong.** With the findings `check` gives anyway repeated, every rebase of a branch in
       repair prints a list, and the one line that no later check gives is lost in it. With silence where it cannot
       judge, a shallow clone reads as a clean rebase.
-  - **`pre-commit` tells what a reset moved** (AC-draft-0b0003-3). `tessr system pre-commit` reads, with git alone, the
+  - **`pre-commit` tells what a reset moved** (AC-642). `tessr system pre-commit` reads, with git alone, the
     commits that the branch went back from (ADR-6.2), and sends them with its request. After the findings stand the
     lines told, then the lines alike not checked, the Anchor's notice, once, and the last line. They change no exit
     code. `tessr check --tree staged` prints none of them: what it answers does not depend on what the clone did before.
@@ -4513,7 +4513,7 @@ which change only where their output is quoted.
 - AC-618 — A conflict is text only where one code block holds it whole
 - AC-318 — tessr setup declare declares a registry over a folder of existing documents, and its next line commits, lands and adopts them
 - AC-319 — check, brief, resolve and status of one registry print their stamp as one line, and the full block under --verbose
-- AC-draft-0b0003-2 — The post-rewrite hook says once what a rebase or an amend moved, and nothing otherwise
+- AC-641 — The post-rewrite hook says once what a rebase or an amend moved, and nothing otherwise
 - AC-320 — tessr setup hooks installs four hooks, and a merge git completes on its own is refused when its tree holds a finding
 - AC-341 — A Citation of a Registry that holds no Entry names the Registry's place, never a correction of the id
 - AC-342 — registry move --plan prints the configuration diff it would stage, and nothing to move only when nothing would change

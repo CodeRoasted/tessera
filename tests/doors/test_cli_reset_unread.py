@@ -1,6 +1,6 @@
-"""What the `pre-commit` hook cannot read of the commits a `git reset` left (ADR-6.2, ADR-26.2.18, AC-draft-0b0003-3): one
+"""What the `pre-commit` hook cannot read of the commits a `git reset` left (ADR-6.2, ADR-26.2.18, AC-642): one
 line says that it is not checked, and why, with the command that asks; the commit is made, or refused, as it would be
-without it. Then what the `post-rewrite` hook cannot read of its own input (AC-draft-0b0003-2)."""
+without it. Then what the `post-rewrite` hook cannot read of its own input (AC-641)."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def git_objects(here: Desk, revision: str) -> Path:
 @pytest.mark.parametrize("reset", [True, False], ids=["after-a-reset", "with-none"])
 @pytest.mark.parametrize("log", ["logs/HEAD", "logs/refs/heads/topic"])
 def test_a_reflog_that_cannot_be_read_is_named_and_the_commit_is_made(world, log, reset):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.18
+    # refs: AC-642, ADR-6.2, ADR-26.2.18
     if reset:
         here, _ = went_back(world)
     else:
@@ -85,7 +85,7 @@ def test_a_reflog_that_cannot_be_read_is_named_and_the_commit_is_made(world, log
 
 @UNREADABLE
 def test_a_branch_whose_reflog_cannot_be_read_is_said_whatever_head_kept(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, _ = went_back(world)
     (here.repo / ".git/logs/HEAD").unlink()
     (here.repo / ".git/logs/refs/heads/topic").chmod(0o200)
@@ -98,7 +98,7 @@ def test_a_branch_whose_reflog_cannot_be_read_is_said_whatever_head_kept(world):
 
 @UNREADABLE
 def test_a_commit_that_the_check_refuses_is_refused_beside_an_unreadable_reflog(world):
-    # refs: ADR-26.2.18, AC-draft-0b0003-3
+    # refs: ADR-26.2.18, AC-642
     here, _ = went_back(world)
     here.write({"other.md": "See DEC-9.\n"})
     here.must("add", "-A")
@@ -115,7 +115,7 @@ def test_a_commit_that_the_check_refuses_is_refused_beside_an_unreadable_reflog(
 
 @UNREADABLE
 def test_a_branch_whose_file_cannot_be_read_stops_no_commit_and_hides_nothing(world):
-    # refs: ADR-6.2, AC-draft-0b0003-3
+    # refs: ADR-6.2, AC-642
     """The line is written on a new branch, and the one that went back is in a file closed to the user."""
     here, old = went_back(world)
     here.must("switch", "-q", "-c", "fresh")
@@ -149,7 +149,7 @@ def test_a_damaged_reflog_stops_no_commit(world, damage):
 @pytest.mark.parametrize("damage", ["missing", "cut", pytest.param("closed", marks=UNREADABLE)])
 @pytest.mark.parametrize("what", ["", "^{tree}", f":{NOTES}"], ids=["the-commit", "its-tree", "its-file"])
 def test_a_commit_left_that_the_clone_no_longer_holds_whole_is_said(world, what, damage):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = went_back(world)
     if what:  # the new commit is to write no object that the old one holds
         here.write({NOTES: CITING + "\nMore of it.\n"})
@@ -171,7 +171,7 @@ def test_a_commit_left_that_the_clone_no_longer_holds_whole_is_said(world, what,
 
 
 def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The commit left changed a document, so its folder of documents is an object of its own."""
     here = desk(world)
     old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING, DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
@@ -212,7 +212,7 @@ OF = pytest.mark.parametrize("whose", ["the-last", "an-older-one"])
 @LOST
 @OF
 def test_a_document_of_the_work_left_that_the_clone_no_longer_holds_is_said(world, whose, damage):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """What the line cited there is in those documents alone."""
     here, old = _document_lost(world, whose, damage)
     before = here.at()
@@ -223,7 +223,7 @@ def test_a_document_of_the_work_left_that_the_clone_no_longer_holds_is_said(worl
 
 @OF
 def test_of_that_work_read_whole_the_command_finds_the_line(world, whose):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = _document_lost(world, whose, "none")
     assert here.verdict("--was", old) == [STALE]
 
@@ -231,7 +231,7 @@ def test_of_that_work_read_whole_the_command_finds_the_line(world, whose):
 @LOST
 @OF
 def test_the_command_refuses_a_work_left_of_which_the_clone_lost_a_document(world, whose, damage):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = _document_lost(world, whose, damage)
     done = here.tessr("check", "--was", old)
     printed = done.out + done.err
@@ -240,7 +240,7 @@ def test_the_command_refuses_a_work_left_of_which_the_clone_lost_a_document(worl
 
 @pytest.mark.parametrize("gone", ["the-last", "the-first"])
 def test_of_two_commits_left_one_that_is_missing_hides_no_line(world, gone):
-    # refs: ADR-6.2, AC-draft-0b0003-3
+    # refs: ADR-6.2, AC-642
     """The last one tells the line where it is there; where it is missing, nobody knows what it held."""
     here, first = went_back(world)
     here.must("restore", "-q", "--staged", "--worktree", "--source", first, ".")
@@ -261,7 +261,7 @@ def test_of_two_commits_left_one_that_is_missing_hides_no_line(world, gone):
 
 @pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 def test_a_git_that_fails_while_the_commits_left_are_read_stops_nothing(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.18
+    # refs: AC-642, ADR-6.2, ADR-26.2.18
     """Every git process that names the commit left fails, in the hook and in the engine."""
     here, old = went_back(world)
     before, log = here.at(), here.world.root / "failed.log"
@@ -279,7 +279,7 @@ def test_a_git_that_fails_while_the_commits_left_are_read_stops_nothing(world):
 
 @UNREADABLE
 def test_where_the_engine_can_judge_nothing_its_refusal_stands_alone(world):
-    # refs: ADR-26.2.18, AC-draft-0b0003-3
+    # refs: ADR-26.2.18, AC-642
     """A file stands where the engine's folder goes: the same commit, after a reset or after none, ends in the same way."""
     ended = []
     for reset in (True, False):
@@ -319,7 +319,7 @@ def _three_lists(here: Desk, bytes_left: int) -> Path:
 @pytest.mark.parametrize("rewrite", ["rebase", "rebase-apply", "amend"])
 @pytest.mark.parametrize("bytes_left", [20, 39, 40, 60, 81, 82, 100])
 def test_a_list_cut_short_is_read_as_the_list_or_as_no_input(world, bytes_left, rewrite):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18, UGD-7
+    # refs: AC-641, ADR-26.2.18, UGD-7
     """The old commit it still names whole stands for the list. Where it names none, git's record does, and after a rebase
     under `--apply` that did not stop there is no record: the command says that nothing is checked."""
     here = desk(world)

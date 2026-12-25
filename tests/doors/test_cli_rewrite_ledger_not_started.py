@@ -50,7 +50,7 @@ TEAMS = [pytest.param(_one_missing, id="one missing"), pytest.param(_none_starte
 
 @pytest.mark.parametrize("team", TEAMS)
 def test_a_rebase_is_judged_where_a_fetch_showed_that_the_ledger_does_not_exist(world, team):
-    # refs: AC-draft-0b0003-2, ADR-22.2.5, ADR-26.2.18
+    # refs: AC-641, ADR-22.2.5, ADR-26.2.18
     here = team(world)
     old = here.topic({NOTES: CITING})
     here.land({DEC_1: SHIFTED})
@@ -61,7 +61,7 @@ def test_a_rebase_is_judged_where_a_fetch_showed_that_the_ledger_does_not_exist(
 
 @pytest.mark.parametrize("team", TEAMS)
 def test_a_squash_is_judged_where_a_fetch_showed_that_the_ledger_does_not_exist(world, team):
-    # refs: AC-draft-0b0003-1, ADR-22.2.5, ADR-26.2.18
+    # refs: AC-640, ADR-22.2.5, ADR-26.2.18
     here = team(world)
     old = here.topic({NOTES: CITING})
     here.land({DEC_1: SHIFTED})
@@ -72,7 +72,7 @@ def test_a_squash_is_judged_where_a_fetch_showed_that_the_ledger_does_not_exist(
 
 @pytest.mark.parametrize("team", [_one_missing, _none_started], ids=["one missing", "none started"])
 def test_a_commit_after_a_reset_is_told_what_it_moved_there(world, team):
-    # refs: AC-draft-0b0003-3, ADR-22.2.5, ADR-6.2
+    # refs: AC-642, ADR-22.2.5, ADR-6.2
     """The commit hook's own fetch shows it, with no check before."""
     here = team(world)
     old = here.topic({NOTES: CITING})

@@ -1,4 +1,4 @@
-"""What git drops when it writes a work again (ADR-6.2, AC-draft-0b0003-1): a correction made in a merge commit, or in a
+"""What git drops when it writes a work again (ADR-6.2, AC-640): a correction made in a merge commit, or in a
 commit that `git rebase -i` leaves out, is undone, and the line is back as an earlier commit wrote it. `check --was <O>`
 says so, `fix --was <O>` repairs it once, and where the old commits cited two sections on that line nothing is guessed.
 What the hook prints of the same histories: test_cli_rewrite_dropped.py."""
@@ -40,7 +40,7 @@ def not_judged(here, old: str, count: int = 1) -> None:
 # -- a correction that git drops -----------------------------------------------------------------------------------------------
 
 def test_a_correction_made_in_a_merge_that_the_rebase_drops_is_found_and_repaired_once(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = corrected(world)
     assert here.verdict("--tree", "HEAD") == [], "the branch is right"
     replayed_flat(here)
@@ -52,7 +52,7 @@ def test_a_correction_made_in_a_merge_that_the_rebase_drops_is_found_and_repaire
 
 @pytest.mark.parametrize("after", [(), ({"other.md": "Not cited.\n"},)], ids=["the-last", "not-the-last"])
 def test_a_correction_in_a_commit_of_its_own_that_the_author_drops_is_found(world, after):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, _ = forked(world)
     here.must(*UNHOOKED, "merge", "-q", "--no-ff", "--no-edit", "main")
     here.commit({NOTES: RIGHT}, "the correction")
@@ -74,7 +74,7 @@ def test_a_correction_in_a_commit_of_its_own_that_the_author_drops_is_found(worl
     (None, {}),
 ], ids=["reworded", "in-another-file", "removed", "the-file-removed"])
 def test_the_merge_that_also_changed_the_line_hides_nothing(world, merged, beside):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = corrected(world, right=merged, beside=beside)
     replayed_flat(here)
     assert here.read() == CITING and here.told(old) == [STALE]
@@ -82,7 +82,7 @@ def test_the_merge_that_also_changed_the_line_hides_nothing(world, merged, besid
 
 
 def test_a_file_that_main_renamed_before_the_merge_is_found_under_its_earlier_name(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here = desk(world)
     here.land({NOTES: BODY})
     here.topic({NOTES: BODY + CITING})
@@ -109,7 +109,7 @@ def test_a_file_the_author_renames_after_the_rebase_is_found_under_the_name_it_h
 
 
 def test_two_rows_corrected_in_the_merge_are_each_found(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = corrected(world, ROWS, RIGHT_ROWS)
     replayed_flat(here)
     assert here.read() == ROWS and here.told(old) == ROWS_STALE
@@ -145,7 +145,7 @@ def back_beside(world, more: str, after: str = SHIFTED, fixed: str = "DEC-1.2"):
 
 
 def test_a_row_that_is_back_beside_a_new_one_is_said_not_checked(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2, UG-10.2, UGD-8.3
+    # refs: AC-640, ADR-6.2, UG-10.2, UGD-8.3
     """No earlier commit holds two rows, and the only one that wrote `- DEC-1.1` held one: nothing is guessed."""
     here, old = back_beside(world, "- DEC-1.3\n")
     assert here.check_lines("--tree", "HEAD", "--was", old) == [*back(old, 2), anchor("DEC-1.1", 1)]
@@ -183,7 +183,7 @@ def test_rows_of_which_only_one_is_an_earlier_commits_are_said_not_checked(world
 
 
 def test_a_sentence_in_the_place_of_the_new_row_leaves_the_finding(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = back_beside(world, "Beta is DEC-1.3.\n")
     assert here.told(old) == [("E-CITE-STALE", "notes.md:3:3", "DEC-1.2", "DEC-1.1")]
     assert here.check_lines("--tree", "HEAD", "--was", old, code=1)[1:] == [either(old)]
@@ -191,14 +191,14 @@ def test_a_sentence_in_the_place_of_the_new_row_leaves_the_finding(world):
 
 @pytest.mark.parametrize("more", ["- DEC-1.2\n", "Beta is DEC-1.2.\n"], ids=["a-row", "a-sentence"])
 def test_where_main_moved_nothing_a_row_that_is_back_is_not_said(world, more):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """In the merge the author wrote the row for another item; the first writing is back, and means what it meant."""
     here, old = back_beside(world, more, listing("Alpha.", "Beta.", "Gamma."))
     assert here.check_lines("--tree", "HEAD", "--was", old) == []
 
 
 def test_a_conflict_solved_back_to_the_old_line_is_asked_about_and_a_new_line_is_not(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """`main` and `topic` each change the head of the file, so the flat rebase meets the conflict that the merge solved."""
     here = desk(world)
     here.land({NOTES: "Rules.\n"})
@@ -223,7 +223,7 @@ def test_a_conflict_solved_back_to_the_old_line_is_asked_about_and_a_new_line_is
 
 @pytest.mark.parametrize("onto", ["main", "main~2"], ids=["removed-since", "the-old-main"])
 def test_on_a_base_without_the_insertion_the_line_that_is_back_is_right(world, onto):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = corrected(world)
     here.land({DEC_1: BEFORE})
     here.must(*UNHOOKED, "rebase", "-q", "--force-rebase", "--onto", onto, "main")
@@ -236,7 +236,7 @@ def test_on_a_base_without_the_insertion_the_line_that_is_back_is_right(world, o
 
 
 def test_a_row_alike_added_in_the_merge_leaves_the_rows_to_the_notice(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """The titles are the same in O and in the new tip: it is the commit that wrote the rows that knew others."""
     here, old = corrected(world, ROWS, RIGHT_ROWS + "- DEC-1.1\n")
     replayed_flat(here)
@@ -247,7 +247,7 @@ def test_a_row_alike_added_in_the_merge_leaves_the_rows_to_the_notice(world):
 
 
 def test_a_line_not_yet_committed_that_only_an_earlier_commit_held_is_the_authors(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """He squashes the corrected branch and writes the former address, for the item that has it now. Once a commit holds
     the line, a check told O asks: git leaves the same tree when it brings an old line back."""
     here, old = corrected(world)
@@ -279,7 +279,7 @@ def _changed_its_mind(world, *lines: str, after: str = SHIFTED):
 
 
 def test_a_mistake_corrected_before_the_rebase_is_repaired_once_and_then_said(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = _changed_its_mind(world, "See DEC-1.2.\n", "See DEC-1.1.\n")
     here.must(*UNHOOKED, "rebase", "-q", "main")
     assert here.told(old) == [("E-CITE-STALE", "notes.md:1:5", "DEC-1.2", "DEC-1.1")]
@@ -295,7 +295,7 @@ def test_a_mistake_corrected_before_the_rebase_is_repaired_once_and_then_said(wo
     (("See DEC-1.1.\n", "See DEC-1.2.\n"), 1, "See DEC-1.1.\n", listing("New.", "Alpha.")),
 ], ids=["removed", "the-correction-dropped", "two-documents", "one-of-no-section", "one-that-main-removed"])
 def test_a_line_that_the_old_work_wrote_for_two_sections_is_said_and_never_judged(world, lines, dropped, back, after):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here, old = _changed_its_mind(world, *lines, after=after)
     dropping(here, f"line {dropped}")
     here.must(*UNHOOKED, "rebase", "-i", "main")
@@ -304,7 +304,7 @@ def test_a_line_that_the_old_work_wrote_for_two_sections_is_said_and_never_judge
 
 
 def test_a_line_that_cites_one_section_under_three_addresses_is_judged(world):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """Two merges each bring an item above it, and each corrects the line: it cites Alpha all along."""
     here, _ = corrected(world, after=())
     here.land({DEC_1: TWICE})
@@ -334,7 +334,7 @@ def test_a_line_written_back_for_another_section_is_a_version_of_its_own(world):
 @pytest.mark.parametrize("document, code", [(SHIFTED, "E-CITE-STALE"), (listing("New.", "Alpha."), "E-CITE-IDENTITY")],
                          ids=["moved", "gone"])
 def test_a_right_line_put_before_the_change_it_follows_is_named_with_its_way_through(world, document, code):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here = desk(world)
     old = here.topic({DEC_1: document}, {NOTES: RIGHT})
     assert here.verdict("--tree", "HEAD") == []

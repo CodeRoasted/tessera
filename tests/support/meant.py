@@ -1,4 +1,4 @@
-"""Random histories in which each citing line carries what its author meant (ADR-6.2, AC-draft-0b0003-1). Every git command
+"""Random histories in which each citing line carries what its author meant (ADR-6.2, AC-640). Every git command
 runs twice: in the clone under test, and in a twin repository whose citing lines end with a tag, `<!--s3-->`, that names the
 item meant. So git itself carries the intent through a merge, a rebase or a squash, and a history counts only where the
 twin, its tags taken off, equals the clone's tree. What is right is read from the tree git made, never from a verdict."""

@@ -1,4 +1,4 @@
-"""What git's `post-rewrite` hook says once a rebase or an amend is made (ADR-26.2.18, AC-draft-0b0003-2): the Citations it
+"""What git's `post-rewrite` hook says once a rebase or an amend is made (ADR-26.2.18, AC-641): the Citations it
 moved, once, with one line for each of the two meanings, and nothing where it moved none. Git runs the hook that `tessr
 setup hooks` wrote, so each test reads what the author's own command prints."""
 
@@ -26,14 +26,14 @@ def told(old: str, step: str = "rebase") -> list[str]:
                                      ("pull", "--rebase", "origin", "main")],
                          ids=["rebase", "apply", "pull"])
 def test_a_rebase_that_moves_a_citation_says_so_once_it_is_made(world, command):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18, UG-10.2
+    # refs: AC-641, ADR-26.2.18, UG-10.2
     here, old = forked(world)
     assert here.said(*command) == told(old)
     assert here.at() != old and here.must("status", "--porcelain") == "", "the rebase stands"
 
 
 def test_a_rebase_onto_another_base_says_the_same(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here = desk(world)
     here.topic({"other.md": "Not cited.\n"}, name="under")
     old = here.topic({NOTES: CITING}, start="under")
@@ -42,7 +42,7 @@ def test_a_rebase_onto_another_base_says_the_same(world):
 
 
 def test_a_rebase_of_several_commits_stopped_on_a_conflict_says_it_once_at_its_end(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING}, {"other.md": "One, of the branch.\n"}, {"last.md": "Last.\n"})
@@ -55,7 +55,7 @@ def test_a_rebase_of_several_commits_stopped_on_a_conflict_says_it_once_at_its_e
 
 
 def test_an_aborted_rebase_says_nothing(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     """Then the same rebase is ended, and speaks."""
     here = desk(world)
     here.land({"other.md": "One.\n"})
@@ -68,7 +68,7 @@ def test_an_aborted_rebase_says_nothing(world):
 
 
 def test_an_amend_that_inserts_the_item_says_the_amend_is_made(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here = desk(world)
     old = here.topic({NOTES: CITING})
     here.write({DEC_1: SHIFTED})
@@ -77,7 +77,7 @@ def test_an_amend_that_inserts_the_item_says_the_amend_is_made(world):
 
 
 def test_an_amend_and_a_reword_inside_an_interactive_rebase_wait_for_its_end(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     old = here.topic({NOTES: CITING}, {"other.md": "Two.\n"})
     here.land({DEC_1: SHIFTED})
@@ -90,7 +90,7 @@ def test_an_amend_and_a_reword_inside_an_interactive_rebase_wait_for_its_end(wor
 
 
 def test_an_amend_that_moves_a_citation_inside_a_rebase_is_told_at_the_rebases_end(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     old = here.topic({NOTES: CITING}, {"other.md": "Two.\n"})
     here.env.update(GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="sed -i.bak -e '1s/^pick/edit/'")
@@ -102,7 +102,7 @@ def test_an_amend_that_moves_a_citation_inside_a_rebase_is_told_at_the_rebases_e
 
 
 def test_in_local_mode_a_rebase_of_the_default_branch_itself_is_judged(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     """The Default branch holds the rewritten commits: they are those that O does not hold."""
     here = desk(world, local=True)
     here.topic({DEC_1: SHIFTED}, name="other")
@@ -114,7 +114,7 @@ def test_in_local_mode_a_rebase_of_the_default_branch_itself_is_judged(world):
 # -- the words -----------------------------------------------------------------------------------------------------------------
 
 def test_two_items_moved_are_offered_one_anchor_line_and_the_choice_takes_both(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.24.7
+    # refs: AC-641, ADR-26.2.24.7
     here, old = forked(world, ROWS)
     lines = here.said("rebase", "main")
     assert lines[:4] == [moved("rebase", old, "notes.md:1:3"), every(old, "DEC-1.1", "New."),
@@ -124,7 +124,7 @@ def test_two_items_moved_are_offered_one_anchor_line_and_the_choice_takes_both(w
 
 
 def test_an_item_that_main_gave_an_anchor_is_offered_none(world):
-    # refs: AC-draft-0b0003-2
+    # refs: AC-641
     here, old = forked(world, after=listing("New.", "{#alpha} Alpha.", "Beta."))
     lines = here.said("rebase", "main")
     assert lines and "expected DEC-1.alpha, found DEC-1.1" in lines[0] and not any("notice[anchor]" in line for line in lines), \
@@ -132,7 +132,7 @@ def test_an_item_that_main_gave_an_anchor_is_offered_none(world):
 
 
 def test_an_item_reworded_on_main_is_told_with_the_command_that_takes_a_new_address(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.24.7
+    # refs: AC-641, ADR-26.2.24.7
     here, old = forked(world, after=listing("Alpha, at last.", "Beta."))
     lines = here.said("rebase", "main")
     assert lines[0].startswith("tessr: error[E-CITE-IDENTITY]: notes.md:1:10: ") and \
@@ -143,7 +143,7 @@ def test_an_item_reworded_on_main_is_told_with_the_command_that_takes_a_new_addr
 
 
 def test_a_heading_renamed_that_is_cited_by_its_slug_is_refused_by_every_check(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     old = here.topic({NOTES: "It is DEC-2.reach.\n"})
     here.land({DEC_2: SCOPE.replace("Reach", "Extent")})
@@ -154,7 +154,7 @@ def test_a_heading_renamed_that_is_cited_by_its_slug_is_refused_by_every_check(w
 
 
 def test_a_row_dropped_by_the_solution_of_a_conflict_is_a_notice_and_no_finding(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18, UGD-8
+    # refs: AC-641, ADR-26.2.18, UGD-8
     here = desk(world)
     here.land({NOTES: "Rows.\n"})
     old = here.topic({NOTES: "Rows.\n" + ROWS})
@@ -178,7 +178,7 @@ def post_rewrite(here: Desk, word: str, lines: str):
 # -- nothing to say -----------------------------------------------------------------------------------------------------------
 
 def test_an_amend_that_adds_a_row_alike_under_unchanged_titles_says_nothing(world):
-    # refs: AC-draft-0b0003-2, ADR-6.2
+    # refs: AC-641, ADR-6.2
     here = desk(world)
     here.topic({NOTES: ROWS})
     here.write({NOTES: ROWS + "- DEC-1.1\n"})
@@ -194,7 +194,7 @@ def test_an_amend_that_adds_a_row_alike_under_unchanged_titles_says_nothing(worl
     ("See DEC-9.\n", {DEC_1: SHIFTED}),
 ], ids=["same-title", "a-whole-document", "a-finding-of-check"])
 def test_a_rebase_and_an_amend_that_move_no_citation_say_nothing(world, notes, after):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     """The last branch cites a number never given: `check` says so, so the hook does not."""
     here = desk(world)
     here.topic({NOTES: notes, "moved.md": CITING})
@@ -211,7 +211,7 @@ def test_a_rebase_and_an_amend_that_move_no_citation_say_nothing(world, notes, a
 
 
 def test_an_amend_of_the_first_commit_and_a_commit_with_no_configuration_say_nothing(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     here.must("switch", "-q", "--orphan", "alone")
     here.commit({NOTES: CITING})
@@ -226,7 +226,7 @@ def test_an_amend_of_the_first_commit_and_a_commit_with_no_configuration_say_not
 
 
 def test_left_alone_it_is_said_once_and_asked_again_by_hand(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18, UG-10.2
+    # refs: AC-641, ADR-26.2.18, UG-10.2
     here, old = forked(world)
     assert here.said("rebase", "main") == told(old)
     assert here.check_lines() == [] and here.check_lines("--tree", "HEAD") == []
@@ -242,7 +242,7 @@ def test_left_alone_it_is_said_once_and_asked_again_by_hand(world):
 # -- when it cannot judge ----------------------------------------------------------------------------------------------------------
 
 def test_a_shallow_clone_says_what_is_not_checked_and_judges_once_it_is_whole(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     team = desk(world)
     repo = world.root / "shallow"
     world.git(world.root, "clone", "-q", "--depth", "1", f"file://{team.remote}", str(repo))
@@ -262,7 +262,7 @@ def test_a_shallow_clone_says_what_is_not_checked_and_judges_once_it_is_whole(wo
 
 
 def test_a_broken_configuration_is_refused_and_what_the_rebase_moved_is_not_checked(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     old = here.topic({NOTES: CITING, CONFIGURATION: "schema = 15\n[project\n"})
     here.land({DEC_1: SHIFTED})
@@ -271,7 +271,7 @@ def test_a_broken_configuration_is_refused_and_what_the_rebase_moved_is_not_chec
 
 
 def test_a_tool_that_passes_no_line_on_is_refused(world):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     for word, step in (("rebase", "tessr check --was ORIG_HEAD"),
                        ("amend", "have the tool that runs this hook pass its standard input to the command")):
@@ -283,7 +283,7 @@ def test_a_tool_that_passes_no_line_on_is_refused(world):
 
 
 def test_the_repair_the_hook_prints_and_its_commit_end_it(world):
-    # refs: AC-draft-0b0003-2, UG-10.2
+    # refs: AC-641, UG-10.2
     here, old = forked(world)
     command = here.said("rebase", "main")[1].split('if you meant "Alpha.": ')[1].split("; ")[0]
     done = here.sh(command)

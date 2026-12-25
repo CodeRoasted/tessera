@@ -1,7 +1,7 @@
 """A project's own `post-merge` or `post-rewrite` hook that begins with Tessera's line (ADR-26.2.18, AC-320): its input is
 the list git gives, its last command runs whatever was found, and Tessera says there what its own hook says. The line is
 taken from what `tessr setup hooks` prints. A line that still ends such a hook is named. Then the command run with no
-input, from git's own record alone (AC-draft-0b0003-2)."""
+input, from git's own record alone (AC-641)."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def test_a_post_merge_hook_of_the_projects_own_runs_to_its_end_at_a_finding(worl
 
 
 def test_a_squash_speaks_through_a_post_merge_hook_of_the_projects_own(world):
-    # refs: AC-320, AC-draft-0b0003-3, ADR-26.2.18
+    # refs: AC-320, AC-642, ADR-26.2.18
     here, old = forked(world)
     here.must("switch", "-q", "main")
     own(here, "post-merge", f"#!/bin/sh\n{GATES['post-merge']}\necho $1 > {THEIRS}\n")
@@ -225,7 +225,7 @@ def _without_input(here: Desk, given: str = "</dev/null") -> None:
 @NO_INPUT
 @pytest.mark.parametrize("backend", [(), ("--apply",)], ids=["merge", "apply"])
 def test_a_rebase_that_stopped_is_judged_from_gits_own_record(world, backend, given):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING}, {"other.md": "One, of the branch.\n"})
@@ -240,7 +240,7 @@ def test_a_rebase_that_stopped_is_judged_from_gits_own_record(world, backend, gi
 
 @NO_INPUT
 def test_a_rebase_and_an_amend_are_judged_from_gits_own_record(world, given):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here, old = forked(world)
     _without_input(here, given)
     assert here.said("rebase", "main") == told(old)
@@ -254,7 +254,7 @@ def test_a_rebase_and_an_amend_are_judged_from_gits_own_record(world, given):
 
 @NO_INPUT
 def test_a_rebase_that_applied_patches_in_one_go_is_said_not_checked(world, given):
-    # refs: AC-draft-0b0003-2, ADR-26.2.18
+    # refs: AC-641, ADR-26.2.18
     here, _ = forked(world)
     _without_input(here, given)
     lines = here.said("rebase", "--apply", "main")

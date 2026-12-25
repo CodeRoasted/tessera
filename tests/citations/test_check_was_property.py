@@ -1,4 +1,4 @@
-"""One verdict on a Citation, however git brought the work (ADR-6.2, AC-draft-0b0003-1), over random histories
+"""One verdict on a Citation, however git brought the work (ADR-6.2, AC-640), over random histories
 (support/replayed.py): the rewritten work told its old tip, and git's own merge of it. What the contract states as a
 difference has a test of its own in test_check_was.py. A pull request replays a few seeds, the slow part many."""
 
@@ -42,7 +42,7 @@ def assert_judged_as_the_merge(here: Desk, seeds: range, base: str) -> Counter:
 
 @pytest.mark.parametrize("seeds", SEEDS)
 def test_the_rewritten_work_told_its_old_tip_gets_the_verdict_of_the_merge(world, seeds):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     here = desk(world)
     seen = assert_judged_as_the_merge(here, seeds, here.at())
     assert seen["moved"] >= len(seeds) and seen["skipped"] < len(seeds) * 2 / 3, f"the histories prove too little: {seen}"
@@ -86,7 +86,7 @@ def repair(here: Desk, old: str) -> dict[str, str]:
 
 @pytest.mark.parametrize("seeds", SEEDS)
 def test_the_repair_run_again_changes_nothing_and_moves_no_right_row(world, seeds):
-    # refs: AC-draft-0b0003-1, ADR-6.2
+    # refs: AC-640, ADR-6.2
     """And every wrong row that no finding names stands in a file that the notice of the lines alike names."""
     here, seen = desk(world), Counter()
     base = here.at()

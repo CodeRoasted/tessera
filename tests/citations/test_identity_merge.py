@@ -149,7 +149,7 @@ def squash_judged(world, repo: Path, tmp_path: Path, heads: list[str], resolved:
 
 @pytest.mark.parametrize("case", ["a", "b", "d"])
 def test_a_squash_gets_the_verdict_of_the_merge_of_the_same_branches(world, tmp_path, case):
-    # refs: AC-243, AC-draft-0b0003-3
+    # refs: AC-243, AC-642
     repo = fixture(world)
     if case == "d":
         heads, resolved = ["first", "second"], {}

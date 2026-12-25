@@ -1,6 +1,6 @@
 """Work that git writes again (ADR-6.2, ADR-26.2.18): a clone of a remote whose `main` holds `DEC-1`, a list, and a
 branch `topic` that cites its items; then a rebase, an amend, a squash, or the merge each stands for. O is the tip the
-branch had. The words a command must print are written here once, from the criteria AC-draft-0b0003-1 to -3."""
+branch had. The words a command must print are written here once, from the criteria AC-640 to -3."""
 
 from __future__ import annotations
 
@@ -332,7 +332,7 @@ def desk(world: World, local: bool = False, jobs: bool = False) -> Desk:
 
 
 def forked(world: World, notes: str = CITING, after: str = SHIFTED, local: bool = False) -> tuple[Desk, str]:
-    """The fixture of AC-draft-0b0003-1: `topic`, checked out, adds `notes`, and `main` inserts an item above; the desk
+    """The fixture of AC-640: `topic`, checked out, adds `notes`, and `main` inserts an item above; the desk
     and O."""
     here = desk(world, local)
     old = here.topic({NOTES: notes})

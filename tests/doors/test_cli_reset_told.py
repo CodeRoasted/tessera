@@ -1,4 +1,4 @@
-"""A commit after a `git reset` is told what it moved, and is never stopped (ADR-6.2, ADR-26.2.18, AC-draft-0b0003-3): the
+"""A commit after a `git reset` is told what it moved, and is never stopped (ADR-6.2, ADR-26.2.18, AC-642): the
 `pre-commit` hook reads in the reflog, by its ids alone, that the branch went back from a commit, and names each line of
 that commit that is written again beside another section. Where nothing went back, not a word."""
 
@@ -39,7 +39,7 @@ def written_again(here: Desk, files: dict[str, str | None] | None = None, code: 
 
 @pytest.mark.parametrize("then", [{NOTES: "Alpha is DEC-1.2.\n"}, {"more.md": "More.\n"}], ids=["repaired", "kept"])
 def test_the_commit_after_a_reset_is_made_and_told_once_with_its_repair(world, then):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here, old = on_topic(world)
     here.must("reset", "-q", "--soft", "HEAD~")
     here.write({DEC_1: SHIFTED})
@@ -55,7 +55,7 @@ def test_the_commit_after_a_reset_is_made_and_told_once_with_its_repair(world, t
 
 
 def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here = desk(world)
     old = here.topic({NOTES: CITING}, {"beta.md": BETA})
     here.must("reset", "-q", "HEAD~2")
@@ -70,7 +70,7 @@ def test_work_cut_into_two_commits_is_told_by_the_commit_that_writes_each_line(w
 
 
 def test_two_lines_of_one_commit_are_each_told_with_a_choice_of_their_own(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Each is written or kept by itself: no word says that a choice takes both."""
     here = desk(world)
     old = here.topic({NOTES: CITING, "beta.md": BETA})
@@ -102,7 +102,7 @@ def test_a_line_whose_section_was_dropped_is_told_to_be_corrected_or_removed(wor
     [("reset", "-q", "HEAD~2"), ("update-ref", "ORIG_HEAD", "main")],
 ], ids=["twice", "then-unstaged", "hard", "then-a-new-branch", "then-gc", "orig-head-elsewhere"])
 def test_however_the_branch_went_back_the_line_is_told(world, acts):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = on_topic(world, {"other.md": "Not cited.\n"})
     for act in acts:
         assert here.said(*act) == []
@@ -131,7 +131,7 @@ def test_a_switch_whose_entry_says_that_it_is_a_reset_is_not_told(world):
 
 
 def test_a_reset_in_a_linked_worktree_is_read_in_its_own_reflog(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = on_topic(world)
     here.must("switch", "-q", "main")
     main = here.repo
@@ -164,7 +164,7 @@ def test_a_commit_refused_for_something_else_does_not_say_that_it_is_not_stopped
     {NOTES: "The first is DEC-1.1.\n", DEC_1: SHIFTED},
 ], ids=["nothing-inserted", "corrected", "reworded"])
 def test_a_line_that_moved_nothing_or_is_new_writing_is_not_told(world, files):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Then the line itself, written over it, is told: the reset is still known."""
     here, old = on_topic(world)
     here.must("reset", "-q", "HEAD~")
@@ -232,7 +232,7 @@ def _detached(here: Desk) -> None:
 @pytest.mark.parametrize("act", [_switched, _switched_and_unstaged, _pulled, _fast_forwarded, _undone, _reset_then_main,
                                  _reset_then_rebased, _detached], ids=lambda act: act.__name__.strip("_"))
 def test_where_the_branch_did_not_go_back_from_the_line_nothing_is_told(world, act):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Then the same line after a reset of the branch it is written on, which is told."""
     here, _ = on_topic(world, {"other.md": "Not cited.\n"})
     act(here)
@@ -250,7 +250,7 @@ def test_where_the_branch_did_not_go_back_from_the_line_nothing_is_told(world, a
 
 
 def test_a_clone_that_keeps_no_reflog_is_told_nothing_and_the_command_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UGD-8.3
+    # refs: AC-642, ADR-6.2, UGD-8.3
     here = desk(world)
     here.must("config", "core.logAllRefUpdates", "false")
     shutil.rmtree(here.repo / ".git/logs")
@@ -274,7 +274,7 @@ def test_while_a_merge_or_a_squash_is_in_progress_the_reset_is_not_told(world, c
 
 
 def test_a_branch_moved_by_hand_never_stops_the_commit_and_what_is_said_is_true(world):
-    # refs: ADR-6.2, AC-draft-0b0003-3
+    # refs: ADR-6.2, AC-642
     here, old = on_topic(world)
     here.must("switch", "-q", "main")
     here.must("branch", "-f", "topic", "main")
@@ -284,7 +284,7 @@ def test_a_branch_moved_by_hand_never_stops_the_commit_and_what_is_said_is_true(
 
 
 def test_a_switch_to_main_after_a_reset_to_its_very_commit_is_told_and_stops_nothing(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Git's ids are those of a commit after the reset; where `main` is older, nothing is told (above)."""
     here, old = on_topic(world)
     here.must("reset", "-q", "--hard", "HEAD~")
@@ -295,7 +295,7 @@ def test_a_switch_to_main_after_a_reset_to_its_very_commit_is_told_and_stops_not
 
 
 def test_an_amend_that_writes_the_line_after_a_reset_is_told_and_a_later_one_is_not(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = on_topic(world, {"other.md": "Not cited.\n"})
     here.must("reset", "-q", "HEAD~")
     for files, told in (({NOTES: CITING, DEC_1: SHIFTED}, True), ({"more.md": "More.\n"}, False)):

@@ -1,4 +1,4 @@
-"""Random histories in which one work is landed twice (AC-draft-0b0003-1): `main` and a branch each change two lists, and
+"""Random histories in which one work is landed twice (AC-640): `main` and a branch each change two lists, and
 the branch cites their items in sentences, in a list and in a table of bare ids, each time by the address its own tree
 gives. Each Citation remembers the item it means, so what is right in a tree is read from the tree git made, never from a
 verdict. The same seed gives the same history."""

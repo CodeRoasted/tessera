@@ -1,4 +1,4 @@
-"""A branch reset more than once (ADR-6.2, AC-draft-0b0003-3): the last commit left that holds a line says what the line
+"""A branch reset more than once (ADR-6.2, AC-642): the last commit left that holds a line says what the line
 meant, and no older one is asked about it. Then the rows alike that no commit left matches, and what the documents say
 stays silent, each beside the command that asks."""
 
@@ -37,7 +37,7 @@ def assert_told(lines: list[str], *due: str) -> None:
 
 @pytest.mark.parametrize("resets", [3, 10])
 def test_however_many_resets_the_last_commit_left_tells_the_line_once(world, resets):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     """Each commit but the last holds the same line for the same item: all the commits left agree."""
     here, first = on_topic(world)
     for number in range(resets - 1):
@@ -49,7 +49,7 @@ def test_however_many_resets_the_last_commit_left_tells_the_line_once(world, res
 
 
 def test_a_line_kept_after_its_notice_is_asked_about_again_only_where_an_item_moves_it_again(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The commits left do not agree: Alpha in the first, New in the last, which its author kept."""
     here, first = on_topic(world)
     assert_told(again(here, {DEC_1: SHIFTED}), left(first), choice())
@@ -62,7 +62,7 @@ def test_a_line_kept_after_its_notice_is_asked_about_again_only_where_an_item_mo
 
 
 def test_a_line_corrected_then_written_as_before_is_told_from_the_older_commit(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, first = on_topic(world)
     assert again(here, {DEC_1: SHIFTED, NOTES: RIGHT}) == []
     assert_told(again(here, {NOTES: CITING}), left(first), choice())
@@ -70,7 +70,7 @@ def test_a_line_corrected_then_written_as_before_is_told_from_the_older_commit(w
 
 @pytest.mark.parametrize("beta", ["beta.md", NOTES], ids=["two-files", "one-file"])
 def test_two_lines_that_two_commits_left_hold_are_each_told_with_its_own(world, beta):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """The older commit left holds Alpha's line, the last one Beta's alone; the two are committed together."""
     here, first = on_topic(world)
     text, place = "Beta is DEC-1.2.\n", ("beta.md:1:9" if beta != NOTES else "notes.md:3:9")
@@ -85,7 +85,7 @@ def test_two_lines_that_two_commits_left_hold_are_each_told_with_its_own(world, 
 
 
 def test_a_reset_of_two_commits_whose_documents_differ_asks_what_each_line_meant_when_it_was_written(world):
-    # refs: ADR-6.2, AC-draft-0b0003-3
+    # refs: ADR-6.2, AC-642
     """The second commit left inserts the item, past the hook, and has the very documents of the new commit: the line was
     written in the first, for Alpha."""
     here = desk(world)
@@ -111,7 +111,7 @@ def test_a_clock_that_went_back_hides_no_reset(world, hours):
 
 
 def test_a_section_that_moved_in_the_documents_of_another_registry_is_told(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`JOB-1` is a row of `docs/tasks.md`, and the documents of the first registry did not change."""
     tasks = "# Tasks\n\n## JOB-1 — Seed\n\n{}- Alpha.\n- Beta.\n"
     here = desk(world, jobs=True)
@@ -135,7 +135,7 @@ def test_a_line_whose_address_holds_nothing_now_is_left_to_the_check(world):
 
 @pytest.mark.parametrize("resets", [1, 2])
 def test_rows_that_no_commit_left_matches_are_said_for_the_last_one(world, resets):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.18, UG-10.2
+    # refs: AC-642, ADR-6.2, ADR-26.2.18, UG-10.2
     here, _ = on_topic(world, ROWS)
     for number in range(resets - 1):
         assert again(here, {"plain.md": f"Not cited, {number}.\n"}) == []
@@ -160,13 +160,13 @@ def test_rows_alike_are_not_said_again_by_a_commit_that_writes_none_of_them(worl
     {DEC_1: listing("Alpha.", "Beta.", "Gamma."), NOTES: ROWS + "- DEC-1.3\n"},
 ], ids=["no-item-inserted", "no-row-of-the-commit-left", "an-item-added-below"])
 def test_rows_alike_that_can_name_no_wrong_item_are_not_said(world, files):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, _ = on_topic(world, ROWS)
     assert again(here, files) == []
 
 
 def test_the_hook_reads_the_staged_text_and_not_the_working_one(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """Below the staged line, and above it in the working tree alone, the author writes on."""
     here, old = on_topic(world)
     here.must("reset", "-q", "--soft", "HEAD~")
@@ -179,7 +179,7 @@ def test_the_hook_reads_the_staged_text_and_not_the_working_one(world):
 # -- what stays silent, and the command that asks --------------------------------------------------------------------------------
 
 def test_a_reset_to_a_main_that_moved_on_is_silent_and_orig_head_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here, old = on_topic(world)
     here.land({DEC_1: SHIFTED})
     here.must("reset", "-q", "--hard", "main")
@@ -191,7 +191,7 @@ def test_a_reset_to_a_main_that_moved_on_is_silent_and_orig_head_asks(world):
 
 
 def test_a_line_whose_correction_is_reset_is_silent_and_the_commit_the_notice_named_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here, first = on_topic(world)
     assert_told(again(here, {DEC_1: SHIFTED}), left(first), choice())
     here.commit({NOTES: RIGHT}, "corrected")
@@ -203,7 +203,7 @@ def test_a_line_whose_correction_is_reset_is_silent_and_the_commit_the_notice_na
 
 
 def test_so_is_one_whose_correction_is_reset_with_the_commit_that_took_the_item_out(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     """The last commit left holds the line, right there, and gives no finding: the branch holds it as it was told."""
     here, first = on_topic(world)
     assert_told(again(here, {DEC_1: SHIFTED}), left(first), choice())
@@ -218,7 +218,7 @@ def test_so_is_one_whose_correction_is_reset_with_the_commit_that_took_the_item_
 
 
 def test_a_commit_by_hand_while_a_git_am_is_stopped_is_silent_and_the_commit_left_asks(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here = desk(world)
     here.must("switch", "-q", "-c", "theirs", "main")
     here.commit({"plain.md": "Theirs.\n"}, "theirs")

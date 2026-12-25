@@ -1,4 +1,4 @@
-"""A squash that moves a Citation is refused before its commit (ADR-6.2, ADR-26.2.24.7, AC-draft-0b0003-3): git runs the
+"""A squash that moves a Citation is refused before its commit (ADR-6.2, ADR-26.2.24.7, AC-642): git runs the
 hooks `tessr setup hooks` wrote, the author reads one line for each of the two meanings, and pastes it. No editor is set: a
 command that opens one fails. His message is git's, his co-authors kept."""
 
@@ -42,7 +42,7 @@ def paste(here, line: str, code: int = 0, cwd=None):
 # -- refused, with the choice ------------------------------------------------------------------------------------------------
 
 def test_the_squash_is_refused_with_one_line_for_each_meaning_and_check_says_the_same(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, ADR-26.2.24.7, UG-10.2
+    # refs: AC-642, ADR-6.2, ADR-26.2.24.7, UG-10.2
     here, old = squashed(world)
     before = here.at()
     assert here.said("commit", code=1) == refused(old)
@@ -53,7 +53,7 @@ def test_the_squash_is_refused_with_one_line_for_each_meaning_and_check_says_the
 
 
 def test_the_old_section_meant_the_repair_and_the_commit_end_it(world):
-    # refs: AC-draft-0b0003-3
+    # refs: AC-642
     here, _ = squashed(world, ROWS)
     text = waiting(here)
     here.said("commit", code=1)
@@ -69,7 +69,7 @@ def test_the_old_section_meant_the_repair_and_the_commit_end_it(world):
 
 @pytest.mark.parametrize("where", ["root", *(pytest.param(where, marks=pytest.mark.slow) for where in ("subfolder", "worktree"))])
 def test_the_new_section_meant_the_line_pasted_makes_the_commit_in_one_attempt(world, where):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    # refs: AC-642, ADR-6.2, UG-10.2
     here, _ = forked(world)
     here.write({"own.md": "Beside it.\n"})
     here.must("add", "-A")
@@ -96,7 +96,7 @@ def test_the_new_section_meant_the_line_pasted_makes_the_commit_in_one_attempt(w
 
 
 def test_a_message_of_the_authors_own_takes_the_place_of_gits(world):
-    # refs: AC-draft-0b0003-3, UG-10.2
+    # refs: AC-642, UG-10.2
     here, old = squashed(world)
     said = paste(here, KEEP.replace("--no-edit", '-m "The first rule, cited"'))
     assert message(here) == "The first rule, cited" and kept(old)[0] in said
@@ -112,7 +112,7 @@ def test_a_squash_committed_past_the_hook_is_green_after_a_stated_limit(world):
 # -- kept, and still judged ----------------------------------------------------------------------------------------------------
 
 def test_the_lines_kept_silence_no_other_finding_and_the_author_can_change_his_mind(world):
-    # refs: AC-draft-0b0003-3, ADR-11.2, ADR-6.2
+    # refs: AC-642, ADR-11.2, ADR-6.2
     here, old = squashed(world)
     text = waiting(here)
     here.write(DANGLING)
@@ -130,7 +130,7 @@ def test_the_lines_kept_silence_no_other_finding_and_the_author_can_change_his_m
 
 
 def test_an_address_that_holds_nothing_after_the_squash_is_kept_by_no_reading(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`topic` cites the last item, and `main` drops the first: the repair is the `next:` alone, and git's message moved
     by hand, as the other lines are kept, does not silence it."""
     here = desk(world)
@@ -146,7 +146,7 @@ def test_an_address_that_holds_nothing_after_the_squash_is_kept_by_no_reading(wo
 
 
 def test_the_other_finding_is_printed_beside_the_refusal_too(world):
-    # refs: AC-draft-0b0003-3
+    # refs: AC-642
     here, _ = squashed(world)
     here.write(DANGLING)
     here.must("add", "-A")
@@ -156,7 +156,7 @@ def test_the_other_finding_is_printed_beside_the_refusal_too(world):
 @pytest.mark.xfail(strict=True, reason="the finding of a number's document is contract/number-names-document-2's: this "
                                        "test turns once both are built")
 def test_beside_a_numbers_finding_the_way_through_is_not_offered(world):
-    # refs: AC-draft-0b0003-3, ADR-5.2, ADR-6.2
+    # refs: AC-642, ADR-5.2, ADR-6.2
     here = desk(world)
     old = here.topic({NOTES: CITING, "docs/dec/DEC-3.md": "# DEC-3 — Delta\n\nThe fourth letter, on its own.\n"})
     here.must("switch", "-q", "main")
@@ -178,7 +178,7 @@ def test_beside_a_numbers_finding_the_way_through_is_not_offered(world):
 # -- several ---------------------------------------------------------------------------------------------------------------
 
 def test_with_two_lines_the_choice_takes_both_and_one_corrected_by_hand_is_settled(world):
-    # refs: AC-draft-0b0003-3, ADR-26.2.24.7, ADR-6.2
+    # refs: AC-642, ADR-26.2.24.7, ADR-6.2
     here, old = squashed(world, ROWS)
     lines = here.said("commit", code=1)
     assert lines[:4] == [moved("squash", old, "notes.md:1:3"), every(None, "DEC-1.1", "New."),
@@ -195,14 +195,14 @@ def test_with_two_lines_the_choice_takes_both_and_one_corrected_by_hand_is_settl
 
 
 def test_two_lines_kept_are_counted(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = squashed(world, ROWS)
     assert "\n".join(kept(old, 2)) in paste(here, KEEP)
     assert here.must("show", f"HEAD:{NOTES}") == ROWS.strip()
 
 
 def test_a_squash_of_two_branches_names_in_each_finding_the_head_it_came_from(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here = desk(world)
     first = here.topic({"a.md": CITING}, name="a")
     second = here.topic({"b.md": "x\n"}, {"b.md": "Beta is DEC-1.2.\n"}, name="b")
@@ -216,7 +216,7 @@ def test_a_squash_of_two_branches_names_in_each_finding_the_head_it_came_from(wo
 
 @pytest.mark.parametrize("order", [("a", "b"), pytest.param(("b", "a"), marks=pytest.mark.slow)], ids=["a-b", "b-a"])
 def test_rows_alike_of_two_branches_in_one_file_are_told_by_neither(world, order):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UGD-8
+    # refs: AC-642, ADR-6.2, UGD-8
     parts = "# One\n\nThe first part.\n\n{}\n# Two\n\nThe second part.\n\n{}"
     here = desk(world)
     here.land({NOTES: parts.format("", "")})
@@ -239,7 +239,7 @@ def test_rows_alike_of_two_branches_in_one_file_are_told_by_neither(world, order
 # -- when it says nothing, and when it cannot -------------------------------------------------------------------------------------
 
 def test_a_squash_stopped_on_a_conflict_in_another_file_gives_the_same_finding(world):
-    # refs: AC-draft-0b0003-3
+    # refs: AC-642
     here = desk(world)
     here.land({"other.md": "One.\n"})
     old = here.topic({NOTES: CITING, "other.md": "One, of the branch.\n"})
@@ -253,14 +253,14 @@ def test_a_squash_stopped_on_a_conflict_in_another_file_gives_the_same_finding(w
 
 @pytest.mark.parametrize("after", [listing("Alpha.", "Beta.", "Gamma."), SHIFTED], ids=["same-address", "none-cited"])
 def test_a_squash_that_moves_no_citation_commits_in_one_attempt_and_prints_nothing(world, after):
-    # refs: AC-draft-0b0003-3
+    # refs: AC-642
     here, _ = squashed(world, "Nothing cited.\n" if after == SHIFTED else CITING, after)
     text = waiting(here)
     assert here.said("commit", "--no-edit") == [] and message(here) == text
 
 
 def test_the_rows_of_a_branch_squashed_twice_are_all_counted_beside_a_repaired_row(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, UGD-8
+    # refs: AC-642, ADR-6.2, UGD-8
     """`main` repaired the row of the first squash to `- DEC-1.2`, the bytes of the row that the branch adds next: blame
     gives that one to `main`'s commit, and it is the branch's, for Beta."""
     here, _ = squashed(world, "- DEC-1.1\n")
@@ -278,7 +278,7 @@ def test_the_rows_of_a_branch_squashed_twice_are_all_counted_beside_a_repaired_r
 
 
 def test_a_row_alike_added_before_the_commit_leaves_the_rows_to_the_notice(world):
-    # refs: AC-draft-0b0003-3, AC-draft-0b0003-1
+    # refs: AC-642, AC-640
     here, old = squashed(world, ROWS)
     here.write({NOTES: ROWS + "- DEC-1.1\n"})
     here.must("add", NOTES)
@@ -286,7 +286,7 @@ def test_a_row_alike_added_before_the_commit_leaves_the_rows_to_the_notice(world
 
 
 def test_a_listed_commit_the_clone_does_not_hold_is_said_and_the_others_are_judged(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     said = (f"tessr: notice[squash]: this squash lists {MISSING[:12]}, which this clone does not hold: what it moved in the "
             "citations of that work is not checked")
     here, old = squashed(world)
@@ -301,7 +301,7 @@ def test_a_listed_commit_the_clone_does_not_hold_is_said_and_the_others_are_judg
 
 
 def test_a_text_of_git_rebase_under_that_name_changes_no_verdict(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, _ = squashed(world)
     path = here.repo / here.must("rev-parse", "--git-path", "SQUASH_MSG")
     text = path.read_text("utf-8")
@@ -313,7 +313,7 @@ def test_a_text_of_git_rebase_under_that_name_changes_no_verdict(world):
 
 
 def test_a_merge_in_progress_is_judged_as_the_merge(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2, AC-243
+    # refs: AC-642, ADR-6.2, AC-243
     here, old = squashed(world)
     path = here.repo / here.must("rev-parse", "--git-path", "SQUASH_MSG")
     text = path.read_text("utf-8")
@@ -327,7 +327,7 @@ def test_a_merge_in_progress_is_judged_as_the_merge(world):
 @pytest.mark.parametrize("left", [("reset", "-q", "--hard"), pytest.param(("switch", "-q", "elsewhere"), marks=pytest.mark.slow)],
                          ids=["reset", "switch"])
 def test_a_squash_that_was_left_is_read_by_no_verdict(world, left):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     here, old = squashed(world)
     here.must("branch", "elsewhere")
     assert here.verdict("--tree", "staged") == [STALE]
@@ -350,7 +350,7 @@ def test_a_squash_abandoned_by_restoring_the_files_still_tells_its_commits(world
 
 
 def test_a_row_alike_that_main_held_before_the_branch_is_not_counted(world):
-    # refs: AC-draft-0b0003-3, ADR-6.2
+    # refs: AC-642, ADR-6.2
     """`main` holds a row of its own, `topic` adds two below, one with the same bytes, and the author a third in the squash."""
     here = desk(world)
     rows = "- DEC-1.1\n- DEC-2.reach\n"
