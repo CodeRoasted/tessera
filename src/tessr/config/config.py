@@ -1851,8 +1851,9 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     """The working tree's configuration file, by path, from the bytes read at its path, None when no file is there:
     refused `E-CONFIG-SOURCE` then, its `next:` read from what `git`'s `HEAD` commit holds (ADR-37.2.1)."""
     if data is None:
-        held = git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
-        if not held:
+        head = git.resolve("HEAD")
+        spec = f"{head}:{REGISTRIES_FILE}"
+        if head is None or git.object_ids([spec])[spec] is None:
             following = UNDECLARED_NEXT
         elif (git.worktree / REGISTRIES_FILE).is_dir():
             following = RESTAGE_ASIDE_NEXT if uncommitted(git, REGISTRIES_FILE) else RESTORE_ASIDE_NEXT
@@ -2288,7 +2289,7 @@ def merge_first(git: Git, remote: str, branch: str) -> str:
     head = git.resolve("HEAD")
     if head is not None and git.is_ancestor(tip, head):
         return ""
-    unrelated = head is not None and git.run("merge-base", tip, head).returncode != 0
+    unrelated = head is not None and git.merge_base(tip, head) is None
     return (f"git merge --no-edit {'--allow-unrelated-histories ' if unrelated else ''}"
             f"{operand(f'{remote}/{branch}')} && ")
 

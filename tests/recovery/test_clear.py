@@ -398,11 +398,18 @@ def test_ac354_with_no_horizon_the_witness_holds_no_start_and_the_reinstall_read
 
 
 def spawned_by(monkeypatch) -> list[tuple[str, ...]]:
+    """Every git process started from now on, by its arguments, the `git rev-parse` that says where an object store
+    lies (ADR-29.2.5) aside, at most one for each."""
     spawned: list[tuple[str, ...]] = []
+    located: list[str] = []
     real = Git.popen
 
     def popen(self, args, *rest):
-        spawned.append(tuple(args))
+        if "--show-object-format" not in args:
+            spawned.append(tuple(args))
+        else:
+            located.append(str(self.worktree))
+            assert len(set(located)) == len(located), f"asked twice where a store lies: {located}"
         return real(self, args, *rest)
 
     monkeypatch.setattr(Git, "popen", popen)

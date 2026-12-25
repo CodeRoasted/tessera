@@ -24,12 +24,12 @@ def committer_instant(git: Git, commit: str) -> str:
     """`commit`'s committer date in UTC, to the second, `YYYY-MM-DDTHH:MM:SSZ` (ADR-30.2.1): the commit's own claim,
     whatever offset it was written with, read from the object alone, so no clock and no time zone of the reader's
     enters it."""
-    seconds = int(git.check("--no-replace-objects", "show", "-s", "--format=%ct", commit).text.strip())
+    seconds = int(git.check("show", "-s", "--format=%ct", commit).text.strip())
     return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def committer_day(git: Git, commit: str) -> str:
-    return utc_day(int(git.check("--no-replace-objects", "show", "-s", "--format=%ct", commit).text.strip()))
+    return utc_day(int(git.check("show", "-s", "--format=%ct", commit).text.strip()))
 
 
 def next_commit_day(git: Git) -> str:
@@ -43,7 +43,7 @@ def next_commit_day(git: Git) -> str:
 def _versions(git: Git, tip: str, path: str) -> list[tuple[int, dict[str, str]]]:
     """Each first-parent step of `tip`'s history touching `path`, oldest first: (committer timestamp, every regular
     file the step adds or changes, with its new blob)."""
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+    out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%ct", tip,
                     "--", path).stdout
     steps: list[tuple[int, dict[str, str]]] = []

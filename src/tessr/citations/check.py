@@ -1428,8 +1428,8 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     merge comes first; landing that relocation, which the default branch already holds, cannot pass. None otherwise."""
     if tree.commit is None or state.coordinate is None:
         return None
-    shared = git.run("merge-base", tree.commit, state.coordinate).text.strip()
-    if not shared:
+    shared = git.merge_base(tree.commit, state.coordinate)
+    if shared is None:
         return None
     before, judged = _storage(plain_config(git, shared)), _storage(documents)
     if any(before.get(key) != judged.get(key) for key in keys):
@@ -4481,7 +4481,7 @@ def _landing_tree(tree: IndexTree | WorktreeTree, base: str) -> Tree:
     """The judged tree's bytes over `base`: the tree a merge commit or a squash of its branch makes on the default
     branch, the branch's commits entering it there as one step."""
     if isinstance(tree, IndexTree):
-        return IndexTree(tree.git, identity.LANDING, base, tree.index_entries())
+        return IndexTree(tree.git, identity.LANDING, base, tree.index_listing())
     return WorktreeTree(tree.git, identity.LANDING, base, tree.overlay, tree.proposed)
 
 
@@ -5993,9 +5993,10 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
     gone = [path for path in listed if not os.path.exists(root / path)]
-    if not gone or head_commit(git) is None:
+    head = head_commit(git) if gone else None
+    if head is None:
         return {}
-    at_head = git.check("ls-tree", "-r", "-z", "HEAD").stdout
+    at_head = git.check("ls-tree", "-r", "-z", head).stdout
     head_blobs: dict[str, str] = {}
     for record in at_head.split(b"\0"):
         if record:
