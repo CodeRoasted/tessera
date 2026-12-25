@@ -148,6 +148,17 @@ def renamed(world) -> Path:
     return clone
 
 
+def listing_a_name(world) -> Path:
+    """A clone whose glossary holds a row that no Ledger knows."""
+    _, clone = drafted_fixture(world)
+    rows(clone, "Gate | Door", "Fence | Wall", "Lantern | ")
+    return clone
+
+
+def named(world) -> Path:
+    return drafted_fixture(world)[1]
+
+
 REFUSED: dict[str, tuple[Callable[[World], Path], tuple[str, ...]]] = {
     "fix": (padded, ("fix",)),
     "fix name": (renamed, ("fix", "name", "Door", "Gate")),
@@ -157,6 +168,9 @@ REFUSED: dict[str, tuple[Callable[[World], Path], tuple[str, ...]]] = {
     "registry migrate": (relabelled, ("registry", "migrate", "adr")),
     "the first mint of a registry": (odd_repo, ("mint", "empty", "First")),
     "mint of a name": (odd_repo, ("mint", "words", "Widget")),
+    "adopt of a name": (listing_a_name, ("adopt", "docs/lexicon.md")),
+    "retire of a name": (named, ("retire", "--name", "Door")),
+    "retire of a name, now": (named, ("retire", "--name", "Door", "--now")),
 }
 """Each command that rewrites files or grants a number after it read the scope, in a repository where it has work."""
 
@@ -245,11 +259,15 @@ def test_a_damaged_record_of_the_index_is_no_failure_of_its_file(world, argv):
     assert log.read_text("utf-8").count(MADE_AGAIN) == before + 1, "the damaged record stopped no read"
 
 
-def test_a_debt_file_that_fails_is_an_error(world):
-    # refs: ADR-draft-32c1f8-13.2.5, ADR-7.2
-    repo, _ = with_a_bad_file(world, citations=f'debt = ["{BAD}"]')
-    code, findings = judged(world, repo)
-    assert code == 2 and AT_BAD in findings and (UNKNOWN, f"{OTHER}:1:5") in findings, findings
+def test_no_item_of_a_list_is_stale_for_a_file_that_nobody_read(world):
+    # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5, ADR-8.2
+    """The failure stays an error in a debt file; once the file is read, both items are found stale."""
+    repo, fails = with_a_bad_file(world, citations=f'debt = ["{BAD}"]')
+    put(world, repo, {IGNORE: f'schema = 1\n\n[[ignore]]\ncode = "{UNKNOWN}"\npath = "{BAD}"\naddress = "DEC-999"\n'
+                              'reason = "Kept."\n'})
+    assert in_each_tree(world, repo) == dict.fromkeys(("worktree", "staged", "commit"), (2, BOTH))
+    fails.unlink()
+    assert [code for code, _ in judged(world, repo)[1]] == [UNKNOWN, "E-DEBT-STALE", "E-IGNORE-STALE"]
 
 
 def test_an_excluded_file_is_never_read(world):
