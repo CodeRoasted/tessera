@@ -15,11 +15,11 @@ from support.check import shim
 from support.declaring import AGENTS, LANDING, STEPS, Reader
 from support.drafted import drafted_fixture
 from support.paste import judge
-from support.printed import (ACTS, AGENT_FILES, CONFIG, MOVED, MOVES, NAMING, STAGED, TOKEN, Scene, commands, plain, printed, stated,
-                             with_agents)
+from support.printed import (ACTS, AGENT_FILES, CITING, CONFIG, DOCUMENT, MOVED, MOVES, NAMING, SECOND_DOCUMENT, SECTIONS, STAGED, TOKEN,
+                             Scene, commands, plain, printed, renumber, renumbered, stated, with_agents)
 from support.restore import land
 from support.view import ok
-from support.world import SPEC_FORM, run_bounded, write_lf
+from support.world import run_bounded, write_lf
 
 EVERY_ACT = pytest.mark.parametrize("name", ACTS)
 
@@ -364,29 +364,6 @@ def test_a_configuration_edited_by_hand_is_committed_before_a_move_under_other_w
 
 
 # -- a sync beside its reader's own change ------------------------------------------------------------------------------
-
-DOCUMENT, SECOND_DOCUMENT, CITING = f"docs/decisions/DEC-{1}.md", f"docs/decisions/DEC-{3}.md", "README.md"
-SECTIONS = "# DEC-{} — Decision\n\n## 1 Context\n\nWhy we ask.\n\n## 2 Choice\n\nWhat we chose, and since when.\n"
-
-
-def renumbered(world, tmp_path, where: str = "", strangers: bool = False, branch: str = "main") -> Scene:
-    """`README.md` cites a section of two decisions; no commit holds the edit that gives each its new number."""
-    _, repo = drafted_fixture(world)
-    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(
-        "[global]\n", SPEC_FORM.replace("registries.spec", "registries.decisions").lstrip("\n") + "\n[global]\n", 1))
-    write_lf(repo / DOCUMENT, SECTIONS.format(1))
-    write_lf(repo / SECOND_DOCUMENT, SECTIONS.format(3))
-    write_lf(repo / CITING, "# Acme\n\nWe follow DEC-1.2 and DEC-3.2.\n")
-    land(world, repo, "a page that cites two sections")
-    if branch != "main":
-        world.git(repo, "switch", "-q", "-c", branch)
-    return Scene(world, tmp_path, repo, where, strangers)
-
-
-def renumber(at: Scene, path: str) -> None:
-    text = (at.repo / path).read_text("utf-8")
-    write_lf(at.repo / path, text.replace("## 2 Choice", "## 3 Choice"))
-
 
 @pytest.mark.parametrize("branch, where, strangers, staged", [
     ("main", "", False, True), ("main", "docs", True, False), ("topic", "", True, True), ("topic", "", False, False),
