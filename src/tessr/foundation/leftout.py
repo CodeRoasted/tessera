@@ -85,8 +85,8 @@ def met(files: dict[str, Failure]) -> None:
         return
     for path, failure in files.items():
         with _LOG_LOCK:
-            told = (path, failure.trace) in _LOGGED
-            _LOGGED.add((path, failure.trace))
+            told = (path, failure.reason) in _LOGGED
+            _LOGGED.add((path, failure.reason))
         if not told:
             print(f"tessr engine {os.getpid()}: failed to read {ascii(path)}: {failure.trace}", file=sys.stderr,
                   flush=True)

@@ -44,7 +44,7 @@ from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
-from ..foundation import toml
+from ..foundation import leftout, toml
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
@@ -1979,7 +1979,8 @@ class CitationJudge:
             return Report([], [refusal])
         head_table = None
         if tree.kind in ("index", "worktree") and tree.commit is not None:
-            head_table = self.table(self._beneath_tree(CommitTree, tree.commit))
+            with leftout.gathering():  # a file that `HEAD` alone holds unreadable is not the judged tree's
+                head_table = self.table(self._beneath_tree(CommitTree, tree.commit))
         if merging is None:
             merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
@@ -1998,27 +1999,33 @@ class CitationJudge:
             carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}
-        attributed: list[tuple[Citation, str, _Entry]] = []
+        attributed: list[tuple[Citation, str, _Entry, str]] = []
         origins: dict[tuple[str, str], _Origin] = {}
         for citation in cited:
             parsed = grammar.parse(citation.address)
             registry = self.prefixes[parsed.prefix]
-            if parsed.entry_id not in entries:
-                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
-            entry = entries[parsed.entry_id]
             floor = floors[citation]
             attribution = (TREE if floor == TREE else carried[floor].get(citation)
                            or attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
-            attributed.append((citation, attribution, entry))
-            meeting = (entry.entry_id, attribution)
-            if _is_commit(attribution) and meeting not in origins:
-                origins[meeting] = self._origin(entry, introducing(attribution), merging)
+            path = judgements[registry.key].entries[parsed.number].path
+            with leftout.reading(path):  # each version of a document is read as that document
+                if parsed.entry_id not in entries:
+                    entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+                entry = entries[parsed.entry_id]
+                meeting = (entry.entry_id, attribution)
+                if _is_commit(attribution) and meeting not in origins:
+                    origins[meeting] = self._origin(entry, introducing(attribution), merging)
+                attributed.append((citation, attribution, entry, path))
         self._read_at_commits([origin.at for origin in origins.values() if origin.at is not None])
         self._configured.update(registries_at_many(
             self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
                               if origin.diff is not None and introducing(introduced) not in self._configured})))
-        return Report([self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
-                                     moved) for citation, attribution, entry in attributed], [])
+        verdicts = []
+        for citation, attribution, entry, path in attributed:
+            with leftout.reading(path):
+                verdicts.append(self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
+                                              moved))
+        return Report(verdicts, [])
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,

@@ -5531,13 +5531,19 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += foreign.findings
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
     skipped: set[tuple[str, str]] | None = None if history else set()
-    blind = {entry.entry_id for judgement in judgements.values() for entry in judgement.entries.values()
-             if entry.path in leftout.files()}
-    # note: what a section of a file that was not read holds, nobody knows, so no Citation of one has a verdict
-    withheld = {(citation.path, citation.address) for citation in table.citations
-                if "." in citation.address and citation.address.split(".", 1)[0] in blind}
+
+    def blind(cited: list[Citation]) -> set[tuple[str, str]]:
+        """The Citations among `cited` of a section of a file that was not read, each its path and its Address: nobody
+        knows what it holds, so none has a verdict (ADR-draft-32c1f8-13.2.5)."""
+        held = {entry.entry_id for judgement in judgements.values() for entry in judgement.entries.values()
+                if entry.path in leftout.files()} if leftout.files() else set()
+        return {(citation.path, citation.address) for citation in cited
+                if "." in citation.address and citation.address.split(".", 1)[0] in held}
+
+    cited = table.citations
+    withheld = blind(cited)
     if withheld:
-        table = replace(table, citations=[citation for citation in table.citations
+        table = replace(table, citations=[citation for citation in cited
                                           if (citation.path, citation.address) not in withheld])
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
@@ -5574,6 +5580,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                ungranted)
     if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
         errors = [drafted_stale_said(drafted_adoption_said(error)) for error in errors]
+    withheld |= blind(cited)
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  lambda entry: whole and (changed is None or not entry.code.startswith("E-CITE-")
                                                           or entry.path in changed)

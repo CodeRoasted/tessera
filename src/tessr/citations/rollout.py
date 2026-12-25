@@ -31,7 +31,7 @@ from typing import Any, Callable
 from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
-from ..foundation import toml
+from ..foundation import leftout, toml
 from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
@@ -224,7 +224,8 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
     judge_ = identity.CitationJudge(git, index, state, heads, judge_tree)
     head_table = None
     if tree.kind in ("index", "worktree") and tree.commit is not None:
-        head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
+        with leftout.gathering():
+            head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
     attributor = identity.Attributor(git, index, state.prefixes(), judge_.shallow)
     attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table,
                                       (tree.commit, *(merge_heads(git) if head_table is not None else ())),
