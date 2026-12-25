@@ -37,7 +37,8 @@ The short branch names above begin with `epic/hostile-files`.
   accepted, each refusal naming both ways out; RUL-174.2 and the commands that print a name's number stay as they are.
 - H12, the older measure of a paragraph's links that turned red twice on GitHub: the test is at fault, not the reader.
   Processor time from 1,000 to 64,000 lines grows 3.7 to 4.6 times for 4 times the lines, on main and on the new reader.
-  The test times the two sizes one after the other; it is being changed to the criterion's measure.
+  The test timed the two sizes one after the other. It now times them in turn, in processor time, and still turns red
+  under a planted fault (`--linear-tests`, 4c38756b).
 - H21, a title of repeated link openers: linear on the new reader (`--markdown`, 217a450d). Processor time of the whole
   scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. Not judged yet:
   the commit of the closed piece follows.
