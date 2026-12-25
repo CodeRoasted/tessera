@@ -128,7 +128,7 @@ sed -i.orig -e 's/^## Decision$/## Storage/' -e 's/^- Store jobs in Postgres.$/-
 ```
 $ tessr check 2>&1 | grep -A1 E-CITE-IDENTITY
 tessr: error[E-CITE-IDENTITY]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision"; your change removes it and no section is proven to be it; expected "Decision", found no section at DEC-1.decision.
-  next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>
+  next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
 ```
 
 | What happened | Command |

@@ -29,7 +29,10 @@ stopped for editing a section nobody cites.
       ends on a wrong item unasked. Two changes in one commit can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
     the tree is `HEAD`'s when the two are alike, in one file. Each section that `HEAD`'s line cites is followed from
-    `HEAD` to the tree.
+    `HEAD` to the tree. A renamed file is the same file, whether the rename is committed, staged or in the working tree:
+    where the older version does not hold a file's name, git's rename detection between the two says which file it was.
+    In a merge, the name that the file had in the history of the other parent is tried first. An untracked file is new
+    until it is added.
   - **A line with no other alike** is read Citation by Citation:
 
     | The Citation now reads | It is |
@@ -50,6 +53,9 @@ stopped for editing a section nobody cites.
     A row whose section has not moved is there as it was, and is not asked about; a second copy of it counts as one more
     row. The rows beyond `HEAD`'s, where nothing is asked, were added, and mean what their Address holds now. A repair
     that would leave a list to ask about is not written: its rows are asked about at once.
+
+    **Rows of the same bytes get one answer.** Nothing tells one from the other. Where two of them read as two sections,
+    or one of them is asked about, each of them is.
 
     **A row whose section is gone comes first.** It has no repair, and is refused while it is there. Written beside it,
     the repair of another row could give two rows the same bytes, and the refusal could name the wrong one. So where a
@@ -109,34 +115,50 @@ stopped for editing a section nobody cites.
     - **Rows are answered in one edit,** and nothing is asked after it. The `next:` gives their number. For one row on a
       pending change it says `on this line, write the address you mean and a word that no such line holds`, and the
       message `whether this line was repaired since HEAD`.
-  - **Once committed, the history tells.** A line of `HEAD` that is alike to another of its file, or was in an earlier
-    version of it, means what the rule for lines alike gives it from commit to commit. Blame follows bytes, and a repair
-    gives a row the bytes of its neighbour, so blame's commit can be the neighbour's. Its answer is kept as a short cut,
-    where it cannot differ. The history is read where blame refuses the line, and where, since the commit blame names,
-    that one included, both of these hold:
-    - a version of the file held two lines alike to this one or more, and those lines changed, or the file had another
-      name;
-    - the Address was another section's, in a version written on any side of a merge. A section renamed in place is
-      still the same.
+  - **Once committed, the history tells.** A line of `HEAD` means what these rules give it from commit to commit, each
+    version of the file read against the file in each parent of its commit. Blame follows bytes, and a repair gives a
+    row the bytes of its neighbour, so blame's commit can be the neighbour's. Its answer is kept as a short cut, where
+    it cannot differ. The history is read where blame refuses the line, where blame names a merge, and where both of
+    these hold, decided alike for a merge in progress and for its commit:
+    - a commit that the one blame names does not hold, on any side of a merge, changed the lines alike to this one, be
+      there one or more, or the file had another name there;
+    - the Address was another section's in that commit, in the one blame names, or in between. A section renamed in
+      place is still the same.
 
     With the history read only where blame refuses, a wrong row stays green. From the rows 1.1 and 1.2, New is inserted
     above Alpha and the rows are repaired, 1.2 and 1.3; Beta's row is taken out; New is taken back; each is a commit.
     The row 1.2 left is Alpha's. Blame gives it to the first commit, where 1.2 was Beta, and Beta is at 1.2 again. The
     history gives Alpha, and `tessr fix` writes 1.1.
 
-    A commit that changes a line with no other alike, before it and after it, is never asked about: it is its author's
-    word (RUL-27).
+    A commit with one parent that changes a line with no other alike, before it and after it, is never asked about: it
+    is its author's word (RUL-27).
     - A list of one gains a row, and the question is left there past the hook. Once that list is one row again, blame
       gives the row to its old neighbour, and `tessr fix` would move a right row. Its history holds the question.
     - A question that a commit made past the hook left on lines alike lasts until these lines are answered in a new
       commit. Once the only rows left are ones that blame gives to that commit, they are its author's word.
     - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
       branch, where neither of the two was, and where the pull request's own check was green.
-    - In a merge, committed or in progress, a line with no other alike that a parent holds is that parent's, read by the
-      history as on a commit. With blame's answer alone while the merge is in progress, `tessr fix` moved a right row of
-      a file that the merge did not touch. Lines alike that equal a parent's are that parent's. Otherwise they are read
-      against the parent since which the fewest of their sections moved, and each row left over is the other parent's
-      where that parent holds its bytes.
+  - **A merge is read against each of its parents,** by the same rules, and gives one answer staged and committed.
+    - Lines that equal a parent's are that parent's, and a parent that they do not equal is not read.
+    - Otherwise each parent says what it can of each row: which of its own rows it is, as it was or repaired, or that
+      nothing tells. A row left over with the bytes of one of that parent's rows whose section moved is one that nothing
+      tells.
+    - A line with no other alike is read Citation by Citation. A parent speaks of the Citations it holds as they are
+      written.
+    - The side that went on is believed. What a parent says of a row rests on the commits that wrote the rows of its own
+      that this row can be. Where another parent holds these commits too and says otherwise, it is set aside.
+    - One section said is the meaning. Two sections, or a question left, are asked about. With nothing said, the
+      Citation is the merge's own writing, and means what its Address holds there.
+
+    No parent wins for being the first, so a merge made from either branch gives the same answer. A repair is not held
+    back in a merge for what it leaves to ask: the question then comes after `tessr fix`, as it does in a new commit
+    after the merge.
+
+    An example. One side inserts New and repairs the rows, 1.2 and 1.3; the other takes Beta's row out, and holds 1.1.
+    The merge keeps the row 1.2: each side says Alpha, and nothing is asked. With a second item inserted by the other
+    side, which repaired its rows too, the rows 1.3 and 1.4 are right by both, and nothing is asked. Where one side
+    added a row 1.1 for Alpha, and the other took Alpha out and repaired Beta's row to 1.1, the merge's rows 1.1 and 1.1
+    are both asked about.
   - **A tip that git tells wins over this question.** Where a rule of this record is told the tip that a work had before
     it was rewritten, that rule decides for each line that the tip proves. The line is then neither read against `HEAD`
     or a parent nor asked about here.
@@ -148,7 +170,8 @@ stopped for editing a section nobody cites.
       read as one row added and one repaired.
     - **An item is taken out, taken back or exchanged, before or after a repair.** Taken back after `tessr fix`, no
       section has moved: it is the state of an author who chose another section, and a question there would meet every
-      such edit. With two items exchanged and a third row repaired by hand, the first two read as each other's repair.
+      such edit. With two items exchanged, their rows read as each other's repair once a third row is repaired by hand,
+      or once one of the two is written twice: 1.1, 1.2, 1.2 is both repaired and one added.
     - **A row is taken out, and another one is added.** From 1.1, 1.2, 1.3 with New inserted above, the row of Alpha out
       and 1.4 added for Gamma give 1.2, 1.3, 1.4, the bytes of an ordinary repair. From 1.1, 1.2 with Alpha taken out,
       its refused row left and Beta's row out, 1.1 reads as Beta's repair. A question there would meet every author who
@@ -158,21 +181,35 @@ stopped for editing a section nobody cites.
       it.
     - **A question about rows is answered in part.** The rows left are read again, and can read as repaired, or as they
       were.
+    - **The author of a merge makes one line of two.** The Address of one side's line, written with the words of the
+      other's, is a Citation that neither side holds in that line: it is his writing, and means what its Address holds
+      in the merge. Written in the bytes of one side's line, it is that side's.
 
     Two more are no change of an author's. A line with no other alike can be committed past the hook while it is asked
     about. Git merges two rows into one, where one side repairs 1.2 to 1.3 and the other adds a row 1.3 below it.
-  - **What it costs.** To know where blame can be wrong, the first check of a clone lists once what each commit wrote,
-    and reads the lines that cite a section in the versions, since the commit blame names, of each citing file whose
-    cited Entry changed too. The Derived index keeps both, and a later commit adds its own. Measured on this repository
-    on 2026-12-25, 2,204 commits, 8,264 Citations of sections in 733 files, with a sketch: a first check runs 785 git
-    processes in place of 784 and takes 22 seconds of processor time in place of 17; the same commit again, 41 as
-    before, and 3.4 seconds in place of 3.0; after a new commit, 63 in place of 61. No file's history had to be read.
+  - **What it costs.** However many lists were once repaired, the first check of a commit runs at most three git
+    processes more than before this rule, and the same check again at most one more. Three things are skipped, and none
+    can hide a doubt:
+    - A version of a file beside which no commit added or took out a line alike to the one asked about. The lines alike
+      are then those of the version before. So what each commit changed is listed once, and a version is read whole only
+      beside such a commit, where the file was renamed, or where a merge wrote it.
+    - What was read of a version, once the Derived index keeps it. A version's bytes never change, so a later commit
+      reads its own versions alone.
+    - A git process for one list. The one listing of the history gives each version's parents.
+
+    Measured on this repository on 2026-12-25, 749 citing files: the changes are 43 MB, listed in 1.8 seconds of
+    processor time and searched in 0.2; the 2,229 versions they stand for are 484 MB, 401 of them in files where no
+    version holds two rows alike, read in 0.7 seconds and searched in 2.1.
   - **Not chosen.**
     - **A trace of what `tessr fix` wrote,** in the clone, the index or the Moves file. The answer would depend on more
       than the state, and a trace in the clone is unknown to CI.
     - **The reading that explains the most rows.** It can be the only one and wrong, in silence, and an answer to one
       row could then move another.
     - **A question at each line whose Address alone changed.** An author who corrects a Citation would always be asked.
+    - **In a merge, the first parent's reading, or the parent's since which the fewest sections moved.** The answer then
+      depends on the branch the merge was made from. `tessr fix` moved right rows, and 13 of 317 merges drawn read
+      otherwise staged than committed; by the rule above, none of 886.
+    - **The first of two rows with the same bytes.** One of the two is refused, and the other is wrong in silence.
     - **Blame's answer wherever it refuses nothing.** One change per commit then ended on a wrong item with nothing
       asked, in 2 of 240 histories drawn on the build of 2026-12-24.
     - **The repair written beside a row whose section is gone.** From 1.2, 1.1 with Alpha taken out, it gives 1.1, 1.1.
