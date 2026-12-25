@@ -13,7 +13,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `70d6a95d` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `54319a4d` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `56bc401f` |
 | 3. Code of the gate | builder running, from the old code joined to main | `--gate-build` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
@@ -41,7 +41,7 @@ None yet.
 
 The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
 
-A withheld file's name inside a longer shown one stays a hit (E8), on her condition, being written: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
+A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
 
 ## Next step
 
