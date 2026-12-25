@@ -107,6 +107,7 @@ def graph(rng: random.Random, commits: int) -> list[list[int]]:
 
 def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section) -> History:
     """One document whose section `.2` is `first` in the first commit, and which one act changes in some of the others.
+    One act gives the number 4 twice, once to a section that has the title or the body of `.2`; the next often gives it 2.
     The last commit moves what stands there with its line, so that most histories have a rewrite to judge."""
     lines: list[Line] = []
 
@@ -122,6 +123,8 @@ def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section) 
     def after(version: Version, seen: list[Version]) -> Version:
         here = [section for section in version if section.number == 2]
         rest = tuple(section for section in version if section.number != 2)
+        if len(rest) > 1 and rng.random() < 0.5:
+            return (rest[0]._replace(number=2),)
         act = rng.random()
         if act < 0.35:
             return version
@@ -129,6 +132,10 @@ def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section) 
             return rng.choice(seen)
         if act < 0.41:
             return (*here, drawn_section(), *rest)
+        if act < 0.46 and here:
+            other = drawn_section(4)
+            near = other._replace(title=here[0].title) if rng.random() < 0.5 else other._replace(words=here[0].words)
+            return (*here, near, drawn_section(4))
         if act < 0.50:
             return (*here, drawn_section(4)) if rng.random() < 0.7 else tuple(here) or version
         if act < 0.57 and rest:

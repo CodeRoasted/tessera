@@ -17,7 +17,7 @@ from support.foreign_history import (BESIDE, ENGINE_FILE, FIRST, REPLACED, SECON
                                      configures, confirms, document, followed, goes, land, merges, moved, replaces,
                                      restores, row, synced)
 from support.ledgerstates import set_ref
-from support.scopes import Scopes, spelled
+from support.scopes import NUMBERED, Scopes, configured, spelled
 from support.stale import ALLOC, applied, cloned
 from support.view import ok
 
@@ -59,6 +59,8 @@ TWICE = (Section(3, "One"), Section(3, "Two"))
 """A form error: one section number written twice, beside the section of the case."""
 FOURTH, FIFTH = Section(4, "Fourth"), Section(5, "Fifth")
 GONE = Step([SECOND._replace(number=3)])
+LINKED = Section(2, "[Second](b.md)", EDITED.words)
+"""`Second` edited, its title a link."""
 
 
 # -- one section, step by step -------------------------------------------------------------------------------------
@@ -91,6 +93,8 @@ ONE = {
     "two versions joined by a third that comes later": [Step([OTHER]), Step([EDITED]), Step([SECOND]), moved(SECOND)],
     "two versions joined by a third on a branch": [
         merges([Step([OTHER])], [Step([EDITED])], Step([OTHER])), moved(OTHER)],
+    "edited as the link its title holds goes elsewhere, then moved": [
+        Step([LINKED._replace(title="[Second](a.md)", words=SECOND.words)]), Step([LINKED]), moved(LINKED)],
 }
 
 
@@ -98,6 +102,27 @@ ONE = {
 def test_a_section_that_its_history_shows_to_be_one_has_its_rewrite_written(world, steps):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1
     judged(world, followed(world, steps), None)
+
+
+GRANTED = Section(2, "After @-3", EDITED.words)
+
+
+def drafted(world, pub) -> None:
+    """On a branch: the section titled with the Provisional id of an Entry drafted there, then the draft validated, which
+    writes the final id in that title, and the body edited in the same commit."""
+    ok(world.tessr(pub, "draft", "start"), "draft start")
+    minted = ok(world.tessr(pub, "mint", "adr", "Beside", "--json"), "mint").json()
+    assert minted["provisional"], minted
+    land(world, pub, Step([SECOND._replace(title=f"After {minted['id']}")]), "pub: a title cites the draft")
+    world.git(pub, "push", "-q", "origin", "side")
+    ok(world.tessr(pub, "draft", "stop"), "draft stop")
+    assert (pub / spelled(ENGINE_FILE)).read_text("utf-8") == spelled(document(GRANTED._replace(words=SECOND.words)))
+    land(world, pub, Step([GRANTED]), "pub: the draft validated")
+
+
+def test_a_title_that_wrote_a_provisional_id_is_the_one_that_writes_its_final_id(world):
+    # refs: ADR-33.2.6.1, ADR-6.2
+    judged(world, followed(world, [merges([], [drafted], Step([GRANTED])), moved(GRANTED)]), None)
 
 
 SEVERAL = {
@@ -138,6 +163,9 @@ SEVERAL = {
     "another in a version whose heading states another id": (
         [Step(files={ENGINE_FILE: document(FIRST, entry="@-7 — Engine")}), Step([SECOND]), moved(SECOND)],
         ("First", "Second")),
+    "taken from a nested section": (
+        [Step([SECOND, Section(4, "Top", f"Some words.\n\n### 4.1. Second\n\n{ANEW.words}")]), Step([ANEW]), moved(ANEW)],
+        ("Second",)),
 }
 
 
@@ -147,14 +175,19 @@ def test_an_address_where_more_than_one_section_stood_is_left_as_written(world, 
     judged(world, followed(world, steps), several(*titles))
 
 
-@pytest.mark.parametrize("given", [False, True], ids=["deleted", "given the other's number"])
+TAKEN = {"deleted": ((), ()), "given the other's number": ((), (SECOND._replace(number=3),)),
+         "deleted, the other's number given twice": ((Section(3, "Other"),), ())}
+"""What stands beside the two sections before the second takes the number of the first, and beside it after."""
+
+
+@pytest.mark.parametrize("before, after", TAKEN.values(), ids=TAKEN)
 @pytest.mark.parametrize("taker, titles", [(ANEW, ("Second",)), (LOWER, ("Second", "a second title"))],
                          ids=["one title, two bodies", "two titles, one body"])
-def test_more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line(world, taker, titles, given):
+def test_more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line(
+        world, taker, titles, before, after):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1
-    beside = [SECOND._replace(number=3)] * given
-    judged(world, followed(world, [Step([SECOND, taker._replace(number=3)]), Step([taker, *beside]),
-                                   moved(taker, to=4, beside=beside)]), several(*titles), offered="@-1.4")
+    judged(world, followed(world, [Step([SECOND, taker._replace(number=3), *before]), Step([taker, *after]),
+                                   moved(taker, to=4, beside=after)]), several(*titles), offered="@-1.4")
 
 
 GHOST = Section(2, "Ghost")
@@ -194,6 +227,14 @@ def test_a_section_dropped_with_its_line_is_not_the_one_that_took_its_place_over
     judged(world, scopes, several("Deux", "Second") if dropped else None, offered="@-3.1")
 
 
+def test_a_history_that_holds_a_file_too_large_to_read_proves_nothing(world):
+    # refs: ADR-33.2.6.2, ADR-33.2.6.3
+    """The same section stands in the version of more than 8 MB."""
+    large = Section(4, "Fourth", "x" * 79 + ("\n" + "x" * 79) * ((8 << 20) // 80))
+    judged(world, followed(world, [Step([SECOND, large]), Step([SECOND]), moved(SECOND)]),
+           "pub's history cannot be read whole (it is past the limits of fix)")
+
+
 # -- every path of the document ------------------------------------------------------------------------------------
 
 def place(folder: str) -> str:
@@ -230,6 +271,19 @@ def test_a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has
              relinks(c, d, SECOND, FIFTH), *(stood(d, SECOND, FIFTH) if stranger == "d" else ()),
              Step(files={d: document(SECOND._replace(number=3), FIFTH)}, lines=[goes(SECOND, 3)])]
     scopes = followed(world, steps)
+    assert places_recorded(world, scopes) == {spelled("@-1.md")}
+    judged(world, scopes, several("First", "Second") if stranger else None)
+
+
+@pytest.mark.parametrize("stranger", [False, True], ids=["the same section", "another section"])
+def test_a_section_is_read_at_a_path_that_only_a_later_exact_move_links(world, stranger):
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1
+    """The document was moved to b/ and edited in one commit, with no line, then moved on to c/ as it was."""
+    b, c = place("b"), place("c")
+    scopes = followed(world, [
+        Step(files={ENGINE_FILE: None, b: document(SECOND, FOURTH)}), *(stood(b, SECOND, FOURTH) if stranger else ()),
+        relinks(b, c, SECOND, FOURTH),
+        Step(files={c: document(SECOND._replace(number=3), FOURTH)}, lines=[goes(SECOND, 3)])])
     assert places_recorded(world, scopes) == {spelled("@-1.md")}
     judged(world, scopes, several("First", "Second") if stranger else None)
 
@@ -276,6 +330,53 @@ def test_a_section_is_read_at_a_path_that_only_a_history_joined_by_a_reset_recor
     everywhere, chain = places_recorded(world, scopes), places_recorded(world, scopes, "--first-parent")
     assert everywhere - chain == {spelled("b/@-1.md")}, (everywhere, chain)
     judged(world, scopes, several("First", "Second") if stranger else None)
+
+
+def test_a_section_is_read_at_a_path_that_only_a_line_left_behind_names(world):
+    # refs: ADR-33.2.6.1
+    """The document was moved to b/ with its line, then back, edited each time and with no `tessr sync` between, the line
+    left: `tessr check` refuses that line in `pub`, where a commit made with no hook lands it."""
+    b = place("b")
+    scopes = followed(world, [relinks(ENGINE_FILE, b, FIRST, FOURTH),
+                              Step(files={b: None, ENGINE_FILE: document(SECOND)}), moved(SECOND)])
+    assert places_recorded(world, scopes) == {spelled("@-1.md")}
+    judged(world, scopes, several("First", "Second"))
+
+
+NOTES = """
+[registries.note]
+prefix = "NOTE"
+title = "Notes at the root"
+counter_start = 1
+
+[registries.note.storage]
+kind = "directory"
+path = "."
+file_name = "{PREFIX}-{n}-{title}.md"
+candidates = "named"
+"""
+
+
+@pytest.mark.parametrize("stranger", [False, True], ids=["the same section", "another section"])
+def test_a_section_is_read_at_an_earlier_path_at_the_root_of_the_repository(world, stranger):
+    # refs: ADR-33.2.6.1
+    """The Ledger alone records the earlier path: the document was moved and edited in one commit."""
+    def note(*held: Section) -> str:
+        return document(*held, entry="NOTE-1 — Note")
+
+    def declared(world, pub):
+        configured(world, pub, NOTES + NUMBERED.replace("registries.adr", "registries.note"), "pub: notes")
+        ok(world.tessr(pub, "setup", "converge"), "converge")
+        minted = ok(world.tessr(pub, "mint", "note", "Note", "--json"), "mint").json()
+        assert minted["path"] == first, minted
+
+    first, then = "NOTE-1-note.md", "NOTE-1-other.md"
+    judged(world, followed(world, [
+        declared, *([Step(files={first: note(FIRST, FOURTH)})] if stranger else []),
+        Step(files={first: note(SECOND, FOURTH)}), Step(files={first: None, then: note(SECOND, FIFTH)}),
+        Step(files={then: note(SECOND._replace(number=3), FIFTH)},
+             lines=[f"relink\tNOTE-1\t{then}\n", goes(SECOND, 3, entry="NOTE-1")])], "NOTE-1.2"),
+        several("First", "Second", at="NOTE-1.2") if stranger else None, "NOTE-1.2", "NOTE-1.3")
 
 
 # -- every configuration of the history ----------------------------------------------------------------------------
@@ -334,6 +435,10 @@ CHANGED = {
         configures(replaces(FOLDER, 'path = "docs/decisions"\n', STORAGE),
                    files={ENGINE_FILE: None, ELSEWHERE: document(SECOND)}),
         restores(files={ELSEWHERE: None, ENGINE_FILE: document(SECOND)})],
+    "another folder, another section in it": [
+        configures(replaces(FOLDER, 'path = "docs/decisions"\n', STORAGE),
+                   files={ENGINE_FILE: None, ELSEWHERE: document(FIRST)}),
+        restores(files={ELSEWHERE: None, ENGINE_FILE: document(SECOND)})],
     "another kind": under(replaces('kind = "directory"', 'kind = "file"', STORAGE)),
     "another slugs": under(replaces("[project]\n", '[project]\nslugs = "unicode"\n')),
 }
@@ -343,6 +448,21 @@ CHANGED = {
 def test_a_section_that_stood_under_another_storage_or_form_is_left_as_written(world, steps):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1, ADR-33.2.6.3
     judged(world, followed(world, [*steps, moved(SECOND)]), "@-1 stood under another storage or form")
+
+
+def test_more_than_one_section_is_the_reason_given_before_another_form(world):
+    # refs: ADR-33.2.6.3
+    judged(world, followed(world, [Step([FIRST]), Step([SECOND]), *CHANGED["another heading label"], moved(SECOND)]),
+           several("First", "Second"))
+
+
+def test_another_form_is_the_reason_given_where_the_one_of_the_tip_never_held_the_address(world):
+    # refs: ADR-33.2.6.3
+    """The commit that changes the heading label moves the section, so no line names a section read under that label."""
+    tip = document(SECOND._replace(number=3)).replace("## 3. ", "## 3) ")
+    judged(world, followed(world, [configures(replaces('"{label}. "', '"{label}) "', DOCUMENT),
+                                              files={ENGINE_FILE: tip, fh.MOVES: goes(SECOND, 3)})]),
+           "@-1 stood under another storage or form")
 
 
 # -- a row of a File registry --------------------------------------------------------------------------------------
@@ -359,6 +479,8 @@ NEXT = "BOOK-2 — Beside"
 MOTOR = "Motor"
 """The heading of a row that states no id: its key is `motor`."""
 RENAMED = [Step(files=book(row(SECOND, entry=MOTOR), BESIDE), lines=[f"relink\tBOOK-1\t{fh.BOOK_FILE}#motor\n"])]
+DEEP = Section(2, "Second", "The second section.\n\n#### 2.1. Below\n\nSome words.")
+DEEPER = Section(2, "Deux", "Another text.\n\n#### 2.1. Below\n\nSome words.")
 IN_ROWS = {
     "another section in another row": ([leaves(SECOND)], None),
     "another section in its row": (
@@ -377,6 +499,12 @@ IN_ROWS = {
     "another section under the key its row had before": (
         [Step(files=book(row(FIRST), BESIDE)), Step(files=MINE), *RENAMED, leaves(SECOND, MOTOR)],
         several("First", "Second", at="BOOK-1.2")),
+    "gone, then as it was beside another row": (
+        [Step(files=book(BESIDE)), Step(files=book(row(SECOND), row(Section(2, "Another one"), entry=NEXT))),
+         leaves(SECOND)], None),
+    "renamed and edited with its confirm line, a deeper heading in it": (
+        [Step(files=book(row(DEEP), BESIDE)),
+         Step(files=book(row(DEEPER), BESIDE), lines=[confirms(DEEP, "Deux", "BOOK-1")]), leaves(DEEPER)], None),
     "another level of row heading": (
         [*under(replaces("level = 2", "level = 3", ROWS)), leaves(SECOND)], BOOK_STORAGE),
     "another syntax of row heading": (
@@ -393,29 +521,47 @@ def test_a_section_of_a_row_is_read_in_its_own_row_alone(world, steps, why):
 # -- a former prefix -----------------------------------------------------------------------------------------------
 
 REC = "REC-1 — Engine"
+ADR_PREFIX, REC_PREFIX = spelled('prefix = "@"'), 'prefix = "REC"'
+IN_REC = {ENGINE_FILE: document(SECOND, entry=REC)}
+TO_REC = [configures(replaces(ADR_PREFIX, REC_PREFIX), files=IN_REC), synced]
+REC_LEAVES = Step(files={ENGINE_FILE: document(SECOND._replace(number=3), entry=REC)},
+                  lines=[goes(SECOND, 3, entry="REC-1")])
 
 
 @pytest.mark.parametrize("stranger", [False, True], ids=["one section", "another section under the other prefix"])
 @pytest.mark.parametrize("back", [False, True], ids=["changed", "changed and changed back"])
 def test_a_section_is_read_under_a_former_prefix_too(world, back, stranger):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1
-    adr, rec = spelled('prefix = "@"'), 'prefix = "REC"'
-    renumbered = Step(files={ENGINE_FILE: document(SECOND, entry=REC)})
     if back:
-        between = [Step(files={ENGINE_FILE: document(FIRST, entry=REC)}), renumbered] if stranger else []
-        steps = [configures(replaces(adr, rec), files=renumbered.files), synced, *between,
-                 configures(replaces(rec, adr), [SECOND]), synced, moved(SECOND)]
+        between = [Step(files={ENGINE_FILE: document(FIRST, entry=REC)}), Step(files=IN_REC)] if stranger else []
+        steps = [*TO_REC, *between, configures(replaces(REC_PREFIX, ADR_PREFIX), [SECOND]), synced, moved(SECOND)]
         cites, offered = "@-1.2", "@-1.3"
     else:
         between = [Step([FIRST]), Step([SECOND])] if stranger else []
-        steps = [*between, configures(replaces(adr, rec), files=renumbered.files), synced,
-                 Step(files={ENGINE_FILE: document(SECOND._replace(number=3), entry=REC)},
-                      lines=[goes(SECOND, 3, entry="REC-1")])]
+        steps = [*between, *TO_REC, REC_LEAVES]
         cites, offered = "REC-1.2", "REC-1.3"
     scopes = followed(world, steps, cites)
     recorded = (world.ledger_file(scopes.pub_remote, ALLOC, "prefixes") or "").split()
     assert {"REC", spelled("@")} <= set(recorded), f"the Ledger records {recorded}"
     judged(world, scopes, several("First", "Second", at=cites) if stranger else None, cites, offered)
+
+
+def test_a_section_that_stood_under_another_form_and_a_former_prefix_is_left_as_written(world):
+    # refs: ADR-33.2.6.1, ADR-33.2.6.3
+    judged(world, followed(world, [*CHANGED["another heading label"], *TO_REC, REC_LEAVES], "REC-1.2"),
+           "REC-1 stood under another storage or form", "REC-1.2", "REC-1.3")
+
+
+def test_a_section_is_read_in_its_row_headed_in_a_former_prefix(world):
+    # refs: ADR-33.2.6.1
+    def tomes(section: Section) -> dict[str, str]:
+        return book(row(section, entry="TOME-1 — Engine"), row(Section(2, "Another"), entry="TOME-2 — Beside"))
+
+    judged(world, followed(world, [
+        Step(files=book(row(FIRST), BESIDE)), Step(files=MINE),
+        configures(replaces('prefix = "BOOK"', 'prefix = "TOME"'), files=tomes(SECOND)), synced,
+        Step(files=tomes(SECOND._replace(number=3)), lines=[goes(SECOND, 3, entry="TOME-1")])], "TOME-1.2"),
+        several("First", "Second", at="TOME-1.2"), "TOME-1.2", "TOME-1.3")
 
 
 # -- random histories, against an oracle ---------------------------------------------------------------------------

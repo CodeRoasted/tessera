@@ -29,6 +29,9 @@ from support.view import ok
 from support.world import WAIT_SECONDS, run_bounded, write_lf
 
 CITED, REWRITTEN = "See pub::@-1.2.\n", "See pub::@-1.3.\n"
+TWINS = "See pub::@-1.2 and twin::@-1.2.\n"
+LATER = 3.0
+"""How long after a `tessr fix` whose read hangs a second one is sent, in seconds."""
 PARTIAL = ("config", "uploadpack.allowFilter")
 
 
@@ -239,27 +242,37 @@ def test_each_git_process_of_the_read_that_fails_leaves_the_rewrite_unproved(wor
 def test_each_git_process_of_the_read_that_hangs_ends_within_the_bound(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
     """The bound is the product's own, 60 s, and no contract names a way to shorten it: every process hangs at once,
-    each in the engine of a copy of `priv` of its own, so that the test waits it out once."""
+    each in the engine of a copy of `priv` of its own, so that the test waits it out once. Each hangs with a child that
+    holds its pipes, which is to end with it.
+
+    One copy more declares `pub` twice, as `pub` and as `twin`, cites both, and every git of its reads hangs: `tessr
+    fix` reads both histories within one bound, and a second one, sent `LATER` s after it, waits for it within its
+    own."""
     scopes = cited(world, [MOVED])
     world.git(scopes.pub_remote, *PARTIAL, "true")
     number = reads_of(world, scopes, fh.shimmed(world, scopes))
     ok(world.tessr(scopes.priv, "system", "engine", "stop"), "priv's engine stopped before it is copied")
-    copies = []
-    for at in range(1, number + 1):
-        clone = world.root / f"priv-{at}"
-        shutil.copytree(scopes.priv, clone, symlinks=True)
-        world.clones.append(clone)
-        copy, shim = Scopes(scopes.pub, clone, scopes.pub_remote, scopes.priv_remote), Shim(world, f"git-{at}")
-        ok(world.tessr(clone, "status", env=shim.env), "the copy's engine started")
+    copies = [copied(world, scopes, str(at)) for at in range(1, number + 1)]
+    for at, (_, shim, _) in enumerate(copies, start=1):
         shim.acts(at, "hang")
-        copies.append((copy, shim, Kept(world, copy)))
-    found: dict[int, tuple] = {}
+    twice, both, _ = copied(world, scopes, "twice")
+    fh.configured(world, twice.priv, f'\n[scopes.twin]\nurl = "{scopes.pub_remote.as_posix()}"\n', "pub, as twin")
+    ok(world.tessr(twice.priv, "system", "fetch", env=both.env), "both scopes fetched")
+    write_lf(twice.priv / CITING, spelled(TWINS))
+    stale = world.tessr(twice.priv, "check", "--json", env=both.env).json()["errors"]
+    assert [error["code"] for error in stale] == ["E-CITE-STALE"] * 2, stale
+    kept_twice = Kept(world, twice)
+    both.acts(1, "hang", on=True)
+    found: dict[int | str, tuple] = {}
 
-    def run(at: int, copy: Scopes, shim: Shim) -> None:
+    def run(at: int | str, copy: Scopes, shim: Shim, later: float = 0.0) -> None:
+        time.sleep(later)
         started = time.monotonic()
         found[at] = world.tessr(copy.priv, "fix", env=shim.env), time.monotonic() - started
 
     threads = [threading.Thread(target=run, args=(at, copy, shim)) for at, (copy, shim, _) in enumerate(copies, 1)]
+    threads += [threading.Thread(target=run, args=("both", twice, both)),
+                threading.Thread(target=run, args=("second", twice, both, LATER))]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -273,7 +286,29 @@ def test_each_git_process_of_the_read_that_hangs_ends_within_the_bound(world):
         assert seconds < fh.READ_SECONDS, f"{when}: it answered after {seconds:.1f} s"
         assert fh.notes_of(copy) == spelled(CITED), f"{when}: it wrote the file"
         kept.same(when)
-    fh.nothing_runs(world, [shim for _, shim, _ in copies], "every run answered")
+    for at, when in (("both", "tessr fix of two scopes"), ("second", "a second tessr fix beside it")):
+        assert at in found, f"{when} gave no answer"
+        answer, seconds = found[at]
+        unproved(answer, 2, when)
+        assert seconds < fh.READ_SECONDS, f"{when}: it answered after {seconds:.1f} s"
+        for scope in ("pub", "twin"):
+            assert f"{scope}'s history takes longer to read than fix waits (60 s)" in answer.err, answer.err
+    first, *others = [told["time"] for told in both.started() if told["history"]]
+    assert all(began - first > 50 for began in others), \
+        f"two histories were read at once: processes started {[began - first for began in others]} s after the first"
+    assert fh.notes_of(twice) == spelled(TWINS)
+    kept_twice.same("two tessr fix of two scopes")
+    fh.nothing_runs(world, [both, *(shim for _, shim, _ in copies)], "every run answered")
+
+
+def copied(world, scopes: Scopes, name: str) -> tuple[Scopes, Shim, Kept]:
+    """A copy of `priv`, its engine started through a shim of its own."""
+    clone = world.root / f"priv-{name}"
+    shutil.copytree(scopes.priv, clone, symlinks=True)
+    world.clones.append(clone)
+    copy, shim = Scopes(scopes.pub, clone, scopes.pub_remote, scopes.priv_remote), Shim(world, f"git-{name}")
+    ok(world.tessr(clone, "status", env=shim.env), "the copy's engine started")
+    return copy, shim, Kept(world, copy)
 
 
 CHUNK = 4096
@@ -408,8 +443,8 @@ def test_a_file_edited_while_the_history_is_read_keeps_the_edit_and_is_rewritten
 
 def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_answered(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
-    """The engine dies with the last process of its read hung, the history fetched. That process, which no engine is
-    left to end, is ended here."""
+    """The engine dies with the last process of its read hung, the history fetched. That process and its
+    child, which no engine is left to end, are ended here."""
     scopes = cited(world, [MOVED])
     shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
     shim.acts(reads_of(world, scopes, shim), "hang")
@@ -418,9 +453,9 @@ def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_an
     fh.kill(fh.engine_pid(world, scopes.priv))
     assert histories.exists() and any(histories.iterdir()), "the engine died and left no history: nothing to delete"
     running.communicate(timeout=2 * WAIT_SECONDS)
-    for told in shim.started():
-        if told["history"] and fh.alive(told["pid"]):
-            fh.kill(told["pid"])
+    for pid in shim.pids():
+        if fh.alive(pid):
+            fh.kill(pid)
     write_lf(scopes.priv / CITING, spelled(CITED))  # a command that asked a second engine may have written the rewrite
     shim.acts()
     written(world.tessr(scopes.priv, "fix"), scopes, REWRITTEN, "tessr fix after an engine was killed")
