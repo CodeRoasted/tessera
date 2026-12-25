@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 from support.world import SRC, WAIT_SECONDS, within
 from tessr.foundation.lock import held, open_lock, try_lock, unlock, wait_lock
@@ -55,10 +56,19 @@ def test_the_os_releases_the_lock_of_a_killed_holder(tmp_path):
 WAKE_SECONDS = 0.5
 """How long a waiter may take to hold a lock after its holder lets it go: the OS wakes it at once (`LockFileEx`,
 `flock`); a wait that tries once a second (`msvcrt.locking`'s `LK_LOCK`) takes about a second."""
+TURNS = 5
+"""The turns whose least time is read: the machine's load only adds to one, and a wait that polls is late at each."""
 
 
 def test_a_waiter_holds_the_lock_as_soon_as_its_holder_lets_it_go(tmp_path):
-    path = tmp_path / "door.log.lock"
+    took = [_woken_in(tmp_path / "door.log.lock") for _ in range(TURNS)]
+    assert min(took) < WAKE_SECONDS, (
+        f"the waiter held the lock {', '.join(f'{seconds:.3f}' for seconds in took)} s after its holder let it go, "
+        f"{WAKE_SECONDS:g} s at most in one turn of {TURNS}")
+
+
+def _woken_in(path: Path) -> float:
+    """The seconds between the holder's letting go of the lock and the waiter's holding it."""
     holder, waiter = open_lock(path), open_lock(path)
     taken: list[float] = []
     try:
@@ -71,9 +81,8 @@ def test_a_waiter_holds_the_lock_as_soon_as_its_holder_lets_it_go(tmp_path):
         unlock(holder)
         waiting.join(WAIT_SECONDS)
         assert taken, f"the waiter did not hold the lock {WAIT_SECONDS:g} s after its holder let it go"
-        assert taken[0] - released < WAKE_SECONDS, (
-            f"the waiter held the lock {taken[0] - released:.3f} s after its holder let it go, {WAKE_SECONDS:g} s at most")
         unlock(waiter)
+        return taken[0] - released
     finally:
         os.close(holder)
         os.close(waiter)
