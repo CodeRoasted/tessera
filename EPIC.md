@@ -51,6 +51,8 @@ None.
 - Every other Registry has the silence of H14. With an Entry landed that the clone's older Ledger does not hold, `find`,
   `status <key>` and the MCP door's `list` leave it out, exit 0, and say nothing. `brief` and `resolve` name the fetch.
 - A knowledge file whose member stays under the limit of 256 MB is read whole into memory, about 1 GB at the worst.
+- ADR-22.2.5 says that `cites` and `citers` take a declared name. They take an id only: `cites` refuses the name, and
+  `citers` answers nothing. The record or the commands should change.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
