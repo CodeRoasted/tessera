@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, DOCUMENTS, GAMMA, NEW, ROWS, RULES, Scene, at, bare, numbers_of, sentences
+from support.pending import ALPHA, BETA, DOCUMENTS, GAMMA, NEW, ROWS, RULES, Scene, at, bare, built, numbers_of, sentences
 from support.world import FORMS_REGISTRIES, local_repo_with
 
 LONG = "".join(f"\nLine {place} of the text that follows the list.\n" for place in range(12))
@@ -180,11 +180,28 @@ def test_a_row_that_blame_gives_to_its_neighbour_is_read_by_its_history_under_a_
     assert scene.fix() and scene.text("list.md") == rows(1)
 
 
-def test_a_citation_of_another_entry_written_in_its_place_is_not_asked_about(world):
+@pytest.mark.parametrize("written, asked", [(at(2, entry=2), []), (at(4), [True])], ids=["another Entry", "the same one"])
+def test_only_another_section_of_the_same_entry_is_asked_about(world, written, asked):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     scene = Scene(world, {"notes.md": f"See {at(1)} for the cache.\n"})
     scene.items(NEW, ALPHA, BETA, GAMMA)
-    scene.write("notes.md", f"See {at(2, entry=2)} for the cache.\n")
-    assert scene.found() == []
-    scene.write("notes.md", f"See {at(4)} for the cache.\n")
-    assert [one.asks for one in scene.found()] == [True]
+    scene.write("notes.md", f"See {written} for the cache.\n")
+    assert [one.asks for one in scene.found()] == asked
+
+
+@pytest.mark.parametrize("then", [at(1), at(4)], ids=["as in HEAD", "a third section"])
+def test_a_check_in_between_changes_no_later_answer(world, then):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """An item is inserted, and the one line that cites the Entry cites another one for a while. `check` runs there, or
+    not; then the line cites the first Entry again."""
+    answers = []
+    for between in (False, True):
+        scene = Scene(world, {"notes.md": f"See {at(1)} for the cache.\n"}, repo=built(world, f"repo-{between}"))
+        scene.items(NEW, ALPHA, BETA, GAMMA)
+        scene.write("notes.md", f"See {at(2, entry=2)} for the cache.\n")
+        if between:
+            assert scene.found() == []
+        scene.write("notes.md", f"See {then} for the cache.\n")
+        answers.append([(one.code, one.message, one.next) for one in scene.found()])
+    assert len(answers[0]) == 1
+    assert answers[0] == answers[1]
