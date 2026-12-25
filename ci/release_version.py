@@ -20,7 +20,7 @@ It judges `HEAD` of the repository it runs in, the files as `HEAD` commits them 
 Tessera's own workflows run it after a full-history checkout, which brings every tag; the gate refuses to judge a
 shallow repository, since it may lack the nearest tag (exit 2).
 
-What a release is comes from the package itself (`tessr.doors.manual.released`), read from the `src/` beside this
+What a release is comes from the package itself (`tessr.foundation.words.released`), read from the `src/` beside this
 script, so the gate and the `see:` line never disagree. Exit 0: passes. Exit 1: refused, naming what to change.
 Exit 2: the repository or the argument cannot be judged."""
 
@@ -35,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from tessr.doors.manual import released
+from tessr.foundation.words import released
 
 FIRST_DEVELOPMENT = "0.1.0.dev0"
 """The version every commit states before the first release, with the local segment `+unreleased` (ADR-32.2.6)."""

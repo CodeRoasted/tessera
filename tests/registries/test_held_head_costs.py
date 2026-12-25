@@ -46,13 +46,15 @@ def lists_objects(call: list[str]) -> bool:
 
 
 def reads_log(call: list[str]) -> bool:
-    return call[0] == "reflog" or call[0] in ("log", "rev-list", "show") and bool({"-g", "--walk-reflogs"} & set(call))
+    """Every way of reading git's log of a view: a walk of git's, or the path of its file, asked of git to read it."""
+    return (call[0] == "reflog" or call[0] in ("log", "rev-list", "show") and bool({"-g", "--walk-reflogs"} & set(call))
+            or call[:2] == ["rev-parse", "--git-path"] and call[2].startswith("logs/"))
 
 
 def test_the_two_judges_of_a_process_tell_the_ways_git_has():
     assert lists_objects(["cat-file", "--batch-check", "--batch-all-objects"]) and lists_objects(["fsck", "--unreachable"])
     assert not lists_objects(["cat-file", "--batch"]) and not lists_objects(["rev-list", "--objects", "HEAD"])
-    assert reads_log(["log", "-g", "--format=%H", VIEW]) and not reads_log(["log", "--format=%H", VIEW])
+    assert reads_log(["log", "-g", "--format=%H", VIEW]) and reads_log(["rev-parse", "--git-path", f"logs/{VIEW}"]) and not reads_log(["log", "--format=%H", VIEW])
 
 
 def two(world) -> Held:

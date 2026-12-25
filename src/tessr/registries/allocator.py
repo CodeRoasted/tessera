@@ -160,7 +160,7 @@ def advances(git: Git, runtime: Runtime, remote: str, local_mode: bool, heads: d
     for registry in sorted(heads):
         head = heads[registry]
         mark = marks.get(registry, {}).get("ledger")
-        if head == mark or not git.has_commit(head):
+        if head == mark:
             continue
         if mark is not None and not (git.has_commit(mark) and git.is_ancestor(mark, head)):
             continue

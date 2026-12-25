@@ -25,12 +25,12 @@ from ..documents.forms import form_key, outline
 from ..documents.markdown import canonical_body
 from ..documents.rows import TABLE
 from ..documents.shapes import Sizes, measure, row_sizes
-from ..foundation.errors import TesseraError, fail
-from ..foundation.gitio import Git, kept_property
+from ..foundation.errors import TesseraError
+from ..foundation.gitio import Git, kept_property, recorded_parents
 from ..registries.entries import shallow_error
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead, former_of, ledger_ref, read_heads
-from ..registries.trees import Tree
+from ..registries.trees import Tree, shallow_commits
 
 SIZES = "sizes"
 """The derived index's record of an entry's sizes (`shapes.Sizes`), by the blob of its document, or by the bytes of a
@@ -266,9 +266,10 @@ def _in_order(git: Git, head: LedgerHead, kept: str | None) -> tuple[list[str], 
     """The commits of the Ledger in their order, and whether they continue the head `kept`: then only those after it.
     On a line of commits each stands after every one before it, so `kept` is continued only when no join lies between."""
     parents: dict[str, tuple[str, ...]] = {}
+    hidden: set[str] = set()
     line = [head.commit]
     while line[-1] != kept:
-        parents.update(_parents(git, head, line[-1:]))
+        parents.update(_parents(git, head, line[-1:], hidden))
         above = parents[line[-1]]
         if len(above) != 1:
             break
@@ -277,7 +278,7 @@ def _in_order(git: Git, head: LedgerHead, kept: str | None) -> tuple[list[str], 
         return line[-2::-1], True
     asked = [parent for parent in dict.fromkeys(parents[line[-1]])]
     while asked:
-        parents.update(_parents(git, head, asked))
+        parents.update(_parents(git, head, asked, hidden))
         asked = [parent for parent in dict.fromkeys(parent for commit in asked for parent in parents[commit])
                  if parent not in parents]
     depths = _depths(parents)
@@ -303,18 +304,16 @@ def _depths(parents: dict[str, tuple[str, ...]]) -> dict[str, int]:
     return depths
 
 
-def _parents(git: Git, head: LedgerHead, commits: list[str]) -> dict[str, tuple[str, ...]]:
-    """The parents of each of `commits`, read from its object. Refused when the clone lacks one: an order drawn from a
-    part of the Ledger could give another document."""
+def _parents(git: Git, head: LedgerHead, commits: list[str], hidden: set[str]
+             ) -> dict[str, tuple[str, ...]]:
+    """The parents of each of `commits`, read from its object; `hidden` gains those that the clone's shallow boundary
+    hides. Refused when one of `commits` is hidden: an order drawn from a part of the Ledger could give another document."""
+    if not hidden.isdisjoint(commits):
+        raise TesseraError(shallow_error(ledger_ref(head.registry), f"what the Ledger of {head.registry} recorded", "shallow"))
+    boundary = shallow_commits(git)
     out = {}
     for commit, found in zip(commits, git.objects([f"{commit}^{{commit}}" for commit in commits])):
-        if found is None:
-            ref = ledger_ref(head.registry)
-            if git.is_shallow():
-                raise TesseraError(shallow_error(ref, f"what the Ledger of {head.registry} recorded", "shallow"))
-            raise fail("E-GIT", ref, "this clone lacks a commit of the Ledger", "every commit of the Ledger", commit,
-                       "git fsck")
-        header = found[2].split(b"\n\n", 1)[0]
-        out[commit] = tuple(line[len(b"parent "):].decode("ascii") for line in header.split(b"\n")
-                            if line.startswith(b"parent "))
+        out[commit] = tuple(recorded_parents(found))
+        if commit in boundary:
+            hidden.update(out[commit])
     return out

@@ -221,6 +221,16 @@ def _created(path: Path, mode: int) -> int:
     return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
 
 
+def extended(path: Path) -> Path:
+    """`path` as Windows takes one of 260 characters or more whatever the machine's settings, in full and after a mark of
+    its own; `path` itself on every other system."""
+    full = str(path)
+    if os.name != "nt" or full.startswith("\\\\?\\"):
+        return path
+    full = os.path.abspath(path)
+    return Path(f"\\\\?\\UNC\\{full[2:]}" if full.startswith("\\\\") else f"\\\\?\\{full}")
+
+
 def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bool = True,
                 place: Callable[[Path, Path], None] = rename) -> None:
     """`data` at `path`, whole or not at all: every byte in a temporary file beside it, which `create` opens, synced and
@@ -243,6 +253,28 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     """`write_whole` with a temporary file of `mode`; the rename is retried for at most 2 s while another handle holds
     `path` open (`rename`)."""
     write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+
+
+def move(source: Path, target: Path, prefix: str) -> None:
+    """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
+    `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
+    import shutil  # as in `remove_tree`
+
+    try:
+        try:
+            rename(source, target)
+        except OSError as refusal:
+            if refusal.errno != errno.EXDEV:
+                raise
+            beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
+            try:
+                shutil.copy(source, beside)
+                rename(beside, target)
+            except BaseException:
+                _discard(beside)
+                raise
+    except OSError as refusal:
+        raise unwritten(target, refusal) from refusal
 
 
 def write_new(path: Path, data: bytes) -> bool:
