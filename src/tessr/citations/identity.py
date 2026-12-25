@@ -1884,13 +1884,13 @@ class CitationJudge:
         self._bytes.update(self.texts([oid for oid in oids if oid not in self._bytes]))
 
     def texts(self, oids: list[str]) -> dict[str, bytes]:
-        """The bytes of each of `oids`: those kept, git's, or for a text of the working tree that git does not hold, the
-        tree's (`_tree_blob`)."""
+        """The bytes of each of `oids`: those kept, those of a text of the working tree (`_tree_blob`), which the tree reads as
+        git would commit them, and git's."""
         found = {oid: self._bytes[oid] for oid in oids if oid in self._bytes}
-        written = sorted({oid for oid in oids if oid not in found and oid in self._written})
-        for oid in set(written) - self.git.stored(written):
+        for oid in {oid for oid in oids if oid not in found and oid in self._written}:
             tree, path = self._written[oid]
-            found[oid] = tree.read(path)
+            if (data := tree.read(path)) is not None:
+                found[oid] = data
         missing = sorted({oid for oid in oids if oid not in found})
         return {**found, **{oid: data for oid, (_, data) in (self.git.read_objects(missing) if missing else {}).items()}}
 
