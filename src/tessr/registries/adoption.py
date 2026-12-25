@@ -20,10 +20,10 @@ from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand, quoted
 from .changed_names import ChangedNames
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
-from .granting import Places, Taken
-from .kept_places import document_title, entry_title
+from .granting import Places, Taken, following
 from .held_head import Head, Held
 from .held_head import numbers as giving
+from .kept_places import document_title, entry_title
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 
