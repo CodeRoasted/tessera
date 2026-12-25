@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -14,8 +15,7 @@ import pytest
 
 from support.appending import APPEND
 from support.recording_git import by_git
-from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, said,
-                               unchecked)
+from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, said)
 from support.world import run_bounded, write_lf
 
 WHICH = "<the commit you left>"
@@ -221,18 +221,38 @@ def test_where_the_engine_can_judge_nothing_its_refusal_stands_alone(world):
 
 # -- the input of `post-rewrite` -------------------------------------------------------------------------------------------------
 
+def _three_lists(here: Desk, bytes_left: int) -> Path:
+    """Has the hook run the command on git's list, on its first `bytes_left` bytes and on nothing, git's record standing alike
+    for the three, and keep what each prints, then its exit code."""
+    out = here.repo.parent / "printed"
+    out.mkdir()
+    folder = shlex.quote(str(out))
+    write_lf(here.repo / ".git/hooks/post-rewrite", "\n".join((
+        "#!/bin/sh", f"cat > {folder}/list", f"head -c {bytes_left} {folder}/list > {folder}/list-cut", f": > {folder}/list-none",
+        f"cp {folder}/list {folder}/list-whole", "for kind in whole cut none; do",
+        f'  tessr system post-rewrite "$1" < {folder}/list-$kind > {folder}/$kind 2>&1; echo "exit $?" >> {folder}/$kind', "done", "")))
+    return out
+
+
 @SHELL
-@pytest.mark.parametrize("bytes_left", [20, 60, 82, 100, 160])
-def test_a_list_cut_on_its_way_to_the_command_never_reads_as_a_clean_rebase(world, bytes_left):
-    # refs: ADR-26.2.18, ADR-6.2
-    """Two commits are written again, 82 bytes each in git's list. What is left of it names the old work, or git's record
-    does; where neither does, the hook says that nothing is checked."""
+@pytest.mark.parametrize("rewrite", ["rebase", "rebase-apply", "amend"])
+@pytest.mark.parametrize("bytes_left", [20, 39, 40, 60, 81, 82, 100])
+def test_a_list_cut_short_is_read_as_the_list_or_as_no_input(world, bytes_left, rewrite):
+    # refs: AC-draft-0b0003-2, ADR-26.2.18, UGD-7
+    """The old commit it still names whole stands for the list. Where it names none, git's record does, and after a rebase
+    under `--apply` that did not stop there is no record: the command says that nothing is checked."""
     here = desk(world)
-    old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
-    here.land({DEC_1: SHIFTED})
-    write_lf(here.repo / ".git/hooks/post-rewrite",
-             f"#!/bin/sh\nhead -c {bytes_left} | tessr system post-rewrite $1\n")
-    done = here.git("rebase", "main")
-    assert done.returncode == 0
-    lines = said(done.stdout + "\n" + done.stderr)
-    assert any(f"your rebase of {old[:12]}" in line or line == unchecked(old) or "is not checked" in line for line in lines), lines
+    if rewrite == "amend":
+        old = here.topic({NOTES: CITING})
+        out = _three_lists(here, bytes_left)
+        here.write({DEC_1: SHIFTED})
+        here.must("commit", "-q", "--no-verify", "-a", "--amend", "-m", "one commit")
+    else:
+        old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING})
+        here.land({DEC_1: SHIFTED})
+        out = _three_lists(here, bytes_left)
+        here.must("rebase", "-q", *(["--apply"] if rewrite == "rebase-apply" else []), "main")
+    whole, cut, none = ((out / kind).read_text(encoding="utf-8") for kind in ("whole", "cut", "none"))
+    assert old[:12] in whole and "error[E-CITE-STALE]: notes.md:1:10: " in whole, whole
+    assert ("error[E-CLI-USAGE]" in none and "is not checked" in none) == (rewrite == "rebase-apply"), none
+    assert cut == (whole if bytes_left >= 40 else none)

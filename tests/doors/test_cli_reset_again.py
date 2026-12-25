@@ -179,6 +179,50 @@ def test_a_reset_to_a_main_that_moved_on_is_silent_and_orig_head_asks(world):
     assert here.told(old) == [STALE]
 
 
+def test_a_line_whose_correction_is_reset_is_silent_and_the_commit_the_notice_named_asks(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    here, first = on_topic(world)
+    assert_told(again(here, {DEC_1: SHIFTED}), left(first), choice())
+    here.commit({NOTES: RIGHT}, "corrected")
+    here.must("reset", "-q", "--hard", "HEAD~")
+    here.write({NOTES: CITING + "Other work.\n"})
+    here.must("add", "-A")
+    assert here.said("commit", "-m", "other work") == []
+    assert here.told(first) == [STALE]
+
+
+def test_so_is_one_whose_correction_is_reset_with_the_commit_that_took_the_item_out(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    """The last commit left holds the line, right there, and gives no finding: the branch holds it as it was told."""
+    here, first = on_topic(world)
+    assert_told(again(here, {DEC_1: SHIFTED}), left(first), choice())
+    here.commit({NOTES: RIGHT}, "corrected")
+    last = here.commit({DEC_1: listing("Alpha.", "Beta."), NOTES: CITING}, "the item out")
+    here.must("reset", "-q", "HEAD~2")
+    here.write({DEC_1: SHIFTED, NOTES: CITING + "Other work.\n"})
+    here.must("add", "-A")
+    assert here.said("commit", "-m", "other work") == []
+    assert here.told(last) == []
+    assert here.told(first) == [STALE]
+
+
+def test_a_commit_by_hand_while_a_git_am_is_stopped_is_silent_and_the_commit_left_asks(world):
+    # refs: AC-draft-0b0003-3, ADR-6.2, UG-10.2
+    here = desk(world)
+    here.must("switch", "-q", "-c", "theirs", "main")
+    here.commit({"plain.md": "Theirs.\n"}, "theirs")
+    patch = here.repo.parent / "theirs.patch"
+    here.must("format-patch", "-q", "-1", "--output", str(patch))
+    here.must("switch", "-q", "main")
+    old = here.topic({"plain.md": "Ours.\n"}, {NOTES: CITING})
+    here.must("reset", "-q", "--hard", "HEAD~")
+    assert here.git("am", str(patch)).returncode != 0 and (here.repo / ".git/rebase-apply").is_dir()
+    here.write({DEC_1: SHIFTED, NOTES: CITING})
+    here.must("add", "-A")
+    assert here.said("commit", "-m", "by hand") == []
+    assert here.told(old) == [STALE]
+
+
 @pytest.mark.parametrize("unasked", ["no-verify", "cherry-pick"])
 def test_a_line_whose_last_old_commit_no_hook_questioned_is_silent_and_the_older_commit_asks(world, unasked):
     # refs: ADR-6.2, UG-10.2
