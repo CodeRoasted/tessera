@@ -5,6 +5,7 @@ view never changes. A view belongs to one object store: the clone's, or that of 
 
 from __future__ import annotations
 
+import base64
 import filecmp
 import hashlib
 import os
@@ -17,15 +18,15 @@ from typing import NamedTuple
 
 from .errors import fail
 from .gitio import ALTERNATES_ENV, ELSEWHERE, read_private
-from .runtime import move, remove, remove_tree, rename, unwritten, write_atomic
+from .runtime import extended, move, remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
 SHALLOW = "shallow"
 GRAFTS = "info/grafts"
-NAMED = 16
-"""How many hex digits of its digest name a view. Git for Windows reads a repository's `config` before it takes a path of
-260 characters, so a view's own adds few to the store's."""
+_NAMED = 5
+"""How many bytes of its digest name a view, in 8 characters. Git for Windows reads a repository's `config` before it takes
+a path of 260 characters, so the path of a view adds as few as it can to its store's."""
 _KEPT = (ALTERNATES_ENV, "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
 _PACKS = "objects/pack"
@@ -89,6 +90,10 @@ def _digest(files: dict[str, bytes]) -> str:
     return digest.hexdigest()
 
 
+def _name_of(digest: str) -> str:
+    return base64.b32encode(bytes.fromhex(digest)[:_NAMED]).decode("ascii").lower()
+
+
 def _write(path: Path, files: dict[str, bytes]) -> None:
     """The view written beside `path`, then renamed into place; one written there meanwhile is kept. Post: the view is at
     `path`, whole; or `Unwritten`, and nothing of it is left."""
@@ -96,19 +101,19 @@ def _write(path: Path, files: dict[str, bytes]) -> None:
     try:
         try:
             _lay(made, files)
-            rename(made, path)
+            rename(made, extended(path))
         except BaseException:
             if made.is_dir():
                 remove_tree(made)
             raise
     except OSError as refusal:
-        if not path.is_dir():
+        if not extended(path).is_dir():
             raise unwritten(path, refusal) from refusal
 
 
 def _apart(folder: Path, name: str) -> Path:
-    """A folder in `folder` that this thread alone makes."""
-    return folder / f".{name}.{os.getpid()}.{threading.get_ident()}"
+    """A folder in `folder` that this thread alone makes, as this process writes it (`extended`)."""
+    return extended(folder) / f".{name}.{os.getpid()}.{threading.get_ident()}"
 
 
 def _lay(made: Path, files: dict[str, bytes]) -> None:
@@ -127,12 +132,12 @@ def current(store: Store, folder: Path | None = None) -> View:
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
     within, folder = (store.git_dir, store.git_dir.joinpath(*FOLDER)) if folder is None else (folder, folder)
-    view = View(folder / digest[:NAMED], within, digest, shallow, grafts)
-    if view.path.is_dir():
+    view = View(folder / _name_of(digest), within, digest, shallow, grafts)
+    if extended(view.path).is_dir():
         return view
     try:
         for parent in (folder.parent, folder):
-            parent.mkdir(exist_ok=True)
+            extended(parent).mkdir(exist_ok=True)
     except FileNotFoundError as exc:
         raise fail("E-GIT", str(store.git_dir), "the git directory of this repository is gone",
                    "a git directory", "nothing", "run the command inside the clone, where it is now") from exc
@@ -144,14 +149,14 @@ def name(view: View, head: str | None, refs: Mapping[str, str]) -> None:
     """The commit `head` and the ids of `refs`, by full name, given to `view`, one that a single question is asked in: every
     other view names none."""
     if head is not None:
-        write_atomic(view.path / "HEAD", f"{head}\n".encode("ascii"), sync=False)
-    write_atomic(view.path / "packed-refs", "".join(f"{oid} {ref}\n" for ref, oid in refs.items())
+        write_atomic(extended(view.path / "HEAD"), f"{head}\n".encode("ascii"), sync=False)
+    write_atomic(extended(view.path / "packed-refs"), "".join(f"{oid} {ref}\n" for ref, oid in refs.items())
                  .encode("utf-8", "surrogateescape"), sync=False)
 
 
 def clear(git_dir: Path) -> None:
     """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock."""
-    folder = git_dir.joinpath(*FOLDER)
+    folder = extended(git_dir.joinpath(*FOLDER))
     if folder.is_symlink() or folder.is_file():
         remove(folder)
     elif folder.is_dir():
@@ -198,8 +203,8 @@ def fetching(store: Store, view: View) -> Iterator[Path]:
             _lay(made, _files(store.object_format, view.shallow, None))
             (made / _PACKS).mkdir(parents=True)
         except OSError as refusal:
-            raise unwritten(made, refusal) from refusal
-        yield made
+            raise unwritten(view.path.parent / made.name, refusal) from refusal
+        yield view.path.parent / made.name
     finally:
         if made.is_dir():
             remove_tree(made)
@@ -214,6 +219,7 @@ def take(made: Path, objects: Path, object_format: str) -> None:
     """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
     pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end, and one
     that an earlier move left without its index is completed."""
+    made, objects = extended(made), extended(objects)
     digest_bytes = hashlib.new(object_format).digest_size
     for pack in sorted((made / _PACKS).glob("pack-*.pack")):
         name = pack.stem

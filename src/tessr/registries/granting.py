@@ -17,11 +17,15 @@ from .ledger import RELEASED, Row
 @dataclass(frozen=True)
 class Given:
     """The numbers one act gives in a Registry: `places`, the locator each is given to; `claimed`, those the documents it
-    adopts state, none for a number the counter gave; `gone`, those it records removed, which it gives to no document."""
+    adopts state, none for a number the counter gave; `gone`, those it records removed, which it gives to no document;
+    `passed`, those it steps over because a held Ledger head records them, by which it is judged as by those it gives: it
+    would have given one of them."""
 
     places: Mapping[int, str]
     claimed: frozenset[int] = frozenset()
     gone: frozenset[int] = frozenset()
+    passed: frozenset[int] = frozenset()
+
 
 @dataclass(frozen=True)
 class LandedNumbers:
@@ -41,15 +45,16 @@ class LandedNumbers:
     def elsewhere(self, given: Given) -> int | None:
         """The greatest number of `given` that `tip` states in another document than the one it is given to: a claimed one
         at another place, and one the counter gave at any. None when there is none."""
-        return max((number for number, place in given.places.items() if number in self.stated
-                    and number not in given.gone and not (number in given.claimed and place in self.stated[number])), default=None)
+        return max((number for number, place in [*given.places.items(), *((number, None) for number in given.passed)]
+                    if number in self.stated and number not in given.gone
+                    and not (number in given.claimed and place in self.stated[number])), default=None)
 
     def stops(self, given: Given, counter: int) -> int | None:
         """The number that landed for which an act may not give `given` on a Ledger at `counter`, None when it may: the
         greatest above the counter, where one is given at or below it and the act does not claim it where it landed; else
         one given elsewhere than it landed."""
         greatest = self.above(counter)
-        if greatest is not None and any(counter < number <= greatest for number in given.places) and not (
+        if greatest is not None and any(counter < number <= greatest for number in (*given.places, *given.passed)) and not (
                 greatest in given.gone or greatest in given.claimed and given.places.get(greatest) in self.stated.get(greatest, ())):
             return greatest
         return self.elsewhere(given)

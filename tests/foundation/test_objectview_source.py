@@ -38,6 +38,7 @@ HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees 
          "recovery/purge.py": "a plan, after its fetch, for each commit that the remote listed",
          "recovery/reset.py": "a plan and its mark, for a head that the clone may have pruned",
          "engine/service.py": "a sync, after its fetch, for each commit that the remote listed",
+         "registries/held_head.py": "the Ledger heads that git may have thrown away since a run found them",
          "registries/allocator.py": "the reads of the High-water mark and of a floor",
          "registries/ledger.py": "the reads of the clear's witness",
          "citations/horizon.py": "the read of a Horizon, for a commit that a shallow clone may not have",

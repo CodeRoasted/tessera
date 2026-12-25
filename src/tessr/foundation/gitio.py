@@ -63,6 +63,9 @@ _SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logO
 """The settings that would change what git answers about a tree, each at git's default (ADR-6.2), and no commit-graph,
 whose bytes git trusts (ADR-29.2.5), written after those
 `SETTINGS_ENV` holds, which reach git as the user wrote them."""
+_LONG_PATHS = "'core.longPaths'='true'"
+"""What lets Git for Windows, and the processes it starts, write a path of 260 characters or more in a repository of
+Tessera's own, which lies deeper than the clone."""
 _PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
 """What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
 reaches a git Tessera starts (ADR-6.2)."""
@@ -207,7 +210,7 @@ LISTED = frozenset({"blame", "log", "rev-list"})
 """The object commands that read a history, whose lacking objects `git rev-list` lists for the same revisions."""
 _PATHSPEC = re.compile(r":\((?:top,)?literal\)")
 _FETCH_APART = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
-                "--no-auto-maintenance", "--recurse-submodules=no", "--filter=blob:none", "--stdin")
+                "--no-auto-maintenance", "--recurse-submodules=no")
 
 MSYSTEM = "MSYSTEM"
 """The variable whose presence stops Git for Windows' own binary from setting up its environment (ADR-29.2.3), removed
@@ -750,7 +753,8 @@ class Git:
         env.update(_GIT_ENV_OVERRIDES)
         self._settings = {name: env.pop(name) for name in (SETTINGS_ENV, SETTINGS_COUNT_ENV) if own and name in env}
         """The caller's settings, for a fetch into a repository of Tessera's own alone: its login can be one."""
-        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
+        self._ours = f"{_SETTINGS} {_LONG_PATHS}" if own else _SETTINGS
+        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {self._ours}".lstrip()
         if index_file is not None:
             env[INDEX_FILE_ENV] = index_file
         env.update(self.extra_env)
@@ -874,6 +878,19 @@ class Git:
             done = self._run(args, input_bytes)
         return done
 
+    def left_history(self, *args: str, input_bytes: bytes | None = None) -> Completed | None:
+        """`git rev-list` of commits that nothing need name any more; None where the store lacks one on the way: git may have
+        thrown it away, so that a no is an answer, and nothing is fetched. A commit that is there and cannot be read fails
+        the request."""
+        done = self._run(("rev-list", *args), input_bytes)
+        if not _unanswered(("rev-list", *args), done):
+            return done
+        said = _words(done)
+        lacked = [oid for oid in _named_objects(said) if not self.stored([oid])]
+        if not lacked or _NAMED_DATA.search(said):
+            raise self._unread("git rev-list", said, self._lacking(_named_objects(said)))
+        return None
+
     def _on_the_way(self, args: tuple[str, ...], named: list[str]) -> list[str]:
         """The first object that the store lacks on the way of what `args` reads: each commit that git `named` or that the
         arguments name, its tree, then each path that they give. Asked of a reader of its own: the request's may not
@@ -917,26 +934,34 @@ class Git:
         return "\n".join(filter(None, (said, self._fetch_apart(wanted, listed))))
 
     def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
-        """`git fetch` of `wanted` run in an empty repository of the engine's own, from each promisor remote until one
-        gives them, and the pack moved into the store (ADR-29.2.5): "", or what git said of the last failure."""
-        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
-
-        store, said = self.store(), ""
-        remotes = self.promisors() if (store.objects / "pack").is_dir() else []
+        """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
+        failure."""
+        remotes, said = self.promisors() if (self.store().objects / "pack").is_dir() else [], ""
         if not remotes:
             return ""
         more = list(dict.fromkeys([*wanted, *listed()]))
         for remote in remotes:
             for oids in (more, wanted) if len(more) > len(wanted) else (wanted,):
-                with objectview.fetching(store, self.view()) as made:
-                    done = self._derived(options=(), apart=made)._run(
-                        ("-c", f"include.path={self.shared_dir() / 'config'}", "-c", f"remote.{remote}.promisor=true",
-                         *_FETCH_APART, remote), _lines_of(oids))
-                    if done.returncode == 0:
-                        objectview.take(made, store.objects, store.object_format)
-                        return ""
-                    said = stripped(_words(done))
+                done = self.fetch_apart(remote, oids, "--filter=blob:none")
+                if done.returncode == 0:
+                    return ""
+                said = stripped(_words(done))
         return said
+
+    def fetch_apart(self, remote: Repository, oids: list[str], filtered: str) -> Completed:
+        """One `git fetch` of `oids` from `remote`, a promisor, run in an empty repository of the engine's own, and the pack
+        moved into the store once it succeeds (ADR-29.2.5). `filtered`, the `--filter` of what comes beside `oids`: with
+        none, git unpacks a small pack."""
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
+        store = self.store()
+        with objectview.fetching(store, self.view()) as made:
+            done = self._derived(options=(), apart=made)._run(
+                ("-c", f"include.path={self.shared_dir() / 'config'}", "-c", f"remote.{remote}.promisor=true",
+                 *_FETCH_APART, filtered, "--stdin", remote), _lines_of(oids))
+            if done.returncode == 0:
+                objectview.take(made, store.objects, store.object_format)
+        return done
 
     def promisors(self) -> list[Repository]:
         """The remotes that the configuration calls promisors: some in a partial clone, none in another."""
@@ -1092,7 +1117,7 @@ class Git:
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
         if self._settings and subcommand in REPOSITORY_SUBCOMMANDS:
-            settings = f"{self._settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
+            settings = f"{self._settings.get(SETTINGS_ENV, '')} {self._ours}".lstrip()
             return self.worktree, [*self.options, *args], {**self._env, **self._settings, SETTINGS_ENV: settings}
         return (self.worktree, [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]],
                 self._env)
@@ -1677,9 +1702,19 @@ class Git:
 
     def _last_logged(self, ref: str) -> str | None:
         """The id that the last line of `ref`'s reflog gives it."""
-        lines = (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").splitlines()
-        fields = lines[-1].split(" ", 2) if lines else []
-        return fields[1] if len(fields) > 1 and _NAMED_ID.fullmatch(fields[1]) and fields[1].strip("0") else None
+        entries = self.reflog(ref)
+        return entries[-1][0] if entries else None
+
+    def reflog(self, ref: str) -> list[tuple[str | None, str]]:
+        """The entries of `ref`'s reflog, the oldest first: the id that each gives the ref, None for none, and its words. Read
+        from its file: `git log -g` looks a ref up, which no view holds, and in the clone it fetches what it lacks."""
+        entries: list[tuple[str | None, str]] = []
+        for line in (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").split("\n"):
+            fields, _, words = line.partition("\t")
+            oid = [*fields.split(" ", 2), "", ""][1]
+            if line:
+                entries.append((oid if _NAMED_ID.fullmatch(oid) and oid.strip("0") else None, words))
+        return entries
 
     # -- object writes ------------------------------------------------------
 
@@ -2072,6 +2107,11 @@ _OVERLAY: contextvars.ContextVar[dict[str, str | None] | None] = contextvars.Con
                                                                                        default=None)
 """The refs a plan read from the remote without moving one (ADR-26.2.24.3), by full name, None for a ref the remote
 no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in place of the clone's."""
+
+
+def reads_overlaid() -> bool:
+    """Whether the caller reads refs that the clone does not hold (`overlaid`), as a plan does."""
+    return _OVERLAY.get() is not None
 
 
 class overlaid:

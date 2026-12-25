@@ -156,11 +156,19 @@ descendant of it is refused:
 
 ```
 tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh clone if they leave it as it is; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
-  next: restore it with: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions
+  next: if the ledger lost this head, its owner restores it, and an agent stops and asks its user: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions; if its owner took it back on purpose: run nothing, and take a fresh clone
 ```
 
-Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
-holds another history.
+Ask the Ledger's owner which of the two happened before you run anything:
+
+- **The Ledger lost that head.** Its owner runs the command that `next:` prints: a plain push, which puts the Ledger
+  back, or the plan of a reset when the remote now holds another history.
+- **Its owner took the head back on purpose**, as after a mistaken `9000-notes.md` was adopted. Run nothing: the push
+  would bring the mistake back for everyone. Take a fresh clone, once your branches are pushed or copied. So does the
+  owner, whose own clone is refused too.
+
+An agent stops there and asks its user. A clone is not refused where no `tessr` command ran between the `git fetch`
+that brought that head and one made after its owner took it back (UGD-17.11).
 
 When the remote holds no Ledger at all, `next:` gives two commands. In a fork or a copy, as after `gh repo fork`, run
 the first. If the Ledger was deleted, whoever owns the numbers runs the second, `tessr setup converge`, at a terminal,
