@@ -616,6 +616,7 @@ class Foreign:
     _moves: list[moving.Moves] = field(default_factory=list, repr=False)
     _heads: list[dict[str, ledger.LedgerHead | None]] = field(default_factory=list, repr=False)
     _trail: list[Trail] = field(default_factory=list, repr=False)
+    _bodies: dict[str, dict[str, str]] = field(default_factory=dict, repr=False)
 
     @property
     def tree(self) -> CommitTree:
@@ -724,12 +725,14 @@ class Foreign:
         if held is None:
             return None
         registry, entry = held
-        data = self.judgement(registry).data if registry.is_file else self.tree.read(entry.path)
-        if data is not None and entry.key is not None:
-            row = self.index.rows(data, registry).find(entry.key)
-            data = data[row.start:row.end]
-        facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
-        return next((node.body for node in facts or () if node.address == address), None)
+        if entry.entry_id not in self._bodies:
+            data = self.judgement(registry).data if registry.is_file else self.tree.read(entry.path)
+            if data is not None and entry.key is not None:
+                row = self.index.rows(data, registry).find(entry.key)
+                data = data[row.start:row.end]
+            facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
+            self._bodies[entry.entry_id] = {node.address: node.body for node in facts or ()}
+        return self._bodies[entry.entry_id].get(address)
 
 
 @dataclass(frozen=True)

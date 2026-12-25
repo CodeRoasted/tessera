@@ -328,6 +328,8 @@ class Engine:
         self.port = 0
         self.kept: dict[str, str | None] = UNASKED
         self.queue = SerialQueue()
+        self.last = threading.Lock()
+        """Held by a side effect that ends after the worker (`submit`)."""
         # The progress of each request the side effect on the worker serves, a mint group's every request, read and
         # written on the worker's thread alone; empty between two side effects.
         self.index_cleared = False
@@ -530,8 +532,15 @@ class Engine:
                              f"package on disk of build {found}"), Future(), Progress.own("shutdown")))
 
     def submit(self, job: Any, progress: "Progress") -> Any:
-        """Run a side effect on the serial queue; its response carries the coordinate the operation read."""
-        return self.enqueue(job, progress).result()
+        """Run a side effect on the serial queue; its response carries the coordinate the operation read. One that goes
+        on after its first answer (`Progress.again`) ends on this thread where the engine stops, the worker gone."""
+        try:
+            return self.enqueue(job, progress).result()
+        except TesseraError as error:
+            if not progress.again or error.diagnostics[0].message != STOPPING_MESSAGE:
+                raise
+        with self.last:
+            return self._effect(lambda: self._run_side_effect(job, progress), progress)
 
     def submit_then(self, then: Then, progress: "Progress") -> Any:
         """Run `then.job` on the serial queue, then `then.beside` on the request's thread, as one request of the
@@ -753,8 +762,8 @@ class Engine:
         serve = self._route(method, path, body, progress, door, client_build)
         answer = serve()
         if isinstance(answer, foreign_history.Proofs):
-            answer.read()
-            progress.memory = gitio.Memory()
+            answer.read(lambda: self.stopping)
+            progress.again, progress.memory = True, gitio.Memory()
             answer = serve()
         return answer
 
@@ -1206,6 +1215,8 @@ class Progress:
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+        self.again = False
+        """Whether the request is served again, for what its first answer asked for (`Engine.dispatch`)."""
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""

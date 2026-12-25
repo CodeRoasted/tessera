@@ -460,6 +460,8 @@ def forget_git(path: str | None, launcher: str | None) -> None:
 
 WATCH_SECONDS = 0.1
 """How often `Git.run_watched` asks its watch whether to end git."""
+SAID_BYTES = 1 << 20
+"""The most that `Git.run_watched` reads of git's words, which a remote can write without end."""
 
 
 def _end_tree(proc: subprocess.Popen) -> None:
@@ -706,6 +708,14 @@ def _unanswered(args: tuple[str, ...], done: Completed) -> bool:
     if done.returncode not in ((0, 1) if _subcommand(args) == "merge-base" else (0,)):
         return True
     return any(line.startswith(("error:", "fatal:")) and _named_objects(line) for line in _lines(done.stderr))
+
+
+def unanswered(args: tuple[str, ...], done: Completed) -> list[str] | None:
+    """For a caller of `Git.run_watched`, which repairs nothing: None where git answered `args` (`_unanswered`), else the
+    objects its words name, none for a command that runs in the clone."""
+    if not _unanswered(args, done) and len(done.stderr) < SAID_BYTES:
+        return None
+    return _named_objects(_words(done)) if declared(args).where == IN_VIEW else []
 
 
 def _lines_of(oids: list[str]) -> bytes:
@@ -1036,14 +1046,15 @@ class Git:
             err.seek(0)
             return Completed(proc.returncode, out.read(), err.read())
 
-    def run_watched(self, watch: Callable[[], str | None], *args: str) -> tuple[Completed | None, str | None]:
+    def run_watched(self, watch: Callable[[], str | None], *args: str, given: Any = subprocess.DEVNULL,
+                    to: Any = None) -> tuple[Completed | None, str | None]:
         """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
         reason, None and that reason, git and every process it started then ended (`_end_tree`). Its output goes to
-        files, as `run_within`'s."""
+        files, as `run_within`'s, its answer to the caller's own where `to` is one. `given`: the file it reads."""
         import tempfile  # the engine's alone, as `run_within`'s
 
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-            proc = self.popen(args, subprocess.DEVNULL, out, err, True)
+            proc = self.popen(args, given, to or out, err, True)
             try:
                 while True:
                     try:
@@ -1062,7 +1073,7 @@ class Git:
             self._ended(args)
             out.seek(0)
             err.seek(0)
-            return Completed(proc.returncode, out.read(), err.read()), None
+            return Completed(proc.returncode, out.read(), err.read(SAID_BYTES)), None
 
     def start(self, *args: str, piped_input: bool = False) -> subprocess.Popen:
         """Start git and return without waiting for it, so that the processes a caller starts one after another run

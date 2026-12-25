@@ -1517,12 +1517,13 @@ def _held_once(table: Any) -> list:
     return [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
 
 
-def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
+def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry, every: bool = False) -> list[NodeFacts] | None:
     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
-    of such a section is judged on that node, its identity included, so no finding waits for the repair."""
+    of such a section is judged on that node, its identity included, so no finding waits for the repair. `every`: each
+    node of an Address held twice too."""
     table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    nodes = _held_once(table)
+    nodes = list(table.nodes) if every else _held_once(table)
     masked = _masked_titles(data, entry_id, registry, nodes)
     root = _root_level(registry)
     headings = top_headings(data)
@@ -1537,7 +1538,7 @@ def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list
         level = openings.get(node.start)
         rooted_unlabelled = None if unlabelled is None else _rerooted(unlabelled, level, root)
         out.append(NodeFacts(node.address, node.slot, node.title, body_identity(git, body),
-                             body.strip(b" \t\r\n\f\v") == b"", masked.get(node.address),
+                             body.strip(b" \t\r\n\f\v") == b"", masked.get(node.start),
                              git.object_oid("blob", canonical_body(line)),
                              None if unlabelled is None else git.object_oid("blob", canonical_body(unlabelled)),
                              git.object_oid("blob", rooted(data, body_start, node.end, openings, root)),
@@ -1603,9 +1604,9 @@ def unlabelled_line(node, line: bytes) -> bytes | None:
     return written.replace(text, text[:first] + text[last:], 1).encode("utf-8")
 
 
-def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) -> dict[str, str]:
+def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) -> dict[int, str]:
     """Each title holding `](` as the same node reads in the document's masked form, its destinations read from the
-    parse `move`, C5 and the walk share (UGD-8.3), by address: masking a destination changes neither block structure
+    parse `move`, C5 and the walk share (UGD-8.3), by start: masking a destination changes neither block structure
     nor plain text, so the masked document holds the same nodes at the same addresses. Empty when no title holds
     `](`, or the document has no masked form (not UTF-8, or holding a NUL), whose titles then compare as written."""
     if not any("](" in node.title for node in nodes):
@@ -1614,12 +1615,12 @@ def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) 
     if form is None:
         return {}
     other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    kept = _held_once(other)
+    kept = other.nodes if len(nodes) == len(other.nodes) else _held_once(other)
     if [node.address for node in kept] != [node.address for node in nodes]:
         raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
                    "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
                    "report this document to the Tessera maintainers")
-    return {node.address: masked.title for node, masked in zip(nodes, kept) if "](" in node.title}
+    return {node.start: masked.title for node, masked in zip(nodes, kept) if "](" in node.title}
 
 
 # -- verdicts ---------------------------------------------------------------------------------------------

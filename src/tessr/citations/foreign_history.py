@@ -7,26 +7,23 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import sys
 import tempfile
-import threading
 import time
 import tomllib
 import traceback
-from collections import defaultdict
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, Any, NamedTuple, TypeVar
 
 from ..config.config import REGISTRIES_FILE, ROOT, Registry
 from ..documents import address as grammar
-from ..documents.forms import node_table
 from ..documents.rows import LOCATOR_MARK, read_rows
 from ..foundation import gitio
 from ..foundation.errors import Diagnostic, Rewrite, escaped, operand
-from ..foundation.gitio import ITSELF, Completed, Git, Repository, scope_repository
+from ..foundation.gitio import ITSELF, Git, Repository, scope_repository
 from ..foundation.runtime import remove_tree
 from ..registries import drafts, ledger
 from . import identity, scopes
@@ -39,16 +36,19 @@ REMOTE = Repository("tessera-scope")
 """The name the Scope's remote has in the repository made for the read (ADR-29.2.4)."""
 CONTENT_BYTES = 8 << 20
 """The largest file of a history that is read."""
-PARSE_SECONDS = 1.0
-"""How long after the bound the parse of a document may still end by itself, before it is interrupted (`_interrupt`)."""
-SAID_BYTES = 1 << 16
+ANSWER_BYTES = 1 << 30
+"""The longest answer of git that is read, on the disk until then."""
+PLACES = 1000
+"""The most paths where a document may have stood, and the most files of one content that a commit may add or delete."""
+CELLS = 1 << 25
+"""The most ids that the walk keeps: the paths read by the states that differ."""
 _CONTENTLESS = "--filter=blob:none"
 _FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
           "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no")
 _HEADER = re.compile(rb"[0-9a-f]{40,64}(?: [0-9a-f]{40,64})* ?")
 MISSING = "an object of it is missing"
-CUT_SHORT = "git's answer is cut short"
-MOVED_MEANWHILE = "it, or the citation, changed while it was read"
+PAST_LIMITS = "it is past the limits of fix"
+INTERRUPTED = "a change, or a stop of the engine, interrupted its read: run tessr fix again"
 
 T = TypeVar("T")
 
@@ -67,10 +67,10 @@ class Section(NamedTuple):
 
 
 class Version(NamedTuple):
-    """One text of a document: the sections it holds at the cited Address, and the title and body of each other one."""
+    """One text of a document: the sections it holds at the cited Address, and the title and body of each it holds."""
 
     here: tuple[Section, ...]
-    elsewhere: frozenset[tuple[str, str]] = frozenset()
+    held: Set[tuple[str, str]] = frozenset()
 
 
 class Line(NamedTuple):
@@ -94,7 +94,7 @@ def unproved(address: str, versions: Mapping[Hashable, Version], steps: Iterable
         (old,), (new,) = before.here, after.here
         if (old.title, old.body) == (new.title, new.body):
             return True
-        if (new.title, new.body) in before.elsewhere or (old.named, old.recorded) in taken:
+        if (new.title, new.body) in before.held or (old.named, old.recorded) in taken:
             return False
         return (old.title == new.title or old.body == new.body and not old.empty
                 or (old.named, new.named, old.recorded) in confirmed)
@@ -110,19 +110,28 @@ def unproved(address: str, versions: Mapping[Hashable, Version], steps: Iterable
     single = all(len(version.here) == 1 for version in versions.values())
     if single:
         for before, after in steps:
-            if one(versions[before], versions[after]):
+            if first(before) != first(after) and one(versions[before], versions[after]):
                 leads[first(before)] = first(after)
     if not single or len({first(version) for version in versions}) > 1:
         titles = ", ".join(f'"{escaped(title)}"' for title in sorted({section.named for section in stood}))
         return f"more than one section stood at {address} ({titles})"
-    had = {section.named for section in stood}
-    while more := {after for title, after, _ in confirmed if title in had} - had:
-        had |= more
+    bodies: dict[str, set[str]] = defaultdict(set)
+    for section in stood:
+        bodies[section.named].add(section.body)
+    renamed = defaultdict(list)
+    for title, after, _ in confirmed:
+        renamed[title].append(after)
+    had = dict.fromkeys(bodies)
+    pending = list(had)
+    while pending:
+        more = [after for after in renamed[pending.pop()] if after not in had]
+        had.update(dict.fromkeys(more))
+        pending += more
     leaving = [line for line in lines if line.leaves]
     if not any(line.title in had for line in leaving):
         return f"no line of it names the section that stood at {address}"
     for line in leaving:
-        if line.body is None and len({section.body for section in stood if section.named == line.title}) > 1:
+        if line.body is None and len(bodies.get(line.title, ())) > 1:
             return f'its line does not say which "{escaped(line.title)}" left {address}'
     return None
 
@@ -156,18 +165,17 @@ Place = tuple[str, str | None]
 """Where an Entry's document stands: a file, and in it the key of a row."""
 
 
-class _Question(NamedTuple):
-    """An `offer`, and what the Scope's tip says of the Entry it cites."""
+@dataclass
+class _Entry:
+    """An Entry whose sections a run asks about: the `places` that the Scope's tip gives it, and by cited Address, the
+    offer, and the lines of the Moves file that start there."""
 
-    offer: Offer
+    entry_id: str
     registry: Registry
     number: int
-    places: frozenset[Place]
-    lines: tuple[Line, ...]
-
-    @property
-    def entry_id(self) -> str:
-        return self.registry.entry_id(self.number)
+    places: set[Place]
+    offers: dict[str, Offer] = field(default_factory=dict)
+    lines: dict[str, list[Line]] = field(default_factory=lambda: defaultdict(list))
 
 
 class _Source(NamedTuple):
@@ -176,7 +184,10 @@ class _Source(NamedTuple):
     url: str
     view: scopes.Foreign
     granted: identity.Granted
-    questions: list[_Question]
+    entries: dict[str, _Entry]
+
+    def all(self, why: str) -> dict[Offer, str | None]:
+        return {offer: why for entry in self.entries.values() for offer in entry.offers.values()}
 
 
 @dataclass
@@ -198,26 +209,25 @@ class Proofs:
             view = judged.views[scope]
             finals = drafts.granted_all(view.state, {key: view.head(key) for key in view.state.registries})
             granted = identity.Granted(lambda finals=finals: finals, view.state.as_declared)
-            sources.append(_Source(urls[scope], view, granted, [_question(view, offer) for offer in asked]))
+            sources.append(_Source(urls[scope], view, granted, _entries(view, asked)))
         return Proofs(git.git_dir().joinpath(*FOLDER), sources)
 
-    def read(self) -> None:
-        """The answer to each question, one history after another, beside the engine's queue."""
-        until = time.monotonic() + READ_SECONDS
+    def read(self, stopping: Callable[[], bool]) -> None:
+        """The answer to each question, one history after another, beside the engine's queue, until the engine stops."""
+        bound = _Bound(stopping)
         held = scopes.slot(self.folder)
         free = held.lock.acquire(timeout=READ_SECONDS)
         try:
             for source in self.sources:
-                self.answers.update(_answers(self.folder, source, until, held) if free else
-                                    dict.fromkeys((question.offer for question in source.questions),
-                                                  _too_long(source.view.scope)))
+                self.answers.update(_answers(self.folder, source, bound, held) if free else
+                                    source.all(_unread(source.view.scope, scopes.TOO_LONG)))
         finally:
             if free:
                 held.lock.release()
 
     def refused(self, finding: Diagnostic, offer: Offer, judged: scopes.Judged) -> Diagnostic | None:
         """What `finding`, which holds the rewrite `offer`, says once its history was read; None where it is proved."""
-        why = self.answers.get(offer, _unread(offer.scope, MOVED_MEANWHILE))
+        why = self.answers.get(offer, _unread(offer.scope, INTERRUPTED))
         if why is None:
             return None
         said, _, where = finding.message.rpartition(", in scope ")
@@ -230,26 +240,42 @@ class Proofs:
                        suggestions=({"address": candidate, "title": escaped(title), "why": "moved"},))
 
 
-def _question(view: scopes.Foreign, offer: Offer) -> _Question:
-    parsed = grammar.parse(offer.address)
-    declared = view.registry_of(parsed.prefix)
-    head = view.head(declared.key)
-    registry = declared.reading(ledger.former_of(declared.prefix, head.prefixes) if head is not None else ())
-    entry = view.judgement(declared).entries[parsed.number]
+def _entries(view: scopes.Foreign, asked: list[Offer]) -> dict[str, _Entry]:
+    """The Entries that the offers `asked` cite, by id, with what the Scope's tip says of each."""
+    entries: dict[str, _Entry] = {}
+    registries: dict[str, Registry] = {}
+    for offer in asked:
+        parsed = grammar.parse(offer.address)
+        declared = view.registry_of(parsed.prefix)
+        if declared.key not in registries:
+            head = view.head(declared.key)
+            registries[declared.key] = declared.reading(ledger.former_of(declared.prefix, head.prefixes)
+                                                        if head is not None else ())
+        if parsed.entry_id not in entries:
+            registry, stands = registries[declared.key], view.judgement(declared).entries[parsed.number]
+            entries[parsed.entry_id] = _Entry(parsed.entry_id, registry, parsed.number, set() if stands.path is None else {
+                (registry.path if registry.is_file else stands.path, stands.key)})
+        entries[parsed.entry_id].offers[offer.address] = offer
+    for registry in registries.values():
+        def current(address: str | None, registry: Registry = registry) -> str | None:
+            written = grammar.parse(address) if address is not None else None
+            return (registry.prefix + address[len(written.prefix):]
+                    if written is not None and written.prefix in registry.former else address)
 
-    def current(address: str | None) -> str | None:
-        written = grammar.parse(address) if address is not None else None
-        return (registry.prefix + address[len(written.prefix):] if written is not None and written.prefix in registry.former
-                else address)
+        def cited(address: str, registry: Registry = registry) -> _Entry | None:
+            entry = entries.get(address.partition(".")[0])
+            return entry if entry is not None and entry.registry is registry else None
 
-    places = {(registry.path if registry.is_file else entry.path, entry.key)} if entry.path is not None else set()
-    for _, entry_id, path in view.moves().relink_lines:
-        if current(entry_id) == parsed.entry_id:
-            file, _, key = path.partition(LOCATOR_MARK) if registry.is_file else (path, "", "")
-            places.add((file, key or None))
-    lines = tuple(Line(step.source_title, step.body, current(step.target) != offer.address, step.target_title)
-                  for step in view.trail().steps if current(step.source) == offer.address)
-    return _Question(offer, registry, parsed.number, frozenset(places), lines)
+        for _, entry_id, path in view.moves().relink_lines:
+            if (entry := cited(current(entry_id))) is not None:
+                file, _, key = path.partition(LOCATOR_MARK) if registry.is_file else (path, "", "")
+                entry.places.add((file, key or None))
+        for step in view.trail().steps:
+            source = current(step.source)
+            if (entry := cited(source)) is not None and source in entry.offers:
+                entry.lines[source].append(Line(step.source_title, step.body, current(step.target) != source,
+                                                step.target_title))
+    return entries
 
 
 # -- the read ------------------------------------------------------------------------------------------------------
@@ -258,58 +284,77 @@ class _Unread(Exception):
     """The history cannot be read whole: why."""
 
 
-class _TooLong(Exception):
-    """The read's bound has passed."""
+class _CutShort(Exception):
+    """An answer of git that is not whole, which git did not say."""
 
 
-def _interrupt(thread: int) -> None:
-    """Raise `_TooLong` in `thread` at its next step in Python."""
-    import ctypes  # for a document that outlasts the bound alone
+class _Bound:
+    """What ends a read: `READ_SECONDS` passed since it began, or the engine stops."""
 
-    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread), ctypes.py_object(_TooLong))
+    def __init__(self, stopping: Callable[[], bool]):
+        self.until = time.monotonic() + READ_SECONDS
+        self.stopping = stopping
+
+    def __call__(self) -> str | None:
+        return scopes.TOO_LONG if time.monotonic() >= self.until else INTERRUPTED if self.stopping() else None
+
+    def look(self) -> None:
+        if (why := self()) is not None:
+            raise _Unread(why)
 
 
 def _unread(scope: str, why: str) -> str:
+    if why == scopes.TOO_LONG:
+        return f"{scope}'s history takes longer to read than fix waits ({READ_SECONDS} s)"
     return f"{scope}'s history cannot be read whole ({why})"
 
 
-def _too_long(scope: str) -> str:
-    return f"{scope}'s history takes longer to read than fix waits ({READ_SECONDS} s)"
-
-
-def _answers(folder: Path, source: _Source, until: float, held: scopes.Slot) -> dict[Offer, str | None]:
+def _answers(folder: Path, source: _Source, bound: _Bound, held: scopes.Slot) -> dict[Offer, str | None]:
     """Why each rewrite asked of `source` is not proved, None for one that is. Whatever ends the read proves nothing."""
     scope = source.view.scope
     try:
+        bound.look()
         if folder.exists():
             remove_tree(folder)
         folder.mkdir(parents=True)
         path = Path(tempfile.mkdtemp(dir=folder))
         try:
-            return _History(path, source, until, held).answers()
+            return _History(path, source, bound, held).answers()
         finally:
             remove_tree(path)
-    except _TooLong:
-        why = _too_long(scope)
     except _Unread as unread:
-        why = _unread(scope, escaped(str(unread)))
+        why = escaped(str(unread))
     except Exception:
         trace = gitio.stripped(traceback.format_exc(limit=8).strip().replace("\n", " | "))
         print(f"tessr engine {os.getpid()}: the read of the history of {scope} ended in a failure: {trace}",
               file=sys.stderr, flush=True)
-        why = _unread(scope, "its read failed, as the engine log says")
-    return {question.offer: why for question in source.questions}
+        why = "its read failed, as the engine log says"
+    return source.all(_unread(scope, why))
 
 
 State = tuple[str | None, ...]
 """What a commit holds at each path read, the configuration's first: the id of its contents, None for no file."""
+Forms = dict[str | None, list[tuple[str, tuple[Any, ...]]]]
+"""By the id of a configuration, each prefix that a Registry declares there, with what decides the section that an Address
+of it names, as the file writes it: the storage's kind and path last."""
+Held = frozenset[tuple[str, str | None]]
+"""Where the texts of an Entry's document stand in a commit: each the id of a file's contents, and in it a Row key."""
+
+
+class _Text(NamedTuple):
+    """One text of an Entry's document: its id, its sections at each Address asked about, and every section's title and
+    body."""
+
+    name: str
+    here: dict[str, list[Section]]
+    held: Set[tuple[str, str]]
 
 
 class _History:
     """The history of `source`'s tip, read in the empty directory `path`."""
 
-    def __init__(self, path: Path, source: _Source, until: float, held: scopes.Slot):
-        self.path, self.source, self.until, self.held = path, source, until, held
+    def __init__(self, path: Path, source: _Source, bound: _Bound, held: scopes.Slot):
+        self.path, self.source, self.bound, self.held = path, source, bound, held
         self.tip = source.view.tip
         self.git = scopes.store_git(path, self.tip)
         self.packet, self.pack = path / scopes.TRACE_PACKET, path / scopes.TRACE_PACK
@@ -320,101 +365,59 @@ class _History:
         self.states: dict[str, State] = {}
         self.steps: dict[tuple[State, State], list[tuple[str, str]]] = {}
         """Each change of state, with the commits that make it, each before the parent it changes."""
+        self.pairs: dict[tuple[str, str], tuple[str, str]] = {}
+        """Each title and body read, kept once."""
 
     def answers(self) -> dict[Offer, str | None]:
+        entries = self.source.entries
         self._fetched_tip()
         locators = self._locators()
-        self._walk({path for question in self.source.questions for path, _ in question.places})
+        self._walk({path for entry in entries.values() for path, _ in entry.places})
         previous = self._previous_tip()
         rewritten = (f"{self.source.view.scope}'s history was rewritten after {previous[:scopes.TIP_HEX]}"
                      if previous is not None and previous not in self.states else None)
         declared = self._declared()
-        places = {question.offer: question.places | self._recorded(question, locators, declared)
-                  for question in self.source.questions}
+        places = {entry_id: entry.places | _recorded(entry, locators, declared) for entry_id, entry in entries.items()}
         links = self._linked({path for found in places.values() for path, _ in found})
-        answers = self._judged({offer: _followed(found, links) for offer, found in places.items()}, declared)
-        return {offer: why or rewritten for offer, why in answers.items()}
+        places = {entry_id: {(other, key) for path, key in found for other in links.get(path, {path})}
+                  for entry_id, found in places.items()}
+        if any(len(found) > PLACES for found in places.values()):
+            raise _Unread(PAST_LIMITS)
+        stands, otherwise = self._stands(places, declared)
+        texts = self._texts(stands)
+        return {offer: self._judged(entry, address, stands[entry_id], texts[entry_id], otherwise.get(entry_id)) or rewritten
+                for entry_id, entry in entries.items() for address, offer in entry.offers.items()}
 
     # -- git, within the bound ---------------------------------------------------------------------------------
 
-    def _tick(self) -> None:
-        if time.monotonic() >= self.until:
-            raise _TooLong
-
     def _run(self, git: Git, *args: str, asked: Iterable[str] = (), read: Callable[[IO[bytes]], T] | None = None,
-             watch: Callable[[], str | None] | None = None, answered: bytes | None = None) -> tuple[T | None, bytes]:
-        """Run git, `asked` its input: what `read` makes of its output as it comes, and its words. It is ended with
-        every process it started once `watch` gives a reason, the read's bound by default, and `read` is then
-        interrupted: one hostile document can take minutes to parse. A failure raises, but one whose last words are
-        `answered`."""
-        self._tick()
-        watch = watch or (lambda: scopes.TOO_LONG if time.monotonic() >= self.until else None)
-        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as err:
-            given.write("".join(f"{line}\n" for line in asked).encode("utf-8", "surrogateescape"))
+             watch: scopes.Watch | None = None, answered: bytes | None = None) -> tuple[T | None, bytes]:
+        """Run git, `asked` its input: what `read` makes of its answer once it ended, and its words. The read's bound, an
+        answer too long or `watch` ends it. A failure raises, but one whose last words are `answered`."""
+        self.bound.look()
+        with tempfile.TemporaryFile(dir=self.path) as given, tempfile.TemporaryFile(dir=self.path) as out:
+            given.writelines(f"{line}\n".encode("utf-8", "surrogateescape") for line in asked)
             given.seek(0)
-            proc = git.popen(args, given, subprocess.DEVNULL if read is None else subprocess.PIPE, err, True)
-            ended: list[str] = []
-            done, turn, reading = threading.Event(), threading.Lock(), [threading.get_ident()]
 
-            def leave() -> None:
-                with turn:
-                    reading.clear()
+            def ends() -> str | None:
+                return (PAST_LIMITS if os.fstat(out.fileno()).st_size > ANSWER_BYTES
+                        else self.bound() or (watch() if watch is not None else None))
 
-            def end() -> None:
-                while not done.wait(gitio.WATCH_SECONDS):
-                    reason = watch()
-                    if reason is not None:
-                        ended.append(reason)
-                        gitio._end_tree(proc)
-                        if not done.wait(PARSE_SECONDS):
-                            with turn:
-                                for thread in reading:
-                                    _interrupt(thread)
-                        return
-
-            found, cut = None, None
-            watcher = threading.Thread(target=end, daemon=True)
-            try:
-                watcher.start()
-                try:
-                    found = read(proc.stdout) if read is not None else None
-                except _Unread as unread:
-                    cut = unread
-                leave()
-                if proc.stdout is not None:
-                    proc.stdout.close()
-                proc.wait()
-            except BaseException:
-                leave()
-                done.set()
-                if watcher.ident is not None:
-                    watcher.join()
-                if not ended:
-                    gitio._end_tree(proc)
-                raise
-            done.set()
-            watcher.join()
-            if ended:
-                raise _TooLong if ended[0] == scopes.TOO_LONG else _Unread(ended[0])
-            gitio._session_left(proc)
-            err.seek(0)
-            said = err.read(SAID_BYTES)
-            if answered is not None and said.rstrip().endswith(answered):
-                return found, said
-            failed = gitio._unanswered(args, Completed(proc.returncode, b"", said)) or len(said) == SAID_BYTES
-            if failed and (said.strip() or cut is None):
-                in_view = gitio.declared(args).where == gitio.IN_VIEW
-                named = in_view and gitio._named_objects(said.decode("utf-8", "replace"))
-                raise _Unread(MISSING if named else scopes.first_error(said))
-            if cut is not None:
-                raise cut
-            return found, said
+            done, ended = git.run_watched(ends, *args, given=given, to=out)
+            if done is None:
+                raise _Unread(ended)
+            if answered is None or not done.stderr.rstrip().endswith(answered):
+                named = gitio.unanswered(args, done)
+                if named is not None:
+                    raise _Unread(MISSING if named else scopes.first_error(done.stderr))
+            out.seek(0)
+            return read(out) if read is not None else None, done.stderr
 
     def _fetch(self, *args: str, asked: Iterable[str] = ()) -> None:
         for trace in (self.packet, self.pack):
             trace.unlink(missing_ok=True)
         self._run(self.remote, *_FETCH, *args, asked=asked,
-                  watch=scopes.Watch(self.packet, self.pack, self.until, self.held, None))
+                  watch=scopes.Watch(self.packet, self.pack, self.bound.until, self.held, None))
 
     def _fetched_tip(self) -> None:
         """The repository made, and every commit and folder list of the tip in it, with no contents where git can be kept
@@ -445,19 +448,19 @@ class _History:
         def read(out: IO[bytes]) -> list[str]:
             missing = []
             for oid in oids:
-                self._tick()
+                self.bound.look()
                 match out.readline(256).split():
                     case [name, b"missing"] if name == oid.encode():
                         missing.append(oid)
                     case [name, b"blob", size] if name == oid.encode() and size.isdigit():
                         if int(size) > CONTENT_BYTES:
-                            raise _Unread(f"it holds a file of more than {CONTENT_BYTES >> 20} MB")
+                            raise _Unread(PAST_LIMITS)
                         data = out.read(int(size))
                         if len(data) != int(size) or out.read(1) != b"\n":
-                            raise _Unread(CUT_SHORT)
+                            raise _CutShort
                         use(oid, data)
                     case _:
-                        raise _Unread(CUT_SHORT)
+                        raise _CutShort
             return missing
 
         return self._run(git or self.git, "cat-file", "--batch", asked=oids, read=read)[0] if oids else []
@@ -466,17 +469,21 @@ class _History:
         """The fields of an answer, each ended by a NUL."""
         rest = b""
         while chunk := out.read(1 << 20):
-            self._tick()
+            self.bound.look()
             *whole, rest = (rest + chunk).split(b"\0")
             yield from whole
+            if len(rest) > CONTENT_BYTES:
+                raise _Unread(PAST_LIMITS)
         if rest:
-            raise _Unread(CUT_SHORT)
+            raise _CutShort
 
-    def _changes(self, out: IO[bytes]) -> Iterator[tuple[list[str], list[tuple[str, str | None, str | None]]]]:
-        """Each commit that `--raw -z` lists, as its header names it, with the files it changes: a path, and the id of its
-        contents before and after, None where no file stands there."""
+    def _changes(self, out: IO[bytes], wanted: Callable[[str, str | None], bool]
+                 ) -> Iterator[tuple[list[str], list[tuple[str, str | None, str | None]]]]:
+        """Each commit that `--raw -z` lists, as its header names it, with the files it changes that are `wanted`, by path
+        and id: a path, and the id of its contents before and after, None where no file stands there."""
         header: list[str] | None = None
         changed: list[tuple[str, str | None, str | None]] = []
+        counted: Counter[tuple[str | None, bool]] = Counter()
         fields = self._fields(out)
         for item in fields:
             words = item.lstrip(b"\n")
@@ -484,15 +491,21 @@ class _History:
                 old, new, before, after, _ = words[1:].decode("ascii").split(" ")
                 path = next(fields, None)
                 if path is None or header is None:
-                    raise _Unread(CUT_SHORT)
-                changed.append((path.decode("utf-8", "surrogateescape"), before if old.startswith("100") else None,
-                                after if new.startswith("100") else None))
+                    raise _CutShort
+                name = path.decode("utf-8", "surrogateescape")
+                before, after = (oid if mode.startswith("100") else None for mode, oid in ((old, before), (new, after)))
+                if wanted(name, after or before):
+                    changed.append((name, before, after))
+                    counted[after or before, after is None] += 1
+                    if counted[after or before, after is None] > PLACES:
+                        raise _Unread(PAST_LIMITS)
                 continue
             if _HEADER.fullmatch(words) is None:
-                raise _Unread(CUT_SHORT)
+                raise _CutShort
             if header is not None:
                 yield header, changed
             header, changed = words.decode("ascii").split(), []
+            counted.clear()
         if header is not None:
             yield header, changed
 
@@ -503,22 +516,23 @@ class _History:
         self.paths += sorted(paths - set(self.paths))
         at = {path: index for index, path in enumerate(self.paths)}
         if any("\n" in path for path in at):
-            raise _Unread("a path of it holds a line feed")
+            raise _Unread(PAST_LIMITS)
         nothing: State = (None,) * len(at)
         self.states, self.steps = {}, {}
         seen = {nothing: nothing}
 
         def read(out: IO[bytes]) -> None:
-            for (commit, *parents), changed in self._changes(out):
+            for (commit, *parents), changed in self._changes(out, lambda path, _: path in at):
                 state = self.states[parents[0]] if parents else nothing
                 if changed:
                     held = list(state)
                     for path, _, after in changed:
-                        if path in at:
-                            held[at[path]] = after
+                        held[at[path]] = after
                     state = seen.setdefault(tuple(held), tuple(held))
+                    if len(seen) * len(at) > CELLS:
+                        raise _Unread(PAST_LIMITS)
                 self.states[commit] = state
-                for parent in parents:
+                for parent in set(parents):
                     if self.states[parent] is not state:
                         self.steps.setdefault((self.states[parent], state), []).append((commit, parent))
 
@@ -527,12 +541,12 @@ class _History:
                   "--format=tformat:%H %P", asked=[self.tip, "--", *(f":(literal){path}" for path in self.paths)],
                   read=read)
         if self.tip not in self.states:
-            raise _Unread(CUT_SHORT)
+            raise _CutShort
 
     def _linked(self, paths: set[str]) -> dict[str, set[str]]:
-        """The paths that an exact move links to each of `paths`, or to one that such a move leads to: in one commit, one
-        goes and the other comes with the same contents."""
-        links: dict[str, set[str]] = defaultdict(set)
+        """By path, the paths that exact moves lead to from it, itself with them, for each of `paths` that has one: in one
+        commit, one file goes and another comes with the same contents."""
+        groups: dict[str, set[str]] = {}
         done: set[str] = set()
         while fresh := paths - done:
             if not paths <= set(self.paths):
@@ -541,67 +555,62 @@ class _History:
             moving = [f"{commit} {parent}" for (before, after), commits in self.steps.items()
                       if any((before[index] is None) != (after[index] is None) for index in at)
                       for commit, parent in commits]
-            done |= fresh
+            held = {state[index] for step in self.steps for state in step for index in at} - {None}
 
-            def read(out: IO[bytes], fresh: set[str] = fresh) -> None:
-                for _, changed in self._changes(out):
+            def read(out: IO[bytes], fresh: set[str] = fresh, held: set[str | None] = held) -> None:
+                for _, changed in self._changes(out, lambda _, oid: oid in held):
                     gone, come = defaultdict(set), defaultdict(set)
                     for path, before, after in changed:
-                        if after is None and before is not None:
-                            gone[before].add(path)
-                        elif before is None and after is not None:
-                            come[after].add(path)
-                    for held in gone.keys() & come.keys():
-                        for ends, others in ((gone[held], come[held]), (come[held], gone[held])):
-                            for path in ends & fresh:
-                                links[path] |= others
+                        (gone if after is None else come)[before or after].add(path)
+                    for oid in gone.keys() & come.keys():
+                        moved = gone[oid] | come[oid]
+                        if moved & fresh:
+                            moved = moved.union(*(groups[path] for path in moved & groups.keys()))
+                            if len(moved) > PLACES:
+                                raise _Unread(PAST_LIMITS)
+                            groups.update(dict.fromkeys(moved, moved))
 
             if moving:
                 self._run(self.git, "diff-tree", "--stdin", "-r", "--raw", "--no-abbrev", "--no-renames", "-z",
                           "--diff-filter=AD", asked=moving, read=read)
-            paths = paths.union(*links.values())
-        return links
+            done |= fresh
+            paths = paths | groups.keys()
+        return groups
 
     # -- what the Scope's store says -----------------------------------------------------------------------------
 
     def _previous_tip(self) -> str | None:
         """The tip that the store keeps as the one before the last fetch that moved it (ADR-33.2.3)."""
-        found, _ = self._run(self.source.view.git, "for-each-ref", "--format=%(objectname)",
-                             scopes.PREVIOUS + scopes.TIP_REF.removeprefix("refs/"),
-                             read=lambda out: out.read(SAID_BYTES).decode("ascii").strip())
+        found, said = self._run(self.source.view.git, "for-each-ref", "--format=%(objectname)",
+                                scopes.PREVIOUS + scopes.TIP_REF.removeprefix("refs/"),
+                                read=lambda out: out.read().decode("ascii").strip())
+        if said.strip():  # it passes over a ref that it cannot read, and says so
+            raise _Unread(scopes.first_error(said))
         return found or None
 
     def _locators(self) -> dict[tuple[str, int], set[str]]:
-        """Every locator that the Scope's Ledger recorded for each Entry asked of, by Registry and number, in each history
-        that a reset joined."""
-        asked = {(question.registry.key, question.number) for question in self.source.questions}
-        found: dict[tuple[str, int], set[str]] = {entry: set() for entry in asked}
-        for key in sorted({key for key, _ in asked}):
-            head = self.source.view.refs.get(key)
-            if head is None:
-                continue
-            lists: set[str] = set()
-
-            def listed(out: IO[bytes], lists: set[str] = lists) -> None:
-                lists.update(after for _, changed in self._changes(out) for _, _, after in changed if after is not None)
-
+        """Every locator that the Scope's Ledgers recorded, by Registry and number, in each history that a reset joined."""
+        git, refs = self.source.view.git, self.source.view.refs
+        found: dict[tuple[str, int], set[str]] = defaultdict(set)
+        for key in {entry.registry.key for entry in self.source.entries.values()} & refs.keys():
             def recorded(_: str, data: bytes, key: str = key) -> None:
                 for row in ledger.parse_entries(data) or ():
-                    if row.locator and (key, row.number) in found:
+                    if row.locator:
                         found[key, row.number].add(row.locator)
 
-            self._run(self.source.view.git, "log", "--full-history", "--diff-merges=separate", "--root", "--raw",
-                      "--no-abbrev", "--no-renames", "-z", "--format=tformat:%H", head, "--", "entries", read=listed)
-            if self._held(sorted(lists), recorded, self.source.view.git):
+            lists, _ = self._run(git, "log", "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-abbrev",
+                                 "--no-renames", "-z", "--format=tformat:%H", refs[key], "--", "entries",
+                                 read=lambda out: {after for _, changed in self._changes(out, lambda _, oid: True)
+                                                   for _, _, after in changed if after is not None})
+            if self._held(sorted(lists), recorded, git):
                 raise _Unread(MISSING)
         return found
 
     # -- the proof -----------------------------------------------------------------------------------------------
 
-    def _declared(self) -> dict[str | None, list[tuple[str, tuple[Any, ...]]]]:
-        """By the id of a configuration, each prefix that a Registry declares there, with what decides the section that an
-        Address of it names, as the file writes it: the storage's kind and path last."""
-        found: dict[str | None, list[tuple[str, tuple[Any, ...]]]] = {None: []}
+    def _declared(self) -> Forms:
+        """What each configuration of the history declares."""
+        found: Forms = {None: []}
 
         def read(oid: str, data: bytes) -> None:
             found[oid] = []
@@ -620,119 +629,99 @@ class _History:
         self._contents({state[0] for state in self.states.values()} - {None}, read)
         return found
 
-    def _recorded(self, question: _Question, locators: dict[tuple[str, int], set[str]],
-                  declared: dict[str | None, list[tuple[str, tuple[Any, ...]]]]) -> set[Place]:
-        """Each place that a locator of the Ledger names for the Entry under a folder that the history declared."""
-        folders = {question.registry.path, *(form[-1] for forms in declared.values() for prefix, form in forms
-                                             if prefix in _prefixes(question) and isinstance(form[-1], str))}
-        return {(folder, locator[len(LOCATOR_MARK):]) if locator.startswith(LOCATOR_MARK)
-                else (locator if folder == ROOT else f"{folder}/{locator}", None)
-                for folder in folders for locator in locators[question.registry.key, question.number]}
-
-    def _judged(self, places: dict[Offer, set[Place]], declared: dict[str | None, list[tuple[str, tuple[Any, ...]]]]
-                ) -> dict[Offer, str | None]:
-        """The rule's answer to each question, over the versions that stood under the tip's storage and form; then, where
-        another version did not, that."""
+    def _stands(self, places: dict[str, set[Place]], declared: Forms) -> tuple[
+            dict[str, set[tuple[Held, Held]]], dict[str, str]]:
+        """By Entry, what its document's texts are on each side of each step, under the tip's storage and form; and why it is
+        not proved, where it stood otherwise."""
         at = {path: index for index, path in enumerate(self.paths)}
-        otherwise: dict[Offer, str] = {}
-        stands: dict[Offer, dict[State, dict[Place, str]]] = {}
-        wanted: dict[str, dict[tuple[str, int, str | None], list[_Question]]] = defaultdict(lambda: defaultdict(list))
-        every = {state for step in self.steps for state in step} | {self.states[self.tip]}
-        for question in self.source.questions:
-            self._tick()
-            prefixes, offer = _prefixes(question), question.offer
-            now = next(form for prefix, form in declared[self.states[self.tip][0]] if prefix == question.registry.prefix)
-            stands[offer] = {}
-            for state in every:
-                forms = [form for prefix, form in declared[state[0]] if prefix in prefixes]
-                held = {place: oid for place in places[offer] if (oid := state[at[place[0]]]) is not None} if forms else {}
-                if held and any(form != now for form in forms):
-                    otherwise[offer] = f"{question.entry_id} stood under another storage or form"
-                    held = {}
-                stands[offer][state] = {place: oid for place, oid in held.items()
-                                        if (place[1] is not None) == question.registry.is_file}
-            for held in stands[offer].values():
-                for (_, key), oid in held.items():
-                    asked = wanted[oid][question.registry.key, question.number, key]
-                    if question not in asked:
-                        asked.append(question)
-        texts: dict[tuple[Offer, str, str | None], list[tuple[str, Version]]] = {}
+        tip = self.states[self.tip]
+        stands: dict[str, set[tuple[Held, Held]]] = {}
+        otherwise: dict[str, str] = {}
+        for entry_id, entry in self.source.entries.items():
+            forms = {oid: [form for prefix, form in found if prefix in (entry.registry.prefix, *entry.registry.former)]
+                     for oid, found in declared.items()}
+            now = next(form for prefix, form in declared[tip[0]] if prefix == entry.registry.prefix)
+
+            def held(state: State) -> Held:
+                self.bound.look()
+                found = [(oid, key) for path, key in places[entry_id] if (oid := state[at[path]]) is not None
+                         ] if forms[state[0]] else []
+                if found and any(form != now for form in forms[state[0]]):
+                    otherwise[entry_id] = f"{entry_id} stood under another storage or form"
+                    return frozenset()
+                return frozenset((oid, key) for oid, key in found if (key is not None) == entry.registry.is_file)
+
+            holds = {state: held(state) for state in {tip, *(state for step in self.steps for state in step)}}
+            stands[entry_id] = {(holds[tip], holds[tip]), *((holds[before], holds[after]) for before, after in self.steps)}
+        return stands, otherwise
+
+    def _texts(self, stands: dict[str, set[tuple[Held, Held]]]) -> dict[str, dict[tuple[str, str | None], list[_Text]]]:
+        """By Entry, the texts of its document at each place, each file read once for every Entry that it holds."""
+        entries = self.source.entries
+        wanted: dict[str, dict[str, set[tuple[str, str | None]]]] = defaultdict(lambda: defaultdict(set))
+        for entry_id, steps in stands.items():
+            for oid, key in {place for step in steps for held in step for place in held}:
+                wanted[oid][entries[entry_id].registry.key].add((entry_id, key))
+        texts: dict[str, dict[tuple[str, str | None], list[_Text]]] = {entry_id: {} for entry_id in entries}
 
         def read(oid: str, data: bytes) -> None:
-            for (_, _, key), questions in wanted[oid].items():
-                for text in _documents(data, questions[0].registry, key):
-                    self._tick()
-                    for question, version in zip(questions, self._versions(text, questions)):
-                        if version.here:
-                            texts.setdefault((question.offer, oid, key), []).append(
-                                (self.git.object_oid("blob", text), version))
+            for asked in wanted[oid].values():
+                held: dict[str | None, list[bytes]] = defaultdict(list)
+                registry = entries[next(iter(asked))[0]].registry
+                if registry.is_file:
+                    table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                      registry.former)
+                    for row in (*table.rows, *table.duplicates):
+                        held[row.key].append(data[row.start:row.end])
+                else:
+                    held[None].append(data)
+                for entry_id, key in asked:
+                    texts[entry_id][oid, key] = [self._text(entries[entry_id], text) for text in held[key]]
 
         self._contents(wanted, read)
-        return {question.offer: self._one(question, stands[question.offer], texts, otherwise.get(question.offer))
-                for question in self.source.questions}
+        return texts
 
-    def _versions(self, text: bytes, questions: list[_Question]) -> list[Version]:
-        """What `text`, the document of one Entry, holds at the Address of each of `questions`."""
-        registry, entry_id = questions[0].registry, questions[0].entry_id
-        granted = self.source.granted
-        nodes = [(node.address.lower(), Section(granted(node.identity), node.rooted_body, granted(node.title), node.body,
-                                                 node.empty))
-                 for node in identity.node_facts(self.git, text, entry_id, registry) or ()]
-        found = []
-        twice: list[tuple[str, Section]] | None = None
-        for question in questions:
-            address = question.offer.address.lower()
-            here = tuple(section for other, section in nodes if other == address)
-            if not here:  # an Address that a refused form gives twice is no node there
-                if twice is None:
-                    twice = [(node.address.lower(), Section("", "", granted(node.title), "", True)) for node in
-                             node_table(text, entry_id, registry.form, registry.slugs, row=registry.is_file).nodes]
-                here = tuple(section for other, section in twice if other == address)
-            found.append(Version(here, frozenset((section.title, section.body) for other, section in nodes
-                                                 if other != address)))
-        return found
+    def _text(self, entry: _Entry, data: bytes) -> _Text:
+        self.bound.look()
+        granted, asked = self.source.granted, {address.lower() for address in entry.offers}
+        here: dict[str, list[Section]] = defaultdict(list)
+        held = set()
+        for node in identity.node_facts(self.git, data, entry.entry_id, entry.registry, every=True) or ():
+            section = Section(granted(node.identity), node.rooted_body, granted(node.title), node.body, node.empty)
+            held.add(self.pairs.setdefault(section[:2], section[:2]))
+            if node.address.lower() in asked:
+                here[node.address.lower()].append(section)
+        return _Text(self.git.object_oid("blob", data), here, held)
 
-    def _one(self, question: _Question, stands: dict[State, dict[Place, str]],
-             texts: dict[tuple[Offer, str, str | None], list[tuple[str, Version]]], otherwise: str | None) -> str | None:
-        """The rule's answer, every version of a commit compared with every version of each parent; else `otherwise`."""
+    def _judged(self, entry: _Entry, address: str, steps: set[tuple[Held, Held]],
+                texts: dict[tuple[str, str | None], list[_Text]], otherwise: str | None) -> str | None:
+        """The rule's answer, every text of a commit compared with every text of each parent; else `otherwise`."""
         versions: dict[Hashable, Version] = {}
-        held: dict[State, set[str]] = {}
-        for state, places in stands.items():
-            held[state] = set()
-            for (_, key), oid in places.items():
-                read = texts.get((question.offer, oid, key), [])
-                if len(read) > 1:  # two rows of one key are one document that gives the Address twice
-                    read = [(oid, Version(tuple(section for _, version in read for section in version.here)))]
-                held[state].update(name for name, _ in read)
-                versions.update(read)
+        names: dict[tuple[str, str | None], str] = {}
+        for place, found in texts.items():
+            holding = [(text, sections) for text in found if (sections := text.here.get(address.lower()))]
+            if holding:  # two rows of one key are one document that gives the Address twice
+                names[place] = holding[0][0].name if len(holding) == 1 else place[0]
+                versions[names[place]] = Version(tuple(section for _, sections in holding for section in sections),
+                                                 holding[0][0].held)
+
+        def pairs() -> Iterator[tuple[Hashable, Hashable]]:
+            for before, after in steps:
+                for old in before & names.keys():
+                    self.bound.look()
+                    for new in after & names.keys():
+                        yield names[old], names[new]
+
         if otherwise is not None and not versions:
             return otherwise
-        pairs: set[tuple[Hashable, Hashable]] = set()
-        for before, after in self.steps:
-            self._tick()
-            pairs.update((old, new) for old in held[before] for new in held[after])
-        return unproved(question.offer.address, versions, pairs, question.lines) or otherwise
+        return unproved(address, versions, pairs(), entry.lines.get(address, ())) or otherwise
 
 
-def _prefixes(question: _Question) -> tuple[str, ...]:
-    return question.registry.prefix, *question.registry.former
-
-
-def _followed(places: Iterable[Place], links: Mapping[str, set[str]]) -> set[Place]:
-    """`places`, and each that exact moves lead to from one of them."""
-    found: set[Place] = set()
-    pending = list(places)
-    while pending:
-        place = pending.pop()
-        if place not in found:
-            found.add(place)
-            pending += [(path, place[1]) for path in links.get(place[0], ())]
-    return found
-
-
-def _documents(data: bytes, registry: Registry, key: str | None) -> list[bytes]:
-    """The documents that a file holds under `key`: itself, or for a File registry each row of that key."""
-    if key is None:
-        return [data]
-    table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-    return [data[row.start:row.end] for row in (*table.rows, *table.duplicates) if row.key == key]
+def _recorded(entry: _Entry, locators: dict[tuple[str, int], set[str]], declared: Forms) -> set[Place]:
+    """Each place that a locator of the Ledger names for the Entry under a folder that the history declared."""
+    registry = entry.registry
+    folders = {registry.path, *(form[-1] for forms in declared.values() for prefix, form in forms
+                                if prefix in (registry.prefix, *registry.former) and isinstance(form[-1], str))}
+    return {(folder, locator[len(LOCATOR_MARK):]) if locator.startswith(LOCATOR_MARK)
+            else (locator if folder == ROOT else f"{folder}/{locator}", None)
+            for folder in folders for locator in locators[registry.key, entry.number]}
