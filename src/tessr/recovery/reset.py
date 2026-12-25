@@ -316,7 +316,7 @@ class Reset:
         first = LOCAL_HEAD if self.state.local_mode else REMOTE_HEAD
         candidates = ([(remote_head, first)] if remote_head else []) + ([(seen, LAST_SEEN)] if seen else [])
         for name in include:
-            commit = self.git.resolve(name)
+            commit = self.git.revision(name)
             if commit is None:
                 raise fail("E-RESET-INCLUDE", name, "--include names no commit of this clone",
                            f"a ledger commit of registry {key}", "no such commit",

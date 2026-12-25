@@ -47,6 +47,9 @@ back, run `tessr system engine status`, then `tessr system engine stop`: the nex
 answer lost during a write, read `tessr status` before you send the command again. `E-ENGINE-INTERNAL` is a defect of
 `tessr`: report it with the engine's log.
 
+A `.tessera/kb/` of another account is refused with such a code. If you trust that account, name the folder in
+`TESSR_KB_DIR` (KBG-3.1).
+
 Three environment variables, set per user and read when the engine starts:
 
 | Variable | Default | Sets |
@@ -68,9 +71,8 @@ $ tessr system index rebuild
 derived index deleted; answers are recomputed on demand
 ```
 
-The first check of a fresh clone is the expensive one, because it reads your history. A repository with a
-commit-graph that holds Bloom filters builds it faster: `git commit-graph write --reachable --changed-paths`. Tessera
-never writes one itself.
+The first check of a fresh clone is the expensive one, because it reads your history. A commit-graph does not make it
+faster: Tessera reads none.
 
 ## 3. The same bytes everywhere
 
