@@ -6,10 +6,12 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from support.hiding import NAME_GONE, NO_SECTION, NOTHING_CITED, UNKNOWN, hiding_fixture
 from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
-from support.world import World, index_root, removed, run_bounded, write_lf
+from support.world import LONG_PATHS, World, index_root, removed, run_bounded, write_lf
 
 COMMANDS = (("check", "--tree", "default"), ("find", "spec", "body", "--tree", "default"),
             ("brief", "SPEC-1", "--tree", "default"))
@@ -39,6 +41,24 @@ def as_expected(found: dict, wanted: dict, when: str) -> None:
     assert not missed, f"check, {when}, passes {sorted(missed)}"
     for command, answer in wanted.items():
         assert found[command] == answer, f"{command}, {when}"
+
+
+# -- where the view lies ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("length", [130, 180])
+def test_a_clone_at_a_long_path_answers(world, length):
+    # refs: ADR-29.2.5
+    """Git for Windows ends with `'$GIT_DIR' too big` once that variable holds more than 220 characters, and a view lies
+    83 characters below its clone. The first length is short enough for the clone, and not for the store of a Scope."""
+    fixture = scopes_fixture(world)
+    repo = world.root / ("r" * max(length - len(str(world.root)) - 1, 4))
+    world.git(world.root, "clone", "-q", *LONG_PATHS, str(fixture.priv_remote), str(repo))
+    world.clones.append(repo)
+    assert len(str(repo)) >= length, repo
+    ok(world.tessr(repo, "system", "fetch"), "the fetch of the Scope")
+    result = world.tessr(repo, "check", "--tree", "default", "--json")
+    assert "E-GIT" not in result.out + result.err, result
 
 
 # -- a view that another wrote -----------------------------------------------------------------------------------

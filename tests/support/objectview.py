@@ -153,7 +153,7 @@ def rich(world: World) -> Rich:
     write(repo, {"docs/spec/SPEC-1.md": RETITLED, "docs/names.md": NAMES_HEADER, "docs/bad.md": BAD})
     git("add", "-A", "--", ":!docs/spec/part")
     git("-c", "i18n.commitEncoding=ISO-8859-1", "-c", "gpg.format=ssh", "-c", f"user.signingKey={key}.pub", "commit", "-q",
-        "-S", "-m", "retitled", env={"GIT_AUTHOR_NAME": os.fsdecode(AUTHOR)})
+        "-S", "-m", "retitled", env={"GIT_AUTHOR_NAME": AUTHOR.decode("latin-1") if os.name == "nt" else os.fsdecode(AUTHOR)})
     git("branch", "newer")
     git("checkout", "-q", "-f", "older")
     git("branch", "-f", "main", "older")

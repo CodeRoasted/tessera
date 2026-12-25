@@ -64,8 +64,10 @@ def spellings(clone) -> dict[str, str]:
     (root / "alias").symlink_to(path)
     (root / "farm").symlink_to(path / "hk")
     (path / ".git/hk").symlink_to("../hk")
+    whole = (path / "hk").as_posix()
+    twice = f"//localhost/{whole.replace(':', '$', 1)}" if os.name == "nt" else f"/{whole}"  # Windows reads a share there
     return {"plain": "hk", "dot": "./hk", "slash": "hk/", "up": "docs/../hk", "past-git": ".git/../hk", "absent": "nought/../hk",
-            "beside": f"../{path.name}/hk", "absolute": str(path / "hk"), "two-slashes": f"//{str(path / 'hk').lstrip('/')}",
+            "beside": f"../{path.name}/hk", "absolute": str(path / "hk"), "two-slashes": twice,
             "alias": str(root / "alias/hk"), "farm": "../farm", "alias-past-git": str(root / "alias/.git/../hk"),
             "in-the-git-directory": ".git/hk"}
 
@@ -81,6 +83,18 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
         result = clone.run(*command.split())
         assert (refused(result, "hk/pre-commit"), clone.reads()) == (True, []), outcome(result)
     assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == ["pre-commit"]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="setup hooks answers E-ENGINE-INTERNAL, a traceback and "
+                   "`report this defect`, where the folder that core.hooksPath names cannot be made: a share off the network "
+                   "or an absent drive on Windows, a folder closed to the account, a file on the way")
+def test_a_hooks_folder_that_cannot_be_made_is_no_defect_of_tessera(world):
+    # refs: AC-320
+    clone = stranger(world)
+    world.git(clone.path, "config", "core.hooksPath", "docs/plain.md/hooks")
+    write_lf(clone.path / "docs/plain.md", "# Plain\n")
+    result = clone.run("setup", "hooks")
+    assert result.code != 0 and "Traceback" not in result.err and "E-ENGINE-INTERNAL" not in result.err, outcome(result)
 
 
 @pytest.mark.parametrize("name", ["hk/post-merge", CONFIG])
@@ -142,7 +156,7 @@ def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_re
     result = clone.run("setup", "hooks")
     kept = [line for line in result.out.splitlines() if line.startswith("unchanged ") and line.endswith("/shared/pre-commit")]
     assert (result.code, len(kept), "notice[hook]" in result.err) == (0, 1, False), outcome(result)
-    assert os.readlink(shared / "pre-commit") == str(clone.secret)
+    assert os.readlink(shared / "pre-commit").removeprefix("\\\\?\\") == str(clone.secret)  # Windows writes a full path so
 
 
 @pytest.mark.parametrize("name", FOR_AGENTS)
@@ -185,12 +199,16 @@ def test_setup_declare_does_not_open_a_linked_hook_of_the_tree(world):
 
 def test_the_pair_is_refused_where_its_text_passes_a_folder_that_is_a_link(world):
     # refs: AC-635
+    """Windows takes `way/..` off the text before it follows a link, so there the text names `AGENTS.md`: the pair."""
     clone = stranger(world, files={"AGENTS.md": "# Ours\n", "deep/AGENTS.md": "# Others\n", "deep/er/note.md": "# Note\n"})
     clone.link("way", "deep/er")
     clone.link("CLAUDE.md", "way/../AGENTS.md")
     clone.commit()
     result = clone.run("setup", "agents", "--plan")
-    assert refused(result, "CLAUDE.md"), outcome(result)
+    if os.path.samefile(os.path.realpath(clone.path / "CLAUDE.md"), clone.path / "AGENTS.md"):
+        assert (result.code, "# Others" in result.out + result.err) == (0, False), outcome(result)
+    else:
+        assert refused(result, "CLAUDE.md"), outcome(result)
 
 
 def test_a_configuration_never_committed_that_links_to_nothing_is_refused_as_one_that_links_to_a_file(world):
