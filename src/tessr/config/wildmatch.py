@@ -44,7 +44,7 @@ def _bracket(pattern: str, index: int) -> tuple[str, int] | None:
             if high == "\\" and position + 3 < len(pattern):
                 high = pattern[position + 3]
                 position += 1
-            parts.append(f"{re.escape(low)}-{re.escape(high)}")
+            parts.append(f"{re.escape(low)}-{re.escape(high)}" if low <= high else re.escape(low))
             position += 3
             continue
         parts.append(re.escape(char))
@@ -53,9 +53,15 @@ def _bracket(pattern: str, index: int) -> tuple[str, int] | None:
 
 
 def translate(pattern: str) -> str | None:
-    """The regular expression equivalent to `pattern`, or None when the pattern is malformed."""
+    """The regular expression equivalent to `pattern`, or None when the pattern is malformed. A star is an atomic group,
+    which keeps the first match of what stands between it and the next star of its kind, `*` in one component, `**`
+    across them: that next star takes whatever a later match would leave out. So only the last star of a component and
+    the last `**` are tried at each place, and the time is at most the product of the two lengths, with no backtracking
+    (ADR-draft-32c1f8-13.2.2)."""
     out: list[str] = []
     index = 0
+    star: int | None = None
+    deep: int | None = None
     while index < len(pattern):
         char = pattern[index]
         if char == "*":
@@ -70,9 +76,17 @@ def translate(pattern: str) -> str | None:
                     out.append(".*")
                     index = after
                 else:
+                    if deep is not None:
+                        out[deep] = "(?>(?:.*?/)??"
+                        out.append(")")
+                    deep, star = len(out), None
                     out.append("(?:.*/)?")
                     index = after + 1
                 continue
+            if star is not None:
+                out[star] = "(?>[^/]*?"
+                out.append(")")
+            star = len(out)
             out.append("[^/]*")
             index = after
         elif char == "?":
@@ -87,9 +101,11 @@ def translate(pattern: str) -> str | None:
         elif char == "\\":
             if index + 1 >= len(pattern):
                 return None
+            star = None if pattern[index + 1] == "/" else star
             out.append(re.escape(pattern[index + 1]))
             index += 2
         else:
+            star = None if char == "/" else star
             out.append(re.escape(char))
             index += 1
     return "".join(out)
