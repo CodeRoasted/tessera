@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import (ACTS, ENDS, SECTIONED, SUBJECTS, Names, at, new_text, relinks, sectioned)
+from support.exchanged import (ACTS, ENDS, EXCHANGE, SECTIONED, SUBJECTS, Names, at, new_text, relinks, sectioned)
 
 CITING = "See DEC-5.1 and DEC-6.1.\n"
 CITED = {"docs/plan.md": CITING}
@@ -73,3 +73,116 @@ def test_the_section_of_a_page_that_no_file_holds_is_never_followed_to_the_text_
     assert {error["code"] for error in found} == {"E-CITE-IDENTITY"}, found
     assert any("DEC-6.1" in error["message"] for error in found), found
     assert names.ends(6, tree="HEAD") == {"DEC-6": (at("other"), SUBJECTS[5])}
+
+
+# -- a number that stays ---------------------------------------------------------------------------------------------
+
+LATER = "Later, see DEC-5.1 and DEC-6.1 again.\n"
+
+
+def landed_unchecked(world) -> Names:
+    """An exchange that landed with no line, then a later commit of `main` that cites both sections again."""
+    names = cited(world)
+    names.on_main(lambda: names.renamed(EXCHANGE))
+    names.on_main(lambda: names.write("docs/later.md", LATER))
+    return names
+
+
+def titled(names: Names) -> None:
+    for path in ("old", "other"):
+        names.retitle(path)
+    names.git("add", "-A")
+
+
+STAYS = {"DEC-5": (at("old"), f"{SUBJECTS[6]}, as numbered"), "DEC-6": (at("other"), f"{SUBJECTS[5]}, as numbered")}
+
+
+@pytest.mark.parametrize("how", ["squash", "rebase"])
+def test_after_new_titles_the_citations_from_before_the_exchange_alone_ask_for_a_confirmation(world, how):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    """Landed by a squash upon a main that held the exchange, or with it, as commits of one rebase."""
+    if how == "squash":
+        names = landed_unchecked(world)
+        titled(names)
+        names.commit("new titles")
+    else:
+        names = cited(world)
+        names.renamed(EXCHANGE)
+        names.commit("the exchange")
+        names.write("docs/later.md", LATER)
+        names.commit("a later line that cites both")
+        titled(names)
+        names.commit("new titles")
+    names.land(how)
+    found = names.errors("default")
+    assert [(error["code"], error["location"].split(":")[0]) for error in found] == \
+        [("E-CITE-IDENTITY", "docs/plan.md")] * 2, found
+    names.git("checkout", "-q", "-B", "work", "main")
+    confirmed = world.tessr(names.repo, "fix", "confirm", "DEC-5.1", "DEC-6.1")
+    assert confirmed.code == 0, confirmed.err
+    names.commit("both confirmed")
+    names.lands("squash", STAYS)
+
+
+def test_the_two_lines_leave_no_citation_from_before_the_exchange_to_confirm(world):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = landed_unchecked(world)
+    for line in relinks("exchange"):
+        names.run(line)
+    names.commit("the lines")
+    names.land("squash")
+    assert [error for error in names.errors("default") if error["location"].startswith("docs/plan.md")] == []
+
+
+def first_exchange_landed(world) -> Names:
+    names = cited(world)
+    changed(names, "exchange")
+    names.commit("the first exchange")
+    names.land("squash")
+    names.git("checkout", "-q", "-B", "work", "main")
+    assert names.moves() and names.errors("default") == [], "the premise: its lines are in the tree"
+    return names
+
+
+@pytest.mark.parametrize("synced", ["before", "between", "after"])
+def test_old_lines_never_move_the_sections_of_a_number_that_stays(world, synced):
+    # refs: AC-28, ADR-5.2
+    """A first exchange landed with its lines; a second, landed with none, is answered by new titles."""
+    names = first_exchange_landed(world)
+    if synced == "before":
+        names.recorded()
+    names.on_main(lambda: names.renamed(EXCHANGE))
+    names.on_main(lambda: names.write("docs/later.md", LATER))
+    if synced == "between":
+        names.on_main(lambda: names.service.sync(), "what sync wrote")
+    titled(names)
+    names.commit("each number where it stands")
+    ends = {"DEC-5": (at("other"), f"{SUBJECTS[6]}, as numbered"), "DEC-6": (at("old"), f"{SUBJECTS[5]}, as numbered")}
+    names.land("squash")
+    found = names.errors("default")
+    assert names.ends(5, 6, tree="default") == ends, found
+    assert [(error["code"], error["location"].split(":")[0]) for error in found] == \
+        [("E-CITE-IDENTITY", "docs/plan.md")] * 2, found
+    names.git("checkout", "-q", "-B", "work", "main")
+    confirmed = world.tessr(names.repo, "fix", "confirm", "DEC-5.1", "DEC-6.1")
+    assert confirmed.code == 0, confirmed.err
+    names.commit("both confirmed")
+    names.lands("squash", ends)
+
+
+@pytest.mark.parametrize("undone", ["by-its-lines", "by-a-deletion"])
+def test_an_exchange_undone_leaves_no_citation_to_confirm(world, undone):
+    # refs: AC-28, ADR-5.2
+    names = first_exchange_landed(world)
+    home = {"DEC-5": (at("old"), SUBJECTS[5]), "DEC-6": (at("other"), SUBJECTS[6])}
+    if undone == "by-its-lines":
+        names.recorded()
+        names.renamed(EXCHANGE)
+        for entry, (path, _) in home.items():
+            names.run(f"tessr relink {entry} {path}")
+    else:
+        names.renamed(EXCHANGE)
+        names.untyped(5, 6)
+    names.commit("the exchange undone")
+    assert (names.errors("HEAD"), names.ends(5, 6, tree="HEAD")) == ([], home)
+    names.lands("squash", home)
