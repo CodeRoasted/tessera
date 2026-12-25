@@ -146,6 +146,37 @@ def test_a_grant_that_each_history_moved_elsewhere_is_kept_at_the_place_main_hol
     assert recorded(world, remote) == [["active", "DEC-1.md"], ["active", f"{kept}/DEC-2.md"]]
 
 
+def test_a_place_that_both_histories_left_is_no_change_of_either(world):
+    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # Both record the move to a/, and one the move on to b/. Eight older commits of both record the place before a/.
+    remote, author, old = stale(world)
+    for _ in range(4):
+        and_back(world, author, "DEC-1")
+    text = (author / "docs/adr/DEC-2.md").read_text("utf-8")
+
+    def moved(*places: str) -> None:
+        world.git(author, "rm", "-rq", "--ignore-unmatch", "docs/adr/a", "docs/adr/b", "docs/adr/DEC-2.md")
+        for place in places:
+            (author / f"docs/adr/{place}").mkdir(parents=True, exist_ok=True)
+            write_lf(author / f"docs/adr/{place}/DEC-2.md", text)
+        land(world, author, f"To {places or 'nowhere'}")
+
+    moved("a")
+    ok(world, author, "sync")
+    both = world.remote_refs(remote)[ALLOC]
+    synced(world, old)
+    moved("b")
+    ok(world, author, "sync")
+    assert recorded(world, remote)[1] == ["active", "b/DEC-2.md"]
+    set_ref(world, remote, ALLOC, both)
+    and_back(world, old, "DEC-1")
+    moved()
+    answer = plan(world, author)
+    assert (len(answer["parents"]), answer["kept"], answer["released"]) == (2, ["DEC-1", "DEC-2"], []), answer
+    applied(world, author)
+    assert recorded(world, remote) == [["active", "DEC-1.md"], ["active", "b/DEC-2.md"]]
+
+
 def test_a_ledger_started_again_from_the_files_as_they_are_now_named_keeps_both(world):
     # refs: AC-draft-63bdd2-5, ADR-13.2
     remote, author, old = stale(world)

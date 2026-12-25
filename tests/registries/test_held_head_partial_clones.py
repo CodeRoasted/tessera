@@ -150,6 +150,48 @@ def test_the_remote_is_asked_once_for_the_files_it_threw_away(world, kept):
         ok(world, held.b, "system", "engine", "stop")
 
 
+CUT = """#!{python}
+import os, subprocess, sys
+served = subprocess.Popen(["git-upload-pack", *sys.argv[1:]], stdin=subprocess.PIPE)
+while asked := os.read(0, 65536):
+    if os.path.exists({flag!r}) and any(one in asked for one in {ids!r}):
+        os.unlink({flag!r})
+        served.kill()
+        sys.exit(1)
+    served.stdin.write(asked)
+    served.stdin.flush()
+served.stdin.close()
+sys.exit(served.wait())
+"""
+"""The remote's door, whose line breaks once, as it is asked for one of `ids`, and holds from then on."""
+
+
+@posix
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a fetch that broke, and an ls-remote that answers after it, "
+                                                              "have S taken for thrown away")
+@pytest.mark.parametrize("act", [("adopt", "docs/adr/loose.md", "--plan"), ("mint", "adr", "As it breaks")],
+                         ids=["a plan", "a mint"])
+def test_a_line_that_broke_once_does_not_have_the_head_taken_for_thrown_away(world, act):
+    # refs: AC-draft-592518-1, ADR-2.2
+    """What the act that met the break may answer is not judged here: the next one is, in another engine after the mint."""
+    held = three(world, granted=False)
+    partial(held, grants=True)
+    s = held.lost(given("DEC-5", "DEC-6"))
+    flag, door = world.root / "break-once", world.root / "door"
+    flag.touch()
+    write_lf(door, CUT.format(python=sys.executable, flag=str(flag), ids=[one.encode("ascii") for one in ids_of(held, s)]))
+    door.chmod(0o755)
+    world.git(held.b, "config", "remote.origin.uploadpack", str(door))
+    write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
+    world.tessr(held.b, *act)
+    if flag.exists():
+        pytest.fail("the premise: the act asks for the files of S", pytrace=False)
+    if act[0] == "mint":
+        ok(world, held.b, "system", "engine", "stop")
+    done = mint(held)
+    assert number(done) not in ("DEC-5", "DEC-6"), f"{number(done)} is given twice"
+
+
 # -- a head that no log names -----------------------------------------------------------------------------------------
 
 @posix
