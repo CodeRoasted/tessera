@@ -22,11 +22,12 @@ tessr init > /dev/null
 ```console
 $ tessr setup clear --plan
 clear acme (remote origin)
-reads 203da6d458121c4b13463394e4a18b736099b8cf on the default branch main
+reads 1bf37a791c2320decbbfd2d470b39b868f502394 on the default branch main
 delete .tessera/registries.toml
 delete .git/hooks/pre-commit, which tessr setup hooks wrote
 delete .git/hooks/pre-merge-commit, which tessr setup hooks wrote
 delete .git/hooks/post-merge, which tessr setup hooks wrote
-digest dfe6dcb7bf392b73
+delete .git/hooks/post-rewrite, which tessr setup hooks wrote
+digest dbd36aee2c58ceff
 after main declares no registry: delete refs/tessera/alloc/decisions at 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e on origin
 ```
