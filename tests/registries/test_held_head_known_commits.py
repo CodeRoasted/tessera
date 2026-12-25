@@ -16,7 +16,8 @@ from support.stale import cloned
 from support.world import write_lf
 from tessr.foundation.gitio import Git
 
-GIT = tuple(map(int, re.search(r"(\d+)\.(\d+)", subprocess.run(["git", "--version"], capture_output=True, text=True).stdout).groups()))
+GIT = tuple(map(int, re.search(r"(\d+)\.(\d+)", subprocess.run(["git", "--version"], capture_output=True,
+                                                               encoding="utf-8").stdout).groups()))
 reftables = pytest.mark.skipif(GIT < (2, 45), reason="this git makes no clone of the reftable format")
 
 
