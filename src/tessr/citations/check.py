@@ -845,26 +845,32 @@ def _committed(where: Landing, name: str) -> str:
         else f"commit {name}"
 
 
+def out_of_operation(where: Landing, split: str) -> str:
+    """`split`, the `next:` of a refusal that splits a change, after the way out of the git operation under way, if any:
+    git commits no part of one (ADR-26.2.24.2)."""
+    operation = where.operation
+    if not operation:
+        return split
+    return (f"if you staged a change of your own in this {operation}: take it out of the index, keep what the {operation} "
+            f"brought, finish the {operation}, then commit that change alone; if the {operation} brought it all: undo "
+            f"the {operation}, then {split}")
+
+
 def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]]],
                judged: dict[str, dict[str, Any]]) -> str:
     """The `next:` of a refusal that splits a configuration change (ADR-8.2): `parts` in their order, each but the last
     alone, and what landing is where the user stands (`lands_as`). A first part the commit beneath the judged tree
-    already holds is landed by its push alone, since a part lands once the Desired state holds it. git commits no part
-    of an operation under way, so the way out of it comes before those words (ADR-26.2.24.2)."""
-    if where.operation:
-        operation = where.operation
-        return (f"if you staged a change of your own in this {operation}: take it out of the index, keep what the "
-                f"{operation} brought, finish the {operation}, then commit that change alone; if the {operation} "
-                f"brought it all: undo the {operation}, then {split_next(replace(where, operation=''), parts, judged)}")
+    already holds is landed by its push alone, since a part lands once the Desired state holds it."""
     names = [name + (" alone" if position < len(parts) - 1 else "") for position, (name, _) in enumerate(parts)]
     if not where.on_default or not where.remote:
-        return ", then ".join([lands_as(where, names[0]), *names[1:]])
+        return out_of_operation(where, ", then ".join([lands_as(where, names[0]), *names[1:]]))
     later = ", then ".join(f"commit {name} and push it" for name in names[1:])
     now = _flat(judged[REGISTRIES_FILE])
     first, keys = parts[0]
     if keys and all(where.head.get(path) == now.get(path) for path in keys):
-        return f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}"
-    return f"{lands_as(where, names[0])}, then {later}"
+        return out_of_operation(
+            where, f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}")
+    return out_of_operation(where, f"{lands_as(where, names[0])}, then {later}")
 
 
 def _flat(node: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], Any]:
@@ -3366,7 +3372,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
             renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
-            out[key] = f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, then make this change again"
+            out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
+                                               "then make this change again")
             continue
         held = judge(git, registry, None, beneath, index).candidates
         alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
@@ -3379,8 +3386,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
             change = f"this change without the {noun} {rows} of {operand(registry.path)}"
             said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
-            out[key] = f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else \
-                land(change, where.remote, where.branch, adopt, said)
+            out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
+                                        land(change, where.remote, where.branch, adopt, said))
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
         out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
