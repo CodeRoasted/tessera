@@ -629,6 +629,16 @@ setuid program of root's runs root's commands, whichever account started it.
     fails and its text holds `safe.directory`, the command has the refusal above in the place of `E-GIT`, for the clone,
     a Scope's store or a view, whichever git of a command it is. Where the folder at the path is root's by then, `found`
     names it alone, and `next` is `run it as an account that is not root`.
+  - **Nor for a remote.** Git also checks the owner of a repository on this machine that a clone uses as its remote: at
+    a push, and in some releases at a fetch. Git 2.56.1 refuses the push alone, and Ubuntu 22.04's 2.34.1 both. To trust
+    it is to run its hooks as root at the next push (replayed on 2026-12-26). So root's command is refused
+    `E-ENGINE-UNREACHABLE`, located at that repository: `git refused a remote of this clone, whose repository another
+    account owns`. `expected` is `a remote that root owns, or one that root's own git configuration trusts`, `found`
+    names the repository and its owner, and `next` is `as <owner>, run it in a clone that <owner> owns`.
+  - **Git's text can come from another machine**, as from the git of a remote reached by ssh, and it can name any
+    folder. So where it names neither the clone nor a folder here that another account owns, the refusal is the one of
+    any git that fails, and `(a command that tessr does not repeat)` stands in `found` for each line of git's that holds
+    `safe.directory`.
   - **`tessr` reads the owners itself**: that of the working tree, of its git directory and of the one that a linked
     worktree shares. So the refusal names the owner, and comes before a git runs in the clone. And where git finds no
     clone, root's `tessr` looks for the nearest folder above that holds a `.git`, before it says that there is no
@@ -719,8 +729,10 @@ setuid program of root's runs root's commands, whichever account started it.
     `engine.json` or a record of the Derived index, is replaced too.
   - **It reads there too.** Each file of the clone that root's `tessr` reads, each folder that it lists and each name
     that it looks for is named from an open folder, with no link followed, at its last name either. So are the files of
-    the git directory and of a Scope's store, such as `shallow`, whose text goes into a view. An account can put a link
-    there for a moment, and a commit can hold one. Read by its path, it would lead to a file that root alone may read.
+    the git directory and of a Scope's store. Of git's own, `tessr` reads `shallow`, whose text goes into a view,
+    `commondir`, `packed-refs`, the files of the branches, the reflogs, `MERGE_HEAD`, `MERGE_MSG`, `SQUASH_MSG` and the
+    `orig-head` of a rebase. An account can put a link there for a moment, and a commit can hold one. Read by its path,
+    it would lead to a file that root alone may read.
     - **A link is a link, and `tessr` looks at nothing that it names**, not even whether it exists. Where root's command
       needs the text of a file and meets a link, it is refused as above, `next` being
       `make <path> a file of the clone, not a link, then run the command again`. A file that Tessera names itself is
@@ -737,7 +749,10 @@ setuid program of root's runs root's commands, whichever account started it.
       readable only where it holds nothing but what git writes in one.
     - **Nothing of what is refused comes out.** No byte of it is in a document, an answer, a message, a log, a view, a
       scratch file, a record of the Derived index, a git object that `tessr` writes or a Ledger. A read that is refused
-      ends the command, and is never taken for a file that is absent.
+      ends the command, and is never taken for a file that is absent. A reflog is apart: what it would tell is said not
+      to be checked, and the commit goes on, as for a user who cannot read it (ADR-6.2).
+    - **Root's `tessr` reads no git object from its file.** Another account can have written it, and git alone reads
+      these formats for root.
     - **`tessr` asks git for no text that git reads by a path.** Where root's `tessr` needs what git makes of a file, by
       a clean filter for example, it reads the file itself, and gives git the text on standard input (`hash-object
       --stdin --path=<path>`). A git that reads the working tree itself, such as `diff-files`, gives `tessr` ids, names

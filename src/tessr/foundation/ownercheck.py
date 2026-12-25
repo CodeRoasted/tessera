@@ -99,7 +99,8 @@ def _opens(git: str, env: dict[str, str]) -> bool:
             if done.code == 0:
                 return True
             if done.code != 128 or os.fsdecode(gitio.OWNER_SETTING) not in done.err:
-                unclear = unclear or f"it ended with exit status {done.code}: {one_line(done.err) or 'no word'}"
+                said = one_line(gitio.unrepeated(done.err.encode()).decode())
+                unclear = unclear or f"it ended with exit status {done.code}: {said or 'no word'}"
         if unclear is not None:
             raise Untried(unclear)
         return False

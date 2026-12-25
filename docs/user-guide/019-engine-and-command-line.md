@@ -76,6 +76,9 @@ checkout of their own at that path:
 3. As root, run `git config --global --add safe.directory <path>`. `<path>` is the full path, in quotes where it holds a
    space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
 4. Do the same for each folder of `.git/tessera/scopes/` that another account owns.
+5. The checkout's remote can be a repository on the same machine that another account owns. `tessr mint` and `tessr
+   sync` push to it, so root is refused there too, and the refusal names its path. Take the same steps for that path
+   only if you trust that account with root's rights: at each push, root runs the hooks of that repository.
 
 As root, `tessr` itself follows no link in a checkout, and in yours it opens no file whose owner and mode keep it from
 you. It refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the

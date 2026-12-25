@@ -355,9 +355,9 @@ discover it at merge.
       that name. A fork's remote holds no Ledger, so its view holds none: the mint fetches, and `E-ALLOC-ABSENT`
       stands. A name with no view, a remote renamed or just added, fetches first. After a `git remote set-url` the
       view is the old URL's, and the new one refuses the push unless it holds that very commit.
-    - **A remote that cannot be reached** is found by the push, then by the read-back, whose `E-ALLOC-REMOTE` is
-      the refusal a mint that fetches first prints. A remote that does not answer costs two of git's waits, not
-      one.
+    - **A remote that cannot be reached** is found by the push, then by the read-back. Its `E-ALLOC-REMOTE` is that of a
+      read-back that fails (*A refusal stops the command*, above), since the push may have landed. A remote that does
+      not answer costs two of git's waits, not one.
     - **Another Ledger's regression is found after the push**, by the read-back, where a mint that fetches first finds
       it before. The number is granted and its document written, then the mint is refused as that one is, its message
       ending `; already landed: <key> (<id>)`. So it is for a mint that fetches first, when a Ledger regresses between

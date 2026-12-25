@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from . import environment as environments
 from . import opened
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail
 from .gitio import Git, remembered
 from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 
@@ -91,32 +91,29 @@ def untrusted(place: str, found: str, owner: int, message: str = "root's command
                 f"{found}, which belongs to {who}", f"run it as {who}")
 
 
-_TRUSTED_BY = re.compile(re.escape(SETTING) + r" (.+?)(?= \| |\n|$)")
+_TRUSTED_BY = re.compile(re.escape(SETTING) + r" ([^\r\n]+)")
 """The folder that git's words give root's `safe.directory`, quoted for a shell."""
 
 
 def refused_by_git(folder: str, said: str) -> TesseraError | None:
     """The refusal of the repository whose owner git refused in the words `said`, by a git that started in `folder`: the clone,
-    or a remote on this machine. None where it is a folder that is not here, or that root owns."""
-    told = _TRUSTED_BY.search(said)
-    try:
-        place = shlex.split(told[1])[0] if told else folder
-    except (ValueError, IndexError):
-        place = folder
+    or a remote on this machine. None where they name no folder here that another account owns. No line gives root the
+    command that trusts a remote: its next push would run that repository's hooks (ADR-3.2.2)."""
     own = {folder, os.path.realpath(folder), *opened.CLONE.folders}
-    if place in own or place.removesuffix("/.git") in own:
-        return disowned(folder)
-    try:
-        owner = os.lstat(place).st_uid if os.path.isabs(place) else ROOT
-    except OSError:
-        owner = ROOT
-    if owner == ROOT:
-        return None
-    who = account(owner)
-    return fail(UNREACHABLE, place, "git refused to read a remote of this clone, whose repository another account owns",
-                "a remote that root owns, or one that root's own git configuration trusts", f"{place}, which belongs to {who}",
-                f"if you trust {who} with root's rights: git config --global --add {SETTING} {operand(place)}; if you do not: "
-                f"run it as {who}")
+    for told in _TRUSTED_BY.findall(said):
+        try:
+            place = shlex.split(told)[0]
+            if place in own or place.removesuffix("/.git") in own:
+                return disowned(folder)
+            owner = os.lstat(place).st_uid if os.path.isabs(place) else ROOT
+        except (ValueError, IndexError, OSError):  # words that are no path, or a path that is not here
+            continue
+        if owner != ROOT:
+            who = account(owner)
+            return fail(UNREACHABLE, place, "git refused a remote of this clone, whose repository another account owns",
+                        "a remote that root owns, or one that root's own git configuration trusts",
+                        f"{place}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns")
+    return None
 
 
 def disowned(place: str) -> TesseraError:

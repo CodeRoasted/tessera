@@ -691,7 +691,7 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
     standard output, the per-ref report, is never quoted: on GitHub it can name a ref that did not land (measured
     2026-10-26: a losing atomic push's report listed its rolled-back ref as updated)."""
     said = [line.strip() for line in _lines(result.stderr)]
-    said += [line.strip() for line in _lines(result.stdout) if line.startswith("!") and _of_ref(line, ref)]
+    said += [line.strip() for line in _lines(unrepeated(result.stdout)) if line.startswith("!") and _of_ref(line, ref)]
     said = [line for line in said if line and line != "remote:"]
     words = f"git said: {' | '.join(said)}" if said else NO_OUTPUT
     if remote is None:
@@ -713,6 +713,14 @@ _BROKEN_REF = re.compile(r"ignoring broken ref (\S+)")
 
 OWNER_SETTING = b"safe.directory"
 """What git names where it refuses the owner of a clone, in whatever language it speaks."""
+NOT_REPEATED = b"(a command that tessr does not repeat)"
+_TRUSTING = re.compile(rb"[^\n]*" + re.escape(OWNER_SETTING) + rb"[^\n]*", re.IGNORECASE)
+
+
+def unrepeated(said: bytes) -> bytes:
+    """What git `said`, for root each line that holds `OWNER_SETTING` replaced: git suggests the command that trusts another
+    account with root's rights, and a remote's git, or whoever answers in its place, chooses the folder (ADR-3.2.2)."""
+    return _TRUSTING.sub(NOT_REPEATED, said) if opened.is_root() else said
 
 
 def _named_objects(words: str) -> list[str]:
@@ -722,18 +730,18 @@ def _named_objects(words: str) -> list[str]:
 
 def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False) -> Completed:
     """What the git `proc` answered. One of root's that refuses the owner of the folder it started in fails its request, save
-    where it looks for a clone (`finding`): its own words give the command that trusts that owner, and nothing repeats them."""
+    where it looks for a clone (`finding`). In any other words of root's git, `unrepeated` holds."""
     if proc.returncode != 0 and not finding:
         failure = _disowned(proc.args[2], os.fsdecode(stderr))
         if failure is not None:
             raise failure
-    return Completed(proc.returncode, stdout, stderr)
+    return Completed(proc.returncode, stdout, unrepeated(stderr))
 
 
 def _disowned(folder: str, said: str) -> TesseraError | None:
     """The refusal of the repository whose owner git refused, by its words `said`: the folder that this git of root's started
-    in, or another one of this machine that it read as a remote. None where git said nothing of the kind, or said it of a
-    folder that is not here, as a git on a remote's machine does: its words then stand."""
+    in, or another one of this machine that it read as a remote. None where git said nothing of the kind, or named no
+    folder here that another account owns, as a git on a remote's machine does."""
     if not opened.is_root() or os.fsdecode(OWNER_SETTING) not in said:
         return None
     from . import cloneowner  # a refusal's alone
@@ -2853,9 +2861,9 @@ class _Reader:
         """The reader ended with every process it started, and its failure recorded as the request's."""
         assert self._proc is not None
         _end_tree(self._proc)
+        disowned = _disowned(self._proc.args[2], self.complaints())
         said = self._said()
         self._close_pipes()
-        disowned = _disowned(self._proc.args[2], said)
         if disowned is not None:
             self._ended = True
             raise disowned
@@ -2898,10 +2906,11 @@ class _Reader:
                 _session_left(proc)
                 if code != 0:
                     reason = f"git cat-file --batch exited with status {code} once its input was closed"
+            disowned = None if reason is None else _disowned(proc.args[2], self.complaints())
             said = self._said()
             self._close_pipes()
             told = said if said == NO_OUTPUT else "git wrote to its standard error"
-            if reason is not None and _disowned(proc.args[2], said) is None:
+            if reason is not None and disowned is None:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
             if late and _LATE_READERS:
                 served = f" serving {self._scope.request}" if self._scope.request is not None else ""
@@ -2925,7 +2934,7 @@ class _Reader:
         path, self._stderr = self._stderr, None
         try:
             with open(path, "rb") as err:
-                data = err.read()
+                data = unrepeated(err.read())
         finally:
             remove(Path(path))
         said = [line.strip() for line in _lines(data) if line.strip()]
