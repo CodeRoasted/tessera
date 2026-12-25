@@ -81,7 +81,7 @@ def answered(world, cwd: Path, *argv: str, env: dict[str, str] | None = None) ->
 
 
 IN_A_CONSOLE = """
-import ctypes, json, subprocess, sys
+import ctypes, json, msvcrt, os, subprocess, sys
 from ctypes import wintypes
 
 class Coord(ctypes.Structure):
@@ -96,20 +96,19 @@ class Screen(ctypes.Structure):
 
 wanted = json.load(sys.stdin)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-import msvcrt
-with open("CONIN$", "r+b", buffering=0) as keys, open("CONOUT$", "r+b", buffering=0) as screen:
-    typed = [Key(1, down, 1, 13 if char == "\\r" else 0, 0, char, 0) for char in wanted["typed"] for down in (True, False)]
-    count = wintypes.DWORD()
-    if not kernel32.WriteConsoleInputW(wintypes.HANDLE(msvcrt.get_osfhandle(keys.fileno())), (Key * len(typed))(*typed),
-                                       len(typed), ctypes.byref(count)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    ran = subprocess.run([sys.executable, "-m", "tessr", *wanted["argv"]], stdin=keys, stderr=screen, stdout=subprocess.PIPE)
-    handle, found = wintypes.HANDLE(msvcrt.get_osfhandle(screen.fileno())), Screen()
-    if not kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(found)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    size = found.size.x * (found.cursor.y + 1)
-    said = ctypes.create_unicode_buffer(size + 1)
-    kernel32.ReadConsoleOutputCharacterW(handle, said, size, Coord(0, 0), ctypes.byref(count))
+keys, screen = os.open("CONIN$", os.O_RDWR), os.open("CONOUT$", os.O_RDWR)
+typed = [Key(1, down, 1, 13 if char == "\\r" else 0, 0, char, 0) for char in wanted["typed"] for down in (True, False)]
+count = wintypes.DWORD()
+if not kernel32.WriteConsoleInputW(wintypes.HANDLE(msvcrt.get_osfhandle(keys)), (Key * len(typed))(*typed),
+                                   len(typed), ctypes.byref(count)):
+    raise ctypes.WinError(ctypes.get_last_error())
+ran = subprocess.run([sys.executable, "-m", "tessr", *wanted["argv"]], stdin=keys, stderr=screen, stdout=subprocess.PIPE)
+handle, found = wintypes.HANDLE(msvcrt.get_osfhandle(screen)), Screen()
+if not kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(found)):
+    raise ctypes.WinError(ctypes.get_last_error())
+size = found.size.x * (found.cursor.y + 1)
+said = ctypes.create_unicode_buffer(size + 1)
+kernel32.ReadConsoleOutputCharacterW(handle, said, size, Coord(0, 0), ctypes.byref(count))
 with open(wanted["told"], "w", encoding="utf-8") as told:
     json.dump({"code": ran.returncode, "out": ran.stdout.decode("utf-8"), "err": said[:count.value]}, told)
 """
