@@ -713,21 +713,7 @@ def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: boo
     where it looks for a clone (`finding`): its own words give the command that trusts that owner, and nothing repeats them."""
     if proc.returncode != 0 and not finding and opened.is_root() and OWNER_SETTING in stderr:
         raise _disowned(proc.args[2])
-    return Completed(proc.returncode, stdout, _untold(stderr))
-
-
-_QUOTED_FILE = re.compile(
-    rb"((?:unexpected|unterminated) line in [^\n]*?: |bad (?:shallow|graft) (?:line|data): |bad \w+ config value )[^\n]*"
-    rb"|(object directory )[^\n]*?( does not exist)")
-"""Where git's words quote a line of a file of the git directory that it could not read as its own."""
-
-
-def _untold(said: bytes) -> bytes:
-    """git's words `said`, less each line of a file that they quote: in the clone of another account, root's git reads by path
-    what that account may have put there, and nothing of it is told (ADR-3.2.2)."""
-    if not opened.of_another():
-        return said
-    return _QUOTED_FILE.sub(lambda found: (found[1] or found[2]) + b"<not shown>" + (found[3] or b""), said)
+    return Completed(proc.returncode, stdout, stderr)
 
 
 def _disowned(folder: str) -> TesseraError:
@@ -2634,7 +2620,7 @@ class _Reader:
         if self._stderr is None:
             return ""
         with open(self._stderr, "rb") as err:
-            return _untold(err.read()).decode("utf-8", "replace")
+            return err.read().decode("utf-8", "replace")
 
     def _said(self) -> str:
         """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
@@ -2645,7 +2631,7 @@ class _Reader:
         path, self._stderr = self._stderr, None
         try:
             with open(path, "rb") as err:
-                data = _untold(err.read())
+                data = err.read()
         finally:
             remove(Path(path))
         said = [line.strip() for line in _lines(data) if line.strip()]

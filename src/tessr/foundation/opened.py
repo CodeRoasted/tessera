@@ -82,11 +82,6 @@ def hold(folders: list[Folder], owner: int) -> None:
     _readable(owner)
 
 
-def of_another() -> bool:
-    """Whether this process is root's in the clone of another account."""
-    return is_root() and CLONE.owner != ROOT
-
-
 def lent(path: str | os.PathLike[str]) -> bool:
     """Whether `path` is, or lies in, the knowledge folder of another account that this process opened."""
     return CLONE.lent is not None and (os.path.abspath(path) + "/").startswith(CLONE.lent + "/")
@@ -140,12 +135,8 @@ def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
 def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
     """Whether the account of the clone `root` can read the open file `found`: it can give a second name in its clone to a
     file that root alone may read. How many names a file has says nothing, since the account can take its own away."""
-    return _open_to_owner(root, found, stat.S_IROTH, stat.S_IRGRP)
-
-
-def _open_to_owner(root: Folder, found: os.stat_result, everyone: int, group: int) -> bool:
-    return (root.owner == ROOT or found.st_uid == root.owner or bool(found.st_mode & everyone)
-            or found.st_gid == root.group and bool(found.st_mode & group))
+    return (root.owner == ROOT or found.st_uid == root.owner or bool(found.st_mode & stat.S_IROTH)
+            or found.st_gid == root.group and bool(found.st_mode & stat.S_IRGRP))
 
 
 def _no_file(path: str, mode: int) -> Misplaced:
@@ -206,13 +197,12 @@ def open_folder(path: str, gives: bool = False, own: bool = False) -> Folder:
 
 class Spot:
     """Where a file is named: `folder`, an open folder, and its `name` there; or no folder, and its whole path. `root`,
-    the open folder of the clone that it lies below. `closed`, the owner of the first folder on the way that the clone's account
-    may not enter, None where it may enter each. A block that ends closes `folder`."""
+    the open folder of the clone that it lies below. A block that ends closes `folder`."""
 
-    __slots__ = ("closed", "folder", "name", "path", "root")
+    __slots__ = ("folder", "name", "path", "root")
 
-    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None, closed: int | None = None):
-        self.path, self.name, self.folder, self.root, self.closed = path, name, folder, root, closed
+    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None):
+        self.path, self.name, self.folder, self.root = path, name, folder, root
 
     def __enter__(self) -> "Spot":
         return self
@@ -289,17 +279,15 @@ def spot_below(root: Folder, whole: str, make: Callable[[str, int, str, Folder],
     parts = [part for part in whole[len(root.path):].split("/") if part]
     if not parts:
         return Spot(whole, ".", os.dup(root.fd), root)
-    fd, at, closed = os.dup(root.fd), root.path.rstrip("/"), None
+    fd, at = os.dup(root.fd), root.path.rstrip("/")
     try:
         for part in parts[:-1]:
             at = f"{at}/{part}"
             fd = _down(part, fd, at, root, make)
-            if closed is None and root.owner != ROOT and not _open_to_owner(root, found := os.fstat(fd), stat.S_IXOTH, stat.S_IXGRP):
-                closed = found.st_uid
     except BaseException:
         os.close(fd)
         raise
-    return Spot(whole, parts[-1], fd, root, closed)
+    return Spot(whole, parts[-1], fd, root)
 
 
 def refuse_misplaced(paths: Iterable[Path]) -> None:
@@ -405,12 +393,11 @@ def stream_at(at: Spot, anew: bool = False) -> BinaryIO:
             raise type(refusal)(refusal.errno, refusal.strerror, at.path) from None
         raise _unread(at.path, mode, anew) from None
     found = os.fstat(fd)
-    readable = _readable_by_owner(at.root, found)
-    if stat.S_ISREG(found.st_mode) and (anew or readable and at.closed is None):
+    if stat.S_ISREG(found.st_mode) and (anew or _readable_by_owner(at.root, found)):
         return open(fd, "rb")
     os.close(fd)
     if stat.S_ISREG(found.st_mode):
-        raise _kept_from(at.path, at.closed if readable else found.st_uid, at.root.owner)
+        raise _kept_from(at.path, found.st_uid, at.root.owner)
     raise _unread(at.path, found.st_mode, anew)
 
 
