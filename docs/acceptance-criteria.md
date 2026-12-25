@@ -16903,7 +16903,8 @@ file of the working tree, no record of the Derived index and no object of git ho
 - With `core.hooksPath` a folder of the working tree and `pre-commit` in it such a link, so does `tessr setup hooks`, and
   no hook is written.
 - In a git working tree with no configuration, with `.tessera/kb/trust.toml` such a link, so do `tessr status` and `tessr
-  brief ADR-1`, and so where `TESSR_KB_DIR` names that folder.
+  brief ADR-1`, and so where `TESSR_KB_DIR` names that folder. It is the same where the working tree holds no `.git`,
+  and `GIT_DIR` with `GIT_WORK_TREE`, or with `core.worktree`, gives it to git.
 - **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
   outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
 - The MCP door and the language server give the refusal, and no text of the target.
@@ -17862,12 +17863,27 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
   link, `tessr kb merge shared/.tessera/kb`, and `tessr brief ADR-1` with `TESSR_KB_DIR` naming that path, exit 2 with
   that code, `found` naming `shared`. So does `tessr brief ADR-1` with `.tessera` a tracked link to that of the second
   clone.
-- The MCP door, started there and started with `--kb kb`, gives the same refusals.
+- The MCP door, started there and started with `--kb kb`, gives the same refusals. It gives them at its next call where
+  the link came after its last answer, in each revision of the protocol that it serves.
+- Each refusal is the same in a working tree with no `.git`, which `GIT_DIR` with `GIT_WORK_TREE`, or with
+  `core.worktree`, gives to git.
 - With `--kb`, `TESSR_KB_DIR` or `tessr kb merge` naming the folder, each refusal is the same where git refuses the
   working tree since another account owns it.
 - **Outside a git working tree**, a folder whose `trust.toml` and `x.kb.zip` are links to files elsewhere is served, and
   `tessr kb merge` merges it.
 - In a git working tree, a folder with no link is served as before, its files ignored by git or not.
+- **An odd file.** Beside `y.kb.zip`, which is sound, `x.kb.zip` is of mode 0000; has a name that is not UTF-8; or holds
+  a `manifest.json`, `merge.json`, `nodes.jsonl` or `citations.jsonl` that nests 33 deep, holds an integer of 5,000
+  digits, is not JSON or not UTF-8, lacks a key that it needs, or has a value of another type. `tessr brief` of an Entry of `y.kb.zip`
+  exits 0, and `knowledge_base.refused` names the other file with `E-KB-MEMBER`, or the `E-KB-` code that says more.
+  `tessr kb merge` of the folder, and `tessr kb import` of the file, exit 1 with such a code. So do `tessr kb text` and
+  `tessr kb verify` where they read what is odd. None prints a traceback or `E-ENGINE-INTERNAL`.
+- **No ordinary file.** With nobody writing to it, a named pipe given to `tessr kb text`, `verify`, `import` and
+  `--trust`, or standing for `trust.toml` or a signature, is refused at once: `E-KB-MEMBER`, `E-KB-TRUST` or `E-KB-SIGNATURE`. The
+  door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
+- **What the shell opened.** `tessr kb text /dev/stdin` prints a file that the shell opened there, in a folder closed to
+  the account too, and so does `/dev/fd/<n>`.
+- A refusal of `d/../x.kb.zip` names that path, `..` included.
 
 ## AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
@@ -17924,7 +17940,8 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
 
 ## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
-Decided, not built: the last piece of its epic.
+Decided, not built: the last piece of its epic. Until then, no owner is asked on Windows, and a `.tessera/kb` that the
+system will not show is passed, the search going up. One that is no folder is refused, as elsewhere.
 
 The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
 group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
