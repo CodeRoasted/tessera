@@ -14,7 +14,7 @@ Status: running
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | written; reviewer running | `--gate-contract` | `09ba2e83` |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
-| 4. Contract of the stray copy of a Ledger, on main | refused by its reviewer (4 blocking, 13 to fix); a second designer repairs it | `--stray-contract` | `8bec32dd` |
+| 4. Contract of the stray copy of a Ledger, on main | rewritten smaller after its review; one correction and main's merge running, then the reviewer again | `--stray-contract` | `95759743` |
 | 5. Tests of the stray copy | after 4 | `--stray-tests` | |
 | 6. Code of the stray copy | after 5 | `--stray-build` | |
 | 7. Judges: one per piece | | `--judges` | |
@@ -26,6 +26,7 @@ Order for each: designer, reviewer of the knowledge, tester, builder, judge; fiv
 1. **The quoting of commands stays out of this epic.** The record on values in suggested commands (section 2.24.14 of ADR-26) and `AC-draft-dce5e6-3` stand on `contract/nothing-withheld` alone. `contract/engine-environment-3` holds another rule: a character that a line cannot show is written as its escape, and a `next:` that would need one is words. We follow that one, print with the writers main has (`operand`, `command`), and bring neither the record nor its tests.
 2. `heph/stray-refs` and `contract/stray-refs` are on main already; nothing is left to do there.
 3. **The old code of the gate is joined to main file by file; it is not built again, and its branch is not merged.** The evidence, by the tests of `kleio/nothing-withheld` adapted to main (273 tests in 11 files): main's code gives 152 red and 121 green; with `src/tessr/kb` of `heph/nothing-withheld` put over main's, 1 conflict in all and 16 hunks elsewhere that apply cleanly, 368 of 369 green, these files and their nearest neighbours together. The one red is a golden file to write again. Main changed `src/tessr/kb` little since the branch began; most of the branch's 17 conflicts are in what we leave out, the quoting of commands. What the contract gained since is still to build, and nobody has judged that code on main: its judge reads it as new.
+4. **The contract of the stray copy covers a copy and nothing more:** a ref whose head names another key than the ref's. A Ledger pushed under its own key behaves as on main, declared or not, since it cannot be told from a Registry's own. Nothing reads the history to say whether a key was declared before.
 
 ## Changes outside the files of this epic
 
@@ -34,9 +35,10 @@ None yet.
 ## Questions for the owner
 
 1. Declaring a key under which a Ledger already stands resumes that Ledger, with no question. A colleague's Ledger looks the same as a stranger's. Recommendation: leave it so.
-2. In a shallow clone, the history that says whether a key was declared before may be missing. The contract refuses there and asks for the whole history. Recommendation: accept, one local command ends it.
+2. A Ledger pushed under its OWN key, one that no Registry holds, still stops commands as today. Recommendation: accept, since a withdrawn Registry's Ledger looks the same and must stop.
 3. `epic/numbers--wrong-ref` (not landed) refuses every converging command on a stray copy, which contradicts ADR-1.2 as this epic writes it. Recommendation: drop its clauses on undeclared keys (its second criterion, and its text in ADR-34), and keep its repair of a declared key.
-4. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
+4. A clone that mints without a fetch first cannot pass over the numbers of a copy pushed since. It takes a Ledger set back by hand to matter. Recommendation: accept, since closing it costs every mint a round trip.
+5. Refs of Tessera other than the Ledgers' were looked at too. What was found goes to the owner in the session, not here; recommendation: a piece of its own.
 
 ## Next step
 
