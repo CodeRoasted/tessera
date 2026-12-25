@@ -109,14 +109,14 @@ def assert_refused(result, key: str = "adr", following: str | None = None) -> No
 
 @each_query
 def test_a_query_in_a_fresh_clone_fetches_once_and_the_next_fetches_nothing(world, query):
-    # refs: AC-draft-32c1f8-9, ADR-36.2
+    # refs: AC-draft-32c1f8-9, ADR-22.2.5, ADR-36.2
     clone, traced = fresh(world, remote_of(world))
     with traced.count() as first:
         one = ok(world.tessr(clone, "find", *query, "--json")).json()
     with traced.count() as second:
         two = ok(world.tessr(clone, "find", *query, "--json")).json()
     assert (first, second) == ([1], [0])
-    assert one == two and one.get("fetched") is None and sorted(found(one)) == whole(query), one
+    assert one == two and "fetched" not in one and sorted(found(one)) == whole(query), one
 
 
 @each_query
@@ -137,6 +137,22 @@ def test_a_query_that_can_read_no_registry_is_refused_and_starts_no_fetch_in_the
     assert not {"hits", "stages", "total", "registries"} & set(coded.json()), coded.out
     ok(world.tessr(clone, "system", "fetch"))
     assert sorted(found(ok(world.tessr(clone, "find", *query, "--json")).json())) == whole(query)
+
+
+@pytest.mark.parametrize("query, holds", [
+    (("adr", "nowhere"), []), (("--every-registry", "nowhere"), []),
+    (("adr", "cache", "--tree", "HEAD"), ["DEC-1"]),
+    (("--every-registry", "cache", "--tree", "HEAD"), ["DEC-1", "RULE-1"])],
+    ids=["one-no-match", "every-no-match", "one-at-head", "every-at-head"])
+def test_offline_a_query_is_refused_whatever_it_would_find_and_in_a_commit_too(world, query, holds):
+    # refs: AC-draft-32c1f8-9, ADR-22.2.5, UGD-4.8.1
+    """The control is the same query once the Ledgers are fetched."""
+    clone, _ = fresh(world, remote_of(world))
+    url = cut_off(world, clone)
+    assert_refused(world.tessr(clone, "find", *query))
+    restored(world, clone, url)
+    ok(world.tessr(clone, "system", "fetch"))
+    assert sorted(found(ok(world.tessr(clone, "find", *query, "--json")).json())) == holds
 
 
 def test_the_pause_after_a_failed_fetch_of_find_ends_after_60_s(world, monkeypatch):
@@ -238,7 +254,7 @@ def test_the_door_s_find_with_every_ledger_in_the_clone_fetches_nothing(world):
     assert ok(world.tessr(clone, "find", "--every-registry", "cache", "--json")).json() == answer
 
 
-def test_in_local_mode_no_query_fetches(world):
+def test_in_local_mode_every_query_answers_and_none_fetches(world):
     # refs: AC-draft-32c1f8-9, UGD-7.1.8.1
     """Though its git configuration names a remote that holds the Ledger of `rulings`, which this clone lacks."""
     remote = remote_of(world)
@@ -254,10 +270,10 @@ def test_in_local_mode_no_query_fetches(world):
     ok(world.tessr(local, "system", "engine", "stop"))
     traced = Traced(world)
     with traced.count() as fetched:
-        answer = ok(world.tessr(local, "find", "adr", "cache", "--json")).json()
-        for query in (("rulings", "cache"), QUERIES["every"], QUERIES["plan"]):
-            world.tessr(local, "find", *query)
-    assert fetched == [0] and found(answer) == ["DEC-1"], answer
+        answers = {query: sorted(found(ok(world.tessr(local, "find", *query, "--json")).json()))
+                   for query in (*QUERIES.values(), ("rulings", "cache"))}
+    assert answers == {**{query: whole(query) for query in QUERIES.values()}, ("rulings", "cache"): ["RULE-1"]}
+    assert fetched == [0]
 
 
 def test_a_query_over_a_knowledge_base_file_fetches_nothing(world, tmp_path):
