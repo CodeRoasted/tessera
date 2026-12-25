@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F4 (`origin/claudia/epic-orders`, 23:28 UTC; read it every 30 minutes)
+Orders read: up to A6 and F4 (`origin/claudia/epic-orders`, 23:36 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad), under two judges | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); both judges refuse, a repair is running | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -81,14 +81,35 @@ As of `epic/foreign-citations--build` b29b85ad. Our own file is `citations/forei
   `gitio._session_left` does nothing there, by its docstring. Seen with a planted child in 8 processes of the read: six
   leave it running, two make the answer wait for the 60 s. No real git of this read is known to leave one.
 
+## The judges on b29b85ad: refused
+
+**The rule.** One wrong rewrite: a section takes the number from an address that the version before gives twice, and step 2
+does not see it there (`identity.node_facts` drops such an address). Otherwise no difference from an oracle of the judge's
+own over 7,110,158 small cases, and none over 830 rewrites through git and the command line. Of 25 planted faults 18 passed
+the tests: ten now have a test, five change nothing or nearly.
+
+**The reading.** Four must-fix: a hostile history takes over 5 GB of memory; the rule itself does not look at the 60 s; a
+damaged `refs/tessera/previous/tessera/tip` is passed over and `fix` writes; `tessr system engine stop` during a read
+blocks the clone (`stop` fails at 15.9 s, a `mint` at 19.6 s). 22 of 27 planted faults passed the fast tests.
+Held: 12 kinds of git failure at each process, a full disk, kill -9 at seven moments, no login printed, the same cost as
+main where nothing is to be proved.
+
+**Not proved yet**: Windows, git 2.34.1, a real ssh remote, https with TLS; `fix` over all the sections of this project at
+once (1,486 citations), whose answer was not understood.
+
 ## Questions for the owner
 
-None open. Questions 1 to 4 were answered by the orders F1 to F4.
+5. **May `fix` give up its 60 s for one hostile document?** A 160 KB title made of `[a](`, in an old version, keeps the
+   parser busy for minutes. Today `fix` stops that parse by force from another thread (61.5 s in the trial). `check` has the
+   same weakness at the scope's tip, with no bound: 30,000 bytes of it make each `check` take 31 s on main. A stated limit
+   ("the parse of one document is never interrupted, as in `check`") would remove the thread and its code; the real repair
+   is in the parser, for both, outside this epic. It is a limit of security, so it is not mine to take.
+   Recommendation: remove the forced stop, state the limit, and repair the parser in a piece of its own. Until an answer,
+   the forced stop stays, with a test.
 
 ## Next step
 
-1. Two judges read b29b85ad: one the rule, one the reading, its time, its safety and its size. The tests of the
-   reading and the messages are final (0816b499): 27 passed against b29b85ad, bash and zsh.
-2. A fresh builder takes what the judges refuse; the judges read again; the contract gets the sentences they ask for.
-3. Before the final branch: merge main (805541ad, order A6: conflicts in `service.py`, `engine.py` and the criteria), and keep our three
-   drafts after the last numbered criterion (order A4).
+1. Running: a designer (the sentences the judges ask for, main 805541ad joined), a builder (the repairs and the cuts), two
+   testers (`--tests`: the rule; `--tests-read`: the reading). The judges' trial repairs are only to be read.
+2. Two fresh judges on the result. Then the final branch: main merged, our three drafts after the last numbered criterion
+   (order A4), commits grouped, the whole suite, the owner's page.
