@@ -5,27 +5,31 @@ view never changes. A view belongs to one object store: the clone's, or that of 
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import re
 import stat
 import threading
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
 from . import clonefiles
 from .errors import fail
-from .gitio import ELSEWHERE, read_private
+from .gitio import ALTERNATES_ENV, ELSEWHERE, read_private
 from .opened import beyond, is_root, make_folder, spot, stream
-from .runtime import move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
+from .runtime import extended, move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
 SHALLOW = "shallow"
 GRAFTS = "info/grafts"
-_KEPT = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_TRACE")
+_NAMED = 5
+"""How many bytes of its digest name a view, in 8 characters. Git for Windows reads a repository's `config` before it takes
+a path of 260 characters, so the path of a view adds as few as it can to its store's."""
+_KEPT = (ALTERNATES_ENV, "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
 _PACKS = ("objects", "objects/pack")
 TEMPORARY = "tmp_"
@@ -52,10 +56,11 @@ class Store(NamedTuple):
 
 
 class View(NamedTuple):
-    """One object view: its directory, its digest, and the repository's `shallow` and `info/grafts` as it copies them,
+    """One object view: its directory, the folder above it that git starts in, its digest, and the repository's `shallow` and `info/grafts` as it copies them,
     None for a file the repository does not hold."""
 
     path: Path
+    within: Path
     digest: str
     shallow: bytes | None
     grafts: bytes | None
@@ -87,6 +92,10 @@ def _digest(files: dict[str, bytes]) -> str:
     return digest.hexdigest()
 
 
+def _name_of(digest: str) -> str:
+    return base64.b32encode(bytes.fromhex(digest)[:_NAMED]).decode("ascii").lower()
+
+
 def write(path: Path, files: dict[str, bytes], folders: tuple[str, ...] = ("refs",)) -> None:
     """The view, or the empty store, written beside `path`, then renamed into place; one written there meanwhile is kept.
     Post: it is at `path`, whole; or `Unwritten`, and nothing of it is left."""
@@ -94,23 +103,23 @@ def write(path: Path, files: dict[str, bytes], folders: tuple[str, ...] = ("refs
     try:
         try:
             _lay(made, files, folders)
-            rename(made, path)
+            rename(made, extended(path))
         except BaseException:
             _dropped(made)
             raise
     except OSError as refusal:
-        if not clonefiles.is_folder(path):
+        if not clonefiles.is_folder(extended(path)):
             raise unwritten(path, refusal) from refusal
 
 
 def _apart(folder: Path, name: str) -> Path:
-    """A folder in `folder` that this thread alone makes. Root's has a name that nobody can foretell, so that another
-    account cannot make it first."""
+    """A folder in `folder` that this thread alone makes, as this process writes it (`extended`). Root's has a
+    name that nobody can foretell, so that another account cannot make it first."""
     if is_root():
         import secrets  # root's alone: no other command pays for it
 
         name = f"{name}.{secrets.token_hex(8)}"
-    return folder / f".{name}.{os.getpid()}.{threading.get_ident()}"
+    return extended(folder) / f".{name}.{os.getpid()}.{threading.get_ident()}"
 
 
 def _lay(made: Path, files: dict[str, bytes], folders: tuple[str, ...]) -> None:
@@ -134,8 +143,9 @@ def current(store: Store, folder: Path | None = None) -> View:
     shallow, grafts = read_private(store.shallow), read_private(store.grafts)
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
-    view = View((folder or store.git_dir.joinpath(*FOLDER)) / digest, digest, shallow, grafts)
-    if _is_there(view.path):
+    within, views = (store.git_dir, store.git_dir.joinpath(*FOLDER)) if folder is None else (folder, folder)
+    view = View(views / _name_of(digest), within, digest, shallow, grafts)
+    if _is_there(extended(view.path)):
         return view
     if folder is None:
         _views_of(store)
@@ -148,7 +158,7 @@ def _views_of(store: Store) -> Path:
     folder = store.git_dir.joinpath(*FOLDER)
     try:
         for each in (folder.parent, folder):
-            make_folder(each, parents=False)
+            make_folder(extended(each), parents=False)
     except FileNotFoundError as exc:
         raise fail("E-GIT", str(store.git_dir), "the git directory of this repository is gone",
                    "a git directory", "nothing", "run the command inside the clone, where it is now") from exc
@@ -170,6 +180,15 @@ def _is_there(path: Path) -> bool:
     return False
 
 
+def name(view: View, head: str | None, refs: Mapping[str, str]) -> None:
+    """The commit `head` and the ids of `refs`, by full name, given to `view`, one that a single question is asked in: every
+    other view names none."""
+    if head is not None:
+        write_atomic(extended(view.path / "HEAD"), f"{head}\n".encode("ascii"), sync=False)
+    write_atomic(extended(view.path / "packed-refs"), "".join(f"{oid} {ref}\n" for ref, oid in refs.items())
+                 .encode("utf-8", "surrogateescape"), sync=False)
+
+
 _ASIDE = re.compile(rf"\.{FOLDER[-1]}\.[1-9][0-9]*")
 """The name of a folder of views put aside."""
 
@@ -177,7 +196,7 @@ _ASIDE = re.compile(rf"\.{FOLDER[-1]}\.[1-9][0-9]*")
 def clear(git_dir: Path) -> None:
     """Delete every view of the repository at `git_dir`, for the engine at its start, which holds the clone's lock: those put
     aside too, save what this account may not delete."""
-    folder = git_dir.joinpath(*FOLDER)
+    folder = extended(git_dir.joinpath(*FOLDER))
     for name in clonefiles.names(folder.parent):
         aside = folder.with_name(name)
         if _ASIDE.fullmatch(name) and clonefiles.is_folder(aside) and not clonefiles.is_link(aside):
@@ -194,15 +213,32 @@ def clear(git_dir: Path) -> None:
             rename(folder, aside)
 
 
-def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[str, str]:
-    """What git starts in to read `objects` through `view`: `inherited` less every variable whose name starts with
-    `GIT_`, save the one that says only where other objects are and those of git's trace (`_KEPT`)."""
+def environment(inherited: Mapping[str, str], view: View, objects: str, top: Path) -> dict[str, str]:
+    """What git starts in, in the folder `view.within`, to read `objects` through `view`: `inherited` less every variable
+    whose name starts with `GIT_`, save the one that says only where other objects are, counted from `top`, and those of
+    git's trace (`_KEPT`)."""
     env = {name: value for name, value in inherited.items()
            if not name.upper().startswith("GIT_") or name.upper().startswith(_KEPT)}
-    env.update(LC_ALL="C", GIT_DIR=str(view.path), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
+    env.update(LC_ALL="C", GIT_DIR=str(view.path.relative_to(view.within)), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
                GIT_NO_REPLACE_OBJECTS="1")
+    if ALTERNATES_ENV in env:
+        env[ALTERNATES_ENV] = _counted(env[ALTERNATES_ENV], os.path.abspath(top))
     return env
+
+
+def named_from(folder: Path, path: Path) -> tuple[Path, str]:
+    """`folder`, and the name of the repository at `path` for a git that starts there: git for Windows refuses a `GIT_DIR`
+    of more than 220 characters, so a relative one, or in full where that is shorter. `folder` is given free of links
+    where the name leaves it, since `..` goes up from where a link leads."""
+    if path.is_relative_to(folder):
+        return folder, str(path.relative_to(folder))
+    real = Path(os.path.realpath(folder))
+    try:
+        name = os.path.relpath(os.path.realpath(path), real)
+    except ValueError:  # another drive of Windows
+        return folder, str(path)
+    return (real, name) if len(name) < len(str(path)) else (folder, str(path))
 
 
 # -- a fetch apart (ADR-29.2.5) ------------------------------------------------------------------------------------
@@ -231,8 +267,8 @@ def fetching(store: Store, view: View, origin: Origin) -> Iterator[Path]:
                 files["config"] = _leading(made, origin) + files["config"]
             _lay(made, files, ("refs", *_PACKS))
         except OSError as refusal:
-            raise unwritten(made, refusal) from refusal
-        yield made
+            raise unwritten(folder / made.name, refusal) from refusal
+        yield folder / made.name
     finally:
         _dropped(made)
 
@@ -255,15 +291,16 @@ def _quoted(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def fetch_environment(inherited: Mapping[str, str], made: Path) -> dict[str, str]:
-    """What a `git fetch` into `made` starts in: `inherited`, with its login, and no way to another repository."""
-    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": str(made)}
+def fetch_environment(inherited: Mapping[str, str], named: str) -> dict[str, str]:
+    """What a `git fetch` into the repository `named` starts in: `inherited`, with its login, and no way to another."""
+    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": named}
 
 
 def take(made: Path, objects: Path, object_format: str) -> None:
     """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
     pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end, and one
     that an earlier move left without its index is completed."""
+    made, objects = extended(made), extended(objects)
     digest_bytes = hashlib.new(object_format).digest_size
     fetched = made.joinpath(_PACKS[-1])
     listed = sorted(clonefiles.names(fetched))
@@ -306,4 +343,39 @@ def alternate(path: str) -> str:
     """`path` as one entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`: in double quotes where it holds the separator."""
     if os.pathsep not in path and not path.startswith('"'):
         return path
-    return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return f'"{_escaped(path)}"'
+
+
+def _escaped(path: str) -> str:
+    return path.replace("\\", "\\\\").replace('"', '\\"')
+
+
+_ENTRY = re.compile(rf'("(?:[^"\\]|\\.)*"(?={re.escape(os.pathsep)}|\Z)|[^{re.escape(os.pathsep)}]*)({re.escape(os.pathsep)}|\Z)')
+"""One entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`, in double quotes or not, and the separator after it."""
+
+
+def _counted(entries: str, top: str) -> str:
+    """The folders of `entries`, as `GIT_ALTERNATE_OBJECT_DIRECTORIES` holds them, each relative one counted from `top`,
+    where git counts it when it starts there. An entry that starts with `#` is a comment to git."""
+    def counted(found: re.Match[str]) -> str:
+        entry, end = found.groups()
+        if not entry or entry.startswith("#"):
+            return entry + end
+        if entry.startswith('"') and entry.endswith('"') and len(entry) > 1:
+            return f'"{os.path.join(_escaped(top), entry[1:-1])}"{end}'
+        return alternate(os.path.join(top, entry)) + end if not os.path.isabs(entry) else entry + end
+    return _ENTRY.sub(counted, entries)
+
+
+def renamed(entries: str, named: Callable[[str], str]) -> str:
+    """`entries`, as `GIT_ALTERNATE_OBJECT_DIRECTORIES` holds them, each folder by the name that `named` gives it. One written
+    with an escape of a byte stays as it is."""
+    def one(found: re.Match[str]) -> str:
+        entry, end = found.groups()
+        quoted = len(entry) > 1 and entry.startswith('"') and entry.endswith('"')
+        if not entry or entry.startswith("#") or quoted and re.search(r'\\[^"\\]', re.sub(r'\\["\\]', "", entry)):
+            return entry + end
+        folder = re.sub(r'\\(["\\])', r"\1", entry[1:-1]) if quoted else entry
+        given = named(folder)
+        return entry + end if given == folder else alternate(given) + end
+    return _ENTRY.sub(one, entries)

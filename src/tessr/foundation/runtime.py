@@ -212,6 +212,16 @@ def _created(path: Path, mode: int) -> int:
     return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
 
 
+def extended(path: Path) -> Path:
+    """`path` as Windows takes one of 260 characters or more whatever the machine's settings, in full and after a mark of
+    its own; `path` itself on every other system."""
+    full = str(path)
+    if os.name != "nt" or full.startswith("\\\\?\\"):
+        return path
+    full = os.path.abspath(path)
+    return Path(f"\\\\?\\UNC\\{full[2:]}" if full.startswith("\\\\") else f"\\\\?\\{full}")
+
+
 def write_whole(path: Path, data: bytes, create: Callable[[Path], int], sync: bool = True,
                 place: Callable[[Path, Path], None] = rename, given: Callable[[int], None] = lambda fd: None) -> None:
     """`data` at `path`, whole or not at all: every byte in a temporary file beside it, which `create` opens, synced and
@@ -565,11 +575,37 @@ def _read_or_none(path: Path) -> bytes | None:
         return None
 
 
-HIGH_WATER_FILE = "high-water.json"
 _MARKS = threading.Lock()
 """Held from the read of the High-water file to the write that follows from it, and never while a git runs (ADR-2.2): one
 engine serves a clone, and each of its environments has a `Runtime` of its own."""
+HIGH_WATER_FILE = "high-water.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+HELD_FILE = "held.json"
+"""What its runs found of the Ledger heads that git still holds (`Runtime.held_read`), beside it."""
+
+
+def _is_commit(found: Any) -> bool:
+    return is_hex(found, 40) or is_hex(found, 64)
+
+
+def _is_held(found: Any) -> bool:
+    if not (isinstance(found, dict) and isinstance(found.get("log"), str | None) and type(found.get("at", 0)) in (int, float)
+            and isinstance(found.get("heads"), list) and isinstance(found.get("unread", []), list)):
+        return False
+    return all(map(_is_commit, found.get("unread", []))) and all(
+        isinstance(head, dict) and _is_commit(head.get("head"))
+        and type(head.get("counter")) is int and isinstance(head.get("numbers"), list)
+        and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
+
+
+def _held_in(data: bytes | None) -> dict[str, dict[str, Any]]:
+    try:
+        read = json.loads(data.decode("utf-8")) if data is not None else {}
+    except ValueError:
+        return {}
+    return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
+
+
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
@@ -699,6 +735,23 @@ class Runtime:
         marks, _, found = self._high_water_read()
         return marks if found is None else None
 
+    def held_read(self) -> dict[str, dict[str, Any]]:
+        """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
+        the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
+        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
+        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        gives a number searches again."""
+        try:
+            return _held_in(_read_or_none(self.dir / HELD_FILE))
+        except OSError:
+            return {}
+
+    def held_write(self, ref: str, found: dict[str, Any]) -> None:
+        """Record `found` (`held_read`) for `ref`. A file that cannot be written refuses nothing: the next run searches."""
+        with suppress(OSError):
+            before = _read_or_none(self.dir / HELD_FILE)
+            self._write_json(HELD_FILE, {**_held_in(before), ref: found}, before)
+
     def high_water_found(self) -> str | None:
         """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the
         file is absent or reads."""
@@ -729,25 +782,16 @@ class Runtime:
             if found is not None:
                 self._write_marks(marks, before)
 
-    def set_high_water(self, registry: str, ledger: str, counter: int) -> None:
-        """The mark of `registry`, whatever it was: a reset's, which wrote the Ledger itself."""
-        with _MARKS:
-            marks, before = self._marks()
-            self._put_mark(marks, before, registry, {"ledger": ledger, "counter": counter})
-
     def move_high_water(self, registry: str, judged: str | None, ledger: str, counter: int) -> bool:
         """The mark of `registry` moved to `ledger`, only while it is still at `judged`, None for none; whether it was."""
         with _MARKS:
             marks, before = self._marks()
             if marks.get(registry, {}).get("ledger") != judged:
                 return False
-            self._put_mark(marks, before, registry, {"ledger": ledger, "counter": counter})
+            mark = {"ledger": ledger, "counter": counter}
+            if marks.get(registry) != mark:
+                self._write_marks({**marks, registry: mark}, before)
             return True
-
-    def _put_mark(self, marks: dict[str, dict[str, Any]], before: bytes | None, registry: str, mark: dict[str, Any]) -> None:
-        if marks.get(registry) != mark:
-            marks[registry] = mark
-            self._write_marks(marks, before)
 
     def record_fetch(self) -> None:
         """Leave the High-water file after a fetch of the ledgers, holding no mark where the remote holds no Ledger: that

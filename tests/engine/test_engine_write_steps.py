@@ -313,7 +313,7 @@ def test_a_step_that_fails_leaves_the_file_as_it_was_and_is_told(clone, name, st
                                  "again: tessr status && git status"), error
     else:
         assert error["code"] == "E-ENGINE-INTERNAL", error
-        assert re.search(command.file.replace(".", r"\.").replace("*", "[^/]*"), found.replace("\\", "/")), error
+        assert re.search(command.file.replace(".", r"\.").replace("*", "[^/]*"), found.replace("\\\\", "/")), error
 
 
 @pytest.mark.parametrize("refusal", NO_ROOM)
@@ -326,7 +326,7 @@ def test_a_fix_refused_at_its_second_file_leaves_the_first_rewritten_and_is_fini
     done = one.tessr("fix")
     one.disarm()
     assert (done.code, done.json()["error"]["code"]) == (2, "E-ENGINE-EXHAUSTED"), done.out
-    assert f"({refusal})" in done.json()["error"]["found"], done.out
+    assert f"({errno.errorcode[getattr(errno, refusal)]})" in done.json()["error"]["found"], done.out
     assert (one.path / "a.md").read_bytes() == b"See DEC-1.\n"
     assert (one.path / "notes.md").read_bytes() == second
     one.ready("fix")

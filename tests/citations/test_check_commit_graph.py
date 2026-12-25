@@ -10,7 +10,7 @@ import pytest
 from support.damage import object_damaged, one_pack
 from support.hiding import hiding_fixture, whole_clone
 from support.lacking import CHECKS, ask, egit, ended, forgotten, loose, repaired
-from support.world import World, removed, run_bounded, write_lf
+from support.world import World, removed, run_bounded, write_lf, deletable
 
 from tessr.engine.service import Service
 from tessr.foundation import gitio
@@ -52,7 +52,7 @@ DAMAGE = {**LOST, "no parent": no_parent, **{f"one byte, place {at}": one_byte(a
 
 
 def replaced(path: Path, data: bytes | None) -> None:
-    path.unlink(missing_ok=True)  # git writes it read-only
+    deletable(path).unlink(missing_ok=True)  # git writes it read-only
     if data is not None:
         path.write_bytes(data)
 
@@ -144,7 +144,7 @@ def test_a_lost_object_beside_a_damaged_commit_graph_is_brought_by_its_line(worl
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
     graph = repo / ".git/objects/info/commit-graph"
-    loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")].unlink()
+    deletable(loose(world, repo / ".git")[world.git(repo, "rev-parse", "HEAD:docs/bad.md")]).unlink()
     replaced(graph, no_parent(graph.read_bytes()))
     assert b"invalid parent position" in misled(world, repo, "HEAD"), "git reads the damaged file as a whole one"
     line = next(error for answer in ask(world, repo, CHECKS).values() if (error := egit(answer)))["next"]

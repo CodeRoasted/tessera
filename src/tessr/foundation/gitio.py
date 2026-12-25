@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 environments.PROCESS.read = lambda: dict(os.environ)
+ITSELF = {"GIT_DIR": "."}
+"""What names, to a git that starts in it, a repository of Tessera's own: Git for Windows refuses a `GIT_DIR` of more than
+220 characters, and a relative one is short wherever the clone lies."""
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
 ALTERNATES_ENV = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
 ELSEWHERE = frozenset({ALTERNATES_ENV, "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
@@ -64,6 +67,9 @@ _SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logO
 """The settings that would change what git answers about a tree, each at git's default (ADR-6.2), and no commit-graph,
 whose bytes git trusts (ADR-29.2.5), written after those
 `SETTINGS_ENV` holds, which reach git as the user wrote them."""
+_LONG_PATHS = "'core.longPaths'='true'"
+"""What lets Git for Windows, and the processes it starts, write a path of 260 characters or more in a repository of
+Tessera's own, which lies deeper than the clone."""
 _PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
 """What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
 reaches a git Tessera starts (ADR-6.2)."""
@@ -190,7 +196,7 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var"),
+                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var"),
                     Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
@@ -208,7 +214,7 @@ LISTED = frozenset({"blame", "log", "rev-list"})
 """The object commands that read a history, whose lacking objects `git rev-list` lists for the same revisions."""
 _PATHSPEC = re.compile(r":\((?:top,)?literal\)")
 _FETCH_APART = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
-                "--no-auto-maintenance", "--recurse-submodules=no", "--filter=blob:none", "--stdin")
+                "--no-auto-maintenance", "--recurse-submodules=no")
 
 MSYSTEM = "MSYSTEM"
 """The variable whose presence stops Git for Windows' own binary from setting up its environment (ADR-29.2.3), removed
@@ -797,7 +803,7 @@ class Git:
         for name in (*led, environments.AUTHOR_DATE, *_PATHSPEC_MODES):
             env.pop(name, None)
         env.update(_GIT_ENV_OVERRIDES)
-        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
+        env[SETTINGS_ENV] = f"{env.get(SETTINGS_ENV, '')} {self._ours}".lstrip()
         if self.index_file is not None:
             env[INDEX_FILE_ENV] = self.index_file
         env.update(self.extra_env)
@@ -808,6 +814,11 @@ class Git:
         """Whether this is a repository of Tessera's own, whose git directory it names."""
         return "GIT_DIR" in self.extra_env
 
+    @property
+    def _ours(self) -> str:
+        """The settings that Tessera writes after those of the command."""
+        return f"{_SETTINGS} {_LONG_PATHS}" if self._own else _SETTINGS
+
     def _with_settings(self) -> dict[str, str]:
         """What a fetch starts in: `_env`, with the settings that the command brings for a repository of Tessera's own too,
         since a login can be one (ADR-29.2.5), Tessera's after them."""
@@ -815,7 +826,7 @@ class Git:
         settings = {name: given[name] for name in (SETTINGS_ENV, SETTINGS_COUNT_ENV) if name in given}
         if not settings:
             return self._env
-        return {**self._env, **settings, SETTINGS_ENV: f"{settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()}
+        return {**self._env, **settings, SETTINGS_ENV: f"{settings.get(SETTINGS_ENV, '')} {self._ours}".lstrip()}
 
     def signer(self, author_date: str | None) -> Completed:
         """The author that git names for a signed Ledger act, at `author_date`, its command's."""
@@ -831,7 +842,7 @@ class Git:
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
         trust_store(path)
-        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, of_scope=True)
+        return Git(path, extra_env=dict(ITSELF), places=places, of_scope=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
@@ -943,6 +954,19 @@ class Git:
             done = self._run(args, input_bytes)
         return done
 
+    def left_history(self, *args: str, input_bytes: bytes | None = None) -> Completed | None:
+        """`git rev-list` of commits that nothing need name any more; None where the store lacks one on the way: git may have
+        thrown it away, so that a no is an answer, and nothing is fetched. A commit that is there and cannot be read fails
+        the request."""
+        done = self._run(("rev-list", *args), input_bytes)
+        if not _unanswered(("rev-list", *args), done):
+            return done
+        said = _words(done)
+        lacked = [oid for oid in _named_objects(said) if not self.stored([oid])]
+        if not lacked or _NAMED_DATA.search(said):
+            raise self._unread("git rev-list", said, self._lacking(_named_objects(said)))
+        return None
+
     def _on_the_way(self, args: tuple[str, ...], named: list[str]) -> list[str]:
         """The first object that the store lacks on the way of what `args` reads: each commit that git `named` or that the
         arguments name, its tree, then each path that they give. Asked of a reader of its own: the request's may not
@@ -986,27 +1010,35 @@ class Git:
         return "\n".join(filter(None, (said, self._fetch_apart(wanted, listed))))
 
     def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
-        """`git fetch` of `wanted` run in an empty repository of the engine's own, from each promisor remote until one
-        gives them, and the pack moved into the store (ADR-29.2.5): "", or what git said of the last failure."""
-        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
-
-        store, said = self.store(), ""
-        remotes = self.promisors() if clonefiles.is_folder(store.objects / "pack") else []
+        """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
+        failure."""
+        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else [], ""
         if not remotes:
             return ""
         more = list(dict.fromkeys([*wanted, *listed()]))
-        origin = objectview.Origin(self.shared_dir() / "config", self._whole_urls(remotes) if opened.is_root() else {})
-        included = () if opened.is_root() else ("-c", f"include.path={origin.config}")
         for remote in remotes:
             for oids in (more, wanted) if len(more) > len(wanted) else (wanted,):
-                with objectview.fetching(store, self.view(), origin) as made:
-                    done = self._derived(options=(), apart=made)._run(
-                        (*included, "-c", f"remote.{remote}.promisor=true", *_FETCH_APART, remote), _lines_of(oids))
-                    if done.returncode == 0:
-                        self._taken(made, store)
-                        return ""
-                    said = stripped(_words(done))
+                done = self.fetch_apart(remote, oids, "--filter=blob:none")
+                if done.returncode == 0:
+                    return ""
+                said = stripped(_words(done))
         return said
+
+    def fetch_apart(self, remote: Repository, oids: list[str], filtered: str) -> Completed:
+        """One `git fetch` of `oids` from `remote`, a promisor, run in an empty repository of the engine's own, and the pack
+        moved into the store once it succeeds (ADR-29.2.5). `filtered`, the `--filter` of what comes beside `oids`: with
+        none, git unpacks a small pack."""
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
+        store = self.store()
+        origin = objectview.Origin(self.shared_dir() / "config", self._whole_urls([remote]) if opened.is_root() else {})
+        included = () if opened.is_root() else ("-c", f"include.path={origin.config}")
+        with objectview.fetching(store, self.view(), origin) as made:
+            done = self._derived(options=(), apart=made)._run(
+                (*included, "-c", f"remote.{remote}.promisor=true", *_FETCH_APART, filtered, "--stdin", remote), _lines_of(oids))
+            if done.returncode == 0:
+                self._taken(made, store)
+        return done
 
     def _taken(self, made: Path, store: objectview.Store) -> None:
         """What was fetched into `made` put in the store. A folder of another account's that is in the way there is told as
@@ -1181,9 +1213,9 @@ class Git:
     def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], str]:
         """What git is started with for `args`, its environment and the folder it starts in: for the object view, for the
         repository of a fetch apart, or for the clone."""
-        options, env, own = self._placed(args)
+        options, env, folder, own = self._placed(args)
         if not opened.is_root():
-            return options, env, str(self.worktree)
+            return options, env, str(folder)
         return self._unplaced(options, env, str(self.worktree if own is None else own), own is not None)
 
     def _unplaced(self, options: list[str], env: dict[str, str], folder: str, own: bool
@@ -1198,26 +1230,31 @@ class Git:
         real = os.path.realpath(folder)
         if not self._finding and real != "/":
             env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(real)
-        for name in (OBJECT_DIRECTORY_ENV, ALTERNATES_ENV):
-            if name in env:
-                env[name] = os.pathsep.join(opened.from_folder(item, real) for item in env[name].split(os.pathsep))
+        if OBJECT_DIRECTORY_ENV in env:
+            env[OBJECT_DIRECTORY_ENV] = opened.from_folder(env[OBJECT_DIRECTORY_ENV], real)
+        if ALTERNATES_ENV in env:
+            from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
+            env[ALTERNATES_ENV] = objectview.renamed(env[ALTERNATES_ENV], lambda item: opened.from_folder(item, real))
         bare = ["-c", "safe.bareRepository=all"] if self._of_scope or own else []
         return [*bare, *options], env, folder
 
-    def _placed(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], Path | None]:
-        """What git is started with for `args`, its environment, and the git directory of the engine's own that it is
-        started for, None for the clone."""
+    def _placed(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], Path, Path | None]:
+        """What git is started with for `args`, its environment, the folder that it starts in, and the git directory of the
+        engine's own that it is started for, None for the clone. A fetch apart starts in the working tree, from which a
+        relative URL counts."""
         if self._in_view(args) or self._apart is not None:
             from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
             if self._apart is not None:
-                return list(args), objectview.fetch_environment(self._with_settings(), self._apart), self._apart
+                folder, named = objectview.named_from(self.worktree, self._apart)
+                return list(args), objectview.fetch_environment(self._with_settings(), named), folder, self._apart
             view = self.view()
-            return list(args), objectview.environment(self._env, view, self._objects()), view.path
+            return list(args), objectview.environment(self._env, view, self._objects(), self.worktree), view.within, view.path
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
         env = self._with_settings() if subcommand in REPOSITORY_SUBCOMMANDS else self._env
-        return [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], env, None
+        return ([*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], env, self.worktree, None)
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
@@ -1364,7 +1401,7 @@ class Git:
         if OBJECT_NAME.match(written):
             return self.resolve(written) if self.stored([f"{written}^{{commit}}"]) else None
         if written.startswith(":/"):
-            return self._youngest(written[2:], [oid for oid in (self._named("HEAD"), *self._listed().values()) if oid])
+            return self._youngest(written)
         parts = _REVISION.match(written)
         if parts is None:
             return None
@@ -1373,10 +1410,18 @@ class Git:
             oid = read[named] if read is not None and named in read else self._named(named)
         else:
             oid = self._written(named)
-        while oid is not None and (search := _SEARCH.search(way)) is not None:
-            start = self._walked(oid, way[:search.start()])
-            oid, way = None if start is None else self._youngest(search[1], [start]), way[search.end():]
-        return None if oid is None else self._walked(oid, way)
+        if _SEARCH not in way:
+            return None if oid is None else self._walked(oid, way)
+        walked = ""
+        for step in _steps(way):
+            if oid is None or step is None:
+                return None
+            if step.startswith(_SEARCH):
+                start = self._walked(oid, walked)
+                oid, walked = None if start is None else self._searched(f"{start}{step}"), ""
+            else:
+                walked += step
+        return None if oid is None else self._walked(oid, walked)
 
     def _written(self, name: str) -> str | None:
         """The id that git gives the short name `name` of a ref, a place in a reflog, a short id or a name of
@@ -1395,22 +1440,29 @@ class Git:
         question = oid + _PEELED.sub("", way)
         return self.resolve(question) if OBJECT_NAME.match(question) else None
 
-    def _youngest(self, text: str, starts: list[str]) -> str | None:
-        """The youngest commit that `starts` reach whose message matches `text`, as git reads it after `:/`."""
-        inverted = text.startswith("!-")
-        if text.startswith("!"):
-            if text[1:2] not in ("-", "!"):
-                return None
-            text = text[2:] if inverted else text[1:]
-        args = ("rev-list", "--max-count=1", "--extended-regexp", *(("--invert-grep",) if inverted else ()),
-                f"--grep={text}", "--stdin")
-        asked = _lines_of(starts)
+    def _youngest(self, written: str) -> str | None:
+        """The commit that `written`, `:/<text>`, names: git searches from `HEAD` and from each ref, so it is asked in a view
+        of its own that names them, gone once it is answered. Each of them is there first: git passes over one that is not."""
+        head, refs = self._named("HEAD"), self._listed()
+        self.objects([f"{oid}^{{commit}}" for oid in dict.fromkeys([*([head] if head else []), *refs.values()])])
+        from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
+
+        with scratch_directory() as views:
+            among = self._derived(views=Path(views))
+            objectview.name(among.view(), head, refs)
+            return among._searched(written)
+
+    def _searched(self, written: str) -> str | None:
+        """The commit that `written`, a search of a message by its text, names, as git itself finds it: no other reading of
+        the text gives the same one. None where it finds none, or where one line cannot carry the text."""
+        if not _batchable(written):
+            return None
+        args, asked = ("cat-file", "--batch-check"), f"{written}\n".encode("utf-8", "surrogateescape")
         done = self._run(args, asked)
-        if done.returncode != 0 and not _named_objects(_words(done)):
-            return None  # no regular expression
         if _unanswered(args, done):
             done = self._fetched(args, asked, done)
-        return done.text.strip() or None
+        found = _FOUND_COMMIT.fullmatch(done.stdout)
+        return None if found is None else found[1].decode("ascii")
 
     def head_holds(self, path: str) -> bool:
         """Whether the commit of `HEAD` holds `path`: the question of a client, which has no engine, asked through a view of
@@ -1788,7 +1840,8 @@ class Git:
         from . import repair  # a failure's alone
 
         unset, file = repair.Unset.of(self.environment.variables), self.git_path(ref)
-        leads = repair.at_git_dir(file.parents[ref.count("/")]) if unset.first else ""
+        holder = file.parents[ref.count("/")]
+        leads = repair.at_git_dir(holder) if unset.first else ""
         if ref == "HEAD" and not self._of_scope:
             return f"name the branch of this worktree again: {unset.first}git {leads}symbolic-ref HEAD refs/heads/<branch>{unset.last}"
         find = ""
@@ -1796,7 +1849,7 @@ class Git:
             again = "tessr system fetch"
         elif ref.startswith("refs/remotes/"):
             remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
-            stands = f"-C {operand(os.path.abspath(self.worktree))} {leads}" if leads else ""
+            stands = repair.at_git_dir(holder, Path(os.path.abspath(self.worktree))) if leads else ""
             again = f"git {stands}fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
         else:
             known = self._last_known(ref)
@@ -1820,9 +1873,31 @@ class Git:
 
     def _last_logged(self, ref: str) -> str | None:
         """The id that the last line of `ref`'s reflog gives it."""
-        lines = (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").splitlines()
-        fields = lines[-1].split(" ", 2) if lines else []
-        return fields[1] if len(fields) > 1 and _NAMED_ID.fullmatch(fields[1]) and fields[1].strip("0") else None
+        entries = self.reflog(ref)
+        return entries[-1][0] if entries else None
+
+    def reflog(self, ref: str) -> list[tuple[str | None, str]]:
+        """The entries of `ref`'s reflog, the oldest first: the id that each gives the ref, None for none, and its words. Read
+        from its file: `git log -g` looks a ref up, which no view holds, and in the clone it fetches what it lacks. A clone
+        of the `reftable` format has no such file: git reads its log there, and fetches nothing."""
+        kept = self.private_file(f"logs/{ref}")
+        if kept is None:
+            return self._reftable_log(ref) if clonefiles.is_folder(self.git_path("reftable")) else []
+        entries: list[tuple[str | None, str]] = []
+        for line in kept.decode("utf-8", "replace").split("\n"):
+            fields, _, words = line.partition("\t")
+            oid = [*fields.split(" ", 2), "", ""][1]
+            if line:
+                entries.append((oid if _NAMED_ID.fullmatch(oid) and oid.strip("0") else None, words))
+        return entries
+
+    def _reftable_log(self, ref: str) -> list[tuple[str | None, str]]:
+        """`reflog` as git tells it, which starts at the newest entry; none where git cannot tell all of it. Each git that
+        knows the format knows the option."""
+        done = self.run("--no-lazy-fetch", "reflog", "show", "--no-show-signature", "--format=%H%x09%gs", ref, "--")
+        if done.returncode != 0:
+            return []
+        return [(oid, words) for oid, _, words in (line.partition("\t") for line in reversed(done.lines))]
 
     # -- object writes ------------------------------------------------------
 
@@ -1889,7 +1964,10 @@ then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an ind
 the objects the repository holds."""
 _REVISION = re.compile(r"(?P<named>(?:@\{[^}]*\}|[^\^~:])+)(?P<way>.*)\Z", re.DOTALL)
 """A revision that a user writes: the name that it starts with, then the operators that lead from there."""
-_SEARCH = re.compile(r"\^\{/([^}]*)\}")
+_SEARCH = "^{/"
+"""What opens the operator `^{/<text>}`, which leads to the youngest commit whose message holds the text."""
+_LAST_STEP = re.compile(r"(.*)(\^\{.*\}|[\^~][0-9]*)", re.DOTALL)
+_FOUND_COMMIT = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) commit [0-9]+\n")
 _PEELED = re.compile(r"\^\{(?:object)?\}")
 _QUESTION = re.compile(r"(?P<oid>[0-9a-f]+)(?P<chain>[^:]*)(?::(?P<path>.*))?\Z", re.DOTALL)
 _OPERATOR = re.compile(r"\^\{(\w+)\}|([\^~])([0-9]*)")
@@ -2013,6 +2091,17 @@ def _session() -> dict:
     if os.name != "nt":
         return {"start_new_session": True}
     return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | CREATE_SUSPENDED}
+
+
+def _steps(way: str) -> list[str | None]:
+    """The operators of `way`, in their order, split from the end as git splits them, since the text of a search can hold
+    a brace; None first where it starts with none."""
+    steps: list[str | None] = []
+    while way:
+        found = _LAST_STEP.fullmatch(way)
+        way, step = ("", None) if found is None else found.groups()
+        steps.insert(0, step)
+    return steps
 
 
 def _batchable(question: str) -> bool:
@@ -2230,6 +2319,11 @@ _OVERLAY: contextvars.ContextVar[dict[str, str | None] | None] = contextvars.Con
                                                                                        default=None)
 """The refs a plan read from the remote without moving one (ADR-26.2.24.3), by full name, None for a ref the remote
 no longer holds: within `overlaid`, `Git.resolve` and `Git.refs` answer them in place of the clone's."""
+
+
+def reads_overlaid() -> bool:
+    """Whether the caller reads refs that the clone does not hold (`overlaid`), as a plan does."""
+    return _OVERLAY.get() is not None
 
 
 class overlaid:

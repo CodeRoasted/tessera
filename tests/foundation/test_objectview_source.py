@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from support.catfile import commit_of, log_this_process
+from support.catfile import commit_of, git_dir_of, log_this_process
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import loose
 from support.objectview import unguarded
-from support.world import SRC, write_lf
+from support.world import SRC, write_lf, deletable
 
 from tessr.foundation import gitio
 from tessr.foundation.errors import TesseraError
@@ -39,6 +39,7 @@ HOLDS = {"citations/uncommitted.py": "the commit of uncommitted text: the trees 
          "recovery/purge.py": "a plan, after its fetch, for each commit that the remote listed",
          "recovery/reset.py": "a plan and its mark, for a head that the clone may have pruned",
          "engine/service.py": "a sync, after its fetch, for each commit that the remote listed",
+         "registries/held_head.py": "the Ledger heads that git may have thrown away since a run found them",
          "registries/allocator.py": "the reads of the High-water mark and of a floor",
          "registries/ledger.py": "the reads of the clear's witness",
          "citations/horizon.py": "the read of a Horizon, for a commit that a shallow clone may not have",
@@ -115,7 +116,7 @@ def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
         calls = [call for call in log.calls(os.getpid()) if name in call["argv"]]
         assert calls, f"git {name} was not started"
         for call in calls:  # one that fails is never asked again elsewhere
-            viewed = "/tessera/view/" in Path(call["env"].get("GIT_DIR", "")).as_posix()
+            viewed = "/tessera/view/" in git_dir_of(call).as_posix()
             if viewed is not (name in OBJECT_COMMANDS):
                 bad.append(f"git {name} runs in {'the view' if viewed else 'the clone'}")
             if not viewed and (lacks := unguarded(call["env"])):
@@ -138,7 +139,7 @@ def test_no_object_command_ran_in_a_clone_that_holds_every_object(world, monkeyp
     assert [item is None for item in found] == [False, True, True, True, True, True, True]
     commands = [call for call in log.calls(os.getpid()) if OBJECT_COMMANDS & set(call["argv"])]
     assert commands, "no object command was started"
-    assert [call["argv"] for call in commands if "/tessera/view/" not in Path(call["env"].get("GIT_DIR", "")).as_posix()] == []
+    assert [call["argv"] for call in commands if "/tessera/view/" not in git_dir_of(call).as_posix()] == []
 
 
 @pytest.mark.parametrize("name", ["shortlog", "archive", "rev-list-x"])
@@ -165,7 +166,7 @@ def test_a_commit_whose_tree_is_lacking_answers_once_it_is_fetched_or_is_refused
         repo = partial_clone(world, source, "lossy", "tree:0")
     else:
         repo = whole_clone(world, source, "lossy")
-        loose(world, repo / ".git")[tree].unlink()
+        deletable(loose(world, repo / ".git")[tree]).unlink()
     world.sandbox_this_process(monkeypatch)
     git = Git(repo)
     if clone == "partial":

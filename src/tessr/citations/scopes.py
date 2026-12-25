@@ -20,7 +20,7 @@ from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import environment as environments
 from ..foundation import clonefiles, gitio, objectview
-from ..foundation.gitio import Git, scope_repository, stripped
+from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import read_bytes, remove, remove_tree, write_atomic
 from ..foundation.opened import Misplaced, is_root, make_folder
 from ..foundation.slug import casefold
@@ -389,7 +389,8 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
         if is_root():
             _empty_store(path)
     if not clonefiles.is_file(path / "HEAD"):
-        made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
+        make_folder(path)
+        made = Git(path, extra_env=ITSELF).run("init", "--bare", "-q")
         if made.returncode != 0:
             return _failed(git, scope, first_error(made.stderr))
     held = store_git(path)

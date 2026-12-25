@@ -250,6 +250,8 @@ class GitLog:
         assert real is not None, "no git on PATH"
         self.env = {"PATH": path_first(self.bin, os.environ["PATH"]), "TESSR_TEST_GIT_LOG": str(self.log),
                     "TESSR_TEST_REAL_GIT": real, "PYTHONPATH": str(SRC)}
+        self.last_mint = 0.0
+        """How long the last mint took, in seconds, as its caller saw it."""
 
     def case(self, mode: str | None, k: int = 0, only: int | None = None) -> None:
         """What every `git cat-file --batch` started from now on does (None: relay unaltered), or the one that starts
@@ -319,6 +321,13 @@ def plumbing(world: World, repo: Path, *args: str, data: bytes = b"") -> str:
     proc = run_bounded(["git", *args], cwd=repo, env=world.env, input=data, capture_output=True)
     assert proc.returncode == 0, f"git {' '.join(args)}: {proc.stderr!r}"
     return proc.stdout.decode("utf-8").strip()
+
+
+def git_dir_of(call: dict) -> Path:
+    """The git directory that a call of the log was given: its `GIT_DIR`, from the folder that `-C` names."""
+    argv = call["argv"]
+    started = argv[1] if argv[:1] == ["-C"] else ""
+    return Path(os.path.realpath(Path(call["cwd"], started, call["env"].get("GIT_DIR", ".git"))))
 
 
 def commit_of(world: World, files: dict[bytes, bytes], name: str = "names") -> tuple[Path, str]:

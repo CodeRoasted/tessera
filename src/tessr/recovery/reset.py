@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -29,6 +30,7 @@ from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
 from ..registries.allocator import Allocator, lease, restoring
+from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -37,6 +39,7 @@ from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_
                                  ref_epoch)
 from ..registries.returning import gone_next
 from ..registries.trees import CommitTree
+from .standing import Record, Standing
 
 DIGEST_HEX = 16
 UNNUMBERED = "unnumbered"
@@ -118,6 +121,8 @@ class Plan:
     acts: tuple[ledger.Recorded, ...] = ()
     """The acts E records, each Entry's and name's generations read from the heads it joins (`ledger.joined_acts`,
     ADR-34.2.4)."""
+    mark: str | None = None
+    """This clone's mark as the plan judged it, None for none."""
 
     @property
     def empty(self) -> bool:
@@ -158,18 +163,18 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
 
 
 def unmoved(state: DesiredState) -> tuple[str, str]:
-    """What an atomic push that deletes a Ledger carries beside its deletions, a lease and a refspec, so that it lands
-    only while the default branch still stands at the commit read, `state.coordinate`, whose configuration says the
-    Ledger is dead (ADR-13.2). git compares both with what the remote advertises to that very push: where the branch
-    stands there still, it is up to date and nothing is sent for it; where it moved, the lease is stale, and
-    `--atomic` refuses every other ref with it. So the push never writes the branch."""
+    """What the atomic push of a red button carries beside its own refs, a lease and a refspec, so that it lands only while
+    the default branch still stands at the commit read, `state.coordinate`, whose configuration says that the Ledger is dead,
+    or whose documents say which numbers are theirs (ADR-13.2). git compares both with what the remote advertises to that
+    very push: where the branch stands there still, it is up to date and nothing is sent for it; where it moved, the lease
+    is stale, and `--atomic` refuses every other ref with it. So the push never writes the branch."""
     name = f"refs/heads/{state.default_branch}"
     return f"--force-with-lease={name}:{state.coordinate}", f"{state.coordinate}:{name}"
 
 
 def verified(state: DesiredState) -> str:
-    """`unmoved` in Local mode: the line of the `update-ref --stdin` transaction that deletes a Ledger which verifies
-    the default branch at the commit read, so that a commit made at any moment before it stops every deletion."""
+    """`unmoved` in Local mode: the line of a red button's `update-ref --stdin` transaction which verifies the default
+    branch at the commit read, so that a commit made at any moment before it stops every write."""
     return f"verify refs/heads/{state.default_branch} {state.coordinate}\n"
 
 
@@ -197,13 +202,13 @@ def _only_deleted(remote_head: str | None, parents: list[tuple[str, str, LedgerH
     return remote_head is None and len(parents) == 1 and parents[0][2] is not None and floor == parents[0][2].counter
 
 
-def states_number(registry: Registry, row: Row) -> bool:
-    """Whether the row's locator states its number: a directory registry's template numbers the file n,
-    or a file registry's row key is the id."""
-    if registry.is_file:
-        return row.locator == LOCATOR_MARK + registry.entry_id(row.number)
-    outcome = registry.template.parse(row.locator)
-    return outcome.kind == NUMBERED and outcome.number == row.number
+def numbered_by(registry: Registry, locator: str, number: int) -> bool:
+    """Whether the configuration of `registry` reads `number` at the place `locator`: its template in the name of a file, or
+    the id that keys a row."""
+    if registry.is_file or locator.startswith(LOCATOR_MARK):
+        return locator.startswith(LOCATOR_MARK)
+    outcome = registry.template.parse(locator)
+    return outcome.kind == NUMBERED and outcome.number == number
 
 
 def _stated_counter(git: Git, commit: str) -> int | None:
@@ -214,13 +219,17 @@ def _stated_counter(git: Git, commit: str) -> int | None:
 
 class Reset:
     def __init__(self, git: Git, runtime: Runtime, state: DesiredState, index: DerivedIndex,
-                 view: Callable[[], dict[str, LedgerHead | None]]):
+                 view: Callable[[], dict[str, LedgerHead | None]], known: Known | None = None):
+        """`known`, what the engine knows of the Ledger commits of its clone."""
         self.git = git
         self.runtime = runtime
         self.state = state
         self.index = index.reading()
         self.view = view
+        self.known = known
         self._records: dict[str, str] = {}
+        self._above: dict[str, tuple[str, ...]] = {}
+        """The parents of each commit that a history read so far reaches (`_histories`)."""
 
     def _put_back(self, key: str, seen: str) -> str:
         """The `next` of a plan that has only `key`'s last-seen head to put back: the push, where a floor or the clear's
@@ -229,6 +238,15 @@ class Reset:
             return restoring(self.state, key, seen, None)
         return gone_next(self.git, self.state, key)
 
+    @staticmethod
+    def _raising(key: str, request: Request, greatest: int) -> str:
+        """The `next` of a plan whose `--floor` stands at or below `greatest`, a number it reads: the command typed, with a
+        greater one."""
+        typed = [*(f"--include {operand(name)}" for name in request.include),
+                 *(["--unknown released"] if request.unknown == "released" else []), f"--floor <a number above {greatest}>", "--plan"]
+        return (f"raise --floor above {greatest}, the greatest number this plan reads: tessr ledger reset {operand(key)} "
+                f"{' '.join(typed)}")
+
     def _ended(self, key: str) -> bool:
         """Whether a purge or a clear recorded the end of `key`'s Ledger: by the remote's own records as `_remote` read them,
         since a clone's clear deletes its view, and by this clone's in Local mode."""
@@ -236,16 +254,23 @@ class Reset:
         return allocator.ended(key, None if self.state.local_mode else
                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
 
-    def _mark(self, key: str, remote_head: str | None) -> dict[str, Any] | None:
-        """This clone's mark of `key`; where the Ledger is gone, the head of the view when it is newer, which git's own
-        fetch brought and no command read. No mark moves: a plan writes none."""
-        mark = self.runtime.high_water().get(key)
-        if remote_head is not None or self.state.local_mode:
-            return mark
-        ref = f"{ledger.FETCHED_PREFIX}{self.state.remote}/{key}"
-        viewed = self.git.refs(ref).get(ref)
-        newer = None if viewed is None else Allocator(self.git, self.runtime, self.state).ahead(key, viewed)
-        return mark if newer is None else {"ledger": newer.head, "counter": newer.counter}
+    def _refuse_unjoined(self, registry: Registry | GlobalRegistry, request: Request, remote_head: str | None,
+                         history: Collection[str], numbers: set[int]) -> None:
+        """Refuse a plan while git still holds in this clone a head of the Ledger, outside the joined `history`, that records a
+        number none of its commits does (`numbers`, ADR-2.2, *A reset asks which*): the Ledger lost it, or its owner took it
+        back. `--include` joins one, and `--unknown released` leaves out the others."""
+        if request.unknown == "released":
+            return
+        allocator = Allocator(self.git, self.runtime, self.state, known=self.known)
+        held = allocator.beside(registry.key, ledger.read_head(self.git, remote_head) if remote_head is not None else None,
+                                {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        left = tuple((head.commit, unjoined) for head in held.heads if head.rows and head.commit not in history
+                     and (unjoined := head.numbers - numbers))
+        if left:
+            choice = Choice(registry.key, registry.prefix, left)
+            raise fail("E-RESET-HISTORY", ledger.ledger_ref(registry.key), "git still holds in this clone what no joined history "
+                       f"records{choice.mixed}", "each such ledger head joined, or left out on purpose", choice.found,
+                       choice.next(None if request.floor is None else str(request.floor), request.include))
 
     # -- reading ---------------------------------------------------------------------------------------------
 
@@ -336,7 +361,10 @@ class Reset:
         newest commit): (counter, epoch, rows); each blob is read once."""
         if not tips:
             return {}
-        commits = self.git.check("rev-list", *tips).text.split()
+        above = {commit: tuple(parents) for commit, *parents in
+                 (line.split() for line in self.git.check("rev-list", "--parents", *tips).lines)}
+        self._above.update(above)
+        commits = list(above)
         specs = [f"{commit}:{name}" for commit in commits for name in ("counter", "epoch", "entries")]
         ids = self.git.object_ids(specs)
         blobs = sorted({found[0] for found in ids.values() if found is not None and found[1] == "blob"})
@@ -398,7 +426,7 @@ class Reset:
         key = registry.key
         self.runtime.high_water()  # a file that does not read is refused before any fetch (AC-451)
         remote_head, remote_resets = self._remote(key)
-        mark = self._mark(key, remote_head)
+        mark = self.runtime.high_water().get(key)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
@@ -422,6 +450,7 @@ class Reset:
                 if w1[0] is None or value > w1[0]:
                     w1 = (value, commit)
             numbers.update(row.number for row in rows)
+        self._refuse_unjoined(registry, request, remote_head, history, numbers)
         top_counter = max((counter for counter, _, _ in history.values()), default=None)
         if mark is not None and (seen_missing or top_counter is None or mark["counter"] > top_counter):
             if request.unknown != "released":
@@ -434,7 +463,12 @@ class Reset:
             value = max((reset_history[commit][0] for commit in reachable if commit in reset_history), default=None)
             if value is not None and (w3[0] is None or value > w3[0]):
                 w3 = (value, label)
+        read = ledger.read_heads(self.git, read_from)
+        heads = [read[commit] for commit in read_from
+                 if not any(commit != other and self.git.is_ancestor(commit, other) for other in read_from)]
         joining = isinstance(registry, GlobalRegistry)
+        if not joining:
+            registry = self._reading(registry, heads)
         w4 = (None, None) if joining else self._tips(registry)
         w5 = (request.floor, "--floor") if request.floor is not None else (None, None)
         witnesses = [w1, w2, w3, w4, w5]
@@ -442,18 +476,17 @@ class Reset:
         set_by = next((WITNESSES[index][0] for index, (value, _) in enumerate(witnesses) if value == floor),
                       "counter_start")
         others = max([registry.counter_start - 1, *(value for value, _ in witnesses[:-1] if value is not None)])
-        gone = remote_head is None and bool(parents) and not self._ended(key)
-        stopped = gone and (request.floor is None or request.floor <= others)
-        lost = (remote_head is None and not parents and mark is not None and not self._ended(key)
-                and request.floor is not None and request.floor > others)
+        absent = remote_head is None and (bool(parents) or mark is not None) and not self._ended(key)
+        raising = (self._raising(key, request, others) if absent and request.floor is not None and request.floor <= others
+                   else None)
+        gone = absent and bool(parents)
+        stopped = gone and (request.floor is None or raising is not None)
+        lost = absent and not parents and request.floor is not None and raising is None
         epoch = 1 + max([0, *(item[1] for item in history.values()), *(item[1] for item in reset_history.values()),
                          *(epoch for _, epoch in resets.values() if epoch is not None)])
 
-        read = ledger.read_heads(self.git, read_from)
-        heads = [read[commit] for commit in read_from
-                 if not any(commit != other and self.git.is_ancestor(commit, other) for other in read_from)]
         common = {"plan": True, "registry": key, "mode": "local" if self.state.local_mode else "remote",
-                  "remote": self.state.remote, "epoch": epoch,
+                  "remote": self.state.remote, "read": self.state.coordinate, "epoch": epoch,
                   "parents": [{"commit": commit, "counter": head.counter, "source": source} if head is not None else
                               {"commit": commit, "counter": _stated_counter(self.git, commit), "source": source,
                                "ledger": False, "rows_from": list(unread[commit])}
@@ -462,19 +495,18 @@ class Reset:
                                  "source": source} for index, (value, source) in enumerate(witnesses)],
                   "floor": floor, "floor_set_by": set_by}
         if joining:
-            return self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
-                                epoch, gone, stopped, lost)
-        rows, kept, retired, removed, released, carried = self._rows(registry, heads, history, numbers,
-                                                                      _only_deleted(remote_head, parents, floor))
+            return replace(self._joined(request, registry, common, remote_head, parents, unread, read_from, heads, floor,
+                                        epoch, gone, stopped, lost, raising), mark=seen)
+        rows, kept, retired, removed, released, carried, by_path = self._rows(
+            registry, heads, history, numbers, _only_deleted(remote_head, parents, floor))
         if request.unknown == "released":
             for number in range(1, floor + 1):
                 if number not in numbers:
                     rows[number] = Row(number, RELEASED, "", "")
                     released.append((number, UNKNOWN))
         released.sort()
-        documents = self._documents(registry, [row for number, _ in released for head in heads
-                                               if (row := head.row(number)) is not None and row.locator],
-                                    tuple(rows.values()))
+        documents = self._documents(registry, [row for number, _ in released for row in (
+            *(head.row(number) for head in heads), rows[number]) if row is not None and row.locator], tuple(rows.values()))
         for number, reason in released:
             if reason in (TWICE, UNNUMBERED):
                 rows[number] = replace(rows[number], blob=documents[rows[number].locator].blob(self.git,
@@ -493,6 +525,8 @@ class Reset:
         plan = {
             **common,
             "kept": [registry.entry_id(number) for number in kept],
+            "kept_by_path": [{"id": registry.entry_id(number), "number": number,
+                              "path": place if registry.is_file else registry.repo_path(place)} for number, place in by_path],
             "retired": [registry.entry_id(number) for number in retired],
             "removed": [registry.entry_id(number) for number in removed],
             "released": [{"id": registry.entry_id(number), "number": number, "reason": reason,
@@ -500,7 +534,7 @@ class Reset:
                          for number, reason in released],
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([self._put_back(key, parents[0][0]) if restorable else "nothing to do"] if empty else
+            "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
                      ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
@@ -513,17 +547,18 @@ class Reset:
                     tuple(rows[number] for number in sorted(rows)), floor, epoch, prefixes,
                     tuple(sorted(successors.items())), tuple(number for number, _ in released),
                     tuple(sorted({pair for head in heads for pair in head.drafts})), tuple(read_from),
-                    acts=ledger.joined_acts(heads, rows.values(), (), lambda head, row: row.number))
+                    acts=ledger.joined_acts(heads, rows.values(), (), lambda head, row: row.number), mark=seen)
 
     def _joined(self, request: Request, registry: GlobalRegistry, common: dict[str, Any], remote_head: str | None,
                 parents: list[tuple[str, str, LedgerHead | None]], unread: dict[str, tuple[str, ...]],
                 read_from: list[str], heads: list[LedgerHead], floor: int, epoch: int, gone: bool, stopped: bool,
-                lost: bool) -> Plan:
+                lost: bool, raising: str | None) -> Plan:
         """The plan of a reset of the Global registry (ADR-34.2.4): the join of its histories by their names
         (`join.join`) in place of the rows rule, which would release every global entry for stating no number. The
         branch tips' declarations give rule 5's names; `--unknown released` releases each number at or below the floor
         no history records, as for any Registry. `gone`, `stopped` and `lost`, a deleted Ledger whose history this clone
-        holds no more and that `--floor` starts above every number it knows of, are `plan`'s."""
+        holds no more and that `--floor` starts above every number it knows of, are `plan`'s, and so is `raising`, the
+        `next` where `--floor` is too low."""
         from ..registries.names import declared_at
         from . import join as joining
 
@@ -570,7 +605,7 @@ class Reset:
             "nameless": [registry.entry_id(number) for number in joined.nameless],
             "declared": list(joined.declared),
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do"]
+            "next": ([raising or (self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do")]
                      if empty else ["tessr check --tree default"]),
             "steps": [], "empty": empty, **(self._unseen(registry, heads, rows, counter) if gone and not stopped else {}),
         }
@@ -669,84 +704,99 @@ class Reset:
                    f"every reachable ledger at counter {top if top is not None else 'none'}",
                    f"{fetch}; if that history is lost, add --unknown released")
 
-    @staticmethod
-    def _rows(registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
+    def _reading(self, registry: Registry, heads: list[LedgerHead]) -> Registry:
+        """`registry` with every other prefix a joined history records as a former one, read so by the state from here on:
+        the clone's view may hold none of those histories."""
+        former = tuple(dict.fromkeys(prefix for head in heads for prefix in head.prefixes if prefix != registry.prefix))
+        registry = registry.reading(former)
+        self.state = replace(self.state, registries={**self.state.registries, registry.key: registry})
+        return registry
+
+    def _records_of(self, number: int, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]]
+                    ) -> list[Record]:
+        """What each joined history records of `number` last; for one that no head records, each row that a commit of them
+        recorded, with the newest such commit."""
+        records = [(head.commit, row) for head in heads if (row := head.row(number)) is not None]
+        if records:
+            return records
+        found: dict[Row, str] = {}
+        for commit, (_, _, rows) in history.items():
+            found.update((row, commit) for row in rows if row.number == number and row not in found)
+        return [(commit, row) for row, commit in found.items()]
+
+    def _rows(self, registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
               numbers: set[int], whole: bool = False):
-        """Every number of H gets exactly one row of E, judged on each history's latest record; with `whole`
-        (`_only_deleted`), a row whose document states no number is kept."""
+        """Every number of H gets exactly one row of E, judged on each history's latest record (ADR-13.2, *The rows rule*):
+        an ending in any history stands, and an active number is released where two documents hold it, or where its own
+        states another or none; with `whole` (`_only_deleted`), it is kept whatever its document states. Answered with each
+        number kept by its path alone, with that path's locator."""
+        tree = None if self.state.coordinate is None else CommitTree(self.git, "default", self.state.coordinate)
+        standing = Standing(self.git, self.index, registry, tree, self._above,
+                            {commit: rows for commit, (_, _, rows) in history.items()})
         rows: dict[int, Row] = {}
         kept: list[int] = []
+        by_path: list[tuple[int, str]] = []
         retired: list[int] = []
         removed: list[int] = []
         released: list[tuple[int, str]] = []
         carried: list[int] = []
         for number in sorted(numbers):
-            records = [row for head in heads if (row := head.row(number)) is not None]
-            if not records:
-                records = list(dict.fromkeys(row for commit in sorted(history) for row in history[commit][2]
-                                             if row.number == number))
-            if len({row.locator for row in records}) > 1:
-                rows[number] = replace(records[0], state=RELEASED)
-                released.append((number, TWICE))
-            elif all(row.state == RELEASED for row in records):
-                rows[number] = records[0]
-                carried.append(number)
-            elif any(row.state == RELEASED for row in records):
-                rows[number] = next(row for row in records if row.state == RELEASED)
-                released.append((number, EARLIER))
-            elif any(row.state == RETIRED for row in records):
-                rows[number] = next(row for row in records if row.state == RETIRED)
+            records = self._records_of(number, heads, history)
+            ended = {row.state: row for _, row in reversed(records)}
+            if RETIRED in ended and RELEASED not in ended:
+                rows[number] = replace(ended[RETIRED], locator=standing.place_since(records) or ended[RETIRED].locator)
                 retired.append(number)
-            elif any(row.state == REMOVED for row in records):
-                rows[number] = next(row for row in records if row.state == REMOVED)
+                continue
+            place = standing.one_place(records)
+            commit, row = next((record for record in records if record[1].locator == place), records[0])
+            if place is None:
+                rows[number] = replace(row, state=RELEASED)
+                released.append((number, TWICE))
+            elif ended.keys() == {RELEASED}:
+                rows[number] = row
+                carried.append(number)
+            elif RELEASED in ended:
+                rows[number] = ended[RELEASED]
+                released.append((number, EARLIER))
+            elif REMOVED in ended:
+                rows[number] = ended[REMOVED]
                 removed.append(number)
-            elif whole or states_number(registry, records[0]):
-                rows[number] = records[0]
+            elif whole:
+                rows[number] = row
                 kept.append(number)
+            elif (stated := standing.stated_at((commit, row))) is not None:
+                rows[number] = row
+                kept.append(number)
+                if not numbered_by(registry, stated, number):
+                    by_path.append((number, stated))
             else:
-                rows[number] = replace(records[0], state=RELEASED)
+                rows[number] = replace(row, state=RELEASED)
                 released.append((number, UNNUMBERED))
-        return rows, kept, retired, removed, released, carried
+        return rows, kept, retired, removed, released, carried, by_path
 
     def _citations(self, released: set[str]) -> list[dict[str, Any]]:
         """The default branch's citations of every released id: what `check` refuses once the reset lands."""
-        return self._cited(released.__contains__, self.state.coordinate) if released else []
+        return self._cited(released.__contains__) if released else []
 
     def _unseen(self, registry: Registry | GlobalRegistry, heads: list[LedgerHead], rows: dict[int, Row], floor: int
                 ) -> dict[str, Any]:
         """What a reset of a Ledger that is gone cannot list (ADR-2.2, *What was given after this clone's head has no
         row*): `last`, the last number it knows, and `unseen`, the only trace of the later ones, each Citation on the
-        default branch of a number at or below `floor` with no row. The branch is read where the remote holds it now: this
-        clone may have fetched nothing since they landed."""
+        default branch, as the remote holds it, of a number at or below `floor` with no row."""
         prefix = f"{registry.prefix}-"
 
         def given(entry_id: str) -> bool:
             number = entry_id.removeprefix(prefix)
             return entry_id.startswith(prefix) and number.isdigit() and int(number) <= floor and int(number) not in rows
 
-        return {"last": registry.entry_id(max(head.counter for head in heads)), "unseen": self._cited(given, self._landed_tip())}
+        return {"last": registry.entry_id(max(head.counter for head in heads)), "unseen": self._cited(given)}
 
-    def _landed_tip(self) -> str | None:
-        """The default branch's commit on the remote, its objects fetched and no ref written; this clone's in Local mode."""
-        if self.state.local_mode:
-            return self.state.coordinate
-        remote, branch = self.state.remote, f"refs/heads/{self.state.default_branch}"
-        listed = self.git.run("ls-remote", remote, branch)
-        if listed.returncode != 0:
-            raise remote_error(remote, "reading the default branch failed", listed)
-        tip = next((line.partition("\t")[0] for line in listed.lines if line.endswith(f"\t{branch}")), None)
-        if tip is not None and not self.git.has_commit(tip):
-            fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote, branch)
-            if fetched.returncode != 0 or not self.git.has_commit(tip):
-                raise remote_error(remote, "fetching the default branch failed", fetched)
-        return tip
-
-    def _cited(self, wanted: Callable[[str], bool], tip: str | None) -> list[dict[str, Any]]:
-        """The citations, in the default branch's tree at `tip`, of each entry id `wanted` holds for (UGD-8.2's table), in
-        path then line order."""
-        if tip is None:
+    def _cited(self, wanted: Callable[[str], bool]) -> list[dict[str, Any]]:
+        """The citations, in the default branch's tree at the commit read, of each entry id `wanted` holds for (UGD-8.2's
+        table), in path then line order."""
+        if self.state.coordinate is None:
             return []
-        tree = CommitTree(self.git, "default", tip)
+        tree = CommitTree(self.git, "default", self.state.coordinate)
         heads = self.view()
         judgements = {key: judge(self.git, reg, heads[key], tree, self.index)
                       for key, reg in self.state.registries.items()}
@@ -796,14 +846,17 @@ class Reset:
     def push(self, commit: str, old: str | None, alloc: str, created: str) -> Completed:
         """Both refs in one transaction without force: an atomic push, each ref naming the value the plan read, `old`
         for the Ledger and none for the epoch's reset ref (`allocator.lease`, ADR-2.2), so a Ledger forced back or
-        deleted since takes nothing; or in local mode one `update-ref --stdin` transaction; refused `E-DRAFT-SHARED`
-        in a drafting tree (`moves.guard_shared`)."""
+        deleted since takes nothing, and which lands only while the default branch stands where the plan read it (`unmoved`);
+        or in local mode one `update-ref --stdin` transaction that verifies the same (`verified`); refused
+        `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
         moves.guard_shared(self.git, "tessr ledger reset", self.state)
         if self.state.local_mode:
             update = f"update {alloc} {commit} {old}\n" if old else f"create {alloc} {commit}\n"
-            return self.git.run("update-ref", "--stdin", input_bytes=(update + f"create {created} {commit}\n").encode())
-        return self.git.run("push", "--atomic", "--porcelain", lease(alloc, old), lease(created, None),
-                            self.state.remote, f"{commit}:{alloc}", f"{commit}:{created}")
+            return self.git.run("update-ref", "--stdin", input_bytes=(
+                verified(self.state) + update + f"create {created} {commit}\n").encode("utf-8", "surrogateescape"))
+        held, branch = unmoved(self.state)
+        return self.git.run("push", "--atomic", "--porcelain", lease(alloc, old), lease(created, None), held,
+                            self.state.remote, f"{commit}:{alloc}", f"{commit}:{created}", branch)
 
     def _holds(self, commit: str, alloc: str, head: str | None) -> bool:
         """Whether the Ledger ref `alloc`, read back at `head`, holds the reset commit `commit` (ADR-2.2, *Never
@@ -832,7 +885,7 @@ class Reset:
             remote = self.state.remote
             self.git.check("update-ref", f"refs/tessera/fetched/{remote}/{key}", commit)
             self.git.check("update-ref", f"{fetched_reset_prefix(remote, key)}{plan.epoch}", commit)
-        self.runtime.set_high_water(key, commit, plan.counter)
+        Allocator(self.git, self.runtime, self.state).reset_mark(key, commit, plan.counter, plan.mark)
 
     def _lost(self, key: str, plan: Plan, commit: str, alloc: str, created: str, result: Completed,
               back: dict[str, str | None]) -> TesseraError:
@@ -850,6 +903,10 @@ class Reset:
             return fail("E-RESET-MOVED", alloc, "the ledger moved before the reset landed; nothing of this reset landed",
                         f"{alloc} at {plan.remote_head or 'no ref'} and no {created}", shown,
                         f"plan it again, read it, and confirm the new digest: tessr ledger reset {key} --plan")
+        moved = branch_moved(self.git, self.state, "E-RESET-MOVED", "the reset",
+                             f"plan it again, read it, and confirm the new digest: tessr ledger reset {key} --plan")
+        if moved is not None:
+            return moved
         refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
         refused = ("the local ledger and reset refs could not be updated" if self.state.local_mode
                    else "the remote refused the reset push")

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from support.recovery import cleared
+from support.regressed import rejoined, restored
 from support.serving import as_a_command
 from support.world import EXAMPLE_REGISTRIES, local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
@@ -430,7 +431,7 @@ def test_a_first_push_that_landed_and_was_built_upon_before_its_read_back_is_won
 
 def forced_back(world, remote, held):
     world.git(remote, "update-ref", REF, world.git(remote, "rev-parse", f"{held}^"), held)
-    return f"restore it with: git push origin {held}:{REF}"
+    return restored(held, REF)
 
 
 def deleted(world, remote, held):
@@ -442,7 +443,7 @@ def deleted(world, remote, held):
 def another_history(world, remote, held):
     tree = world.git(remote, "rev-parse", f"{held}^{{tree}}")
     world.git(remote, "update-ref", REF, world.git(remote, "commit-tree", tree, "-m", "another history"), held)
-    return "tessr ledger reset dec --plan"
+    return rejoined("dec")
 
 
 @pytest.mark.parametrize("change", [forced_back, deleted, another_history], ids=lambda change: change.__name__)
