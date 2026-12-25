@@ -1851,7 +1851,8 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     if settings is None:
         return 1
     try:
-        opened, cache = folders.entered(folder, holder), folders.opened_cache(folder, dict(os.environ))
+        opened = folders.entered(folder, holder)
+        cache = folders.opened_cache(opened, dict(os.environ))
     except TesseraError as exc:
         _logged(exc)
         return 1

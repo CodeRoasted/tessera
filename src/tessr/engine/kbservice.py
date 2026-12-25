@@ -309,7 +309,8 @@ class KnowledgeService:
             raise self.restarted(refusal) from None
 
     def _import(self) -> Served:
-        """The folder's trust file (`_trust_file`), then its files (`merging.inputs_of`), less each that cannot be read (`_unread`)."""
+        """The folder's trust file (`_trust_file`), then its files (`merging.inputs_of`), less each that cannot be read
+        (`_unread`)."""
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
@@ -321,7 +322,8 @@ class KnowledgeService:
 
     def _beside_unread(self, served: Served) -> Served:
         """`served`, the files that could not be read named among those it refused, in the order of their names' bytes."""
-        served.refused = sorted([*served.refused, *(item.item() for item in self._unread)], key=lambda item: os.fsencode(item["file"]))
+        served.refused = sorted([*served.refused, *(item.item() for item in self._unread)],
+                                key=lambda item: os.fsencode(item["file"]))
         return served
 
     def _built(self, trust: trusting.Trust, trust_bytes: bytes, files: list[tuple[str, bytes, bytes | None]]

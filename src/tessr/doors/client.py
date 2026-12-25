@@ -16,7 +16,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, BinaryIO, Callable
+from typing import TYPE_CHECKING, Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
 from ..foundation import runtime
@@ -31,6 +31,9 @@ from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, FETCH_NEXT, GIT_DIR_H
                                NAMED_CLONES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME,
                                REGISTRIES_FILE, SEARCH_ENTRIES, SEARCHED, STOPPING_MESSAGE, build_digest, client_proof,
                                clone_value, disk_build, engine_proof, git_dir_header, is_hex, is_read, own_build, same_proof)
+
+if TYPE_CHECKING:
+    from ..foundation.walk import Folder
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -425,9 +428,15 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
 
 def _knowledge(folder: Path, holder: Path | None = None) -> Located:
     """The knowledge folder `folder` as what a door reads, judged, refused when it names no directory (`kbfolder.entered`)."""
-    resolved = Path(folders.resolved(folders.entered(folder, holder)))
-    folders.ASKED[resolved] = (folder, holder)
+    resolved = Path(folders.resolved(_judged(folder, holder)))
     return Located(resolved, None, resolved)
+
+
+def _judged(folder: Path, holder: Path | None) -> Folder:
+    """`folder`, open and judged, and how it was asked for kept (`kbfolder.ASKED`)."""
+    held = folders.entered(folder, holder)
+    folders.ASKED[Path(folders.resolved(held))] = (folder, holder)
+    return held
 
 
 def locate(cwd: Path, kb: str | None = None) -> Located:
@@ -567,16 +576,17 @@ class Client:
         lives long makes a client for each call. `git_dir`: the clone's git directory when the door has already read it
         (`Located.git_dir`), else asked of git."""
         if kb is not None:
-            worktree = kb = _knowledge(*folders.ASKED.get(kb, (kb, None))).worktree
+            opened = _judged(*folders.ASKED.get(kb, (kb, None)))
+            worktree = kb = Path(folders.resolved(opened))
             self._tree = folders.told_tree()
         self.worktree = worktree
         self.kb = kb
         self.headers = dict(headers or {})
-        directory = (folders.cache_dir(kb, dict(os.environ)) if kb is not None
+        directory = (folders.cache_dir(opened, dict(os.environ)) if kb is not None
                      else git_dir if git_dir is not None else Git(worktree).git_dir())
         try:
             self.runtime = Runtime(directory) if kb is None else Runtime.at(
-                directory, folders.resolved(kb), folders.opened_cache(kb, dict(os.environ)))
+                directory, folders.resolved(opened), folders.opened_cache(opened, dict(os.environ)))
         except OSError as refused:
             raise self._unwritable(directory, refused) from refused
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
@@ -794,7 +804,7 @@ class Client:
         of a clone that lacks a Ledger a fetch could bring once it serves, by the rule the session's request follows (ADR-22.2.5)."""
         self._current()
         if self.kb is not None:  # the folder can have changed since this door judged it, and an engine that refuses it only ends
-            _knowledge(*folders.ASKED[self.kb])
+            _judged(*folders.ASKED[self.kb])
         engine_settings(os.environ)
         self._room()
         self._identity()
