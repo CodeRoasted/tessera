@@ -10,7 +10,6 @@ import tomllib
 import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
-from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
@@ -22,6 +21,7 @@ from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, folder_documents, land,
                                   literal)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
+from ..foundation import ownfiles
 from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
@@ -1836,8 +1836,7 @@ never declared registries, or declared none yet (ADR-37.2.1)."""
 
 def read_worktree_files(git: Git) -> dict[str, bytes]:
     """The working tree's configuration file, by path."""
-    path = Path(git.worktree) / REGISTRIES_FILE
-    return worktree_files(git, path.read_bytes() if leads_to_file(path) else None)
+    return worktree_files(git, ownfiles.held(git.worktree, REGISTRIES_FILE))
 
 
 def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
@@ -2462,8 +2461,8 @@ def first_landing(git: Git, remote: str, branch: str) -> str | None:
     one (ADR-26.2.3's table): the line `init`'s step 2 prints for the branch checked out and `.tessera` as they stand,
     after the merge that takes a clear the default branch landed (`clear_taken`); None when the working tree holds
     none."""
-    path = git.worktree / REGISTRIES_FILE
-    if not leads_to_file(path):
+    text = ownfiles.text(git.worktree, REGISTRIES_FILE)
+    if text is None:
         return None
     landing = drafted_line(git, remote, branch)
     cleared = cleared_on(git, remote, branch)
