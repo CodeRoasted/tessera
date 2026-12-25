@@ -9,9 +9,9 @@ or makes a command write outside the clone.
 
 | # | Piece | State | Branch |
 |---|---|---|---|
-| 1 | Join of `contract/hostile-files` with main | merged, being refined | `epic/hostile-files--join` |
+| 1 | Join of `contract/hostile-files` with main | contract merged; newer main and piece 4's contract being merged in | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | testers at work | `--linear-tests`, `--depth-tests` |
-| 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, waits for a judge; underscores: tester at work | `--underscore-tests`, `--find-tests` |
+| 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; tester at work | `--kb-contract`, `--kb-tests` |
 | 5 | Writes through links | last, small; not begun | |
 
@@ -49,6 +49,31 @@ The short branch names above begin with `epic/hostile-files`.
 - ADR-22.2.5 says that `find` answers `"fetched": null` after a fetch, UGD-6.3.3 that a command line answer says
   `"run"`. `find` has no such key.
 - UGD-21.13.20 says that a refusal of `find` reads nothing else. In a fresh clone it fetches once first.
+
+- `find` offline: the contract answered from the ledgers it had and named the others; main refuses. The join follows
+  main. Recommendation: keep main's, which is built and tested.
+
+## What main already satisfies
+
+What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C: read in the code.
+
+| Clause | Already so on main | Evidence |
+|---|---|---|
+| ADR 2.7, AC-9 | whole, as rewritten to ADR-22.2.5: one fetch in a fresh clone, none after; refused offline, the Registry whose Ledger is there answers | T, git's fetches counted; AC-560. Not run: Local mode, the remote back |
+| ADR 2.6, own files | the files Tessera names itself are written through no link | C `foundation/ownfiles.py`; ADR-39, AC-634, AC-635 |
+| AC-6 | `setup hooks` in the account's own folder outside; a clone reached through a link; the skills written at the true path of a linked folder (what is printed is not) | T |
+| AC-7 | its second bullet: once the true folder is declared, `check` exits 0 and a mint writes there | T |
+| ADR 2.9, AC-15 | `.tessera/kb/trust.toml` a link, no option or variable naming the folder: `status` and `brief` exit 2, `E-ENGINE-UNREACHABLE` | T; C `doors/client.py` |
+| AC-15 | its last two bullets: outside git, links are served and merged; in a git tree, a folder with no link is served, ignored or not | T |
+| AC-2 | 32 levels and a fenced block give no finding; both new codes are refused `E-IGNORE-CODE`; an id in the text of a link with 33 parentheses is a Citation | T |
+| AC-4 | leading zeros under the relaxed policy; 32 nested arrays parse | T |
+| AC-5 | none: one file's failure still ends the whole read | T |
+| AC-8 | the third and fourth bullets: names, a lone or escaped underscore, code, a file that is not markdown cite nothing | T, but for HTML, link destination, front matter |
+| AC-10 | the third bullet: the same forms give no Citation of a name | T, but for HTML, link destination, code block |
+| AC-11 | a NUL after 8,000 bytes; `data.txt`, `logo.png` and a link named `.md` give no finding; the code is refused in the ignore list | T |
+
+`foundation/pattern.py` is linear, but it serves `tessr find` alone. The patterns of the configuration go through
+`config/wildmatch.py`: section 2.2 and AC-3 are open there. No reader's time was measured for AC-3.
 
 ## Next step
 
