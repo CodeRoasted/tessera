@@ -10,10 +10,10 @@ Status: running
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
-| 0. Compare main with the contract, then decide: join or build again | running | `--compare` | |
+| 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | written; reviewer running | `--gate-contract` | `09ba2e83` |
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
-| 3. Code of the gate | after 2 | `--gate-build` | |
+| 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
 | 4. Contract of the stray copy of a Ledger, on main | refused by its reviewer (4 blocking, 13 to fix); a second designer repairs it | `--stray-contract` | `8bec32dd` |
 | 5. Tests of the stray copy | after 4 | `--stray-tests` | |
 | 6. Code of the stray copy | after 5 | `--stray-build` | |
@@ -25,6 +25,7 @@ Order for each: designer, reviewer of the knowledge, tester, builder, judge; fiv
 
 1. **The quoting of commands stays out of this epic.** The record on values in suggested commands (section 2.24.14 of ADR-26) and `AC-draft-dce5e6-3` stand on `contract/nothing-withheld` alone. `contract/engine-environment-3` holds another rule: a character that a line cannot show is written as its escape, and a `next:` that would need one is words. We follow that one, print with the writers main has (`operand`, `command`), and bring neither the record nor its tests.
 2. `heph/stray-refs` and `contract/stray-refs` are on main already; nothing is left to do there.
+3. **The old code of the gate is joined to main file by file; it is not built again, and its branch is not merged.** The evidence, by the tests of `kleio/nothing-withheld` adapted to main (273 tests in 11 files): main's code gives 152 red and 121 green; with `src/tessr/kb` of `heph/nothing-withheld` put over main's, 1 conflict in all and 16 hunks elsewhere that apply cleanly, 368 of 369 green, these files and their nearest neighbours together. The one red is a golden file to write again. Main changed `src/tessr/kb` little since the branch began; most of the branch's 17 conflicts are in what we leave out, the quoting of commands. What the contract gained since is still to build, and nobody has judged that code on main: its judge reads it as new.
 
 ## Changes outside the files of this epic
 
@@ -39,7 +40,7 @@ None yet.
 
 ## Next step
 
-Read the comparison and the gate's designer, and the reviewer of the stray copy, then decide on join or rebuild and write the reason here.
+Settle the two contracts with their reviewers. Then a tester for each (the gate's starts from `--compare`), a builder (the gate's starts from `--gate-build`), a judge.
 
 ## For a successor
 
