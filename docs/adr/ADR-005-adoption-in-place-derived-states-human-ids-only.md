@@ -708,7 +708,8 @@ guessing which file a vanished one became.
     - a new document written in an Entry's file: it is an edit of it;
     - a document renamed to a retired Entry's path, under a new text at its old name: the Entry stays with the new text,
       and the file reads as the retired one's;
-    - two moved documents whose texts are equal, as two empty files are, and a document that stands at two paths;
+    - two moved documents whose texts are equal, as two empty files are, and a document that stands at two paths, as a
+      merge can leave it. The rule cannot say that such a document moved, so a whole turn that takes it in is unseen;
     - a document that the default branch holds at another path too, as an archived copy or as a file that a merge kept
       twice. Renamed under a new text, it is offered its adoption alone;
     - a document renamed under a new text, both landed with no check, and edited after the Ledger recorded it: it is

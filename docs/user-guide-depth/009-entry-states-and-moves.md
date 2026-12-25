@@ -400,7 +400,8 @@ You may also meet one of these:
 
 `check` cannot tell these cases, and each number can then name another document with no finding:
 
-- two files with the same text on main, two empty files for instance;
+- two files with the same text, two empty files for instance, or one document that a merge left at two paths: delete
+  one of the two before you exchange names;
 - two documents with one title, both edited, or a document with no title, edited too;
 - a file renamed over another Entry's file, once it has landed;
 - a new document written in the file of an Entry: it is an edit of that Entry;
