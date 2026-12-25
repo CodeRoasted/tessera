@@ -158,6 +158,48 @@ def test_a_configuration_deleted_over_a_staged_change_is_put_back_in_words(world
     kept_by(at, line, CONFIG)
 
 
+def foldered(world, tmp_path) -> tuple[Scene, bytes]:
+    """A folder of its reader's where the configuration stood, and the configuration's bytes."""
+    _, repo = drafted_fixture(world)
+    at = Scene(world, tmp_path, repo, strangers=False)
+    whole = (repo / CONFIG).read_bytes()
+    (repo / CONFIG).unlink()
+    (repo / CONFIG).mkdir()
+    write_lf(repo / CONFIG / "mine.txt", TOKEN)
+    return at, whole
+
+
+def test_a_folder_at_the_configurations_path_is_moved_aside_first(world, tmp_path):
+    # refs: AC-557, ADR-26.2.24.2
+    at, whole = foldered(world, tmp_path)
+    line = after_error(at.tessr("status"), "E-CONFIG-SOURCE")
+    put = f"git checkout HEAD -- {CONFIG}"
+    assert line == f"restore the file, once the folder at its path is moved aside: {put}", line
+    (at.repo / CONFIG).rename(at.repo / "aside")
+    assert at.run(put).returncode == 0 and (at.repo / CONFIG).read_bytes() == whole, at.story()
+    assert at.tessr("status").code == 0 and (at.repo / "aside/mine.txt").read_text("utf-8") == TOKEN, at.story()
+
+
+def test_a_folder_over_a_staged_change_of_the_configuration_is_moved_aside_in_words(world, tmp_path):
+    # refs: AC-557, ADR-26.2.24.2
+    at, whole = foldered(world, tmp_path)
+    blob = at.tmp_path / "staged.toml"
+    blob.write_bytes(whole + f"# {TOKEN}\n".encode())
+    held = world.git(at.repo, "hash-object", "-w", "--no-filters", str(blob))
+    world.git(at.repo, "update-index", "--cacheinfo", f"100644,{held},{CONFIG}")
+    line = after_error(at.tessr("status"), "E-CONFIG-SOURCE")
+    assert line == f"restore the file: move the folder at its path aside, then put {CONFIG} back as you staged it", line
+    kept_by(at, line, CONFIG)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the line's git checkout, run before the folder is moved, "
+                   "deletes the folder and what no commit holds in it: ADR-26.2.24.2's table prints it over a path that is taken")
+def test_the_line_of_a_folder_at_the_configurations_path_run_too_soon_keeps_the_folder(world, tmp_path):
+    # refs: AC-557, ADR-26.2.24.2
+    at, _ = foldered(world, tmp_path)
+    kept_by(at, after_error(at.tessr("status"), "E-CONFIG-SOURCE"), CONFIG)
+
+
 # -- a commit to split --------------------------------------------------------------------------------------------------
 
 FORMS = """\

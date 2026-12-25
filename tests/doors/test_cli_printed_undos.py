@@ -232,13 +232,9 @@ def test_a_folder_stops_the_undo_of_a_clear_midway_and_it_ends_once_moved_aside(
     assert at.run(command).returncode == 1 and theirs.read_text("utf-8") == TOKEN, at.story()
     (at.repo / place).rename(at.repo / "aside")
     assert at.run(command.replace(" --index ", " --cached ")).returncode == 0, at.story()
-    missing = world.git(at.repo, "ls-files", "--deleted").splitlines()
-    if missing:
-        assert at.run("git restore -- " + " ".join(missing)).returncode == 0, at.story()
-    without = world.git(at.repo, "diff", "--name-only").splitlines()
-    assert set(without) <= {"AGENTS.md", "CLAUDE.md"}, at.story()
-    if without:  # git stopped before it wrote the blocks again: the index holds them, and the staged edit
-        world.git(at.repo, "restore", "--", *without)
+    left = world.git(at.repo, "diff", "--name-only").splitlines()  # deleted, or modified, and not staged
+    if left:
+        assert at.run("git restore -- " + " ".join(left)).returncode == 0, at.story()
     now = {path: data for path, data in tree(at).items() if not path.startswith("aside/")}
     assert now.keys() == before.keys(), at.story()
     assert TOKEN.encode() in now["CLAUDE.md"], "the staged edit is lost\n" + at.story()

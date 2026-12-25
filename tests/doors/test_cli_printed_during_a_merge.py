@@ -159,6 +159,25 @@ def test_the_plan_of_an_act_refused_there_is_printed_first(world, tmp_path, name
     assert everything(at) == before, at.story()
 
 
+def test_a_horizon_landed_too_soon_in_a_merge_comes_out_of_it_and_lands_after_it(world, tmp_path):
+    # refs: AC-296, ADR-8.2, ADR-26.2.24.2
+    at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)
+    begin(at, "merge")
+    [command] = commands(printed(ok(at.tessr(*ACTS["horizon"].argv(at)), "horizon")))
+    assert at.run(command).returncode != 0, at.story()
+    refused = at.run("git commit --no-edit")
+    assert refused.returncode != 0 and "error[E-CHECK-START]" in refused.stdout + refused.stderr, at.story()
+    [line] = [text.strip() for text in (refused.stdout + refused.stderr).splitlines() if text.strip().startswith("next: ")]
+    assert line.startswith("next: if you staged a change of your own in this merge: take it out of the index, keep what the "
+                           "merge brought, finish the merge, then commit that change alone; if the merge brought it all: "
+                           "undo the merge, then "), line
+    assert at.run(f"git restore --staged -- {CONFIG} && git commit --no-edit").returncode == 0, at.story()
+    held = world.git(at.repo, "ls-tree", "-r", "--name-only", "HEAD").splitlines()
+    assert {BROUGHT, SECOND} <= set(held) and under_way(at) == [], at.story()
+    ended = world.git(at.repo, "rev-parse", "HEAD")
+    assert at.run(command).returncode == 0 and at.commits(ended) == [[CONFIG]], at.story()
+
+
 UNNUMBERED = "docs/specs/notes.md"
 
 
