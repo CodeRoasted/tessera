@@ -1038,8 +1038,8 @@ order:
       The `next:` is `tessr system fetch` where a fetch could bring the Ledger, and `if the declaration has landed:
       tessr system fetch; if not, land it` where the Default branch does not declare it. A text that prints no number
       prints no notice (RUL-174.2); `find`, `resolve`, `tessr status <key>` and `adopt --plan` go on printing it.
-      `brief` and `resolve` of a number that no row reaches are refused `E-CHECK-LEDGER`, never as one that was never
-      allocated.
+      `brief`, `resolve`, `cites` and `citers` of a number that no row reaches are refused `E-CHECK-LEDGER`, never as
+      one that was never allocated.
     - *Each refusal names both ways out*, the export's and the graph's included, and so does the CI warning (ADR-14.2).
       Its `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: tessr
       setup converge`, where the fetch of a read is followed by `&& ` and that read (ADR-22.2.5). For a declaration that
@@ -1057,8 +1057,8 @@ order:
         next: fetch the ledgers: tessr system fetch; if this notice stays: tessr adopt docs/lexicon.md --plan
       ```
 
-      Several names read `"Reed", "Quill"`, three at most, then `and <n> more`. `brief`, `cites` and `citers` of the
-      name are refused `E-ENTRY-UNREGISTERED`, `next: fetch the ledgers: tessr system fetch; if it is still refused:
+      Several names read `"Reed", "Quill"`, three at most, then ` and <n> more`, with no comma before it. `brief` of the
+      name is refused `E-ENTRY-UNREGISTERED`, `next: fetch the ledgers: tessr system fetch; if it is still refused:
       tessr adopt docs/lexicon.md#Reed --plan`. In Local mode each `next:` is the adoption alone. A row that a `draft`
       line names is a draft, and is not told. The hint, `kinds` and the brief of an Entry that writes the name say
       nothing: none was asked for it.
