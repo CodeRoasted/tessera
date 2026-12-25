@@ -14,7 +14,7 @@ from contextlib import nullcontext, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from . import clonefiles, opened
+from . import acted, clonefiles, environment as environments, opened
 from .errors import TesseraError, fail
 from .wire import is_hex
 
@@ -248,6 +248,7 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
     with opened.spot(path) as at:
         if at.folder is None:
             write_whole(path, data, lambda tmp: _created(tmp, mode), sync, place)
+            acted.wrote(path)
             return
         old = opened.replaced(at, before)
 
@@ -261,6 +262,7 @@ def write_atomic(path: Path, data: bytes, mode: int = 0o644, sync: bool = True,
 
         alone = old is not None or at.root.own
         write_whole(path, data, lambda tmp: _created_new(tmp, 0o600 if alone else mode), sync, place, given)
+    acted.wrote(path)
 
 
 def rewrite(path: Path, before: bytes, after: bytes) -> None:
@@ -618,10 +620,6 @@ def held_clone_id(git_dir: Path) -> str | None:
 
 
 class Runtime:
-    answered: tuple[str, str | None] | None = None
-    """In memory alone (ADR-22.2.5): the remote of the last fetch of the ledgers that succeeded, and the commit of the
-    default branch it was read with, None where the clone locates none."""
-
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
         opened.make_folder(self.dir)
@@ -804,13 +802,23 @@ class Runtime:
             if not clonefiles.exists(self.high_water_path):
                 self._write_marks({}, None)
 
+    @property
+    def _answered_name(self) -> str:
+        return f"answered {self.git_dir}"
+
+    @property
+    def answered(self) -> tuple[str, str | None] | None:
+        """In memory alone, of the environment that asks (ADR-22.2.5, ADR-3.2.2): the remote of its last fetch of the
+        ledgers that succeeded, and the commit of the default branch it was read with, None where the clone locates none."""
+        return environments.current().kept.get(self._answered_name)
+
     def fetch_answered(self, remote: str, commit: str | None) -> None:
         """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; not kept once the
         request's reader has failed (ADR-29.2.2): one more fetch then answers."""
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
         if not failed():
-            self.answered = remote, commit
+            environments.current().kept[self._answered_name] = remote, commit
 
     def answers(self, remote: str, commit: str | None) -> bool:
         """Whether that fetch still answers for a default branch at `commit`: a Ledger it did not bring does not exist
@@ -820,13 +828,6 @@ class Runtime:
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
         return clonefiles.exists(self.high_water_path)
-
-    def drop_high_water(self, registry: str) -> None:
-        """No mark of `registry`, whatever it was: a purge's, which ended the Ledger itself."""
-        with _MARKS:
-            marks, before = self._marks()
-            if marks.pop(registry, None) is not None:
-                self._write_marks(marks, before)
 
     def end_high_water(self, registry: str, judged: str) -> bool:
         """The mark of `registry` ended, only while it is still at `judged`; whether it was."""

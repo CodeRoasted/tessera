@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Any
 
 from ..config.config import GlobalRegistry, Registry
-from ..foundation import gitio
+from ..foundation import clonefiles, gitio, opened
 from ..foundation.errors import operand
 from ..foundation.gitio import Git
 from ..foundation.runtime import Runtime
@@ -43,9 +43,9 @@ class Said:
 
 @dataclass(frozen=True)
 class Known:
-    """What an engine knows of the Ledger commits of its clone, in the stores it keeps for every command it serves: what each says of itself, which
-    never changes; `listed`, those the last search found, with the state of the object store it read (`_store`); and `unserved`,
-    the heads that the remote said it lacks a file of."""
+    """What an engine knows of the Ledger commits of its clone: what each says of itself, which never changes and serves every
+    environment; and, for one environment alone (ADR-3.2.2), `listed`, those its last search found, with the state of the
+    object store it read (`_store`), and `unserved`, the heads that the remote told it that it lacks a file of."""
 
     said: gitio.Memo[str, Said | None] = field(default_factory=gitio.Memo)
     listed: gitio.Memo[str, tuple[tuple, tuple[str, ...]]] = field(default_factory=gitio.Memo)
@@ -216,17 +216,30 @@ def _store(git: Git) -> tuple:
         out.append((folder, tuple(sorted(name for name in _names(os.path.join(folder, "pack")) if name.endswith(".idx")))))
         for name in sorted(name for name in _names(folder) if len(name) == 2):
             loose = os.path.join(folder, name)
-            try:
-                changed = os.stat(loose).st_mtime_ns
-            except FileNotFoundError:
-                continue
-            out.append((loose, changed, len(_names(loose))))
+            found = clonefiles.seen(loose) if _opened(loose) else _stands(loose)
+            if found is not None:
+                out.append((loose, found.st_mtime_ns, len(_names(loose))))
         borrowed = [os.path.normpath(os.path.join(folder, line)) for line in _borrowed(folder)]
         folders.extend(path for path in dict.fromkeys(borrowed) if path not in folders)
     return tuple(out)
 
 
+def _opened(path: str) -> bool:
+    """Whether root names `path` from the clone's folder that it opened, with no link followed. A store that the clone borrows
+    from may lie elsewhere, where root's git too goes."""
+    return opened.is_root() and not opened.beyond(path)
+
+
+def _stands(path: str) -> os.stat_result | None:
+    try:
+        return os.stat(path)
+    except FileNotFoundError:
+        return None
+
+
 def _names(folder: str) -> list[str]:
+    if _opened(folder):
+        return clonefiles.names(folder)
     try:
         return os.listdir(folder)
     except (OSError, ValueError):
@@ -234,14 +247,21 @@ def _names(folder: str) -> list[str]:
 
 
 def _borrowed(folder: str) -> list[str]:
-    """The stores that `folder` borrows from, as git reads their list: root's git too goes where it leads. None of its text is
-    told, and a pipe in its place is not waited on."""
+    """The stores that `folder` borrows from, as git reads their list. None of its text is told, and a pipe in its place is not
+    waited on."""
+    path = os.path.join(folder, "info", "alternates")
+    if _opened(path):
+        return _lines_of(clonefiles.held(path) or b"")
     try:
-        at = os.open(os.path.join(folder, "info", "alternates"), os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
+        at = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
         with open(at, "rb") as lines:
             read = lines.read() if stat.S_ISREG(os.fstat(at).st_mode) else b""
     except OSError:
         return []
+    return _lines_of(read)
+
+
+def _lines_of(read: bytes) -> list[str]:
     return [os.fsdecode(line) for line in read.splitlines() if line and not line.startswith(b"#")]
 
 

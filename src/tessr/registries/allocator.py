@@ -21,6 +21,7 @@ from itertools import islice
 from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
+from ..foundation import acted
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
@@ -287,6 +288,11 @@ class Landing:
     landed: dict[str, list[str]] = field(default_factory=dict)
     several: bool | None = None
 
+    def land(self, key: str, given: Sequence[str]) -> None:
+        """The Ledger of `key` landed with what it was `given`, for this write and for the command (`acted.land`)."""
+        self.landed[key] = list(given)
+        acted.land(key, given)
+
     def pushed(self, count: int) -> None:
         """Record a push of `count` ledgers: the first push says whether the write carries several."""
         if self.several is None:
@@ -296,15 +302,14 @@ class Landing:
         """`refused`, once a push of several ledgers was made, its every message ending `; already landed: <key> (<id>,
         <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, `missing` the ledgers not landed, each list in key order,
         either part left out when it is empty (ADR-2.2, *A refusal stops the command*). A `ConvergenceRefusal` stays
-        one, about the same Registry. Unchanged before any push, and for a write of one Ledger."""
+        one, about the same Registry: for a write of one Ledger that landed, it names that one. Unchanged before any push, and
+        for any other refusal of a write of one Ledger."""
         parts = []
         if self.landed:
-            parts.append("already landed: " + "; ".join(
-                f"{key} ({', '.join(self.landed[key])})" if self.landed[key] else key
-                for key in in_key_order(self.landed)))
+            parts.append(f"already landed: {acted.listed(self.landed)}")
         if missing:
             parts.append(f"not landed: {', '.join(in_key_order(missing))}")
-        if not self.several or not parts:
+        if not parts or not self.several and not (self.landed and isinstance(refused, ConvergenceRefusal)):
             return refused
         tail = "".join(f"; {part}" for part in parts)
         diagnostics = [replace(diag, message=diag.message + tail) for diag in refused.diagnostics]
@@ -830,10 +835,23 @@ class Allocator:
         return moved
 
     def reset_mark(self, registry: str, commit: str, counter: int, planned: str | None) -> None:
-        """The mark of `registry` after the clone's own reset landed as `commit`: moved to it from `planned`, the mark that its
-        plan judged, whatever history that one is of; from one that moved since, only as any mark moves (`follow`)."""
+        """The mark of `registry` after the clone's own reset landed as `commit` (ADR-2.2, rule 2): moved to it from `planned`,
+        the mark that its plan read, whatever history that one is of; from one that moved since, as a command that read
+        `commit` moves it, and refused as that one is (`settle`)."""
         if not self.runtime.move_high_water(registry, planned, commit, counter):
-            self.follow({(registry, commit): planned})
+            self.settle({(registry, commit): planned})
+
+    def purge_mark(self, registry: str, planned: str | None, ended: str | None) -> None:
+        """No mark of `registry` after the clone's own purge landed: ended where it is still `planned`, the one that the
+        purge's plan read, or is at or before `ended`, the head it deleted, whose numbers its floor holds. One that a read
+        moved past them since stays: the floor holds no number that this read told."""
+        while (mark := self.runtime.high_water().get(registry)) is not None:
+            at = mark["ledger"]
+            if at not in (planned, ended) and not (
+                    ended is not None and self.git.has_commit(at) and self.git.is_ancestor(at, ended)):
+                return
+            if self.runtime.end_high_water(registry, at):
+                return
 
     def _following(self, registry: str, head: str, judged: str | None, refuse: Callable[[Marked], None]) -> Advance | None:
         """The move of the mark of `registry` to `head`, by the mark that stands now; None where it does not move."""
@@ -1447,7 +1465,7 @@ class Allocator:
             verdicts = self._verdicts(writes, self.fetched_view(), written)
             for key in in_key_order(writes):
                 if verdicts[key] == WON:
-                    landing.landed[key] = list(ids[key])
+                    landing.land(key, ids[key])
             raise landing.refuse(regressed, [key for key in in_key_order(writes) if verdicts[key] != WON]) \
                 from regressed
         except TesseraError as failed:
@@ -1558,6 +1576,7 @@ class Allocator:
                        "check that the remote accepts refs/tessera/")
         if self.unmarked is not None:
             raise self._unmarked(Landing({registry: []}), [])
+        acted.land(registry)
         return head
 
     def publish_records(self) -> None:
@@ -1785,7 +1804,7 @@ class Allocator:
         below = self._overtaken({key: (built[key][0].commit, heads[key]) for key in won}, settled.heads)
         won = {key: granted for key, granted in won.items() if key not in below}
         for key in won:
-            landing.landed[key] = [minted.entry_id for minted in won[key].minted]
+            landing.land(key, [minted.entry_id for minted in won[key].minted])
         for key in won:
             landed(key, won[key])
         refused = [key for key in order if settled.verdicts[key] == REFUSED]
@@ -2018,7 +2037,7 @@ class Allocator:
             for key in built:
                 if settled.verdicts[key] == WON and key not in overtaken:
                     done[key] = (built[key][2], attempt)
-                    landing.landed[key] = list(ids(key, built[key][2]))
+                    landing.land(key, ids(key, built[key][2]))
             missing = [key for key in pending if key not in done]
             try:
                 self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,

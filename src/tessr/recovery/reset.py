@@ -24,6 +24,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
+from ..foundation import acted
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
@@ -885,6 +886,7 @@ class Reset:
             remote = self.state.remote
             self.git.check("update-ref", f"refs/tessera/fetched/{remote}/{key}", commit)
             self.git.check("update-ref", f"{fetched_reset_prefix(remote, key)}{plan.epoch}", commit)
+        acted.land(key, [f"reset at {commit[:12]}"])
         Allocator(self.git, self.runtime, self.state).reset_mark(key, commit, plan.counter, plan.mark)
 
     def _lost(self, key: str, plan: Plan, commit: str, alloc: str, created: str, result: Completed,

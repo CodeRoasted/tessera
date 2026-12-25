@@ -335,7 +335,9 @@ def revise(worktree: Path, path: str, before: str | None, after: str) -> None:
 
 def create(worktree: Path, path: str, data: bytes) -> bool:
     """`write_new` at `path`: False, and nothing written, where something stands there."""
-    return write_new(_spot(worktree, path), data)
+    made = write_new(_spot(worktree, path), data)
+    if made:
+        return made
 
 
 def remove(worktree: Path, path: str) -> None:

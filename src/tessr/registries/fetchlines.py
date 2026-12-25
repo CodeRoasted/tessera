@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..foundation import opened
 from ..foundation.gitio import Git, forget, remembered
 from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
@@ -132,6 +133,8 @@ def plan(git: Git, remote: str) -> Repair:
 def apply(git: Git, repair: Repair) -> None:
     """Write `repair` to the clone's own configuration: each removed value unset by its bytes, then each written one
     added after the values its remote holds (`git config --local --add`)."""
+    if repair.removed or repair.wrote:
+        _own_file(git)
     for line in dict.fromkeys(repair.removed):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)
@@ -140,8 +143,15 @@ def apply(git: Git, repair: Repair) -> None:
     forget(_read_key(git))
 
 
+def _own_file(git: Git) -> None:
+    """Root's command refused where git, which writes the settings by their path, would write through a link."""
+    opened.refuse_misplaced([git.shared_dir() / "config"])
+
+
 def remove(git: Git, found: list[Line]) -> None:
     """Unset each of `found`, lines of Tessera's, by its bytes (`tessr setup clear`)."""
+    if found:
+        _own_file(git)
     for line in dict.fromkeys(found):
         git.check("config", "--local", "--fixed-value", "--unset-all", f"{_KEY_START}{line.remote}{_KEY_END}",
                   line.value)

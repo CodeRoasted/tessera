@@ -2200,15 +2200,15 @@ class Service:
         self.rng = rng
         # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
         # or running, None when none is, with its deadline, a `time.monotonic()` instant, and the future its end
-        # answers, which a read waits on (`session_wait`). What a success answers for is the runtime's
-        # (`Runtime.answers`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
+        # answers, which a read waits on (`session_wait`). What a success answers for is its
+        # environment's (`Runtime.answers`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
         self._session_lock = threading.Lock()
         self._session_queued: str | None = None
         self._session_deadline = float("-inf")
         self._session_ended: Future[bool] | None = None
         self.worktree = worktree
         self.retry_seconds = retry_seconds
-        self.ledger_commits: Memo[str, Said | None] = Memo()
+        self.ledger_commits: Memo[str, Said | None] = Memo() if beside is None else beside.ledger_commits
         self.ledger_search: Memo[str, tuple[tuple, tuple[str, ...]]] = Memo()
         self.unserved_heads: Memo[str, bool] = Memo()
         """With the two above, what `_known_heads` hands to each command (ADR-2.2)."""
@@ -5185,6 +5185,8 @@ class Service:
         self._level_marks(state, _by_key(held["ledgers"], namespaces["ledgers"]))
 
         def fetch() -> dict[str, str]:
+            if is_root():  # git writes this one by its path, through a link
+                refuse_misplaced([self.git.git_path("FETCH_HEAD")])
             fetched = self.git.run(*ledger.fetch_argv(remote, branch))
             if fetched.returncode != 0:
                 raise _unreached(remote, "fetching the default branch and the ledgers failed" if branch

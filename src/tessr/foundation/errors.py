@@ -1453,12 +1453,12 @@ class Diagnostic:
         line under it (`_named`) holds its title, and `(retired)` for a retired
         number (`(removed)`, `(released)` for those states, ADR-26.2.24.2), `(retired; superseded by <last>)`
         when the ledger names its successor, `<last>` the chain's last hop. The first line is one
-        line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
-        folded by `one_line`, and no period is added after one that already ends in one."""
+        line ending in one period, whatever each part quotes: a `found` of several lines, as git's own words often are, or a
+        path that holds a line feed, is folded by `one_line`, and no period is added after one that already ends in one."""
         found = one_line(self.found)
         end = "" if found.endswith(".") else "."
-        lines = [f"tessr: error[{self.code}]: {self.location}: {self.message}; "
-                 f"expected {self.expected}, found {found}{end}"]
+        lines = [f"tessr: error[{self.code}]: {one_line(self.location)}: {one_line(self.message)}; "
+                 f"expected {one_line(self.expected)}, found {found}{end}"]
         commands = [item for item in self.suggestions if item["why"] == COMMAND_SUGGESTION]
         lines += [f"  did you mean: {item['address']}" for item in commands]
         for item in self.suggestions:

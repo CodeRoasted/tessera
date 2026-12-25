@@ -34,7 +34,7 @@ from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
-from ..foundation import denied, gitio
+from ..foundation import acted, denied, gitio
 from ..foundation.environment import Caller, Environment, caller, serve_callers
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
@@ -43,7 +43,7 @@ from ..foundation.logstamp import stamp, trace, trace_without_text
 from ..foundation.opened import is_root, read
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, answer_seconds, engine_settings
-from ..registries.allocator import Fetched
+from ..registries.allocator import Fetched, LedgerLost
 from ..registries.index import deriving
 from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
@@ -859,13 +859,17 @@ class Engine:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
         2), read on the command's own reader (`Service.seen`) and written before the command answers:
         by `moved`, `advancing` for a read, `Service.advance` for a side effect, which the queue runs. A command that
-        raised read nothing it answers by."""
+        raised read nothing it answers by. One refused for a mark names what it did before (`Acted.told`, ADR-2.2)."""
         def run() -> Any:
-            answer = job()
-            seen = self.service.seen()
-            if seen:
-                moved(seen)
-            return answer
+            with acted.acting(self.service.worktree, self.service.runtime.git_dir) as act:
+                try:
+                    answer = job()
+                    seen = self.service.seen()
+                    if seen:
+                        moved(seen)
+                    return answer
+                except LedgerLost as refused:
+                    raise act.told(refused) from refused
         return run
 
 

@@ -28,6 +28,7 @@ from ..config.declare import PREFIX
 from ..foundation.errors import TesseraError, fail, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
+from ..registries.allocator import Allocator
 from ..registries import ledger, moves
 from ..registries.converge import cleared_counter, declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
@@ -53,6 +54,8 @@ class Plan:
     json: dict[str, Any]
     deletes: tuple[tuple[str, str], ...]
     floors: tuple[tuple[str, str | None, BuiltCommit], ...]
+    mark: str | None = None
+    """The mark of the Registry that the plan read."""
 
     @property
     def digest(self) -> str:
@@ -200,7 +203,7 @@ class Purge:
                               "locator": row.locator} for row in head.rows]
         body["digest"] = digest_of(body)
         body["undo"] = undo
-        return self._noticed(Plan(body, tuple(deletes), tuple(written)), listed)
+        return self._noticed(Plan(body, tuple(deletes), tuple(written), mark["ledger"] if mark else None), listed)
 
     @staticmethod
     def _noticed(plan: Plan, listed: ledger.Floors) -> Plan:
@@ -235,7 +238,7 @@ class Purge:
         body["resets"] = resets
         body["digest"] = digest_of(body)
         body["undo"] = None
-        return Plan(body, tuple((item["ref"], item["commit"]) for item in resets), tuple(written))
+        return Plan(body, tuple((item["ref"], item["commit"]) for item in resets), tuple(written), mark["ledger"])
 
     def route(self, key: str, prefix: str) -> str:
         """The landed purge's `next:` (ADR-6.2, restarting a Registry's numbers from 1): the move of the horizon to
@@ -312,8 +315,8 @@ class Purge:
                             *(f"{built.commit}:{ref}" for ref, _, built in floors), branch)
 
     def _record(self, request: Request, plan: Plan) -> None:
-        """The clone's view of a landed purge: no ledger, reset ref or high-water mark of the registry, and the
-        floors as written."""
+        """The clone's view of a landed purge: no ledger or reset ref of the registry, the floors as written, and no
+        high-water mark of what the purge ended (`Allocator.purge_mark`)."""
         if not self.state.local_mode:
             remote = self.state.remote
             view = f"refs/tessera/fetched/{remote}/{request.registry}"
@@ -323,7 +326,8 @@ class Purge:
                       for ref, _, built in plan.floors]
             if lines:
                 self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8", "surrogateescape"))
-        self.runtime.drop_high_water(request.registry)
+        Allocator(self.git, self.runtime, self.state).purge_mark(
+            request.registry, plan.mark, plan.json["ledger"]["head"] if plan.json["ledger"] else None)
 
     def _lost(self, target: str, names: list[str], before: dict[str, str | None],
               expected: dict[str, str | None], result: Completed, back: dict[str, str | None]) -> TesseraError:

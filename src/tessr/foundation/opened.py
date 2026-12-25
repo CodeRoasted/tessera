@@ -79,6 +79,11 @@ def hold(folders: list[Folder], owner: int) -> None:
     _readable(owner)
 
 
+def of_another() -> bool:
+    """Whether this process is root's in the clone of another account."""
+    return is_root() and CLONE.owner != ROOT
+
+
 def beyond(path: str | os.PathLike[str]) -> bool:
     """Whether `path`, which git's configuration names, such as that of the hooks, lies below no folder that root's process
     opened, so that root's command leaves it alone."""
@@ -110,10 +115,17 @@ class Linked(Misplaced):
     """A link in the place of a file."""
 
 
+def _mending(path: str, line: str) -> str:
+    """`line`, which names `path`, for the owner of the clone; for a name that breaks a line, which could add one of its own
+    to what root reads, the command alone."""
+    return repair(line) if path.isprintable() else \
+        "run it as an account that is not root" if CLONE.owner == ROOT else f"run it as {account(CLONE.owner)}"
+
+
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
                    f"a {kind} of the clone", f"{path} is a symbolic link",
-                   repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+                   _mending(path, f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
     return (Linked if kind == "file" else Misplaced)(refused.diagnostics[0])
 
 
@@ -127,14 +139,18 @@ def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
 def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
     """Whether the account of the clone `root` can read the open file `found`: it can give a second name in its clone to a
     file that root alone may read. How many names a file has says nothing, since the account can take its own away."""
-    return (root.owner == ROOT or found.st_uid == root.owner or bool(found.st_mode & stat.S_IROTH)
-            or found.st_gid == root.group and bool(found.st_mode & stat.S_IRGRP))
+    return _open_to_owner(root, found, stat.S_IROTH, stat.S_IRGRP)
+
+
+def _open_to_owner(root: Folder, found: os.stat_result, everyone: int, group: int) -> bool:
+    return (root.owner == ROOT or found.st_uid == root.owner or bool(found.st_mode & everyone)
+            or found.st_gid == root.group and bool(found.st_mode & group))
 
 
 def _no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
     refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
-                   repair(f"move {operand(path)} out of the way, then run the command again"))
+                   _mending(path, f"move {operand(path)} out of the way, then run the command again"))
     return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 
@@ -189,12 +205,13 @@ def open_folder(path: str, gives: bool = False, own: bool = False) -> Folder:
 
 class Spot:
     """Where a file is named: `folder`, an open folder, and its `name` there; or no folder, and its whole path. `root`,
-    the open folder of the clone that it lies below. A block that ends closes `folder`."""
+    the open folder of the clone that it lies below. `closed`, the owner of the first folder on the way that the clone's account
+    may not enter, None where it may enter each. A block that ends closes `folder`."""
 
-    __slots__ = ("folder", "name", "path", "root")
+    __slots__ = ("closed", "folder", "name", "path", "root")
 
-    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None):
-        self.path, self.name, self.folder, self.root = path, name, folder, root
+    def __init__(self, path: str, name: str, folder: int | None = None, root: Folder | None = None, closed: int | None = None):
+        self.path, self.name, self.folder, self.root, self.closed = path, name, folder, root, closed
 
     def __enter__(self) -> "Spot":
         return self
@@ -271,15 +288,17 @@ def spot_below(root: Folder, whole: str, make: Callable[[str, int, str, Folder],
     parts = [part for part in whole[len(root.path):].split("/") if part]
     if not parts:
         return Spot(whole, ".", os.dup(root.fd), root)
-    fd, at = os.dup(root.fd), root.path.rstrip("/")
+    fd, at, closed = os.dup(root.fd), root.path.rstrip("/"), None
     try:
         for part in parts[:-1]:
             at = f"{at}/{part}"
             fd = _down(part, fd, at, root, make)
+            if closed is None and root.owner != ROOT and not _open_to_owner(root, found := os.fstat(fd), stat.S_IXOTH, stat.S_IXGRP):
+                closed = found.st_uid
     except BaseException:
         os.close(fd)
         raise
-    return Spot(whole, parts[-1], fd, root)
+    return Spot(whole, parts[-1], fd, root, closed)
 
 
 def refuse_misplaced(paths: Iterable[Path]) -> None:
@@ -385,11 +404,12 @@ def stream_at(at: Spot, anew: bool = False) -> BinaryIO:
             raise type(refusal)(refusal.errno, refusal.strerror, at.path) from None
         raise _unread(at.path, mode, anew) from None
     found = os.fstat(fd)
-    if stat.S_ISREG(found.st_mode) and (anew or _readable_by_owner(at.root, found)):
+    readable = _readable_by_owner(at.root, found)
+    if stat.S_ISREG(found.st_mode) and (anew or readable and at.closed is None):
         return open(fd, "rb")
     os.close(fd)
     if stat.S_ISREG(found.st_mode):
-        raise _kept_from(at.path, found.st_uid, at.root.owner)
+        raise _kept_from(at.path, at.closed if readable else found.st_uid, at.root.owner)
     raise _unread(at.path, found.st_mode, anew)
 
 
