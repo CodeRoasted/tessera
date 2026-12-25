@@ -19,7 +19,7 @@ WITHHELD = "docs/adr/ADR-002-secret-plan.md"
 @pytest.mark.parametrize("char", CHARACTERS)
 @pytest.mark.parametrize("dangling", ["block", "remove", "allow", "redact"])
 def test_such_a_name_of_a_withheld_file_refuses_the_export_under_every_policy(exporter, char, dangling):
-    # refs: ADR-30.2.5
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
     """The plan's JSON holds the name as the repository writes it."""
     name = f"tangerine{CHARACTERS[char]}marmalade"
     withheld = f"docs/adr/ADR-002-{name}.md"
