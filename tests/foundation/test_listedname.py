@@ -4,6 +4,7 @@ they are two. The disk of the test says which it is: Linux tells every spelling 
 from __future__ import annotations
 
 import os
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -68,6 +69,22 @@ def test_the_clone_s_own_folder_is_taken_in_each_spelling_that_the_disk_takes(wo
         assert result.code == 1 and "error[E-ADOPT-" in result.err, result
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="spelled_below follows a link whose name differs from the clone's "
+                   "by its case alone, against its own words: a link to the working tree is another folder")
+def test_a_link_to_the_clone_is_another_folder_however_it_is_named(world):
+    repo = landed(world)
+    write_lf(repo / "docs/dec/new.md", "# New\n")
+    links = [repo.with_name("beside"), repo.with_name(repo.name.upper())]
+    if os.path.lexists(links[1]):
+        pytest.skip("this disk holds one folder under both names")
+    said = []
+    for link in links:
+        link.symlink_to(repo)
+        result = world.tessr(repo, "adopt", str(link / "docs/dec/new.md"), "--plan")
+        said.append((result.code, "E-ADOPT-OUTSIDE" in result.err))
+    assert said == [(1, True), (1, True)]
+
+
 @pytest.mark.parametrize("command", ["adopt", "check", "fix"])
 def test_a_command_takes_each_spelling_that_the_disk_takes(world, command):
     repo = landed(world)
@@ -81,3 +98,68 @@ def test_a_command_takes_each_spelling_that_the_disk_takes(world, command):
     assert "E-ADOPT-OUTSIDE" not in said[0].err and "E-CLI-USAGE" not in said[0].err, said[0]
     if command != "fix":
         assert "caf" in said[0].out + said[0].err, said[0]
+
+
+# -- a disk that folds names, wherever the test runs --------------------------------------------------------------------
+
+def folded(name: str) -> str:
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+
+@pytest.fixture
+def folding(monkeypatch, tmp_path):
+    """Every look at a file below the test's folder finds the entry whose name folds as the one asked, as macOS does: git
+    and the files are real, the look alone (`os.lstat`) is modelled."""
+    look, below = os.lstat, os.path.realpath(tmp_path) + os.sep
+
+    def found(path) -> str:
+        path = os.fspath(path)
+        if not isinstance(path, str) or not path.startswith(below):
+            return path
+        at = below.rstrip(os.sep)
+        for part in path[len(below):].split(os.sep):
+            held = os.listdir(at) if os.path.isdir(at) else []
+            at = os.path.join(at, part if part in held else next((one for one in held if folded(one) == folded(part)), part))
+        return at
+
+    monkeypatch.setattr(os, "lstat", lambda path, *args, **kwargs: look(found(path), *args, **kwargs))
+    return Path(os.path.realpath(tmp_path))
+
+
+DISK, TRACKED = ["Notes/Caf\u00e9.md", "plain.md", "kept.ign"], ["Notes/Caf\u00e9.md"]
+ASKED = [("notes/cafe\u0301.MD", "Notes/Caf\u00e9.md"), ("NOTES", "Notes"), ("PLAIN.md", "plain.md"), ("KEPT.ign", "KEPT.ign"),
+         ("Notes/gone.md", "Notes/gone.md"), ("notes/*.md", "notes/*.md"), ("notes/../plain.md", "notes/../plain.md"),
+         ("../PLAIN.md", "../PLAIN.md"), ("Notes/plain.md", "Notes/plain.md")]
+
+
+@pytest.mark.parametrize("typed, named", ASKED, ids=[
+    "accent and case", "a folder", "never added", "ignored", "no such file", "a pattern", "up and down", "outside", "elsewhere"])
+def test_on_a_disk_that_folds_names_a_file_is_the_one_git_lists_and_nothing_else_is_renamed(world, folding, typed, named):
+    repo = folding / "one"
+    world.git(folding, "init", "-q", str(repo))
+    for name in DISK:
+        (repo / name).parent.mkdir(exist_ok=True)
+        write_lf(repo / name, f"# {name}\n")
+    write_lf(repo / ".gitignore", "*.ign\n")
+    world.git(repo, "add", *TRACKED)
+    assert listed_name(Git(repo), typed) == named
+
+
+def test_a_file_renamed_by_its_case_alone_is_the_one_the_index_holds(world, folding):
+    repo = folding / "one"
+    world.git(folding, "init", "-q", str(repo))
+    write_lf(repo / "Plan.md", "# Plan\n")
+    world.git(repo, "add", "Plan.md")
+    os.rename(repo / "Plan.md", repo / "plan.md")
+    assert {listed_name(Git(repo), typed) for typed in ("plan.md", "Plan.md", "PLAN.md")} == {"Plan.md"}
+
+
+def test_two_names_that_the_index_holds_for_one_file_stay_as_they_are_typed(world, folding):
+    """The checkout of a commit made on Linux: git lists both, and the disk holds one file."""
+    repo = folding / "one"
+    world.git(folding, "init", "-q", str(repo))
+    write_lf(repo / "plan.md", "# Plan\n")
+    blob = world.git(repo, "hash-object", "-w", str(repo / "plan.md"))
+    for name in ("plan.md", "Plan.md"):
+        world.git(repo, "-c", "core.ignoreCase=false", "update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
+    assert [listed_name(Git(repo), typed) for typed in ("plan.md", "Plan.md")] == ["plan.md", "Plan.md"]

@@ -360,6 +360,13 @@ def test_a_read_that_ends_before_another_takes_its_records_leaves_it_none_to_der
     assert answers[0] == answers[1], "the two reads answer differently"
     assert derived, "the first read derived nothing"
     assert writes == derived, f"{len(writes - derived)} records of {len(derived)} were derived again"
+    cold(repo)
+    again = service_at(repo, 2)
+    third = threading.Thread(target=lambda: answers.append(read(again)), daemon=True)
+    third.start()
+    third.join(120)
+    assert not third.is_alive(), "a record that was found made is still held as one being made: a later read waits for ever"
+    assert answers[2] == answers[0]
 
 
 ORPHANED = """
