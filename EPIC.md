@@ -15,8 +15,8 @@ Status: running
 | 2. Tests of the gate | after 0 | `--gate-tests` | |
 | 3. Code of the gate | the old code joined to main as a trial, unjudged; the builder follows 2 | `--gate-build` | its tip |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `35e82280` |
-| 5. Tests of the stray copy | tester running | `--stray-tests` | |
-| 6. Code of the stray copy | after 5 | `--stray-build` | |
+| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
+| 6. Code of the stray copy | builder running | `--stray-build` | |
 | 7. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
