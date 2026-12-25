@@ -2576,15 +2576,20 @@ class Service:
         for a run that makes its own (`fetches`, ADR-22.2.5)."""
         return self._ledgers_read if fetches else self._answered_view
 
-    def _answered(self, state: DesiredState) -> bool:
-        """Whether the engine's last fetch of the ledgers answers for `state` (`Runtime.answers`), a state read with no
-        default branch located included, whose coordinate is none of a default branch's."""
-        return self.runtime.answers(state.remote, state.coordinate if state.default_branch else None)
+    def _answered(self, state: DesiredState, refs: dict[str, str]) -> bool:
+        """Whether the engine's last fetch of the ledgers answers for a Ledger of `state` that `refs`, the view, lacks
+        (`Runtime.answers`), a state read with no default branch located included, whose coordinate is none of a default
+        branch's. A view that shows a fetch and lacks none has nothing to answer for: git is not asked for the address."""
+        if state.local_mode or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys()):
+            return False
+        return self.runtime.answers(state.remote, self.git.fetch_address(state.remote),
+                                    state.coordinate if state.default_branch else None)
 
     def _answered_view(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
         them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
-        return replace(self._ledgers_read(state), answered=self._answered(state))
+        view = self._ledgers_read(state)
+        return replace(view, answered=self._answered(state, view.refs))
 
     def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers and the floors a judgement reads, as last fetched (or local)."""
@@ -2743,7 +2748,7 @@ class Service:
         listed = self.allocator(state).trusted()
         view = self.allocator(state).local_view(listed.refs)
         if refresh is None:
-            return state, view, self._answered(state), listed
+            return state, view, self._answered(state, view), listed
         if checking.fetched(state, view) or refresh() is None:
             return state, view, False, listed
         state = self.desired()
@@ -5144,6 +5149,7 @@ class Service:
             return listed
 
         allocator.settle_published()
+        address = self.git.fetch_address(remote)
         listed = fetch()
         allocator.asks = word is not None
         gone = allocator.gone(listed, (word or NO_WORD).returned)
@@ -5154,7 +5160,7 @@ class Service:
             allocator.accept(listed)
         self._lazy_paused_until = float("-inf")
         tip = self.git.resolve(_tracking(remote, branch)) if branch else None
-        self.runtime.fetch_answered(remote, tip)
+        self.runtime.fetch_answered(remote, address, tip)
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         return FetchRead(remote, branch, held, now, tracked, tip, repaired, gone)
 
