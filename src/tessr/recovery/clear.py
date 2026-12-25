@@ -34,7 +34,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, chec
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
 from ..foundation import landing as landings
 from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
-from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.gitio import Completed, Git, push_refusal, scratch_directory
 from ..foundation import ownfiles
 from ..foundation.wire import HOOK_CHECKS, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
@@ -677,6 +677,7 @@ class Clear:
         if plan.local_refs:
             self.git.check("update-ref", "--stdin", input_bytes="".join(
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
+        undo = self._tree_undo(plan) if plan.phase == TREE else self._undo(plan)
         self._worktree_part(plan)
         for path in plan.hooks:
             path.unlink()
@@ -688,7 +689,7 @@ class Clear:
             then = self._landed(tracked, state, again)
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
                 "branch": body["branch"],
-                "returns": body["returns"], "undo": self._undo(plan),
+                "returns": body["returns"], "undo": undo,
                 "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
                          f"configuration: tessr setup horizon {state.coordinate}"
                          if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
@@ -718,18 +719,41 @@ class Clear:
         landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
         return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
+    def _tree_undo(self, plan: Plan) -> str | None:
+        """The way back from the first run, read before it writes (ADR-34.2.6): nothing on the remote moves, so each
+        tracked file the run rewrites or deletes is put back, and no other (ADR-26.2.24.2), then the hooks it removes
+        are written again. A file as `HEAD` holds it comes back from there; one that holds an edit not committed, from
+        two trees written now, the index's and the working tree's, so that the edit comes back too. None when it writes
+        neither."""
+        paths = [edit.path for edit in plan.edits if edit.tracked]
+        changed = landings.changes(self.git).changed if paths else frozenset()
+        clean, edited = [path for path in paths if path not in changed], [path for path in paths if path in changed]
+        steps = [landings.put_back(clean)] if clean else []
+        if edited:
+            index, worktree = self._written(edited)
+            held = self.git.object_ids([f"{tree}:{path}" for tree in (index, worktree) for path in edited])
+            steps += landings.put_back_from(index, worktree, *(
+                [path for path in edited if held[f"{tree}:{path}"] is not None] for tree in (index, worktree)))
+        return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
+
+    def _written(self, paths: list[str]) -> tuple[str, str]:
+        """The trees of the index and, for `paths`, of the working tree, written to the clone's objects."""
+        index = self.git.check("write-tree").text.strip()
+        with scratch_directory() as scratch:
+            aside = self.git.with_index(str(Path(scratch) / "index"))
+            aside.check("read-tree", index)
+            aside.check("add", "-u", "--", *map(landings.literal, paths))
+            return index, aside.check("write-tree").text.strip()
+
     def _undo(self, plan: Plan) -> str | None:
-        """The way back from a clear made by mistake (ADR-34.2.6). After the first run nothing on the remote moved:
-        the working tree and the index restored from `HEAD`, and the hooks written again. After the second, every
+        """The way back from the second run of a clear made by mistake (ADR-34.2.6): every
         Ledger, reset ref and floor it deleted is pushed back at the head the plan read, by one plain push git refuses
         for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
         ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
         update-ref`, which refuses a ref that exists, then the revert. A Ledger that stands below its recorded counter
         is in neither: the line ends on its reset (`Return`), once the configuration has landed. A ref whose name
         holds a character that is not printable is in none of them, since no command would name it as printed; what
-        prints the line says so. None when the run deleted no ref and staged nothing, or leaves nothing to run."""
-        if plan.phase == TREE:
-            return "git restore --staged --worktree . && tessr setup hooks"
+        prints the line says so. None when the run deleted no ref, or leaves nothing to run."""
         if not plan.remote_refs:
             return None
         state = self.state

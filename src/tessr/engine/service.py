@@ -11740,7 +11740,7 @@ class Service:
             return commit
         if self._checked_out() == branch:
             return f"{commit} && git push {operand(remote)} {operand(branch)}" if remote else commit
-        return f"{commit}, then {landings.land('that commit', remote, branch)}"
+        return f"{commit}; {landings.land('that commit', remote, branch)}"
 
     def _landing_then(self, message: str, remote: str, branch: str, then: str, files: landings.Files = landings.Files(),
                       said: str = landings.AGAIN, written: bool = False, adopted: str = "",
@@ -11849,8 +11849,10 @@ class Service:
             self._write_configuration(detect.with_ending(horizons.with_start(text, commit), ending))
         _, _, branch, remote = locate_coordinate(self.git)
         message = horizons.COMMIT_MESSAGE.format(short=commit[:12])
-        return {"plan": plan_only, "start": commit, "from": start, "frees": frees, "written": not plan_only,
-                "next": None if plan_only else self._landing_then(message, remote, branch, ""),
+        index = None if plan_only else landings.changes(self.git)
+        then = (None if index is None else landings.finish_first(index, f"tessr setup horizon {operand(revision)}")
+                if index.waits else self._landing_then(message, remote, branch, "", index=index))
+        return {"plan": plan_only, "start": commit, "from": start, "frees": frees, "written": not plan_only, "next": then,
                 **ledger.floor_notices(floors)}
 
     def _part_next(self, keys: list[str]) -> str:

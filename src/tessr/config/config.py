@@ -18,7 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, folder_documents, land,
+from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, finish_first, folder_documents, land,
                                   literal)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
@@ -2305,8 +2305,8 @@ class Bringing:
         """What the declaration's line starts with, and whether it ends there, for `again`, the command that made it, to
         be run again: a document to rename, before any commit is named, since the documents would be pushed and the
         declaration refused; then the commit of `first` and its push, each ended with ` && `, on the default branch
-        `branch`; from another branch, that commit and its landing. While a merge waits for its commit, the `git add`
-        alone (ADR-26.2.24.2)."""
+        `branch`; from another branch, that commit and its landing. A merge that waits for its commit cannot hold the
+        two, so it is finished first (ADR-26.2.24.2)."""
         if self.unportable:
             names = " ".join(map(operand, self.unportable))
             each = "to a portable name" if len(self.unportable) == 1 else "each to a portable name"
@@ -2316,7 +2316,7 @@ class Bringing:
             return "", False
         commit = commit_line("Add the documents", [], self.index, self.first) if self.first.paths else ""
         if commit and self.index.waits:
-            return commit, True
+            return finish_first(self.index, again), True
         if here != branch:
             landing = land("that commit" if commit else "the commit of the documents", remote, branch, again)
             return f"{commit}; then {landing}" if commit else landing, True
@@ -2632,7 +2632,7 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     """The `next:` of `DesiredElsewhere` (ADR-8.2): when the working tree names another mode than the default branch,
     the move made whole in one commit first, the undo after it; else the undo alone. It never starts with the command
     that undoes the user's change."""
-    undo = f"git checkout {operand(ref)} -- .tessera"
+    undo = f"git checkout {operand(ref)} -- {REGISTRIES_FILE}"
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":

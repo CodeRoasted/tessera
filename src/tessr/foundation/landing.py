@@ -13,8 +13,8 @@ AGAIN = "and run it again"
 NAMED_DOCUMENTS = 10
 """The most documents of one folder that a commit always names one by one (ADR-26.2.19)."""
 MARKDOWN = ".md"
-WAITING = ("MERGE_HEAD", "CHERRY_PICK_HEAD")
-"""The files of a git directory that say a merge or a cherry-pick waits for its commit."""
+WAITING = {"MERGE_HEAD": "merge", "CHERRY_PICK_HEAD": "cherry-pick"}
+"""What waits for its commit, by the file of a git directory that says so."""
 _PATHSPEC_SPECIAL = frozenset("*?[\\")
 
 
@@ -36,15 +36,15 @@ class Changes:
     """What git reports of the working tree: the paths whose index entry differs from `HEAD`'s (`staged`), every path
     untracked or changed, those included (`changed`), each path the index holds renamed, with its name in `HEAD`
     (`renamed`), those neither the index nor the working tree holds any more, which `git add` refuses (`gone`), those the
-    index alone holds, which `git add` takes out of it so that no commit by paths knows them (`dropped`), and whether a
-    merge or a cherry-pick waits for its commit, during which git refuses a commit by paths (`waits`)."""
+    index alone holds, which `git add` takes out of it so that no commit by paths knows them (`dropped`), and the
+    merge or the cherry-pick that waits for its commit, during which git refuses a commit by paths (`waits`)."""
 
     staged: frozenset[str]
     changed: frozenset[str]
     renamed: Mapping[str, str]
     gone: frozenset[str] = frozenset()
     dropped: frozenset[str] = frozenset()
-    waits: bool = False
+    waits: str = ""
 
 
 def changes(git: Git) -> Changes:
@@ -76,7 +76,7 @@ def changes(git: Git) -> Changes:
             untracked.add(path)
         elif index not in b" !":
             staged.update(names)
-    waits = any((git.git_dir() / name).exists() for name in WAITING)
+    waits = next((what for name, what in WAITING.items() if (git.git_dir() / name).exists()), "")
     return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), frozenset(dropped), waits)
 
 
@@ -109,6 +109,25 @@ def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Fi
     dropped = {literal(path) for path in index.dropped}
     known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in dropped]
     return f"{line} -- {' '.join(map(operand, known))}" if known else staging
+
+
+def finish_first(index: Changes, again: str) -> str:
+    """The line of a commit that the merge or the cherry-pick under way cannot hold, since it lands alone: that one's
+    own commit first, then `again`, the command that printed the line (ADR-26.2.24.2)."""
+    return f"finish the {index.waits} under way first, then run it again: {again}"
+
+
+def put_back(paths: Iterable[str]) -> str:
+    """The restore of `paths`, each one file of `HEAD`, in the index and the working tree: the undo of what a command
+    wrote there, and of nothing else (ADR-26.2.24.2)."""
+    return _add([literal(path) for path in paths], "git restore --staged --worktree --")
+
+
+def put_back_from(index: str, worktree: str, staged: Iterable[str], standing: Iterable[str]) -> list[str]:
+    """`put_back` for files that held an edit not committed: `staged` as the tree `index` holds them, then `standing`,
+    those the working tree held, as the tree `worktree` does."""
+    return [line for line in (_add(map(literal, staged), f"git restore --source={index} --staged --"),
+                              _add(map(literal, standing), f"git restore --source={worktree} --worktree --")) if line]
 
 
 def commit_staged(message: str) -> str:

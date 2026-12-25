@@ -1781,8 +1781,9 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
-POST_MERGE_NEXT = "undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair"
-"""What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18)."""
+POST_MERGE_NEXT = "undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the repair"
+"""What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18). `--keep`, since `--merge`
+deletes a new file that was staged for something else."""
 
 
 def _post_merge(client: Client, colour: _Colour) -> int:
@@ -2109,10 +2110,10 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     return _print(payload, "ledger purge", False, colour)
 
 
-def _purge_mistaken(payload: dict[str, Any]) -> str:
+def _purge_mistaken(payload: dict[str, Any], paint: _Paint) -> str:
     """The way back from a purge made by mistake, which its plan and its landing both print (ADR-34.2.6)."""
-    return (f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that holds "
-            f"this Ledger: {payload['undo']}")
+    return from_top(f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that "
+                    f"holds this Ledger: {payload['undo']}", paint.top)
 
 
 def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
@@ -2124,7 +2125,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += [f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])} at {item['commit']}"
                   for item in payload["floors"]]
         if payload.get("undo") is not None:
-            lines.append(_purge_mistaken(payload))
+            lines.append(_purge_mistaken(payload, paint))
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
@@ -2146,7 +2147,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
     if payload.get("undo") is not None:
-        lines.append(_purge_mistaken(payload))
+        lines.append(_purge_mistaken(payload, paint))
     lines.append(f"digest {payload['digest']}")
     return "\n".join(lines)
 
@@ -2271,7 +2272,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            lines.append(f"if this clear was a mistake: {payload['undo']}")
+            lines.append(from_top(f"if this clear was a mistake: {payload['undo']}", paint.top))
         lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]
         if payload.get("free") is not None:
