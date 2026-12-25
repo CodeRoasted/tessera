@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
+from weakref import WeakValueDictionary
 
 from .errors import TesseraError, fail
 from .wire import is_hex
@@ -33,9 +34,9 @@ RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
 
 
-OPEN: dict[str, Any] = {}
-"""The cache folder of each knowledge folder that this process reaches, by its path, open and judged (`walk.enter_cache`);
-none for a clone."""
+OPEN: WeakValueDictionary[str, Any] = WeakValueDictionary()
+"""The cache folder of each knowledge folder that this process reaches, by its path, open and judged (`walk.enter_cache`),
+for as long as the `Runtime` that keeps its files there; none for a clone."""
 
 
 @contextmanager
@@ -568,13 +569,14 @@ class Runtime:
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
 
     @classmethod
-    def at(cls, directory: Path, served: str) -> "Runtime":
+    def at(cls, directory: Path, served: str, opened: Any = None) -> "Runtime":
         """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
-        created when missing, and `served`, the resolved path of what it serves, where a clone's runtime names its
+        created when missing, or that of the open folder `opened`, and `served`, the resolved path of what it serves, where a clone's runtime names its
         `$GIT_DIR`."""
         runtime = cls.__new__(cls)
         runtime.dir = directory
-        if str(directory) not in OPEN:
+        runtime.opened = opened
+        if opened is None:
             runtime.dir.mkdir(parents=True, exist_ok=True)
         runtime.git_dir = served
         return runtime

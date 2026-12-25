@@ -16,6 +16,8 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..foundation.errors import fail
+
 if TYPE_CHECKING:
     from ..foundation.walk import Folder
 
@@ -50,6 +52,16 @@ def holder(cwd: Path) -> Path | None:
         if walk.found(str(directory), *DEFAULT.split("/")) is not None:
             return directory
     return None
+
+
+def entered(folder: Path, holder: Path | None = None) -> Folder:
+    """`opened`, refused where no folder stands there."""
+    found = opened(folder, holder)
+    if found is None:
+        raise fail("E-CLI-USAGE", str(folder), "the knowledge folder is no directory", "a directory holding "
+                   "*.kb.zip files and their trust.toml", str(folder),
+                   f"name the knowledge folder with --kb <dir> or {ENV}")
+    return found
 
 
 def opened(folder: Path, holder: Path | None = None) -> Folder | None:
@@ -97,15 +109,15 @@ def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
     return cache_root(environ) / "tessera" / "kb" / identity
 
 
-def opened_cache(folder: Path, environ: dict[str, str]) -> Path:
-    """`cache_dir`, for the client and the engine that write there: judged, made where it is not there, and held open."""
-    whole = cache_dir(folder, environ)
-    if os.name != "nt":
-        from ..foundation import walk
+def opened_cache(folder: Path, environ: dict[str, str]) -> Folder | None:
+    """`cache_dir` open, for the client and the engine that write there: judged, and made where it is not there. None on
+    Windows."""
+    if os.name == "nt":
+        return None
+    from ..foundation import walk
 
-        root = cache_root(environ)
-        walk.enter_cache(str(root), whole.relative_to(root).parts)
-    return whole
+    root = cache_root(environ)
+    return walk.enter_cache(str(root), cache_dir(folder, environ).relative_to(root).parts)
 
 
 def names(folder: Folder) -> list[str]:

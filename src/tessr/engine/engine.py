@@ -51,6 +51,7 @@ from . import bounds as bounding
 from . import limits
 from .folder import written_from
 from .kbservice import KnowledgeService
+from ..kb import kbfolder as folders
 from .connections import Connection, Connections, HeadReaders, Prefixed
 from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
@@ -303,8 +304,8 @@ class Engine:
         device and inode it records now and judges every proven request by (ADR-3.2, `identified`)."""
         self.service = service
         self.clone = clone
-        opened = service.opened.fd if isinstance(service, KnowledgeService) else None
-        self.place = _place(clone[1] if opened is None else opened)
+        opened = service.opened if isinstance(service, KnowledgeService) else None
+        self.place = _place(clone[1] if opened is None or opened.fd is None else opened.fd)
         self.displaced = False
         self.mcp_door = mcp_door
         self.door_lock = threading.Lock()
@@ -1823,7 +1824,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
 def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
                     holder: Path | None = None) -> int:
     """The engine of the knowledge folder at `folder` (ADR-30.2.7), found in `holder` or named, served as a
-    clone's is (`serve`), or refused in its log where `kbfolder.opened` or the cache refuses it: its lock and its
+    clone's is (`serve`), or refused in its log where it, or its cache, is: its lock and its
     `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the engine
     has told its client it is ready, beside the first requests (`KnowledgeService.start`): started before, it would
     hold the interpreter while the engine binds and writes its endpoint, and the door's handshake, which waits for
@@ -1832,10 +1833,11 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     if settings is None:
         return 1
     try:
-        service = KnowledgeService(folder, holder=holder)
+        opened, cache = folders.entered(folder, holder), folders.opened_cache(folder, dict(os.environ))
     except TesseraError as exc:
         _logged(exc)
         return 1
+    service = KnowledgeService(folder, opened=opened, cache=cache)
     return _serve(service, settings, "knowledge folder", lambda: None, ready, serving, service.start)
 
 

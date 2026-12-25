@@ -25,8 +25,8 @@ DESCRIPTORS = os.name != "nt"
 """Whether the system names a file from an open folder, and tells an owner by a number."""
 _FOLDER = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
 _ABOVE = getattr(os, "O_PATH", 0) | _FOLDER
-"""On Linux, only the right to pass through a folder is asked. Elsewhere one that may not be listed is named by its path
-from the last that may (`Folder.below`)."""
+"""A folder that this account may pass through and not list: Linux opens it so. Elsewhere it is named by its path from the
+last that may be listed (`Folder.below`)."""
 _FILE = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
 TEXT, FILE, FOLDER = "text", "file", "folder"
 """What a link stands in the place of: a text that a person writes, a file that another repository made, a folder."""
@@ -96,12 +96,14 @@ def _of(refusal: OSError, path: str) -> OSError:
 def _opened(path: str, name: str, above: int | None, trees: tuple[str, ...]) -> Folder:
     if not DESCRIPTORS:
         return Folder(path, None, path, trees)
-    try:
-        return Folder(path, os.open(name, _ABOVE, dir_fd=above), "", trees)
-    except PermissionError:
-        return Folder(path, None if above is None else os.dup(above), name, trees)
-    except OSError as refusal:
-        raise _of(refusal, path) from None
+    for flags in dict.fromkeys((_FOLDER, _ABOVE)):
+        try:
+            return Folder(path, os.open(name, flags, dir_fd=above), "", trees)
+        except PermissionError:
+            continue
+        except OSError as refusal:
+            raise _of(refusal, path) from None
+    return Folder(path, None if above is None else os.dup(above), name, trees)
 
 
 class Link(NamedTuple):
@@ -311,15 +313,16 @@ def _closed(refusal: OSError, holder: str) -> Misplaced:
 # -- the cache -----------------------------------------------------------------------------------------------------
 
 
-def enter_cache(root: str, below: tuple[str, ...]) -> None:
+def enter_cache(root: str, below: tuple[str, ...]) -> Folder:
     """The folder `below`, a path of names, of the cache folder `root` opened, those that are not there made, and its files
-    named from there from now on (`runtime.spot`). `root` belongs to the account or to root, or else the nearest folder above
+    named from there for as long as it is kept (`runtime.spot`). `root` belongs to the account or to root, or else the nearest folder above
     it that is there; each folder below it, to the account."""
     at, place = _kept(root, None, _cached), root
     for name in below:
         place = os.path.join(place, name)
         at = _kept(place, at, lambda uid: uid == os.geteuid())
     runtime.OPEN[place] = at
+    return at
 
 
 def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Folder:
@@ -364,15 +367,10 @@ def _made(at: Folder, name: str) -> Folder:
 def names(folder: Folder) -> list[str]:
     """The names in `folder`, read from the open folder; refused where this account may pass through it and not list it."""
     try:
-        if folder.fd is None:
-            return os.listdir(folder.path)
-        fd = os.open(folder.at("") or ".", _FOLDER, dir_fd=folder.fd)
+        return os.listdir(folder.path if folder.fd is None or folder.below else folder.fd)
     except OSError as refusal:
-        raise _closed(_of(refusal, folder.path), os.sep) from None
-    try:
-        return os.listdir(fd)
-    finally:
-        os.close(fd)
+        code = errno.EACCES if refusal.errno == errno.EBADF else refusal.errno  # opened to be passed through alone
+        raise _closed(OSError(code, os.strerror(code), folder.path), os.sep) from None
 
 
 def read(way: Way) -> bytes:

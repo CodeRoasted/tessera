@@ -418,11 +418,8 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
 
 
 def _knowledge(folder: Path, holder: Path | None = None) -> Located:
-    """The knowledge folder `folder` as what a door reads, judged (`kbfolder.opened`), refused when it names no directory."""
-    if folders.opened(folder, holder) is None:
-        raise fail("E-CLI-USAGE", str(folder), "the knowledge folder is no directory", "a directory holding "
-                   "*.kb.zip files and their trust.toml", str(folder),
-                   f"name the knowledge folder with --kb <dir> or {folders.ENV}")
+    """The knowledge folder `folder` as what a door reads, judged, refused when it names no directory (`kbfolder.entered`)."""
+    folders.entered(folder, holder)
     resolved = Path(os.path.realpath(folder))
     if holder is not None:
         folders.FOUND[resolved] = holder
@@ -569,9 +566,8 @@ class Client:
         directory = (folders.cache_dir(kb, dict(os.environ)) if kb is not None
                      else git_dir if git_dir is not None else Git(worktree).git_dir())
         try:
-            if kb is not None:
-                folders.opened_cache(kb, dict(os.environ))
-            self.runtime = Runtime(directory) if kb is None else Runtime.at(directory, folders.resolved(kb))
+            self.runtime = Runtime(directory) if kb is None else Runtime.at(
+                directory, folders.resolved(kb), folders.opened_cache(kb, dict(os.environ)))
         except OSError as refused:
             raise self._unwritable(directory, refused) from refused
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned

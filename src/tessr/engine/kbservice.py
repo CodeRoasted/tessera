@@ -42,7 +42,7 @@ from ..foundation import notes
 from ..foundation.errors import TesseraError, fail, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
-from ..foundation.walk import TEXT, Misplaced, given, inside, read
+from ..foundation.walk import TEXT, Folder, Misplaced, given, inside, read
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
@@ -232,18 +232,16 @@ def scoped(value: Any, serving: Serving) -> Any:
 class KnowledgeService:
     default_tree = DEFAULT_TREE
 
-    def __init__(self, folder: Path, environ: dict[str, str] | None = None, holder: Path | None = None):
-        """`holder`: the folder that `folder` was found in, None for one that a person named (`kbfolder.opened`). The folder
-        is held open for as long as this engine runs: its files are read from there, and no other takes its inode."""
+    def __init__(self, folder: Path, environ: dict[str, str] | None = None, opened: Folder | None = None,
+                 cache: Folder | None = None):
+        """`opened`, `cache`: `folder` and its cache folder as the engine's process opened and judged them, held for as long
+        as it runs: the files are read from there, and no other folder takes the inode. With none, `folder` is one that a
+        person named, open for the import alone."""
         environ = dict(os.environ) if environ is None else environ
         self.folder = folder
-        opened = folders.opened(folder, holder)
-        if opened is None:
-            raise fail("E-CLI-USAGE", folder.as_posix(), "the knowledge folder is no directory", "a directory holding "
-                       "*.kb.zip files and their trust.toml", folder.as_posix(), "name a folder that is there with --kb")
         self.opened = opened
         self.worktree = folder
-        self.runtime = Runtime.at(folders.opened_cache(folder, environ), folders.resolved(folder))
+        self.runtime = Runtime.at(folders.cache_dir(folder, environ), folders.resolved(folder), cache)
         self.limit = capacity()
         self.lost: Callable[[], None] = lambda: None
         self._lock = threading.Lock()
@@ -270,9 +268,12 @@ class KnowledgeService:
         finally:
             self._loaded.set()
 
+    def _held(self) -> Folder:
+        return self.opened if self.opened is not None else folders.entered(self.folder)
+
     def _trust_bytes(self) -> bytes | None:
         try:
-            return read(inside(self.opened, folders.TRUST_FILE, TEXT))
+            return read(inside(self._held(), folders.TRUST_FILE, TEXT))
         except Misplaced as refusal:
             raise self.restarted(refusal) from None
         except FileNotFoundError:
@@ -312,15 +313,16 @@ class KnowledgeService:
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
+        held = self._held()
         try:
-            names = folders.names(self.opened)
+            names = folders.names(held)
         except Misplaced as refusal:
             raise self.restarted(refusal) from None
         for name in names:
             try:
-                data = folders.file(self.opened, name)
+                data = folders.file(held, name)
                 if data is not None:
-                    self._inputs.append((name, data, self._signature(lambda: folders.signature(self.opened, name))))
+                    self._inputs.append((name, data, self._signature(lambda: folders.signature(held, name))))
             except Misplaced as refusal:
                 self._links.append({"file": name, "code": refusal.diagnostics[0].code})
         return self._beside_links(self._built(trust, trust_bytes, self._inputs))
