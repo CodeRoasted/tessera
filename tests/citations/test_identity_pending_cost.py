@@ -53,15 +53,51 @@ def test_a_check_of_a_commit_with_no_finding_costs_a_fixed_few_more(world, commi
     assert sum(again.values()) <= AGAIN + 1, dict(again)
 
 
-def test_a_check_run_again_costs_no_git_process_for_each_list_repaired_once(world):
+def once(scene: Scene) -> None:
+    """An item inserted above the rows, and the repair, in one commit."""
+    scene.items(NEW, ALPHA, BETA, GAMMA)
+    assert scene.fix()
+    scene.commit("an item inserted, every list repaired")
+
+
+def then_renamed(scene: Scene) -> None:
+    once(scene)
+    for path in sorted(scene.repo.glob("list-*.md")):
+        scene.git("mv", path.name, f"renamed-{path.name}")
+    scene.commit("every list renamed")
+
+
+def on_a_merged_branch(scene: Scene) -> None:
+    scene.git("switch", "-q", "-c", "work")
+    once(scene)
+    scene.git("switch", "-q", "main")
+    scene.write("other.md", "A file that cites nothing.\n")
+    scene.commit("another file")
+    scene.git("merge", "-q", "--no-ff", "-m", "merged", "work")
+
+
+def with_rows_out(scene: Scene) -> None:
+    """The row left in each list is one that blame gives to its old neighbour."""
+    once(scene)
+    for path in sorted(scene.repo.glob("list-*.md")):
+        scene.write(path.name, bare(2))
+    scene.commit("a row out of every list")
+
+
+HISTORIES = {once: (24, 20), then_renamed: (24, 20), on_a_merged_branch: (26, 22), with_rows_out: (24, 20)}
+"""How every list was once repaired, and the git processes before the rule: of the first check, beside one `blame` for
+each list, and of the same check again. Counted on 3f8fe2c0, on Linux, the same with 2 lists and with 8."""
+
+
+@pytest.mark.parametrize("history", HISTORIES, ids=lambda history: history.__name__)
+def test_a_check_costs_a_fixed_few_more_however_many_lists_were_once_repaired(world, history):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """An item inserted above the rows and the repair, in one commit; green since."""
-    costs = []
+    costs = {}
     for lists in (2, 8):
         scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)}, repo=built(world, f"repo-{lists}"))
-        scene.items(NEW, ALPHA, BETA, GAMMA)
-        assert scene.fix()
-        scene.commit("an item inserted, every list repaired")
-        counted(scene)
-        costs.append(sum(counted(scene).values()))
-    assert costs[1] <= costs[0] + 1, costs
+        history(scene)
+        scene.tessr("system", "engine", "stop")
+        removed(index_root(scene.repo))
+        costs[lists] = (sum(counted(scene).values()), sum(counted(scene).values()))
+    first, again = HISTORIES[history]
+    assert all(cost[0] <= first + lists + 3 and cost[1] <= again + 1 for lists, cost in costs.items()), costs
