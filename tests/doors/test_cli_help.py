@@ -45,10 +45,11 @@ SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
                "kb": ("export", "merge", "verify", "text", "import"),
                "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
-                          "pre-merge-commit", "post-merge", "completion", "complete")}
+                          "pre-merge-commit", "post-merge", "post-rewrite", "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 19 commands and 34 subcommands AC-283 and AC-413 list, each as the words that run it."""
+"""The 19 commands and 34 subcommands AC-283 lists, and `kb merge`, `kb verify` and `kb import`, each as the words that
+run it."""
 GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("kb",), ("system",), ("system", "engine"),
           ("system", "index"))
 """The words that hold subcommands and, given alone, print their help (AC-283); `fix` alone acts (ADR-26.2.5)."""
@@ -254,11 +255,11 @@ def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(wo
         under = [line for line in every[at + 1:end] if line[4:5] != " "]
         assert [line[4:].split(" ", 1)[0] for line in under] == list(subs), (name, under)
         for sub, line in zip(subs, under):
-            assert line.startswith(f"    {sub:<10}  ") and line[16:17] not in ("", " "), \
+            assert line.startswith(f"    {sub:<10}  ") and line[4 + max(len(sub), 10) + 2:][:1] not in ("", " "), \
                 f"four spaces, {sub} padded to 10 characters, two spaces, then its text: {line!r}"
     assert not any(line.startswith("    ") for line in every
                    if every.index(line) < every.index("Start a repository:")), "no subcommand line above the commands"
-    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 36, every
+    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 37, every
 
 
 ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"): ("status", "stop"),
@@ -348,7 +349,7 @@ def test_ac283_a_word_that_holds_subcommands_alone_prints_its_help_listing_them_
     expected = SUBCOMMANDS.get(words[0]) if len(words) == 1 else GROUP_ACTIONS[words]
     assert tuple(listed(alone[1].decode("utf-8"))) == expected, alone[1].decode("utf-8")
     rows = alone[1].decode("utf-8").split("actions:\n", 1)[1].split("\n")[:len(expected)]
-    assert all(row.startswith(f"  {name:<10}  ") and row[14:15] not in ("", " ") for name, row in zip(expected, rows)), \
+    assert all(row.startswith(f"  {name:<10}  ") and row[2 + max(len(name), 10) + 2:][:1] not in ("", " ") for name, row in zip(expected, rows)), \
         f"two spaces, the name padded to 10 characters, two spaces, its description: {rows}"
     no_engine(repo)
 
@@ -376,7 +377,7 @@ def test_ac283_fix_h_lists_its_subcommands_and_acts_alone(world, repo):
     assert (code, err) == (0, b""), (code, err)
     text = out.decode("utf-8")
     assert tuple(listed(text)) == SUBCOMMANDS["fix"], text
-    assert text.split("\n")[:2] == ["usage: tessr fix [<path>…] [--plan] [--json] [--color <when>]",
+    assert text.split("\n")[:2] == ["usage: tessr fix [<path>…] [--was <commit>] [--plan] [--json] [--color <when>]",
                                     "       tessr fix <action> [<arguments>]"], text
     above = " ".join(text.split("actions:")[0].split())
     assert "With no action, tessr fix writes every rewrite a finding's next: line names alone, outside the files " \
