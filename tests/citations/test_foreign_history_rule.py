@@ -83,6 +83,9 @@ ONE = {
         moved(DEUX, beside=[LOWER._replace(number=4)])],
     "edited as its new text is copied beside it, then moved": [
         Step([EDITED, EDITED._replace(number=4)]), moved(EDITED, beside=[EDITED._replace(number=4)])],
+    "beside a copy of it while another section is written, then moved": [
+        Step([SECOND, SECOND._replace(number=4)]), Step([SECOND, SECOND._replace(number=4), FIFTH]),
+        moved(SECOND, beside=[SECOND._replace(number=4), FIFTH])],
     "gone, then its document as it was, then moved": [Step([FOURTH]), Step([SECOND]), moved(SECOND)],
     "beside a form error of its document, then moved": [Step([SECOND, *TWICE]), Step([SECOND]), moved(SECOND)],
     "two versions joined by a third that comes later": [Step([OTHER]), Step([EDITED]), Step([SECOND]), moved(SECOND)],
