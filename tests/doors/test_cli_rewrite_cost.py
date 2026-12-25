@@ -21,10 +21,10 @@ from support.rewritten import CITING, DEC_1, NOTES, SHIFTED, UNHOOKED, corrected
 from support.world import write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
-ORDINARY = {"commit": 1, "rev-parse": 13, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 3, "for-each-ref": 4,
-            "diff-index": 3, "ls-tree": 3, "rev-list": 2, "blame": 1, "log": 1}
-"""The git processes of the ordinary commit below, by subcommand, before this contract: git's own and those of the commit
-hook and of its engine (measured on its base, 617f4d5d)."""
+ORDINARY = {"commit": 1, "rev-parse": 9, "ls-files": 3, "remote": 2, "symbolic-ref": 4, "cat-file": 2, "for-each-ref": 4,
+            "diff-index": 3, "ls-tree": 4, "rev-list": 2, "blame": 1, "log": 1}
+"""The git processes of the ordinary commit below, by subcommand, without this contract: git's own and those of the commit
+hook and of its engine (measured on the object view alone, 74806838, whose fourth `ls-tree` proves the trees of `HEAD`)."""
 EVERY_LINE_ITS_OWN = 37
 """The git processes of the engine for the rebase below, before an earlier commit of the old work was ever read (measured
 on 2b8126ab)."""
