@@ -1,5 +1,5 @@
 """A ref that git cannot read, and a `HEAD` whose commit was lost, are `E-GIT`; a branch with no commit yet, a detached
-`HEAD` and a remote's `HEAD` that names a pruned branch are none of these (AC-draft-5017b5-1). Through the command line."""
+`HEAD` and a remote's `HEAD` that names a pruned branch are none of these (AC-638). Through the command line."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ REFS = {"the branch of HEAD": (local, "refs/heads/topic", (WORKTREE, STAGED, STA
 @pytest.mark.parametrize("held", ["", "word\n"], ids=["empty", "a word"])
 @pytest.mark.parametrize("which", list(REFS))
 def test_a_ref_that_git_cannot_read_is_refused_and_its_next_line_repairs_it(world, which, held):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     build, ref, readers = REFS[which]
     repo = build(world)
     git_dir = repo / ".git/tessera/scopes/pub.git" if which == "a Scope's tip" else repo / ".git"
@@ -86,7 +86,7 @@ BROKEN = (*CHECKS, STATUS)
 @pytest.mark.parametrize("logged", ["its own reflog", "the reflog of HEAD", "no reflog"])
 @pytest.mark.parametrize("through", [None, "refs/heads/another"], ids=["HEAD names it", "through another ref"])
 def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world, through, logged):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git then says only that it cannot read `HEAD`. The branch's file is moved aside, its last commit written again."""
     repo = local(world)
     if through is not None:
@@ -113,7 +113,7 @@ def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world
 
 @pytest.mark.parametrize("held", ["ref: refs/../config", "ref: refs/heads/../../config"])
 def test_a_head_that_names_no_branch_is_repaired_with_no_file_named(world, held):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Followed to the file it leads to, the first line would have the clone's configuration moved away."""
     repo = local(world)
     wanted = ask(world, repo, BROKEN)
@@ -130,7 +130,7 @@ def test_a_head_that_names_no_branch_is_repaired_with_no_file_named(world, held)
 
 
 def test_a_branch_whose_file_leads_outside_the_refs_is_the_broken_one(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = local(world)
     wanted = ask(world, repo, BROKEN)
     config = (repo / ".git/config").read_bytes()
@@ -157,7 +157,7 @@ def undeclared(world: World) -> Path:
 @pytest.mark.parametrize("how", ["taken away", "left empty"])
 @pytest.mark.parametrize("lost", ["HEAD", "HEAD^{tree}", "HEAD:.tessera"])
 def test_the_commit_hook_refuses_where_head_s_commit_or_a_tree_of_its_configuration_is_lost(world, lost, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The printed line then repairs the clone, and the hook says what it said before."""
     repo = undeclared(world)
     far = world.root / "far.git"
@@ -181,7 +181,7 @@ def test_the_commit_hook_refuses_where_head_s_commit_or_a_tree_of_its_configurat
 
 
 def test_a_repository_with_no_commit_yet_is_no_broken_one(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = world.repo("unborn")
     world.write_config(repo, FORMS_REGISTRIES, remote="")
     write_lf_into(repo, "docs/spec/SPEC-1.md", SPEC_DOC)
@@ -201,7 +201,7 @@ def write_lf_into(repo: Path, path: str, text: str) -> None:
 
 
 def test_a_detached_head_answers_as_its_branch(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = hiding_fixture(world)
     wanted = ask(world, repo, CHECKS)
     world.git(repo, "checkout", "-q", "--detach")
@@ -209,7 +209,7 @@ def test_a_detached_head_answers_as_its_branch(world):
 
 
 def test_a_remote_s_head_that_names_a_pruned_branch_answers_as_before(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "whole")
     wanted = ask(world, repo, CHECKS)
     forgotten(world, repo)
@@ -227,7 +227,7 @@ def in_the_clone(env: dict[str, str]) -> list[str]:
 
 @pytest.mark.parametrize("cut", [None, "shallow", "a graft", "shallow, in capitals", "a graft, in capitals"])
 def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, cut):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = hiding_fixture(world)
     objects = loose(world, repo / ".git")
     first, tip = world.git(repo, "rev-list", "--max-parents=0", "HEAD"), world.git(repo, "rev-parse", "HEAD")
@@ -249,7 +249,7 @@ def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, 
 
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 def test_an_absent_path_is_an_answer(world, clone):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     world.git(source, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},docs/part")
     world.git(source, "commit", "-q", "--no-verify", "-m", "a submodule")
@@ -262,7 +262,7 @@ def test_an_absent_path_is_an_answer(world, clone):
 
 
 def test_the_working_tree_s_text_is_never_read_by_its_id(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """With `core.autocrlf=true`, an untracked file and an edited one have ids that no store holds."""
     repo = hiding_fixture(world)
     world.git(repo, "config", "core.autocrlf", "true")
@@ -276,7 +276,7 @@ def test_the_working_tree_s_text_is_never_read_by_its_id(world):
 
 @pytest.mark.parametrize("path", ["docs/plan.md", "docs/bad.md"])
 def test_an_editor_s_buffer_is_never_read_by_its_id(world, path):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """With `core.autocrlf=true`, a buffer that ends its lines as Windows does is converted, to an id that no store
     holds. The file on the disk is as committed, so no answer but the buffer's names the line added."""
     repo = hiding_fixture(world)
@@ -293,7 +293,7 @@ def test_an_editor_s_buffer_is_never_read_by_its_id(world, path):
 
 
 def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = local(world)
     write_lf(repo / ".git/MERGE_HEAD", "1" * 40 + "\n")
     error = egit(ask(world, repo, (WORKTREE,))[WORKTREE])
@@ -306,7 +306,7 @@ def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
 @pytest.mark.parametrize("how", ["a folder in its place", "no right to read it"])
 @pytest.mark.parametrize("name, asks", [("shallow", (*CHECKS, STATUS)), ("MERGE_HEAD", (WORKTREE, STAGED))])
 def test_a_file_of_the_git_directory_that_cannot_be_read_is_not_absent(world, name, asks, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """It is there and it is not read, so the clone may be cut, or a merge in progress: `E-GIT`, from the engine that
     answered before as from a new one. Once it is gone, that engine answers as before."""
     if how == "no right to read it" and (os.name == "nt" or os.geteuid() == 0):

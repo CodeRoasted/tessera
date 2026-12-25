@@ -55,7 +55,7 @@ def cold_asked(world: World, repo: Path) -> dict:
 @pytest.mark.parametrize("whose", ["the Default branch's", "a Ledger's"])
 @pytest.mark.parametrize("cut", CUTS)
 def test_one_id_then_another_then_none_answers_as_an_empty_index(world, cut, whose, engine):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The two ids have one length, so the cut's file changes its bytes alone."""
     repo, start = varied(world)
     of = start if whose == "the Default branch's" else "refs/tessera/alloc/global"
@@ -85,7 +85,7 @@ def test_one_id_then_another_then_none_answers_as_an_empty_index(world, cut, who
 
 @pytest.mark.parametrize("cut", CUTS)
 def test_the_prefixes_a_ledger_owns_are_read_again_once_its_history_is_whole(world, monkeypatch, cut):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Two requests of one process, as an engine left running serves them. The Ledger's newest act retires an Entry,
     which owns no prefix: cut there, the Ledger owns none. Two Ledgers that record one prefix are judged by this."""
     pub = scopes_fixture(world).pub
@@ -108,7 +108,7 @@ def test_the_prefixes_a_ledger_owns_are_read_again_once_its_history_is_whole(wor
 
 
 def test_a_request_that_makes_the_clone_whole_reads_it_whole(world, monkeypatch):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     source = hiding_fixture(world)
     count = int(world.git(source, "rev-list", "--count", "HEAD"))
     repo = whole_clone(world, source, "cut", 1)
@@ -128,7 +128,7 @@ def test_a_request_that_makes_the_clone_whole_reads_it_whole(world, monkeypatch)
 
 
 def test_an_empty_shallow_makes_a_clone_shallow(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """As git says of it: `git rev-parse --is-shallow-repository`."""
     repo = hiding_fixture(world)
     wanted = judged(world, repo)
@@ -142,7 +142,7 @@ def test_an_empty_shallow_makes_a_clone_shallow(world):
 
 
 def test_a_replace_ref_after_the_horizon_cuts_nothing(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo, start = varied(world)
     write_lf(repo / ".git/shallow", f"{start}\n")
     wanted = judged(world, repo)
@@ -153,7 +153,7 @@ def test_a_replace_ref_after_the_horizon_cuts_nothing(world):
 
 
 def test_a_view_of_a_scope_s_store_that_another_wrote_is_not_trusted(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """With no engine running, each view of the store gets a replace ref that gives the cited document the text of the
     citing one's needs, and the index is emptied. The bad citations of the Scope are refused all the same."""
     repo = scopes_fixture(world).priv
@@ -182,7 +182,7 @@ def test_a_view_of_a_scope_s_store_that_another_wrote_is_not_trusted(world):
 
 @pytest.mark.parametrize("what", ["a file", "a link to a folder"])
 def test_whatever_stands_in_the_place_of_the_views_the_engine_answers(world, what):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     wanted = judged(world, repo)
     forgotten(world, repo)
@@ -197,7 +197,7 @@ def test_whatever_stands_in_the_place_of_the_views_the_engine_answers(world, wha
 
 
 def test_an_engine_that_does_not_get_the_lock_leaves_the_views_as_they_are(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """While one engine serves the clone, a second is started, and `shallow` holds bytes that no view has yet. The second
     ends without the lock: it wrote no view and deleted none. Started once the first has ended, the same command deletes
     what it finds and writes that view."""
@@ -226,7 +226,7 @@ def test_an_engine_that_does_not_get_the_lock_leaves_the_views_as_they_are(world
 
 
 def test_a_view_is_there_whole_or_not_at_all(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """One thread is held as it writes the last file of a view that is not there yet, and seven ask for that view
     meanwhile: each finds every file. Were the view written in its place, they would find it with a file missing."""
     repo = hiding_fixture(world)
@@ -263,7 +263,7 @@ def test_a_view_is_there_whole_or_not_at_all(world):
 
 
 def test_a_folder_beside_a_file_of_its_name_is_read_where_git_puts_it(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """In a tree of git `a.md` comes before the folder `a`, as `a/`. A section is retitled after each of three files
     cited it; each file is then edited below its citation, which git still credits to the older commit. So each citation
     is refused, staged as well as once committed. A tree out of git's order would credit the judged commit with it."""
@@ -288,7 +288,7 @@ def test_a_folder_beside_a_file_of_its_name_is_read_where_git_puts_it(world):
 
 
 def test_a_name_resolves_to_nothing_in_the_view(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """A ref's name is no question of the object reader."""
     repo = hiding_fixture(world)
     assert asked_of_the_door(world, repo, ["HEAD", "main"]) == ["E-ENGINE-INTERNAL"] * 2

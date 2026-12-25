@@ -70,7 +70,7 @@ def views(repo: Path) -> list[Path]:
 
 
 def test_a_view_changed_while_no_engine_ran_is_not_trusted(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """With no engine running, each view of a clone cut behind nothing it reads gets a setting, loses its `shallow` and
     gains a replace ref over the cited document that says the bad Citations are none. The next check has an index emptied
     of what the first read, so it asks git again."""
@@ -132,7 +132,7 @@ def spoiled(world: World, repo: Path, cited: str) -> Callable[[], None]:
 
 
 def test_settings_and_replace_refs_change_no_record_and_no_key(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """A clone at one path and its copy at another, whose configuration and whose Scope's store hold settings and
     replace refs: their indexes hold the same records, byte for byte, under the same keys, and they answer alike."""
     plain = scopes_fixture(world).priv

@@ -1,4 +1,4 @@
-"""No line that repairs a store takes an object out of it, whatever names it (AC-draft-5017b5-1): an operation of git's in
+"""No line that repairs a store takes an object out of it, whatever names it (AC-638): an operation of git's in
 progress, a pack that the user keeps, nothing at all; and what a real kill or another disk leaves is repaired."""
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def spoilt(world: World, where: str, operation: str) -> tuple[Path, Path, dict, 
 @pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
 @pytest.mark.parametrize("operation", list(OPERATIONS))
 def test_the_line_of_a_damaged_pack_leaves_an_operation_in_progress_whole(world, operation, where):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo, tree, wanted, held, line = spoilt(world, where, operation)
     repaired(world, repo, line, where=tree)
     gone = held - objects(world, repo)
@@ -184,7 +184,7 @@ def line_of(world: World, repo: Path, env: dict[str, str]) -> tuple[str, str]:
 @pytest.mark.parametrize("names", [(), *EXPORTED], ids=lambda names: " and ".join(names) or "none")
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_variable_that_leads_git_elsewhere_neither_stops_the_line_nor_harms(world, kind, names):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo, wanted, held = led_astray(world, kind)
     env, before = leading(repo, names), refs_and_settings(repo)
     line, command = line_of(world, repo, env)
@@ -200,7 +200,7 @@ def test_a_variable_that_leads_git_elsewhere_neither_stops_the_line_nor_harms(wo
 
 @pytest.mark.parametrize("name", ["GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"])
 def test_a_line_that_unsets_a_variable_repairs_from_a_linked_worktree_and_from_any_folder(world, name):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Once the variable is gone, each git of the line still finds the clone, wherever the shell is."""
     repo, _, held = led_astray(world, "the pack")
     tree = world.root / "linked-lossy"
@@ -213,7 +213,7 @@ def test_a_line_that_unsets_a_variable_repairs_from_a_linked_worktree_and_from_a
 
 
 def test_where_a_variable_names_another_clone_the_line_repairs_that_one(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     other, wanted, held = led_astray(world, "the pack", "another")
     here = whole_clone(world, world.root / "repo", "here")
     before = {path: path.read_bytes() for path in (here / ".git/objects").rglob("*") if path.is_file()}
@@ -250,7 +250,7 @@ def with_branches(world: World, name: str) -> Path:
 
 @pytest.mark.parametrize("case", list(ASTRAY))
 def test_the_line_of_a_ref_leaves_each_healthy_one_of_two_clones_at_its_commit(world, case):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Run as printed where a variable names the other clone. What is still broken then has a line that repairs it."""
     variable, where, broken = ASTRAY[case]
     hiding_fixture(world)
@@ -300,7 +300,7 @@ MOVES = ["the index of a pack", "a partial clone's pack", "the last move", "an o
                          ids=lambda names: " and ".join(names) or "none")
 @pytest.mark.parametrize("what", MOVES)
 def test_each_line_that_moves_or_deletes_a_file_first_unsets_what_leads_git_elsewhere(world, what, names):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The line that writes the index of a pack again moves nothing: it only repairs, with the variables or without."""
     source = hiding_fixture(world)
     if what == "a partial clone's pack":
@@ -343,7 +343,7 @@ def test_each_line_that_moves_or_deletes_a_file_first_unsets_what_leads_git_else
 
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
 def test_a_line_that_unsets_a_variable_runs_in_each_shell(world, shell):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """As printed it changes no file in fish, where it runs with `set -e` in the place of `unset`, as it says."""
     if shutil.which(shell) is None:
         pytest.skip(f"{shell} is not installed")
@@ -400,7 +400,7 @@ LEFT = pytest.mark.xfail(strict=True, reason="the next line does not end this mo
 @pytest.mark.parametrize("killed", ["never", "in its copy", pytest.param("as it deletes", marks=LEFT),
                                     pytest.param("before it deletes the folder", marks=LEFT)])
 def test_the_line_repairs_a_store_on_another_disk_and_what_its_kill_left_there(world, elsewhere, killed):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     write_lf(repo / "docs/own.md", "# Never pushed\n")
     world.git(repo, "add", "docs/own.md")
@@ -447,7 +447,7 @@ sys.addaudithook(_killed)
 @pytest.mark.skipif(os.name == "nt", reason="no signal kills a process of Windows")
 @pytest.mark.parametrize("at", [2, 3])
 def test_an_engine_killed_as_it_stores_a_fetched_pack_leaves_one_that_the_next_request_reads(world, at):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Killed by SIGKILL, once, before its `at`-th file of the pack is moved; the client then asks a new engine."""
     source = hiding_fixture(world)
     asks = (("check", "--tree", "HEAD~2"),)
@@ -469,7 +469,7 @@ def test_an_engine_killed_as_it_stores_a_fetched_pack_leaves_one_that_the_next_r
 # -- two more clones -------------------------------------------------------------------------------------------------
 
 def test_an_object_lost_beside_a_lost_branch_is_brought_in_a_sha_256_clone(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source, far = hiding_fixture(world), world.root / "far"
     world.git(world.root, "init", "-q", "--object-format=sha256", "-b", "main", str(far))
     exported = run_bounded(["git", "fast-export", "--signed-tags=strip", "main"], cwd=source, env=world.env,
@@ -492,7 +492,7 @@ def test_an_object_lost_beside_a_lost_branch_is_brought_in_a_sha_256_clone(world
 
 @pytest.mark.skipif(os.name == "nt" or os.name == "posix" and os.geteuid() == 0, reason="this account reads a file whatever its mode")
 def test_a_pack_that_the_account_may_not_read_is_not_called_damaged(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Its bytes are whole: once it can be read, the answers are the wanted ones, and no history is taken again."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     wanted = ask(world, repo, CHECKS)

@@ -733,7 +733,7 @@ REPAIR = ("cd /home/ana/shop && git init -q --bare .git/repair && git --git-dir=
     ("mv .git/repair/objects/pack .git/objects/ to put the packs back", "prose after the command"),
 ])
 def test_the_judge_reads_a_repair_line_whole_or_after_its_reason(command, defect):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     for text in (command, f"take again what is damaged: {command}"):
         found = paste_defects(Template("a repair line", text)) + line_defects(text)
         assert bool(found) is (defect is not None), (text, found)

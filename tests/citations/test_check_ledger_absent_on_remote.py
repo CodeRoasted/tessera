@@ -221,10 +221,10 @@ def test_ac134_a_failed_fetch_names_the_fetch_then_the_read_as_typed(world):
         assert served[0] >= 1, f"the route fetches, served {served}"
 
 
-def test_ac134_the_mcp_door_fetches_once_for_two_reads_and_names_the_fetch_then_the_read(world):
+def test_ac134_the_mcp_door_fetches_once_for_two_reads_and_answers_both(world):
+    # refs: AC-560, ADR-22.2.5
     """Through the MCP door, in a clone holding no Ledger of a remote that holds none, the first read waits for the
-    session's fetch (ADR-22.2.5), which finds none: one fetch for the two reads, each refused `E-CHECK-LEDGER` with the
-    fetch, then the read as typed, as its `next:`."""
+    session's fetch, which finds none and so answers: one fetch for the two reads, each answered from the files."""
     remote = Remote(world, world.seeded_remote(REGISTRIES + '\n[mcp]\nclients = ["claude-code"]\n', FILES))
     clone = remote.counting(world.clone(remote.path, "clone"))
     session = Mcp(world, clone)
@@ -234,10 +234,7 @@ def test_ac134_the_mcp_door_fetches_once_for_two_reads_and_names_the_fetch_then_
     assert served == [1], f"the MCP door fetches once for the two reads, served {served}"
     for verb, answer in answers.items():
         text = answer["content"][0]["text"]
-        assert answer.get("isError") is True, f"{verb} through the MCP door is an error:\n{answer!r}"
-        assert "E-CHECK-LEDGER" in text and "E-RESOLVE-UNKNOWN" not in text, text
-        assert text.rstrip("\n").splitlines()[-1].strip() == f"next: {NEXT_FETCH} && tessr {verb} ERC-20", \
-            f"{verb}'s next: is the fetch, then the read as typed:\n{text}"
+        assert not answer.get("isError") and "ERCS/erc-20.md" in text, f"{verb} through the MCP door:\n{text}"
 
 
 # -- AC-286 as amended on 2026-12-08: status reads the projection, and its next: never loops -------------------------

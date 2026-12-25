@@ -1,4 +1,4 @@
-"""A commit-graph changes no answer, whatever it holds (AC-draft-5017b5-1): git checks its header and trusts the rest."""
+"""A commit-graph changes no answer, whatever it holds (AC-638): git checks its header and trusts the rest."""
 
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ def with_a_graph(world: World, whose: str) -> tuple[Path, Path]:
 @pytest.mark.parametrize("shard", range(SHARDS))
 @pytest.mark.parametrize("whose", ["the clone's", "a lender's"])
 def test_a_commit_graph_changes_no_answer_whatever_it_holds(world, monkeypatch, whose, shard):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """From an empty index, then with that index once the file is gone: no record was made from it."""
     repo, graph = with_a_graph(world, whose)
     whole, index = graph.read_bytes(), repo / ".git/tessera/index"
@@ -118,7 +118,7 @@ def test_a_commit_graph_changes_no_answer_whatever_it_holds(world, monkeypatch, 
 
 @pytest.mark.parametrize("how", ["zeros", "quarter 3 of zeros", "no parent"])
 def test_a_damaged_pack_beside_a_damaged_commit_graph_is_repaired_by_its_line(world, how):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     wanted = ask(world, repo, CHECKS)
     pack = one_pack(world, repo)
@@ -136,7 +136,7 @@ def test_a_damaged_pack_beside_a_damaged_commit_graph_is_repaired_by_its_line(wo
 
 @pytest.mark.parametrize("beside", ["whole refs", "a ref whose object is lost"])
 def test_a_lost_object_beside_a_damaged_commit_graph_is_brought_by_its_line(world, beside):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     world.git(repo, "commit-graph", "write", "--reachable")
     if beside != "whole refs":

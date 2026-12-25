@@ -34,7 +34,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 from os.path import commonprefix
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Collection, Iterable, Mapping
 
 from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -1195,7 +1195,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
     draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
     parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
-    while a hint is answered (ADR-22.2.4). `within` names the files alone to read, every one by default."""
+    while a hint is answered (ADR-22.2.4), and holds no key while it does, since that hint may wait for the key.
+    `within` names the files alone to read, every one by default."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
     pattern = token_pattern([*prefixes, *former], relaxed, state.scope)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed], state.scope)
@@ -1265,14 +1266,27 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     sharing: dict[str, list[str]] = {}
     for path in unscanned:
         sharing.setdefault(canonical_json(key(path)).decode(), []).append(path)
+
+    def recorded(names: Iterable[str]) -> None:
+        for name in names:
+            cached = index.get("citations", key(sharing[name][0]))
+            if cached is not None:
+                records.update((path, cached) for path in sharing.pop(name))
+
     while sharing:
         names = list(sharing)
+        if between is not None:
+            names = names[:max(scanpool.POOL.workers, 1)]
+            for _ in names:
+                between()
+            recorded(names)
+            names = [name for name in names if name in sharing]
         keys = [key(sharing[name][0]) for name in names]
         positions, others = IN_FLIGHT.claim("citations", keys)
         own = [names[at] for at in positions]
         try:
             results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],
-                                    reading, written, (pattern, padded, slugs), between)
+                                    reading, written, (pattern, padded, slugs))
         finally:
             IN_FLIGHT.release("citations", [keys[at] for at in positions])
         for claimed in own:
@@ -1284,11 +1298,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
                     scopes[blobs[path]] = scope
         for running in others:
             running.wait()
-        for joined, paths in list(sharing.items()):
-            cached = index.get("citations", key(paths[0]))
-            if cached is not None:
-                del sharing[joined]
-                records.update((path, cached) for path in paths)
+        recorded([name for name in names if name in sharing])
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
     links: list[Link] = []
@@ -1333,8 +1343,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
 
 
 def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], ParseReading | None],
-                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str],
-                  between: Callable[[], None] | None) -> dict[str, scanpool.Result]:
+                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str]
+                  ) -> dict[str, scanpool.Result]:
     """Each job's scan, by path, each written as it is had (`written`): a file whose parsed reading the request holds,
     an editor's buffer, on this thread, every other one on the scan pool (ADR-3.2). A worker lost during the scan is
     `E-ENGINE-INTERNAL`, naming the files whose records were written; those stand, and the next read scans the rest."""
@@ -1346,13 +1356,11 @@ def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], Pars
         if held is None:
             pooled.append((path, data))
             continue
-        if between is not None:
-            between()
         results[path] = _scan_record(path, data, pattern, padded, slugs, held)
         written(path, results[path])
     try:
         for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs),
-                                               pooled, between):
+                                               pooled):
             written(path, result)
             results[path] = result
     except scanpool.Lost as lost:

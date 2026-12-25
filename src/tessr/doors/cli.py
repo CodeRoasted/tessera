@@ -19,6 +19,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
+from ..foundation.errors import command as suggested
 from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -4045,7 +4046,7 @@ def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, 
         and not _in_flight(payload)
     if not payload.get("plan") or not (named or any(report["adopted"] for report in payload.get("registries", ()))):
         return payload
-    return {**payload, "apply": " ".join(["tessr adopt", *map(operand, args.paths)])}
+    return {**payload, "apply": suggested("tessr adopt", args.paths)}
 
 
 def _drafted_lines(payload: dict[str, Any]) -> list[str]:
@@ -4352,10 +4353,11 @@ def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Registry `check`, the commit hook or `status` judged by its files alone though a
     number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2)."""
-    where = payload.get("remote") or "this clone"
-    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: {where} holds no ledger of {item['registry']}, though "
+    explained = "tessr explain E-ALLOC-ABSENT"
+    then = f"fetch the ledgers: tessr system fetch; if this notice stays: {explained}" if payload.get("remote") else explained
+    return [f"tessr: {paint.notice('ledger')}: {item['registry']}: this clone holds no ledger of {item['registry']}, though "
             f"{item['landed']} landed after its declaration: this answer reads the files alone, where a retired entry "
-            f"reads as bound\n{paint.next('tessr explain E-ALLOC-ABSENT', '  ')}" for item in payload.get("missing", ())]
+            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
 
 
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:

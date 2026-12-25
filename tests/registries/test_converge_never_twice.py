@@ -173,8 +173,9 @@ def test_ac460_in_local_mode_a_second_clone_refuses_and_names_the_clone_that_hol
     assert refused.err.splitlines()[-1] == "  next: work in the clone that holds this repository's ledgers", refused.err
 
 
-MISSING = ("tessr: notice[ledger]: adr: origin holds no ledger of adr, though DOC-2 landed after its declaration: this "
-           "answer reads the files alone, where a retired entry reads as bound\n  next: tessr explain E-ALLOC-ABSENT\n")
+MISSING = ("tessr: notice[ledger]: adr: this clone holds no ledger of adr, though DOC-2 landed after its declaration: this "
+           "answer reads the files alone, where a retired entry reads as bound\n  next: fetch the ledgers: tessr system "
+           "fetch; if this notice stays: tessr explain E-ALLOC-ABSENT\n")
 JUDGES = [("check",), ("check", "--tree", "default"), ("check", "--tree", "staged"), ("system", "pre-commit"), ("status",)]
 NOTES = """
 [registries.notes]
@@ -228,6 +229,36 @@ def test_a_judgement_with_a_ledger_missing_passes_and_says_what_it_could_not_rea
     minted = world.tessr(clone, "mint", "adr", "x").err.splitlines()[-1].removeprefix("  next: ")
     assert (checked.code, error["code"], error["next"]) == (2, "E-CHECK-LEDGER", minted), checked.out
     assert minted == ABSENT_NEXT
+
+
+def test_in_a_fork_the_fetch_that_status_names_ends_on_the_way_to_the_ledgers(world):
+    # refs: AC-460, ADR-2.2
+    """`status` fetches nothing, so it cannot tell the fork from a clone that lacks a fetch; the check after the fetch
+    can, and never names that fetch again."""
+    remote, _, _ = upstream(world)
+    f = forked(world, remote)
+    write_lf(f / "NOTES.md", "See DOC-3.\n")
+    world.commit_all(f, "a text that cites it")
+    world.git(f, "push", "-q", "origin", "main")
+    status = world.tessr(f, "status")
+    line = status.out.splitlines()[-1]
+    assert line == "next: tessr system fetch && tessr check", status.out + status.err
+    ran = run_bounded(["sh", "-c", line.removeprefix("next: ")], cwd=f, env=unanswered(world, f), capture_output=True,
+                      encoding="utf-8")
+    assert ran.returncode == 2 and "error[E-CHECK-LEDGER]" in ran.stderr, ran.stdout + ran.stderr
+    named = [line.strip().removeprefix("next: ") for line in ran.stderr.splitlines() if line.strip().startswith("next: ")]
+    assert ABSENT_NEXT in named and not any("tessr check" in following for following in named), ran.stderr
+
+
+def test_in_a_fork_a_read_in_a_shell_answers_from_the_files_after_its_own_fetch(world):
+    # refs: AC-460, AC-560, ADR-22.2.5
+    remote, _, _ = upstream(world)
+    f = forked(world, remote)
+    assert ok(world.tessr(f, "brief", "DOC-2", "--json"), "brief").json()["node"]["address"] == "DOC-2"
+    assert ok(world.tessr(f, "resolve", "DOC-1", "--json"), "resolve").json()["state"] == "bound"
+    found = world.tessr(f, "find", "adr", "--json")
+    if found.code != 0:
+        run(world, f, found.json()["error"]["next"])
 
 
 def test_a_judgement_says_nothing_of_a_ledger_that_no_landed_number_shows_missing(world):

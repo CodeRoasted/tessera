@@ -71,7 +71,7 @@ def truth(world: World, repo: Path) -> dict[str, list[dict]]:
     *(pytest.param(what, command, "left running", id=f"{what}-{command[0]}-same engine")
       for what, command in KEPT_IN_MEMORY)])
 def test_the_gate_refuses_what_an_earlier_command_could_not_see(world, what, command, engine):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     expected = truth(world, repo)
     lie = hidden(world, repo, what)
@@ -87,7 +87,7 @@ def test_the_gate_refuses_what_an_earlier_command_could_not_see(world, what, com
 
 @pytest.mark.parametrize("what", REPLACED)
 def test_a_replace_ref_that_stands_hides_nothing_from_the_gate(world, what):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     expected = truth(world, repo)
     lie = hidden(world, repo, what)
@@ -115,7 +115,7 @@ def falsified(root: Path) -> int:
 
 
 def test_an_index_an_earlier_build_filled_wrongly_does_not_deceive_this_one(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     expected = truth(world, repo)
     package = package_copy(world.root / "earlier") / "tessr"
@@ -141,7 +141,7 @@ def test_an_index_an_earlier_build_filled_wrongly_does_not_deceive_this_one(worl
 
 
 def test_an_upgrade_rebuilds_the_index_once(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo = hiding_fixture(world)
     root = index_root(repo)
 

@@ -1,4 +1,4 @@
-"""A revision that the user writes, `HEAD~2` for one, has git fetch nothing that lies in a damaged pack (AC-draft-5017b5-1)."""
+"""A revision that the user writes, `HEAD~2` for one, has git fetch nothing that lies in a damaged pack (AC-638)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ exec '{real}' "$@"
 @pytest.mark.parametrize("spoil", [spoilt_end, spoilt_start])
 @pytest.mark.parametrize("lost", ["HEAD", "HEAD~1"])
 def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world, lost, spoil, asks):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """To find the commit, git reads each one on the way to it."""
     repo = partial_clone(world, hiding_fixture(world), "partial", "blob:none")
     packs = alone(world, repo)
@@ -61,7 +61,7 @@ def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world,
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 @pytest.mark.parametrize("lost", ["HEAD", "HEAD~1"])
 def test_a_revision_past_a_damaged_commit_gets_the_line_that_repairs_it(world, lost, clone):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The commit asked for is whole: to say that `HEAD~2` names none would be false."""
     source, asks = hiding_fixture(world), (("check", "--tree", "HEAD~2"),)
     if clone == "whole":

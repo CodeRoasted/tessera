@@ -285,7 +285,7 @@ def test_ac203_ac559_a_refusal_or_an_internal_error_is_said(world, status, code)
     ("reading", ["title", "near", "unresolved"], "tessr: partial, still reading",
      "- partial: tessr is still reading this tree's documents, so matches by name or title may be missing"),
     ("unfetched", ["address", "name", "title", "near", "unresolved"], "tessr: partial, ledgers never fetched",
-     "- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch")],
+     "- partial: this clone lacks ledgers, so no address of their registries is read here: tessr system fetch")],
     ids=["reading", "unfetched"])
 def test_ac559_a_partial_answer_with_no_item_is_printed(world, reason, missing, notice, line):
     """A partial answer with no item, as the engine gives one while it reads the tree's documents or before any fetch

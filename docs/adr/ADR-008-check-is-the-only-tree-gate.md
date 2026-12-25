@@ -976,7 +976,7 @@ with, including on the commits that change the configuration itself.
       too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
       and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
       statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
-      fetched`. The language server and the MCP door state nothing, and keep the precondition as written above.
+      fetched`. The language server and the MCP door state nothing: they read the engine's last fetch (ADR-22.2.5).
     - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
       alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
       first Ledger started since the last fetch.

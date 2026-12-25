@@ -163,7 +163,7 @@ def test_ac345_a_new_file_beside_the_wider_path_waits_for_the_patterns_then_is_u
     world.git(repo, "add", "-A")
     refused(world, repo, [new],
             f'git restore --staged -- {new} && git commit -m "Change the storage of dec"; then land that commit on main '
-            f"(merge or pull request), and adopt again: tessr adopt {new} --plan")
+            f"(merge or pull request), and adopt again: git fetch origin && tessr adopt {new} --plan")
 
 
 def test_ac345_a_path_that_gives_the_place_of_an_entry_to_another_file_renames_the_entry_first(world):
@@ -245,7 +245,7 @@ def test_ac345_a_file_registry_s_new_file_lands_without_the_row_it_brings(world)
     world.git(repo, "add", "-A")
     refused(world, repo, [MORE],
             f"land this change without the row RL-2 of {MORE} on main (merge or pull request), then write it back and "
-            f"adopt it: tessr adopt {MORE}#RL-2 --plan")
+            f"adopt it: git fetch origin && tessr adopt {MORE}#RL-2 --plan")
     write_lf(repo / MORE, ROW)
     commit(world, repo, "Store the rules in more.md")
     land(world, repo)

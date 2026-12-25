@@ -115,7 +115,7 @@ def advice(world: World, repo: Path) -> str:
                                    pytest.param(TIED_BEHIND_A_LATER_PARENT, id="one date, a base older than its parent"),
                                    pytest.param(OLDER_THAN_ITS_PARENT, id="a base older than its parent")])
 def test_a_commit_graph_does_not_move_the_base_a_verdict_reads(world, shape, declaring, smaller):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The base read is the newest, then the one of the smallest id, before `git commit-graph write` and after, where
     the one git names alone moves."""
     read = "A" if shape is OLDER_THAN_ITS_PARENT else smaller
@@ -135,7 +135,7 @@ def test_a_commit_graph_does_not_move_the_base_a_verdict_reads(world, shape, dec
 @pytest.mark.parametrize("declaring", ["A", "B"])
 @pytest.mark.parametrize("without", ["A", "B"])
 def test_a_base_whose_committer_line_holds_no_date_is_the_oldest(world, without, declaring):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """It has the smaller id, so it would be read were it taken for as new as the other, or for the newest."""
     made = crossed(world, "undated", UNDATED[without], declaring, without)
     wanted = MERGE_FIRST if declaring == without else RESTORE

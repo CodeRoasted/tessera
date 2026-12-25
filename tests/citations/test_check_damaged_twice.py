@@ -1,4 +1,4 @@
-"""What a repair kept stays kept, and git is asked to fetch nothing that lies in a damaged pack (AC-draft-5017b5-1)."""
+"""What a repair kept stays kept, and git is asked to fetch nothing that lies in a damaged pack (AC-638)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def changed(path: Path, turn: int) -> bytes:
     ("object", "*.aside", "*.aside-2"), ("multi-pack-index", "multi-pack-index.aside", "multi-pack-index.aside-2"),
     ("pack", "repair/pack/*.pack", "repair-2/pack/*.pack")])
 def test_a_second_repair_keeps_what_the_first_one_kept(world, what, first, second):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     wanted = ask(world, repo, CHECKS)
     if what != "object":
@@ -67,7 +67,7 @@ def test_a_second_repair_keeps_what_the_first_one_kept(world, what, first, secon
 
 
 def test_two_refs_written_alike_are_kept_apart(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """`refs/heads/a/b` and `refs/heads/a-b`: each file under a name of its own, in the order they broke."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     tip = world.git(repo, "rev-parse", "HEAD")
@@ -103,7 +103,7 @@ def of_three_versions(world: World) -> tuple[Path, dict, str, str, dict[str, Pat
 @pytest.mark.parametrize("spoil", [spoilt_start, spoilt_end])
 @pytest.mark.parametrize("path", ["docs/bad.md", ".tessera/registries.toml"])
 def test_no_fetch_is_started_for_a_document_of_the_default_branch_in_a_damaged_pack(world, path, spoil):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The object reader asks for it by its id, and git can only say that it is missing."""
     repo, _, _, _, packs = of_three_versions(world)
     wanted = ask(world, repo, CHECKS[2:])
@@ -120,7 +120,7 @@ def test_no_fetch_is_started_for_a_document_of_the_default_branch_in_a_damaged_p
 
 @pytest.mark.parametrize("beside", ["alone", "beside one that the clone lacks"])
 def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git 2.34.1 begins such a fetch again without end. One lacking object is fetched, the damaged one never."""
     repo, wanted, middle, oldest, packs = of_three_versions(world)
     spoilt_end(packs[oldest])
@@ -136,7 +136,7 @@ def test_no_fetch_is_started_for_an_object_in_a_damaged_pack(world, beside):
 
 
 def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The commit hook's: the working tree holds no configuration file, so the client asks the commit of `HEAD`."""
     repo = partial_clone(world, hiding_fixture(world), "partial", "tree:0")
     packs = alone(world, repo)
@@ -153,7 +153,7 @@ def test_the_client_s_question_fetches_nothing_that_lies_in_a_damaged_pack(world
 # -- which remote, which line --------------------------------------------------------------------------------------
 
 def test_the_object_is_asked_of_the_promisor_remote_before_origin(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     repo = partial_clone(world, source, "partial", "blob:none")
     asks = (("check", "--tree", "HEAD~2"),)
@@ -169,7 +169,7 @@ def test_the_object_is_asked_of_the_promisor_remote_before_origin(world):
 
 
 def test_a_lost_commit_that_a_branch_names_is_brought_by_a_line_that_succeeds(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """`git fetch` into a clone whose ref names a lost commit exits 1, though the object has come."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")
     wanted = ask(world, repo, CHECKS)
@@ -184,7 +184,7 @@ def test_a_lost_commit_that_a_branch_names_is_brought_by_a_line_that_succeeds(wo
 
 @pytest.mark.parametrize("clone", ["whole", "partial"])
 def test_the_line_of_a_damaged_pack_first_moves_the_multi_pack_index_that_names_it(world, clone):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     source = hiding_fixture(world)
     repo = whole_clone(world, source, "lossy") if clone == "whole" else partial_clone(world, source, "lossy", "blob:none")
     wanted = ask(world, repo, CHECKS)
@@ -203,7 +203,7 @@ def test_the_line_of_a_damaged_pack_first_moves_the_multi_pack_index_that_names_
 
 
 def test_an_object_whose_pack_has_a_damaged_index_is_fetched_again(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """Git names the index alone and does not find the object there, so its fetch ends: the answer is the wanted one, or
     the line of `next:` repairs the clone."""
     repo, wanted, _, oldest, packs = of_three_versions(world)

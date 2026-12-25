@@ -56,7 +56,7 @@ def filled(world: World, repo: Path) -> dict[str, bytes]:
 
 @pytest.mark.parametrize("cut", CUTS)
 def test_a_record_is_read_under_a_cut_and_without_it_only_when_texts_alone_made_it(world, cut):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     repo, start = varied(world)
     whole = filled(world, repo)
     write_lf(repo / ".git" / cut, f"{start}\n")
@@ -72,7 +72,7 @@ def test_a_record_is_read_under_a_cut_and_without_it_only_when_texts_alone_made_
 @pytest.mark.parametrize("cut", CUTS)
 @pytest.mark.parametrize("opened, moved", [("clone", "clone"), ("scope", "scope"), ("both", "clone"), ("both", "scope")])
 def test_a_kind_nobody_listed_is_not_read_again_once_a_history_changed(world, monkeypatch, opened, moved, cut):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """A kind of record that this test alone knows, in an index opened for the clone, for a Scope's store or for both:
     it is found again with their histories as they were, and not once one of them is cut elsewhere, nor the other way
     round. A cut of the store the index is not opened for takes nothing from it."""
@@ -123,12 +123,12 @@ def test_a_kind_nobody_listed_is_not_read_again_once_a_history_changed(world, mo
 
 
 def test_the_index_lists_the_kinds_made_from_texts_alone_and_no_other():
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     assert set(derived.FROM_TEXTS) == set(FROM_TEXTS)
 
 
 def test_an_index_opened_for_no_store_keeps_the_listed_kinds_alone(tmp_path):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """What it was given of a kind that nobody listed is neither found by it nor written for another."""
     index = DerivedIndex(tmp_path)
     index.put("kleio-unlisted", {"tip": "a" * 40}, "a value")
@@ -142,7 +142,7 @@ def test_an_index_opened_for_no_store_keeps_the_listed_kinds_alone(tmp_path):
 @pytest.mark.parametrize("first, written", [("the line", str), ("the horizon", str), ("the line", str.upper)],
                          ids=["the line", "the horizon", "the line, in capitals"])
 def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_index(world, cut, first, written):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The Horizon and the cut are there, then one is taken away, then the other: at each step one index answers as an
     empty one. Git reads an id in capitals as the same id."""
     repo, start = varied(world)
@@ -168,7 +168,7 @@ def test_a_history_cut_behind_the_horizon_and_made_whole_answers_as_an_empty_ind
 
 @pytest.mark.parametrize("cut", [None, *CUTS])
 def test_a_tip_that_advances_from_an_older_index_answers_as_an_empty_one(world, cut):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The index is filled two commits before the tip, with the history whole or cut there; made whole, the clone then
     advances."""
     repo = hiding_fixture(world)
@@ -187,7 +187,7 @@ def test_a_tip_that_advances_from_an_older_index_answers_as_an_empty_one(world, 
 
 
 def test_the_same_bytes_at_two_paths_are_refused_at_each(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """One record serves a text wherever it lies, and names no path: a copy committed later is refused where it is, and
     a text that moved only where it went."""
     repo = hiding_fixture(world)
@@ -214,7 +214,7 @@ def test_the_same_bytes_at_two_paths_are_refused_at_each(world):
                                           ("info/grafts", ("check", "--tree", "default"))],
                          ids=["shallow-status", "grafts-status", "grafts-check"])
 def test_an_entry_is_not_excused_because_the_history_was_once_cut(world, cut, command, engine):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Under `enforce = "new"`, the Entries older than the commit that declared the cap are excused. NOTE-2 came after
     it. A cut at the tip makes the cap look declared there: once the clone is whole again, NOTE-2 is refused, by the
     engine that read the cut history as by a new one."""

@@ -16,7 +16,7 @@ from tessr.foundation.lock import held
 from tessr.foundation.runtime import remove
 
 from support.appending import APPEND
-from support.world import SRC, World, command_shim, path_first, run_bounded, write_lf
+from support.world import SRC, WAIT_SECONDS, World, command_shim, path_first, run_bounded, write_lf
 
 RELAY = APPEND + r'''import json
 import os
@@ -266,11 +266,15 @@ class GitLog:
             write_lf(path, json.dumps({"mode": mode, "k": k, "only": only}))
 
     def clear(self) -> None:
-        """The logs emptied: each deletion retried as the product's own (`runtime.remove`), since on Windows a relay
-        just ended with its tree (a reader ended late, ADR-29.2.2) can hold its `batch-<pid>.in` a moment longer."""
+        """The logs emptied: each deletion retried as the product's own (`runtime.remove`), once the relay has let its lock
+        go, since on Windows one just ended with its tree (a reader ended late, ADR-29.2.2) can hold its `batch-<pid>.in`
+        a while longer."""
         (self.log / "calls.jsonl").unlink(missing_ok=True)
         (self.log / "closed.jsonl").unlink(missing_ok=True)
         for asked in self.log.glob("batch-*.in"):
+            by = time.monotonic() + WAIT_SECONDS
+            while held(self.log / "live" / asked.stem.removeprefix("batch-")) and time.monotonic() < by:
+                time.sleep(0.05)
             remove(asked)
 
     def calls(self, parent: int) -> list[dict[str, Any]]:
