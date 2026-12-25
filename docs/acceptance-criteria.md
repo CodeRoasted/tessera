@@ -17294,21 +17294,28 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
   kb merge --out T/a/m.kb.zip`, run in `T/a` and in a folder below it, each exit 2 with `E-ENGINE-UNREACHABLE`. The
   location is `T/.tessera`, and `found` is `T/.tessera, which belongs to B`. `next:` is `run it outside T, and leave it
   to a person to name this knowledge folder in TESSR_KB_DIR`. Each path is whole.
-- So it is, the location being the first folder that fails:
-  - with A's `.tessera/kb/` in a folder of B's;
-  - with `.tessera/` A's, then root's, and `kb/` in it B's;
-  - with `.tessera` or `kb` a link of B's to a folder of A's, or to nothing;
-  - with `kb` a link of A's to a folder of B's. `found` names both.
+- `tessr brief ADR-1` is refused so in each case below, the location being the one named:
+  - A's `.tessera/kb/` in a folder of B's: that folder;
+  - `.tessera/` A's, then root's, and `kb/` in it B's: `kb`;
+  - `.tessera`, then `kb`, a link of B's to a folder of A's, and to nothing: that link;
+  - `kb` a link of A's to a folder of B's: `kb`, `found` being `<path of kb>, a link of A to <that folder>, which
+    belongs to B`;
+  - `kb` a link of A's to `T/x`, itself a link of B's to a folder of A's: `kb`, `found` naming `T/x` and B.
 - **Not passed over.** With `T/b/.tessera/kb/` B's and `T/.tessera/kb/` root's, `tessr brief ADR-1` in `T/b/c`, a folder
-  of A's, is refused the same. With `T/b/.tessera/` B's and no `kb` in it, it prints `WORD`.
+  of A's, is refused the same.
+- **Passed over.** With `T/.tessera/kb/` root's, `tessr brief ADR-1` in `T/a` prints `WORD` where `T/a/.tessera` is a
+  folder with no `kb`, a link of A's to such a folder, and a link of A's to nothing. So it does in `T/b/c`, a folder of
+  A's, where `T/b/.tessera/` is a folder of B's with no `kb`.
 - With A's `.tessera/kb` a file, then a link of A's to nothing, `tessr brief ADR-1` is refused `E-CLI-USAGE`, and
   nothing above is read.
-- **The system does not answer.** With `.tessera/` B's, then A's, closed to A, and in a folder of A's below one of B's
-  that is closed to A, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`. `found` holds the system's words, and
-  `next:` ends with `or have a person open it to this account`.
+- **The system does not answer.** With `.tessera/` B's, then A's, of mode 0000, and in a folder of A's below one of B's
+  of mode 0700, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`. `found` holds the system's words, and `next:`
+  ends with `or have a person open it to this account`. With `.tessera/` root's, of mode 0711, and `kb/` in it root's,
+  of mode 0755, it prints `WORD`.
 - The MCP door started in `T/a` gives the refusal to each call. `tessr system hint --hook claude-code`, given a prompt
   there, exits 0 and prints the note `tessr system hint: no hint for this prompt: tessr refused it with
-  E-ENGINE-UNREACHABLE.` and the notice `tessr: no hint, E-ENGINE-UNREACHABLE`.
+  E-ENGINE-UNREACHABLE.` and the notice `tessr: no hint, E-ENGINE-UNREACHABLE`. With `--session`, it exits 0
+  and prints nothing.
 - **What is read.** `tessr brief ADR-1` prints `WORD` where the three folders are A's, or root's; where `trust.toml` and
   the file in them are B's; and where they are `T/a/.tessera/kb/`, with B's in `T`.
 - **Opened once.** A test puts B's folder at the path of A's after the owner is judged and before a file is read. The
@@ -17319,15 +17326,21 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
   tree of B's included.
 - **An owner that the system does not tell.** On Linux, in a user namespace that maps A alone, to its own number, root's
   folder is refused and A's is read. In one that maps A to the number that the system gives for every other account,
-  both are refused.
-- **The cache folder.** With `XDG_CACHE_HOME` a folder of B's, or holding a `tessera/` of B's, `tessr brief ADR-1` exits
-  2 with `E-ENGINE-UNREACHABLE`, whether the knowledge folder is found or named. `found` names the folder and B, and
-  `next:` is `set XDG_CACHE_HOME to a folder of yours, then run the command again`. With a folder of root's that every
-  account may write in, it prints `WORD`.
+  both are refused. There, with `TESSR_KB_DIR` naming A's folder and `XDG_CACHE_HOME` a folder of A's, `tessr brief
+  ADR-1` prints `WORD`.
+- **The cache folder.** With `XDG_CACHE_HOME` a folder of B's, `tessr brief ADR-1` exits 2 with `E-ENGINE-UNREACHABLE`,
+  whether the knowledge folder is found or named. The location is that folder, `found` names it and B, and `next:` is
+  `set XDG_CACHE_HOME to a folder of yours, then run the command again`. So it is with a folder of A's where `tessera/`
+  is B's, or a link of A's to a folder of B's, the location being `tessera`. In each, `tessr kb merge` of the named
+  folder exits 0. With a folder of root's that every account may write in, `tessr brief ADR-1` prints `WORD`.
+- **A running engine.** The engine of A's `kb/` has answered. That folder is renamed, and another of A's, where `ADR-1`
+  holds another word, takes its place. The next `tessr brief ADR-1` prints that word, and not `WORD`. With B's folder in
+  its place, it is refused.
 
 ## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
 Decided, not built: how the owner of a folder is read on Windows.
 
 On Windows, A and B are two accounts, and neither is an administrator. The clauses of AC-draft-bcb275-1 hold, with the
-system and its administrators in the place of root, but those on closed folders and on accounts that the system maps.
+system and its administrators in the place of root, `TrustedInstaller` among them, but those on closed folders and on
+accounts that the system maps.

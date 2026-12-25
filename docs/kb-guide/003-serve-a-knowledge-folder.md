@@ -47,8 +47,9 @@ The merge is cached under your cache directory, which must be yours or root's, k
 file's bytes and each file's Digest, so a second start reads no zip. Deleting the cache changes no answer.
 
 The engine reads the folder once, when it starts. A change to the folder takes effect at its next start: a trust file
-placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. The engine stops itself after
-10 minutes with no request. To apply a change at once, stop it, and the next command starts it again:
+placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. Another folder put in its place
+is read at the next command. The engine stops itself after 10 minutes with no request. To apply a change at once, stop
+it, and the next command starts it again:
 
 ```sh
 tessr system engine stop --kb kb
