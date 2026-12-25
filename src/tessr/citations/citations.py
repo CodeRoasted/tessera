@@ -1272,7 +1272,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     if missing:
         found = git.read_blobs(sorted({blobs[path] for path in missing}))
         for path in missing:
-            read[path] = unscanned[path] = found[blobs[path]]
+            _, read[path] = found[blobs[path]]
+            unscanned[path] = read[path]
     # One scan per key: files of the same bytes and kind share their record, and a key another read is scanning is
     # waited for, then read from the index (ADR-3.2).
     sharing: dict[str, list[str]] = {}

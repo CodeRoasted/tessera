@@ -280,9 +280,9 @@ class Neighbours:
     writes can change that form, and `reformed(address, commits)` whether `commits` declare the Entry of `address` in several."""
 
     def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], listed: Callable[[tuple[str, ...]], Written],
-                 declares: str, shallow: str, texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
+                 declares: str, view: str, texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
                  sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[list[tuple[str, tuple[Any, ...]]]]]) -> None:
-        self.git, self.index, self.tips, self.listed, self.declares, self.shallow = git, index, tips, listed, declares, shallow
+        self.git, self.index, self.tips, self.listed, self.declares, self.view = git, index, tips, listed, declares, view
         self.texts, self.reformed, self.sections = texts, reformed, sections
         self._rewritten: dict[Change, frozenset[Alike]] = {}
         self._kept: dict[str, Any] | None = None
@@ -308,7 +308,7 @@ class Neighbours:
         the answer: kept in the Derived index for the same commit."""
         cited = sorted(set(cited), key=lambda one: (*one[:4], sorted(one[4])))
         said = [(*one[:4], blobs[one[0]], *sorted(one[4])) for one in cited]
-        key = {"tips": list(self.tips), "shallow": self.shallow,
+        key = {"tips": list(self.tips), "view": self.view,
                "cited": hashlib.sha256(canonical_json([said, sorted(former.items()), reader])).hexdigest()}
         held = self.index.get("neighbours", key)
         if held is None:

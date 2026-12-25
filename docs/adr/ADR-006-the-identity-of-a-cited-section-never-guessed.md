@@ -13,10 +13,10 @@ stopped for editing a section nobody cites.
 - **Only cited sections are judged** (RUL-26). A section no Citation names can be renamed,
   renumbered, moved or rewritten in silence, and a body edit that keeps a cited section's title is
   silent too.
-- **A Citation means the title its Address held at the commit that introduced the citing line**,
-  found by plain blame (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, every
-  attribution-changing input pinned on the command line, `--no-replace-objects` on every git call
-  that reads an object). A line not yet committed means what its Address holds in the Judged tree, unless it is a line
+- **A Citation means the title its Address held at the commit that introduced the citing line**, found by plain blame
+  (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, the diff algorithm fixed on the command line).
+  Git blames in the object view (ADR-29.2.5), text not yet committed included, where no setting and no replace ref of
+  the clone reaches it. A line not yet committed means what its Address holds in the Judged tree, unless it is a line
   of `HEAD` in which Addresses alone changed (below).
 - **A pending change is read against `HEAD`, never against a step in between** (AC-draft-e3d8c0-1). Nothing records what
   stood between `HEAD` and the tree, so `check` and `tessr fix` give one answer for one state, whatever led to it.
@@ -519,11 +519,12 @@ stopped for editing a section nobody cites.
   - the pathspec modes, `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS` and
     `GIT_ICASE_PATHSPECS`, which `git --literal-pathspecs commit` and its like also hand to the hook.
 
-  Each is fixed in the environment of the git processes Tessera starts, so no process gains an argument, but for the
-  merge form a listing needs. Every other setting still reaches git: one set in a file
-  as the file stands, and one given by the environment as the command that started the engine gave it. A credential
-  helper given with `git -c` serves the fetches of the engine that command starts, and does not reach an engine already
-  running.
+  A command that answers about objects finds none of them in the object view (ADR-29.2.5). For a command that runs in
+  the clone, each is fixed in the environment, so no process gains an argument, but for the merge form a listing needs.
+  So is `core.commitGraph`, always `false` (ADR-29.2.5). Every other setting still reaches a command that runs in the
+  clone: one set in a file as the file stands, and one given by the environment as the command that started the engine
+  gave it. A credential helper given with `git -c` serves the fetches of the engine that command starts, and does not
+  reach an engine already running.
   - **What breaks if this is wrong.** With signed commits and `log.showSignature`, git prints the verification among the
     fields read; another output encoding changes an author's name; a pathspec mode changes which files a listing names.
     The hook then judges, or refuses to judge, by how the commit was typed.
@@ -1174,8 +1175,8 @@ stopped for editing a section nobody cites.
 - **Determinism is per git version** for ambiguous lines; two versions disagreeing under the pinned
   invocation was not observed, not excluded. Versions between the measured ones are admitted by
   bracketing, inferred.
-- **Tessera writes no commit-graph** (validators never write); the documentation names the git
-  command that makes blame about five times faster.
+- **Tessera writes no commit-graph** (validators never write), and reads none: git trusts a damaged one (ADR-29.2.5).
+  One with Bloom filters made blame several times faster.
 
 ## 5. Alternatives rejected
 
@@ -1193,11 +1194,11 @@ stopped for editing a section nobody cites.
   outside review: a mistyped move could not be replaced, a move recorded from an abandoned branch steered
   a later, unrelated restructure of the same section and blamed its commit, two people's moves of one
   section were ordered silently, and a document edit needed the network.
-- **A user-run `tessr index --optimize`** writing a commit-graph. The file belongs to git's own maintenance, the
-  verb would only wrap one git command the user can run, `git commit-graph write --reachable --changed-paths`, and
-  its gain falls on the one-time full build (69.3 s to 13.1 s serially, 10.2 s to 2.0 s on 8 workers), not on the
-  commit hook (66 ms to 57 ms at `HEAD~10`); writing it from a validator would break "validators never write"
-  (UG-7.5). The documentation names the command and what it buys.
+- **A user-run `tessr index --optimize`** writing a commit-graph. The file belongs to git's own maintenance, the verb
+  would only wrap one git command the user can run, `git commit-graph write --reachable --changed-paths`, and its gain
+  falls on the one-time full build (69.3 s to 13.1 s serially, 10.2 s to 2.0 s on 8 workers), not on the commit hook (66
+  ms to 57 ms at `HEAD~10`); writing it from a validator would break "validators never write" (UG-7.5). Tessera reads no
+  such file now (ADR-29.2.5), so the verb would buy nothing.
 - **A minimum git of 2.43.0**, the first version measured. It would have shut out teams on an LTS
   distribution's git with no measurement saying 2.34.1 differs.
 

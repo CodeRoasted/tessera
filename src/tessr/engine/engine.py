@@ -318,6 +318,8 @@ class Engine:
         self.queue = SerialQueue()
         # The progress of each request the side effect on the worker serves, a mint group's every request, read and
         # written on the worker's thread alone; empty between two side effects.
+        self.index_cleared = False
+        """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
         self.serving: list[Progress] = []
         service.lost = self.lost
         # The connections being answered: each from its acceptance, or from its next request line once an answer
@@ -362,7 +364,7 @@ class Engine:
             self.serving = [progress]
             try:
                 with deriving(self._derived(self.serving)):
-                    future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
+                    future.set_result(self._effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
             finally:
@@ -411,7 +413,7 @@ class Engine:
         self.serving = [progress for _, _, progress in group]
         try:
             with deriving(self._derived(self.serving)):
-                outcomes, coordinate = _side_effect(minted, group[0][2])
+                outcomes, coordinate = self._effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
                 future.set_exception(exc)
@@ -523,7 +525,7 @@ class Engine:
         """Run `then.job` on the serial queue, then `then.beside` on the request's thread, as one request of the
         service (`_side_effect`), its interim answers sent by `progress.pulse` (ADR-33.2.3, ADR-3.4)."""
         result = self.submit(then.job, progress)
-        return {**result, **_side_effect(lambda: then.beside(progress.pulse), progress)}
+        return {**result, **self._effect(lambda: then.beside(progress.pulse), progress)}
 
     def enqueue(self, job: Any, progress: "Progress") -> Future:
         """Queue a side effect on the serial queue, and return without waiting for it: its future, answered once the
@@ -535,15 +537,50 @@ class Engine:
         return future
 
     def read(self, job: Callable[[], Any], progress: "Progress") -> Any:
-        """Run a read on the request's thread; its response carries the coordinate the read read."""
+        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect
+        is run again, once, with the Derived index deleted (`_index_dropped`)."""
         progress.phase = READ
 
         def run() -> Any:
             self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
-        with gitio.remembering(progress.memory), gitio.requesting(progress.request):
-            return gitio.serve(run)
+        def served() -> Any:
+            with gitio.remembering(progress.memory), gitio.requesting(progress.request):
+                return gitio.serve(run)
+
+        try:
+            return served()
+        except Exception as exc:
+            if not self._index_dropped(exc, progress):
+                raise
+        progress.memory = gitio.Memory()
+        try:
+            return served()
+        except Exception as exc:
+            if _is_defect(exc):
+                self.index_cleared = True
+            raise
+
+    def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
+        """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
+        index for the requests that follow."""
+        try:
+            return _side_effect(run, progress)
+        except Exception as exc:
+            self._index_dropped(exc, progress)
+            raise
+
+    def _index_dropped(self, exc: Exception, progress: "Progress") -> bool:
+        """Whether `exc`, which ended a request, is a defect that a record of the Derived index may have caused, one
+        written whole and wrong (ADR-29.2.5): the index is then deleted, with what the engine remembers of it, and the log
+        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere."""
+        if self.index_cleared or not _is_defect(exc) or not self.service.drop_index():
+            return False
+        print(f"tessr engine {os.getpid()}: the Derived index was deleted, since {progress.request or progress.verb} ended "
+              f"in a defect that one of its records may have caused: {type(exc).__name__}: {exc}".replace("\n", " | "),
+              file=sys.stderr, flush=True)
+        return True
 
     def advancing(self, seen: list[Any]) -> None:
         """Move the marks `seen`, to heads a read read (ADR-2.2, rule 2), on the serial queue, and wait until they are on
@@ -593,7 +630,7 @@ class Engine:
         """Run the door switch, a side effect, on the request's thread (UGD-6): a failure names the phase of a side
         effect, while it ran or after it completed, never that of a read."""
         progress.phase = WHILE
-        return _side_effect(lambda: self._run_side_effect(job, progress), progress)
+        return self._effect(lambda: self._run_side_effect(job, progress), progress)
 
     def idle_watch(self) -> None:
         while not self.ended.wait(min(1.0, self.idle_seconds / 4)):
@@ -1186,6 +1223,13 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
         )) from None
 
 
+def _is_defect(exc: Exception) -> bool:
+    """Whether `exc` is a defect of the engine: no refusal, no limit of the machine and no full disk."""
+    if isinstance(exc, TesseraError):
+        return any(diagnostic.code == "E-ENGINE-INTERNAL" for diagnostic in exc.diagnostics)
+    return limits.refusal(exc) is None and not no_room(exc)
+
+
 def _internal_payload(progress: Progress) -> dict[str, Any]:
     trace = traceback.format_exc(limit=8).strip().replace("\n", " | ")
     if progress.phase in (BEFORE, READ):
@@ -1769,6 +1813,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     def prepared() -> None:
         service.index.sweep_temporaries()
         service.index.prune(started)
+        service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 
