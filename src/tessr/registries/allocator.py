@@ -160,7 +160,7 @@ def advances(git: Git, runtime: Runtime, remote: str, local_mode: bool, heads: d
     for registry in sorted(heads):
         head = heads[registry]
         mark = marks.get(registry, {}).get("ledger")
-        if head == mark:
+        if head == mark or not git.has_commit(head):
             continue
         if mark is not None and not (git.has_commit(mark) and git.is_ancestor(mark, head)):
             continue
@@ -174,15 +174,15 @@ def advance(runtime: Runtime, moves: list[Advance]) -> list[str]:
     """Write `moves` (`advances`) to the High-water file, each only while its mark is still the one the read found: a
     move that arrives after a fetch, or another command, took the mark elsewhere changes nothing. It reads no object,
     so it leaves nothing behind it. Answers the keys moved."""
-    if runtime.high_water_read() is None:
+    marks = runtime.high_water_read()
+    if marks is None:
         return []
-    return [move.registry for move in moves
-            if runtime.move_high_water(move.registry, move.mark, move.head, move.counter)]
-
-
-class MarkMoved(Exception):
-    """A mark moved while the fetch that its head would refuse ran (ADR-2.2): that fetch may have begun before the head of
-    the mark, so it shows no regression (`Allocator.fetched`)."""
+    moved = []
+    for move in moves:
+        if marks.get(move.registry, {}).get("ledger") == move.mark:
+            runtime.set_high_water(move.registry, move.head, move.counter)
+            moved.append(move.registry)
+    return moved
 
 
 def mint_taken(registry: Registry, found: Taken) -> TesseraError:
@@ -435,13 +435,12 @@ class Allocator:
         self._kept: dict[str, dict[str, int]] = {}
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
+        self._tip: str | None = None
         self._holder = Holder(git, runtime, state.remote, Known() if known is None else known, self._every)
         self._held: dict[tuple[str, str | None, int | None], Held] = {}
         self.before: dict[str, str] = {}
         """The Ledger heads of the view as a plan found them, before its own fetch pruned any (`_absent`): an act has moved
         its marks to them, and a plan moves none."""
-        self._began: dict[str, Any] | None = None
-        """The marks as the fetch at work began (`fetched`); None while none is."""
         self._rng = rng or random.SystemRandom()
         self._sleep = sleep
         self._clock = clock
@@ -764,53 +763,32 @@ class Allocator:
         (`E-ALLOC-MARK`, ADR-34.2.7), and each mark the command read a head ahead of moves first (`move_marks`)."""
         self.runtime.high_water()
         self.move_marks()
-        own = None if self.state.local_mode else self.settle_published()
-
-        def brought() -> dict[str, str]:
-            if not self.state.local_mode:
-                result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
-                                      "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
-                                      *ledger.branch_refspecs(self.remote, self.state.default_branch),
-                                      *ledger.fetch_refspecs(self.remote))
-                if result.returncode != 0:
-                    raise self._remote_error("fetching the counter refs failed", result.stderr)
-            listed = self.reread()
-            self.accept(listed, own)
-            return listed
-
-        heads = self._ledgers_of(self.fetched(brought))
+        own = None
+        if not self.state.local_mode:
+            own = self.settle_published()
+            result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
+                                  "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
+                                  *ledger.branch_refspecs(self.remote, self.state.default_branch),
+                                  *ledger.fetch_refspecs(self.remote))
+            if result.returncode != 0:
+                raise self._remote_error("fetching the counter refs failed", result.stderr)
+        listed = self.reread()
+        self.accept(listed, own)
+        if not self.state.local_mode:
+            self.runtime.fetch_answered(self.remote, self._tip)
+        heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
-
-    def fetched(self, bring: Callable[[], T]) -> T:
-        """What `bring` answers, a fetch and what judges the heads it brought: judged by the marks that stand as it begins,
-        and run again each time one of them moved meanwhile to a head that it did not bring (`MarkMoved`, ADR-2.2). It ends:
-        each turn but the last needs a head newer than the turn before."""
-        outer = self._began
-        try:
-            while True:
-                self._began = self.runtime.high_water()
-                try:
-                    return bring()
-                except MarkMoved:
-                    continue
-        finally:
-            self._began = outer
-
-    def _still(self, marks: dict[str, Any], registries: Iterable[str]) -> None:
-        """Raise `MarkMoved` where the mark of one of `registries` is not in `marks` what it was as the fetch began."""
-        if self._began is not None and any(marks.get(key) != self._began.get(key) for key in registries):
-            raise MarkMoved
 
     def reread(self) -> dict[str, str]:
         """`fetched_refs` just after a fetch, this allocator's or a convergence's, in one listing with the default branch it
         brought: what a grant is judged on from then (`listed`, `landings`)."""
         branch = source_ref(self.state.default_branch, self.state.remote)
         listed = self.git.refs(*self._view_prefixes(), ledger.cleared_ref(self.remote), *self._elsewhere(), branch)
-        tip = listed.pop(branch, None)
+        self._tip = listed.pop(branch, None)
         self._listing = listed
         if self.landings is not None:
-            self.landings.moved(tip)
+            self.landings.moved(self._tip)
         return listed
 
     def move_marks(self) -> None:
@@ -888,34 +866,26 @@ class Allocator:
         not at all, under a deadline of `seconds`. None when git fails or the deadline passes: the view is then the
         one the run started with. Once fetched, every head is checked against this clone's high-water mark: the marks move
         where none refuses (`accept`), else none does, and the answer holds each refusal (`Fetched.refused`): the fetch
-        ran, and the run reads what rule 1 of ADR-2.2 lets it read. A mark that cannot be written fails no read. In local
+        ran, and the run reads what rule 1 of ADR-2.2 lets it read. It answers for the default branch as `state` located it
+        before the fetch, which brings none (`Runtime.fetch_answered`). A mark that cannot be written fails no read. In local
         mode there is nothing to fetch, and with no time left git is not started: None."""
         if self.state.local_mode or seconds <= 0:
             return None
         self.runtime.high_water()
-        deadline = time.monotonic() + seconds
         own = self.settle_published()
-
-        def brought() -> tuple[dict[str, str], dict[str, ConvergenceRefusal]] | None:
-            left = deadline - time.monotonic()
-            result = None if left <= 0 else self.git.run_within(
-                left, "fetch", "--atomic", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
-                "--no-auto-maintenance", "--no-write-commit-graph", self.remote, *ledger.fetch_refspecs(self.remote))
-            if result is None or result.returncode != 0:
-                return None
-            listed = self.fetched_refs()
-            refused = self.refusals(listed, self.runtime.high_water())
-            if not refused:
-                try:
-                    self.accept(listed, own)
-                except OSError as failed:
-                    self._mark_failed(failed)
-            return listed, refused
-
-        found = self.fetched(brought)
-        if found is None:
+        result = self.git.run_within(seconds, "fetch", "--atomic", "--quiet", "--no-tags", "--prune",
+                                     "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
+                                     self.remote, *ledger.fetch_refspecs(self.remote))
+        if result is None or result.returncode != 0:
             return None
-        listed, refused = found
+        self.runtime.fetch_answered(self.remote, self.state.coordinate)
+        listed = self.fetched_refs()
+        refused = self.refusals(listed)
+        if not refused:
+            try:
+                self.accept(listed, own)
+            except OSError as failed:
+                self._mark_failed(failed)
         self.observe(self._ledgers_of(listed))
         return Fetched(self.trusted().refs, refused=refused)
 
@@ -1042,23 +1012,21 @@ class Allocator:
         The High-water file is there from then on, whatever the remote holds (`Runtime.record_fetch`). What this clone kept
         of its own while it waited to be published, and the remote now holds, is deleted: `own`, those refs (`own_refs`),
         where the caller has read them."""
+        self.verify(listed)
         marks, heads = self.runtime.high_water(), self._ledgers_of(listed)
-        self.verify(listed, marks)
         refs = {} if self.state.local_mode else self.own_refs() if own is None else own
         waiting = {name[len(ledger.REF_PREFIX):]: commit for name, commit in refs.items() if name.startswith(ledger.REF_PREFIX)}
         awaiting = self._awaiting_publication(marks, heads, waiting)
         for mark in self._marked(marks, heads):
             if mark.standing != LEVEL and mark.registry not in awaiting:
-                if not self.runtime.end_high_water(mark.registry, mark.seen):
-                    raise MarkMoved
+                self.runtime.drop_high_water(mark.registry)
         for registry in sorted(heads):
             head = heads[registry]
-            judged = marks.get(registry, {}).get("ledger")
-            if registry in awaiting or judged == head:
+            if registry in awaiting or marks.get(registry, {}).get("ledger") == head:
                 continue
             found = ledger.read_head(self.git, head)
-            if found is not None and not self.runtime.move_high_water(registry, judged, head, found.counter):
-                raise MarkMoved
+            if found is not None:
+                self.runtime.set_high_water(registry, head, found.counter)
         if not self.state.local_mode:
             self._drop(refs, [ledger.ledger_ref(registry) for registry in self._published(waiting, heads)])
             self._drop(refs, [ref for ref, mine, held, _ in self._own_records(refs)
@@ -1093,11 +1061,11 @@ class Allocator:
                 and (head == commit or self.git.is_ancestor(commit, head)
                      and (found := ledger.read_head(self.git, head)) is not None and found.registry == registry)]
 
-    def verify(self, listed: dict[str, str], marks: dict[str, Any] | None = None) -> None:
+    def verify(self, listed: dict[str, str]) -> None:
         """Refuse the first ledger `accept` refuses, recording nothing: a plan that read the remote's heads without
         fetching them is refused as its command is (ADR-26.2.24.3). The ledgers a person may put back are refused together
         (`Gone`), and after any other: nothing is asked in a run that is refused anyway."""
-        refused = self.refusals(listed, self.runtime.high_water() if marks is None else marks)
+        refused = self.refusals(listed)
         for refusal in refused.values():
             if not isinstance(refusal, Gone):
                 raise refusal
@@ -1106,15 +1074,14 @@ class Allocator:
             absent = tuple(item for refusal in gone for item in refusal.absent)
             raise Gone(TesseraError(gone[0].diagnostics[0]), absent, question(self.git, self.state, absent))
 
-    def refusals(self, listed: dict[str, str], marks: dict[str, Any]) -> dict[str, ConvergenceRefusal]:
-        """What a fetch refuses by `marks` of `listed`, the view it left, by key in order: each ledger that is not the last-seen
+    def refusals(self, listed: dict[str, str]) -> dict[str, ConvergenceRefusal]:
+        """What a fetch refuses of `listed`, the view it left, by key in order: each ledger that is not the last-seen
         head or a descendant of it, none for a mark that no longer counts (`_uncovered`). A mark it would refuse is
         refused instead at the first floor ref, in ref order, holding no floor commit of its prefix, where the view
         holds one (ADR-13.2): that floor may be the one that recorded the mark's purge."""
-        uncovered = self._uncovered(marks, self._ledgers_of(listed), listed)
+        uncovered = self._uncovered(self.runtime.high_water(), self._ledgers_of(listed), listed)
         if not uncovered:
             return {}
-        self._still(marks, [mark.registry for mark in uncovered])
         floors = self.floor_refs(listed)
         unread = floors.refusal(floors.unread)
         if unread is not None:
