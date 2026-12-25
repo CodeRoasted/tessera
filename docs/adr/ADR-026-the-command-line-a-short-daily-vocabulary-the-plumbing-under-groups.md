@@ -2296,8 +2296,8 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
 - **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
   Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
-  the three promises, the line says in words what to do, and holds no such command. The items below apply this rule, but
-  for the limits below.
+  the three promises, the line says in words what to do, and holds no such command. A command that follows words in its
+  line keeps the three promises once those words hold. The items below apply this rule, but for the limits below.
 - **A printed commit holds the files that its line names, and nothing else.** Its reader runs it unread. `git add` names
   each file that the command wrote, or that its act brings, never a folder: `.tessera/registries.toml`, not `.tessera`,
   whose `kb/` may hold another repository's export. Every commit that a command prints follows section 2.19's rules for
@@ -2397,7 +2397,10 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
     (ADR-34.2.6). `git revert` refuses over a staged file, over an edit of a file that it writes, and during an
     operation. On another branch it makes its commit there, and `main` stays cleared. The words hold in every clone,
     whatever its state when the clear ran, since the reader runs the line later. Run elsewhere, it loses nothing: the
-    ledgers are back, git takes the same push again, and the line runs to its end once the words hold.
+    ledgers are back, git takes the same push again, and the line can run again once the words hold.
+    - **The limit:** where a later commit on `main` changed the same lines as K, `git revert` stops on a conflict, the
+      ledgers already pushed. No work is lost. The reader resolves it, then runs `git revert --continue` and `git push
+      origin main`, not the line again, whose revert would find nothing left to do.
     - **Rejected:** words chosen by the clone's state when the clear prints them, which is not the state the reader
       runs the line in. Rejected too: the revert before the ledgers' push. A push that fails then leaves the revert
       made, and the second run of the line stops on it.
