@@ -190,8 +190,8 @@ def test_ac560_the_fetch_is_queued_once_and_never_waited_on(world):
     assert notes.fetching_output("origin") == {
         "systemMessage": "tessr: fetching this clone's ledgers from origin",
         "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
-            "tessr: this clone has never fetched its ledgers; tessr is fetching them from its remote origin in the "
-            "background. Until that ends, the prompt hint names no address and says so.")}}
+            "tessr: this clone lacks ledgers; tessr is fetching them from its remote origin in the "
+            "background. Until that ends, the prompt hint names no address of their registries and says so.")}}
     assert held == "", f"the hook exited {took:.2f} s in, after the fetch the remote held {SLOW_SECONDS} s ended"
     fetched(world, clone)
     assert fetches(log) == 1, f"{fetches(log)} fetches"
