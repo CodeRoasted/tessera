@@ -17,6 +17,7 @@ from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, overlaid, stripped
+from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
@@ -1336,10 +1337,13 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 
 
 def make_storage(worktree: Path, key: str, path: str) -> None:
-    """Post: the storage folder `path` of the Registry `key` is there; or `E-CONVERGE-PATH`."""
+    """Post: the storage folder `path` of the Registry `key` is there; or `E-CONVERGE-PATH`; a disk with no room
+    is raised, the engine's to answer (`no_room`)."""
     try:
         (worktree / path).mkdir(parents=True, exist_ok=True)
     except OSError as exc:
+        if no_room(exc):
+            raise
         raise fail("E-CONVERGE-PATH", key, "the storage directory cannot be created", f"a directory at {path}", str(exc),
                    "fix the permissions or change the storage path") from exc
 
