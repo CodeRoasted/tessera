@@ -6,6 +6,7 @@ is a local bare repository."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -113,4 +114,5 @@ def test_no_act_starts_more_git_processes_than_before(world, act):
     ok(world.tessr(clone, *argv, env=env), act)
     world.tessr(clone, "system", "engine", "stop")
     ran = [told(call) for call in recorded(log)]
-    assert 0 < len(ran) <= BEFORE[act], f"{len(ran)} git processes, {BEFORE[act]} before:\n" + "\n".join(ran)
+    before = BEFORE[act] + (os.name == "nt")  # there an engine asks its git `--exec-path`, once (ADR-29.2.3)
+    assert 0 < len(ran) <= before, f"{len(ran)} git processes, {before} before:\n" + "\n".join(ran)

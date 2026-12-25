@@ -26,6 +26,8 @@ COMMANDS = {
 """Each command, and the file it finds no room for: its path, or for a draft how its path begins."""
 each_command = pytest.mark.parametrize("command", COMMANDS)
 STALE = ("one.md", "two.md")
+SAID = {"EDQUOT": errno.errorcode[errno.EDQUOT]}
+"""The name Python gives that error, `WSAEDQUOT` on Windows, where no file's write raises it."""
 
 
 def prepare(world, clone) -> None:
@@ -71,7 +73,7 @@ def test_a_write_with_no_room_is_refused_as_a_limit_and_names_its_file(copy, com
     assert (error["code"], error["location"]) == ("E-ENGINE-EXHAUSTED", "engine"), error
     assert error["message"] == "the disk has no room for a file the request writes"
     assert error["expected"] == "room for the whole file"
-    assert error["found"].startswith(f"{path}: ") and f"({fault}), while " in error["found"], error["found"]
+    assert error["found"].startswith(f"{path}: ") and f"({SAID.get(fault, fault)}), while " in error["found"], error["found"]
     assert error["next"] == (f"free space on the disk that holds {path}, then read the state before sending it again: "
                              "tessr status && git status")
 
@@ -81,7 +83,7 @@ def test_a_write_that_fails_for_another_reason_stays_a_failure_and_names_its_fil
     # refs: AC-632
     error, path = refused(copy, command, "EIO")
     assert error["code"] == "E-ENGINE-INTERNAL", error
-    assert path in error["found"] and os.strerror(errno.EIO) in error["found"], error["found"]
+    assert path in error["found"].replace("\\\\", "/") and os.strerror(errno.EIO) in error["found"], error["found"]
 
 
 def test_a_fix_with_room_for_one_file_of_two_leaves_each_whole_and_finishes_once_there_is_room(copy):
