@@ -177,6 +177,15 @@ def test_a_withheld_name_that_is_a_scope_the_view_opens_is_not_looked_for(export
     assert {place.literal for place in closed} == {"lib"} and not opened, (closed, opened)
 
 
+def test_a_withheld_title_in_the_name_of_a_scope_the_view_opens_is_refused_naming_the_view(exporter):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    answer = rewritten(graph("scoped-dec1"), {"lib": "of-secret-plan"})
+    closed, opened = ([(place.group, place.literal) for place in planned(exporter, public("redact", **more), answer).places
+                       if (place.field or "").startswith("views.public")]
+                      for more in ({}, {"open": '["of-secret-plan"]'}))
+    assert not closed and opened == [("configuration", "Secret plan")], (closed, opened)
+
+
 def test_a_title_that_holds_a_withheld_name_is_a_hit_of_it(exporter):
     # refs: ADR-30.2.5
     answer = graph("view")
