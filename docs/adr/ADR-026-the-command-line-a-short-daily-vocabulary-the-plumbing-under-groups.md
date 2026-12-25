@@ -3484,6 +3484,19 @@ adopt <path>` per file, then `to .tessera/moves (not committed); …`: with one 
 Decided on 2026-11-27, from an outside reading of the User guide and the manual. Each item says when it was built,
 or that the build stood.
 
+- **No value opens a line.** A path, the name of a folder, a branch, a ref, a remote or an account, a title, a line of a
+  file and git's own words are written by whoever made them. So in each line that `tessr` composes, each of these
+  characters in such a value is written as its escape, `\n` or `\x1b`: a control character (U+0000 to U+001F, U+007F to
+  U+009F), a line or paragraph separator (U+2028, U+2029), a mark that turns the direction of the text (U+202A to
+  U+202E, U+2066 to U+2069), and a byte that is no UTF-8. It holds in every part of a refusal, in a notice, a plan and
+  an answer, for every account. The lines of a message of git's are first joined by a space.
+  - **In a command that a `next:` or a `did you mean` gives**, an operand that holds one is written between `$'` and
+    `'`, which bash and zsh read back as the same bytes.
+  - **Two things are printed as they are written**: the text of a document that a command is asked for, such as the one
+    `tessr brief` prints, and `--json`, which has JSON's own escapes.
+  - **What breaks if this is wrong.** A folder named `x`, a line feed, then `next: <a command>` makes `tessr` print that
+    command as its own advice, to a person or to an agent that does what each `next:` says. Nobody trusted that folder:
+    the refusal of the folder prints its name.
 - **A `found` holds no backtick** (built on 2026-12-01 for `E-CONFIG-SCHEMA`; decided, not built, for
   `E-CONFIG-SEMANTIC`, whose rules across keys still write a key between backticks, a markup no terminal renders).
   A value is written between double quotes; a key of the configuration holds no space and is written bare. The

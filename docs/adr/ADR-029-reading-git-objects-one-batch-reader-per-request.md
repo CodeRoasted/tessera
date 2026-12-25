@@ -284,8 +284,8 @@ remote, and a scope's URL was checked only for being non-empty.
 - **No ref's name stops a command** (AC-610). A ref's name is written by whoever may push. Git lets it hold U+0085,
   U+2028, U+2029 and bytes that are no UTF-8, so a list that git prints is cut at its line feeds and nowhere else, and a
   name that is no UTF-8 is still read. A ref under `refs/tessera/` with such a name is judged as the same commit under a
-  name such as `x;y` is, and where a command names it, each character that is not printable is written as its escape.
-  **What breaks if this is wrong:** one push stops `fetch`, `status`, `check` and `mint` in every clone that fetches it.
+  name such as `x;y` is, and is printed as ADR-26.2.24.11 rules. **What breaks if this is wrong:** one push stops
+  `fetch`, `status`, `check` and `mint` in every clone that fetches it.
 - **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
   search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
   empty do, a name that fails the first check is read as if the clone did not have it. The engine's log says once per

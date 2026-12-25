@@ -61,9 +61,24 @@ checkout of their own at that path:
    space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
 4. Do the same for each folder of `.git/tessera/scopes/` that another account owns.
 
-As root, `tessr` follows no link in a checkout, and in yours it reads no file that you could not read yourself. It
-refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the
+As root, `tessr` itself follows no link in a checkout, and in yours it opens no file whose owner and mode keep it from
+you. It refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the
 checkout, and prints the line to add there.
+
+Git keeps no such promise, so trust in a checkout is whole. Whoever can write in its `.git/` can, besides having root
+run a program:
+
+- **Read the first line of a file of root's.** `.git/packed-refs` becomes a link to it, and git's error quotes the line.
+  `tessr` prints git's errors, so root's output shows it.
+- **Have root write over a file.** `.git/FETCH_HEAD` or `.git/config` becomes a link to it, and root's own `git fetch`
+  or `git config` writes there. `tessr` writes no `FETCH_HEAD`, and refuses a linked `config`.
+
+And a folder of root's that is closed to others hides nothing in the checkout: `tessr` looks at the mode of each file,
+not at that of its folder. Put no private file there.
+
+Root needs the same trust for a knowledge folder that `tessr` finds by itself, a `.tessera/kb/` in the folder where root
+works or above it. The path to trust is that of the folder that holds `.tessera/`. A folder that root names with
+`TESSR_KB_DIR` or `--kb` is read as it is.
 
 The entries that root's `tessr` writes in your checkout are yours. What it leaves in `.git/` is root's, and can stop
 your own commands. Each way out below needs none of root's rights, and none deletes your work.
