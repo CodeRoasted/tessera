@@ -15,7 +15,7 @@ import pytest
 from support.environment import CALLER, ended, left_running, real_git, script, stopped
 from support.marks import LOCKED_SECONDS, Marks, Steps
 from support.view import ok
-from support.world import FETCH_LEDGERS, WAIT_SECONDS
+from support.world import FETCH_LEDGERS, WAIT_SECONDS, write_lf
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 READS = {"status": ("status", "dec")}
@@ -149,7 +149,7 @@ def test_an_act_that_landed_is_named_by_the_refusal_of_another_ledger(world, arg
     ok(world.tessr(third, "mint", "dec", "Of a third clone"), "mint in a third clone")
     other = made.heads()["dec"]
     (made.clone / "docs/rul").mkdir(parents=True, exist_ok=True)
-    (made.clone / "docs/rul/old.md").write_text("# Old\n\nText.\n", "utf-8")
+    write_lf(made.clone / "docs/rul/old.md", "# Old\n\nText.\n")
     world.git(third, "push", "-q", "-f", str(made.remote), f"{other}:refs/heads/other")
     world.git(made.other, "push", "-q", str(made.remote), f"{first}:refs/tessera/alloc/dec", "-f")
     world.git(made.clone, "fetch", "-q", "--no-tags", str(made.remote), *FETCH_LEDGERS)
