@@ -646,8 +646,9 @@ CATALOG: dict[str, Code] = {
     "E-REWRITE-DIRTY": Code(
         EXIT_REFUSED,
         (
-         "tessr registry move or migrate would write a file that has an uncommitted change, which git restore "
-         "could not give back. Nothing is written; commit those changes first, then run it again."),
+         "tessr registry move, registry migrate or the first run of setup clear would write a file that has an "
+         "uncommitted change, which git restore could not give back, or stage files that the commit of a merge under "
+         "way would take. Nothing is written; make that commit first, then run it again."),
         "docs/user-guide/016-changing-a-registry.md#2-renaming-or-moving-every-file"),
     "E-MIGRATE-TARGET": Code(
         EXIT_REFUSED,

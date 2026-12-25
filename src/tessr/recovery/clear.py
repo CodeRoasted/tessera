@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, chec
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
 from ..foundation import landing as landings
 from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
-from ..foundation.gitio import Completed, Git, push_refusal, scratch_directory
+from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
 from ..foundation.wire import HOOK_CHECKS, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
@@ -101,6 +102,11 @@ class Plan:
     @property
     def digest(self) -> str:
         return self.json["digest"]
+
+    @property
+    def tracked(self) -> list[Edit]:
+        """The files git holds that the run writes or removes, and stages."""
+        return [edit for edit in self.edits if edit.tracked]
 
 
 @dataclass(frozen=True)
@@ -643,14 +649,15 @@ class Clear:
 
     # -- the apply ---------------------------------------------------------------------------------------------
 
-    def apply(self, confirm: str | None, digest: str | None) -> dict[str, Any]:
+    def apply(self, confirm: str | None, digest: str | None, refuse: Callable[[Plan], Any]) -> dict[str, Any]:
         """The confirmed clear (ADR-13.2). A plan that finds nothing to clear is answered so, with nothing to confirm
         and nothing written, unless a digest is given and the default branch declares a Registry: the ledgers a plan
         listed for deletion are live again, so another plan's digest is refused `E-CLEAR-MOVED`, before the name, which
         the two runs may read apart. The first run stages the tree part and removes the hooks, its way back the restore of the
         tree and the hooks, its `next:` the landing then the second plan; the second deletes the ledgers, leased, then
         the clone's part, its way back the push that puts every ref back before the configuration lands again, then
-        the move of the horizon that frees the numbers it recorded (ADR-34.2.6)."""
+        the move of the horizon that frees the numbers it recorded (ADR-34.2.6). `refuse`, given the confirmed plan,
+        raises before anything is written where a file of it may not be (ADR-26.2.24.2)."""
         plan = self.plan()
         moved = fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
                      plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
@@ -670,6 +677,7 @@ class Clear:
                        "the digest tessr setup clear --plan printed", "no digest", again)
         if digest != plan.digest:
             raise moved
+        refuse(plan)
         body = plan.json
         fetchlines.remove(self.git, list(plan.fetch))
         if plan.remote_refs or plan.witness is not None:
@@ -677,19 +685,18 @@ class Clear:
         if plan.local_refs:
             self.git.check("update-ref", "--stdin", input_bytes="".join(
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
-        undo = self._tree_undo(plan) if plan.phase == TREE else self._undo(plan)
         self._worktree_part(plan)
         for path in plan.hooks:
             path.unlink()
         state = self.state
         then = None
-        tracked = [edit for edit in plan.edits if edit.tracked]
+        tracked = plan.tracked
         if tracked:
             again = "tessr setup clear --plan" if plan.phase == TREE else ""
             then = self._landed(tracked, state, again)
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
                 "branch": body["branch"],
-                "returns": body["returns"], "undo": undo,
+                "returns": body["returns"], "undo": self._tree_undo(plan) if plan.phase == TREE else self._undo(plan),
                 "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
                          f"configuration: tessr setup horizon {state.coordinate}"
                          if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
@@ -702,13 +709,9 @@ class Clear:
                 "runtime": self.runtime_dir.as_posix() if body["runtime"] is not None else None,
                 "next": then, "digest": plan.digest}
 
-    def _landed(self, tracked: list[Edit], state: DesiredState | None, again: str) -> str | None:
-        """The commit of the `tracked` files the clear staged, its landing on the default branch, then `again`. While a
-        merge waits for its commit, the `git add` of those that stand, None where every one is deleted
-        (ADR-26.2.24.2)."""
+    def _landed(self, tracked: list[Edit], state: DesiredState | None, again: str) -> str:
+        """The commit of the `tracked` files the clear staged, its landing on the default branch, then `again`."""
         index = landings.changes(self.git)
-        if index.waits:
-            return landings.stage(edit.path for edit in tracked if edit.after is not None) or None
         paths = [edit.path for edit in tracked if edit.path in index.changed]
         line = landings.commit(COMMIT_MESSAGE, [], index,
                                held=landings.Files(tuple(map(landings.literal, paths)), frozenset(paths)))
@@ -719,31 +722,13 @@ class Clear:
         landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
         return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
-    def _tree_undo(self, plan: Plan) -> str | None:
-        """The way back from the first run, read before it writes (ADR-34.2.6): nothing on the remote moves, so each
-        tracked file the run rewrites or deletes is put back, and no other (ADR-26.2.24.2), then the hooks it removes
-        are written again. A file as `HEAD` holds it comes back from there; one that holds an edit not committed, from
-        two trees written now, the index's and the working tree's, so that the edit comes back too. None when it writes
-        neither."""
-        paths = [edit.path for edit in plan.edits if edit.tracked]
-        changed = landings.changes(self.git).changed if paths else frozenset()
-        clean, edited = [path for path in paths if path not in changed], [path for path in paths if path in changed]
-        steps = [landings.put_back(clean)] if clean else []
-        if edited:
-            index, worktree = self._written(edited)
-            held = self.git.object_ids([f"{tree}:{path}" for tree in (index, worktree) for path in edited])
-            steps += landings.put_back_from(index, worktree, *(
-                [path for path in edited if held[f"{tree}:{path}"] is not None] for tree in (index, worktree)))
+    @staticmethod
+    def _tree_undo(plan: Plan) -> str | None:
+        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so each tracked file the run wrote
+        or removed is put back as `HEAD` holds it, by its name, and no other (ADR-26.2.24.2), then the hooks it removed
+        are written again. None when it did neither."""
+        steps = [landings.put_back(edit.path for edit in plan.tracked)] if plan.tracked else []
         return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
-
-    def _written(self, paths: list[str]) -> tuple[str, str]:
-        """The trees of the index and, for `paths`, of the working tree, written to the clone's objects."""
-        index = self.git.check("write-tree").text.strip()
-        with scratch_directory() as scratch:
-            aside = self.git.with_index(str(Path(scratch) / "index"))
-            aside.check("read-tree", index)
-            aside.check("add", "-u", "--", *map(landings.literal, paths))
-            return index, aside.check("write-tree").text.strip()
 
     def _undo(self, plan: Plan) -> str | None:
         """The way back from the second run of a clear made by mistake (ADR-34.2.6): every

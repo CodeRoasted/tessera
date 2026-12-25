@@ -94,40 +94,35 @@ def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Fi
     """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
     the command staged itself. A path that is gone takes no `git add`. Where `index` holds a change to any other path,
     the commit names its own, so that what was staged for something else stays staged; with none that git still knows,
-    the `git add` leaves nothing to commit. While a merge or a cherry-pick
-    waits for its commit, the line is the `git add` alone, empty with nothing to add: that commit takes the files
-    (ADR-26.2.19, ADR-26.2.24.2)."""
+    the `git add` leaves nothing to commit (ADR-26.2.19). A merge that waits for its commit makes it first
+    (`after_merge`), so that a path the index lost is no longer in `HEAD`, and one it holds alone is."""
     paths = list(dict.fromkeys(paths))
     added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
     staging = _add(added)
-    if index.waits:
-        return staging
     line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
     if index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
         return line
     gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
-    dropped = {literal(path) for path in index.dropped}
-    known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in dropped]
+    lost = {literal(path) for path in (index.gone if index.waits else index.dropped)}
+    known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in lost]
     return f"{line} -- {' '.join(map(operand, known))}" if known else staging
 
 
-def finish_first(index: Changes, again: str) -> str:
-    """The line of a commit that the merge or the cherry-pick under way cannot hold, since it lands alone: that one's
-    own commit first, then `again`, the command that printed the line (ADR-26.2.24.2)."""
-    return f"finish the {index.waits} under way first, then run it again: {again}"
+def after_merge(index: Changes, line: str) -> str:
+    """`line`, whole, whose commit no merge or cherry-pick under way may take (ADR-26.2.24.2): that one's own commit
+    first, while it waits; as it is otherwise."""
+    return f"{finish(index.waits)}; then: {line}" if index.waits else line
+
+
+def finish(waits: str) -> str:
+    """The commit of the merge or the cherry-pick that `waits` for it."""
+    return f"finish the {waits} first: git commit --no-edit"
 
 
 def put_back(paths: Iterable[str]) -> str:
     """The restore of `paths`, each one file of `HEAD`, in the index and the working tree: the undo of what a command
     wrote there, and of nothing else (ADR-26.2.24.2)."""
     return _add([literal(path) for path in paths], "git restore --staged --worktree --")
-
-
-def put_back_from(index: str, worktree: str, staged: Iterable[str], standing: Iterable[str]) -> list[str]:
-    """`put_back` for files that held an edit not committed: `staged` as the tree `index` holds them, then `standing`,
-    those the working tree held, as the tree `worktree` does."""
-    return [line for line in (_add(map(literal, staged), f"git restore --source={index} --staged --"),
-                              _add(map(literal, standing), f"git restore --source={worktree} --worktree --")) if line]
 
 
 def commit_staged(message: str) -> str:

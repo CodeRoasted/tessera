@@ -2220,7 +2220,7 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
     from .doorlog import INTERRUPTED
 
     _, payload = client.request("POST", "/v1/clear", {"plan": True})
-    if "error" in payload or payload["nothing"]:
+    if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
     print(_human("setup clear", payload, colour.out))
     print(colour.out.span(RED, f"type the project's name ({payload['project']}) to apply this clear: "), end="",

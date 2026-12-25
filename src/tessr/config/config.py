@@ -18,7 +18,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, finish_first, folder_documents, land,
+from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_merge, folder_documents, land,
                                   literal)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
@@ -2305,8 +2305,7 @@ class Bringing:
         """What the declaration's line starts with, and whether it ends there, for `again`, the command that made it, to
         be run again: a document to rename, before any commit is named, since the documents would be pushed and the
         declaration refused; then the commit of `first` and its push, each ended with ` && `, on the default branch
-        `branch`; from another branch, that commit and its landing. A merge that waits for its commit cannot hold the
-        two, so it is finished first (ADR-26.2.24.2)."""
+        `branch`; from another branch, that commit and its landing."""
         if self.unportable:
             names = " ".join(map(operand, self.unportable))
             each = "to a portable name" if len(self.unportable) == 1 else "each to a portable name"
@@ -2315,13 +2314,16 @@ class Bringing:
         if self.first is None:
             return "", False
         commit = commit_line("Add the documents", [], self.index, self.first) if self.first.paths else ""
-        if commit and self.index.waits:
-            return finish_first(self.index, again), True
         if here != branch:
             landing = land("that commit" if commit else "the commit of the documents", remote, branch, again)
             return f"{commit}; then {landing}" if commit else landing, True
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
         return "".join(f"{command} && " for command in (commit, push) if command), False
+
+    def line(self, text: str) -> str:
+        """`text`, a whole line that commits, after the merge that waits for its commit (`after_merge`); as it is where
+        it asks for another name."""
+        return text if self.unportable else after_merge(self.index, text)
 
     def configuration(self) -> str:
         """The commit of the configuration with `beside`, empty with nothing to commit."""
@@ -2397,18 +2399,17 @@ def _to_commit(brought: Documents, index: Changes, renamed: dict[str, str], gone
     return Files(tuple(named), paths, tuple(gone[name] for name in sorted(paths & gone.keys())))
 
 
-def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: str) -> str:
+def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: str, lead: str = "") -> str:
     """The line of a configuration in the working tree that the default branch `branch` does not hold yet, whichever
     command prints it (ADR-26.2.3, ADR-26.2.19): the documents that land first (`Bringing.opening`, which names
-    `again`), then the configuration's commit, its landing and `tessr init` (`landing_next`)."""
+    `again`), then the configuration's commit, its landing and `tessr init` (`landing_next`); `lead` before them."""
     here = checked_out(git)
     opening, whole = found.opening(remote, branch, here, again)
     if whole:
-        return opening
-    commit = found.configuration()
-    if commit and found.index.waits:
-        return commit
-    return landing_next(remote, branch, here, commit, remote_empty(git, remote), merge_first(git, remote, branch), opening)
+        return found.line(lead + opening)
+    commit, merge = found.configuration(), merge_first(git, remote, branch)
+    line = lead + landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening)
+    return found.line(line) if commit or opening or merge else line
 
 
 def drafted_line(git: Git, remote: str, branch: str) -> str:
