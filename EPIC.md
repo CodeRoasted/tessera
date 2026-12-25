@@ -13,7 +13,7 @@ or makes a command write outside the clone.
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
-| 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: tester at work | `--underscore-tests`, `--find-tests` |
+| 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 35 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | small; tester at work | `--writes-tests` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; designer at work | `--names-contract` |
@@ -40,6 +40,8 @@ None.
 
 ## Found beside the pieces, for the owner
 
+- `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
+  `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
   `mint` then refuse, and no number is lost. ADR-34 says that any command that fetches refuses it. The row or the
   command should change.
