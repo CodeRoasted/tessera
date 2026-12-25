@@ -775,7 +775,8 @@ Nothing is committed, staged or written to a Ledger.
 `/v1/reset` takes `{"registry", "plan": bool, "include": [sha…], "floor"?, "unknown"?, "confirm"?, "digest"?}`. It
 answers the plan, or the applied reset (UGD-18). The plan's `"read"`, as a purge's and a clear's, is the commit of the
 Default branch it read. Its `"kept_by_path"` holds one `{"id", "number", "path"}` for each number that only its file's
-path states.
+path states. Its `"kept_twice"`, absent when there is none, holds one `{"id", "number", "path", "titles"}` for each
+number that two histories gave under different titles at one path.
 
 `/v1/purge` takes `{"registry" or "floor", "plan": bool, "forget_numbers": bool, "confirm"?, "digest"?, "forget"?}`. It
 answers the plan (refs deleted, floor refs written, rows forgotten, digest), or the applied purge as read back
