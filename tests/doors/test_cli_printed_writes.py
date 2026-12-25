@@ -12,7 +12,7 @@ import re
 import pytest
 
 from support.paste import judge
-from test_cli_next_one_writer import sources, texts
+from support.texts import sources, texts
 
 CONFIG = ".tessera/registries.toml"
 PATHS = r"\{\}(?: \{\})*"
@@ -48,15 +48,16 @@ FORMS = {
                      "only where nothing stands at the path: test_cli_printed_refusals.py"),
     "git restore": (rf"--staged -- {PATHS}", "it takes a file out of the index and leaves the file"),
     "git mv": (r"(?:(?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*)?", "git refuses to replace a file"),
-    "mv": (r"-n (?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*", "-n replaces no file"),
+    "mv": (r"-n(?: (?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*)?", "-n replaces no file"),
     "mkdir": (r"-p (?:-- )?(?:\{\}|<folder>|docs/adr|~/\.config/fish/completions)", "it creates folders alone"),
     "git reset": (r"--keep ORIG_HEAD", "git refuses it over an edit of a file that it would change"),
     "git merge": (r"(?:--ff-only |--no-edit (?:\{\})?)?\{\}(?:\{\})?", "git refuses it over an uncommitted change that it would lose"),
     "git pull": (r"\{\} \{\}", "it fetches and merges as git merge does"),
     "git switch": (r"(?:-c <branch>|\{\})", "git refuses it over an uncommitted change that it would lose"),
     "git revert": (r"--no-edit \{\}", "git refuses it over a staged file or an edit of a file that it writes"),
-    "git update-index": (rf"(?:-q --refresh|--no-assume-unchanged --no-skip-worktree -- {PATHS})", "it writes no file"),
+    "git update-index": (rf"(?:-q --refresh|(?:--no-assume-unchanged |--no-skip-worktree |\{{\}} )+-- {PATHS})", "it writes no file"),
     "git diff-tree": (rf"-p --binary --no-ext-diff \{{\}} \{{\}} -- {PATHS}", "it writes no file"),
+    "git am": ("", "the name of an operation under way, and no command"),
     "git apply": (r"--index --whitespace=nowarn", "git refuses the whole patch over a later edit: test_cli_printed_undos.py"),
 }
 """Each command that writes, its one form, and why it destroys no work and takes no file unnamed."""

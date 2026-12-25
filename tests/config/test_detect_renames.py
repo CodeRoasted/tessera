@@ -314,7 +314,7 @@ def test_ac213_a_rename_line_of_an_untracked_document_replaces_no_file_come_sinc
     lines = [line.removeprefix("  rename: ") for line in rename_lines(
         world.tessr(repo, "setup", "detect", "--plan", "--verbose").out) if " mv -n " in line]
     assert len(lines) == 3, lines
-    (repo / ".git/info/exclude").write_text("docs/dec/DEC-4-retry-budget.md\n", encoding="utf-8")
+    write_lf(repo / ".git/info/exclude", "docs/dec/DEC-4-retry-budget.md\n")
     kept = {"docs/dec/DEC-4-retry-budget.md": "# Mine, ignored\n", "docs/run/RUN-2/README.md": "# Mine, untracked\n",
             "docs/dec/DEC-6-wire-format.md": "# Mine too\n"}
     write(repo, kept)
