@@ -13393,9 +13393,17 @@ injected by the test; the git commands of `a`'s engine are traced.
 - **A read-back that fails.** The test makes the fetch after `a`'s push fail, the push having landed both ledgers:
   `E-ALLOC-REMOTE`, exit 2, and no file of the tree changes. The same holds where the test stops `a`'s engine after
   the push and before its read-back.
-  A `tessr mint adr "x"` so refused changes no file either. Its message ends `; a number of adr may be taken`, its
-  `next` being `once origin answers, look for a pending number and write its document by hand: tessr system fetch &&
-  tessr status adr`, which then shows the number as pending, with its path.
+  - A `tessr mint adr "x"` whose push landed `DEC-5` is so refused, and changes no file. Its message ends `; DEC-5 may
+    be taken, by commit <12 hex>`, and its `next` is `if this clone should reach the remote, once it answers: tessr mint
+    adr "x" --pushed DEC-5@<12 hex>; if you work offline: run the command again with --provisional`. `b` then mints
+    `DEC-6`, and another worktree of `a` mints `x` too, as `DEC-7`. The first of these commands writes the document of
+    `DEC-5`, grants nothing and exits 0. Run again, it changes nothing.
+  - Where the push never landed, that command grants the next number, and one alone. So it does where the test holds the
+    push, lets the command build its own commit, then lets the push land: the command writes `DEC-5` and grants nothing.
+  - Where its own read-back fails too, its `next` holds both `--pushed`, in the order they were made.
+  - So it is for `tessr mint adr "x" --also "y"`, which writes the documents it lacks, and for `tessr mint lexicon "x"
+    --alias "y"`, which writes the one row.
+  - With a commit of another clone, another id or another title, it is refused `E-CLI-USAGE`, and nothing changes.
 - **The next attempt after those three.** With the cause removed (the push from `E-ALLOC-REGRESSION`'s `next:`, the
   remote reachable, the engine started again), the next attempt runs no push. After the regression, it changes no file.
   After the two others, it renames each draft to the number its Ledger's `map` records, deletes the `adopt` line as
