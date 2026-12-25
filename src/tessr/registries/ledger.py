@@ -161,11 +161,11 @@ def branch_refspecs(remote: str, branch: str) -> tuple[str, ...]:
 
 
 def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
-    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `remote`, the default branch
+    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `--no-auto-maintenance` (ADR-29.2.5), `remote`, the default branch
     `branch` into its remote-tracking ref, the refspecs `tessr mint` fetches (`fetch_refspecs`), then the
     fingerprint's (`identity_refspec`, ADR-30.2.1), in that order. `branch` empty, a clone that cannot locate the
     default branch (ADR-1.2, as amended on 2026-12-17): no branch is fetched, the ledgers are."""
-    return ("fetch", "--prune", remote, *branch_refspecs(remote, branch), *fetch_refspecs(remote), identity_refspec(remote))
+    return ("fetch", "--prune", "--no-auto-maintenance", remote, *branch_refspecs(remote, branch), *fetch_refspecs(remote), identity_refspec(remote))
 
 
 def build_identity(git: Git, random: bytes) -> BuiltCommit:
@@ -194,11 +194,11 @@ def read_identity(git: Git, ref: str) -> str | None:
 
 
 def fetch_command(remote: str, branch: str) -> str:
-    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch --prune`, `--end-of-options` as the
+    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch` and its options, `--end-of-options` as the
     run writes it before its repository operand (ADR-29.2.4), the remote as an operand, and each refspec between single
     quotes, a shell reading back every argument as written."""
-    _, prune, named, *specs = fetch_argv(remote, branch)
-    return " ".join(["git fetch", prune, END_OF_OPTIONS, operand(named),
+    _, prune, unmaintained, named, *specs = fetch_argv(remote, branch)
+    return " ".join(["git fetch", prune, unmaintained, END_OF_OPTIONS, operand(named),
                      *("'" + spec.replace("'", "'\"'\"'") + "'" for spec in specs)])
 
 
@@ -875,7 +875,7 @@ def read_head(git: Git, commit: str) -> LedgerHead | None:
 
 
 def first_parent(git: Git, commit: str) -> str | None:
-    """The first parent of `commit`, read from its object; None for a first commit, or a commit this clone lacks."""
+    """The first parent of `commit`, read from its object; None for a first commit, or an object that is no commit."""
     found = git.objects([f"{commit}^{{commit}}"])[0]
     if found is None:
         return None
@@ -891,8 +891,7 @@ WALKED = 256
 
 def descends(git: Git, commit: str, ancestor: str) -> bool:
     """Whether `commit`, or a commit it descends from, is `ancestor`, both held by this clone: its history read from
-    the objects, level by level, which starts no git process, up to `WALKED` commits; past them, or at a parent this
-    clone lacks, git's own answer. A view is a few commits from its mark, and the answer about two object ids never
+    the objects, level by level, which starts no git process, up to `WALKED` commits; past them, git's own answer. A view is a few commits from its mark, and the answer about two object ids never
     changes, so a request asks it once."""
     def walked() -> bool:
         level, read = [commit], {commit}
@@ -903,10 +902,7 @@ def descends(git: Git, commit: str, ancestor: str) -> bool:
                 return git.is_ancestor(ancestor, commit)
             parents = []
             for found in git.objects([f"{oid}^{{commit}}" for oid in level]):
-                if found is None:
-                    return git.is_ancestor(ancestor, commit)
-                parents += [line[len(b"parent "):].decode("ascii") for line in found[2].split(b"\n\n", 1)[0].split(b"\n")
-                            if line.startswith(b"parent ")]
+                parents += git.parents(found) if found is not None else []
             level = [oid for oid in dict.fromkeys(parents) if oid not in read]
             read.update(level)
         return False
@@ -1010,16 +1006,17 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
     return {key: read[commit] for key, commit in commits.items()}
 
 
-_OWNED: dict[str, frozenset[str]] = {}
+_OWNED: dict[tuple[str, str], frozenset[str]] = {}
 
 
 def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     """The prefixes the ledger whose head is `head` owns (ADR-1.2): each that is the last line of its `prefixes` file
     at a commit of its first-parent chain whose `op` first records a number, minted or adopted; a number recorded
     before the ledger records any prefix counts under the first prefix it records. Ownership is history: a head's
-    answer never changes, so each is walked once per process."""
-    if head in _OWNED:
-        return _OWNED[head]
+    answer in one object view never changes, so each is walked once per process."""
+    slot = (git.view().digest, head)
+    if slot in _OWNED:
+        return _OWNED[slot]
     commits = git.check("rev-list", "--first-parent", "--reverse", head).text.split()
     found = git.read_paths([f"{commit}:{name}" for commit in commits for name in ("prefixes", "op")])
     seen: set[str] = set()
@@ -1049,7 +1046,7 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     if not failed():
         if len(_OWNED) >= _RECORDED_KEPT:
             _OWNED.clear()
-        _OWNED[head] = answer
+        _OWNED[slot] = answer
     return answer
 
 
@@ -1264,9 +1261,10 @@ def held_purge(git: Git, floors: dict[str, Floor], prefix: str, key: str, cleare
     records for `prefix`, are those the horizon in force reads: with them the counter that purge printed."""
     floor = floors.get(prefix)
     heads = [deleted for registry, deleted, _, _ in floor.purged if registry == key] if floor is not None else []
-    held = next((head for head in reversed(heads) if git.has_commit(head)), None)
-    if held is None:
+    kept = held_heads(git, heads)
+    if not kept:
         return None
+    held = kept[-1]
     recorded = [found.counter for found in floors.values() if found.records(key, held)]
     return way_back(key, held, max([cleared or 0, *recorded]))
 
@@ -1490,6 +1488,13 @@ def cleared_at(git: Git, remote: str) -> Cleared | None:
     """The witness as this clone last saw it (`cleared_ref`), None when it holds none or the ref holds no witness."""
     commit = git.resolve(cleared_ref(remote))
     return read_cleared(git, commit) if commit is not None else None
+
+
+def held_heads(git: Git, heads: list[str]) -> list[str]:
+    """Those of `heads`, which a floor or the clear's witness lists as deleted, that this clone holds: it may have pruned
+    any of them."""
+    held = git.stored([f"{head}^{{commit}}" for head in heads])
+    return [head for head in heads if f"{head}^{{commit}}" in held]
 
 
 def deleted_heads(key: str, floors: Iterable[Floor], cleared: Cleared | None) -> list[str]:

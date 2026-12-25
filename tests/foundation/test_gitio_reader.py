@@ -1,13 +1,14 @@
 """ADR-29's object reader in `Git`, in this process, every git process counted by a `git` first on PATH
 (`support.catfile`): AC-308 (a question one line of `git cat-file --batch` cannot carry is read outside the batch, and
-the batch's later answers stay aligned), and the reader's scope: one reader per request and view, shared by the
-request's threads, a reader of its own outside a request, object names alone, a read after
+the batch's later answers stay aligned), and the reader's scope: one reader per request and object store,
+shared by the request's threads, a reader of its own outside a request, object names alone, a read after
 the request a defect, and a failure that replaces the request's answer."""
 
 from __future__ import annotations
 
 import contextvars
 import os
+import re
 import threading
 
 import pytest
@@ -56,18 +57,20 @@ def test_ac308_a_question_one_line_cannot_carry_is_read_outside_the_batch(world,
 
 # -- the scope ----------------------------------------------------------------------------------------------------------
 
-def test_a_request_reads_through_one_reader_per_view_and_none_outlives_it(world, logged):
+def test_a_request_reads_a_store_through_one_reader_whatever_its_index_and_none_outlives_it(world, logged):
+    # refs: AC-306
     repo, commit = commit_of(world, {b"a": b"plain\n"})
+    other, there = commit_of(world, {b"a": b"elsewhere\n"}, "other")
     git = Git(repo)
 
-    def request() -> list:
-        return [git.objects([f"{commit}:a"]), git.history().objects([f"{commit}:a"]), git.objects([commit]),
-                git.with_index(str(repo / "other-index")).objects([f"{commit}:a"])]
+    def request() -> list[bytes]:
+        asked = [git, git.with_index(str(repo / "other-index")), Git(repo)]
+        return [each.objects([f"{commit}:a"])[0][2] for each in asked] + [Git(other).objects([f"{there}:a"])[0][2]]
 
-    gitio.serve(request)
+    assert gitio.serve(request) == [b"plain\n"] * 3 + [b"elsewhere\n"]
     readers = batches(logged)
-    views = sorted("--no-replace-objects" in call["argv"] for call in readers)
-    assert views == [False, True], f"one reader per view, the index file excepted: {readers}"
+    assert len(readers) == 2, f"one reader for each of two stores, the index file excepted: {readers}"
+    assert sorted(len(logged.asked(call["pid"])) for call in readers) == [1, 3]
     assert logged.running(readers) == [], "a reader outlived its request"
 
 
@@ -208,6 +211,13 @@ def test_an_exchange_larger_than_the_pipes_never_blocks(world, logged):
     assert [item[2] for item in result[0]] == [files[name] for name in sorted(files)] * 8
 
 
+def named_to_rev_parse(calls: list[dict]) -> list[list[str]]:
+    """The `git rev-parse` calls given an object's id, alone or with operators after it. One that asks where the
+    repository keeps its files names none."""
+    return [call["argv"] for call in calls
+            if "rev-parse" in call["argv"] and any(re.match(r"\^?[0-9a-f]{40}", arg) for arg in call["argv"])]
+
+
 def test_an_object_name_is_resolved_by_the_reader_and_a_ref_by_rev_parse(world, logged):
     repo, root = commit_of(world, {b"a": b"plain\n"})
     tree = plumbing(world, repo, "rev-parse", f"{root}^{{tree}}")
@@ -216,14 +226,17 @@ def test_an_object_name_is_resolved_by_the_reader_and_a_ref_by_rev_parse(world, 
     git = Git(repo)
     logged.clear()
     found = gitio.serve(lambda: (git.resolve(child), git.resolve(f"{child}^"), git.has_parent(child),
-                                 git.has_parent(root), git.resolve(f"{root}^"), git.resolve("0" * 40)))
+                                 git.has_parent(root), git.resolve(f"{root}^"), git.resolve(tree)))
     assert found == (child, root, True, False, None, None), found
     calls = logged.calls(os.getpid())
-    assert [call["argv"] for call in calls if "rev-parse" in call["argv"]] == [], calls
+    assert named_to_rev_parse(calls) == [], calls
     assert len(batches(logged)) == 1, calls
+    with pytest.raises(gitio.ReaderFailed):
+        gitio.serve(lambda: git.resolve("0" * 40))
     logged.clear()
-    assert git.resolve("main") == child
-    assert [call["argv"][-1] for call in logged.calls(os.getpid())] == ["main^{commit}"]
+    assert git.resolve("refs/heads/main") == child
+    assert [call["argv"][-1] for call in logged.calls(os.getpid()) if "rev-parse" in call["argv"]
+            and "--verify" in call["argv"]] == ["refs/heads/main"]
 
 
 def test_a_chain_of_operators_after_a_full_id_is_an_object_name(world, logged):
@@ -243,7 +256,7 @@ def test_a_chain_of_operators_after_a_full_id_is_an_object_name(world, logged):
     assert [item[0] if item is not None else None for item in found] == expected, (found, expected)
     calls = logged.calls(os.getpid())
     assert len(batches(logged)) == 1, calls
-    assert [call["argv"] for call in calls if "rev-parse" in call["argv"]] == [], calls
+    assert named_to_rev_parse(calls) == [], calls
 
 
 def test_a_reader_whose_error_file_is_held_a_moment_after_its_end_still_ends_in_place(world, monkeypatch):
