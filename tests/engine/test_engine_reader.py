@@ -444,12 +444,14 @@ def granted(world, clone: Path, gitlog: GitLog) -> int:
     return next(item for item in registries if item["registry"] == "adr")["counter"]
 
 
-CAUGHT_SHIM = '''import threading
+CAUGHT_SHIM = '''import os
+import threading
 
 import tessr.foundation.gitio as gitio
 
 _objects = gitio.Git.objects
 _serve = gitio.serve
+_started_by = gitio.started_by
 _outside = {}
 _lock = threading.Lock()
 
@@ -486,8 +488,14 @@ def _served(job, phase=None):
     return _serve(run, phase)
 
 
+def _straight(path, args, env):
+    program, env = _started_by(path, args, env)
+    return (program if "cat-file" in args else os.environ["TESSR_TEST_REAL_GIT"]), env
+
+
 gitio.Git.objects = _caught
 gitio.serve = _served
+gitio.started_by = _straight
 '''
 """A `sitecustomize` for AC-312's engine: each object read of a request whose reader has failed, the failing one
 included, is answered outside the request, by a scope of its own that the request keeps until it ends, as a call site
@@ -496,7 +504,10 @@ request, ended before its answer, as the request's own would have been. So the r
 without a failure, and every write it makes once the failure is recorded is a write the stores must drop
 (ADR-29.2.2); without such a call site, a failure ends the computation before any write, and no write follows it to
 prove the guard. A scope per read instead started a reader, and asked the clone's remembered facts again, for every
-read: about 400 git processes for one cold `check` (measured 2026-11-20), each through the `git` shim's interpreter."""
+read: about 400 git processes for one cold `check` (measured 2026-11-20), each through the `git` shim's interpreter.
+The facts that outlive a request are still asked again, since a store drops what a failed request writes: 439 processes
+for `check --tree worktree --changed` on Windows, 90 s through that interpreter, the answer's whole bound (run
+51803326272). So a git that is no reader starts straight, and `GitLog` logs the readers alone."""
 
 
 def caught_shim(gitlog: GitLog, directory: Path) -> None:
