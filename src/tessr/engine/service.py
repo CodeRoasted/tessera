@@ -4022,8 +4022,8 @@ class Service:
             raise fail("E-CONVERGE-PATH", self._shown(folder), "the folder that git runs this clone's hooks from cannot be "
                        "made, read or written", "a folder that this account can make, read and write",
                        f"{self._shown(Path(refusal.filename or folder))}: {said(refusal)}",
-                       "see what names this folder: git config --show-origin core.hooksPath; then name another there, or "
-                       "make this one, and run the command again") from refusal
+                       "make this folder one that this account can write, or name another in core.hooksPath; to see what "
+                       "names it: git config --show-origin core.hooksPath") from refusal
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
