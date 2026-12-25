@@ -1230,6 +1230,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       closes it, gives the command nothing. O is then `orig-head` for a rebase, and `HEAD@{1}` for an amend, where it
       has the parents of `HEAD`, as an amended commit has. Checked on git 2.34.1, 2.43.0 and 2.56.1. A rebase that ends
       in one go under `--apply` leaves no `orig-head`, and is then not checked, which is said (below).
+    - **A list cut short never reads as a clean rebase.** The old commits it still names whole are read as the list.
+      Where it names none, it counts as no list: git's own record stands for it, or the hook says that nothing is
+      checked.
     - **What it prints.** Each finding that `tessr check --tree HEAD` does not give with the same code and the same
       `next:`, and no other finding, then one line:
 

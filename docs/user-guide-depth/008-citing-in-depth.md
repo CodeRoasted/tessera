@@ -1323,15 +1323,17 @@ The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_M
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
 writing, unless you run `tessr check --tree staged --was <branch>`, with the branch you squashed.
 
-After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, or once a rebase has
-followed the reset, nothing is told, and `--was` asks. So it is after a reset to a commit your branch did not hold, as
-`git reset main` once `main` has moved on. The message names the Address to write in each line, as it is in that commit.
-`tessr fix --was <O>` repairs them all at once, the lines you chose to keep included.
+After a `git reset`, the reflog is read by its commit ids alone. Without one, on a detached `HEAD`, once a rebase has
+followed the reset, or while a rebase, a merge, a squash, a cherry-pick, a revert or a `git am` is in progress, nothing
+is told, and `--was` asks. So it is after a reset to a commit your branch did not hold, as `git reset main` once `main`
+has moved on. The message names the Address to write in each line, as it is in that commit. `tessr fix --was <O>`
+repairs them all at once, the lines you chose to keep included.
 
 After several resets, each line is compared with the last commit you left that holds it, at its place among as many
 lines alike. The commit that left it there had been compared with the older ones, unless it was made with `--no-verify`,
 or by a cherry-pick or a merge: nobody was asked then, and nobody is now. Rows alike that no commit you left matches are
-named by the notice above. A commit that writes none of the lines you left is not compared at all.
+named by the notice above. A commit that writes none of the lines you left is not compared at all. So a line you were
+told about, whose correction you then reset, is not told again: your branch still holds it as it was told.
 
 Told nothing, `check` reads the commits as they stand: a line means what its Address held in the commit that now brings
 it. CI reads them so, and so does your clone after a cherry-pick, a revert or `git am`. UG-10.2 gives the command for

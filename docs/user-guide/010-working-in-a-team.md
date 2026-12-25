@@ -98,7 +98,8 @@ meaning. The command asks the question, while your clone holds the old commits:
 | a refused squash committed with `--no-verify` | `tessr check --was <branch>` |
 | a rebase in a clone without the hook, or in a tool that hides what hooks print | `tessr check --was ORIG_HEAD` |
 | `git reset main` once `main` has moved on, or a reset to any commit your branch did not hold | `tessr check --tree staged --was ORIG_HEAD`, before you commit your lines again |
-| a commit made with `--no-verify` after a `git reset` | `tessr check --was <commit>`, with the commit you left, a line of `git reflog` |
+| a commit made with `--no-verify` after a `git reset`, or by hand while a `git am` is stopped | `tessr check --was <commit>`, with the commit you left, a line of `git reflog` |
+| a line the hook told you about, corrected in a commit that you then reset | `tessr check --was <commit>`, with the commit that the message named |
 
 CI never sees the commits you had before. Requiring branches to be up to date before they merge brings the question to
 your machine.

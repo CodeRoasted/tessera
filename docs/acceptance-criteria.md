@@ -16919,6 +16919,8 @@ On the fixture of AC-draft-0b0003-1, the four hooks installed:
   prints with the list git gives, after a rebase, a rebase that stopped on a conflict, with `--apply` or not, and an
   amend. After a rebase under `--apply` that did not stop, it exits 1 with `E-CLI-USAGE`, its message says that what the
   rebase or the amend moved is not checked, and its `next:` is `tessr check --was ORIG_HEAD`, which gives the finding;
+- **with a list cut short**, the command prints what it prints with the whole list where an old commit is still named
+  whole, and what it prints with no input where none is;
 - **cost**: a rebase or an amend after which no judged path differs from O's, nor changed on the way, sends the engine
   no request. Any other sends the same number of requests for 200 commits as for one, and reads no file but those the
   rewritten commits change and the entries they cite.
@@ -17021,9 +17023,9 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
 - **what it cannot read is said**, and the exit code is the one the commit has without it: with the reflog of `HEAD`,
   then of the branch, writable and not readable, after a reset or with none, `git commit` makes the commit. The hook
   prints `tessr: notice[rewrite]: what a git reset may have moved is not checked: ` and the file and the error, its
-  `next:` `if you reset this branch: tessr check --was <the commit you left>`, and no traceback. So it does where the
-  commit left, or its tree, is no longer in the clone, and where git or the engine fails while it reads the commits
-  left. A clone with no reflog prints nothing;
+  `next:` `if you reset this branch: tessr check --was <the commit you left>`, those words as they stand, and no
+  traceback. So it does where the commit left, or its tree, is no longer in the clone, and where git or the engine fails
+  while it reads the commits left, the `next:` then naming `<O sha12>`. A clone with no reflog prints nothing;
 - where the reflog holds no step back, the hook starts no git process for it, whatever the number of commits, but in a
   clone whose refs are a `reftable`;
 - **cost after a reset**, in git processes, each commit compared with the same one on a branch never reset, in a clone
@@ -17035,6 +17037,12 @@ On the fixture of AC-draft-0b0003-1, on `main` after `git merge --squash topic`,
   finding; after `git reset`, then `git switch main`, `main` being older than the commit reset to; after a rebase; on a
   detached `HEAD`; with `core.logAllRefUpdates` `false` from the start. `tessr check --tree staged` prints no such
   notice;
+- nothing is told either in these two cases, where `tessr check --was <O>` gives the finding:
+  - the commit is made by hand while a `git am` is stopped;
+  - the line was told, `DEC-1.2` was written in the next commit, `git reset --hard HEAD~` took that commit back, and the
+    new commit holds other work. So it is where a third commit had removed `- New.` and written `DEC-1.1` again, `git
+    reset HEAD~2` took both back, and `- New.` is inserted again beside other work. O is the commit that the notice
+    named: `tessr check --was` with the last commit left gives no finding;
 - the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
   then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
   later amend that does not write it prints nothing.

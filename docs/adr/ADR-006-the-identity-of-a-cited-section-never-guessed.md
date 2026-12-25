@@ -202,8 +202,9 @@ stopped for editing a section nobody cites.
         next: if you reset this branch: tessr check --was <the commit you left>
       ```
 
-      The text after the last colon names what could not be read and the error. Where the reflog gave the commit left,
-      the `next:` names it.
+      The text after the last colon names what could not be read and the error. Where the two reflogs prove the step
+      back, the `next:` names the commit left. Where the branch's own reflog cannot be read, `<the commit you left>`
+      stays, whatever the reflog of `HEAD` shows: a `git switch` writes the same step there.
     - **It names what to write in that line, and no command.** `tessr fix --was` reads the whole old work. It would also
       rewrite a line told by an earlier part and kept, and one not committed yet, which nobody has been asked about.
       Where no Address is proved, it says `write its new address`, and for a section that was dropped `correct or remove
@@ -232,7 +233,8 @@ stopped for editing a section nobody cites.
       notice of the lines alike (above) is due, for the last such tip, under the same condition: an Address they hold
       has another title now.
     - **It costs what the commit writes again, never what was left.** Each question is asked only where the one before
-      leaves a doubt.
+      leaves a doubt. The limits of AC-draft-0b0003-3, 10 processes and 40, leave no margin on purpose: a build that
+      needs one more changes this decision first.
       - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
         is asked only where a file cannot be read so. A clone whose refs are a `reftable` keeps no such file, and pays
         two processes at each commit.
@@ -247,13 +249,17 @@ stopped for editing a section nobody cites.
     - **`ORIG_HEAD` is no proof.** After `git reset`, then `git switch main`, it names the commit left, though nothing
       was reset to `main`. After `git reset --soft HEAD~2`, then `git reset` to unstage, it names X and the old tip is
       lost.
-    - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, a rebase, a merge, a squash, a cherry-pick
-      or a revert in progress.
+    - **No proof, no word**: a detached `HEAD`, a clone that keeps no reflog, and a commit made while a rebase, a merge,
+      a squash, a cherry-pick, a revert or a `git am` is in progress. `tessr check --was <O>` asks.
     - **What stays silent.**
       - `git reset main`, once `main` has moved on: `main` is no ancestor of O, so nothing went back.
       - A line whose last old commit no hook questioned, left in its turn and written again: that commit was made with
         `--no-verify`, or by a cherry-pick or a merge, when the item had moved already. The last tip says what the line
         meant there. `tessr check --was <the older tip>` asks.
+      - A line told, then corrected in a later commit that a second reset takes back. The branch still holds the line as
+        the commit that was told wrote it, so no new commit writes it, and an item put back at its place changes
+        nothing. The last tip can be silent too: `tessr check --was <the first tip>`, the commit that the notice named,
+        asks.
       - Rows alike of which one was dropped and another added in the same work: they are as many as before, and a row
         whose bytes differ is read as the author's writing.
     - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
@@ -338,7 +344,8 @@ stopped for editing a section nobody cites.
     | a cherry-pick, `git am` | `tessr check --was <the last commit taken>`; for a patch, only where the clone holds that commit |
     | a rebase in a clone with no `post-rewrite` hook | `tessr check --was ORIG_HEAD` |
     | `git reset` to a commit the branch did not hold, such as `main` once it moved on | `tessr check --tree staged --was ORIG_HEAD`, just after the reset; else with the commit that `git reflog` shows before it |
-    | a commit made with `--no-verify` after a `git reset` | `tessr check --was <the commit left>` |
+    | a commit made with `--no-verify` after a `git reset`, or by hand while a `git am` is stopped | `tessr check --was <the commit left>` |
+    | a line told after a `git reset`, whose correction a second reset took back | `tessr check --was <the commit that the notice named>` |
   - **What no `--was` reaches.** A revert writes lines that a commit of N's own history had removed: no commit is
     missing from that history, so no O brings them, and they mean what their Addresses hold now. A line never committed
     has no commit that says what it meant: carried over a `git pull`, by `git stash` or in the working tree, it means
