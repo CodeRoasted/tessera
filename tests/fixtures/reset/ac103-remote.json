@@ -18,6 +18,7 @@
   "DEC-4",
   "DEC-5"
  ],
+ "kept_by_path": [],
  "mode": "remote",
  "next": [
   "tessr adopt docs/dec --plan",
@@ -31,6 +32,7 @@
   }
  ],
  "plan": true,
+ "read": "<sha-1>",
  "registry": "dec",
  "released": [
   {

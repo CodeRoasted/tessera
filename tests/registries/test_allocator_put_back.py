@@ -3,7 +3,7 @@ Its user does all that tessr prints, at a terminal. Whatever that is, no number 
 
 The user is `followed`: from the refused mint on, each command of each printed `next:` is run once, `tessr` commands
 included, every question answered yes, and the mint is tried again after each, until it passes or nothing is left. A
-step that breaks, of the set-up or of the harness, ends in `pytest.fail`, which the mark does not expect."""
+step that breaks, of the set-up or of the harness, ends in `pytest.fail`."""
 
 from __future__ import annotations
 
@@ -127,10 +127,8 @@ def ledger_lost(world: World, *, pruned: bool) -> tuple[Path, list[str]]:
     return b, held
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "the head that git fetch brought is not recorded as seen, so once a prune takes it away, doing what tessr prints "
-    "puts the Ledger back at the older High-water mark, and the next mint grants a number another clone holds"))
 def test_a_user_who_does_all_that_tessr_prints_is_never_granted_a_number_another_clone_holds(world):
+    # refs: AC-636, ADR-2.2
     clone, held = ledger_lost(world, pruned=True)
     granted, history = followed(world, clone)
     assert granted not in held, f"granted twice: {granted}, held by the other clone: {held}\n{history}"

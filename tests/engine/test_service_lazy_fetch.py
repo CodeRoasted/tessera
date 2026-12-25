@@ -49,7 +49,7 @@ keeping it; every other test's engines give the lazy fetch the harness's `WAIT_S
 so that a fetch they need never fails because a loaded runner served it in more than 5 s."""
 SLACK = 1.0
 """AC-287's allowance over the deadline: a run against a remote that never answers takes at most 6 s more than one
-against a closed port."""
+against a closed port, whose fetch fails at once (`gave_up_in`)."""
 PAUSE = 60.0
 """How long the engine attempts no lazy fetch after one that failed or passed its deadline (DEC-26.2.8)."""
 DIGEST_LINE = re.compile(r"^ledgers: ([0-9a-f]{12})( \(fetched by this run\))?$")
@@ -401,6 +401,48 @@ def test_ac287_a_write_during_the_fetch_sends_the_run_back_to_its_first_judgemen
     assert (stamp.fetched, stamp.coordinate) == ("", before), out
 
 
+JUDGED_SHIM = APPEND + '''import os
+import time
+
+from tessr.citations import check
+
+_run = check.run
+
+
+def _stamped(*args, **kwargs):
+    try:
+        return _run(*args, **kwargs)
+    finally:
+        _append(os.environ["TESSR_TEST_JUDGED_AT"], repr(time.monotonic()) + "\\n")
+
+
+check.run = _stamped
+'''
+"""The engine's `check.run`, writing the instant each judgement ended to `TESSR_TEST_JUDGED_AT`: right after its first,
+a run asks for its lazy fetch. `time.monotonic` is one clock for every process of the machine."""
+
+
+def judgements_stamped(world) -> Path:
+    """Every engine this world starts from now on stamps the end of each judgement to the file returned."""
+    log = world.root / "judged-at"
+    write_sitecustomize(world.root / "judged-at-shim", JUDGED_SHIM)
+    world.env.update({"PYTHONPATH": path_first(world.root / "judged-at-shim", str(SRC)),
+                      "TESSR_TEST_JUDGED_AT": str(log)})
+    return log
+
+
+def gave_up_in(log: Path, ended: float, what: str) -> None:
+    """The run that ended at `ended`, whose judgements `log` stamps, waited for a fetch that never came the deadline,
+    and `SLACK` more at most: counted from its first judgement to its answer. That is the time it takes beyond a run
+    whose fetch fails at once; the starts of the client and its engine, which differ by more than the slack from one run
+    to the next on a loaded machine (2026-12-24), are no part of it."""
+    stamps = [float(line) for line in log.read_text("utf-8").splitlines()]
+    assert len(stamps) == 1, f"{what} judged {len(stamps)} times, once expected: no fetch came"
+    waited = ended - stamps[0]
+    assert DEADLINE <= waited <= DEADLINE + SLACK, (
+        f"{what} answered {waited:.2f} s after its first judgement, expected {DEADLINE:g} s to {DEADLINE + SLACK:g} s")
+
+
 @pytest.mark.lazy_fetch_deadline
 def test_ac287_a_check_queued_behind_a_held_sync_gives_up_at_the_deadline(world):
     """The deadline counts from the moment the run asks for the fetch, its wait in the engine's queue included: while
@@ -410,12 +452,10 @@ def test_ac287_a_check_queued_behind_a_held_sync_gives_up_at_the_deadline(world)
     the remote serves the sync's fetch and the next `sync --plan`'s, and none between."""
     remote, _, (clone,) = stale_pair(world, "A")
     citing(world, clone, "See DEC-3.")
-    world.tessr(clone, "status")
+    judged_at = judgements_stamped(world)
     url = world.git(clone, "remote", "get-url", "origin")
     world.git(clone, "remote", "set-url", "origin", f"git://127.0.0.1:{closed_port()}/remote.git")
-    begun = time.monotonic()
     closed = world.tessr(clone, "check", "--verbose")
-    closed_seconds = time.monotonic() - begun
     world.git(clone, "remote", "set-url", "origin", url)
     assert stamp_block(closed.out).fetched == "" and "  next: tessr system fetch && tessr check --fetched\n" in closed.err, \
         closed.out + closed.err
@@ -425,25 +465,15 @@ def test_ac287_a_check_queued_behind_a_held_sync_gives_up_at_the_deadline(world)
     sync = started(world, clone, "sync")
     try:
         fetch_begun(remote, sync, served, "tessr sync")
-        begun = time.monotonic()
-        check = started(world, clone, "check", "--verbose")
-        bound = closed_seconds + DEADLINE + SLACK
-        try:
-            out, err = check.communicate(timeout=bound)
-        except subprocess.TimeoutExpired:
-            check.kill()
-            check.communicate(timeout=WAIT_SECONDS)
-            raise AssertionError(f"tessr check, queued behind a held sync, had not answered {bound:.2f} s after it "
-                                 f"started (a closed port's run took {closed_seconds:.2f} s): its fetch waited for "
-                                 "the sync") from None
-        queued_seconds = time.monotonic() - begun
+        write_lf(judged_at, "")
+        code, out, err = finished(started(world, clone, "check", "--verbose"), "tessr check, queued behind a held sync")
+        ended = time.monotonic()
     finally:
         remote.held.unlink()
-    code, synced, sync_err = finished(sync, "tessr sync, its fetch held")
-    assert code == 0, synced.decode("utf-8") + sync_err.decode("utf-8")
-    assert queued_seconds - closed_seconds <= DEADLINE + SLACK, (queued_seconds, closed_seconds)
-    assert queued_seconds >= DEADLINE, f"the queued check asked for no fetch: it answered in {queued_seconds:.2f} s"
-    assert (check.returncode, out.decode("utf-8"), err.decode("utf-8")) == (closed.code, closed.out, closed.err), \
+    sync_code, synced, sync_err = finished(sync, "tessr sync, its fetch held")
+    assert sync_code == 0, synced.decode("utf-8") + sync_err.decode("utf-8")
+    gave_up_in(judged_at, ended, "the check queued behind a held sync")
+    assert (code, out.decode("utf-8"), err.decode("utf-8")) == (closed.code, closed.out, closed.err), \
         f"queued:\n{out.decode('utf-8')}{err.decode('utf-8')}\nclosed port:\n{closed.out}{closed.err}"
     ok(world.tessr(clone, "system", "fetch"), "system fetch, queued behind the check's late fetch")
     assert remote.served() - served == 2, \
@@ -525,20 +555,21 @@ def test_ac287_offline_gives_up_within_the_deadline(world):
     closed port, and both print the bytes of a run that never tried: the stale `next:`, and `ledgers:` bare."""
     _, _, (clone,) = stale_pair(world, "A")
     citing(world, clone, "See DEC-3.")
-    world.tessr(clone, "status")
+    judged_at = judgements_stamped(world)
+    ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, so the checks start one that stamps")
     listener, silent = silent_port()
-    timed = {}
+    answers = []
     try:
-        for name, port in (("silent", silent), ("closed", closed_port())):
+        for port in (silent, closed_port()):
             world.git(clone, "remote", "set-url", "origin", f"git://127.0.0.1:{port}/remote.git")
-            started = time.monotonic()
-            timed[name] = (world.tessr(clone, "check", "--verbose"), time.monotonic() - started)
+            write_lf(judged_at, "")
+            answers.append(world.tessr(clone, "check", "--verbose"))
+            if port == silent:
+                gave_up_in(judged_at, time.monotonic(), "the check of a remote that never answers")
             ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, which forgets the pause")
     finally:
         listener.close()
-    (hung, hung_seconds), (closed, closed_seconds) = timed["silent"], timed["closed"]
-    assert hung_seconds - closed_seconds <= DEADLINE + SLACK, (hung_seconds, closed_seconds)
-    assert hung_seconds >= DEADLINE, f"the silent remote answered no fetch, yet the run took {hung_seconds:.2f} s"
+    hung, closed = answers
     assert (hung.code, hung.out, hung.err) == (closed.code, closed.out, closed.err), (hung, closed)
     assert stamp_block(hung.out).fetched == "" and "  next: tessr system fetch && tessr check --fetched\n" in hung.err, hung.err
 
