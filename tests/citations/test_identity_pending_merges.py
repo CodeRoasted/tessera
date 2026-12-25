@@ -119,6 +119,9 @@ ONE_PARENT_ALONE = {
     "rows that a side committed with a question on them": Merge(
         bare(1, 2), (), ((INSERTED, bare(1, 2, 3)),), INSERTED, bare(1, 2, 3), (ASKED, ASKED, ASKED), by_git=True,
         past_the_hook=True),
+    "the same rows, that the other side tells": Merge(
+        bare(1, 2), ((START, bare(1, 2, 3)),), ((INSERTED, bare(1, 2, 3)),), INSERTED, bare(1, 2, 3),
+        (ASKED, ASKED, ASKED), by_git=True, past_the_hook=True),
 }
 """One parent alone holds what tells the last row, and it is the second one in one of the two merges."""
 
