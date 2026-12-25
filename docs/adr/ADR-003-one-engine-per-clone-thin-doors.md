@@ -596,6 +596,12 @@ setuid program of root's runs root's commands, whichever account started it.
     its git by the folder it starts in, as some version managers do, gives the git that was tried, and never one that a
     file of the clone names. Git's answers are the same, a store named by a path from an object view included (2.34.1
     and 2.56.1).
+  - **What it leaves.** The check is made when a request arrives, not before each git. Where root puts a git without the
+    check in place of the one that was judged, while a command of root's runs, the gits that this command starts
+    afterwards are not judged, and one of them can run another account's program as root. Nobody but root can make that
+    change, and the next request is refused. `tessr system engine stop`, run before the change, ends once the engine has
+    answered the request that it serves, and no git of that engine starts afterwards. What a command still asks goes to
+    a new engine, which judges git again. UG-19.1 says when to change git.
   - **What it costs.** `git --version` takes 2 ms at the median, and the trial 9 to 16 ms (2026-12-25, 50 runs each). A
     command that an engine serves pays twice, once in the client and once in the engine. Git 2.34.1 as it was released
     opened both clones. Ubuntu's 2.34.1-1ubuntu1.18, 2.43.0 and 2.56.1 refused both, with `safe.directory` set to `*` in
@@ -646,9 +652,9 @@ setuid program of root's runs root's commands, whichever account started it.
 - **For root, git finds the git directory itself.** Git checks the owner of one that it finds, not of one that `GIT_DIR`
   names. So a `tessr` of root's, its engine or not, gives neither `GIT_DIR` nor `GIT_WORK_TREE` to any git, though the
   command holds them. The folder that `-C` names is the working tree, a Scope's store or an object view (ADR-29.2.5),
-  with `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So git
-  checks the owner at each call, those of the audit and of an early refresh included, whatever stands at the path by
-  then.
+  with `GIT_CEILING_DIRECTORIES` naming the folder above, or git would go up from an empty store to the clone. So the
+  git that was judged checks the owner at each call, those of the audit and of an early refresh included, whatever
+  stands at the path by then.
   - In an object view, git checks the owner of the view, not of the objects. So each variable that names a store of the
     clone or of a Scope for git, `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` alike, names it by a path
     from the view's folder, such as `../../../objects`. So it is where git reads the commit of uncommitted text beside
