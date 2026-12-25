@@ -45,8 +45,8 @@ CODE_INDENT = 4
 TAB_STOP = 4
 REPLACEMENT = "�"
 MAX_DEPTH = 32
-"""The most block quotes and list items inside one another, and the most parentheses inside one another in a link
-destination (ADR-draft-32c1f8-13.2.1)."""
+"""The most block quotes and list items inside one another, parentheses inside one another in a link destination, and
+images inside the text of one another (ADR-draft-32c1f8-13.2.1)."""
 
 _TAGNAME = r"[A-Za-z][A-Za-z0-9-]*"
 _ATTRIBUTENAME = r"[a-zA-Z_:][a-zA-Z0-9:._-]*"
@@ -1419,6 +1419,8 @@ class _Bracket:
     index: int
     image: bool
     bracket_after: bool = False
+    images: int = 0
+    """How many images inside one another its text holds so far."""
 
 
 @dataclass(frozen=True)
@@ -1697,6 +1699,12 @@ class _InlineParser:
     def _spnl(self) -> None:
         self.pos = _SPNL.match(self.subject, self.pos).end()
 
+    def _pop_bracket(self, images: int) -> None:
+        """Drop the last bracket, whose text, itself included, holds `images` images inside one another."""
+        self.brackets = self.brackets.previous
+        if self.brackets is not None:
+            self.brackets.images = max(self.brackets.images, images)
+
     def _parse_close_bracket(self) -> None:
         start = self.pos
         self.pos += 1
@@ -1704,9 +1712,9 @@ class _InlineParser:
         if opener is None:
             self._add("text", "]", start, self.pos)
             return
-        if not opener.image and opener.piece < self.linked:
+        if opener.images == MAX_DEPTH if opener.image else opener.piece < self.linked:
             self._add("text", "]", start, self.pos)
-            self.brackets = opener.previous
+            self._pop_bracket(opener.images)
             return
         matched = False
         saved = self.pos
@@ -1744,12 +1752,12 @@ class _InlineParser:
             if written is not None:
                 self.links.append(written)
             self._process_emphasis(opener.previous_delimiter)
-            self.brackets = opener.previous
+            self._pop_bracket(opener.images + opener.image)
             self.pieces[opener.piece].alive = False
             if not opener.image:
                 self.linked = opener.piece
             return
-        self.brackets = opener.previous
+        self._pop_bracket(opener.images)
         self.pos = start + 1
         self._add("text", "]", start, self.pos)
 
