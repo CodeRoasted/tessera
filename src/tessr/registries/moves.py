@@ -40,10 +40,10 @@ import tomllib
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
-from pathlib import Path
 
 from ..documents.address import PROVISIONAL_TOKEN, provisional_prefix
 from ..documents.rows import LOCATOR_MARK
+from ..foundation import ownfiles
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
 from ..config.config import DRAFT_ALL, DesiredState, Registry, source_ref
@@ -511,8 +511,7 @@ def drafting_of(git: Git, data: bytes | None, policy: str | None = None) -> Draf
 
 def worktree_drafting(git: Git, policy: str | None = None) -> Drafting:
     """The working tree's `Drafting`: its Moves file on the disk, and `HEAD`'s, under `policy`."""
-    path = Path(git.worktree) / MOVES_FILE
-    return drafting_of(git, path.read_bytes() if path.is_file() else None, policy)
+    return drafting_of(git, ownfiles.held(git.worktree, MOVES_FILE), policy)
 
 
 def drafting_policy(git: Git, state: DesiredState | None) -> str | None:

@@ -141,13 +141,15 @@ def sidecar(out: Path) -> Path:
     return out.with_name(name + ".manifest.json")
 
 
-def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> int:
-    """The export, the graph at `args.tree` read by `read`; its exit status. Refused in ADR-30.2.8's order: the policy,
+def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
+           policy_bytes: Callable[[Path], bytes] = Path.read_bytes) -> int:
+    """The export, the graph at `args.tree` read by `read` and the policy file by `policy_bytes`, which raises `OSError`
+    where it reads none; its exit status. Refused in ADR-30.2.8's order: the policy,
     then, past `--plan`, which reads every tree, a tree that names no commit, a commit `check` refuses, a repository
     with no fingerprint, an open scope never fetched, a Citation leaving a `block` view, and a residue."""
     policy_path = Path(args.policy)
     try:
-        policy = policy_path.read_bytes()
+        policy = policy_bytes(policy_path)
     except OSError as cause:
         raise refused("E-KB-POLICY", args.policy, "the policy file cannot be read", "a readable view policy file",
                       cause.strerror or type(cause).__name__,

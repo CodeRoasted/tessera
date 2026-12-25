@@ -62,7 +62,7 @@ from ..foundation.gitio import Git
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text
-from .client import Client, find_worktree
+from .client import Client, declares, find_worktree
 from .doorlog import (ANSWERED, CANCELLED, FAILED, REFUSED, SLOW_MS, DoorLog, Interrupt, bare, milliseconds,
                       outcome_text, quoted)
 
@@ -765,7 +765,7 @@ class Server:
         `.tessera/registries.toml`, readable or not, tested now, and it is a workspace folder's own clone or lies
         below a workspace folder, as each clone of a folder opened on a directory of several repositories does; the
         folders are the view's (`view`)."""
-        if not (clone / ".tessera" / "registries.toml").exists():
+        if not declares(clone):
             return False
         return any(clone.is_relative_to(folder) or self.toplevel(folder) == clone for folder in self.view().folders)
 
@@ -1375,7 +1375,7 @@ class Server:
             clone = self.toplevel(folder)
             if clone is None:
                 verdict = "not served, no git working tree"
-            elif not (clone / ".tessera" / "registries.toml").exists():
+            elif not declares(clone):
                 verdict = "not served, no .tessera/registries.toml"
             else:
                 verdict = f"served, clone {clone.as_posix()}"
