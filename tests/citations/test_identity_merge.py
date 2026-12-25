@@ -46,17 +46,15 @@ def branch(world, repo: Path, name: str, files: dict[str, str]) -> None:
     world.git(repo, "checkout", "-q", "main")
 
 
-def judged_as_its_commit(world, repo: Path, tmp_path: Path, merge: list[str], resolved: dict[str, str],
-                         merging: bool = True) -> tuple[int, list[tuple[str, str]]]:
+def judged_as_its_commit(world, repo: Path, tmp_path: Path, merge: list[str], resolved: dict[str, str]
+                         ) -> tuple[int, list[tuple[str, str]]]:
     """`git merge --no-commit <merge>` stopped (on a conflict, or before committing), `resolved` written and staged:
     the staged check, the pre-commit hook and the working-tree check each give the verdict the committed result
     gets. That verdict."""
     heads = [word for word in merge if not word.startswith("-")]
     world.git(repo, "merge", "-q", *merge, check=False)
     merge_head = repo / ".git/MERGE_HEAD"
-    assert merge_head.exists() is merging, f"git merge {' '.join(merge)} {'wrote no' if merging else 'wrote a'} MERGE_HEAD"
-    if merging:
-        assert len(merge_head.read_text("ascii").split()) == len(heads), merge_head.read_text("ascii")
+    assert len(merge_head.read_text("ascii").split()) == len(heads), merge_head.read_text("ascii")
     write(repo, resolved)
     world.git(repo, "add", "-A")
     assert world.git(repo, "diff", "--name-only") == "", "something is left unstaged"
@@ -67,9 +65,8 @@ def judged_as_its_commit(world, repo: Path, tmp_path: Path, merge: list[str], re
     assert world.tessr(repo, "setup", "hooks").code == 0
     hooked = run_hook(repo, env)
     world.git(repo, "commit", "-q", "--no-verify", "-m", "the resolution, committed")
-    if merging:
-        parents = world.git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
-        assert len(parents) == 1 + len(heads), f"the commit is not the merge it was to become: {parents}"
+    parents = world.git(repo, "rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    assert len(parents) == 1 + len(heads), f"the commit is not the merge it was to become: {parents}"
     committed = world.tessr(repo, "check", "--tree", "HEAD")
     assert verdict(staged) == verdict(committed), (
         f"the staged tree's verdict is not its commit's:\nstaged: {staged.err}\ncommitted: {committed.err}")
@@ -135,16 +132,53 @@ def test_ac243_d_an_octopus_merge_judges_each_branchs_line_at_its_own_commit(wor
                          ("E-CITE-IDENTITY", f"docs/spec/SPEC-1.md:{SPEC_DOC.count(chr(10)) + 2}:5")]), found
 
 
-def test_ac243_a_squash_merge_writes_no_merge_head_and_its_lines_are_the_judged_trees(world, tmp_path):
-    """A squash merge makes a commit of one parent: the branch's lines are uncommitted and mean what their address
-    holds in the judged tree, as they will at that commit."""
+def squash_judged(world, repo: Path, tmp_path: Path, heads: list[str], resolved: dict[str, str]
+                  ) -> tuple[int, list[tuple[str, str]]]:
+    """`git merge --squash <heads>`, `resolved` written and staged: the verdict of the staged check, whose exit code the
+    commit hook gives too."""
+    world.git(repo, "merge", "-q", "--squash", *heads, check=False)
+    assert not (repo / ".git/MERGE_HEAD").exists(), "a squash writes no MERGE_HEAD"
+    write(repo, resolved)
+    world.git(repo, "add", "-A")
+    staged = world.tessr(repo, "check", "--tree", "staged")
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    hooked = run_hook(repo, {**world.env, **shim(tmp_path)})
+    assert hooked.returncode == staged.code, f"the hook: {hooked.stdout}{hooked.stderr}\nstaged: {staged.err}"
+    return verdict(staged)
+
+
+@pytest.mark.parametrize("case", ["a", "b", "d"])
+def test_a_squash_gets_the_verdict_of_the_merge_of_the_same_branches(world, tmp_path, case):
+    # refs: AC-243, AC-642
+    repo = fixture(world)
+    if case == "d":
+        heads, resolved = ["first", "second"], {}
+        branch(world, repo, "first", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n"})
+        branch(world, repo, "second", {"docs/spec/SPEC-1.md": f"{SPEC_DOC}\nSee SPEC-1.4.1 from its own end.\n"})
+        commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "main retitles 4.1")
+    else:
+        heads, resolved = ["side"], {"docs/plan.md": plan_with("Merged")}
+        branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n",
+                                     "docs/plan.md": plan_with("Side")})
+        commit(world, repo, {"docs/plan.md": plan_with("Main"),
+                             **({"docs/spec/SPEC-1.md": RETITLED} if case == "b" else {})}, "main moves")
+    main = world.git(repo, "rev-parse", "HEAD")
+    merged = judged_as_its_commit(world, repo, tmp_path, ["--no-ff", "--no-commit", *heads], resolved)
+    assert merged[0] == (0 if case == "a" else 1), merged
+    world.git(repo, "reset", "-q", "--hard", main)
+    assert squash_judged(world, repo, tmp_path, heads, resolved) == merged
+
+
+def test_a_line_put_back_by_the_author_of_a_squash_is_his_writing(world, tmp_path):
+    # refs: AC-243
+    """Case (c): `main` reworded the plan's line and the resolution puts the branch's back, older than the fork. The
+    merge refuses it; in the squash it is written now, and the branch's own line alone is refused."""
     repo = fixture(world)
     branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n", "docs/plan.md": plan_with("Side")})
-    commit(world, repo, {"docs/plan.md": plan_with("Main"), "docs/spec/SPEC-1.md": RETITLED}, "main moves")
-    found = judged_as_its_commit(world, repo, tmp_path, ["--squash", "side"], {"docs/plan.md": plan_with("Merged")},
-                                 merging=False)
-    assert found == (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")]), \
-        "the squashed line resolves at the commit that introduces it; the plan's line keeps its refusal"
+    commit(world, repo, {"docs/plan.md": plan_with("Main", "See SPEC-1.4.1 for names."),
+                         "docs/spec/SPEC-1.md": RETITLED}, "main moves and rewords the line")
+    assert squash_judged(world, repo, tmp_path, ["side"], {"docs/plan.md": plan_with("Merged")}) == (
+        1, [("E-CITE-IDENTITY", "docs/dec/DEC-3.md:16:5")])
 
 
 def test_a_branch_merging_main_in_lands_over_the_newest_main_commit_its_merge_holds(world, tmp_path):
