@@ -15,7 +15,7 @@ import pytest
 
 from support.appending import APPEND
 from support.recording_git import by_git
-from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, listing, said)
+from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, STALE, UNREAD, Desk, desk, left, listing, said)
 from support.world import run_bounded, write_lf
 
 WHICH = "<the commit you left>"
@@ -186,26 +186,58 @@ def test_a_folder_of_documents_that_the_clone_no_longer_holds_is_said(world):
     assert_said(lines, old=old)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a document of the commit left that cannot be read counts as "
-                   "one that holds no section, and nothing is said")
-@pytest.mark.parametrize("damage", ["missing", "cut"])
-def test_a_document_that_the_commit_left_changed_and_the_clone_no_longer_holds_is_said(world, damage):
-    # refs: AC-draft-0b0003-3, ADR-6.2
-    """What the line cited there is in that document alone."""
+def _document_lost(world, whose: str, damage: str) -> tuple[Desk, str]:
+    """O and the commit before it changed the document that the line cites, each in its way, and `whose` wrote the line.
+    `topic` went back from both, the line and an item more are staged, and the clone lost the version of `whose`. No engine
+    read the work before that: one that did still knows what the document held."""
     here = desk(world)
-    old = here.topic({"plain.md": "Not cited.\n"}, {NOTES: CITING, DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
-    path = git_objects(here, f"{old}:{DEC_1}")
-    here.must("reset", "-q", "--soft", "HEAD~")
+    works = [{DEC_1: listing("Alpha.", "Beta.", "Gamma.")}, {DEC_1: listing("Alpha.", "Beta.", "Gamma.", "Delta.")}]
+    works[1 if whose == "the-last" else 0][NOTES] = CITING
+    old = here.topic({"plain.md": "Not cited.\n"}, *works)
+    path = git_objects(here, f"{old if whose == 'the-last' else old + '~'}:{DEC_1}")
+    here.must("reset", "-q", "--soft", "HEAD~2")
     here.write({DEC_1: SHIFTED})
     here.must("add", "-A")
     if damage == "missing":
         path.unlink()
-    else:
+    elif damage == "cut":
         path.write_bytes(path.read_bytes()[:9])
+    return here, old
+
+
+LOST = pytest.mark.parametrize("damage", ["missing", "cut"])
+OF = pytest.mark.parametrize("whose", ["the-last", "an-older-one"])
+
+
+@LOST
+@OF
+def test_a_document_of_the_work_left_that_the_clone_no_longer_holds_is_said(world, whose, damage):
+    # refs: AC-draft-0b0003-3, ADR-6.2
+    """What the line cited there is in those documents alone."""
+    here, old = _document_lost(world, whose, damage)
     before = here.at()
     lines = here.said("commit", "-m", "again")
     assert here.at("HEAD~") == before, "the commit is made"
-    assert_said(lines, old=old)
+    assert_said(lines, DEC_1, old=old)
+
+
+@OF
+def test_of_that_work_read_whole_the_command_finds_the_line(world, whose):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    here, old = _document_lost(world, whose, "none")
+    assert here.verdict("--was", old) == [STALE]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the reader takes a document that the clone lost for one with no "
+                   "section: the object view (#423) refuses it, and the join of the two branches is owed")
+@LOST
+@OF
+def test_the_command_refuses_a_work_left_of_which_the_clone_lost_a_document(world, whose, damage):
+    # refs: AC-draft-0b0003-1, ADR-6.2
+    here, old = _document_lost(world, whose, damage)
+    done = here.tessr("check", "--was", old)
+    printed = done.out + done.err
+    assert done.code != 0 and "error[E-" in printed and "0 findings" not in printed, printed
 
 
 @pytest.mark.parametrize("gone", ["the-last", "the-first"])
