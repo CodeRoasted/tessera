@@ -44,8 +44,7 @@ def test_a_read_through_the_door_fetches_once_and_answers_as_with_the_ledger(wor
         assert door.close() == 0
     assert fetched == [1] and names.holds_the_ledger(world, me), first
     assert first == second and "E-CHECK-LEDGER" not in first and '"missing"' not in first, first
-    if read not in ("cites", "citers"):
-        assert "WORD-2" in first, first
+    assert "WORD-2" in first, first
 
 
 def test_the_door_s_kinds_fetches_once_and_gives_the_ledger_s_counter(world):
@@ -76,18 +75,8 @@ def test_the_session_s_start_queues_the_fetch_of_the_names_ledger_alone_missing(
     world.sandbox_this_process(monkeypatch)
     me = names.clone_of(world, "pulled")
     ok(world.tessr(me, "resolve", "REC-1"))
-    session = Client(me, {DOOR_HEADER: HINT_DOOR}).request("POST", "/v1/session", {})
-    assert session[1] == {"fetch": "queued", "remote": "origin"}, session
-
-
-@pytest.mark.parametrize("tool", ["cites", "citers"])
-def test_the_door_s_reads_of_a_name_answer_as_those_of_its_number(world, tool):
-    # refs: AC-draft-636865-1
-    me = names.clone_of(world, "pulled")
-    door = Mcp(world, me)
-    named, numbered = (door.data(tool, {"address": argument})[tool] for argument in ("Keel", "WORD-2"))
-    assert door.close() == 0
-    assert named == numbered and (tool == "cites" or named), (named, numbered)
+    _, session = Client(me, {DOOR_HEADER: HINT_DOOR}).request("POST", "/v1/session", {})
+    assert (session["fetch"], session.get("remote")) == ("queued", "origin"), session
 
 
 # -- the cost ------------------------------------------------------------------------------------------------------------

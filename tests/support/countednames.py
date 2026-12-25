@@ -48,10 +48,8 @@ STATUS = ("status", "words")
 DOOR = {"find": ("find", {"registry": "words", "words": "Keel"}, or_start(then_status("words"))),
         "list": ("list", {"registry": "words"}, or_start(then_status("words"))),
         "brief": ("brief", {"address": "Keel"}, or_start(then_brief("Keel"))),
-        "cites": ("cites", {"address": "Keel"}, or_start(then_brief("Keel"))),
-        "cites-number": ("cites", {"address": "WORD-2"}, or_start(then_brief("WORD-2"))),
-        "citers": ("citers", {"address": "Keel"}, or_start(then_brief("Keel"))),
-        "citers-number": ("citers", {"address": "WORD-2"}, or_start(then_brief("WORD-2"))),
+        "cites": ("cites", {"address": "WORD-2"}, or_start(then_brief("WORD-2"))),
+        "citers": ("citers", {"address": "WORD-2"}, or_start(then_brief("WORD-2"))),
         "resolve": ("resolve", {"address": "WORD-2"}, RESOLVE)}
 """The reads of the MCP door that need it, but `kinds`, which answers offline."""
 

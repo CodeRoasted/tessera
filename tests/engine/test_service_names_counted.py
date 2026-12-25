@@ -88,8 +88,8 @@ def test_each_answer_of_the_door_lists_the_ledger_it_lacks(world, place):
             ("find", {"registry": "words", "words": "Keel"}), ("list", {"registry": "words"}),
             ("brief", {"address": "Keel"}), ("resolve", {"address": "WORD-1"}), ("cites", {"address": "WORD-1"}),
             ("citers", {"address": "WORD-1"}), ("kinds", {}), ("check", {}))}
-        above = [(tool, {"address": "WORD-2"}, "words", way_out(place, f"tessr {tool} WORD-2"))
-                 for tool in ("brief", "resolve")]
+        above = [(tool, {"address": "WORD-2"}, "words", way_out(place, f"tessr {read} WORD-2"))
+                 for tool, read in (("brief", "brief"), ("resolve", "resolve"), ("cites", "brief"), ("citers", "brief"))]
         assert refusals(door, above) == {}
         assert door.close() == 0
     assert {tool: answer for tool, answer in said.items() if answer.get("missing") != names.MISSING} == {}

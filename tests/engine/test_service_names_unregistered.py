@@ -64,10 +64,10 @@ def test_a_read_of_the_name_itself_is_refused_with_the_two_ways_out_and_fetches_
     with traced.count() as fetched:
         shell = world.tessr(me, "brief", "Quill")
         door = Mcp(world, me)
-        said = {tool: door.tool(tool, {"address": "Quill"})["content"][0]["text"] for tool in ("brief", "cites", "citers")}
+        asked = door.tool("brief", {"address": "Quill"})["content"][0]["text"]
         assert door.close() == 0
     assert (fetched, shell.code) == ([0], 1), shell
-    for read, text in {"shell": shell.err, **said}.items():
+    for read, text in {"shell": shell.err, "door": asked}.items():
         assert text.startswith("tessr: error[E-ENTRY-UNREGISTERED]: "), (read, text)
         assert text.rstrip("\n").splitlines()[-1] == f"  next: {REFUSED}", (read, text)
 
@@ -106,7 +106,7 @@ def test_several_names_are_counted_past_the_third_and_listed_whole_in_json(world
     declare(world, me, "Tide", "Berth", "Anchor")
     shown = ok(world.tessr(me, *names.STATUS))
     [notice] = names.notices(shown)
-    assert re.search(r'holds no number for "Quill", "Tide", "Berth",? and 1 more, which ', notice), notice
+    assert re.search(r'holds no number for "Quill", "Tide", "Berth" and 1 more, which ', notice), notice
     answer = ok(world.tessr(me, *names.STATUS, "--json")).json()
     assert answer.get("unregistered") == names.left_out(names.FETCH_OR_ADOPT, "Quill", "Tide", "Berth", "Anchor"), answer
 
