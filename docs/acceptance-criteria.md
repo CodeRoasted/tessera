@@ -883,7 +883,8 @@ Consequences` to `DEC-2.md`, neither change committed:
 - on a Registry whose form the Default branch already declares, a new heading with no label keeps `next: write the
   label as " {#<label>}" (token) in this heading`;
 - `tessr registry move` refused `E-REWRITE-DIRTY` has `next: commit those changes, then run it again:` then the
-  command as it was typed.
+  command as it was typed. Over an earlier move that no commit holds, it has `next: commit the move in flight, then run
+  it again:` and that command.
 
 ## AC-50 — Runtime never infers a Document form
 
@@ -3024,31 +3025,30 @@ Action print no notice and their exit codes are unchanged.
 In a registry `adr` declared with the default template `{PREFIX}-{n}.md` and a counter at 28, `tessr adopt
 docs/adr/ADR-5-retry-budget.md docs/adr/notes.md` exits 1 with `E-ADOPT-NAME-NUMBER` located at
 `docs/adr/ADR-5-retry-budget.md`, naming `{PREFIX}-{n}-{title}.md` and the number 5, with `next: to adopt it as ADR-5,
-the number its name states: mv docs/adr/ADR-5-retry-budget.md docs/adr/ADR-5.md && tessr adopt docs/adr/ADR-5.md --plan;
-to number every such file by its name: declare {PREFIX}-{n}-{title}.md as registries.adr.storage.file_name, which
-takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in
-registries.adr.storage.exclude`, whose first command line, run as printed
-and followed by the apply its plan names, exits 0 and adopts `ADR-5` at `docs/adr/ADR-5.md`; no Ledger ref moves and
-`notes.md` is not adopted; `--plan` refuses the same way and writes nothing; `adopt docs/adr/notes.md` alone adopts it
-as `ADR-29`; with `file_name = "{PREFIX}-{n}-{title}.md"` declared, the same file adopts as `ADR-5`;
-`docs/adr/2024-roadmap.md` under the default template is refused naming `{n}-{title}.md` and 2024;
-`docs/adr/2026-08-18-v1.md` and `docs/adr/2026-09-01-v2.md`, whose names hold a date lead, are no number under any
-template, declared or a candidate: `tessr adopt --plan` lists each `would adopt ADR-29 docs/adr/2026-08-18-v1.md (not
-numbered: a date)` and `ADR-30` for the other, exits 0, and the apply adopts them so; the refusal of `2024-roadmap.md`,
-with those two files beside it or alone, has `next: to adopt it under the counter's next number, its name stating none:
-mv docs/adr/2024-roadmap.md docs/adr/roadmap.md && tessr adopt docs/adr/roadmap.md --plan; or exclude it
-(registries.adr.storage.exclude)` and names no template, since the number it would read, 2024, is a year; with
-`ADR-6-a.md` and `ADR-6-b.md` beside `ADR-5-retry-budget.md`, the refusal's `next:` names no template either, since
-`{PREFIX}-{n}-{title}.md` would number two files 6; with `ADR-5` granted at `docs/adr/ADR-5.md` and `0005-use-kafka.md`
-staged, `tessr check` names `tessr adopt docs/adr/0005-use-kafka.md --plan` for it, and the adoption's refusal has
-`next: to adopt it under the counter's next number, its name stating none: git mv docs/adr/0005-use-kafka.md
-docs/adr/use-kafka.md && tessr adopt docs/adr/use-kafka.md --plan; or exclude it (registries.adr.storage.exclude)`,
-naming no template, since `{n:04}-{title}.md` would give it the number `ADR-5` holds, and its first command line, run as
-printed and followed by the apply its plan names, adopts the file under the counter's next number; no `next:` of this
-criterion, run as printed, leads to `E-CONVERGE-DUPLICATE` or grants a year as an id; with `policy.adopt_on_commit =
-true`, a commit staging `ADR-5-retry-budget.md` is refused with the same code and no Ledger head moves; `tessr setup
-detect adr --plan`, when its proposal keeps the default template, labels the file `numbered 5 by
-{PREFIX}-{n}-{title}.md, a template this registry does not declare`.
+the number its name states: mv -n docs/adr/ADR-5-retry-budget.md docs/adr/ADR-5.md && tessr adopt docs/adr/ADR-5.md
+--plan; to number every such file by its name: declare {PREFIX}-{n}-{title}.md as registries.adr.storage.file_name,
+which takes effect once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in
+registries.adr.storage.exclude`, whose first command line, run as printed and followed by the apply its plan names,
+exits 0 and adopts `ADR-5` at `docs/adr/ADR-5.md`; no Ledger ref moves and `notes.md` is not adopted; `--plan` refuses
+the same way and writes nothing; `adopt docs/adr/notes.md` alone adopts it as `ADR-29`; with `file_name =
+"{PREFIX}-{n}-{title}.md"` declared, the same file adopts as `ADR-5`; `docs/adr/2024-roadmap.md` under the default
+template is refused naming `{n}-{title}.md` and 2024; `docs/adr/2026-08-18-v1.md` and `docs/adr/2026-09-01-v2.md`, whose
+names hold a date lead, are no number under any template, declared or a candidate: `tessr adopt --plan` lists each
+`would adopt ADR-29 docs/adr/2026-08-18-v1.md (not numbered: a date)` and `ADR-30` for the other, exits 0, and the apply
+adopts them so; the refusal of `2024-roadmap.md`, with those two files beside it or alone, has `next: to adopt it under
+the counter's next number, its name stating none: mv -n docs/adr/2024-roadmap.md docs/adr/roadmap.md && tessr adopt
+docs/adr/roadmap.md --plan; or exclude it (registries.adr.storage.exclude)` and names no template, since the number it
+would read, 2024, is a year; with `ADR-6-a.md` and `ADR-6-b.md` beside `ADR-5-retry-budget.md`, the refusal's `next:`
+names no template either, since `{PREFIX}-{n}-{title}.md` would number two files 6; with `ADR-5` granted at
+`docs/adr/ADR-5.md` and `0005-use-kafka.md` staged, `tessr check` names `tessr adopt docs/adr/0005-use-kafka.md --plan`
+for it, and the adoption's refusal has `next: to adopt it under the counter's next number, its name stating none: git mv
+docs/adr/0005-use-kafka.md docs/adr/use-kafka.md && tessr adopt docs/adr/use-kafka.md --plan; or exclude it
+(registries.adr.storage.exclude)`, naming no template, since `{n:04}-{title}.md` would give it the number `ADR-5` holds,
+and its first command line, run as printed and followed by the apply its plan names, adopts the file under the counter's
+next number; no `next:` of this criterion, run as printed, leads to `E-CONVERGE-DUPLICATE` or grants a year as an id;
+with `policy.adopt_on_commit = true`, a commit staging `ADR-5-retry-budget.md` is refused with the same code and no
+Ledger head moves; `tessr setup detect adr --plan`, when its proposal keeps the default template, labels the file
+`numbered 5 by {PREFIX}-{n}-{title}.md, a template this registry does not declare`.
 - (amended on 2026-12-07, to sign) On a fixture with a remote whose registry `ercs` (prefix `ERC`, `file_name =
   "erc-{n}.md"`, no `candidates` key) has its Ledger and binds `ERC-20` and `ERC-721`, and whose folder `ERCS` also
   holds `eip-1.md`, `RFC_7231-notes.md` and `notes.md`, all committed on `main`, these hold in turn:
@@ -8411,7 +8411,10 @@ to a missing file:
   git: `land the change to registries.dec.storage alone first, then adopt again: tessr adopt docs/dec/notes.md --plan`,
   with a remote `then adopt again: git fetch origin && tessr adopt docs/dec/notes.md --plan`; with nothing to adopt, it
   ends at `alone`. So does the exact move of `DEC-1` that the index holds, edited since: beside `keys.txt`, its `next:`
-  starts `to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: `.
+  starts `to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: `. During a
+  merge whose commit the hook refuses for either finding, with nothing else staged by hand, each `next:` is that same
+  line, with no command that commits or unstages and no `finish` words. `git commit --no-edit` then finishes the merge,
+  the move staged and the edit not, or the candidate adopted in a clone of `main`.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -11378,12 +11381,13 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - the `next:` line, run as printed, lands the commit and prints the second plan: every ref of the remote with its
   head, the witness with its counters, A's refs and `$GIT_DIR/tessera/`; confirmed with the folder's name and its
   digest, it makes one atomic push, each deletion leased to the head the plan read, and ends with `if this clear was a
-  mistake: git push origin <head>:<ref> … && git revert --no-edit <K> && git push origin main`, K the landed clear
-  commit, then `to free these numbers when Tessera is installed again, once tessr init has drafted its configuration:
-  tessr setup horizon <P>`, P the commit it read, each in full;
+  mistake, on an up-to-date main with nothing uncommitted: git push origin <head>:<ref> … && git revert --no-edit <K> &&
+  git push origin main`, K the landed clear commit, then `to free these numbers when Tessera is installed again, once
+  tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit it read, each in full;
 - a mint landed on the remote between the second plan's read and its push makes the push delete nothing and refuse,
   each Ledger at the head that mint left;
-- that undo line, run as printed after the second run, puts every Ledger back at its head and the configuration on
+- with `new.txt` staged, that undo line stops at `git revert`, and loses nothing. Once `new.txt` is committed, or with
+  nothing staged, the line run as printed puts every Ledger back at its head and the configuration on
   the default branch, and B's next mint grants a number above `ADR-7` with no `E-ALLOC-REGRESSION`;
 - in Local mode, the first run's last line is `next: git commit -m "Clear Tessera" && tessr setup clear --plan`, and
   the second deletes the clone's ledgers in one `git update-ref --stdin` transaction, keeping `refs/tessera/cleared`

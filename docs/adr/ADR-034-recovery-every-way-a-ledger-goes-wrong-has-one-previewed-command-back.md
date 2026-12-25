@@ -66,7 +66,7 @@ inferred from a record, not run.
 | 21 | Local mode against Remote mode | a remote unreachable: `E-ALLOC-REMOTE`, `--provisional`. A move of mode made by half: refused by the commit hook, naming the other half. Two local histories: row 12 | as row 12 | numbered: yes | G | 2.4 |
 | 22 | a name's state that no command prints | — | `tessr status <key>` prints a retired Global entry with no name, and `tessr brief` of a retired alias prints its Entry as bound | no | R | 2.8 |
 
-| 23 | a clear by mistake | none by a command. Its witness records each ref it deleted and that ref's head: before the clearing commit lands, `git reset --hard` and a plain `git push` of those heads, which nothing names, put every Ledger back while the clone holds the commits | the same, its names record included | no | R | 2.6 |
+| 23 | a clear by mistake | the line `if this clear was a mistake` that each run prints. Its witness records each ref it deleted and that ref's head, so a plain `git push` of those heads puts every Ledger back while a clone holds the commits | the same, its names record included | no | R | 2.6 |
 
 ### 2.3. `tessr ledger restore`: an ending returned to the same holder
 
@@ -311,8 +311,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <path>… | git apply --index
     --whitespace=nowarn && tessr setup hooks` (ADR-26.2.24.2). After the ledger part, the configuration has left the
     Default branch, so the ledgers are pushed back before it lands again, else a convergence would create a Ledger where
-    the push must put one back: `if this clear was a mistake: git push <remote> <head>:<ref> … && git revert --no-edit
-    <K> && git push <remote> <branch>`, K the commit that removed the configuration.
+    the push must put one back: `if this clear was a mistake, on an up-to-date main with nothing uncommitted: git push
+    <remote> <head>:<ref> … && git revert --no-edit <K> && git push <remote> <branch>`, K the commit that removed the
+    configuration, and `main` the Default branch (ADR-26.2.24.2).
   - **A Ledger that stands below its recorded counter is in no push of that line**, since a grant would then give a
     number twice. The line ends instead, once the configuration has landed, on ` && ` and that Ledger's reset, as above.
 - **When no clone holds the commit**, the rows are gone, as ADR-13.4 states. The numbers stay taken behind the
