@@ -381,7 +381,7 @@ def read(way: Way) -> bytes:
         if way.found is None:
             code = errno.ENOENT if way.left else errno.EISDIR
             raise OSError(code, os.strerror(code))
-        with open(os.open(way.at.at(way.left[0]), _FILE, dir_fd=way.at.fd), "rb") as file:
+        with open(way.at.at(way.left[0]), "rb", opener=lambda name, _: os.open(name, _FILE, dir_fd=way.at.fd)) as file:
             return file.read()
     except OSError as refusal:
         raise _of(refusal, way.path) from None

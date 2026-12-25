@@ -264,6 +264,7 @@ class KnowledgeService:
         try:
             self._served = self._import()
         except TesseraError as refusal:
+            refusal.__traceback__ = refusal.__context__ = None  # they keep open each folder that the import met
             self._refusal = refusal
         finally:
             self._loaded.set()
@@ -308,12 +309,16 @@ class KnowledgeService:
             raise self.restarted(refusal) from None
 
     def _import(self) -> Served:
-        """The folder's trust file (`_trust_file`), then its files, less each that is a link of a git working tree or whose
-        signature is one (`_links`)."""
+        """The folder's trust file (`_trust_file`), then its files (`_read`)."""
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
-        held = self._held()
+        self._read(self._held())
+        return self._beside_links(self._built(trust, trust_bytes, self._inputs))
+
+    def _read(self, held: Folder) -> None:
+        """The files of the open folder and their signatures (`_inputs`), less each file that is a link of a git working tree
+        or whose signature is one (`_links`)."""
         try:
             names = folders.names(held)
         except Misplaced as refusal:
@@ -325,7 +330,6 @@ class KnowledgeService:
                     self._inputs.append((name, data, self._signature(lambda: folders.signature(held, name))))
             except Misplaced as refusal:
                 self._links.append({"file": name, "code": refusal.diagnostics[0].code})
-        return self._beside_links(self._built(trust, trust_bytes, self._inputs))
 
     def _beside_links(self, served: Served) -> Served:
         """`served`, the files left out for a link named among those it refused, in the order of their names' bytes."""
