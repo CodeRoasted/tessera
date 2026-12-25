@@ -14,13 +14,15 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from collections import Counter
+from dataclasses import dataclass, replace
+from typing import Any, Callable, Iterable, Iterator
 
+from ..foundation.errors import fail
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
-from .pending import WRITES
+from .pending import BATCH, WRITES
 
 LOG = ("log", "--topo-order", "--full-history", "--diff-merges=combined", "--root", "--raw", "--no-renames", "--no-abbrev", "-r", "-z",
        "--format=%x01%H %P")
@@ -36,6 +38,10 @@ class Write:
     commit: str
     before: tuple[str, ...]
     blob: str | None
+
+    @property
+    def blobs(self) -> tuple[str, ...]:
+        return self.before if self.blob is None else (*self.before, self.blob)
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,10 @@ def shape_of(line: bytes) -> str:
 def shape_between(texts: Iterable[str]) -> str:
     """`shape_of` a line, given the texts between its Addresses."""
     return shape_of(b"X-1.1".join(text.encode("utf-8", "surrogateescape") for text in texts))
+
+
+def _entry_id(address: str) -> str:
+    return address.split(".", 1)[0]
 
 
 def _entry(address: str) -> str:
@@ -135,6 +145,58 @@ class Written:
         return found
 
 
+Held = tuple[str, str]
+"""What a commit holds of a file: the version, by the commit that gave it, and its blob."""
+
+
+class Graph:
+    """The versions of one file under the tips of `written`: what each commit holds of it (`at`), and the versions before each
+    (`before`), one for each side of a merge that holds the file. A merge is a version where it wrote the file, or where two
+    of its sides gave it the same bytes by two versions: these can mean two things, and no side is preferred."""
+
+    def __init__(self, git: Git, written: Written, path: str) -> None:
+        wrote = {write.commit: write.blob for write in written.files.get(path, ())}
+        merged: dict[str, str | None] = {}
+        self.at, self.before, unread = self._walked(written, wrote, merged)
+        if unread:
+            read = git.object_ids([f"{commit}:{path}" for commit in unread])
+            merged = {commit: found[0] if (found := read[f"{commit}:{path}"]) is not None and found[1] == "blob" else None
+                      for commit in unread}
+            self.at, self.before, _ = self._walked(written, wrote, merged)
+
+    @staticmethod
+    def _walked(written: Written, wrote: dict[str, str | None], merged: dict[str, str | None]
+                ) -> tuple[dict[str, Held | None], dict[str, tuple[str, ...]], list[str]]:
+        """Every commit read from the oldest. The last of the three: the merges whose blob is not known, whose sides hold
+        two, and which `merged` lacks."""
+        at: dict[str, Held | None] = {}
+        before: dict[str, tuple[str, ...]] = {}
+        unread: list[str] = []
+        for commit in reversed(written.parents):
+            sides = [at.get(parent) for parent in written.parents[commit]]
+            versions = tuple(dict.fromkeys(side[0] for side in sides if side is not None))
+            if commit in wrote:
+                blob = wrote[commit]
+                at[commit] = None if blob is None else (commit, blob)
+                before[commit] = versions
+            elif len(set(sides)) == 1:
+                at[commit] = sides[0]
+            elif sides:
+                blobs = {side[1] if side is not None else None for side in sides}
+                if len(blobs) == 1 and "" not in blobs:
+                    blob = blobs.pop()
+                elif commit in merged:
+                    blob = merged[commit]
+                else:
+                    unread.append(commit)
+                    blob = ""
+                same = tuple(dict.fromkeys(side[0] for side in sides if side is not None and side[1] == blob))
+                if len(same) > 1:
+                    before[commit] = same
+                at[commit] = None if blob is None else (same[0] if len(same) == 1 else commit, blob)
+        return at, before, unread
+
+
 class Neighbours:
     """Which of the lines blame credits can be another row's, under one or more `tips`. `sections(row, blobs, commits)` gives
     what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
@@ -147,9 +209,18 @@ class Neighbours:
         self.git, self.index, self.tips, self.declares, self.shallow = git, index, tips, declares, shallow
         self.reformed, self.sections = reformed, sections
         self._written: Written | None = None
-        self._rows: dict[str, dict[Alike, tuple[str, ...]]] = {}
+        self._rows: dict[str, dict[Alike, str]] = {}
+        self._kept: dict[str, Any] | None = None
+        self._ends: dict[tuple[str, Alike, str], frozenset[str]] = {}
+        self._moved: dict[tuple[Row, frozenset[str]], frozenset[str]] = {}
         self._forms: dict[str, list[str]] = {}
+        self._graphs: dict[str, Graph] = {}
         self._answers: dict[Row, bool] = {}
+
+    def graph(self, path: str) -> Graph:
+        if path not in self._graphs:
+            self._graphs[path] = Graph(self.git, self.written, path)
+        return self._graphs[path]
 
     @property
     def written(self) -> Written:
@@ -187,11 +258,12 @@ class Neighbours:
         credits: dict[str, set[str]] = {}
         for at in asked:
             credits.setdefault(cited[at][0], set()).add(cited[at][3])
-        writes = {path: [write for name in written.names([path], since) for write in written.since(name, since)]
+        writes = {path: {name: written.since(name, since) for name in written.names([path], since)}
                   for path, since in credits.items()}
-        self._read_rows(write for found in writes.values() for write in found)
-        rewritten = {path: rows for path, found in writes.items() if (rows := {
-            alike for write in found for blob in (*write.before, write.blob) if blob is not None
+        self._read_rows({name: list({id(write): write for by_name in writes.values() for write in by_name.get(name, ())}.values())
+                         for name in sorted({name for by_name in writes.values() for name in by_name})})
+        rewritten = {path: rows for path, by_name in writes.items() if (rows := {
+            alike for found in by_name.values() for write in found for blob in write.blobs
             for alike in self._rows[blob] if self._rewrites(write, alike)})}
         lines = {path: _LINE_END.split(data or b"") for path, data in (texts(sorted(rewritten)) if rewritten else {}).items()}
         held = []
@@ -225,13 +297,27 @@ class Neighbours:
         rows = self._rows[write.blob].get(alike)
         return len(write.before) != 1 or rows != self._rows[write.before[0]].get(alike)
 
+    def _ends_of(self, path: str, alike: Alike, credit: str) -> frozenset[str]:
+        """The commits since `credit` that rewrote the rows `alike` of `path`; none where no version holds two."""
+        slot = (path, alike, credit)
+        if slot not in self._ends:
+            writes = {name: self.written.since(name, [credit]) for name in self.written.names([path], [credit])}
+            self._read_rows(writes)
+            every = [write for found in writes.values() for write in found]
+            held = any(alike in self._rows[blob] for write in every for blob in write.blobs)
+            self._ends[slot] = frozenset(write.commit for write in every if self._rewrites(write, alike)) if held else frozenset()
+        return self._ends[slot]
+
     def _shifted(self, row: Row, alike: Alike) -> bool:
+        ends = self._ends_of(row.path, alike, row.credit)
+        return bool(ends) and row.address in self._others(replace(row, path="", shape="", address=_entry_id(row.address)), ends)
+
+    def _others(self, row: Row, ends: frozenset[str]) -> frozenset[str]:
+        """The Addresses of the Entry `row.address` that were another section's in a version between `row.credit` and one of
+        `ends`."""
+        if (row, ends) in self._moved:
+            return self._moved[(row, ends)]
         written = self.written
-        writes = [write for name in written.names([row.path], [row.credit]) for write in written.since(name, [row.credit])]
-        self._read_rows(writes)
-        if not any(alike in self._rows[blob] for write in writes for blob in (*write.before, write.blob) if blob is not None):
-            return False
-        ends = {write.commit for write in writes if self._rewrites(write, alike)}
 
         def until(paths: Iterable[str]) -> list[tuple[str, Write]]:
             return [(path, write) for path in paths for write in written.since(path, [row.credit])
@@ -239,35 +325,64 @@ class Neighbours:
 
         entry = until(written.names(row.files, [row.credit]))
         declaring = {write.commit for _, write in until(self._declaring(row.address))}
-        if not entry and not declaring:
-            return False
-        versions = {(path, blob) for path, write in entry for blob in (*write.before, write.blob) if blob is not None}
-        if not entry:
+        versions = {(path, blob) for path, write in entry for blob in write.blobs}
+        if declaring and not entry:
             versions = {(path, found[0]) for path in row.files
                         for found in self.git.read_objects([f"{row.credit}:{path}"]).values() if found is not None}
         stood: dict[Any, set[str]] = {}
-        held = set()
-        for version in self.sections(row, versions, {row.credit, *declaring}):
+        for version in self.sections(row, versions, {row.credit, *declaring}) if versions else ():
             for address, marks in version:
                 for mark in marks:
                     stood.setdefault(mark, set()).add(address)
-                    if address == row.address:
-                        held.add(mark)
-        return any(len(stood[mark]) > 1 for mark in held)
+        found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses)
+        self._moved[(row, ends)] = found
+        return found
 
-    def _read_rows(self, writes: Iterable[Write]) -> None:
-        """For each version of a citing file, the rows alike it holds, two or more."""
-        blobs = {blob for write in writes for blob in (*write.before, write.blob) if blob is not None} - self._rows.keys()
-        for blob, found in self.git.read_objects(sorted(blobs)).items() if blobs else ():
-            alike: dict[Alike, list[str]] = {}
-            data, end = found[1].replace(b"\r", b"\n") if found is not None else b"", 0
-            for token in WRITES.finditer(data):
-                if token.start() < end:
-                    continue
-                start, end = data.rfind(b"\n", 0, token.start()) + 1, data.find(b"\n", token.end())
-                end = len(data) if end < 0 else end
-                line = data[start:end]
-                cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
-                for entry in {_entry(address) for address in cited}:
-                    alike.setdefault((shape_of(line), entry), []).append(" ".join(cited))
-            self._rows[blob] = {rows: tuple(held) for rows, held in alike.items() if len(held) > 1}
+    def _read_rows(self, writes: dict[str, list[Write]]) -> None:
+        """For each version of a citing file, by its path, the rows alike it holds, two or more, each by a digest of their
+        Addresses: kept in the Derived index by blob, so that no version is read twice."""
+        if self._kept is None:
+            self._kept = self.index.get("alike", {}) or {}
+        found: dict[str, dict[Alike, str]] = {}
+        for path, held in writes.items():
+            wanted = [blob for blob in dict.fromkeys(blob for write in held for blob in write.blobs) if blob not in self._rows]
+            for blob in wanted:
+                if blob in self._kept:
+                    self._rows[blob] = {(shape, entry): rows for shape, entry, rows in self._kept[blob]}
+            wanted = [blob for blob in wanted if blob not in self._rows]
+            pieces: dict[bytes, tuple[tuple[Alike, str], ...]] = {}
+            for at in range(0, len(wanted), BATCH):
+                for blob, read in self.git.read_objects(wanted[at:at + BATCH]).items():
+                    if read is None:
+                        raise fail("E-GIT", "git cat-file", "a version of a file that this clone's history names cannot be read",
+                                   f"blob {blob}", "no such object",
+                                   "see why git cannot read the objects of this clone: git fsck")
+                    found[blob] = self._rows[blob] = _alike(read[1], pieces)
+        if found:
+            self._kept = {**self._kept, **{blob: [[*alike, rows] for alike, rows in sorted(held.items())]
+                                           for blob, held in found.items()}}
+            self.index.put("alike", {}, self._kept)
+
+
+def _alike(data: bytes, pieces: dict[bytes, tuple[tuple[Alike, str], ...]]) -> dict[Alike, str]:
+    """The rows alike of a text. `pieces`: the rows of each part of it between two blank lines, kept from one version to the
+    next, which hold nearly all of their parts in common."""
+    parts = data.replace(b"\r", b"\n").split(b"\n\n")
+    for part in parts:
+        if part not in pieces:
+            pieces[part] = tuple(_rows_in(part)) if WRITES.search(part) else ()
+    rows = [row for held in map(pieces.__getitem__, parts) if held for row in held]
+    counts = Counter(alike for alike, _ in rows)
+    several: dict[Alike, list[str]] = {alike: [] for alike, count in counts.items() if count > 1}
+    for alike, cited in rows if several else ():
+        if alike in several:
+            several[alike].append(cited)
+    return {alike: hashlib.sha256("\n".join(held).encode("utf-8", "surrogateescape")).hexdigest()[:16]
+            for alike, held in several.items()}
+
+
+def _rows_in(text: bytes) -> Iterator[tuple[Alike, str]]:
+    for line in text.split(b"\n"):
+        cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
+        for entry in sorted({_entry(address) for address in cited}):
+            yield (shape_of(line), entry), " ".join(cited)

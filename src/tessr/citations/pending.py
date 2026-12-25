@@ -216,43 +216,40 @@ def _merged(nearest: Sequence[Line], others: list[Sequence[Line]], new: Sequence
 
 # -- the history of a file -------------------------------------------------------------------------------------
 
-class Versions:
-    """The versions of one file reachable from a commit, as `git rev-list` simplifies them for a path, followed across a
-    rename of the whole file. Of each, the lines that write an Address of a section are kept, never the text."""
+class Graph(Protocol):
+    """The versions of a file (`neighbours.Graph`): what each commit holds of it, the commit that gave it and its blob, and
+    the versions before each."""
 
-    def __init__(self, git: Git) -> None:
-        self.git = git
-        self._parents: dict[Node, list[str]] = {}
-        self._newest: dict[Node, Node | None] = {}
-        self._cut: dict[Node, tuple[bytes, ...] | None] = {}
-        self._objects: dict[Node, str] = {}
+    at: dict[str, tuple[str, str] | None]
+    before: dict[str, tuple[str, ...]]
+
+
+class Versions:
+    """The versions of one file reachable from a commit (`graph`, by path), followed across a rename of the whole file. Of
+    each, the lines that write an Address of a section are kept, never the text."""
+
+    def __init__(self, git: Git, graph: Callable[[str], Graph]) -> None:
+        self.git, self.graph = git, graph
+        self._cut: dict[Node, tuple[bytes, ...]] = {}
 
     def newest(self, commit: str, path: str) -> Node | None:
         """The version `commit` holds, by the commit that gave it."""
-        if (commit, path) not in self._newest:
-            listed = [line.split() for line in self.git.check("rev-list", "--parents", commit, "--",
-                                                              f":(top,literal){path}").text.splitlines()]
-            held = {found[0] for found in listed}
-            for found, *parents in listed:
-                self._parents.setdefault((found, path), [parent for parent in parents if parent in held])
-            self._newest[(commit, path)] = (listed[0][0], path) if listed else None
-        return self._newest[(commit, path)]
+        held = self.graph(path).at.get(commit)
+        return None if held is None else (held[0], path)
 
     def parents(self, node: Node) -> list[Node]:
         """The versions before `node` that hold the file; the one it was renamed from for a version that adds it."""
-        before = [(parent, node[1]) for parent in self._parents[node]]
+        before = [(parent, node[1]) for parent in self.graph(node[1]).before.get(node[0], ())]
         self._read([node, *before])
-        found = [parent for parent in before if self._cut[parent] is not None]
-        return found or [renamed for renamed in [self._renamed(node)] if renamed is not None]
+        return before or [renamed for renamed in [self._renamed(node)] if renamed is not None]
 
     def lines(self, node: Node) -> tuple[bytes, ...]:
         """The lines of `node` that write an Address of a section, code included."""
         self._read([node])
-        return self._cut[node] or ()
+        return self._cut[node]
 
     def blob(self, node: Node) -> str:
-        self._read([node])
-        return self._objects[node]
+        return self.graph(node[1]).at[node[0]][1]
 
     def _renamed(self, node: Node) -> Node | None:
         commit, path = node
@@ -267,22 +264,19 @@ class Versions:
 
     def _read(self, nodes: list[Node]) -> None:
         """Reads `nodes`, and with them the next versions of the file not read yet."""
-        if all(node in self._cut for node in nodes):
+        wanted = [node for node in dict.fromkeys(nodes) if node not in self._cut]
+        if not wanted:
             return
-        wanted = [node for node in nodes if node not in self._cut]
         path = wanted[0][1]
-        for node in self._parents:
-            if len(wanted) >= BATCH:
-                break
-            if node[1] == path and node not in self._cut and node not in wanted:
-                wanted.append(node)
-        found = self.git.read_objects([f"{commit}:{name}" for commit, name in wanted])
-        for commit, name in wanted:
-            held = found[f"{commit}:{name}"]
-            if held is not None:
-                self._objects[(commit, name)] = held[0]
-            self._cut[(commit, name)] = None if held is None else tuple(
-                line for line in re.split(rb"\r\n|\n|\r", held[1]) if WRITES.search(line))
+        pending = list(wanted)
+        while pending and len(wanted) < BATCH:
+            for commit in self.graph(path).before.get(pending.pop(0)[0], ()):
+                if (commit, path) not in self._cut and (commit, path) not in wanted:
+                    wanted.append((commit, path))
+                    pending.append((commit, path))
+        found = self.git.read_objects(sorted({self.blob(node) for node in wanted}))
+        for node in wanted:
+            self._cut[node] = tuple(line for line in re.split(rb"\r\n|\n|\r", found[self.blob(node)][1]) if WRITES.search(line))
 
 
 WRITES = re.compile(_SECTION)
@@ -364,6 +358,7 @@ class Sections(Protocol):
     def stood(self, path: str, shape: Shape, address: str, credit: str, at: str) -> bool: ...
     def since(self, address: str) -> str: ...
     def step(self, commit: str) -> str: ...
+    def graph(self, path: str) -> Graph: ...
 
 
 @dataclass(frozen=True)
@@ -401,7 +396,7 @@ class _File:
 
     def __init__(self, git: Git, sections: Sections, tree: Tree, path: str) -> None:
         self.git, self.sections, self.tree, self.path = git, sections, tree, path
-        self.versions = Versions(git)
+        self.versions = Versions(git, sections.graph)
         self._older: dict[tuple[str, str], Addressed] = {}
         self._cited: dict[str, Addressed] = {}
         self._git_lines: dict[tuple[str, str], dict[int, int]] = {}

@@ -1718,6 +1718,8 @@ class CitationJudge:
         self.history = History(git, index, self.shallow)
         self.prefixes = {registry.prefix: registry for registry in state.registries.values()}
         self._bytes: dict[str, bytes] = {}
+        self._written: dict[str, tuple[Tree, str]] = {}
+        """The working tree and the path that each blob id `_tree_blob` gave for it names."""
         self._facts: dict[tuple[str, str, str, str | None], list[NodeFacts] | None] = {}
         self._probed: dict[bytes, Any] = {}
         self._locator_sets: dict[tuple[str, str, str], Locators] = {}
@@ -1887,10 +1889,20 @@ class CitationJudge:
         return numbered[0].key if len(numbered) == 1 else None
 
     def _read(self, oids: list[str]) -> None:
+        """The bytes of each of `oids`, kept: git's, or for a text of the working tree that git does not hold, the tree's
+        (`_tree_blob`). An object that neither holds is refused, so that no record is made of a text nobody read."""
         missing = sorted({oid for oid in oids if oid not in self._bytes})
         if missing:
             for oid, found in self.git.read_objects(missing).items():
-                self._bytes[oid] = found[1] if found else b""
+                self._bytes[oid] = found[1] if found is not None else self._uncommitted(oid)
+
+    def _uncommitted(self, oid: str) -> bytes:
+        tree, path = self._written.get(oid, (None, ""))
+        data = tree.read(path) if tree is not None else b"" if oid == self.git.object_oid("blob", b"") else None
+        if data is None:
+            raise fail("E-GIT", "git cat-file", "an object that this clone's history or index names cannot be read",
+                       f"blob {oid}", "no such object", "see why git cannot read the objects of this clone: git fsck")
+        return data
 
     @staticmethod
     def _facts_key(blob: str, entry_id: str, registry: Registry) -> dict[str, Any]:
@@ -1926,19 +1938,19 @@ class CitationJudge:
                 self._probed[canonical_json(key)] = cached
         self._read(missing)
 
-    def _computed_facts(self, data: bytes | None, entry_id: str, registry: Registry) -> dict[str, Any]:
-        """The `node-facts` value of a document's bytes (None: no such row). A heading row's is kept by the row's
+    def _computed_facts(self, data: bytes, entry_id: str, registry: Registry) -> dict[str, Any]:
+        """The `node-facts` value of a document's bytes. A heading row's is kept by the row's
         bytes as well (`row-facts`): its document id names the file it was read from, so the same row in another
         version of the file, or in the file once its grants are written, has another id and the same facts. The key
         holds every input `node_facts` reads: the bytes, the entry, the form and the Row form's root level."""
         content = None
-        if data is not None and registry.is_file:
+        if registry.is_file:
             content = {"row": hashlib.sha256(data).hexdigest(), "entry": entry_id,
                        "form": form_key(registry.form, registry.slugs, row=True), "root": _root_level(registry)}
             held = self.index.get("row-facts", content)
             if held is not None:
                 return held
-        found = node_facts(self.git, data, entry_id, registry) if data is not None else None
+        found = node_facts(self.git, data, entry_id, registry)
         cached = {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body, fact.empty,
                                                         fact.masked, fact.line, fact.unlabelled, fact.rooted_body,
                                                         fact.rooted_line, fact.rooted_unlabelled]
@@ -1957,7 +1969,11 @@ class CitationJudge:
             if cached is None:
                 cached = self.index.get("node-facts", key)
             if cached is None:
-                cached = self._computed_facts(self._content(blob, registry), entry_id, registry)
+                data = self._content(blob, registry)
+                if data is None:
+                    self._facts[slot] = None
+                    return None
+                cached = self._computed_facts(data, entry_id, registry)
                 self.index.put("node-facts", key, cached)
             nodes = cached["nodes"]
             self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
@@ -2171,11 +2187,12 @@ class CitationJudge:
             self._beneath[slot].prepare(self.state.registries.values())
         return self._beneath[slot]
 
-    @staticmethod
-    def _tree_blob(registry: Registry, current: EntryState, tree: Tree) -> str:
+    def _tree_blob(self, registry: Registry, current: EntryState, tree: Tree) -> str:
         """The blob of the file an entry resolves to in `tree`; the working tree's as git would store it."""
         if tree.kind == "worktree":
-            return tree.blobs([current.path])[current.path]
+            blob = tree.blobs([current.path])[current.path]
+            self._written[blob] = (tree, current.path)
+            return blob
         return tree.files(registry.path)[current.path]
 
     def _declared(self, tree: Tree, registry: Registry) -> Registry:
@@ -2747,6 +2764,9 @@ class _Sections:
 
     def beneath(self, commit: str) -> Tree:
         return self.judge._beneath_tree(CommitTree, commit)
+
+    def graph(self, path: str) -> neighbours.Graph:
+        return self.neighbours.graph(path)
 
     def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
         return tokens_of(self.judge.index, self.judge.state, path, oid, data)
