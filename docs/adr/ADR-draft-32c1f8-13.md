@@ -263,8 +263,8 @@ the characters that are escaped.
 - **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
   reads it as that name, never as an option or a pattern (ADR-29.2.4): after `--` where it could be an option, and to
   git as `:(literal)<path>` where it could be a pattern.
-- **In the rest of a `next:`, it stands only where it is plain.** A plain text has 80 code points at most, and holds
-  nothing but:
+- **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
+  text is plain whatever its length. Both hold nothing but:
   - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
     like a quote or a colon;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
@@ -285,9 +285,10 @@ the characters that are escaped.
   "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds.
-- **No character that is not printable is printed.** Each is written as the escape that a refusal already gives the name
-  of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`. So are a no-break space, `\xa0`, and a byte that is no UTF-8, 0x9B as
-  `\udc9b`.
+- **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
+  of lines or paragraphs (Unicode's Cc, Cf, Zl and Zp), and a byte that is no UTF-8. Each is written as the escape that
+  a refusal already gives the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other
+  is printed as it is, a no-break space among them.
 - **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
   above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
@@ -334,7 +335,7 @@ each would break the cost that AC-642 sets. What cannot be read so is asked of g
 - **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
   space, and nobody lists them all.
 - **What bounds a plain text is its quotes alone.** Its words can still read as an order. They stand between the quotes,
-  they are short, and nothing in them looks like the end of the quotes or the start of a command.
+  a title is short, and nothing in them looks like the end of the quotes or the start of a command.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.

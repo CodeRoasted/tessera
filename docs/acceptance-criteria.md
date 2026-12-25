@@ -17512,7 +17512,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   `tessr fix --was <O sha12>` repairs it. The next `git commit --no-edit` still has git's message;
 - **several lines**: on the second fixture each `next:` is `to repair all 2 lines: tessr fix; to keep all 2 as written,
   DEC-1.1 being "New." now: ` and the same command, with each line's own Address and title, or for a title that is not
-  plain the words of ADR-draft-32c1f8-13.2.10, here as in every `next:` of this criterion. One notice follows: `tessr:
+  plain the words of AC-draft-b5b3dd-1, here as in every `next:` of this criterion. One notice follows: `tessr:
   notice[rewrite]: each choice above takes all of these lines: to repair some and keep the others, first write the
   expected address in each line to repair, and stage it`. With the first row corrected so and staged, the next `git
   commit` names the second alone, in the words for one line, and the pasted line then commits `- DEC-1.2` twice;
@@ -18052,9 +18052,10 @@ otherwise.
 - **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
   "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
   80 code points, one of letters with their marks in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
-- **A title that is not.** Such are one of 81 code points, and one that holds a printable mark outside the list of
-  ADR-draft-32c1f8-13.2.10, each ASCII one in turn and one that is not ASCII, a space that is not the ASCII one, a
-  letter of U+02B0 to U+02FF, `''`, `&&`, or a colon before a space or at the end. No `next:` holds the title:
+- **A title that is not.** Such are one of 81 code points, and one that holds a space that is not the ASCII one, a
+  letter of U+02B0 to U+02FF, `''`, `&&`, a colon before a space or at the end, or a printable mark that is none of `,`,
+  `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`: each other ASCII one in turn, and one that is not ASCII. No
+  `next:` holds the title:
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
     is as before. After a rebase (AC-641) and after a `git reset`, so it is;
@@ -18069,16 +18070,17 @@ otherwise.
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
-  and any other plain name stands as before.
+  and any other plain name stands as before, a path of 200 characters too.
 - **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
   AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. The `git diff` of the notice of
   the lines alike, run as printed, compares the citing file alone among the files of its folder, whatever its name
   begins with and whatever pattern the name could be.
-- **A character that is not printable.** With U+001B, U+0007, U+009B, U+2028, U+202E or U+00A0 in a title, and with
-  U+001B, a line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks
-  holds one but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`,
-  `\u2028`, `\u202e`, `\xa0`, `\n` or, for the byte, `\udc9b`. An emoji of one code point is printed as it is. The
-  location in `--json`, once parsed, is the name itself, with the code point U+DC9B in the place of the byte 0x9B.
+- **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
+  line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one
+  but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`, `\u2028`,
+  `\u2029`, `\u202e`, `\n` or, for the byte, `\udc9b`. A title that holds a no-break space, or an emoji of one code
+  point, is printed as it is in the message, in `found` and in a notice. The location in `--json`, once parsed, is the
+  name itself, with the code point U+DC9B in the place of the byte 0x9B.
 - **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`,
   the notice names it `a\x1bb.md`, and its `next:` is `rename what is written above with an escape, then run the command
   again`.
