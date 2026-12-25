@@ -13,8 +13,8 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `54319a4d` |
-| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `56bc401f` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `fb2c0111` |
+| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `cf57b03c` |
 | 3. Code of the gate | builder running, from the old code joined to main | `--gate-build` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
@@ -45,7 +45,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-25 22:48 UTC: the builder of the stray copy corrected its reading of a recorded end and runs the last tests; the builder of the gate runs its first whole pass; the judge of the unwritable names waits for the lock.
+2026-12-25 23:39 UTC: the builders of the stray copy and of the gate run the older tests; the tester completes the tests of the unwritable names.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
