@@ -107,13 +107,20 @@ def test_the_first_read_in_a_shell_is_right(world, tmp_path, read, held):
     assert held in said, said
 
 
-def test_find_in_a_shell_is_refused_and_its_next_answers(world, tmp_path):
+def test_find_in_a_shell_fetches_what_the_pull_left(world, tmp_path):
+    # refs: AC-560, ADR-22.2.5, ADR-36.2
+    assert "SPEC-1" in ok(world.tessr(pulled(world, tmp_path), "find", "specs")).out
+
+
+def test_offline_find_in_a_shell_is_refused_and_its_next_answers(world, tmp_path):
     # refs: AC-560, ADR-22.2.5, ADR-36.2
     clone = pulled(world, tmp_path)
+    url = cut_off(world, clone)
     said = world.tessr(clone, "find", "specs", "--json")
     assert said.code != 0, f"a list read from the files alone: {said.out}"
     refused = said.json()["error"]
     assert (refused["code"], refused["next"]) == ("E-CHECK-LEDGER", then_status("specs")), refused
+    world.git(clone, "remote", "set-url", "origin", url)
     ran = sh(world, tmp_path, clone, refused["next"])
     assert ran.returncode == 0 and "SPEC-1" in ran.stdout, ran.stdout + ran.stderr
     assert "SPEC-1" in ok(world.tessr(clone, "find", "specs")).out
@@ -147,8 +154,8 @@ def test_with_a_number_not_landed_cited_nobody_is_told_to_rename_the_remote(worl
     checked = world.tessr(clone, "check")
     said["check"] = checked.out + checked.err
     assert {name for name, text in said.items() if RENAME in text} == set(), said
-    assert status.out.splitlines()[-1] == f"next: {FETCH} && tessr check", status.out + status.err
     if url is not None:
+        assert status.out.splitlines()[-1] == f"next: {FETCH} && tessr check", status.out + status.err
         assert "error[E-CHECK-LEDGER]" in checked.err and f"next: {FETCH} && tessr check" in checked.err, checked.err
         world.git(clone, "remote", "set-url", "origin", url)
     ran = sh(world, tmp_path, clone, f"{FETCH} && tessr check")
