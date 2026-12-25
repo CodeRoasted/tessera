@@ -192,6 +192,7 @@ def enter_knowledge(holder: Path, folder: str, files: Callable[[Path], list[Path
     other = next(((path, owner) for path, owner in owners if owner != ROOT), None)
     if other is None:
         return
+    refuse_unchecked(environments.current().variables)
     if not named(str(holder)):
         raise untrusted(str(holder / folder), *other, message="root's command in the knowledge folder of another account",
                         served=_KNOWLEDGE)
@@ -246,12 +247,14 @@ def _git_dir_told(link: Path) -> str:
         return os.fsdecode(file.read(1 << 16)).partition("gitdir:")[2].strip() if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else ""
 
 
-def found(cwd: Path) -> tuple[Path, Path] | None:
+def found(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
     """The working tree that root's command runs in and its git directory, as git finds them itself, open (`enter`). None
-    where git finds none, or one that root is not served in, which `unfound` then says."""
+    where git finds none, or one that root is not served in, which `unfound` then says.
+    `checked`: this run has asked already whether its git checks owners."""
     variables = environments.current().variables
     refuse_sudo(variables)
-    refuse_unchecked(variables)
+    if not checked:
+        refuse_unchecked(variables)
     _python()
     tree = asked_from(cwd, variables)
     placed = "GIT_DIR" in variables or "GIT_WORK_TREE" in variables
