@@ -8,6 +8,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from support.caused import assert_refused_alike, judged, placed, write
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -325,3 +327,109 @@ def test_ac345_an_empty_registry_names_each_file_that_states_one_number(world):
     world.git(repo, "add", "-A")
     errors = [error for error in judged(world, repo)[1] if error["code"] == UNREGISTERED]
     assert [error["next"] for error in errors] == [patterns("001-a.md", "001-b.md", key="adr")] * len(twice), errors
+
+
+# -- during a merge -----------------------------------------------------------------------------------------------------
+
+def _patterns(world) -> tuple[Path, str]:
+    _, repo = landed(world, DEC, FILES, "docs/dec")
+    return repo, WIDER
+
+
+def _rename(world) -> tuple[Path, str]:
+    _, repo = landed(world, DEC, {ENTRY: FILES[ENTRY], "docs/a.md": "# Another page\n\nNo record.\n"}, "docs/dec")
+    return repo, ("land the rename of docs/dec/a.md, whose place docs/a.md takes, alone on main (merge or pull request), run "
+                  "tessr sync, then make this change again")
+
+
+def _rows(world) -> tuple[Path, str]:
+    _, repo = landed(world, RULES, {"docs/rules.md": ROW, MORE: ROW + SECOND})
+    return repo, (f"land this change without the row RL-2 of {MORE} on main (merge or pull request), then write it back and "
+                  f"adopt it: git fetch origin && tessr adopt {MORE}#RL-2 --plan")
+
+
+SPLITS = pytest.mark.parametrize("split", [_patterns, _rename, _rows], ids=["patterns", "rename", "rows"])
+BROUGHT = "guide/brought.md"
+
+
+def _change(world, repo: Path) -> None:
+    """The storage change of each split, staged."""
+    old, new = ('path = "docs/dec"', 'path = "docs"') if "docs/dec" in (repo / CONFIGURATION).read_text("utf-8") else \
+        ('path = "docs/rules.md"', f'path = "{MORE}"')
+    configure(repo, old, new)
+    world.git(repo, "add", CONFIGURATION)
+
+
+def _tried(world, repo: Path) -> set[str]:
+    """Each `next:` of the commit that the hook refuses."""
+    ran = run_bounded(["git", "commit", "--no-edit", "-m", "try"] if not (repo / ".git/MERGE_HEAD").exists() else
+                      ["git", "commit", "--no-edit"], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
+    said = ran.stdout + ran.stderr
+    assert ran.returncode != 0 and f"error[{UNREGISTERED}]" in said, said
+    lines = said.splitlines()
+    return {lines[at + 1].strip().removeprefix("next: ") for at, text in enumerate(lines) if f"error[{UNREGISTERED}]" in text}
+
+
+def _brings(world, repo: Path, theirs: str) -> None:
+    """The branch `theirs` brings a page, and off `main` the storage change too, past the hook; `side` holds a page of its
+    own, and merges `theirs`, its commit still to make."""
+    git = world.git
+    on(world, repo, "side")
+    write(repo, {"side.md": "# Side\n"})
+    commit(world, repo, "A page of ours")
+    git(repo, "switch", "-q", "main")
+    if theirs != "main":
+        on(world, repo, theirs)
+        _change(world, repo)
+    write(repo, {BROUGHT: "# Brought\n"})
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "--no-verify", "-m", "A page")
+    git(repo, "push", "-q", "origin", theirs)
+    git(repo, "switch", "-q", "side")
+    git(repo, "merge", "-q", "--no-commit", "--no-ff", theirs)
+
+
+FIRST = ("if you staged a change of your own in this merge: take it out of the index, keep what the merge brought, finish "
+         "the merge, then commit that change alone; if the merge brought it all: undo the merge, then ")
+
+
+@SPLITS
+def test_a_split_of_a_change_staged_in_a_merge_is_followed_and_keeps_what_the_merge_brought(world, split):
+    # refs: AC-345, ADR-8.2, ADR-26.2.24.2
+    git = world.git
+    repo, everyday = split(world)
+    _brings(world, repo, "main")
+    _change(world, repo)
+    assert _tried(world, repo) == {FIRST + everyday}
+    git(repo, "restore", "--staged", "--", CONFIGURATION)
+    ended = run_bounded(["git", "commit", "--no-edit"], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
+    assert ended.returncode == 0, ended.stdout + ended.stderr
+    assert git(repo, "rev-list", "--parents", "-n", "1", "HEAD").count(" ") == 2, "no merge commit"
+    assert git(repo, "show", f"HEAD:{BROUGHT}") == "# Brought" and (repo / BROUGHT).is_file(), "the document is lost"
+    assert git(repo, "status", "--porcelain") == f"M {CONFIGURATION}", "the reader's change is not kept, unstaged"
+    git(repo, "add", CONFIGURATION)
+    assert _tried(world, repo) == {everyday}
+
+
+@SPLITS
+def test_a_split_of_a_change_that_the_merge_brought_undoes_it_and_loses_no_document(world, split):
+    # refs: AC-345, ADR-8.2, ADR-26.2.24.2
+    git = world.git
+    repo, everyday = split(world)
+    _brings(world, repo, "theirs")
+    stood = git(repo, "rev-parse", "HEAD")
+    assert _tried(world, repo) == {FIRST + everyday}
+    git(repo, "merge", "--abort")
+    assert (git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")) == (stood, "")
+    assert (repo / "side.md").is_file() and git(repo, "show", f"theirs:{BROUGHT}") == "# Brought"
+
+
+def test_a_split_names_the_operation_under_way(world):
+    # refs: AC-345, ADR-26.2.24.2
+    repo, everyday = _patterns(world)
+    on(world, repo, "side")
+    write(repo, {BROUGHT: "# Brought\n"})
+    commit(world, repo, "A page")
+    world.git(repo, "revert", "--no-commit", "HEAD")
+    _change(world, repo)
+    assert _tried(world, repo) == {FIRST.replace("merge", "revert") + everyday}

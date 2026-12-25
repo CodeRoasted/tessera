@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,7 +17,7 @@ from support.drafted import cache, drafted_fixture
 from support.paste import judge
 from support.restore import land
 from support.view import ok
-from support.world import run_bounded, write_lf
+from support.world import SPEC_FORM, run_bounded, write_lf
 
 TOKEN = "hunter2-91c4d7"
 CONFIG = ".tessera/registries.toml"
@@ -227,6 +228,40 @@ class Scene:
         return "\n".join(self.told)
 
 
+DOCUMENT, SECOND_DOCUMENT, CITING = f"docs/decisions/DEC-{1}.md", f"docs/decisions/DEC-{3}.md", "README.md"
+SECTIONS = "# DEC-{} — Decision\n\n## 1 Context\n\nWhy we ask.\n\n## 2 Choice\n\nWhat we chose, and since when.\n"
+
+
+def renumbered(world, tmp_path, where: str = "", strangers: bool = False, branch: str = "main") -> Scene:
+    """`README.md` cites a section of two decisions; no commit holds the edit that gives each its new number."""
+    _, repo = drafted_fixture(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(
+        "[global]\n", SPEC_FORM.replace("registries.spec", "registries.decisions").lstrip("\n") + "\n[global]\n", 1))
+    write_lf(repo / DOCUMENT, SECTIONS.format(1))
+    write_lf(repo / SECOND_DOCUMENT, SECTIONS.format(3))
+    write_lf(repo / CITING, "# Acme\n\nWe follow DEC-1.2 and DEC-3.2.\n")
+    land(world, repo, "a page that cites two sections")
+    if branch != "main":
+        world.git(repo, "switch", "-q", "-c", branch)
+    return Scene(world, tmp_path, repo, where, strangers)
+
+
+def renumber(at: Scene, path: str) -> None:
+    text = (at.repo / path).read_text("utf-8")
+    write_lf(at.repo / path, text.replace("## 2 Choice", "## 3 Choice"))
+
+
+def tree(at: Scene) -> dict[str, bytes]:
+    """Every file of the working tree but `.git`'s, and every hook."""
+    return {path.relative_to(at.repo).as_posix(): path.read_bytes() for path in sorted(at.repo.rglob("*")) if path.is_file()
+            and (".git" not in path.relative_to(at.repo).parts or path.parent == at.repo / ".git/hooks")}
+
+
+def index(at: Scene) -> tuple[str, str]:
+    git = at.world.git
+    return git(at.repo, "ls-files", "-s"), git(at.repo, "status", "--porcelain", "--untracked-files=all")
+
+
 def printed(done) -> str:
     """The last `next:` line of an answer."""
     lines = [text.strip() for text in done.out.splitlines() if text.strip().startswith("next: ")]
@@ -243,6 +278,21 @@ def stated(done) -> str:
 
 
 DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
+
+
+MISTAKE = "if this clear was a mistake: "
+SECOND_MISTAKE = "if this clear was a mistake, on an up-to-date main with nothing uncommitted: "
+CLEAR_UNDO = re.compile(r"git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff ([0-9a-f]{40}) ([0-9a-f]{40}) "
+                        r"-- (.+) \| git apply --index --whitespace=nowarn( && tessr setup hooks)?")
+
+
+def clear_undo(world, repo: Path, command: str, hooks: bool) -> list[str]:
+    """The files that `command`, the undo of a clear's first run as printed at the top and before its commit, names in
+    order: it patches the index that the clear left back to `HEAD`'s commit, and writes the hooks again with `hooks`."""
+    read = CLEAR_UNDO.fullmatch(command)
+    assert read and bool(read[4]) == hooks, command
+    assert (read[1], read[2]) == (world.git(repo, "write-tree"), world.git(repo, "rev-parse", "HEAD")), command
+    return sorted(shlex.split(read[3]))
 
 
 def plain(paths) -> list[str]:

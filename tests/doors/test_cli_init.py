@@ -23,6 +23,7 @@ CONFIG = ".tessera/registries.toml"
 HOOK = ".git/hooks/pre-commit"
 MERGE_HOOK = ".git/hooks/pre-merge-commit"
 POST_HOOK = ".git/hooks/post-merge"
+REWRITE_HOOK = ".git/hooks/post-rewrite"
 WROTE_FETCH = "wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers"
 UNCHANGED_FETCH = "unchanged remote.origin.fetch"
 """The line of git's fetch configuration `tessr setup hooks` writes, and so `init`, after the hooks' (ADR-2.2)."""
@@ -55,6 +56,7 @@ def unhooked(repo: Path) -> None:
     (repo / HOOK).unlink()
     (repo / MERGE_HOOK).unlink()
     (repo / POST_HOOK).unlink()
+    (repo / REWRITE_HOOK).unlink(missing_ok=True)
 
 
 def landed(world, repo: Path) -> None:
@@ -88,8 +90,8 @@ def test_ac285_the_draft_writes_the_configuration_and_stops(world):
     assert (repo / CONFIG).is_file(), shown(result)
     assert world.remote_refs(remote) == {}, "the draft created a ref on the remote"
     assert (repo / HOOK).is_file() and (repo / MERGE_HOOK).is_file() and (repo / POST_HOOK).is_file(), "the draft wrote no hook (AC-421)"
-    assert lines(result)[0] == f"drafted {CONFIG}" and lines(result)[-5:] == [
-        f"wrote {HOOK}", f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", WROTE_FETCH, LANDING_NEXT], shown(result)
+    assert lines(result)[0] == f"drafted {CONFIG}" and lines(result)[-6:] == [
+        f"wrote {HOOK}", f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", f"wrote {REWRITE_HOOK}", WROTE_FETCH, LANDING_NEXT], shown(result)
     (repo / CONFIG).unlink()
     answer = world.tessr(repo, "init", "--defaults", "--preset", "decisions", "--json")
     assert answer.code == 0, shown(answer)
@@ -104,7 +106,7 @@ def test_ac285_a_configuration_on_no_commit_of_main_stops_the_chain_with_the_dra
     result = world.tessr(repo, "init")
     assert result.code == 1, shown(result)
     assert state(world, repo, remote) == before, f"init wrote something:\n{shown(result)}"
-    assert lines(result) == [f"unchanged {CONFIG}", f"unchanged {HOOK}", f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", UNCHANGED_FETCH], \
+    assert lines(result) == [f"unchanged {CONFIG}", f"unchanged {HOOK}", f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}", UNCHANGED_FETCH], \
         shown(result)
     assert "error[E-CONFIG-SOURCE]" in result.err and result.err.rstrip("\n").splitlines()[-1] == f"  {LANDING_NEXT}", \
         shown(result)
@@ -119,7 +121,7 @@ def test_ac285_in_local_mode_a_default_branch_with_no_commit_stops_the_chain_wit
     hooks = (repo / HOOK).read_bytes(), (repo / MERGE_HOOK).read_bytes(), (repo / POST_HOOK).read_bytes()
     result = world.tessr(repo, "init")
     assert result.code == 1, shown(result)
-    assert lines(result) == [f"unchanged {CONFIG}", f"unchanged {HOOK}", f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}"], shown(result)
+    assert lines(result) == [f"unchanged {CONFIG}", f"unchanged {HOOK}", f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}"], shown(result)
     assert "error[E-CONFIG-SOURCE]" in result.err and result.err.rstrip("\n").splitlines()[-1] == \
         '  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init', shown(result)
     assert world.git(repo, "for-each-ref") == "", shown(result)
@@ -189,7 +191,7 @@ def test_ac285_once_on_main_init_validates_converges_and_installs_the_hook_in_or
         "created directory design-notes docs/design-notes",
         "created ledger design-notes refs/tessera/alloc/design-notes",
         f"unchanged {HOOK}",
-        f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}",
+        f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}",
         UNCHANGED_FETCH,
         AGENTS_GLOSS, AGENTS_LINE], shown(result)
     assert sorted(world.remote_refs(remote)) == DECISIONS_REFS, world.remote_refs(remote)
@@ -198,7 +200,7 @@ def test_ac285_once_on_main_init_validates_converges_and_installs_the_hook_in_or
     again = world.tessr(repo, "init")
     assert again.code == 0, shown(again)
     assert lines(again) == [f"unchanged {CONFIG}", "valid (default)", "converged: no action", f"unchanged {HOOK}",
-                            f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", UNCHANGED_FETCH, AGENTS_GLOSS, AGENTS_LINE], shown(again)
+                            f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}", UNCHANGED_FETCH, AGENTS_GLOSS, AGENTS_LINE], shown(again)
     assert state(world, repo, remote) == before, f"init run twice changed something:\n{shown(again)}"
     steps = world.tessr(repo, "init", "--json").json()
     assert [step["step"] for step in steps["steps"]] == ["draft", "validate", "converge", "hooks"], steps
@@ -247,8 +249,8 @@ def test_ac285_a_hook_tessera_did_not_write_is_kept_with_its_notice_after_the_le
     assert result.code == 0 and result.err == "", shown(result)
     assert sorted(world.remote_refs(remote)) == DECISIONS_REFS, shown(result)
     assert (repo / HOOK).read_bytes() == FOREIGN_HOOK, "init replaced a hook it did not write"
-    assert lines(result)[-7:] == [
-        f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}",
+    assert lines(result)[-8:] == [
+        f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}",
         f"tessr: notice[hook]: {HOOK}: a pre-commit hook Tessera did not write, and tessr cannot see whether it runs "
         "tessr system pre-commit: commits are checked here only if it does",
         "  next: make this line the first command of that hook, or add it to the configuration of the tool that "
@@ -279,7 +281,7 @@ def test_ac285_init_names_setup_agents_until_its_files_hold_this_builds_bytes(wo
     current = world.tessr(repo, "init")
     assert current.code == 0 and AGENTS_LINE not in lines(current) and AGENTS_GLOSS not in lines(current), \
         shown(current)
-    assert lines(current)[-3:] == [f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", UNCHANGED_FETCH], shown(current)
+    assert lines(current)[-4:] == [f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}", UNCHANGED_FETCH], shown(current)
     assert world.tessr(repo, "init", "--json").json()["next"] is None, "a complete set-up names a next"
     manifest = repo / PLUGIN_MANIFEST_PATH
     data = manifest.read_bytes()
@@ -305,7 +307,7 @@ def test_ac285_each_setup_step_makes_its_own_change_and_no_other(world):
     assert sorted(world.remote_refs(remote)) == DECISIONS_REFS and not (repo / HOOK).exists(), shown(converged)
     after_converge = state(world, repo, remote)
     hooked = world.tessr(repo, "setup", "hooks")
-    assert (hooked.code, lines(hooked)) == (0, [f"wrote {HOOK}", f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", UNCHANGED_FETCH]), shown(hooked)
+    assert (hooked.code, lines(hooked)) == (0, [f"wrote {HOOK}", f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", f"wrote {REWRITE_HOOK}", UNCHANGED_FETCH]), shown(hooked)
     files, refs, remote_refs, hook = state(world, repo, remote)
     assert (files, refs, remote_refs) == after_converge[:3] and hook is not None, "setup hooks changed something else"
     agents = world.tessr(repo, "setup", "agents", "--json")
@@ -348,7 +350,7 @@ def test_ac299_with_no_recognised_folder_the_draft_declares_adr_alone(world):
     assert (adr["prefix"], adr["title"], adr["storage"]["path"]) == \
         ("ADR", "Architecture decision records", "docs/adr"), adr
     assert lines(result) == [f"drafted {CONFIG}", "default branch: main", ADR_ALONE, f"wrote {HOOK}",
-                             f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", WROTE_FETCH, LANDING_NEXT], shown(result)
+                             f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", f"wrote {REWRITE_HOOK}", WROTE_FETCH, LANDING_NEXT], shown(result)
 
 
 def test_ac299_a_preset_names_each_of_its_registries_with_no_file(world):

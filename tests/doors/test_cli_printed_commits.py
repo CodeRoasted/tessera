@@ -15,8 +15,8 @@ from support.check import shim
 from support.declaring import AGENTS, LANDING, STEPS, Reader
 from support.drafted import drafted_fixture
 from support.paste import judge
-from support.printed import (ACTS, AGENT_FILES, CONFIG, MOVED, NAMING, PARTLY, STAGED, TOKEN, Scene, commands, plain, printed, stated,
-                             with_agents)
+from support.printed import (ACTS, AGENT_FILES, CITING, CONFIG, DOCUMENT, MOVED, MOVES, NAMING, SECOND_DOCUMENT, SECTIONS, STAGED, TOKEN,
+                             Scene, commands, plain, printed, renumber, renumbered, stated, with_agents)
 from support.restore import land
 from support.view import ok
 from support.world import run_bounded, write_lf
@@ -270,52 +270,238 @@ def test_a_folder_that_a_shell_reads_otherwise_is_moved_and_committed_whole(worl
     assert at.state() == before, at.story()
 
 
-def two_moved(world, tmp_path, where: str, beside: bool, second: bool = True) -> tuple[Scene, str]:
-    """`specs` and then `decisions` moved, neither committed, a page outside both that links the first: the second
-    move's line."""
+LINKING = "README.md"
+DECISIONS = "tessr registry move decisions --path docs/moved"
+
+
+def moved_once(world, tmp_path, where: str = "", beside: bool = False, branch: str = "main",
+               page: str = "") -> tuple[Scene, str]:
+    """`notes` moved on `branch` and not committed, with a page outside it whose link the move mended, `page` added
+    to it: the line that commits it."""
     _, repo = drafted_fixture(world)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(
         "[global]\n", NOTES.replace("docs/notes", "docs/old") + "[global]\n", 1))
     (repo / "docs/old").mkdir()
     write_lf(repo / "docs/old/NOTE-1.md", "# NOTE-1 — One\n")
-    write_lf(repo / LINKING, "# Acme\n\nRead [the first note](docs/old/NOTE-1.md).\n")
+    write_lf(repo / LINKING, "# Acme\n\nRead [the first note](docs/old/NOTE-1.md).\n" + page)
     land(world, repo, "a second registry, and a page that links it")
     ok(world.tessr(repo, "setup", "converge"), "converge")
+    if branch != "main":
+        world.git(repo, "switch", "-q", "-c", branch)
     at = Scene(world, tmp_path, repo, where, strangers=beside)
-    ok(at.tessr("registry", "move", "notes", "--path", "docs/new"), "the first move")
+    line = printed(ok(at.tessr("registry", "move", "notes", "--path", "docs/new"), "the first move"))
     assert "docs/new/NOTE-1.md" in (repo / LINKING).read_text("utf-8"), "the premise: the first move mends the link"
-    if not second:
-        return at, ""
-    return at, printed(ok(at.tessr("registry", "move", "decisions", "--path", "docs/moved"), "the second move"))
+    return at, line
 
 
-LINKING = "README.md"
+def everything(at: Scene) -> tuple:
+    """Every file of the working tree, the index, `HEAD` and the remote's branches."""
+    git, repo = at.world.git, at.repo
+    files = {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))
+             if path.is_file() and ".git" not in path.relative_to(repo).parts}
+    return files, git(repo, "ls-files", "-s"), git(repo, "rev-parse", "HEAD"), git(repo, "ls-remote", "--heads", "origin")
 
 
-@pytest.mark.parametrize("beside", [False, True], ids=["alone", "beside-strangers"])
-@pytest.mark.parametrize("where", ["", "docs"], ids=["top", "subfolder"])
-def test_the_line_of_a_second_move_commits_the_first_one_whole(world, tmp_path, where, beside):
+FIRST_MOVE = sorted([CONFIG, LINKING, "docs/new/NOTE-1.md", "docs/old/NOTE-1.md"])
+
+
+TOGETHER = "commit the moves of decisions and notes together"
+WAITS = "commit the move in flight, then run it again: "
+
+
+@pytest.mark.parametrize("where, beside", [("", False), ("docs", True)], ids=["top-alone", "subfolder-beside-strangers"])
+def test_two_moves_share_the_commit_that_their_reader_makes(world, tmp_path, where, beside):
     # refs: AC-348, ADR-26.2.24.2
-    """One configuration declares both moves, so one commit holds both, the links that the first one mended included."""
-    at, line = two_moved(world, tmp_path, where, beside)
-    before = at.state()
-    ran = at.run(line)
-    left = world.git(at.repo, "diff", "--cached", "--name-only").splitlines()
-    assert ran.returncode == 0 and set(left) <= {STAGED, PARTLY}, "an edit of the first move is left out\n" + at.story()
-    assert at.commits() == [sorted([CONFIG, *MOVED, LINKING, "docs/new/NOTE-1.md", "docs/old/NOTE-1.md"])], at.story()
-    assert at.state() == before, at.story()
+    at, _ = moved_once(world, tmp_path, where, beside, branch="two")
+    strangers, before = at.state(), everything(at)
+    second = ("registry", "move", "decisions", "--path", "docs/moved")
+    assert at.tessr(*second, "--plan").code == 0 and everything(at) == before, at.story()
+    line = printed(ok(at.tessr(*second), "the second move"))
+    assert line == TOGETHER and at.state() == strangers, line
+    both = sorted({*FIRST_MOVE, *MOVED})
+    assert set(both) <= set(world.git(at.repo, "diff", "--cached", "--name-only", "--no-renames").splitlines()), at.story()
+    at.at = at.repo
+    assert at.run(f'git commit -m "Two moves" -- {" ".join(both)}').returncode == 0, at.story()
+    assert at.commits() == [both] and at.state() == strangers, at.story()
     at.nothing_leaked()
+    if not beside:
+        merged = at.run("git switch main && git merge --no-ff --no-edit two && git push origin main")
+        assert merged.returncode == 0, "the hook refuses the merge of the two moves\n" + at.story()
+        assert ok(world.tessr(at.repo, "check"), "check of the merge"), at.story()
 
 
-def test_a_file_staged_in_the_folder_of_a_first_move_is_not_the_second_moves(world, tmp_path):
-    # refs: AC-348, ADR-26.2.24.2
-    at, _ = two_moved(world, tmp_path, "", True, second=False)
-    write_lf(at.repo / "docs/new/mine.txt", TOKEN)
-    world.git(at.repo, "add", "docs/new/mine.txt")
+def test_two_moves_with_stale_agent_files_write_them_again_before_the_commit(world, tmp_path):
+    # refs: AC-348, ADR-26.2.21, ADR-26.2.24.2
+    repo = with_agents(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace("[global]\n", NOTES + "[global]\n", 1))
+    (repo / "docs/notes").mkdir()
+    write_lf(repo / "docs/notes/NOTE-1.md", "# NOTE-1 — One\n")
+    ok(world.tessr(repo, "setup", "agents"), "setup agents")
+    land(world, repo, "a second registry")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    at = Scene(world, tmp_path, repo)
+    held = at.state()
+    ok(at.tessr("registry", "move", "notes", "--path", "docs/new"), "the first move")
     line = printed(ok(at.tessr("registry", "move", "decisions", "--path", "docs/moved"), "the second move"))
-    assert "docs/new/mine.txt" not in line, line
-    at.run(line)
+    command, _, words = line.partition("; ")
+    assert command == f"tessr setup agents && git add {' '.join(NAMING)}" and words == TOGETHER, line
+    assert at.run(command).returncode == 0, at.story()
+    files = sorted([CONFIG, *MOVED, *NAMING, "docs/new/NOTE-1.md", "docs/notes/NOTE-1.md"])
+    assert at.run(f'git commit -m "Two moves" -- {" ".join(files)}').returncode == 0, at.story()
+    assert at.commits() == [files] and at.state() == held, at.story()
+    for name in NAMING:
+        text = world.git(repo, "show", f"HEAD:{name}")
+        assert "docs/moved" in text and "docs/new" in text and "docs/notes" not in text, f"{name} is stale\n{text}"
     at.nothing_leaked()
+
+
+def refused_over(at: Scene, *move: str) -> str:
+    """The refusal of a move over what an earlier one left, which writes nothing: its error line; its `next:` repeats
+    the command as typed, planned or not."""
+    before = everything(at)
+    for flags in (("--plan",), ()):
+        done = at.tessr("registry", "move", *move, *flags)
+        [error] = [text for text in done.err.splitlines() if "error[E-REWRITE-DIRTY]" in text]
+        assert done.code == 1 and everything(at) == before, "a refused move has written\n" + at.story()
+        assert done.err.splitlines()[-1] == "  next: " + WAITS + " ".join(["tessr registry move", *move, *flags]), at.story()
+    return error
+
+
+def test_a_second_move_over_the_files_of_the_first_waits_for_its_commit_and_then_makes_its_own(world, tmp_path):
+    # refs: AC-348, AC-49, ADR-26.2.24.2
+    at, first_line = moved_once(world, tmp_path, branch="two")
+    move = ("notes", "--path", "docs/third")
+    error = refused_over(at, *move)
+    assert LINKING in error and "docs/new/NOTE-1.md" in error, error
+    assert at.run(commands(first_line)[0]).returncode == 0, at.story()
+    second_line = printed(ok(at.tessr("registry", "move", *move), "the second move"))
+    assert at.run(commands(second_line)[0]).returncode == 0, at.story()
+    assert at.commits() == [FIRST_MOVE, sorted([CONFIG, LINKING, "docs/new/NOTE-1.md", "docs/third/NOTE-1.md"])], at.story()
+    merged = at.run("git switch main && git merge --no-ff --no-edit two && git push origin main")
+    assert merged.returncode == 0, "the hook refuses the merge of the two moves\n" + at.story()
+
+
+def test_a_move_of_another_registry_waits_where_both_mend_one_page(world, tmp_path):
+    # refs: AC-348, AC-49, ADR-26.2.24.2
+    at, _ = moved_once(world, tmp_path, page=f"Read [the first decision]({DOCUMENT}).\n")
+    error = refused_over(at, "decisions", "--path", "docs/moved")
+    assert LINKING in error and CONFIG not in error, error
+
+
+def test_a_move_beside_a_move_and_another_change_of_the_configuration_is_refused(world, tmp_path):
+    # refs: AC-348, ADR-26.2.24.2
+    at, _ = moved_once(world, tmp_path)
+    write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8").replace('title = "Notes"', 'title = "Our notes"'))
+    before = everything(at)
+    done = at.tessr("registry", "move", "decisions", "--path", "docs/moved")
+    assert done.code == 1 and f"tessr: error[E-REWRITE-DIRTY]: {CONFIG}: " in done.err, at.story()
+    assert everything(at) == before, at.story()
+
+
+def test_a_registry_with_no_entry_moves_twice_before_one_commit(world, tmp_path):
+    # refs: AC-348, ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace("[global]\n", NOTES + "[global]\n", 1))
+    land(world, repo, "a registry with no entry")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    at = Scene(world, tmp_path, repo)
+    ok(at.tessr("registry", "move", "notes", "--path", "docs/new"), "the first move")
+    line = printed(ok(at.tessr("registry", "move", "notes", "--path", "docs/third"), "the second move"))
+    assert at.run(line).returncode == 0, at.story()
+    assert at.commits() == [[CONFIG]] and 'path = "docs/third"' in world.git(repo, "show", f"origin/main:{CONFIG}"), \
+        at.story()
+    at.nothing_leaked()
+
+
+def test_a_configuration_edited_by_hand_is_committed_before_a_move_under_other_words(world, tmp_path):
+    # refs: AC-49, AC-348, ADR-26.2.24.2
+    at = scene(world, tmp_path, "move", strangers=False)
+    write_lf(at.repo / CONFIG, (at.repo / CONFIG).read_text("utf-8").replace("[registries.decisions]\n",
+                                                                         "[registries.decisions]\n# mine\n", 1))
+    before = everything(at)
+    line = refused(at, *ACTS["move"].argv(at))
+    assert line == f"commit those changes, then run it again: {DECISIONS}", line
+    assert everything(at) == before, at.story()
+
+
+# -- a sync beside its reader's own change ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("branch, where, strangers, staged", [
+    ("main", "", False, True), ("main", "docs", True, False), ("topic", "", True, True), ("topic", "", False, False),
+], ids=["staged", "unstaged-beside-strangers", "staged-on-a-branch", "unstaged-on-a-branch"])
+def test_a_sync_leaves_the_commit_of_its_readers_change_to_its_reader(world, tmp_path, branch, where, strangers, staged):
+    # refs: AC-275, ADR-26.2.24.2
+    at = renumbered(world, tmp_path, where, strangers, branch)
+    renumber(at, DOCUMENT)
+    if staged:
+        world.git(at.repo, "add", DOCUMENT)
+    before, head = at.state(), world.git(at.repo, "rev-parse", "HEAD")
+    line = printed(ok(at.tessr("sync"), "sync"))
+    names = CITING if staged else f"{CITING} {DOCUMENT}"
+    assert line.replace(f"cd {at.repo} && ", "") == f"git add {names}; commit that with your change to {DOCUMENT}", line
+    [adds] = commands(line)
+    assert at.run(adds).returncode == 0 and at.state() == before, at.story()
+    assert world.git(at.repo, "rev-parse", "HEAD") == head, "the line commits its reader's change\n" + at.story()
+    ran = at.run(f'cd {at.repo} && git commit -m "Renumber the choice" -- {CITING} {DOCUMENT}')
+    assert ran.returncode == 0, "the hook refuses the commit that the words describe\n" + at.story()
+    assert at.commits() == [sorted([CITING, DOCUMENT])] and at.state() == before, at.story()
+
+
+def test_a_sync_names_every_change_of_its_reader_that_it_follows(world, tmp_path):
+    # refs: AC-275, ADR-26.2.24.2
+    at = renumbered(world, tmp_path)
+    renumber(at, DOCUMENT)
+    renumber(at, SECOND_DOCUMENT)
+    world.git(at.repo, "add", SECOND_DOCUMENT)
+    line = printed(ok(at.tessr("sync"), "sync"))
+    adds, words = line.split("; ", 1)
+    assert adds == f"git add {CITING} {DOCUMENT}", line
+    assert words == f"commit that with your change to {DOCUMENT} and {SECOND_DOCUMENT}", line
+
+
+def test_a_validation_that_rewrites_a_debt_file_leaves_the_commit_to_its_reader(world, tmp_path):
+    # refs: AC-275, ADR-26.2.24.2, ADR-34.2.11.3
+    at = renumbered(world, tmp_path, branch="work")
+    text = (at.repo / CONFIG).read_text("utf-8")
+    assert "[citations]" not in text, "the premise: the fixture declares no table of citations"
+    write_lf(at.repo / CONFIG, text.replace("[registries.", f'[citations]\ndebt = ["{CITING}"]\n\n[registries.', 1))
+    world.git(at.repo, "commit", "-q", "--no-verify", "-m", "The debt", "--", CONFIG)
+    world.git(at.repo, "push", "-q", "origin", "work", "work:main")
+    assert at.run(printed(ok(at.tessr("draft", "start"), "draft start")).split("; ")[0]).returncode == 0, at.story()
+    ok(at.tessr("mint", "decisions", "New"), "a drafted mint")
+    world.commit_all(at.repo, "a drafted decision")
+    world.git(at.repo, "push", "-q", "origin", "work")
+    renumber(at, DOCUMENT)
+    line = printed(ok(at.tessr(*ACTS["draft-stop"].argv(at)), "draft stop"))
+    add, *words = line.split("; ")
+    assert add.startswith("git add ") and {MOVES, CITING, DOCUMENT} <= set(add.split(" ")), line
+    assert words == [f"commit that with your change to {DOCUMENT}",
+                     "until this commit, the branch still drafts and cannot land"], line
+    head = world.git(at.repo, "rev-parse", "HEAD")
+    assert at.run(add).returncode == 0 and world.git(at.repo, "rev-parse", "HEAD") == head, at.story()
+    assert at.run('git commit -m "Validate, with my change"').returncode == 0, at.story()
+    assert world.git(at.repo, "status", "--porcelain") == "", at.story()
+
+
+def test_a_sync_beside_a_document_renamed_edited_and_relinked_leaves_one_commit_to_make(world, tmp_path):
+    # refs: AC-275, ADR-26.2.24.2
+    at = renumbered(world, tmp_path)
+    renamed = "docs/decisions/the-choice.md"
+    write_lf(at.repo / "docs/links.md", f"# Links\n\n[The choice](decisions/{Path(DOCUMENT).name}).\n")
+    land(world, at.repo, "a page that links it")
+    base = world.git(at.repo, "rev-parse", "HEAD")
+    world.git(at.repo, "mv", DOCUMENT, renamed)
+    write_lf(at.repo / renamed, SECTIONS.format(1).replace("## 2 Choice", "## 3 Choice").replace(
+        "Why we ask.", "Another reason altogether, told at length in the words of today.\n" * 6))
+    ok(at.tessr("relink", "DEC-1", renamed), "relink")
+    write_lf(at.repo / "docs/links.md", f"# Links\n\n[The choice](decisions/{Path(renamed).name}).\n")
+    line = printed(ok(at.tessr("sync"), "sync"))
+    adds, words = line.split("; ", 1)
+    assert CITING in adds and words.startswith("commit that with your change to ") and renamed in words, line
+    assert "git commit" not in line and "git push" not in line, line
+    ran = at.run(f'{adds} && git add {MOVES} {renamed} docs/links.md && git commit -m "Rename and renumber"')
+    assert ran.returncode == 0, "the hook refuses the whole change\n" + at.story()
+    assert at.commits(base) == [sorted([CITING, MOVES, DOCUMENT, renamed, "docs/links.md"])], at.story()
 
 
 # -- the first configuration of a repository with documents -------------------------------------------------------------

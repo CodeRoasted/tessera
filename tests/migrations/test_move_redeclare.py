@@ -562,18 +562,20 @@ def test_the_old_storage_folder_is_removed_only_when_it_holds_no_file(world):
     assert (plan.json()["removed"], (planned / "docs/adr").is_dir()) == ("docs/adr", True), "a plan removes nothing"
 
 
-def test_a_second_move_adds_to_a_redeclaration_in_flight(world):
+def test_a_move_runs_over_a_redeclaration_in_flight_and_waits_for_any_other_change(world):
+    # refs: AC-348, ADR-26.2.24.2
     repo = local_repo_with(world, {"decisions/002-b.md": "# B\n"}, ADR_REGISTRIES, "twice")
     path = repo / ".tessera/registries.toml"
     in_flight = path.read_text("utf-8").replace("counter_start = 1\n", "counter_start = 1\ncheck_links = false\n") \
         .replace('path = "docs/adr"', 'path = "elsewhere"')
-    write_lf(path, in_flight.replace("counter_start = 1", "counter_start = 2"))
-    mixed = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
-    assert mixed.code == 1 and "error[E-REWRITE-DIRTY]: .tessera/registries.toml" in mixed.err, \
-        f"a change beside the redeclaration is the user's own: {mixed.err}"
+    change = in_flight.replace("counter_start = 1", "counter_start = 2")
+    write_lf(path, change)
+    early = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
+    assert early.code == 1 and "error[E-REWRITE-DIRTY]: .tessera/registries.toml" in early.err, early.err
+    assert path.read_text("utf-8") == change and (repo / "decisions/002-b.md").is_file(), "a refused move wrote"
     write_lf(path, in_flight)
-    again = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
-    assert again.code == 0, again.out + again.err
+    moved = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
+    assert moved.code == 0, moved.out + moved.err
     registry = tomllib.loads(world.git(repo, "show", ":.tessera/registries.toml"))["registries"]["adr"]
     assert (registry["storage"]["path"], registry["check_links"]) == ("decisions", False), registry
 

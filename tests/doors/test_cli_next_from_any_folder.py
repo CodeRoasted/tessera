@@ -151,7 +151,7 @@ def test_a_rename_line_runs_where_it_is_printed(world, tmp_path, tracked):
         world.commit_all(repo, "documents")
     done = ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare")
     [rename] = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
-    assert rename.startswith(f"cd {repo} && {'git ' if tracked else ''}mv -- "), rename
+    assert rename.startswith(f"cd {repo} && {'git mv' if tracked else 'mv -n'} -- "), rename
     ran = sh(world, tmp_path, repo / "docs", rename)
     assert ran.returncode == 0, ran.stderr
     assert (repo / "docs/specs/0004-it's.md").is_file() and not (repo / "docs/specs" / third).exists()

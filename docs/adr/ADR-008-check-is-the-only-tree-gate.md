@@ -10,7 +10,7 @@ with, including on the commits that change the configuration itself.
 ## 2. Decision
 
 - **`tessr check` is the only tree gate** (RUL-38, RUL-43); `setup validate` judges configuration only.
-  `check [--tree default|worktree|staged|<rev>] [--changed] [--json]` runs its arms in order:
+  `check [--tree default|worktree|staged|<rev>] [--changed] [--was <commit>] [--json]` runs its arms in order:
   - **C1 configuration**: the Judged tree's own `.tessera/`;
   - **C2 entries**: every Ledger row's state, every file name, every form rule;
   - **C3 unregistered**: every candidate no row resolves to, refused in `staged` and in a commit,
@@ -748,6 +748,18 @@ with, including on the commits that change the configuration itself.
   once it no longer could be, on a tree `tessr fix` never judges. Its scope is each finding's own `next:`,
   so it cannot guess a meaning the user did not choose. `tessr fix --plan` prints the same rewrites as a unified
   diff, which `git apply` applies to files that are UTF-8, and writes nothing; `check` only judges, and writes nothing.
+- **`--was <commit>` tells `check` what the work was before git rewrote it** (AC-640). The rewritten commits
+  are then judged as ADR-6.2 says, and a verdict that reads no commit of the branch is the one `check` gives without it.
+  - **Which commands.** `tessr check`, `tessr fix` and `tessr fix renumber` take it, each with its `--plan` where it has
+    one, so the repair a finding names reads what the finding read. `tessr fix confirm` does not: a section renamed
+    under an unchanged Address leaves the line right, so nothing is to confirm. It is given once: a second one is
+    refused `E-CLI-USAGE`, since two old tips are two questions.
+  - **What it takes.** Any name git resolves to a commit. A commit the clone does not hold, or one that shares no
+    history with `HEAD`, is refused `E-CLI-USAGE`, its `next:` `find it in the branch's reflog: git reflog`. An ancestor
+    of the Judged tree names nothing rewritten, and the verdict is the plain one. With `--changed` or `--propose` it is
+    refused `E-CLI-USAGE`: each compares two trees that `--was` would read differently.
+  - **What the answer says.** The stamp ends its tree part with `, was <sha12>`, so a green answer shows which question
+    it answers.
 - **The commit hook**: `tessr setup hooks` writes a fixed three-line `pre-commit` script that runs `tessr system
   pre-commit`, which adopts the staged unregistered candidates if the Desired state's `policy.adopt_on_commit` is
   true (read as absent while a schema bump is in flight, UG-7.5), then runs

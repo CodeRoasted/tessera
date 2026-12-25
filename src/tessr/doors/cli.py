@@ -19,8 +19,8 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
-from ..foundation.errors import command as suggested
-from ..foundation.gitio import INDEX_FILE_ENV, Git
+from ..foundation.errors import command as suggested, renaming
+from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -445,6 +445,12 @@ COMMANDS = _sections((
                      "tessr check --tree HEAD, as CI will, and prints what it finds with how to undo",
                      "the merge. It cannot refuse the merge, which is made. tessr setup hooks",
                      "installs it; it is not meant to be run by hand."), prints=False),
+            Command("post-rewrite", "run the post-rewrite hook: what a rebase or an amend moved",
+                    ("The command of the hook git runs once a rebase or an amend is made. It judges",
+                     "HEAD as tessr check --tree HEAD --was <old tip> does, the old commits read on",
+                     "its standard input, and prints only what tessr check does not find, each with",
+                     "its repair. tessr setup hooks installs it; it is not meant to be run by hand."),
+                    prints=False),
             Command("completion", "print the script your shell loads to complete tessr", ("Prints the script your shell loads to complete tessr's commands, options and", 'operands. The script asks tessr system complete for every candidate, so it', 'stays true to the build installed.'), prints=False),
             Command("complete", "the words that complete a command line, for that script", ("The completion script's callback: given the words after tessr, the last the", 'one to complete, it prints their candidates. The script runs it; it is not', 'meant to be run by hand.'), prints=False),
         ), prints=False),
@@ -560,6 +566,16 @@ class _Formatter(argparse.HelpFormatter):
 
 UNCOLOURED_HELP = {"color": False} if sys.version_info >= (3, 14) else {}
 """argparse colours its help from Python 3.14 unless told not to, a keyword earlier versions refuse."""
+
+
+class _Once(argparse.Action):
+    """An option that holds one value, refused when it is given again."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: Any,
+                 option_string: str | None = None) -> None:
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, f"given twice: {getattr(namespace, self.dest)}, then {values}")
+        setattr(namespace, self.dest, values)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -1048,6 +1064,12 @@ def _parser() -> _Parser:
     validate.add_argument("--worktree", action="store_true", help="validate the working-tree files instead of the default branch")
     check = commands["check"]
     check.add_argument("--tree", default=None, help="default, worktree (default), staged, or a revision", kind=TREE)
+    commands["system post-rewrite"].add_argument("word", metavar="<word>", choices=("rebase", "amend"), kind=CHOICE,
+                                                 help="what git made, as it tells the hook: rebase or amend")
+    for told in ("check", "fix", "fix renumber"):
+        commands[told].add_argument("--was", metavar="commit", default=None, action=_Once, kind=REVISION,
+                                    help="the commit your work was at before a rebase, an amend or a squash rewrote it: "
+                                         "judge its lines as the merge of the two would")
     check.add_argument("--changed", action="store_true", help="judge only what a change relative to HEAD can affect")
     check.add_argument("--debt", action="store_true", help="list each finding counted as debt, which never blocks a commit")
     check.add_argument("--fetched", action="store_true",
@@ -1528,6 +1550,11 @@ def _names_tree(typed: list[str]) -> bool:
     return any(word == "--tree" or word.startswith("--tree=") for word in typed)
 
 
+def _was(args: argparse.Namespace) -> dict[str, list[str]]:
+    """The old tip `--was` names, as the engine reads it; nothing without it."""
+    return {} if args.was is None else {"was": [args.was]}
+
+
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "kb import":
@@ -1548,14 +1575,17 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             text = _stdin_text("tessr check", "the proposed bytes are not UTF-8", "pass the file's bytes as UTF-8")
             return "POST", "/v1/check", {"tree": "worktree", "changed": True, "fetched": args.fetched,
                                          "propose": {"path": _path_from_root(args.propose, worktree), "text": text},
+                                         **_was(args),
                                          **({} if args.json else VERDICT_FILES)}
         tree = args.tree or "worktree"
         return "POST", "/v1/check", {"tree": tree, "changed": args.changed, "fetched": args.fetched, "first": True,
+                                     **_was(args),
                                      "index_file": _index_file() if tree == "staged" else None,
                                      **({} if args.fetched else LAZY_FETCH),
                                      **({} if args.json else VERDICT_FILES)}
     if command == "fix":
-        return "POST", "/v1/fix", {"plan": args.plan, "paths": [_path_from_cwd(path, worktree) for path in args.fix_paths]}
+        return "POST", "/v1/fix", {"plan": args.plan, **_was(args),
+                                   "paths": [_path_from_cwd(path, worktree) for path in args.fix_paths]}
     if command == "brief":
         return "POST", "/v1/brief", {"term": args.term, "tree": args.tree, **({"short": True} if args.short else {}),
                                      **_brief_list(args), **LAZY_FETCH, **({} if args.json else NAMED)}
@@ -1674,7 +1704,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             raise fail("E-CLI-USAGE", "tessr fix renumber", "a pair is written <from>=<to>", "<from>=<to>",
                        written, "write each pair <from>=<to>: tessr fix renumber --plan <from>=<to>")
         pairs = [dict(zip(("from", "to"), pair.split("=", 1))) for pair in args.pairs]
-        return "POST", "/v1/renumber", {"plan": args.plan, "pairs": pairs}
+        return "POST", "/v1/renumber", {"plan": args.plan, "pairs": pairs, **_was(args)}
     if command == "fix name":
         if len(args.names) not in (0, 2):
             raise fail("E-CLI-USAGE", "tessr fix name", "fix name takes no name or exactly two",
@@ -1712,6 +1742,11 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     raise ValueError(command)
 
 
+EACH_CHOICE = ("each choice above takes all of these lines: to repair some and keep the others, first write the "
+               "expected address in each line to repair, and ")
+"""The notice's words before its ending, `stage it` for a squash not committed, `commit it` for any other work."""
+
+
 HOOK_ADOPT = {"staged_if_policy": True, "plan": False}
 """The body of the commit hook's adoption, its first step, less its `index_file`."""
 
@@ -1723,13 +1758,18 @@ def _index_file() -> str | None:
     return os.path.abspath(index_file) if index_file else None
 
 
-HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
+ANCHOR_NOTICE = "tessr: notice[anchor]"
+HOOK_NOTICES = {"tessr: notice[squash]": 2, "tessr: notice[rewrite]": 2, ANCHOR_NOTICE: 1,
+                "tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: notice[shape]": 1,
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
                 "tessr: notice[moves]": 2, "tessr: notice[ledger]": 2}
 """The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
-horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2)."""
+horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
+notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES`, and an Anchor's after it, one (ADR-6.2)."""
+ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}")
+"""The first words of the forms of a notice of two lines that name nothing to run, so have one."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1743,8 +1783,11 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     printed as `tessr adopt` prints, a refusal ending the run with its code; then `tessr check --tree staged
     --changed`, its whole output, its verdict, its refusals then the rest of its standard output, as the hook's capture
     read it: printed on standard output when it exits other than 0, its trailing newlines become one; on a pass, only
-    the lines of each `notice[draft]`, `notice[move]` and `notice[shape]`, a line's notice read with its colour
-    removed. The exit code is `check`'s."""
+    the lines of each notice of `HOOK_NOTICES`, a line's notice read with its colour removed. After a refusal that names
+    an item a squash moved, `anchor_notice`, once for the items of `check`'s own too. Then, or on a
+    pass, `left_notices`, and `unread_notice`. The exit code is `check`'s."""
+    from .rewrite_hook import Left, left_tips
+
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
@@ -1755,29 +1798,81 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     if code != EXIT_OK:
         return code
     captured = io.StringIO()
+    positions: list[str] = []
+    said: dict[str, Any] = {}
+    left = left_tips(Git(client.worktree), client.runtime.dir.parent) if history else Left([])
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = client.request("POST", "/v1/check", {"tree": "staged", "changed": True, "first": True,
                                                                "hook": True, "index_file": index_file,
                                                                **({} if history else {"history": False}),
+                                                               **({"left": left.tips} if left.tips else {}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
+            said, payload = _left_apart(payload, left.unread)
+            positions = said.get("positions", [])
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
             print(colour.errors(str(exc)), file=sys.stderr)
             code = exc.exit_code
     lines = captured.getvalue().rstrip("\n").split("\n")
     if code != EXIT_OK:
-        print("\n".join(lines))
+        print("\n".join(line for line in lines if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)))
+        for notice in (*left_notices(said, colour.out), *([anchor_notice(positions, colour.out)] if positions else []),
+                       *unread_notice(said, colour.out)):
+            print(notice)
         return code
     shown: list[str] = []
     at = 0
     while at < len(lines):
-        count = next((size for head, size in HOOK_NOTICES.items() if SPAN.sub("", lines[at]).startswith(head)), 0)
+        line = SPAN.sub("", lines[at])
+        count = 1 if line.startswith(ONE_LINE_NOTICES) else next(
+            (size for head, size in HOOK_NOTICES.items() if line.startswith(head)), 0)
         shown.extend(lines[at:at + count])
         at += max(count, 1)
-    if shown:
-        print("\n".join(shown))
+    told = left_notices(said, colour.out)
+    if told:
+        shown = [line for line in shown if not SPAN.sub("", line).startswith(ANCHOR_NOTICE)]
+        told += [*([anchor_notice(positions, colour.out)] if positions else []), LEFT_COMMITTED]
+    if shown or told or said.get("unread"):
+        print("\n".join([*shown, *told, *unread_notice(said, colour.out)]))
     return code
+
+
+def _left_apart(payload: dict[str, Any], unread: dict[str, Any] | None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What `check`'s answer says of the commits a `git reset` left, which `left_notices` prints after the rest, and the
+    answer without it. `unread`, what the hook itself could not read of them; not said where the check read no Citation,
+    whose refusal says why."""
+    said = payload.get("rewritten", {})
+    alike = said.get("alike", [])
+    kept = {**said, "alike": [item for item in alike if item["squash"]]}
+    apart = {**said, "alike": [item for item in alike if not item["squash"]]}
+    if unread is not None and "unread" not in said and "C4" in payload.get("arms_run", ()):
+        apart["unread"] = unread
+    return apart, {**payload, "rewritten": kept}
+
+
+LEFT_COMMITTED = ("tessr: the commit is not stopped, and no later check repeats this: settle it before your next commit or "
+                  "rebase, which can move the addresses above")
+"""What ends the commit hook's notices of the lines written again after a `git reset` (ADR-6.2)."""
+
+
+def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
+    """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
+    here (ADR-6.2), each with its own choice, then of the lines alike that no commit left matches."""
+    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited \"{item['meaning']}\" in "
+           f"{item['was'][:12]}, which you left, and cites \"{item['now']}\" in this commit\n"
+           + paint.next(item["next"], "  ") for item in said.get("left", ())] + alike_notices(said, paint)
+
+
+def unread_notice(said: dict[str, Any], paint: _Paint) -> list[str]:
+    """What the commit hook says where the commits a `git reset` left could not be read (ADR-6.2): why, and the command
+    that asks."""
+    unread = said.get("unread")
+    if unread is None:
+        return []
+    was = "<the commit you left>" if unread["was"] is None else unread["was"][:12]
+    return [f"tessr: {paint.notice('rewrite')}: what a git reset may have moved is not checked: {unread['cause']}\n"
+            + paint.next(f"if you reset this branch: tessr check --was {was}", "  ")]
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
@@ -1786,22 +1881,27 @@ POST_MERGE_NEXT = "undo the merge: git reset --keep ORIG_HEAD; or repair the fin
 deletes a new file that was staged for something else."""
 
 
-def _post_merge(client: Client, colour: _Colour) -> int:
+def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int:
     """`tessr system post-merge` (ADR-26.2.18), the hook git runs after a merge, which cannot undo it: when `HEAD` is a
     merge commit whose first parent is `ORIG_HEAD`, `tessr check --tree HEAD`, every parent read, which is what CI
     judges; on a finding, its whole output, then `POST_MERGE_REFUSED` and `POST_MERGE_NEXT`. A merge holding no
     finding, and a fast-forward, which makes no merge commit, print nothing. Git ignores the exit code, which is
-    `check`'s. The request is the one `tessr check --tree HEAD` sends, so the verdict is that command's."""
-    read = Git(client.worktree).run("rev-parse", "HEAD^1", "HEAD^2", "ORIG_HEAD")
+    `check`'s. The request is the one `tessr check --tree HEAD` sends, so the verdict is that command's. A squash, for
+    which git runs this hook too, is `_squash_staged`'s."""
+    from .rewrite_hook import holds_squash
+
+    if holds_squash(git):
+        return _squash_staged(reached, git, colour)
+    read = git.run("rev-parse", "HEAD^1", "HEAD^2", "ORIG_HEAD")
     parents = read.text.split() if read.returncode == 0 else []
     if len(parents) != 3 or parents[0] != parents[2]:
         return EXIT_OK
     captured = io.StringIO()
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
-            _, payload = client.request("POST", "/v1/check", {"tree": "HEAD", "changed": False, "fetched": False,
-                                                               "first": True, "index_file": None, **LAZY_FETCH,
-                                                               **VERDICT_FILES})
+            _, payload = reached().request("POST", "/v1/check", {"tree": "HEAD", "changed": False, "fetched": False,
+                                                                  "first": True, "index_file": None, **LAZY_FETCH,
+                                                                  **VERDICT_FILES})
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
             print(colour.errors(str(exc)), file=sys.stderr)
@@ -1812,6 +1912,106 @@ def _post_merge(client: Client, colour: _Colour) -> int:
     print(POST_MERGE_REFUSED)
     print(colour.out.next(POST_MERGE_NEXT))
     return code
+
+
+SQUASH_STAGED = ("tessr: the squash is staged: settle this before you reset, stash or switch branch, since git then "
+                 "forgets the squash and no later check repeats this")
+"""What ends the `post-merge` hook's findings of a squash (ADR-26.2.18)."""
+
+
+def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> int:
+    """What a squash moved, said by the `post-merge` hook as soon as git staged it (ADR-26.2.18), while `SQUASH_MSG` names
+    the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
+    them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
+    from .rewrite_hook import brings_text, judged_tips, visiting
+
+    def waiting(git: Git) -> tuple[list[str], list[str]]:
+        squash = squash_waiting(git)
+        listed = [] if squash is None else squash.tips
+        return listed, judged_tips(git, listed)
+
+    listed, tips = visiting(git, waiting)
+    if git.check("ls-files", "--unmerged", "-z").stdout:
+        if tips or visiting(git, lambda git: brings_text(git, listed)):
+            print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
+                  + colour.out.next("resolve it and stage it, then: tessr check --tree staged", "  "))
+        return EXIT_OK
+    if not tips:
+        return EXIT_OK
+    answer, code = _judged_rewrite(reached, tips, "squash", colour, "tessr: what this squash moved is not checked: once the "
+                                   "above is settled, run: tessr check --tree staged --was {}")
+    if answer is not None:
+        said = answer.get("rewritten", {})
+        for notice in rewrite_notices(said, colour.out, said.get("positions", [])):
+            print(notice)
+        if answer["errors"]:
+            print(SQUASH_STAGED)
+    return code
+
+
+def _judged_rewrite(reached: Callable[[], Client], tips: list[str], word: str, colour: _Colour, unchecked: str
+                    ) -> tuple[dict[str, Any] | None, int]:
+    """The answer of `/v1/rewritten` on the old tips `tips`, its findings printed, and the hook's exit code. Where
+    nothing could be judged, or no engine be reached, its refusal and, per old tip, `unchecked`, the line that names the
+    command which asks again; the answer is then None."""
+    try:
+        _, answer = reached().request("POST", "/v1/rewritten", {"was": tips, "rewrite": word})
+        errors, code = answer["error"] if "error" in answer else answer["errors"], answer["exit"]
+        judged = answer.get("judged") is True
+    except (TesseraError, Uninstalled) as caught:
+        exc = caught if isinstance(caught, TesseraError) else uninstalled(caught)
+        judged, errors, code = False, exc.to_json(), exc.exit_code
+    if errors:
+        print(colour.errors(rendered(errors, CHECK_SUGGESTS)))
+    if judged:
+        return answer, code
+    for tip in tips:
+        print(unchecked.format(tip[:12]))
+    return None, code
+
+
+def anchor_notice(positions: list[str], paint: _Paint) -> str:
+    """What is said once of the items that hold their Address by their place in a list, of those a hook's finding names
+    or lines alike cite (ADR-6.2, ADR-26.2.18): the Anchor that would keep the citations on them."""
+    first, others = positions[0], len(positions) - 1
+    said = f"{first} and {others} more are positions in lists" if others else f"{first} is a position in a list"
+    return (f"tessr: {paint.notice('anchor')}: {said}, so an item inserted above moves "
+            f"{'them' if others else 'it'}: an Anchor, written {{#<name>}} before the item's text, keeps its citations "
+            "on it")
+
+
+def _post_rewrite(reached: Callable[[], Client], git: Git, colour: _Colour, word: str) -> int:
+    """`tessr system post-rewrite <word>` (ADR-26.2.18), the hook git runs once a rebase or an amend is made: the
+    findings `HEAD` gets when it is told the old tips and not without them (`/v1/rewritten`), the notices beside them,
+    then one line that says whether a later check repeats them. It asks the engine nothing where git alone shows that no
+    Citation moved, and prints nothing where nothing is found; where the engine cannot judge, or cannot be reached, its
+    refusal and, per old tip, the command that asks again. Git shows the output and ignores the exit code."""
+    from .rewrite_hook import judged_tips, old_tips, visiting
+
+    tips = visiting(git, lambda git: judged_tips(git, old_tips(git, word, _given())))
+    if not tips:
+        return EXIT_OK
+    answer, code = _judged_rewrite(reached, tips, word, colour, f"tessr: the {word} is made, and what it moved is not "
+                                   "checked: once the above is settled, run: tessr check --was {}")
+    if answer is None:
+        return code
+    said = answer.get("rewritten", {})
+    for notice in rewrite_notices(said, colour.out, said.get("positions", [])):
+        print(notice)
+    if answer["errors"]:
+        print(f"tessr: the {word} is made, and no later check repeats this: settle it before you push" if answer["once"]
+              else f"tessr: the {word} is made: settle this before you push")
+    return code
+
+
+def _given() -> bytes:
+    """The standard input of a hook, read to its end; one that is closed, or not open for reading, gives nothing."""
+    if sys.stdin is None:
+        return b""
+    try:
+        return sys.stdin.buffer.read()
+    except OSError:
+        return b""
 
 
 def _stdin_text(command: str, refused: str, next_action: str) -> str:
@@ -2272,7 +2472,8 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            lines.append(from_top(f"if this clear was a mistake: {payload['undo']}", paint.top))
+            where = "" if payload["phase"] == "tree" else f", on an up-to-date {operand(payload['branch'])} with nothing uncommitted"
+            lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
         lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]
         if payload.get("free") is not None:
@@ -2629,15 +2830,17 @@ def stamp_line(coordinate: dict[str, Any] | None, payload: dict[str, Any], ledge
 
 def _tree_part(coordinate: dict[str, Any]) -> str:
     """The stamp line's tree (ADR-26.2.20): `commit <12 hex>`, or the tree and the first 12 hex digits of `HEAD`, the
-    count and digest of the paths that differ when one does, then the file `check --propose` judged."""
+    count and digest of the paths that differ when one does, then the file `check --propose` judged, or the old tip
+    `--was` named."""
     if coordinate["tree"] == "commit":
         return coordinate_text(coordinate) if coordinate["commit"] is None \
-            else f"commit {coordinate['commit'][:CONFIGURATION_HEX]}"
+            else f"commit {coordinate['commit'][:CONFIGURATION_HEX]}{wire.was_text(coordinate)}"
     text = f"{coordinate['tree']} {coordinate['head'][:CONFIGURATION_HEX]}"
     if coordinate["differ"]:
         text += f", {quantity(coordinate['differ'], 'path differs', 'paths differ')} ({coordinate['digest']})"
     proposed = coordinate.get("proposed")
-    return text + (f", proposed {proposed['path']} {proposed['blob'][:CONFIGURATION_HEX]}" if proposed else "")
+    return text + (f", proposed {proposed['path']} {proposed['blob'][:CONFIGURATION_HEX]}" if proposed else "") \
+        + wire.was_text(coordinate)
 
 
 def _configuration_part(payload: dict[str, Any]) -> str:
@@ -3080,7 +3283,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
                           *(foreign_hook_notice(path, paint, {item["path"]: item for item in payload.get("lost", ())},
-                                                path in payload.get("crlf", ()))
+                                                path in payload.get("crlf", ()),
+                                                {item["path"]: item for item in payload.get("stops", ())})
                             for path in payload.get("foreign", ())),
                           *(wire.fetch_lines_text(payload["fetch"], bool(payload.get("plan")), every=True)
                             if "fetch" in payload else ()),
@@ -4200,6 +4404,46 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
 
 
+def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
+    """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
+    out = []
+    for item in said.get("alike", ()):
+        count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
+        count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")
+        why = (f"the history of {was[0]} cites more than one section on {'it' if count == 1 else 'each'}"
+               if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
+               f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
+               else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
+        files = " ".join(map(operand, item["files"]))
+        out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
+                   f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
+                       "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))
+    return out
+
+
+def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | None = None) -> list[str]:
+    """What `check` and the hooks say beside the findings of a work git rewrote (ADR-6.2): that each choice takes every
+    line; the lines not judged; the right lines a later check refuses; the commits a squash lists that this clone
+    lacks; the lines it keeps; and the Anchor for `positions`, by default the items the lines not judged cite."""
+    out = [f"tessr: {paint.notice('rewrite')}: {EACH_CHOICE}{said['whole']} it"] if said.get("whole") else []
+    out += alike_notices(said, paint)
+    for item in said.get("right", ()):
+        out.append(f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} still names "
+                   f'"{item["title"]}", as in {item["was"][:12]}, but every later check refuses it and tessr fix would '
+                   f'make it wrong: your {item["word"]} put this line before the change that gives "{item["title"]}" that '
+                   "address\n" + paint.next("write this line with one more word, and commit it", "  "))
+    if said.get("absent"):
+        out.append(f"tessr: {paint.notice('squash')}: this squash lists "
+                   f"{', '.join(commit[:12] for commit in said['absent'])}, which this clone does not hold: what it "
+                   "moved in the citations of that work is not checked")
+    for item in said.get("kept", ()):
+        out.append(f"tessr: {paint.notice('squash')}: {quantity(item['lines'], 'line', 'lines')} that this squash moved "
+                   f"{'is' if item['lines'] == 1 else 'are'} kept as written\n" + paint.next(
+                       f"to be asked again: tessr check --tree staged --was {item['was'][:12]}", "  "))
+    offered = said.get("unproved", []) if positions is None else positions
+    return [*out, anchor_notice(offered, paint)] if offered else out
+
+
 def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each run of numbers that a grant, or its plan, stepped over because a Ledger head git still
     holds records them (ADR-2.2); a validation's are its sync's."""
@@ -4489,13 +4733,13 @@ def _shell_quoted(path: str) -> str:
 
 def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
                   paint: _Paint) -> list[str]:
-    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv` for an
+    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv -n` for an
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
     lines = [(item["from"], "  rename: " + _moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + ("git mv" if item["tracked"] else "mv")
-        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top)) for item in renames]
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(
+            item["tracked"], f"-- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}"), paint.top)) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
@@ -4860,6 +5104,9 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if command == "check" and payload.get("debt_grown", {}).get("files"):
                 print("\n".join(debt_grown_notice(payload["coordinate"], item, colour.err)
                                 for item in payload["debt_grown"]["files"]), file=sys.stderr)
+            if command == "check":
+                for notice in rewrite_notices(payload.get("rewritten", {}), colour.out):
+                    print(notice)
             if payload.get("drafts") is not None:
                 print(draft_notice(payload["drafts"], colour.out))
             for item in payload.get("unfollowed", []):
@@ -5103,6 +5350,8 @@ HOOK_WRITES = frozenset({"mint", "sync", "adopt", "relink", "fix", "fix renumber
 whether or not standard error is a terminal, and on a terminal only under `--plan`, which writes nothing
 (ADR-26.2.24.5)."""
 HOOK_PATH = "hooks/pre-commit"
+UNHOOKED = "no pre-commit hook: its commits are not checked"
+UNTOLD = "no post-rewrite hook: what a rebase moves is not checked"
 
 
 def _refused_early(refused: TesseraError, words: list[str]) -> int:
@@ -5127,38 +5376,52 @@ def _version(words: list[str]) -> int:
     return EXIT_OK
 
 
-def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path) -> bool:
-    """Whether this run names `tessr setup hooks` after its output (ADR-26.2.16, ADR-26.2.24.5): a command of
+def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path) -> str | None:
+    """What this run says before it names `tessr setup hooks` after its output (ADR-26.2.16, ADR-26.2.24.5): a command of
     `HOOK_WRITES` that wrote, whatever standard error is; one of `HOOK_READS`, `check` not on the staged tree, or of
-    `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; in a clone
-    where `git rev-parse --git-path hooks/pre-commit` names no file. The line is the CLI door's: no engine request
-    carries it."""
+    `HOOK_WRITES` under `--plan`, with standard error a terminal; never under `--json` or after a refusal; `UNHOOKED` in
+    a clone where `git rev-parse --git-path hooks/pre-commit` names no file, `UNTOLD` in one whose pre-commit hook is
+    Tessera's and which has no post-rewrite hook, as an earlier build left it (ADR-26.2.18). None otherwise. The line is
+    the CLI door's: no engine request carries it."""
     if args.json or "error" in payload or command not in HOOK_READS | HOOK_WRITES:
-        return False
+        return None
     wrote = command in HOOK_WRITES and not getattr(args, "plan", False)
     if not wrote and not is_terminal(sys.stderr):
-        return False
+        return None
     if command == "check" and args.tree == "staged":
-        return False
+        return None
     hook = worktree / Git(worktree).check("rev-parse", "--git-path", HOOK_PATH).text.strip()
-    return not (os.path.isfile(hook) or os.path.islink(hook))
+    if not (os.path.isfile(hook) or os.path.islink(hook)):
+        return UNHOOKED
+    told = hook.with_name(wire.POST_REWRITE)
+    if os.path.isfile(told) or os.path.islink(told):
+        return None
+    from ..foundation import ownfiles
+
+    try:
+        script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
+    except ownfiles.LeadsOut:
+        return None
+    return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
                  colour: _Colour) -> None:
     """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it."""
-    if _unhooked(command, args, payload, worktree):
+    said = _unhooked(command, args, payload, worktree)
+    if said is not None:
         sys.stdout.flush()
-        print(_hook_notice(colour.err), file=sys.stderr)
+        print(_hook_notice(said, colour.err), file=sys.stderr)
 
 
 def foreign_hook_notice(path: str, paint: _Paint, lost: dict[str, dict[str, Any]] | None = None,
-                        crlf: bool = False) -> str:
+                        crlf: bool = False, stops: dict[str, dict[str, Any]] | None = None) -> str:
     """What `tessr setup hooks`, and every step that installs the hooks, prints at a hook Tessera did not write whose
     lines do not carry the gate's verdict (ADR-26.2.18): it is kept, and the notice names why and the one edit. A
     hook holding a carriage return, which git cannot run as written (`crlf`); a gate line that is not the hook's first
-    command in one of two exact forms (`lost`), named by its `line` and `runs` alone, the hook never read again; else
-    the line that runs the gate from that hook or its manager."""
+    command in an exact form (`lost`), named by its `line` and `runs` alone, the hook never read again; one that ends the
+    hook at a finding, with commands below it (`stops`); else the line that runs the gate from that hook or its
+    manager."""
     item = (lost or {}).get(path)
     if crlf:
         return (f"tessr: {paint.notice('hook')}: {path}: its lines end in CR LF, which the shell cannot run as written\n"
@@ -5166,15 +5429,19 @@ def foreign_hook_notice(path: str, paint: _Paint, lost: dict[str, dict[str, Any]
     hook = PurePosixPath(path).name
     if item is not None:
         return (f"tessr: {paint.notice('hook')}: {path}:{item['line']}: this line runs {item['runs']}, but only the "
-                f"hook's first command, in one of two exact forms, is known to run with its verdict\n"
+                f"hook's first command, in an exact form, is known to run with its verdict\n"
                 f"{paint.next(wire.hook_lost_next(hook), '  ')}")
+    ending = (stops or {}).get(path)
+    if ending is not None:
+        return (f"tessr: {paint.notice('hook')}: {path}:{ending['line']}: this line ends the hook at a finding, and the "
+                f"commands below it do not run\n{paint.next(wire.hook_stops_next(hook), '  ')}")
     return (f"tessr: {paint.notice('hook')}: {path}: a {hook} hook Tessera did not write, and tessr cannot see whether "
             f"it runs {wire.hook_run(hook)}: {wire.HOOK_CHECKS[hook]} checked here only if it does\n"
             f"{paint.next(wire.hook_gate_next(hook), '  ')}")
 
 
-def _hook_notice(paint: _Paint) -> str:
-    return (f"tessr: {paint.notice('hook')}: this clone has no pre-commit hook: its commits are not checked\n"
+def _hook_notice(said: str, paint: _Paint) -> str:
+    return (f"tessr: {paint.notice('hook')}: this clone has {said}\n"
             f"{paint.next('tessr setup hooks', '  ')}")
 
 
@@ -5241,7 +5508,7 @@ def _is_command(root: _Parser, word: str) -> bool:
     return parser is not root
 
 
-FIX_VALUED = ("--color",)
+FIX_VALUED = ("--color", "--was")
 """The options of `tessr fix` that take a value, which is no path operand."""
 
 
@@ -5414,13 +5681,20 @@ def _run(argv: list[str] | None) -> int:
         from .client import Client, clone_header  # here: `--version`, `help` and a refusal never reach an engine
 
         located = _located(command, typed, args.kb if command in KB_NAMED else None)
-        client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                           **clone_header(located.clone)}, located.kb,
-                        git_dir=located.git_dir)
+
+        def reached() -> Client:
+            return Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
+                                             **clone_header(located.clone)}, located.kb, git_dir=located.git_dir)
+
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
+        if command == "system post-merge":
+            return _post_merge(reached, Git(located.worktree), colour)
+        if command == "system post-rewrite":
+            return _post_rewrite(reached, Git(located.worktree), colour, args.word)
+        client = reached()
         if command == "system engine status":
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":
@@ -5434,8 +5708,6 @@ def _run(argv: list[str] | None) -> int:
             return _pre_commit(client, colour)
         if command == "system pre-merge-commit":
             return _pre_commit(client, colour, history=False)
-        if command == "system post-merge":
-            return _post_merge(client, colour)
         if command == "kb export":
             from ..kb.export import export
             return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))

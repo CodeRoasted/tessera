@@ -77,9 +77,9 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, adoption, operand, quoted)
+                                 TesseraError, adoption, operand, quoted, renaming)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, commit_staged, land, stage
+from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -111,6 +111,7 @@ from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignC
 from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
 from .held import Held
 from .links import Untracked, judge_links, unjudged
+from .rewritten import Rewriting, Told
 from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
@@ -283,6 +284,9 @@ class Snapshot:
     scopes: dict[str, str | None] = field(default_factory=dict)
     """Each foreign scope the judgement cited, by the coordinate of its store it read (`scopes.coordinate`, ADR-33.2.4),
     None for one never fetched: a lazy fetch that leaves each equal moved nothing of them."""
+    reach: "Reach | None" = None
+    """What the judgement read before its citations: a second one of the same tree in the same request reads it no second
+    time."""
 
 
 STATED = "stated"
@@ -399,6 +403,10 @@ class Outcome:
     `policy.adopt_on_commit` outside a schema bump (ADR-26.2.13): neither counted nor listed, as `check --propose` reads
     them; on the wire as `adopt`, `{"count"}`, only when it counts one."""
 
+    rewritten: dict[str, Any] = field(default_factory=dict)
+    """What the judgement of a rewritten work says beside its findings (`rewritten.Rewriting.notices`, ADR-6.2); on the
+    wire only when it says something."""
+
     @property
     def findings_exit(self) -> int:
         """The findings' greatest exit code, the Unfinished ones aside: `tessr fix`'s, which keeps its own exit
@@ -487,6 +495,8 @@ class Outcome:
             out["outcome_lists"] = self.outcome_lists
         if self.outcome_held is not None:
             out["outcome_held"] = self.outcome_held
+        if self.rewritten:
+            out["rewritten"] = self.rewritten
         return out
 
 
@@ -774,12 +784,14 @@ class Landing:
     """Where the user stands, for the `next:` of a refusal that splits a configuration change (ADR-8.2, the rows of
     ADR-26.2.19's table): the allocator `remote` ("" in Local mode), the default `branch`, whether it is checked out,
     and the configuration of the commit beneath the judged tree, flattened (`_flat`), empty for a commit judged
-    itself or for none: a part that commit holds is committed, and lands by its push alone."""
+    itself or for none: a part that commit holds is committed, and lands by its push alone; and the git `operation`
+    under way whose commit a staged tree would be (ADR-26.2.24.2), empty for none."""
 
     remote: str
     branch: str
     on_default: bool
     head: dict[tuple[str, ...], Any]
+    operation: str = ""
 
 
 def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
@@ -788,7 +800,8 @@ def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     checked_out = current.text.strip() if current.returncode == 0 else None
     beneath = tree.commit if tree.kind in ("index", "worktree") and tree.commit is not None else None
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
-    return Landing(remote, branch, checked_out == branch, head)
+    return Landing(remote, branch, checked_out == branch, head,
+                   index_changes(git).operation if tree.kind == "index" else "")
 
 
 def _changed_key(change: str) -> str:
@@ -842,6 +855,17 @@ def _committed(where: Landing, name: str) -> str:
         else f"commit {name}"
 
 
+def out_of_operation(where: Landing, split: str) -> str:
+    """`split`, the `next:` of a refusal that splits a change, after the way out of the git operation under way, if any:
+    git commits no part of one (ADR-26.2.24.2)."""
+    operation = where.operation
+    if not operation:
+        return split
+    return (f"if you staged a change of your own in this {operation}: take it out of the index, keep what the {operation} "
+            f"brought, finish the {operation}, then commit that change alone; if the {operation} brought it all: undo "
+            f"the {operation}, then {split}")
+
+
 def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]]],
                judged: dict[str, dict[str, Any]]) -> str:
     """The `next:` of a refusal that splits a configuration change (ADR-8.2): `parts` in their order, each but the last
@@ -849,13 +873,14 @@ def split_next(where: Landing, parts: list[tuple[str, frozenset[tuple[str, ...]]
     already holds is landed by its push alone, since a part lands once the Desired state holds it."""
     names = [name + (" alone" if position < len(parts) - 1 else "") for position, (name, _) in enumerate(parts)]
     if not where.on_default or not where.remote:
-        return ", then ".join([lands_as(where, names[0]), *names[1:]])
+        return out_of_operation(where, ", then ".join([lands_as(where, names[0]), *names[1:]]))
     later = ", then ".join(f"commit {name} and push it" for name in names[1:])
     now = _flat(judged[REGISTRIES_FILE])
     first, keys = parts[0]
     if keys and all(where.head.get(path) == now.get(path) for path in keys):
-        return f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}"
-    return f"{lands_as(where, names[0])}, then {later}"
+        return out_of_operation(
+            where, f"land {first}, already committed: git push {operand(where.remote)} {operand(where.branch)}; {later}")
+    return out_of_operation(where, f"{lands_as(where, names[0])}, then {later}")
 
 
 def _flat(node: Any, path: tuple[str, ...] = ()) -> dict[tuple[str, ...], Any]:
@@ -1309,9 +1334,10 @@ def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[s
 def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
     """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
     so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
-    where the user stands (`split_next`), the other files after it."""
-    return tuple(listed), split_next(where, [(REGISTRIES_FILE, frozenset()), ("the other files", frozenset())],
-                                     {REGISTRIES_FILE: {}})
+    where the user stands (`split_next`), the other files after it, whatever git operation is under way, since the
+    notice refuses nothing."""
+    return tuple(listed), split_next(replace(where, operation=""), [
+        (REGISTRIES_FILE, frozenset()), ("the other files", frozenset())], {REGISTRIES_FILE: {}})
 
 
 TREE_NAMES = {"index": "staged", "worktree": "worktree", "commit": "commit"}
@@ -2853,7 +2879,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         entry = judgement.entries[number]
         if entry.state == UNBOUND:
             landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-            unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+            unbound = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
             conflict = (relinking or {}).get(entry.entry_id)
             out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
@@ -2908,12 +2934,13 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
-    move = "mv" if isinstance(tree, WorktreeTree) and not tree.tracked(entry.path) else "git mv"
+    move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path),
+                    f"{operand(entry.path)} {operand(recorded)}")
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
-                      posixpath.basename(entry.path), f"move it back: {move} {operand(entry.path)} {operand(recorded)}",
+                      posixpath.basename(entry.path), f"move it back: {move}",
                       path=entry.path)
 
 
@@ -3250,10 +3277,12 @@ def in_flight_registries(git: Git, tree: Tree) -> dict[str, Registry]:
 class Placed:
     """Where a staged tree's candidates of the route stand (ADR-8.2 as amended on 2026-12-08): whether a path's index
     bytes differ from `HEAD`'s, or `HEAD` lacks it (`staged`), and, by Registry, the candidates `HEAD`'s tree holds
-    (`held`), read once asked."""
+    (`held`), read once asked; and whether the index holds the configuration's change and nothing else, the paths given
+    aside, with no git operation under way (`alone`), so that a commit of the whole index holds that change alone."""
 
     staged: Callable[[str], bool]
     held: Callable[[Registry], frozenset[str]]
+    alone: Callable[[list[str]], bool]
 
 
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
@@ -3295,7 +3324,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
         restored = ([registry.path] if staged else []) if registry.is_file else staged
         carried = [member for member in members if member in placed.held(registry) and member not in landed(registry)]
-        routes[key] = in_flight_route(key, restored, carried, adopted, where)
+        routes[key] = in_flight_route(key, restored, carried, adopted, where, placed.alone(restored))
     out = []
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
@@ -3312,7 +3341,7 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
     """Where the staged tree `tree`'s candidates stand against `HEAD` (`Placed`): with no `HEAD`, every path is staged
     and `HEAD` holds no candidate."""
     if tree.commit is None:
-        return Placed(lambda path: True, lambda registry: frozenset())
+        return Placed(lambda path: True, lambda registry: frozenset(), lambda restored: False)
     staged = changed_paths(git, tree, tree.commit) or set()
     held: dict[str, frozenset[str]] = {}
 
@@ -3322,7 +3351,8 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
                                                  index).candidates)
         return held[registry.key]
 
-    return Placed(staged.__contains__, at_head)
+    return Placed(staged.__contains__, at_head, lambda restored: staged - {*restored} == {REGISTRIES_FILE}
+                  and not under_way(git, True))
 
 
 def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
@@ -3352,7 +3382,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
             renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
-            out[key] = f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, then make this change again"
+            out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
+                                               "then make this change again")
             continue
         held = judge(git, registry, None, beneath, index).candidates
         alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
@@ -3365,8 +3396,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
             change = f"this change without the {noun} {rows} of {operand(registry.path)}"
             said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
-            out[key] = f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else \
-                land(change, where.remote, where.branch, adopt, said)
+            out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
+                                        land(change, where.remote, where.branch, adopt, said))
             continue
         patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
         out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
@@ -3396,12 +3427,18 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
 
-def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
+def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing,
+                    alone: bool) -> str:
     """The route of `in_flight_nexts` for Registry `key` in a staged tree (ADR-8.2 as amended on 2026-12-08): unstage
     `restored`, when it names any, and commit the storage change; then land it: without `carried`, the candidates
     `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
-    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
+    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it. Where the index holds anything
+    else, or a git operation is under way (not `alone`), a commit of the whole index would take it, so the landing is
+    words (ADR-26.2.24.2)."""
+    if not alone:
+        route = f"land the change to registries.{key}.storage alone"
+        return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
     restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
     commit = restore + commit_staged(f"Change the storage of {key}")
     adopt = adoption(*adopted) if adopted else None
@@ -4675,19 +4712,21 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
                     tree: Tree, table: CitationTable, judgements: dict[str, Judgement],
                     judge_tree: Callable[[Registry, Tree], Judgement], routed: list[Citation],
                     located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                    behind: list[Citation] | None = None) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
+                    behind: list[Citation] | None = None, rewriting: Rewriting | None = None
+                    ) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
     """The refusals the identity of cited sections gives the `ROUTED` citations of `table` (`entry_verdict`):
     `E-CITE-SECTION` for an address no node of the judged tree holds and that did not resolve where its line was
     introduced, the judge's own verdict otherwise, and the judge's run-level errors; and the same refusals of each
     citation of `behind`, a section citation whose one verdict is `E-CITE-FROM` (ADR-8.2), kept apart, by citation:
     the verdicts after it in order, its `E-CITE-STALE` rewrite `tessr fix`'s, and what an ignore entry accepting the
-    `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`)."""
+    `E-CITE-FROM` leaves shown. `located`: the identity baselines the request has located (`identity.CitationJudge`);
+    `rewriting`, the old tips of a work git rewrote, whose lines are read where they were written (ADR-6.2)."""
     behind = behind or []
     if not routed and not behind:
         return [], {}
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     keep = set(routed) | set(behind)
-    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located)
+    judge_ = identity.CitationJudge(git, index, state, heads, judge_tree, located, rewriting)
     report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
     after: dict[Citation, list[Diagnostic]] = {}
@@ -4711,6 +4750,25 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
         else:
             out += found
     return out, after
+
+
+def second_document(state: DesiredState, judgements: dict[str, Judgement], errors: list[Diagnostic]) -> str | None:
+    """The first id that a document `errors` refuses `E-ENTRY-UNREGISTERED` states while another document holds it."""
+    refused = {error.path for error in errors if error.code == "E-ENTRY-UNREGISTERED"}
+    for key, registry in state.registries.items():
+        judgement = judgements[key]
+        for member in judgement.unregistered:
+            if (registry.path if registry.is_file else member) not in refused:
+                continue
+            if registry.is_file:
+                row = judgement.rows.find(registry.locator(member)[len(LOCATOR_MARK):])
+                number = row.number if row is not None else None
+            else:
+                number = registry.template.parse(registry.locator(member)).number
+            entry = judgement.entries.get(number) if number is not None else None
+            if entry is not None and entry.resolves:
+                return entry.entry_id
+    return None
 
 
 def named_by_number(named: NamesJudgement, state: DesiredState, number: int) -> tuple[str | None, str | None]:
@@ -4752,7 +4810,8 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                       historic: bool = False, lasting: bool | None = None, named: NamesJudgement | None = None,
                       branch: Callable[[], bool] = lambda: False, fetched: bool = False,
                       located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
-                      ignoring: bool = False, skipped: set[tuple[str, str]] | None = None) -> list[Diagnostic]:
+                      ignoring: bool = False, skipped: set[tuple[str, str]] | None = None,
+                      rewriting: Rewriting | None = None) -> list[Diagnostic]:
     """C4: one verdict per address citation of `table`, `entry_verdict`'s, the routed ones judged by
     `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had: a
     provisional id is one in every tree, and no cite-from policy judges. `lasting` (by default, a staged tree or a
@@ -4768,7 +4827,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
     rewrite among them (ADR-8.2). With `skipped`, the merge hook's judgement (ADR-26.2.18), the `ROUTED` citations
     get no verdict and are added to it, each its path and its Address: every verdict the identity of cited sections gives
     reads the commit that wrote a line, a Citation naming no node of the tree among them, whose code depends on when its
-    line was written."""
+    line was written. `rewriting`, as `routed_verdicts` reads it."""
     prefixes = {registry.prefix: registry for registry in state.registries.values()}
     out: list[Diagnostic] = []
     routed: list[Citation] = []
@@ -4893,7 +4952,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
 
         out += name_verdicts(table, named, lasting, chain)
     judged, after = routed_verdicts(git, index, state, heads, tree, table, judgements, judge_tree, routed, located,
-                                    list(behind)) if skipped is None else ([], {})
+                                    list(behind), rewriting) if skipped is None else ([], {})
     if skipped is not None:
         skipped |= {(citation.path, citation.address) for citation in [*routed, *behind]}
     for citation, then in after.items():
@@ -5213,7 +5272,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         plan_shapes: bool = False, gate: bool = True, snapshot: Snapshot | None = None,
         reach: "Reach | None" = None, only: frozenset[str] | None = None, first: bool = False,
         refreshed: bool = False, validating: bool = False, history: bool = True, editor: bool = False,
-        asked: "Asked | None" = None, looked: bool = False) -> Outcome:
+        asked: "Asked | None" = None, looked: bool = False, was: Told | None = None) -> Outcome:
     """`check` over one judged tree; without `history`, the merge hook's judgement (ADR-26.2.18), no verdict that reads
     the commit that wrote a line: neither the identity of cited sections (`citation_verdicts`) nor the landing step
     (`landing_lines`); `validating`, the validation's own judgement of the working tree
@@ -5246,7 +5305,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     the tree a caller already made (`POST /v1/graph`, ADR-30.2.1), is judged in place of a new one, so the verdicts
     are of the tree, configuration and Ledger view the caller read. `only`, the reading of whole files of `debt_growth`
     and `given_before`, judges the citations and links located in those paths alone, with no growth of its own, and no
-    stale entry but where `asked`."""
+    stale entry but where `asked`. `was`, the old tips of a work git rewrote (`--was`, the `post-rewrite` hook), in
+    place of those a squash not yet committed names (ADR-6.2, `rewritten`); read with `history` alone."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
                       snapshot.tree if snapshot is not None else None, first=first, observed=refreshed or fetched and looked)
@@ -5261,7 +5321,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         coordinate = stamp(git, tree, state) if tree is not None else {"tree": "commit", "commit": None}
         if proposed is not None and tree is not None:
             coordinate["proposed"] = {"path": proposed, "blob": tree.blobs([proposed])[proposed]}
-    taken = Snapshot(tree, coordinate, state) if tree is not None and state is not None else None
+    taken = Snapshot(tree, coordinate, state, reach=reach) if tree is not None and state is not None else None
     said = STATED if fetched else None
     if reach.stop == STOP_CONFIGURATION:
         return Outcome(coordinate, {}, _sorted(errors), arms, fetched=said, snapshot=taken)
@@ -5303,7 +5363,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     memo.update({(key, id(tree)): judgement for key, judgement in judgements.items()})
     if projection.table is None:
         table = citation_table(git, tree, state, index, judgements,
-                               list(state.former_prefixes()))
+                               list(state.former_prefixes()), within=only if asked is None else None)
+    rewriting = Rewriting(git, tree, table, was) if asked is None and history else None
     table = foreign_scopes.with_foreign_names(git, index, state, table)
     changed: set[str] | None = None
     touched: frozenset[str] | None = None
@@ -5517,7 +5578,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
-                                skipped=skipped)
+                                skipped=skipped, rewriting=rewriting)
     if moves.present:
         errors += moves_errors(state, moves, drafted(), judgements)
     if projection.drafted is not None:
@@ -5578,6 +5639,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                and error not in foreign_findings]
     kept = [error for error in kept if not (allows_unfinished and allowed_unfinished(error, drafted))
             or error in foreign_findings]
+    if rewriting is not None:
+        kept = rewriting.settled(kept, second_document(state, judgements, kept))
     listing = None if not lists.present else (ignore.TREE if lists.list_only else ignore.INTERSECTION)
     counted = len(drafted().stated - set(drafted().granted) - drafted().lined) + len(adopting) + drafted_names \
         if branch is not None else 0
@@ -5608,6 +5671,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
                    foreign=foreign, adopts=len(hooked or ()), directives=directed, missing=projection.missing(state),
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
+                   rewritten=rewriting.notices(kept) if rewriting is not None else {},
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)
                    and projected_only(git, state, named))

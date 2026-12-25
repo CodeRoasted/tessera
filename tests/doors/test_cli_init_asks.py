@@ -646,7 +646,7 @@ def test_ac374_the_plan_uncommented_gives_the_terminals_configuration_and_saved_
     done = asked(world, twin, ((PROJECT, ""), (SCOPE, ""), (DN_QUESTION, "declare"), ("  key [dn]", ""),
                                ("  prefix [DN]", ""))).finish()
     assert done.code == 0, done.shown()
-    for hook in ("pre-commit", "pre-merge-commit", "post-merge"):
+    for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"):
         (twin / ".git/hooks" / hook).unlink()  # the terminal's draft wrote them (AC-421); the saved plan's clone has none
     world.git(twin, "config", "--local", "--unset-all", "remote.origin.fetch", "refs/tessera/")  # and its fetch lines
     (repo / ".tessera").mkdir()

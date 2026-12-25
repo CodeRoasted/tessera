@@ -37,7 +37,7 @@ from ..foundation import landing as landings, objectview
 from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
-from ..foundation.wire import HOOK_CHECKS, hook_guards
+from ..foundation.wire import HOOK_CHECKS, hook_exec, hook_guards
 from ..registries import agents, attributes, fetchlines, ledger, moves
 from ..registries.converge import granted_nothing
 from ..registries.entries import PENDING, judge, stated_numbers
@@ -65,9 +65,9 @@ def hook_script(hook: str) -> re.Pattern[str]:
     or without it, the three-line form an earlier build wrote (AC-463); its gate line its own command, or, in the
     `pre-merge-commit` hook, `tessr system pre-commit`, which an earlier build wrote there."""
     guards = "|".join(re.escape(guard) for guard in hook_guards(hook))
-    commands = "|".join(re.escape(command) for command in {hook, *(("pre-commit",) if hook == "pre-merge-commit" else ())})
+    lines = "|".join(re.escape(hook_exec(command)) for command in {hook, *(("pre-commit",) if hook == "pre-merge-commit" else ())})
     return re.compile(rf"#!/bin/sh\n# Tessera {re.escape(hook)} hook \(tessr [^)\n]*\); edits are replaced\.\n"
-                      rf"(?:(?:{guards})\n)?exec tessr system (?:{commands})\n")
+                      rf"(?:(?:{guards})\n)?(?:{lines})\n")
 
 
 @dataclass(frozen=True)
@@ -723,12 +723,14 @@ class Clear:
         landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
         return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
-    @staticmethod
-    def _tree_undo(plan: Plan) -> str | None:
-        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so each tracked file the run wrote
-        or removed is put back as `HEAD` holds it, by its name, and no other (ADR-26.2.24.2), then the hooks it removed
-        are written again. None when it did neither."""
-        steps = [landings.put_back(edit.path for edit in plan.tracked)] if plan.tracked else []
+    def _tree_undo(self, plan: Plan) -> str | None:
+        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so what the run wrote or removed in
+        each tracked file, by its name, is applied in reverse, which git refuses over later work (`landings.undone`), then
+        the hooks it removed are written again. None when it did neither."""
+        steps = []
+        if plan.tracked:
+            tree, commit = (self.git.check(*asked).text.strip() for asked in (("write-tree",), ("rev-parse", "HEAD")))
+            steps.append(landings.undone((edit.path for edit in plan.tracked), tree, commit))
         return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
 
     def _undo(self, plan: Plan) -> str | None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
@@ -13,8 +14,10 @@ AGAIN = "and run it again"
 NAMED_DOCUMENTS = 10
 """The most documents of one folder that a commit always names one by one (ADR-26.2.19)."""
 MARKDOWN = ".md"
-WAITING = {"MERGE_HEAD": "merge", "CHERRY_PICK_HEAD": "cherry-pick"}
-"""What waits for its commit, by the file of a git directory that says so."""
+HEADS = {"MERGE_HEAD": "merge", "CHERRY_PICK_HEAD": "cherry-pick", "REVERT_HEAD": "revert"}
+"""The operation under way, by the file of a git directory that names its commit."""
+UNMERGED = frozenset({b"DD", b"AU", b"UD", b"UA", b"DU", b"AA", b"UU"})
+"""How `git status` shows a path in conflict."""
 _PATHSPEC_SPECIAL = frozenset("*?[\\")
 
 
@@ -36,15 +39,15 @@ class Changes:
     """What git reports of the working tree: the paths whose index entry differs from `HEAD`'s (`staged`), every path
     untracked or changed, those included (`changed`), each path the index holds renamed, with its name in `HEAD`
     (`renamed`), those neither the index nor the working tree holds any more, which `git add` refuses (`gone`), those the
-    index alone holds, which `git add` takes out of it so that no commit by paths knows them (`dropped`), and the
-    merge or the cherry-pick that waits for its commit, during which git refuses a commit by paths (`waits`)."""
+    index alone holds, which `git add` takes out of it so that no commit by paths knows them (`dropped`), and the git
+    operation under way, empty for none (`operation`)."""
 
     staged: frozenset[str]
     changed: frozenset[str]
     renamed: Mapping[str, str]
     gone: frozenset[str] = frozenset()
     dropped: frozenset[str] = frozenset()
-    waits: str = ""
+    operation: str = ""
 
 
 def changes(git: Git) -> Changes:
@@ -55,11 +58,13 @@ def changes(git: Git) -> Changes:
     gone: set[str] = set()
     dropped: set[str] = set()
     untracked: set[str] = set()
+    conflict = False
     for record in records:
         if not record:
             continue
         index, path = record[:1], record[3:].decode("utf-8", "surrogateescape")
         names = [path]
+        conflict = conflict or record[:2] in UNMERGED
         if b"R" in record[:2] or b"C" in record[:2]:
             source = next(records).decode("utf-8", "surrogateescape")
             if b"R" in record[:2]:
@@ -76,8 +81,31 @@ def changes(git: Git) -> Changes:
             untracked.add(path)
         elif index not in b" !":
             staged.update(names)
-    waits = next((what for name, what in WAITING.items() if (git.git_dir() / name).exists()), "")
-    return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), frozenset(dropped), waits)
+    return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), frozenset(dropped),
+                   under_way(git, bool(staged), conflict))
+
+
+def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
+    """The git operation that its reader has not finished, whose commit is not ours to enter (ADR-26.2.24.2), empty for
+    none: the first that the clone's git directory shows, a squash merge only while something is `staged`, since git
+    leaves its message behind; else `conflict`, where the index holds a path in conflict."""
+    home = git.git_dir()
+    if (home / "rebase-merge").exists():
+        return "rebase"
+    if (home / "rebase-apply").exists():
+        return "git am" if (home / "rebase-apply/applying").exists() else "rebase"
+    for name, operation in HEADS.items():
+        if (home / name).exists():
+            return operation
+    try:
+        listed = (home / "sequencer/todo").read_bytes()
+    except OSError:
+        listed = b""
+    if listed.startswith((b"pick", b"revert")):
+        return "cherry-pick" if listed.startswith(b"pick") else "revert"
+    if staged and (home / "SQUASH_MSG").exists():
+        return "squash merge"
+    return "conflict" if conflict else ""
 
 
 @dataclass(frozen=True)
@@ -94,39 +122,66 @@ def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Fi
     """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
     the command staged itself. A path that is gone takes no `git add`. Where `index` holds a change to any other path,
     the commit names its own, so that what was staged for something else stays staged; with none that git still knows,
-    the `git add` leaves nothing to commit (ADR-26.2.19). A merge that waits for its commit makes it first
-    (`after_merge`), so that a path the index lost is no longer in `HEAD`, and one it holds alone is."""
+    the `git add` leaves nothing to commit (ADR-26.2.19). While a git operation is under way, the commit always names its
+    own; the operation ends first (`after_operation`), so that a path the index lost is no longer in `HEAD`, and one it
+    holds alone is."""
     paths = list(dict.fromkeys(paths))
     added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
     staging = f"git add {_operands(added)}" if added else ""
     line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
-    if index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
+    if not index.operation and index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
         return line
     gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
-    lost = {literal(path) for path in (index.gone if index.waits else index.dropped)}
+    lost = {literal(path) for path in (index.gone if index.operation else index.dropped)} - {*held.named}
     known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in lost]
     return f"{line} -- {_operands(known)}" if known else staging
 
 
-def after_merge(index: Changes, line: str) -> str:
-    """`line`, whole, whose commit no merge or cherry-pick under way may take (ADR-26.2.24.2): that one's own commit
-    first, while it waits; as it is otherwise."""
-    return f"{finish(index.waits)}; then: {line}" if index.waits else line
+def after_operation(index: Changes, line: str) -> str:
+    """`line`, whole, whose commit no git operation under way may take (ADR-26.2.24.2): that operation first, in words,
+    since each ends by a command of its own; `line` as it is with none."""
+    return f"{finish(index.operation)}; then: {line}" if index.operation else line
 
 
-def finish(waits: str) -> str:
-    """The commit of the merge or the cherry-pick that `waits` for it."""
-    return f"finish the {waits} first: git commit --no-edit"
+def finish(operation: str) -> str:
+    return f"finish the {operation} first"
 
 
-def put_back(paths: Iterable[str]) -> str:
-    """The restore of `paths`, each one file of `HEAD`, in the index and the working tree: the undo of what a command
-    wrote there, and of nothing else (ADR-26.2.24.2)."""
-    return f"git restore --staged --worktree -- {_operands(map(literal, paths))}"
+def free(git: Git, path: str) -> bool:
+    """Whether `git checkout <commit> -- <path>` would write over no work (ADR-26.2.24.2): nothing stands at `path` in the
+    working tree, an ignored file and a file in the place of one of its folders included, and the index holds there no
+    version that `HEAD` does not."""
+    place = git.worktree / path
+    for folder in list(place.relative_to(git.worktree).parents)[:-1]:
+        above = git.worktree / folder
+        if os.path.lexists(above) and (above.is_symlink() or not above.is_dir()):
+            return False
+    return not os.path.lexists(place) and not uncommitted(git, path)
+
+
+def uncommitted(git: Git, path: str) -> bool:
+    """Whether the index holds at `path` a version that `HEAD` does not."""
+    shown = git.run("diff-index", "--cached", "--name-status", "--no-renames", "-z", "HEAD", "--", literal(path))
+    return shown.returncode != 0 or any(status != b"D" for status in shown.stdout.split(b"\0")[:-1:2])
+
+
+def undone(paths: Iterable[str], tree: str, commit: str) -> str:
+    """The undo of a command that wrote `paths`, each one file, and staged them on `commit`, the index then `tree`: the
+    change in reverse, which git refuses whole over a later edit of the same lines or one not staged
+    (ADR-26.2.24.2). The refresh keeps git from refusing a file whose date alone changed."""
+    return (f"git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff {tree} {commit} -- "
+            f"{_operands(map(literal, paths))} | git apply --index --whitespace=nowarn")
+
+
+def unmarked(marked: Mapping[str, Iterable[str]]) -> str:
+    """The commands that take the marks that hide a change from git off the files of `marked`, by the option of
+    `git update-index` that takes each off: one command for each, since git reads one of the two options alone."""
+    return " && ".join(f"git update-index {option} -- {_operands(paths)}" for option, paths in marked.items())
 
 
 def commit_staged(message: str) -> str:
-    """The commit of the whole index, the answer to a commit that was refused: what its reader staged for it."""
+    """The commit of the whole index: printed alone only while the index holds nothing else than what its line is about,
+    and no git operation is under way (ADR-26.2.24.2)."""
     return f"git commit -m {operand(message)}"
 
 

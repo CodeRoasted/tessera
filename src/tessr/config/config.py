@@ -18,8 +18,8 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_merge, folder_documents, land,
-                                  literal)
+from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_operation, folder_documents, free, land,
+                                  literal, uncommitted)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
 from ..foundation.runtime import leads_to_file
@@ -1827,7 +1827,12 @@ def source_ref(default_branch: str, remote: str) -> str:
 
 RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
 """`E-CONFIG-SOURCE`'s `next:` for a configuration file deleted from a working tree whose `HEAD` commit holds it
-(ADR-37.2.1)."""
+(ADR-37.2.1), where nothing stands at its path (`free`)."""
+RESTAGE_NEXT = f"restore the file: put {REGISTRIES_FILE} back as you staged it"
+"""That `next:` where the index holds a change of the file that no commit holds (ADR-26.2.24.2)."""
+ASIDE_NEXT = f"restore the file: move the folder at its path aside, then put {REGISTRIES_FILE} back as "
+"""That `next:` where a folder stands at the file's path, before what the file is put back as: words alone, since `git
+checkout` would delete a folder not moved yet (ADR-26.2.24.2)."""
 UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
                    "if this repository is the project: tessr init")
 """`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
@@ -1845,9 +1850,14 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     if data is None:
         head = git.resolve("HEAD")
         spec = f"{head}:{REGISTRIES_FILE}"
-        held = head is not None and git.object_ids([spec])[spec] is not None
+        if head is None or git.object_ids([spec])[spec] is None:
+            following = UNDECLARED_NEXT
+        elif (git.worktree / REGISTRIES_FILE).is_dir():
+            following = ASIDE_NEXT + ("you staged it" if uncommitted(git, REGISTRIES_FILE) else "HEAD holds it")
+        else:
+            following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", RESTORE_NEXT if held else UNDECLARED_NEXT, path=REGISTRIES_FILE)
+                   "a file", "nothing", following, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 
@@ -2322,10 +2332,10 @@ class Bringing:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
         return "".join(f"{command} && " for command in (commit, push) if command), False
 
-    def after_its_merge(self, text: str) -> str:
-        """`text`, a whole line that commits, after the merge that waits for its commit (`after_merge`); as it is where
+    def after_the_operation(self, text: str) -> str:
+        """`text`, a whole line that commits, after the git operation under way (`after_operation`); as it is where
         it asks for another name."""
-        return text if self.unportable else after_merge(self.index, text)
+        return text if self.unportable else after_operation(self.index, text)
 
     def configuration(self) -> str:
         """The commit of the configuration with `beside`, empty with nothing to commit."""
@@ -2408,10 +2418,10 @@ def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: st
     here = checked_out(git)
     opening, whole = found.opening(remote, branch, here, again)
     if whole:
-        return found.after_its_merge(lead + opening)
+        return found.after_the_operation(lead + opening)
     commit, merge = found.configuration(), merge_first(git, remote, branch)
     line = lead + landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening)
-    return found.after_its_merge(line) if commit or opening or merge else line
+    return found.after_the_operation(line) if commit or opening or merge else line
 
 
 def drafted_line(git: Git, remote: str, branch: str) -> str:
@@ -2633,16 +2643,16 @@ class DesiredElsewhere(TesseraError):
 
 def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     """The `next:` of `DesiredElsewhere` (ADR-8.2): when the working tree names another mode than the default branch,
-    the move made whole in one commit first, the undo after it; else the undo alone. It never starts with the command
-    that undoes the user's change."""
-    undo = f"git checkout {operand(ref)} -- {REGISTRIES_FILE}"
+    the move made whole in one commit first, the undo after it; else the undo alone. The undo is words, since a command
+    would write over the file's other changes (ADR-26.2.24.2)."""
+    undo = f"put allocator.remote and project.default_branch back as {ref} has them"
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":
         return (f"if you are moving to remote {remote}, change allocator.remote and remove project.default_branch in "
-                f"one commit; to undo the change: {undo}")
+                f"one commit; to undo the change, {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
-            f"{describe(branch)} in one commit; to undo the change: {undo}")
+            f"{describe(branch)} in one commit; to undo the change, {undo}")
 
 
 def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,

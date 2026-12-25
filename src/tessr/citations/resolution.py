@@ -643,7 +643,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                              f"no {held}")
     if entry.state == UNBOUND:
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+        raise unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                             state.default_ref if landed else None)
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:

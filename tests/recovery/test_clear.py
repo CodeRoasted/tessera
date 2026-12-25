@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.mcp import engine_post
+from support.printed import clear_undo
 from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
 from support.world import write_lf
 from support.terminal import interrupted_at_prompt
@@ -138,7 +139,8 @@ def test_ac354_the_plan_lists_what_tessera_installed_and_writes_nothing(world):
                              ".claude/plugins/tessera/hooks/hooks.json",
                              ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
                              ".claude/skills/tessera-map/SKILL.md", ".claude/skills/tessera/SKILL.md"], plan["whole"]
-    assert plan["hooks"] == [".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge"], plan["hooks"]
+    assert plan["hooks"] == [".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge",
+                             ".git/hooks/post-rewrite"], plan["hooks"]
     assert (plan["runtime"], plan["refs"], plan["remote_refs"], plan["witness"]) == (None, [], [], None), plan
     remote_refs = world.remote_refs(fixture.remote)
     assert {item["ref"]: item["head"] for item in plan["waiting"]} == remote_refs, (plan["waiting"], remote_refs)
@@ -153,7 +155,7 @@ def test_ac354_the_plan_lists_what_tessera_installed_and_writes_nothing(world):
     text = ok(world.tessr(a, "setup", "clear", "--plan"), "the plan as text").out
     lines = text.splitlines()
     for line in (".tessera/registries.toml", ".git/hooks/pre-commit", ".git/hooks/pre-merge-commit",
-                 ".git/hooks/post-merge"):
+                 ".git/hooks/post-merge", ".git/hooks/post-rewrite"):
         assert any(shown.startswith("delete ") and line in shown for shown in lines), (line, text)
     for line in ("delete llms.txt, which tessr setup agents wrote", f"keep CLAUDE.md:{user}: {USER_LINE}",
                  f"digest {plan['digest']}"):
@@ -206,7 +208,7 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
     assert applied.code == 0, applied.out + applied.err
     assert world.remote_refs(remote) == before, "the first run moves nothing on the remote"
     assert world.git(a, "for-each-ref", "refs/tessera/") != "" and (a / ".git/tessera").is_dir()
-    assert not any((a / ".git/hooks" / hook).exists() for hook in ("pre-commit", "pre-merge-commit", "post-merge"))
+    assert not any((a / ".git/hooks" / hook).exists() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     assert {path: (a / path).read_bytes() for path in documents} == documents
     claude = (a / "CLAUDE.md").read_text("utf-8")
     assert claude == f"# Acme\n\n{USER_LINE}\n", claude
@@ -217,10 +219,8 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
         a, "status", "--porcelain", "--untracked-files=all").splitlines()), "every change is staged"
     assert applied.out.splitlines()[0] == "clear: staged", "nothing landed: the first run stages"
     [undo] = [line for line in applied.out.splitlines() if line.startswith("if this clear was a mistake: ")]
-    opening, end = "if this clear was a mistake: git restore --staged --worktree -- ", " && tessr setup hooks"
-    assert undo.startswith(opening) and undo.endswith(end), undo
-    assert sorted(undo.removeprefix(opening).removesuffix(end).split(" ")) == \
-        sorted(line.split("\t", 1)[1] for line in staged), undo
+    named = clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=True)
+    assert named == sorted(line.split("\t", 1)[1] for line in staged), undo
     then = next_line(applied.out)
     assert then == 'git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan', applied.out
     shell(world, a, then)
