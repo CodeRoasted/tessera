@@ -34,9 +34,9 @@ CITING = "Alpha is DEC-1.1.\n"
 ROWS = "- DEC-1.1\n- DEC-1.2\n"
 """The second fixture's `notes.md`: two rows of bare ids, each Citation at column 3."""
 SCOPE = "# DEC-2 — Scope\n\n## Reach\n\nAll of it.\n"
-KEEP = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" && '
-        "git commit --no-edit")
-"""What keeps the lines of a refused squash as written."""
+MOVE = 'mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"'
+KEEP = f"{MOVE}; then commit the squash"
+"""What keeps the lines of a refused squash as written: a command, then the commit in words, which is the author's."""
 HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
 SETTLE = "no later check repeats this: settle it before you push"
 LEFT = "which you left"
@@ -229,6 +229,18 @@ class Desk:
         """A line pasted at a shell, as printed. No editor is set: one that is asked for fails the command."""
         return run_bounded(["sh", "-c", line], cwd=cwd or self.repo, capture_output=True, encoding="utf-8",
                            env={**self.world.env, "GIT_EDITOR": "false", **self.env})
+
+    def keep(self, line: str = KEEP, message: tuple[str, ...] = ("--no-edit",),
+             cwd: Path | None = None) -> subprocess.CompletedProcess:
+        """The choice `line` followed to its end: its command pasted, which commits and stages nothing, then the commit
+        that its words ask for."""
+        command = line.removesuffix("; then commit the squash")
+        assert command != line, f"the commit is not in words: {line}"
+        before = self.at(), self.must("write-tree"), self.must("status", "--porcelain")
+        moved = self.sh(command, cwd)
+        assert moved.returncode == 0, f"{command}: {moved.returncode}\n{moved.stdout}{moved.stderr}"
+        assert (self.at(), self.must("write-tree"), self.must("status", "--porcelain")) == before, command
+        return self.git("commit", *message, cwd=cwd)
 
     def tessr(self, *argv: str, cwd: Path | None = None):
         return self.world.tessr(cwd or self.repo, *argv)
