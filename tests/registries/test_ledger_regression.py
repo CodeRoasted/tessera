@@ -15,13 +15,14 @@ import pytest
 
 from support.question import at_a_console
 from support.recovery import git_state
+from support.regressed import rejoined, restored
 from support.world import write_lf
 
 ADR = "refs/tessera/alloc/adr"
 TASKS = "refs/tessera/alloc/tasks"
-RESTORE = re.compile(r"\bgit push origin (?P<head>[0-9a-f]{40}):(?P<ref>\S+)$")
-"""The push a regression's `next` names (ADR-2.2, "the exact push that restores it"): the head C saw, back onto its
-ref, without `--force`."""
+RESTORE = re.compile(r"\bgit push origin (?P<head>[0-9a-f]{40}):(?P<ref>[^\s;]+);")
+"""The push a regression's `next` names as the first of its two routes (AC-11): the head C saw, back onto its ref,
+without `--force`."""
 BY_A_WORD = ("if origin is a fork or a copy: tessr explain E-ALLOC-ABSENT; if its ledger was deleted, the owner of these "
              "numbers puts it back at a terminal: tessr setup converge")
 """The `next:` where the remote holds no Ledger (AC-628): no line pushes a deleted one."""
@@ -145,6 +146,7 @@ def test_a_regressed_ledger_refuses_a_mint_in_another_registry(world, regress):
         answered = at_a_console(world, clone, "setup", "converge", typed="y\n")
         assert answered.code == 0, answered.out + answered.err
     else:
+        assert error["next"] == restored(seen[TASKS], TASKS), error["next"]
         assert push is not None and push["head"] == seen[TASKS] and push["ref"] == TASKS, error["next"]
         world.git(clone, "push", "-q", "origin", f"{push['head']}:{push['ref']}")
     assert world.remote_refs(remote)[TASKS] == seen[TASKS], f"`{error['next']}` must restore the head C saw"
@@ -201,7 +203,7 @@ def test_a_reset_joins_the_rewound_ledger_and_the_head_c_saw_and_the_mint_runs_a
     head = world.remote_refs(remote)[TASKS]
     assert head != seen[TASKS], "D's grant must leave the remote on a history C never saw"
     joined = regressed(world.tessr(clone, "mint", "tasks", "Second task", "--json"), "")
-    assert joined["next"] == "tessr ledger reset tasks --plan", joined
+    assert joined["next"] == rejoined("tasks"), joined
     assert joined["message"].startswith("the ledger regressed: it is not the last-seen head or a descendant of it; "), joined
     for said in ("; the reset's plan joins both histories; never force-push a ledger",
                  "or a descendant of it; if you may not push, ask the repository's owner to repair it, and take a fresh "
@@ -273,7 +275,7 @@ def test_a_mark_whose_commit_was_pruned_is_a_regression_and_a_reset_unblocks_it(
     assert refused.code == 1, f"expected exit 1, found {refused.code}\nstdout: {refused.out}\nstderr: {refused.err}"
     error = refused.error()
     assert (error["code"], error["location"]) == ("E-ALLOC-REGRESSION", TASKS), error
-    assert "tessr ledger reset tasks --plan" in error["next"], error["next"]
+    assert error["next"] == rejoined("tasks"), error["next"]
     plan = world.tessr(clone, "ledger", "reset", "tasks", "--unknown", "released", "--plan", "--json")
     assert plan.code == 0, f"reset --plan: exit {plan.code}\nstdout: {plan.out}\nstderr: {plan.err}"
     applied = confirmed_reset(world, clone, plan.json(), "--unknown", "released")
