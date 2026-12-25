@@ -29,6 +29,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H7. Question 7, accounts that the system does not map: agreed, and say it in the guide where it speaks of containers.
 - H8. `find`: main's behaviour stays. Correct the two sentences of the guide in depth and the record that say otherwise.
 - H9. `tessr system fetch` of a Ledger commit that is none: outside this epic; keep it in your list for later.
+- H10. 2026-12-25, 20:40: the owner agreed to the words of H5. Write them on your branch, in RUL-212, point 3, first
+  sentence, and change nothing else there. The sentence then ends: "else `.tessera/kb/` in the working directory or its
+  nearest ancestor holding one, refused where it belongs neither to the account nor to root." It cites no draft record.
 
 ## Safe exports
 
