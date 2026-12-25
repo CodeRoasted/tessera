@@ -15,7 +15,7 @@ from support.lacking import CHECKS, ask, asked_of_the_door, commands, egit, empt
 from support.paste import printed_nexts
 from support.scopes import scopes_fixture
 from support.view import ok
-from support.world import FORMS_REGISTRIES, World, removed, write_lf
+from support.world import FORMS_REGISTRIES, World, removed, write_lf, deletable
 
 STATUS = ("status",)
 WORKTREE, STAGED, DEFAULT = CHECKS
@@ -77,7 +77,7 @@ def named_files(repo: Path, line: str) -> set[str]:
     """The files of the git directory that `line` names, by their path in it, those it makes aside."""
     words = (word.strip("'\"") for word in re.split(r"[\s;]+", line))
     return {Path(word).relative_to(repo / ".git").as_posix() for word in words
-            if word.startswith(f"{repo}/.git/") and not word.endswith(".aside")}
+            if Path(word).is_relative_to(repo / ".git") and not word.endswith(".aside")}
 
 
 BROKEN = (*CHECKS, STATUS)
@@ -96,9 +96,9 @@ def test_a_broken_branch_under_head_is_the_file_named_and_never_head_s_own(world
     oid, head = world.git(repo, "rev-parse", "HEAD"), (repo / ".git/HEAD").read_bytes()
     forgotten(world, repo)
     if logged != "its own reflog":
-        (repo / ".git/logs/refs/heads/topic").unlink()
+        deletable(repo / ".git/logs/refs/heads/topic").unlink()
     if logged == "no reflog":
-        (repo / ".git/logs/HEAD").unlink()
+        deletable(repo / ".git/logs/HEAD").unlink()
     write_lf(repo / ".git/refs/heads/topic", "word\n")
     error = egit(ask(world, repo, BROKEN)[STAGED])
     assert error, "answered with the branch of HEAD unreadable"
@@ -150,7 +150,7 @@ def undeclared(world: World) -> Path:
     """A clone whose `HEAD` holds the configuration file, removed from the index and from the working tree."""
     repo = local(world)
     world.git(repo, "rm", "-q", "-r", "--cached", ".tessera")
-    (repo / ".tessera/registries.toml").unlink()
+    deletable(repo / ".tessera/registries.toml").unlink()
     return repo
 
 
@@ -168,7 +168,7 @@ def test_the_commit_hook_refuses_where_head_s_commit_or_a_tree_of_its_configurat
     oid = world.git(repo, "rev-parse", lost)
     forgotten(world, repo)
     path = loose(world, repo / ".git")[oid]
-    path.unlink() if how == "taken away" else emptied(path)
+    deletable(path).unlink() if how == "taken away" else emptied(path)
     found = world.tessr(repo, *HOOK)
     assert found.code == 2 and "error[E-GIT]" in found.err, found
     # of a lost root tree git can name nothing: it is quoted then, and `git fsck` finds the id
@@ -237,12 +237,12 @@ def test_a_parent_that_is_cut_is_absent_and_one_that_was_lost_is_refused(world, 
     if cut is None:
         assert asked_of_the_door(world, repo, [f"{first}^", f"{first}~1", *asks], env) == [None, None, parent, parent]
         assert in_the_clone(env) == []
-        objects[parent].unlink()
+        deletable(objects[parent]).unlink()
         assert asked_of_the_door(world, repo, asks) == ["E-GIT", "E-GIT"]
         return
     line = tip.upper() if cut.endswith("in capitals") else tip
     write_lf(repo / (".git/shallow" if cut.startswith("shallow") else ".git/info/grafts"), f"{line}\n")
-    objects[parent].unlink()
+    deletable(objects[parent]).unlink()
     assert asked_of_the_door(world, repo, asks, env) == [None, None]
     assert in_the_clone(env) == []
 
@@ -298,7 +298,7 @@ def test_a_merge_head_that_names_a_lost_commit_is_refused(world):
     write_lf(repo / ".git/MERGE_HEAD", "1" * 40 + "\n")
     error = egit(ask(world, repo, (WORKTREE,))[WORKTREE])
     assert error and "1" * 40 in error["found"], error
-    (repo / ".git/MERGE_HEAD").unlink()
+    deletable(repo / ".git/MERGE_HEAD").unlink()
     removed(repo / ".git/tessera/index")
     assert not egit(ask(world, repo, (WORKTREE,))[WORKTREE])
 
@@ -326,7 +326,7 @@ def test_a_file_of_the_git_directory_that_cannot_be_read_is_not_absent(world, na
         forgotten(world, repo)
         started = ask(world, repo, asks)
     finally:
-        path.rmdir() if path.is_dir() else path.unlink()
+        path.rmdir() if path.is_dir() else deletable(path).unlink()
     for whose, found in (("the engine that ran", running), ("a new engine", started)):
         assert [" ".join(argv) for argv in asks if not egit(found[argv])] == [], f"{whose}: {found}"
     assert ask(world, repo, asks) == wanted

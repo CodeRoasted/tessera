@@ -17,7 +17,7 @@ import pytest
 
 from support.appending import APPEND
 from support.serving import credential
-from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded
+from support.world import SRC, WAIT_SECONDS, World, clone_of, command_shim, path_first, removed, run_bounded, deletable, remove_tree
 
 from tessr import API_VERSION, product_version
 from tessr.foundation.wire import build_digest
@@ -87,14 +87,14 @@ def loose(world: World, git_dir: Path) -> dict[str, Path]:
                                input=pack.read_bytes(), capture_output=True)
             assert done.returncode == 0, done.stderr
         removed(aside)
-    found = {path.parent.name + path.name: path for path in sorted(objects.glob("??/*")) if len(path.name) >= 38}
+    found = {path.parent.name + path.name: deletable(path) for path in sorted(objects.glob("??/*")) if len(path.name) >= 38}
     assert found, f"no object under {objects}"
     return found
 
 
 def emptied(path: Path) -> None:
     """The file left empty, as a crash leaves it; git writes an object read-only, so the file is replaced."""
-    path.unlink()
+    deletable(path).unlink()
     path.write_bytes(b"")
 
 
@@ -152,7 +152,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
     if store:  # the one thing said in words: what it names is a Scope's store, and nothing else
         folder = Path(store[1].strip("'\""))
         assert folder.is_relative_to(repo / ".git/tessera/scopes") and folder != repo / ".git/tessera/scopes", line
-        shutil.rmtree(folder)
+        remove_tree(folder)
     found = commands(line)
     assert found, f"no command to run in: {line}"
     for command in found:
@@ -240,7 +240,7 @@ def git_first(world: World, **settings: str) -> dict[str, str]:
     if not folder.exists():
         command_shim(folder, "git", GIT_FIRST)
     mark = world.root / "git-first.mark"
-    mark.unlink(missing_ok=True)
+    deletable(mark).unlink(missing_ok=True)
     return {"PATH": path_first(folder, os.environ["PATH"]), "KLEIO_REAL_GIT": real, "KLEIO_MARK": str(mark), **settings}
 
 

@@ -16,7 +16,7 @@ from support.catfile import commit_of, log_this_process
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import loose
 from support.objectview import unguarded
-from support.world import SRC, write_lf
+from support.world import SRC, write_lf, deletable
 
 from tessr.foundation import gitio
 from tessr.foundation.errors import TesseraError
@@ -162,7 +162,7 @@ def test_a_commit_whose_tree_is_lacking_answers_once_it_is_fetched_or_is_refused
         repo = partial_clone(world, source, "lossy", "tree:0")
     else:
         repo = whole_clone(world, source, "lossy")
-        loose(world, repo / ".git")[tree].unlink()
+        deletable(loose(world, repo / ".git")[tree]).unlink()
     world.sandbox_this_process(monkeypatch)
     git = Git(repo)
     if clone == "partial":

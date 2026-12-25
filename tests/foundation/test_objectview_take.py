@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from support.world import write_lf
+from support.world import write_lf, deletable
 
 from tessr.foundation import objectview
 
@@ -23,7 +23,7 @@ def test_a_pack_that_a_killed_move_left_without_its_index_is_completed(world, he
     brought = {path.name for path in (made / "objects/pack").iterdir()}
     for path in list((objects / "pack").iterdir()):
         if path.suffix not in held:
-            path.unlink()
+            deletable(path).unlink()
     assert world.git(repo, "cat-file", "-t", commit, check=False) == ""
     objectview.take(made, objects, "sha1")
     assert {path.name for path in (objects / "pack").iterdir()} == brought

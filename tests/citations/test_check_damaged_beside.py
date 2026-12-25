@@ -13,7 +13,7 @@ from support.damage import alone, asked, of_git, spoilt_end
 from support.hiding import BAD, partial_clone
 from support.identity import RETITLED, SPEC_DOC, write
 from support.lacking import CHECKS, egit, forgotten
-from support.world import World, local_repo_with, removed
+from support.world import World, local_repo_with, removed, deletable
 
 FETCHES = 20
 SHARDS = 3
@@ -50,7 +50,7 @@ class Small:
             spoilt_end(self.packs[spoilt])
         for oid in lacking:
             for path in folder.glob(f"{self.packs[oid].stem}.*"):
-                path.unlink()
+                deletable(path).unlink()
         return "" if spoilt is None else self.packs[spoilt].stem
 
     def beside(self, spoilt: str, how: str) -> list[str]:
@@ -138,7 +138,7 @@ def test_the_client_s_question_beside_lacking_objects_ends_in_few_fetches(world,
     # refs: AC-draft-5017b5-1
     """The working tree holds no configuration file, so the client asks the commit of `HEAD` for it, with no engine."""
     small = Small(world)
-    (small.repo / ".tessera/registries.toml").unlink()
+    deletable(small.repo / ".tessera/registries.toml").unlink()
     argv = CHECKS[0] if who == "the command" else ("system", "pre-commit")
     wanted, _ = asked(world, small.repo, *argv, json=False)
     assert "E-GIT" not in wanted[1] and "E-CONFIG" in wanted[1], wanted
