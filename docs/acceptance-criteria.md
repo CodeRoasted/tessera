@@ -17258,8 +17258,9 @@ an older commit. The wanted ones come from a clone that holds every object.
     fails, and each file under `objects` holds the same bytes.
     - One case is left to the reader: `objects` is a link to another disk, and the line is killed while its first `mv`
       deletes the packs that it has copied. The next line can then fail. The old packs are whole in `.git/repair/pack`,
-      and the new one in `.git/objects/repair`. `mv .git/objects/pack .git/objects/pack.aside && mv .git/objects/repair
-      .git/objects/pack` then repairs the clone, and each object is kept.
+      and the new one in `.git/objects/repair`. `mkdir .git/objects/pack.aside && mv .git/objects/pack
+      .git/objects/pack.aside/ && mv .git/objects/repair .git/objects/pack` then repairs the clone, and each object is
+      kept.
   - **It can be read**: each command of these lines is git, `cd`, `mkdir`, `mv` or `unset`.
 - **A damaged multi-pack-index**, whose second half, then every byte, is zero, is `E-GIT` or changes no answer. Its
   `next:` repairs the clone, whether git names it or not. So it does, in two turns at most, where an object was also
@@ -17268,9 +17269,19 @@ an older commit. The wanted ones come from a clone that holds every object.
   git directory that the worktrees share, with the same bytes, save the index of a whole pack and a Scope's store. No
   later line changes a file that is kept there:
   - where the same object's file, ref, multi-pack-index or pack is damaged a second time after its repair, the second
-    line moves it to `<name>.aside-2` or into `repair-2`;
-  - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are `refs-heads-a-b.aside` and
-    `refs-heads-a-b.aside-2`.
+    line moves it into the folder `<name>.aside-2` or `repair-2`;
+  - where `refs/heads/a/b` and then `refs/heads/a-b` are broken, the two files are in the folders
+    `refs-heads-a-b.aside` and `refs-heads-a-b.aside-2`;
+  - **pasted a second time, no line takes a repair back.** After the line of a broken branch and a commit, the same line
+    stops at its `mkdir`, the branch still at that commit. After the line of a damaged pack and a commit, the same line
+    exits with another status than 0, `git fsck` finds no fault, and `.git/repair/pack` holds the same files.
+- **A damaged `MERGE_HEAD`.** In a merge with a new file and an edit staged, its conflict standing or resolved,
+  `MERGE_HEAD` holds `garbage`. `tessr check --tree staged` is `E-GIT` at that file, its `next:` `write in
+  .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG names; to read an
+  id, where that branch has not moved since: git rev-parse <the branch merged>; if you cannot find it, keep every file
+  and let the next commit be no merge: git merge --quit`, the two paths in full. With the id written, the conflict
+  resolved and `git commit --no-edit`, the commit has two parents and holds the new file and the edit. With `git merge
+  --quit` in its place, `git status` lists what it listed before, and `check` answers.
 - **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space, in one whose path holds a
   `:`, and in a linked worktree of each.
 - **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
