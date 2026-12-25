@@ -6,7 +6,7 @@ from collections import Counter
 
 import pytest
 
-from support.pending import ALPHA, BETA, GAMMA, ROWS, Scene, at
+from support.pending import ALPHA, BETA, GAMMA, NEW, ROWS, Scene, at, bare, built
 from support.recording_git import recorded, recording, subcommand_at
 from support.world import index_root, removed
 
@@ -51,3 +51,17 @@ def test_a_check_of_a_commit_with_no_finding_costs_a_fixed_few_more(world, commi
     first, again = counted(scene), counted(scene)
     assert sum(first.values()) <= FIRST + 3, dict(first)
     assert sum(again.values()) <= AGAIN + 1, dict(again)
+
+
+def test_a_check_run_again_costs_no_git_process_for_each_list_repaired_once(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """An item inserted above the rows and the repair, in one commit; green since."""
+    costs = []
+    for lists in (2, 8):
+        scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)}, repo=built(world, f"repo-{lists}"))
+        scene.items(NEW, ALPHA, BETA, GAMMA)
+        assert scene.fix()
+        scene.commit("an item inserted, every list repaired")
+        counted(scene)
+        costs.append(sum(counted(scene).values()))
+    assert costs[1] <= costs[0] + 1, costs
