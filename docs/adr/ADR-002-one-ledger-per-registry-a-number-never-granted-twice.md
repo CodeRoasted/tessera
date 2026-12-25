@@ -211,15 +211,32 @@ discover it at merge.
       for which the evidence holds. Each Ledger a push carried records that attempt as its last write, as condition 4
       reads it.
     - **A refusal stops the command,** with no further push. The refusals are: the remote refusing a ref at its last
-      push (*Each Ledger is judged alone*, above), a refusal
-      found while building again on a new head (a final path that a file holds, a stated number granted meanwhile),
-      `E-ALLOC-CONTENTION`, a regression the read-back found, a read-back that fails. The ledgers that landed stay
-      granted and written. A regression and a failed read-back write no file for the push they follow: the first
-      refuses every side effect of the clone, and after the second the clone does not know what landed. The refusal's
-      message ends `; already landed: <key> (<id>, <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, each list in
-      key order, either part left out when it is empty, the ids those the step granted or recorded in that Registry. A
-      Ledger carried by a push whose read-back failed is named in neither part: the clone does not know whether it
-      landed.
+      push (*Each Ledger is judged alone*, above), a refusal found while building again on a new head (a final path that
+      a file holds, a stated number granted meanwhile), `E-ALLOC-CONTENTION`, a regression the read-back found, a
+      read-back that fails. The ledgers that landed stay granted, and their files are written before the refusal. The
+      refusal's message ends `; already landed: <key> (<id>, <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, each
+      list in key order, either part left out when it is empty, the ids those the step granted or recorded in that
+      Registry. A Ledger carried by a push whose read-back failed is named in neither part: the clone does not know
+      whether it landed.
+      - **What is named as landed is written, and nothing else is**, save a file that cannot be (AC-631). So it is where
+        the read-back finds a regression, of the Ledger pushed or of another. The number is taken, and a mint has no
+        next attempt: with no file, its document would be lost, title and all.
+      - **After a read-back that fails, nothing is written and nothing is named as landed**, since a file could then
+        stand under a number that another clone was given. The next `tessr sync`, validation or adoption finds what
+        landed, as below. A mint has none: it is run again, and takes a new number. So its message names what the push
+        may have taken, `; <id> may be taken, by commit <12 hex>`, with each id where `--also` gave several. Its `next:`
+        is `if this clone should reach the remote, once it answers: <the mint as typed>; if you work offline: run the
+        command again with --provisional`.
+        - **What it leaves: a number with no document.** Where the first push landed, its number stays pending. Nobody
+          else is given it, and no line asks for its document. The promise is that a number never has two documents, and
+          the mint run again keeps it: it writes under the number that its own push took, never under a pending one.
+        - **A name is not given twice.** Where the first push bound it, the mint run again is refused `E-NAME-TAKEN`.
+          Where the Ledger says that this clone bound the name, and neither this tree nor the default branch declares
+          it, the `next:` of that refusal gives the row to write: `if another branch or worktree of this clone declares
+          it: cite <id> once the default branch declares it; if none does: write its row by hand in <file>: <the row>`.
+          Its aliases are those that the Ledger bound.
+        - **Not chosen: to look for the pending number and write its document by hand.** A colleague's is pending too,
+          and `tessr status` shows no title and no path for either, so one number could have two documents.
     - **The next attempt keeps what landed.** It is the command run again: `tessr sync`, or the validation's plan
       and its digest. It reads each Ledger as every sync reads one. A draft that a `map` file records keeps its
       number, and is renamed to it. An `adopt` line whose candidate a row binds is consumed. An act the Ledger holds
@@ -240,7 +257,7 @@ discover it at merge.
       | mints in `tasks` before each of `a`'s pushes | landed at the first | lost eight times | 8; `E-ALLOC-CONTENTION` |
       | the remote refuses `tasks` alone | landed | refused twice, the second refusal's words quoted | 2, the second carrying `tasks` alone; `tasks` not granted |
       | mints in `tasks` so that its next number's final path is a file of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
-      | rewinds a third Ledger between `a`'s fetch and its read-back | landed, no file written | landed, no file written | 1; `E-ALLOC-REGRESSION` |
+      | rewinds a third Ledger between `a`'s fetch and its read-back | landed | landed | 1; `E-ALLOC-REGRESSION` |
       | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
 
       In each, the next attempt grants what the table leaves ungranted, and gives no Ledger that landed a commit.
@@ -342,9 +359,9 @@ discover it at merge.
       the refusal a mint that fetches first prints. A remote that does not answer costs two of git's waits, not
       one.
     - **Another Ledger's regression is found after the push**, by the read-back, where a mint that fetches first finds
-      it before. The mint is refused as that one is. Its number is granted and never written, so the message ends `;
-      already landed: <key> (<id>)`: a gap, as a mint that fetches first leaves when a Ledger regresses between its
-      fetch and its push. One number at most per clone and per regression: that Ledger then stands off its mark, and
+      it before. The number is granted and its document written, then the mint is refused as that one is, its message
+      ending `; already landed: <key> (<id>)`. So it is for a mint that fetches first, when a Ledger regresses between
+      its fetch and its push. One number at most per clone and per regression: that Ledger then stands off its mark, and
       condition 2 sends every later mint to its fetch.
   - **The budget** (AC-475). A mint in daily use against a hosted remote takes at most 2.5 s at the median, in a clone
     that pushes first. Expected from GitHub's figures (2026-12-02, git 2.43.0 over HTTPS, a round trip of 24
@@ -554,13 +571,14 @@ discover it at merge.
     2. **A head a command read is a head the clone saw.** A command that reads a view head descending from its mark, or
        the head of a Ledger with no mark, moves the mark to it before it answers; a mark never moves to a head that does
        not descend from it, so a move that arrives after a fetch took the mark further changes nothing. **A mark moves
-       under a lock of its own, never on the serial queue**: the lock is held to read the High-water file and to write
-       it, and never while a git runs. So no read waits for a fetch that a dead remote holds: on the queue, a
-       `tessr status` waited 37 s behind one (2026-12-24). Under that lock, a read writes a mark only where the file
-       still holds the one it judged by. A fetch judges its heads by the marks that stood when it began. Where one moved
-       while it ran, and the head it brought is not at or after the new mark, the command fetches again, before it
-       grants or refuses: the first answer may be older than the mark, on a remote that lost nothing. It compares once
-       more under the lock before it writes a mark, and fetches again where one moved by then.
+       under a lock of its own, never on the serial queue**: the lock is in the engine's memory, the one process that
+       writes the file. It is held to read the High-water file and to write it, and never while a git runs. So no read
+       waits for a fetch that a dead remote holds: on the queue, a `tessr status` waited 37 s behind one (2026-12-24).
+       Under that lock, a read writes a mark only where the file still holds the one it judged by. A fetch judges its
+       heads by the marks that stood when it began. Where one moved while it ran, and the head it brought is not at or
+       after the new mark, the command fetches again, before it grants or refuses: the first answer may be older than
+       the mark, on a remote that lost nothing. It compares once more under the lock before it writes a mark, and
+       fetches again where one moved by then.
        - **A read whose mark moved meanwhile judges the head that it read again, by the new mark**, before it answers. It
          moves that mark to the head, or leaves it where it is at or after the head. Where neither descends from the
          other, the read is refused as rule 1 refuses one. Where the mark is gone, its Ledger was ended, and the read
@@ -570,12 +588,12 @@ discover it at merge.
        - **A side effect is judged in the same way, and its refusal names what landed.** The mark can go to another
          history after the act has landed. The command reads the view again, on a head that git has just brought. The
          remote is then rewound, git brings another head, and another command reads that one. The files of what landed
-         are written first. The refusal is then `E-ALLOC-REGRESSION`, and its message ends `; already landed: <key>
-         (<id>, <id>…)`, for one Ledger as for several (*A refusal stops the command*, above). Where the command pushed
-         nothing and wrote files, it ends `; already written: <path>`, or `; already written: <n> files` for several.
-         Where it did neither, it is refused as a read is. Its `next:` is rule 1's, and never sends a mint again, which
-         would take a second number. An exit 0 would say that this clone refuses a remote rewound past the numbers it
-         told.
+         are written first, as after any push (*A refusal stops the command*, above). The refusal is then
+         `E-ALLOC-REGRESSION`, and its message ends `; already landed: <key> (<id>, <id>…)`, for one Ledger as for
+         several. Where the command pushed nothing and wrote files, it ends `; already written: <path>`, or `; already
+         written: <n> files` for several. Where it did neither, it is refused as a read is. Its `next:` is rule 1's, and
+         never sends a mint again, which would take a second number. An exit 0 would say that this clone refuses a
+         remote rewound past the numbers it told.
        - **A reset that landed moves the mark to its own commit in two cases alone**, judged under the lock, and again
          where the mark moves before the write:
          - the mark is still the one that the plan of its apply read, or there is none and that plan read none. The

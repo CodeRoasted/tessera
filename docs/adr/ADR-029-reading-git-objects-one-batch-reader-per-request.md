@@ -279,8 +279,8 @@ remote, and a scope's URL was checked only for being non-empty.
   refusal of the coordinate. Message, `found` and `next:` are the same under both codes. A scope's URL is refused
   `E-CONFIG-SCHEMA` at its key (ADR-33.2.3).
 - **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
-  value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON
-  string, so a control character in it is written escaped.
+  value that passed this section's checks. A refused value is written only in the refusal's `found`, between double
+  quotes (UGD-20.1).
 - **No ref's name stops a command** (AC-610). A ref's name is written by whoever may push. Git lets it hold U+0085,
   U+2028, U+2029 and bytes that are no UTF-8, so a list that git prints is cut at its line feeds and nowhere else, and a
   name that is no UTF-8 is still read. A ref under `refs/tessera/` with such a name is judged as the same commit under a
@@ -400,7 +400,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **Of what git says of objects, only an answer given in the view is used again without asking git.** The client keeps
   nothing of its question (below). An answer of another command, given in the clone, serves only a later request of the
   same environment (ADR-3.2.2), once the engine has proved that the clone's own files are the same (ADR-25.2.10).
-  AC-draft-81b0f7-1 holds each new command to these rules.
+  AC-639 holds each new command to these rules.
 - **The engine trusts no view that it did not write.** It writes and deletes none before it holds its lock. Then it
   deletes those it finds, the Scopes' and those of another account's engine included, whatever stands in the place of
   their folder, and writes the clone's. Where it may not delete a folder of views, such as one that root's engine left,
@@ -723,7 +723,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     and compares its checksum. Git 2.56.1 can crash on a damaged object, and then says nothing. For a damaged pack,
     `next:` is one of the lines above. With none, it is `git fsck`, then the first line above with each id that it lists
     as missing.
-- AC-draft-5017b5-1 holds the rules above, from the object that a store lacks on.
+- AC-638 holds the rules above, from the object that a store lacks on.
 
 **What the view does not cover**: the program `git` itself, replaced or found by another `PATH`; what the object stores
 hold, and what the stores that `objects/info/alternates` or `GIT_ALTERNATE_OBJECT_DIRECTORIES` names hold; and a view
@@ -789,7 +789,7 @@ no part of the index and stays.
   be kept right on every shell and git. A fetch into the clone itself stops where git compares an object with the
   damaged one. A `git clone` of the remote's URL leaves the clone's login and settings behind, and the URL can hold a
   token. To move the new packs in first is unsafe: a new pack can have the damaged one's name. The line was run on each
-  damage of AC-draft-5017b5-1 with git 2.34.1 and 2.56.1, in SHA-1 and SHA-256 clones. It was also
+  damage of AC-638 with git 2.34.1 and 2.56.1, in SHA-1 and SHA-256 clones. It was also
   killed about 1,000 times, at random moments, and the next line then run (2026-12-23). The clone was repaired each time
   but one: in an early run, `git fsck` failed after it. That failure was not reproduced, and its cause is not known.
 - **Every object of the old packs, not those that something names.** `git repack -a` takes what refs, reflogs and indexes
@@ -942,8 +942,8 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-306 — A request reads each object store of a clone that holds every object through at most one git cat-file --batch, started at its first read and ended with it
 - AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
-- AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
-- AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
+- AC-639 — No setting and no replace ref changes what tessr remembers of a git object
+- AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand

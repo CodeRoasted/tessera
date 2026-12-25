@@ -49,13 +49,25 @@ clone, the answer of the first can serve both.
 Run `tessr` as the account that owns the clone. `sudo tessr` is refused `E-ENGINE-UNREACHABLE` in every clone and
 knowledge folder, and so is `sudo git commit` by the commit hook: run the command without `sudo`.
 
+As root, `tessr` needs a git that checks who owns a clone. Without that check, whoever can write in the folder that
+holds a checkout, one of root's own included, can put theirs in its place and have root run their program. So `tessr`
+refuses root `E-GIT-VERSION` there, and no option or setting changes that. Update git, or run `tessr` as the account
+that owns the checkout. Git has the check since 2.34.4, 2.35.4, 2.36.2 and 2.37.1. Your system can have added it to an
+older one: `tessr` tries that git, and serves root if it has the check.
+
+- In a container that runs as root, install the security updates of its image. `tessr` cannot try an older git where
+  root may not give a file to another account: such a container needs one of the versions above.
+- In an automated job that runs as root, update git in an earlier step. `git commit` is refused there too, by the commit
+  hook.
+
 A container, a CI job or a cron job can run as root on a checkout of yours. `tessr` refuses it `E-ENGINE-UNREACHABLE`,
 and says to run it as the account that owns the checkout. That is the safe way. To have root served there instead,
 root's git configuration must name the checkout. `tessr` never prints the command for it, since somebody can have put a
 checkout of their own at that path:
 
 1. Know what it grants. From then on, git and `tessr` run with root's rights any program that the checkout's git
-   configuration names. So everyone who can write in the checkout, or put another in its place, gets those rights.
+   configuration names. So everyone who can write in the checkout, or put another in its place, gets those rights. They
+   can also have root read and write files of its own, as told below.
 2. See whose it is: `ls -ld <path> <path>/.git`. If the owner is not the one that you expect, stop there.
 3. As root, run `git config --global --add safe.directory <path>`. `<path>` is the full path, in quotes where it holds a
    space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
@@ -71,7 +83,7 @@ run a program:
 - **Read the first line of a file of root's.** `.git/packed-refs` becomes a link to it, and git's error quotes the line.
   `tessr` prints git's errors, so root's output shows it.
 - **Have root write over a file.** `.git/FETCH_HEAD` or `.git/config` becomes a link to it, and root's own `git fetch`
-  or `git config` writes there. `tessr` writes no `FETCH_HEAD`, and refuses a linked `config`.
+  or `git config` writes there. `tessr` writes no `FETCH_HEAD`, and refuses a `config` that is a link when it looks.
 
 And a folder of root's that is closed to others hides nothing in the checkout: `tessr` looks at the mode of each file,
 not at that of its folder. Put no private file there.

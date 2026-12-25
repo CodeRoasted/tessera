@@ -2900,3 +2900,12 @@ The words used here:
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
 AC-594; AC-595; AC-598; AC-612; AC-613.
+
+## RUL-draft-cfaf77-1 — Root is refused where its git does not check who owns a clone
+
+**Date:** 2026-12-25.
+
+**Decision:** Tessera refuses to run as root where the git that it would run does not check who owns a clone. The
+refusal says why and what to do, and no flag or setting avoids it.
+
+**Informs:** ADR-3.2.2.

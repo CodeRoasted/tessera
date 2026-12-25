@@ -21,8 +21,8 @@ when the file is created and never inherited.
 | `answer_seconds` | The engine's answer bound (section 9). |
 
 The key keeps out every other account of the machine, and web pages. It does not separate the processes of one account,
-and it does not guard against an account that can write the clone, unless the engine is root's: root's `tessr` has its
-own rules there (UG-19.1).
+and it does not guard against an account that can write the clone. In a clone that root trusts, such an account has
+root's rights (UG-19.1).
 
 The engine outlives the command that started it, so each request brings what git needs of its caller (section 4.3).
 

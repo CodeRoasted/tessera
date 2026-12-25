@@ -697,20 +697,22 @@ the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636),
+`E-NAME-TAKEN` of a name that this clone bound and that no row it reads declares, `E-GIT-VERSION` of root's git, and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
 each with its condition; the judge is proven first on one planted text per pattern, each refused, and on a planted
 one-action text, passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
-No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, two spaces,
-`next: rm y`, an escape character, U+009B, U+2028 and U+202E, each refusal, notice, plan and answer that holds the path
-writes each of them as its escape. So it is for a file, a title and a branch that hold those of them that git takes
-there, for a byte that is no UTF-8, and for words of git's that quote such a name. Read line by line, no output has a
-`next:` that Tessera did not write. A command in a `next:` that names such a path runs as printed in bash and in zsh, on
-that very path. The text of a document that `tessr brief` prints is as it is written, and `--json` parses to the value
-itself.
+No value opens a line. In a clone and in a knowledge folder whose own folder is named `x`, a line feed, `next: rm y`, an
+escape character, U+009B, U+2028, U+202E and, on Linux, the byte 0xFF, each refusal, notice, plan and answer that holds
+the path writes that name as `x\nnext: rm y\x1b\u009b\u2028\u202e\xff`. So it is for a file, a title and a branch that
+hold those of them that git takes there, and for words of git's that quote such a name, their lines joined by ` | `.
+Read line by line, no output has a `next:` that Tessera did not write. A `next:` that would name such a path in a
+command is `rename <the path, so written> to a name with none of the characters written here as an escape, then run the
+command again`, and holds no command. The text of a document that `tessr brief` prints is as it is written, and `--json`
+parses to the value itself.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -13387,14 +13389,26 @@ injected by the test; the git commands of `a`'s engine are traced.
 - **A regression at the read-back.** No draft in `notes`; `notes`' Ledger, which `a` saw, is forced back on the
   remote in the window. `a` runs one push, which lands `adr` and `tasks`, then exits 1 with `E-ALLOC-REGRESSION`
   naming `refs/tessera/alloc/notes`, its message ending `; already landed: adr (DEC-<n>); tasks (TK-<m>, TK-<m+1>)`.
-  No file of the tree changes. The remote's `adr` and `tasks` ledgers hold the grants, with their `map` lines.
+  The files of both are written, as after a push with no regression. The remote's `adr` and `tasks` ledgers hold the
+  grants, with their `map` lines.
 - **A read-back that fails.** The test makes the fetch after `a`'s push fail, the push having landed both ledgers:
   `E-ALLOC-REMOTE`, exit 2, and no file of the tree changes. The same holds where the test stops `a`'s engine after
   the push and before its read-back.
+  - A `tessr mint adr "x"` whose push landed `DEC-5` is so refused, and changes no file. Its message ends `; DEC-5 may
+    be taken, by commit <12 hex>`, and its `next` is `if this clone should reach the remote, once it answers: tessr mint
+    adr "x"; if you work offline: run the command again with --provisional`. `b` then mints `DEC-6`. The first of these
+    commands writes the document of `DEC-7` and exits 0. No file states `DEC-5` or `DEC-6` in `a`, and both are pending
+    there. Where the push never landed, it takes the number after the last one granted.
+  - A `tessr mint lexicon "x" --alias "y"` whose push landed `TERM-5` has the same message and `next`. Run again, it is
+    refused `E-NAME-TAKEN`, `next` being `if another branch or worktree of this clone declares it: cite TERM-5 once the
+    default branch declares it; if none does: write its row by hand in <file>: <the row>`, the row being the one that
+    the mint would have written. Once it is written, `tessr status lexicon` shows `TERM-5` bound, and `tessr check`
+    passes. In `b`, the same mint is refused with the `next` that it has for a name of another clone.
 - **The next attempt after those three.** With the cause removed (the push from `E-ALLOC-REGRESSION`'s `next:`, the
-  remote reachable, the engine started again), the next attempt runs no push. It renames each draft to the number
-  its Ledger's `map` records, deletes the `adopt` line as consumed, rewrites every Citation of the drafts, and exits
-  0. Each of `adr` and `tasks` holds exactly one row per grant.
+  remote reachable, the engine started again), the next attempt runs no push. After the regression, it changes no file.
+  After the two others, it renames each draft to the number its Ledger's `map` records, deletes the `adopt` line as
+  consumed, rewrites every Citation of the drafts, and exits 0. Each of `adr` and `tasks` holds exactly one row per
+  grant.
 - **Never twice under load.** `a` syncs 50 times in a row on a branch that does not draft, each time after `tessr
   mint --provisional` in `adr` and in `tasks`, while `b` mints 100 times in each of `adr` and `tasks`, alternating,
   each mint its own process. In each Registry every number returned is distinct, the Ledger holds one row for each
@@ -14155,7 +14169,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
   `ext::sh`, `fd::0`, `helper::example.invalid/kb`, `../kb.git`, `kb.git`, `~/kb.git`, `--tessr-test-option`,
   `-x:kb.git`, `git@-x:kb.git`, `ssh://-x/kb.git`, and the https one with U+0007 inside it: each is refused
   `E-CONFIG-SCHEMA` located at `.tessera/registries.toml#scopes.kb.url`, its `expected` `an https or ssh URL, or an
-  absolute local path`, its `found` the value written as a JSON string.
+  absolute local path`, its `found` the value between double quotes, U+0007 written `\x07`.
 - **Nothing is fetched from a refused URL.** Committed with `http://example.invalid/kb.git` on the default branch,
   `tessr system fetch` and `tessr check` of a document citing `kb::DOC-1` are refused with the configuration's
   `E-CONFIG-SCHEMA`, and no `fetch` is recorded.
@@ -17056,7 +17070,7 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   again: tessr ledger reset adr --plan`, and move nothing.
 - **In Local mode**, the plan reads the local default branch, and no remote is needed.
 
-## AC-draft-5017b5-1 — A git object that a clone lacks is fetched or refused, never read as absent
+## AC-638 — A git object that a clone lacks is fetched or refused, never read as absent
 
 The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
 row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
@@ -17253,7 +17267,7 @@ number that was never allocated.
   `expanduser`, `Path.home`, and a function of `tempfile` given no folder), save those it lists, each with its reason.
 - **What is remembered is one environment's.** Each read of the endpoint table is asked of a foreign engine in an
   environment whose `PATH` holds a false `git`, then in another environment, where its answer is its own. For the
-  engine, the false `git` runs the object commands of AC-draft-81b0f7-1 as they are, and each other command in another
+  engine, the false `git` runs the object commands of AC-639 as they are, and each other command in another
   clone of the same remote, whose files, branch and settings differ. For the command's own process, it runs each as it
   is. In a second run, it fails those instead. So the test needs no list of what the engine remembers.
 - **What is declared depends on content.** For each row of the table, the same commands fill an empty Derived index with
@@ -17296,7 +17310,7 @@ number that was never allocated.
   which pushes nothing, reads the first of these two Ledgers: its message ends `; already written: .tessera/moves`.
   - While a `tessr mint rul`, then a `tessr adopt` of one document of `rul`, pushes, git and a `tessr status` read a
     Ledger of `adr` on another history. The command exits 1 with `E-ALLOC-REGRESSION` for `adr`, its message ending
-    `; already landed: rul (RUL-2)`.
+    `; already landed: rul (RUL-2)`. The document stands at its path under `RUL-2`.
 - **A deadline ends the fetches that begin again.** Each fetch of a command brings such a head, with no end. A `tessr
   check` of a number above every Ledger gives, less than 10 s after it starts, the answer of one whose fetch ran out of
   time. On an engine whose answer bound is 30 s, `tessr system fetch` is `E-ENGINE-LOST` once that time has passed,
@@ -17353,17 +17367,36 @@ number that was never allocated.
   that number plus 4 294 967 296, which git reads as the same account. So does the hook of root's `git commit`. No file
   under the git directory is new or changed by `tessr`, it starts no engine, and a `git` on `PATH` records no call by
   it. An engine of root's, started without `SUDO_UID`, refuses a request that holds it.
+- **Root needs a git that checks who owns a clone**, on Linux and macOS. With git 2.34.1 as it was released first on
+  `PATH`, in a clone of root's and in the user's, which root's `safe.directory` names, root's `tessr check`, `find`,
+  `status`, `mint`, `system fetch`, `setup hooks` and `system engine stop`, its MCP door and the hook of its `git
+  commit` are each refused `E-GIT-VERSION`, exit 2, located at the path of that git. The message is `this git does not
+  check who owns a clone, so somebody else's program could run with root's rights`, `expected` `a git that refuses a
+  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened another account's clone`, and
+  `next` `if git can be updated here: update it, then run the command again; if another account owns the clone: run the
+  command as that account`. No file of the clone is made or changed, no engine starts, and a `git` on `PATH` records no
+  call in the clone. So it is with `safe.directory` set to `*`. `tessr --version`, `tessr --help` and `tessr explain`
+  answer. The user's own commands are answered with that git.
+  - Root is served with a git that says 2.34.1 and refuses each of the two clones of the trial, as Ubuntu 22.04's does.
+    With one that says 2.34.4, 2.35.4, 2.36.2, 2.37.1 or 2.43.0, it is served with no trial.
+  - Root is refused with a git that says 2.34.3, 2.35.3, 2.36.1 or 2.37.0 and opens one of the two, whichever it is.
+  - It is refused, `found` being `git 2.34.1, which could not be tried: <why>`, with a git that fails with another text,
+    with one that does not end, within 10 s, and where the system refuses to give a folder to another account. The
+    message is then `tessr cannot tell whether this git checks who owns a clone, and without that check somebody else's
+    program could run with root's rights`.
+  - An engine of root's that serves refuses a request whose `PATH` holds the released 2.34.1 first. Where that program
+    takes the place of the one that the engine knew, at the same path, the next request is refused.
+  - The trial leaves no file, and no file holds its answer.
 - **Root without `sudo` is served.** With `SUDO_UID` unset, then `0`, and root's `safe.directory` naming the user's
   clone, root's `tessr check` gives its own answer. With `GIT_DIR`, then with `GIT_WORK_TREE` alone, that ties a working
   tree to another git directory than the one that git finds from it, it is refused `E-ENGINE-UNREACHABLE`. A `git` on
   `PATH` records that neither variable reaches a git of root's `tessr`, those of a served command included.
 - **Root is never asked to trust a clone.** Where nothing names the user's clone, root's `tessr check`, `mint` and
-  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being
-  `a clone that root owns, or one that root's own git configuration trusts`, `found` naming the clone and the user, and
-  `next` being `run it as <owner>`. They leave no file and no engine. So it is with the store of a Scope that the user's
-  `tessr` fetched, `found` naming the store. All of it holds with git 2.34.1 as it was released, which checks no owner.
-  Once root has run `git config --global --add safe.directory <path>`, for a clone whose full path holds a space and a
-  quote, the check gives its own answer.
+  `system fetch` are refused `E-ENGINE-UNREACHABLE`, `expected` being `a clone that root owns, or one that root's own
+  git configuration trusts`, `found` naming the clone and the user, and `next` being `run it as <owner>`. They leave no
+  file and no engine. So it is with the store of a Scope that the user's `tessr` fetched, `found` naming the store. All
+  of it holds with Ubuntu 22.04's git 2.34.1 too. Once root has run `git config --global --add safe.directory <path>`,
+  for a clone whose full path holds a space and a quote, the check gives its own answer.
   - Root's clone is replaced by one of the user's before a command, then just after each git of a command in turn, then
     while a Scope's store or a view alone is replaced. No standard output, standard error, log or answer of a door holds
     `git config --global --add`, in that command nor in the next one. Each command that is refused says `run it as
@@ -17420,10 +17453,11 @@ number that was never allocated.
   of the Derived index becomes a file, and the one it named is unchanged. A link at the place of a document that root's
   `tessr sync` rewrites, or of `high-water.json`, is refused as a folder's is, `next` being `make <path> a file of the
   clone, not a link, then run the command again`. At `.tessera/moves`, `next` is that of AC-635.
-- **Root gives nobody a text that they could not read.** A file of root's, of mode 0600, lies outside the user's clone,
-  which root's `safe.directory` names. It holds a heading, a Citation and a line of random text. In turn, a link to it,
-  then a second name of it, stands in the place of a document, of `.tessera/registries.toml`, of `.tessera/moves`, of
-  `.git/shallow` and of `high-water.json`. A link to its folder then stands in the place of a Registry's.
+- **Root's `tessr` opens no file whose owner and mode keep it from the user.** A file of root's, of mode 0600, lies
+  outside the user's clone, which root's `safe.directory` names. It holds a heading, a Citation and a line of random
+  text. In turn, a link to it, then a second name of it, stands in the place of a document, of
+  `.tessera/registries.toml`, of `.tessera/moves`, of `.git/shallow` and of `high-water.json`. A link to its folder then
+  stands in the place of a Registry's.
   - Each stands there before the command starts. Then a `git` on `PATH` puts it there during the command, just after
     each git in turn, and takes it away just before the next. In a last case, a program changes the file and the link
     without a pause while root runs 200 commands.
@@ -17624,7 +17658,7 @@ Decided, not built: the native command.
 - **Another account's engine.** The same command with `SUDO_UID` unset, on a clone that root's `safe.directory` names,
   gives what Python gives, with the user's engine running and with root's.
 
-## AC-draft-81b0f7-1 — No setting and no replace ref changes what tessr remembers of a git object
+## AC-639 — No setting and no replace ref changes what tessr remembers of a git object
 
 An **object command** is `git blame`, `cat-file`, `diff-tree`, `log`, `ls-tree`, `merge-base`, `rev-list` or `show`. The
 **object view** is the git directory of the engine's own in which it runs them, one for the clone and one for each

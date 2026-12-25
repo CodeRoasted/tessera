@@ -28,7 +28,7 @@ git remote set-url origin /srv/git/acme.git
 
 ```
 $ tessr mint decisions "Cache with Redis"  # exits 2
-tessr: error[E-ALLOC-REMOTE]: origin: fetching the counter refs failed; expected a reachable remote that accepts refs/tessera/*, found fatal: '/srv/git/acme.git' does not appear to be a git repository fatal: Could not read from remote repository. Please make sure you have the correct access rights and the repository exists.
+tessr: error[E-ALLOC-REMOTE]: origin: fetching the counter refs failed; expected a reachable remote that accepts refs/tessera/*, found fatal: '/srv/git/acme.git' does not appear to be a git repository | fatal: Could not read from remote repository. | Please make sure you have the correct access rights | and the repository exists.
   next: if this clone should reach the remote: git ls-remote origin; if you work offline: run the command again with --provisional
 ```
 

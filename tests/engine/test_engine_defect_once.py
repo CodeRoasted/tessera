@@ -53,7 +53,7 @@ def histories(repo: Path) -> list[Path]:
 
 @pytest.mark.parametrize("at", [0, 1, 2, -1], ids=["the tip", "its parent", "the third", "the first commit"])
 def test_a_wrong_id_in_a_kept_history_changes_no_answer(world, at):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The record is whole, under its own key, and names a commit that no store holds."""
     repo = hiding_fixture(world)
     wanted = ask(world, repo, (CHECK,))
@@ -75,7 +75,7 @@ def test_a_wrong_id_in_a_kept_history_changes_no_answer(world, at):
 
 
 def test_a_read_whose_defect_is_its_own_runs_twice_then_once(world):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The index did not cause it, so the next read of that engine leaves the index as it is."""
     repo = hiding_fixture(world)
     ask(world, repo, (CHECK,))
@@ -95,7 +95,7 @@ def test_a_read_whose_defect_is_its_own_runs_twice_then_once(world):
 
 @pytest.mark.parametrize("after", [False, True], ids=["before its grant", "after its grant"])
 def test_a_mint_that_ends_in_a_defect_is_never_run_again(world, after):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """The index is deleted, for the reads that follow; the number is granted once, or not at all."""
     repo = hiding_fixture(world)
     ask(world, repo, (CHECK,))

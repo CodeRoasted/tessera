@@ -503,12 +503,12 @@ wrong.
 - **A failure is its environment's**, with its text and the pause that follows it, for a Scope's fetch as for that of
   the ledgers. No file holds them.
 - **Files have one writer at a time**, whatever the environments. The serial queue orders the writers of the clone, a
-  lock of their own those of the High-water marks (ADR-2.2), and one lock those of a Scope's store (ADR-33.2.3): with a
-  lock for each environment, two `git fetch` would write one store at once. A command can wait there for its turn, one
-  that must fetch behind another's fetch for example. Then it reads the files as they stand, and does its own work if
-  any is left: an MCP door that finds the ledgers there fetches nothing. One that has nothing to write or to fetch does
-  not wait there. Nor does the fetch of an object that a store lacks, nor the writing of an object view (ADR-29.2.5):
-  each adds whole files, and changes none that is there.
+  lock of their own those of the High-water marks (ADR-2.2), held in the engine's memory and no file, and one lock those
+  of a Scope's store (ADR-33.2.3): with a lock for each environment, two `git fetch` would write one store at once. A
+  command can wait there for its turn, one that must fetch behind another's fetch for example. Then it reads the files
+  as they stand, and does its own work if any is left: an MCP door that finds the ledgers there fetches nothing. One
+  that has nothing to write or to fetch does not wait there. Nor does the fetch of an object that a store lacks, nor the
+  writing of an object view (ADR-29.2.5): each adds whole files, and changes none that is there.
 - **Work that no command waits for** has the environment of what it serves: an early refresh and the audit that of their
   state (AC-draft-7f91a5-1), the cold build and the session's fetch that of the request that asked for them, a start
   that carries the session's request included (ADR-22.2.5).
@@ -572,6 +572,41 @@ setuid program of root's runs root's commands, whichever account started it.
     configuration. Where the clone is root's but its folder is the account's, it can also put a clone of its own at the
     same path, while the command runs or later.
   - **What it costs.** A clone that root owns, such as one of `/etc`, is served to a login of root's, not to `sudo`.
+- **Root is refused where its git does not check who owns a clone.** With such a git, somebody who can write in the
+  folder that holds a clone, root's own included, can put another clone in its place, and root's git runs the programs
+  that this one names. So each command of root's that would start git first asks whether the `git` of its `PATH` has the
+  whole check: that of the working tree and that of the git directory. Where it does not, or where no clear answer
+  comes, the command fails `E-GIT-VERSION` before it reads or writes anything of the clone or starts an engine. So do
+  the hook of root's `git commit` and each request of a door. No option, variable or setting changes that. What starts
+  no git still answers, as `tessr --version` and the help do. Every other account is served with any git that `tessr`
+  takes.
+  - **From its version, or from a trial.** Git has the whole check since 2.34.4, 2.35.4, 2.36.2 and 2.37.1, each with
+    what follows it in its line, and since 2.37.1 in every later line. `git --version`, run in `/`, tells it. A lower
+    version proves nothing: Ubuntu 22.04 added the check to its 2.34.1. There `tessr` tries that very program.
+  - **The trial.** `tessr` makes a folder of mode 0700 where its scratch files go, and two small clones in it, by itself
+    and without `git init`: root gives the working tree of the first to the account 65534, and the git directory of the
+    second. It runs `git rev-parse --git-dir` in each, with the command's environment less `SUDO_UID` and every `GIT_…`,
+    in the C locale, no configuration read but the clone's, and deletes the folder. Git has the check where each of the
+    two exits 128 with `safe.directory` in its text. Any other end is no clear answer: a clone that opens, another
+    error, 5 s without an end, or a folder that root may not give away, as in a container with one account.
+  - **The answer is kept in memory alone**: for its run in a client, a door or a hook, and for its life in an engine,
+    for one program, known by its resolved path, device, inode, size and times. No file holds it, since another account
+    could write one.
+  - **What it costs.** `git --version` is one process more for each command of root's, 2 ms at the median, and the trial
+    takes 9 to 16 ms (2026-12-25, 50 runs each). Git 2.34.1 as it was released opened both clones. Ubuntu's
+    2.34.1-1ubuntu1.18, 2.43.0 and 2.56.1 refused both, with `safe.directory` set to `*` in root's settings.
+  - **The refusal.** Its location is the program's path. Its message is `this git does not check who owns a clone, so
+    somebody else's program could run with root's rights` where one of the two opened, else `tessr cannot tell whether
+    this git checks who owns a clone, and without that check somebody else's program could run with root's rights`.
+    `expected` is `a git that refuses a clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`.
+    `found` is `git <version>, which opened another account's clone`, or `git <version>, which could not be tried: <why>`. `next` is `if git
+    can be updated here: update it, then run the command again; if another account owns the clone: run the command as
+    that account`.
+  - **What it leaves.** A `git` on `PATH` that starts one version or another by the folder it runs in, as some version
+    managers do, can answer for a git that root does not get in the clone.
+  - **What breaks if this is wrong.** Refused for nothing, a container or a job that runs as root stops until its git is
+    updated. Served for nothing, root runs another account's program: 9 times in 273 with git 2.34.1 as it was released,
+    where the clone was replaced under a command, and never in 286 with 2.56.1.
 - **Root without `sudo` is served as any account**, as in a container or a CI job that runs as root on a checkout of
   another account, where root's `safe.directory` names that checkout.
   - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
@@ -586,9 +621,9 @@ setuid program of root's runs root's commands, whichever account started it.
     a Scope's store or a view, whichever git of a command it is. Where the folder at the path is root's by then, `found`
     names it alone, and `next` is `run it as an account that is not root`.
   - **`tessr` reads the owners itself**: that of the working tree, of its git directory and of the one that a linked
-    worktree shares. Git 2.34.1, the oldest that `tessr` takes, checks none as it was released: a distributor may have
-    added the check. And where git finds no clone, root's `tessr` looks for the nearest folder above that holds a
-    `.git`, before it says that there is no repository: the `next` of that refusal is `git init`.
+    worktree shares. So the refusal names the owner, and comes before a git runs in the clone. And where git finds no
+    clone, root's `tessr` looks for the nearest folder above that holds a `.git`, before it says that there is no
+    repository: the `next` of that refusal is `git init`.
   - **Git reads `safe.directory` for it.** Root's `tessr` runs `git config --show-scope --type=path -z --get-all
     safe.directory` in `/`, in the command's environment, and leaves out the values whose scope is `local` or
     `worktree`. So it has those of the system's files, of root's own, of the files that they include and of
@@ -744,9 +779,7 @@ setuid program of root's runs root's commands, whichever account started it.
     ever on a named pipe that stands in the place of a file that it reads, such as `HEAD`, `config` or `commondir`, and
     on a link to `/dev/zero` in some of these places. So does `git status`, and `tessr` waits with it until it is
     stopped, under any account. No commit can put one there: it takes the right to write in the git directory. To look
-    before git starts would not hold, since a pipe can be put there after. And with a git that checks no owner, such as
-    2.34.1 as it was released, a clone that is put in the place of root's while a command runs can have its own programs
-    run with root's rights.
+    before git starts would not hold, since a pipe can be put there after.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. What is read in the knowledge
@@ -959,6 +992,9 @@ inferred.
   command gives the same line one command later.
 - `/proc/self/cwd/..` in `GIT_CEILING_DIRECTORIES`, which holds no `:` and which git resolves. It works on Linux alone,
   so macOS would need the refusal too.
+- Root served with a git that does not check owners, with the danger told in the guide. Nobody reads a guide before a
+  program runs with root's rights, and root is no usual case.
+- Root refused by git's version alone. Ubuntu 22.04's git would be refused, though it has the check.
 - `safe.directory` asked of git by `GIT_TEST_ASSUME_DIFFERENT_OWNER`: it is a variable of git's own tests. Or read by
   `tessr` in git's files: it would follow the includes and the places of each file as git does, and miss one.
 - Root served with no engine and no file left behind. A mint needs the clone's one writer, so this is a second way to

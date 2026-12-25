@@ -112,7 +112,7 @@ def configuration(settings: dict[str, str]) -> str:
 
 
 def test_each_object_command_answers_alike_under_every_setting_git_lists(seen, plain):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Each setting that git lists is given each value in the files of the clone, the Scope's store, the user and the
     system: a recorded command prints the same bytes and exits alike. In the clone, seven of those settings change what
     the same commands print, so they are ones that bite; `log.diffMerges` is not, since each `git log` that prints a
@@ -166,7 +166,7 @@ def asked(seen: Recorded, more: dict[str, str]) -> list[tuple[int, bytes]]:
 
 
 def test_each_object_command_answers_alike_under_every_variable_and_every_setting_of_the_environment(seen):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Each variable that git's manual names is in the environment of the process that starts git, those that would
     move the clone itself with the clone's own directories, as a hook's environment has them; then the settings that bite,
     written in the environment."""
@@ -203,7 +203,7 @@ def test_each_object_command_answers_alike_under_every_variable_and_every_settin
 
 
 def test_no_name_resolves_where_an_object_command_runs(seen):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """`HEAD`, a branch and a tag each fail there, and the commit they name is found by its id."""
     made = seen.made
     made.git("tag", "-f", "a-tag", "newer")
@@ -233,7 +233,7 @@ def _traces() -> bool:
 
 @pytest.mark.skipif(not _traces(), reason="strace, of Linux alone, is absent or may not trace here")
 def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(seen):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Traced with `strace`, a recorded command names no file of the clone's git directory, of its working tree, of the
     Scope's store, of the user's configuration or of the system's: the objects, and the two folders of views, the clone's and
     the Scope's, aside, with the directories above each."""
@@ -259,7 +259,7 @@ def test_no_object_command_looks_for_a_file_of_the_clone_the_store_or_the_user(s
 
 
 def test_every_other_git_command_of_an_engine_reads_no_replace_ref_and_no_commit_graph(seen):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Of every git command recorded, those that read the index, the working tree, a ref or a remote leave the clone's
     replace refs and its commit-graph out by their environment, since they run in the clone."""
     others = [call for call in seen.calls if call.command and not call.reads_objects]
@@ -272,7 +272,7 @@ def test_every_other_git_command_of_an_engine_reads_no_replace_ref_and_no_commit
 
 
 def test_an_object_command_asked_of_the_git_door_sees_no_replace_ref(seen):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """Whoever asks the one function that starts git, with no option of his own, reads the objects as they are: each of
     the eight object commands, a replace ref standing over the commit, over its tree and over a blob."""
     made, world = seen.made, seen.made.world
@@ -311,7 +311,7 @@ def test_an_object_command_asked_of_the_git_door_sees_no_replace_ref(seen):
 
 
 def test_a_git_command_no_table_names_starts_no_process(world, monkeypatch):
-    # refs: AC-draft-81b0f7-1
+    # refs: AC-639
     """`git shortlog` is asked of the git door, then `git blame`: the first is refused before a process starts, the
     second starts one."""
     repo, root = commit_of(world, {b"a": b"one\n"})

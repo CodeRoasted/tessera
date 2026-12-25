@@ -1,4 +1,4 @@
-"""No fetch that Tessera starts, and no line that fetches one object, lets git maintain the clone (AC-draft-5017b5-1): a
+"""No fetch that Tessera starts, and no line that fetches one object, lets git maintain the clone (AC-638): a
 clone of more than 50 packs, which git would gather after a fetch."""
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def upkeep(trace: Path) -> list[str]:
 
 
 def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(world):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """In a partial clone, one of its packs damaged. A `git fetch` of the user's own there does start it."""
     files = {f"docs/more/{at}.md": f"# {at}\n" for at in range(PACKS)}
     remote = world.seeded_remote(FORMS_REGISTRIES, {"docs/spec/SPEC-1.md": SPEC_DOC, "docs/a.md": BAD, **files})
@@ -90,7 +90,7 @@ def test_neither_a_request_nor_the_fetch_nor_a_printed_line_starts_git_s_upkeep(
 
 @pytest.mark.parametrize("what", ["the commit of a branch", "a blob, beside a branch whose commit no repository holds"])
 def test_the_line_run_beside_a_ref_that_names_a_lost_commit_keeps_every_pack(world, what):
-    # refs: AC-draft-5017b5-1
+    # refs: AC-638
     """The line fetches through a repository that has no ref. Git 2.34.1 would take away each old pack of the clone's
     store, which nothing names there."""
     repo = whole_clone(world, hiding_fixture(world), "lossy")

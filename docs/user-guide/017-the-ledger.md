@@ -91,6 +91,12 @@ clone that keeps losing goes on until 30 seconds have passed and eight of its at
 `E-ALLOC-CONTENTION`. On a slow machine those eight attempts can outlast the 30 seconds; the command keeps telling the
 engine's clients it is still working, so none of them gives up meanwhile.
 
+If the connection is cut just after a mint sent its number, `tessr` cannot tell whether the remote took it. The message
+says so, `DEC-5 may be taken`, and you run the same mint again once the remote answers. If the remote had taken `DEC-5`,
+your document gets the next number, and `tessr status decisions` shows `DEC-5 · pending`, with no document. Leave it so:
+nobody else is given that number. Do not write a document under a number that `status` shows as pending: it can be a
+colleague's, whose document has not landed yet.
+
 ## 3. What leaves your machine
 
 Only git traffic. Your own remote receives the Ledger refs, which carry the Registry key, each number and title, the

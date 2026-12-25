@@ -123,8 +123,8 @@ public repository exists.
     absolute local path, `/…`, and on Windows `<drive>:\…`, `<drive>:/…` or `\\<server>\…`; and `file://` followed
     by an absolute path. The value holds no control character and does not begin with `-`. Any other value is refused
     `E-CONFIG-SCHEMA` at `scopes.<scope>.url`, `expected` `an https or ssh URL, or an absolute local path`, `found`
-    the value as a JSON string: `http://` and `git://` among them, an address `<transport>::…`, and a relative path.
-    The scope's fetch writes `--end-of-options` before the URL (ADR-29.2.4). The forms hold for every schema that
+    the value between double quotes (UGD-20.1): `http://` and `git://` among them, an address `<transport>::…`, and a
+    relative path. The scope's fetch writes `--end-of-options` before the URL (ADR-29.2.4). The forms hold for every schema that
     admits `[scopes]`, with no bump.
   - **Why these forms.** The URL is written in a commit, and the lazy fetch runs it without the user typing it. Over
     plain http or the git protocol, the network can rewrite the foreign Ledgers a check judges by; an address
