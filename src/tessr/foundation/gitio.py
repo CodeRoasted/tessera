@@ -192,7 +192,7 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var"),
+                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var"),
                     Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
@@ -1706,15 +1706,26 @@ class Git:
         return entries[-1][0] if entries else None
 
     def reflog(self, ref: str) -> list[tuple[str | None, str]]:
-        """The entries of `ref`'s reflog, the oldest first: the id that each gives the ref, None for none, and its words. Read
-        from its file: `git log -g` looks a ref up, which no view holds, and in the clone it fetches what it lacks."""
+        """The entries of `ref`'s reflog: the id that each gives the ref, None for none, and its words. Read from its file:
+        `git log -g` looks a ref up, which no view holds, and in the clone it fetches what it lacks. A clone of the
+        `reftable` format has no such file: git reads its log there, and fetches nothing."""
+        kept = self.private_file(f"logs/{ref}")
+        if kept is None:
+            return self._reftable_log(ref) if self.git_path("reftable").is_dir() else []
         entries: list[tuple[str | None, str]] = []
-        for line in (self.private_file(f"logs/{ref}") or b"").decode("utf-8", "replace").split("\n"):
+        for line in kept.decode("utf-8", "replace").split("\n"):
             fields, _, words = line.partition("\t")
             oid = [*fields.split(" ", 2), "", ""][1]
             if line:
                 entries.append((oid if _NAMED_ID.fullmatch(oid) and oid.strip("0") else None, words))
         return entries
+
+    def _reftable_log(self, ref: str) -> list[tuple[str | None, str]]:
+        """`reflog` as git tells it, none where it cannot tell all of it. Each git that knows the format knows the option."""
+        done = self.run("--no-lazy-fetch", "reflog", "show", "--no-show-signature", "--format=%H%x09%gs", ref, "--")
+        if done.returncode != 0:
+            return []
+        return [(oid, words) for oid, _, words in (line.partition("\t") for line in done.lines)]
 
     # -- object writes ------------------------------------------------------
 
