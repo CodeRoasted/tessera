@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import mmap
 import ntpath
 import os
 import posixpath
 import re
 import signal
 import stat
+import struct
 import subprocess
 import threading
 import zlib
@@ -18,7 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal, operand
 from .runtime import Runtime, read_bytes, remove, remove_tree, write_atomic
@@ -627,6 +629,10 @@ class Completed:
 
 
 NO_OUTPUT = "no output from git"
+SQUASHED = b"Squashed commit of the following:"
+"""The first line `git merge --squash` writes in `SQUASH_MSG`; `git rebase -i` leaves another text under that name."""
+HEADS_ASKED = 200
+"""The most commits one `git merge-base --independent` is given (`Git.heads`)."""
 
 
 @dataclass(frozen=True)
@@ -844,7 +850,18 @@ class Git:
         whose reader thread waits on its standard input pipe would hold a git that inherited the pipe at its start.
         A command that the view leaves unanswered (`_unanswered`) is asked again once what it reads is fetched
         (`_fetched`); one that reads a commit's trees in the clone starts once they are proved (`_prove_trees`). A listing in which git calls a ref broken is `E-GIT`, and so is a `symbolic-ref` that
-        neither names a ref nor says that there is none (ADR-29.2.5)."""
+        neither names a ref nor says that there is none (ADR-29.2.5). In a request that remembers them
+        (`remember_histories`), a question on commits named by their ids is asked once."""
+        memory = _memory() if input_bytes is None else None
+        if memory is None or memory.histories is None or not _of_commits_alone(args):
+            return self._answered(args, input_bytes)
+        key = (self.reader_key, args)
+        found = memory.histories.get(key)
+        if found is None:
+            found = memory.histories[key] = self._answered(args, None)
+        return found
+
+    def _answered(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
         if _subcommand(args) in TREE_READERS:
             self._prove_trees(args)
         done = self._run(args, input_bytes)
@@ -1343,8 +1360,15 @@ class Git:
         commit = self._named("HEAD")
         if commit is None:
             return False
+        with self.visited() as git:
+            return git.objects([f"{commit}:{path}"])[0] is not None
+
+    @contextmanager
+    def visited(self) -> Iterator["Git"]:
+        """The same repository for a process that holds no engine's lock: its object views lie in a folder of their own,
+        gone when the block ends (ADR-29.2.5)."""
         with scratch_directory() as views:
-            return self._derived(views=Path(views)).objects([f"{commit}:{path}"])[0] is not None
+            yield self._derived(views=Path(views))
 
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
@@ -1368,6 +1392,18 @@ class Git:
 
     def is_ancestor(self, ancestor: str, descendant: str) -> bool:
         return self.run("merge-base", "--is-ancestor", ancestor, descendant).returncode == 0
+
+    def heads(self, commits: list[str]) -> list[str]:
+        """The commits of `commits` no other of them reaches (`git merge-base --independent`), asked `HEADS_ASKED` at a
+        time, so that no number of commits makes a command line the system refuses."""
+        found = list(dict.fromkeys(commits))[:1]
+        rest = list(dict.fromkeys(commits))[1:]
+        for at in range(0, len(rest), HEADS_ASKED):
+            found = self.check("merge-base", "--independent", *found, *rest[at:at + HEADS_ASKED]).lines
+        return found
+
+    def shares_history(self, one: str, other: str) -> bool:
+        return self.run("merge-base", one, other).returncode == 0
 
     def has_parent(self, commit: str) -> bool:
         return self.resolve(f"{commit}^") is not None
@@ -1782,6 +1818,197 @@ class Git:
         return oid
 
 
+APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+"""What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
+applies."""
+_LISTED = re.compile(rb"^commit ([0-9a-f]{40}|[0-9a-f]{64})$", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class Squash:
+    """A squash git staged and nobody committed yet: `tips`, the heads of the commits it lists, `absent`, those the clone
+    does not hold, and `kept`, whether its author keeps the lines as written."""
+
+    tips: list[str]
+    absent: list[str]
+    kept: bool
+
+
+def squash_waiting(git: Git) -> Squash | None:
+    """The squash not yet committed in this worktree: `SQUASH_MSG`, which git removes at the commit, or the same text
+    under `MERGE_MSG`, by which the author keeps the lines as written; None when no squash stands, a merge is in
+    progress, or git itself writes `MERGE_MSG` (`APPLYING`). These files are the worktree's own, so no process asks git
+    where they are."""
+    folder = git.git_dir()
+    if (folder / "MERGE_HEAD").is_file():
+        return None
+    text = read_private(folder / "SQUASH_MSG")
+    kept = text is None
+    if text is None:
+        text = None if any((folder / name).exists() for name in APPLYING) else read_private(folder / "MERGE_MSG")
+    if text is None or text.split(b"\n", 1)[0] != SQUASHED:
+        return None
+    listed = [commit.decode("ascii") for commit in _LISTED.findall(text)]
+    there = git.stored([f"{commit}^{{commit}}" for commit in listed])
+    held = [commit for commit in listed if f"{commit}^{{commit}}" in there]
+    return Squash(git.heads(held), [commit for commit in listed if commit not in set(held)], kept)
+
+
+class StoredCommits:
+    """The commits of a clone read from its own files, with no process: a loose object, or one of a pack its version-2
+    index names, whole or as a delta, all documented formats. What it cannot read so, a commit of an alternate or that
+    is absent, it does not know (None), and its caller asks git."""
+
+    STEPS = 1000
+    """The most commits `holds` reads."""
+    SKEW = 86400
+    """How many seconds a commit may be dated before its parent, clocks differing, and `holds` still read past it."""
+    _COMMIT, _BY_OFFSET, _BY_NAME = 1, 6, 7
+    _LARGE = 1 << 31
+    _PARENT = re.compile(rb"^parent ([0-9a-f]+)$", re.MULTILINE)
+    _DATE = re.compile(rb"^committer .*> (\d+) ", re.MULTILINE)
+
+    def __init__(self, common: Path):
+        """`common`: the clone's git directory, which its worktrees share."""
+        self.objects = common / "objects"
+        self._packs: list[tuple[Path, mmap.mmap]] | None = None
+        self._known: dict[str, tuple[list[str], int] | None] = {}
+
+    def parents(self, commit: str) -> list[str] | None:
+        read = self._read(commit)
+        return None if read is None else read[0]
+
+    def _read(self, commit: str) -> tuple[list[str], int] | None:
+        """The parents of a commit and the second it was made; None where it cannot be read."""
+        if commit not in self._known:
+            try:
+                data = self._loose(commit) or self._packed(commit)
+            except (OSError, ValueError, zlib.error, struct.error, IndexError):
+                data = None
+            head = b"" if data is None else data.split(b"\n\n", 1)[0]
+            made = self._DATE.search(head)
+            self._known[commit] = None if made is None else (
+                [parent.decode("ascii") for parent in self._PARENT.findall(head)], int(made.group(1)))
+        return self._known[commit]
+
+    def holds(self, commit: str, ancestor: str) -> bool | None:
+        """Whether `ancestor`, another commit, is an ancestor of `commit`: False where each commit back to the date of
+        `ancestor` is read and none is it; None where one cannot be read, or after `STEPS`."""
+        sought = self._read(ancestor)
+        if sought is None:
+            return None
+        seen, asked, unread = {commit}, [commit], False
+        for at in range(self.STEPS):
+            if at == len(asked):
+                return None if unread else False
+            read = self._read(asked[at])
+            if read is None:
+                unread = True
+                continue
+            if ancestor in read[0]:
+                return True
+            if read[1] + self.SKEW < sought[1]:
+                continue
+            for parent in read[0]:
+                if parent not in seen:
+                    seen.add(parent)
+                    asked.append(parent)
+        return None
+
+    def _loose(self, commit: str) -> bytes | None:
+        path = self.objects / commit[:2] / commit[2:]
+        return zlib.decompress(path.read_bytes()) if path.is_file() else None
+
+    def _packed(self, commit: str) -> bytes | None:
+        if self._packs is None:
+            self._packs = []
+            for path in sorted((self.objects / "pack").glob("*.idx")):
+                with path.open("rb") as file:
+                    index = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+                if index[:8] == b"\xfftOc\0\0\0\2":
+                    self._packs.append((path.with_suffix(".pack"), index))
+        name = bytes.fromhex(commit)
+        for path, index in self._packs:
+            at = self._offset(index, name)
+            if at is not None:
+                with path.open("rb") as pack:
+                    return self._entry(pack, index, at, len(name))
+        return None
+
+    def _entry(self, pack: BinaryIO, index: mmap.mmap, at: int, size: int) -> bytes | None:
+        """The commit a pack holds at the offset `at`, whose object names are of `size` bytes; None for another
+        object."""
+        pack.seek(at)
+        byte = pack.read(1)[0]
+        kind = byte >> 4 & 7
+        while byte & 0x80:
+            byte = pack.read(1)[0]
+        base: int | None = None
+        if kind == self._BY_OFFSET:
+            byte = pack.read(1)[0]
+            back = byte & 0x7F
+            while byte & 0x80:
+                byte = pack.read(1)[0]
+                back = (back + 1 << 7) | byte & 0x7F
+            base = at - back
+        elif kind == self._BY_NAME:
+            base = self._offset(index, pack.read(size))
+        if kind != self._COMMIT and base is None:
+            return None
+        reader, data = zlib.decompressobj(), b""
+        while not reader.eof and (read := pack.read(4096)):
+            data += reader.decompress(read)
+        if base is None:
+            return data
+        whole = self._entry(pack, index, base, size)
+        return None if whole is None else self._patched(whole, data)
+
+    @staticmethod
+    def _patched(base: bytes, delta: bytes) -> bytes:
+        """The object a delta makes of `base`: after the two sizes, each instruction copies a part of `base` or inserts
+        the bytes that follow it."""
+        at = 0
+        for _ in range(2):
+            while delta[at] & 0x80:
+                at += 1
+            at += 1
+        out = bytearray()
+        while at < len(delta):
+            order = delta[at]
+            at += 1
+            if not order & 0x80:
+                out += delta[at:at + order]
+                at += order
+                continue
+            read = [0] * 7
+            for place in range(7):
+                if order >> place & 1:
+                    read[place] = delta[at]
+                    at += 1
+            start = int.from_bytes(bytes(read[:4]), "little")
+            out += base[start:start + (int.from_bytes(bytes(read[4:]), "little") or 0x10000)]
+        return bytes(out)
+
+    def _offset(self, index: mmap.mmap, name: bytes) -> int | None:
+        """Where the pack of `index` holds the object `name`, None where it does not."""
+        def counted(byte: int) -> int:
+            return struct.unpack_from(">I", index, 8 + 4 * byte)[0] if byte >= 0 else 0
+
+        names, size, count = 8 + 4 * 256, len(name), counted(255)
+        low, high = counted(name[0] - 1), counted(name[0])
+        while low < high:
+            middle = (low + high) // 2
+            found = index[names + middle * size:names + (middle + 1) * size]
+            if found == name:
+                offsets = names + count * (size + 4)
+                offset = struct.unpack_from(">I", index, offsets + 4 * middle)[0]
+                if offset & self._LARGE:
+                    offset = struct.unpack_from(">Q", index, offsets + 4 * count + 8 * (offset - self._LARGE))[0]
+                return offset
+            low, high = (middle + 1, high) if found < name else (low, middle)
+        return None
+
+
 # -- the object reader (ADR-29) ---------------------------------------------------------------------------------------
 
 Found = tuple[str, str, bytes]
@@ -2072,6 +2299,8 @@ class Memory:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._facts: dict[tuple, Any] = {}
+        self.histories: dict[tuple, Completed] | None = None
+        """What git answered of commits named by their ids, None where the request does not remember it."""
 
     def remembered(self, key: tuple, compute: Callable[[], T]) -> T:
         with self._lock:
@@ -2166,6 +2395,34 @@ def failed() -> bool:
     return scope is not None and scope.failed() is not None
 
 
+_FIXED = re.compile(r"\^?(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.\.?(?:[0-9a-f]{40}|[0-9a-f]{64}))?|[0-9]{1,9}")
+_FIXED_COMMANDS = frozenset({"diff-tree", "log", "ls-tree", "merge-base", "rev-list"})
+_MOVING = ("--stdin", "--all", "--branches", "--tags", "--remotes", "--glob", "--not", "-g", "--walk-reflogs", "--reflog")
+
+
+def _of_commits_alone(args: tuple[str, ...]) -> bool:
+    """Whether git's answer to `args` depends on the commits they name by full ids and on nothing that moves: no ref, no
+    index, no file of the disk."""
+    if args[0] not in _FIXED_COMMANDS:
+        return False
+    asked = args[1:args.index("--")] if "--" in args else args[1:]
+    return all(not arg.startswith(_MOVING) if arg.startswith("-") else _FIXED.fullmatch(arg) is not None for arg in asked)
+
+
+def _memory() -> Memory | None:
+    """The memory of the request this thread serves, None outside one."""
+    scope = _SCOPE.get()
+    return _MEMORY.get() if scope is None else scope.memory()
+
+
+def remember_histories() -> None:
+    """From now on this request asks git each question on commits named by their ids once (`Git.run`): it judges one
+    tree more than once."""
+    memory = _memory()
+    if memory is not None and memory.histories is None:
+        memory.histories = {}
+
+
 def remembered(key: tuple, compute: Callable[[], T]) -> T:
     """What `compute` answers, asked once per request and `key` (`Scope.remembered`, `remembering`); asked each time
     outside a request."""
@@ -2229,6 +2486,19 @@ class kept_property(cached_property):
         if not failed():
             held[self.attrname] = value
         return value
+
+
+def serve_apart(job: Callable[[], T]) -> T:
+    """`job` served as `serve` does, a part of the request that its answer can do without: a failure of its object
+    reader is raised here, and is not the request's. It remembers in the request's memory."""
+    outer = _SCOPE.get()
+    memory = Memory() if outer is None else outer.memory()
+    token = _SCOPE.set(None)
+    try:
+        with remembering(memory):
+            return serve(job)
+    finally:
+        _SCOPE.reset(token)
 
 
 def serve(job: Callable[[], T], phase: Callable[[], str] | None = None) -> T:

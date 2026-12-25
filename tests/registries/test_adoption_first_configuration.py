@@ -17,6 +17,7 @@ from support.routes import run_route
 from support.terminal import POSIX_ONLY
 from support.check import offline, shim
 from support.lsp import Session
+from support.managers import HUSKY_H, HUSKY_WRAPPER, PRE_COMMIT_FRAMEWORK
 from support.world import run_bounded, write_lf
 from tessr import product_version
 from tessr.foundation.wire import INSTALL_LINE, hook_guard
@@ -35,7 +36,7 @@ FIRST_NOTICE = ("tessr: notice[config]: the default branch holds no configuratio
 def hook_script(hook: str, version: str) -> str:
     """The four lines `tessr setup hooks` writes at `hook` (AC-463): its marker, the guard for its name, its gate."""
     return (f"#!/bin/sh\n# Tessera {hook} hook (tessr {version}); edits are replaced.\n{hook_guard(hook, INSTALL_LINE)}\n"
-            f"exec tessr system {hook}\n")
+            f"exec tessr system {hook}{' "$1"' if hook == 'post-rewrite' else ''}\n")
 """The bytes `tessr setup hooks` writes at each hook's path (ADR-26.2.18)."""
 
 
@@ -88,12 +89,12 @@ def hover(world, repo: Path):
         session.close()
 
 
-def test_ac421_init_writes_the_draft_and_the_three_hooks_and_names_the_commit_last(world):
+def test_ac421_init_writes_the_draft_and_the_four_hooks_and_names_the_commit_last(world):
     repo = cloned(world, "acme")
     init = world.tessr(repo, "init", "--defaults")
     assert init.code == 0, init.out + init.err
     assert (repo / ".tessera/registries.toml").is_file()
-    for hook in ("pre-commit", "pre-merge-commit", "post-merge"):
+    for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"):
         written = (repo / ".git/hooks" / hook).read_text("utf-8")
         assert written == hook_script(hook, product_version()), written
     assert init.out.splitlines()[-1] == f"next: {DRAFT_NEXT}", init.out
@@ -186,7 +187,7 @@ def test_ac421_a_hook_tessera_did_not_write_is_kept_and_named_until_it_runs_the_
     init = world.tessr(repo, "init", "--defaults")
     assert init.code == 0, init.out + init.err
     assert (repo / ".git/hooks/pre-commit").read_text("utf-8") == foreign
-    for hook in ("pre-merge-commit", "post-merge"):
+    for hook in ("pre-merge-commit", "post-merge", "post-rewrite"):
         assert (repo / ".git/hooks" / hook).read_text("utf-8") == hook_script(hook, product_version()), hook
     assert init.out.splitlines()[-4:] == [
         "tessr: notice[hook]: .git/hooks/pre-commit: a pre-commit hook Tessera did not write, and tessr cannot see "
@@ -201,7 +202,8 @@ def test_ac421_a_hook_tessera_did_not_write_is_kept_and_named_until_it_runs_the_
     assert answer.code == 0, answer.out + answer.err
     assert answer.json()["steps"][-1] == {"step": "hooks", "answer": {
         "hooks": [{"path": ".git/hooks/pre-merge-commit", "changed": False},
-                  {"path": ".git/hooks/post-merge", "changed": False}],
+                  {"path": ".git/hooks/post-merge", "changed": False},
+                  {"path": ".git/hooks/post-rewrite", "changed": False}],
         "foreign": [".git/hooks/pre-commit"],
         "fetch": {"remote": "origin", "wrote": [], "removed": [], "kept": False}, "next": "tessr system fetch"}}, \
         answer.out
@@ -212,7 +214,7 @@ def test_ac421_a_hook_tessera_did_not_write_is_kept_and_named_until_it_runs_the_
     gated = world.tessr(repo, "setup", "hooks")
     assert (gated.code, gated.out.splitlines(), gated.err) == (
         0, ["unchanged .git/hooks/pre-commit", "unchanged .git/hooks/pre-merge-commit", "unchanged .git/hooks/post-merge",
-            "unchanged remote.origin.fetch", "next: tessr system fetch"], ""), gated.out + gated.err
+            "unchanged .git/hooks/post-rewrite", "unchanged remote.origin.fetch", "next: tessr system fetch"], ""), gated.out + gated.err
 
 
 def test_ac421_in_an_unborn_repository_the_first_commit_holds_an_unnumbered_document_unregistered(world, tmp_path):
@@ -222,7 +224,7 @@ def test_ac421_in_an_unborn_repository_the_first_commit_holds_an_unnumbered_docu
     write_lf(repo / "docs/adr/notes.md", "Notes.\n")
     init = world.tessr(repo, "init", "--defaults")
     assert init.code == 0, init.out + init.err
-    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge"))
+    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     line = 'git add .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && ' \
         'git commit -m "Declare Tessera registries" && tessr init'
     assert init.out.splitlines()[-1] == f"next: {line}", init.out
@@ -242,7 +244,7 @@ def test_ac421_in_local_mode_each_refusal_names_the_commit_or_the_landing_where_
     history(world, repo)
     init = world.tessr(repo, "init", "--defaults")
     assert init.code == 0, init.out + init.err
-    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge"))
+    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     assert refused_next(world, repo, "mint", "adr", "X") == \
         'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init'
     world.git(repo, "switch", "-q", "-c", "feature")
@@ -262,7 +264,8 @@ def test_ac421_a_hook_that_execs_the_gate_is_recognised(world):
     write_lf(repo / ".git/hooks/pre-commit", "#!/usr/bin/env bash\n# the gate first\n\nexec tessr system pre-commit\n")
     hooked = world.tessr(repo, "setup", "hooks")
     assert (hooked.code, hooked.out.splitlines()) == (
-        0, ["unchanged .git/hooks/pre-commit", "wrote .git/hooks/pre-merge-commit", "wrote .git/hooks/post-merge"]), \
+        0, ["unchanged .git/hooks/pre-commit", "wrote .git/hooks/pre-merge-commit", "wrote .git/hooks/post-merge",
+            "wrote .git/hooks/post-rewrite"]), \
         hooked.out + hooked.err
 
 
@@ -366,23 +369,6 @@ def test_ac421_a_second_clone_that_never_ran_init_mints_after_the_landed_ledger_
 
 # -- foreign hooks: kept, named, and the gate they run -----------------------------------------------------------------
 
-HUSKY_H = """\
-#!/usr/bin/env sh
-[ "$HUSKY" = "2" ] && set -x
-n=$(basename "$0")
-s=$(dirname "$(dirname "$0")")/$n
-[ ! -f "$s" ] && exit 0
-[ "${HUSKY-}" = "0" ] && exit 0
-export PATH="node_modules/.bin:$PATH"
-sh -e "$s" "$@"
-c=$?
-[ $c != 0 ] && echo "husky - $n script failed (code $c)"
-exit $c
-"""
-"""husky 9's `.husky/_/h`, every wrapper's body: it runs `.husky/<hook>` under `sh -e` (husky 9.1, trimmed of its
-deprecation notices)."""
-HUSKY_WRAPPER = '#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n'
-"""husky 9's `.husky/_/<hook>`, which git runs through `core.hooksPath = .husky/_`."""
 LEFTHOOK = """\
 #!/bin/sh
 
@@ -407,16 +393,6 @@ call_lefthook()
 call_lefthook run "pre-commit" "$@"
 """
 """The hook `lefthook install` writes at `.git/hooks/pre-commit`, trimmed of its other lookups."""
-PRE_COMMIT_FRAMEWORK = """\
-#!/usr/bin/env bash
-# File generated by pre-commit: https://pre-commit.com
-# ID: 138fd403232d2ddd5efb44317e38bf03
-ARGS=(hook-impl --config=.pre-commit-config.yaml --hook-type=pre-commit)
-HERE="$(cd "$(dirname "$0")" && pwd)"
-ARGS+=(--hook-dir "$HERE" -- "$@")
-exec python3 -mpre_commit "${ARGS[@]}"
-"""
-"""The hook `pre-commit install` writes, its interpreter lookup trimmed."""
 
 
 def landed_clone(world, tmp_path: Path, name: str) -> Path:
@@ -438,7 +414,7 @@ def test_ac421_husky_9s_wrappers_are_kept_and_named_and_the_line_in_its_script_g
     repo = cloned(world, "acme")
     (repo / ".husky/_").mkdir(parents=True)
     write_lf(repo / ".husky/_/h", HUSKY_H)
-    for hook in ("pre-commit", "pre-merge-commit", "post-merge"):
+    for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"):
         write_lf(repo / ".husky/_" / hook, HUSKY_WRAPPER)
         (repo / ".husky/_" / hook).chmod(0o755)
     write_lf(repo / ".husky/pre-commit", "tessr system pre-commit\n")
@@ -447,10 +423,10 @@ def test_ac421_husky_9s_wrappers_are_kept_and_named_and_the_line_in_its_script_g
     assert init.code == 0, init.out + init.err
     assert [line for line in init.out.splitlines() if "notice[hook]" in line] == [
         f"tessr: notice[hook]: .husky/_/{hook}: a {hook} hook Tessera did not write, and tessr cannot see whether it "
-        f"runs tessr system {hook}: {checked} checked here only if it does"
+        f"runs tessr system {hook}{' $1' if hook == 'post-rewrite' else ''}: {checked} checked here only if it does"
         for hook, checked in (("pre-commit", "commits are"), ("pre-merge-commit", "merges are"),
-                              ("post-merge", "merge commits are"))], init.out
-    for hook in ("pre-commit", "pre-merge-commit", "post-merge"):
+                              ("post-merge", "merge commits are"), ("post-rewrite", "rebases are"))], init.out
+    for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"):
         assert (repo / ".husky/_" / hook).read_text("utf-8") == HUSKY_WRAPPER, hook
     assert run_line(world, repo, tmp_path, last_next(init.out)).returncode == 0
     done = refused_by_the_hook(world, repo, tmp_path)
@@ -467,7 +443,7 @@ def test_ac421_lefthooks_and_the_pre_commit_frameworks_hooks_are_kept_and_named(
         assert init.code == 0, f"{name}: {init.out}{init.err}"
         assert (repo / ".git/hooks/pre-commit").read_text("utf-8") == script, name
         assert "tessr: notice[hook]: .git/hooks/pre-commit: a pre-commit hook Tessera did not write" in init.out, name
-        for hook in ("pre-merge-commit", "post-merge"):
+        for hook in ("pre-merge-commit", "post-merge", "post-rewrite"):
             assert (repo / ".git/hooks" / hook).read_text("utf-8") == hook_script(hook, product_version()), name
 
 
@@ -491,9 +467,9 @@ def test_ac421_a_hook_whose_gate_line_may_lose_its_verdict_is_named_at_that_line
     hooked = world.tessr(repo, "setup", "hooks")
     assert (hooked.code, hooked.err) == (0, ""), hooked.out + hooked.err
     assert hooked.out.splitlines() == [
-        "wrote .git/hooks/pre-merge-commit", "wrote .git/hooks/post-merge",
+        "wrote .git/hooks/pre-merge-commit", "wrote .git/hooks/post-merge", "wrote .git/hooks/post-rewrite",
         "tessr: notice[hook]: .git/hooks/pre-commit:3: this line runs tessr system pre-commit, but only the hook's "
-        "first command, in one of two exact forms, is known to run with its verdict",
+        "first command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-commit || exit $?"'], \
         hooked.out
     answer = world.tessr(repo, "setup", "hooks", "--json")
@@ -929,13 +905,14 @@ def test_ac421_a_clone_of_a_remote_created_empty_reaches_the_set_up_by_the_print
     init = world.tessr(repo, "init", "--defaults")
     assert init.code == 0, init.out + init.err
     assert (repo / ".tessera/registries.toml").is_file()
-    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge"))
+    assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     assert init.out.splitlines()[-1] == f"next: {EMPTY_ROUTE}", init.out
     before = [world.tessr(repo, *argv) for argv in (("init",), ("status",), ("mint", "adr", "X"), ("check",))]
     assert all(STALE_NEXT not in result.out + result.err for result in before), [r.out + r.err for r in before]
     again = before[0]
     assert again.code == 1 and again.out.splitlines()[1:] == [
         "unchanged .git/hooks/pre-commit", "unchanged .git/hooks/pre-merge-commit", "unchanged .git/hooks/post-merge",
+        "unchanged .git/hooks/post-rewrite",
         "unchanged remote.origin.fetch"], again.out
     assert again.err.splitlines()[-1] == f"  next: {EMPTY_ROUTE}", again.err
     ran = run_line(world, repo, tmp_path, EMPTY_ROUTE)

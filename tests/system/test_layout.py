@@ -386,7 +386,7 @@ def test_ac138_tests_mirror_the_domains():
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("path, text, expected", [
     pytest.param("tests/doors/test_ledger.py", "", "tests/doors/test_ledger.py: names no module of doors "
-                 "(cli, client, completion, doorlog, found, hint, lsp, manual, mcp)", id="wrong-domain"),
+                 "(cli, client, completion, doorlog, found, hint, lsp, manual, mcp, rewrite_hook)", id="wrong-domain"),
     pytest.param("tests/registries/test_entries_planted.py", "from test_mcp import Mcp\n",
                  "tests/registries/test_entries_planted.py:1: imports test_mcp, a test file", id="imports-a-test"),
     pytest.param("tests/system/test_planted.py", "", "tests/system/test_planted.py: not in the declared list of "
