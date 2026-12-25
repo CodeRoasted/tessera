@@ -383,16 +383,20 @@ You may also meet one of these:
   `git rm` the file that a shift left behind. That `git checkout` takes main's files whole: commit your own edits of
   them first.
 - **Main is red, and the message says that main holds this change.** Two files exchanged or shifted their names in the
-  past, no line said so, and each number passed to the other document. You need not have made the change. Open the files
-  that the message names, and see which document each Citation means. On a branch, run the `tessr relink` lines to give
-  each number back to the document it was given to. Or, after an exchange, give each file a new title to keep the
-  numbers where they stand. Land the branch, and main is green.
+  past, and no line said so, so each number may have passed to another document. You need not have made the change. Open
+  the files that the message names, and see which document each Citation means. On a branch, run the `tessr relink`
+  lines to give each number back to the document it was given to. Or, after an exchange, give each file a new title to
+  keep the numbers where they stand. `check` can then ask you to confirm the Citations of their sections. Land the
+  branch, and main is green.
 - **You undo an exchange that landed with its lines.** Exchange the two files again and answer as for the first one. The
   line you write can be one that an older branch still holds, and it counts all the same.
 - **`check` prints `notice[moves]: .tessera/moves:<line> puts DEC-1 at <path>, where the Ledger had it before`.** The
   line is an old one: `DEC-1`'s document is elsewhere now. It counts for nothing, and `tessr sync` deletes it. If you
   wrote it because the document did go back there, `check` did not know it by its text or its title: run `git mv <path>
   <a new name>`, then `tessr relink DEC-1 <the new name>`.
+- **`check` prints `notice[moves]: .tessera/moves:<line> and .tessera/moves:<line> take DEC-1 to <path> and DEC-2 to
+  <path>, where the Ledger had them before`.** The lines answer for this exchange, and they can be those of an earlier
+  one. If you wrote them now, there is nothing to do. If not, delete them: `check` then asks which of the two you mean.
 - **A file takes another Entry's title.** You copied `DEC-1`'s page over `DEC-2`'s, or you exchanged their two titles.
   `check` passes, and prints `notice[title]: DEC-2 was "<its title>" on origin/main and is "<DEC-1's title>" here, the
   title of DEC-1`. If you wanted another document, give it a number of its own. Once your branch has landed, nothing
@@ -406,6 +410,8 @@ You may also meet one of these:
 - a file renamed over another Entry's file, once it has landed;
 - a new document written in the file of an Entry: it is an edit of that Entry;
 - a file that takes the name of a retired Entry, while a new text stands at its old name;
+- two files that exchange again while the lines of an earlier exchange are still there: `check` passes, and prints the
+  notice above;
 - a retired Entry's document that you adopted again, once it has exchanged names and landed with no check;
 - a document that main holds twice, as an archived copy, then renamed while a new text takes its name.
 

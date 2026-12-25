@@ -436,7 +436,8 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   and tessr sync deletes it`. `--json` holds `"old_lines": [{"line": <line>, "id": "ADR-5", "path": "docs/adr/new.md",
   "at": "docs/adr/other.md"}]`, absent when there is none. `tessr sync` deletes the line and prints `deleted relink line
   ADR-5 docs/adr/new.md (recorded)`. `tessr retire ADR-5` is not refused for it. The same line typed by hand gets the
-  same answers.
+  same answers. Where `docs/adr/new.md` stands again with `ADR-5`'s document, beside a line that takes `ADR-5` to a path
+  it never had, neither line is old: both are `E-MOVES-CONFLICT`, and with either deleted `check` judges the other.
 - **The same relink again.** After that, `ADR-5`'s document goes back to `docs/adr/new.md`, edited in the same commit,
   its title kept. `tessr relink ADR-5 docs/adr/new.md` writes the bytes it wrote the first time. That line, or the old
   one still in the tree, or one typed by hand, binds `ADR-5` there before the landing and after it, with no notice, and
@@ -498,9 +499,21 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - **Each number is right.** With a new title in each file, in one commit, and no line: `check` finds nothing on the
     branch, nor on `main` once it has landed, before `tessr sync` and after it, nor once the files are edited again.
     Each id resolves to its path. With one new title of the three of a turn, `check` still refuses.
+  - **The sections of a number that stays.** `docs/plan.md` cites `ADR-5.1` and `ADR-6.1`, whose titles differ, and the
+    exchange lands with no check. A later commit of `main` cites both again. Then a new title in each file lands, and no
+    line: each Citation from before the exchange is `E-CITE-IDENTITY`, and none of the later ones is a finding. Once
+    `tessr fix confirm ADR-5.1 ADR-6.1` has landed, `check` finds nothing, before `tessr sync` and after it. With the
+    two lines in place of the titles, no Citation from before the exchange is a finding. It is the same where a rebase
+    lands the exchange and the titles as two commits.
   - **Again and again.** The two files exchange again, each exchange landed with its two lines, `tessr sync` run between
     two of them or not. At the second, the third and the fourth, `check` gives the two choices, or finds nothing where
     the tree still holds the lines of an earlier exchange that say the same. Each number stays with its document.
+  - **Lines that answer again.** In that last tree, `check` and the hook print `tessr: notice[moves]:
+    .tessera/moves:<line> and .tessera/moves:<line> take ADR-5 to docs/adr/other.md and ADR-6 to docs/adr/old.md, where
+    the Ledger had them before; if nobody wrote these lines for this change, delete them, and tessr check asks`.
+    `--json` holds `"lines_again"`, one `{"line", "id", "path"}` a line, absent when there is none. With the two lines
+    deleted, `check` gives the two choices. No other tree prints it: not a shift, nor one Entry that goes back to a path
+    it had.
   - **The cost.** With no change of names, `check` runs as many git processes as without this rule. An exchange whose
     lines are written adds none, and one whose lines are missing adds at most two.
 - **Edited in the same change.** In the exchange, the shift and the turn of three, any of the files is edited too, or

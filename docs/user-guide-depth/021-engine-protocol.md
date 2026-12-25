@@ -977,6 +977,7 @@ verdict is `exit`.
 | `"files"` | the request asked for it: the number of files the findings are located in. `"paths"` comes with it, the path of each finding in `errors` order |
 | `"moves": {"count"}` | lines of `.tessera/moves` wait for `tessr sync`, in the working tree or the staged tree |
 | `"old_lines": [{"line", "id", "path", "at"}]` | the tree's `.tessera/moves` holds a `relink` line that counts for nothing (UGD-9.3.7): its line number, its Entry, its path, and `at`, the path where the Entry is, or `null` for an Entry that is at none |
+| `"lines_again": [{"line", "id", "path"}]` | `relink` lines of the tree's `.tessera/moves`, each to a path that the Ledger had for its Entry before, answer a whole exchange or turn of names (UGD-9.3.7) |
 | `"sync": {"count"}` | `--tree staged` prints the sync notice |
 | `"branch"` and `"unfollowed": [{"id", "path", "held"?}]` | `check` prints a move notice (UG-9.2): the branch `HEAD` names, and the notice's entries in the order of their Registry's prefix then number, with `"held": true` where the Default branch still holds a file at `path`; then one `{"address", "location", "kind", "line"}` per Citation the branch's landing breaks, the line `sync` writes for it (UGD-8.3.4), in the order of the Address, then of the location |
 | `"default_branch"` | an item of `"unfollowed"` holds `"held"`: the Default branch's name, which the notice prints |
