@@ -13,13 +13,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable
 
-from .. import product_version
 from ..foundation.errors import CATALOG, COMMAND_SUGGESTION, TesseraError, fail
-from ..foundation.words import MANUAL, WORDS_FILE, Word, holds, plain, tokens
+from ..foundation.words import MANUAL, WORDS_FILE, Word, holds, page, plain, tokens
 
-PUBLISHED_REPOSITORY = "https://github.com/CodeRoasted/tessera"
-"""The published repository's address (ADR-32.2.6): a release build's `see:` line names its page there, at the build's
-version tag; any other build's names its path."""
 EXAMPLES_DIRECTORY = "examples"
 CASES_DIRECTORY = "cases"
 CASES = "cases"
@@ -28,7 +24,6 @@ CASE_PREFIX = "UC"
 PACKAGE_PATH = "src/tessr/"
 """Where the package directory sits in Tessera's repository: a shipped file's path there is this, then its path in the
 package."""
-SOURCE_REPOSITORY = "in Tessera's source repository"
 WIDTH = 79
 """Every line `tessr explain` prints, but a `see:` line, is at most this wide (ADR-26.2.2)."""
 SHOWN_EXAMPLES = 3
@@ -55,22 +50,6 @@ _IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 
 
 # -- pages ---------------------------------------------------------------------------------------------------------
-
-def released(version: str) -> bool:
-    """Whether `version` is a release: one with no local segment (`+…`), a development release `0.1.0.dev1` included,
-    whose tag `v<version>` the release train writes at the one commit that states it (ADR-32.2.6)."""
-    return "+" not in version
-
-
-def page(path: str, repository: str = PUBLISHED_REPOSITORY, version: str | None = None) -> str:
-    """What a `see:` line names for `path`, a file of Tessera's repository with its anchor (ADR-32.2.6): the page at the
-    build's version tag for a release build of a published repository, else the path, true at the commit the build
-    was made from."""
-    version = product_version() if version is None else version
-    if repository and released(version):
-        return f"{repository}/blob/v{version}/{path}"
-    return f"{path} {SOURCE_REPOSITORY}"
-
 
 def repository_path(shipped: str, link: str) -> str:
     """The path in Tessera's repository a relative markdown link of the shipped file `shipped` (its path in the

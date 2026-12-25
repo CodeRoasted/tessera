@@ -699,6 +699,8 @@ with, including on the commits that change the configuration itself.
     - **three kinds of files, whole**: the changed ones; each that an ignore item or an entry of `citations.debt` names;
       and each that is an Entry's or a Draft's in one of the two trees and not the same one's in the other, as when a
       second file that stated the same number goes;
+    - **each file of the scope that a reader fails on**, touched or not: it is always reported
+      (ADR-draft-32c1f8-13.2.5);
     - **in every other file**, each Citation of a node the change adds, removes or edits: an Entry's, a Draft's under
       its Provisional id or under the number that its file or its row states (ADR-34.2.11.1), or a Global entry's
       declaring row (ADR-23.2.8); each link whose target is a changed path or a
@@ -815,6 +817,8 @@ with, including on the commits that change the configuration itself.
     it`. It is never ignorable. `tessr fix` never writes the configuration: it leaves the entry, and counts it among
     the findings it leaves. **What breaks if this is wrong:** a paid file stays listed, and the next regression in it
     never blocks, new debt in a file that holds none, which RUL-168.2 refuses.
+    - **No entry is stale for a file that was not read**, nor is an ignore item: ADR-draft-32c1f8-13.2.5 and
+      ADR-draft-32c1f8-13.2.8 say which files.
     - *Amended* (built on 2026-11-30): **an entry is stale when its file holds no finding debt takes, counted or
       not.** A finding of the verdict, a C4 or C5 finding the entry does not count yet, keeps the entry: in a commit
       that is no outcome-only change, as one beside an edit of another file or on a branch ahead of the default

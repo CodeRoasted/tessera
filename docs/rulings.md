@@ -2604,10 +2604,11 @@ AC-566.
    second floor a sidecar package depending on Tessera through its protocol, and the package name `tessr-kb` of
    RUL-157, point 3: the engine must read the format to serve it, so a second package would hold one contract in two
    codebases. The format number still versions a file across Tessera's releases.
-3. **Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the command,
-   else `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one. It imports
-   and merges every `*.kb.zip` there when it starts, for any MCP client, with a cache keyed by the files' digests and a
-   stated start budget. `tessr kb import <file>`, and the MCP tool `import`, add one by hand.
+3. **Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the command, else
+   `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one, refused where it
+   belongs neither to the account nor to root. It imports and merges every `*.kb.zip` there when it starts, for any MCP
+   client, with a cache keyed by the files' digests and a stated start budget. `tessr kb import <file>`, and the MCP
+   tool `import`, add one by hand.
 4. **Trust is pinned in the folder.** Its `trust.toml` pins each team's SSH Ed25519 key; a file whose parts no pinned
    key verifies is refused unless the trust file marks it trusted by its name.
 5. **An imported Knowledge base is read-only.** Every writing command and `check` is refused `E-KB-READONLY`, and

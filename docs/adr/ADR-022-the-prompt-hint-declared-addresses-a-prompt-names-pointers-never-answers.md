@@ -760,7 +760,7 @@ clones per case, the first prompt meets three such answers:
   |---|---|---|
   | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
   | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
-  | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+  | the engine refused the prompt, or `tessr` refuses the knowledge folder that it finds (ADR-draft-32c1f8-13.2.9) | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
   | no request could reach an engine: its start was refused by the OS, no socket could be created, a directory stood in place of its `engine.json`, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
   | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
   | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
@@ -977,8 +977,8 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
   tree, index, Ledger, branch or remote is written, so the door stays read-only in ADR-12's sense: every
   side-effecting row, and `POST /v1/session` itself, is still refused `E-MCP-READONLY`.
 - **The answer.** The read is judged at the view the fetch left, as a read sent after a `tessr system fetch` is. It is
-  no lazy fetch: its `"fetched"` stays `null` and its texts are those of a read that fetched nothing (ADR-26.2.8), and
-  ADR-8.2's precondition reads the view alone.
+  no lazy fetch: `"fetched"`, in an answer that has the key, which `find`'s has not, stays `null`, and its texts are
+  those of a read that fetched nothing (ADR-26.2.8), and ADR-8.2's precondition reads the view alone.
 - **Where it still refuses.** A fetch that fails, passes its deadline or falls in the pause (offline, no access) leaves
   the view as it was, and the next read of the door asks again once the 60 s pause has passed.
   - **No read answers from a view that lacks it.** A read that needs a Ledger that a fetch could bring is refused

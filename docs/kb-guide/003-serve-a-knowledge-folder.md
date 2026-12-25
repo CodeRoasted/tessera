@@ -11,11 +11,23 @@ tessr system mcp --kb kb
 ## 1. The folder
 
 The engine serves the folder `--kb` names, else the one `TESSR_KB_DIR` names, else `.tessera/kb/` in the working
-directory or above. It holds the files, each with its signature beside it, and the `trust.toml` you write (KBG-2,
-section 1). Inside a clone, `tessr system mcp --kb <folder>` serves the folder it names, and a door started there with
-no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. A repository that declares no Scope exports a
-file of no Scope: the engine serves it when it serves no other file of the folder, and `tessr kb merge` refuses it, as
-every part of a merged file needs a Scope.
+directory or above. The folder holds the files, each with its signature beside it, and the `trust.toml` you write
+(KBG-2, section 1). Inside a clone, `tessr system mcp --kb <folder>` serves the folder it names, and a door started
+there with no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone. A repository that declares no Scope
+exports a file of no Scope: the engine serves it when it serves no other file of the folder, and `tessr kb merge`
+refuses it, as every part of a merged file needs a Scope.
+
+A `.tessera/kb/` that the engine finds must be yours or root's, and so must `.tessera/` and the folder that holds it.
+Otherwise the command is refused `E-ENGINE-UNREACHABLE`:
+
+- **If you trust its owner,** name the folder with `TESSR_KB_DIR` or `--kb`.
+- **To share one with every account of a machine,** have root own the three folders.
+- **The owner alone decides,** as for git. A folder of yours that others can write is read, whoever owns the
+  files in it.
+- **The owner is the one that the file system reports,** even where it gives every file the same one, as a FAT disk or a
+  Windows share can. On Windows no owner is checked: name the folder yourself.
+- **In a container or a sandbox that maps only some accounts,** all the others show as one, which is never taken for
+  you: name the folder, and know that such accounts, if they share a cache directory, are not told apart there.
 
 When it starts, the engine merges every `*.kb.zip` of the folder by the code `tessr kb merge` runs, and serves the
 result from memory: a merged file in the folder is read as its parts. What the merge refuses is left out and the rest
@@ -34,12 +46,13 @@ a merged file was left out, and its `code`, so no answer looks whole when someth
 each part served, then each refusal. A folder that serves no part refuses every question `E-KB-EMPTY`, naming each
 file with its code.
 
-The merge is cached under your cache directory, keyed by the engine's build, the trust file's bytes and each file's
-Digest, so a second start reads no zip. Deleting the cache changes no answer.
+The merge is cached under your cache directory, which must be yours or root's, keyed by the engine's build, the trust
+file's bytes and each file's Digest, so a second start reads no zip. Deleting the cache changes no answer.
 
 The engine reads the folder once, when it starts. A change to the folder takes effect at its next start: a trust file
-placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. The engine stops itself after
-10 minutes with no request. To apply a change at once, stop it, and the next command starts it again:
+placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. Another folder put in its place
+is read at the next command. The engine stops itself after 10 minutes with no request. To apply a change at once, stop
+it, and the next command starts it again:
 
 ```sh
 tessr system engine stop --kb kb
@@ -134,7 +147,7 @@ repository is here. To change what is served, export again, replace the file in 
 
 ## 7. Refusals
 
-Each refusal exits 1 and ends with a `next:` line.
+Each refusal below exits 1 and ends with a `next:` line.
 
 ### 7.1. `E-KB-AMBIGUOUS`
 
