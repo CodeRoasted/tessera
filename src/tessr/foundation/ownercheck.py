@@ -1,5 +1,5 @@
 """Whether the git that root's command would run checks who owns a clone (ADR-3.2.2): root is refused where it does not, or
-where no clear answer comes. The answer is kept in this process's memory alone."""
+where no clear answer comes. Nothing is remembered: the program can be a wrapper that starts another git the next time."""
 from __future__ import annotations
 
 import os
@@ -29,23 +29,6 @@ _ALONE = {"LC_ALL": "C", "LANGUAGE": "", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG
 """No setting but the clone's, in words that `OWNER_SETTING` is looked for in."""
 
 
-class Program(NamedTuple):
-    """A program as it stood when it was asked: another one in its place is another key."""
-
-    path: str
-    device: int
-    inode: int
-    size: int
-    modified: int
-    changed: int
-
-    @classmethod
-    def at(cls, path: str) -> "Program":
-        real = os.path.realpath(path)
-        found = os.stat(real)
-        return cls(real, found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
-
-
 class Ended(NamedTuple):
     code: int
     out: str
@@ -56,31 +39,23 @@ class Untried(Exception):
     """Why no clear answer came."""
 
 
-_CHECKS: set[Program] = set()
-"""The programs that have the whole check. One that has not is asked again: what kept its trial from an answer can end."""
-
-
 def require(variables: Mapping[str, str]) -> None:
     """Refuses root's command, whose environment is `variables`, unless the git of its `PATH` has the whole check. It starts no
     git in the clone, and reads nothing there."""
     path = variables.get("PATH")
     git = gitio.git_program(path)
     try:
-        program = Program.at(git)
-        if program in _CHECKS:
-            return
         _judge(git, variables)
     except FileNotFoundError as gone:
         gitio.forget_git(path, git)
         raise gitio.unrunnable(f"{git}: {gone}") from gone
-    _CHECKS.add(program)
 
 
 def _judge(git: str, variables: Mapping[str, str]) -> None:
     named = "git of an unknown version"
     env = {name: value for name, value in variables.items() if name != "SUDO_UID" and not name.startswith("GIT_")} | _ALONE
     try:
-        told = _VERSION.match(_ended([git, "--version"], "/", env, SECONDS).out)
+        told = _VERSION.match(_ended([git, "--version"], env, SECONDS).out)
         if told is not None:
             named = f"git {told[1]}"
             if has_whole_check(told[1]):
@@ -120,7 +95,7 @@ def _opens(git: str, env: dict[str, str]) -> bool:
     try:
         unclear = None
         for clone in _clones(Path(scratch)):
-            done = _ended([git, "rev-parse", "--git-dir"], str(clone), env, until - time.monotonic())
+            done = _ended([git, "-C", str(clone), "rev-parse", "--git-dir"], env, until - time.monotonic())
             if done.code == 0:
                 return True
             if done.code != 128 or os.fsdecode(gitio.OWNER_SETTING) not in done.err:
@@ -150,10 +125,10 @@ def _clones(scratch: Path) -> list[Path]:
     return trees
 
 
-def _ended(argv: list[str], folder: str, env: dict[str, str], seconds: float) -> Ended:
-    """What `argv` answered in `folder`, with every process it started ended where it does not end in time."""
+def _ended(argv: list[str], env: dict[str, str], seconds: float) -> Ended:
+    """What `argv` answered, started where each git of root's is, with every process it started ended where it does not end in time."""
     try:
-        proc = subprocess.Popen(argv, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(argv, cwd=gitio.start_folder(), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, start_new_session=True)
     except FileNotFoundError:
         raise

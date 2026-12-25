@@ -574,9 +574,9 @@ def _is_clone(directory: Path) -> bool:
     return stat.S_ISREG(config) and (stat.S_ISDIR(git) or stat.S_ISREG(git))
 
 
-def _entered(worktree: Path) -> Path:
+def _entered(worktree: Path, checked: bool) -> Path:
     """The git directory of `worktree`, for root, both open (`cloneowner.found`)."""
-    found = cloneowner.found(worktree)
+    found = cloneowner.found(worktree, checked)
     if found is None:
         raise _no_repository(worktree)
     return found[1]
@@ -598,8 +598,7 @@ class Client:
         if kb is not None:
             directory = folders.opened_cache(kb, dict(os.environ))
         elif is_root():
-            cloneowner.refuse_unchecked(os.environ)
-            directory = _entered(worktree)
+            directory = _entered(worktree, git_dir is not None)
         else:
             directory = git_dir if git_dir is not None else Git(worktree).git_dir()
         with self._written(directory, directory / "tessera"):

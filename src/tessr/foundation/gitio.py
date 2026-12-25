@@ -414,6 +414,12 @@ def look_behind_launcher(report: Callable[[str], None]) -> None:
     _REPORT[:] = [report]
 
 
+def start_folder() -> str | None:
+    """Where a git starts, before the `-C` that names its folder: for root, `/`, so that a wrapper which picks its git by that
+    folder gives the one that `ownercheck` tried (ADR-3.2.2); for any other account, where this process is."""
+    return "/" if opened.is_root() else None
+
+
 def _exec_path(launcher: str, env: dict[str, str]) -> Callable[[str], bytes | None]:
     """What a git answers to `--exec-path`, started in `env`, less `MSYSTEM` for any git but `launcher`, as each would
     be started for a request: a candidate that does not start answers nothing; a launcher that does not start is the
@@ -421,7 +427,7 @@ def _exec_path(launcher: str, env: dict[str, str]) -> Callable[[str], bytes | No
 
     def asked(program: str) -> bytes | None:
         try:
-            done = subprocess.run([program, "--exec-path"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            done = subprocess.run([program, "--exec-path"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, cwd=start_folder(),
                                   stderr=subprocess.DEVNULL, env=env if program == launcher else without_msystem(env))
         except OSError:
             if program == launcher:
@@ -1193,7 +1199,7 @@ class Git:
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
-            proc = subprocess.Popen([program, "-C", folder, *placed], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", folder, *placed], stdin=stdin, cwd=start_folder(),
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
@@ -1216,7 +1222,7 @@ class Git:
         options, env, folder, own = self._placed(args)
         if not opened.is_root():
             return options, env, str(folder)
-        return self._unplaced(options, env, str(self.worktree if own is None else own), own is not None)
+        return self._unplaced(options, env, os.path.abspath(self.worktree if own is None else own), own is not None)
 
     def _unplaced(self, options: list[str], env: dict[str, str], folder: str, own: bool
                   ) -> tuple[list[str], dict[str, str], str]:
@@ -1226,7 +1232,6 @@ class Git:
         from . import cloneowner  # root's alone
 
         cloneowner.refuse_sudo(self.environment.variables)
-        cloneowner.refuse_unchecked(env)
         env = {name: value for name, value in env.items() if name not in ("GIT_DIR", "GIT_WORK_TREE")}
         real = os.path.realpath(folder)
         if not self._finding and real != "/":
