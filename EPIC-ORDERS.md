@@ -65,6 +65,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   of security first. Right to keep them out of this file: the owner reads your session in the morning. Two branches read
   the same files: `heph/printed-lines-3` (`under_way` in foundation/landing.py reads `MERGE_MSG` and `SQUASH_MSG`) and
   root's protection: take one reader, bounded and following no link, that both can call after you.
+- H19. For piece 7: root's builder has met the same files on `origin/heph/engine-root-5` a3cfff93: for root alone, git's
+  own files are opened from the folder, with no link followed, and root asks git rather than parse its objects. Read that
+  code first: the shortest way is to give every account what it gives root, in the same functions, so that the two
+  branches meet without two readers. What it does not repair for an ordinary account stays yours.
 
 ## Safe exports
 
