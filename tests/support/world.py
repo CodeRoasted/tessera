@@ -863,7 +863,7 @@ LEDGER_SAID = {
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
-                         r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
+                         r"this clone holds, records (?:it|them)(?: and \S.*)?, and (?:\S+|this clone)'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record
 too*): printed by the commands that give a number (`GIVING`)."""
 GIVING = (("mint",), ("adopt",), ("sync",), ("draft", "stop"))
