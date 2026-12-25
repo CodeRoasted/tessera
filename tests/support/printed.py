@@ -17,7 +17,7 @@ from support.drafted import cache, drafted_fixture
 from support.paste import judge
 from support.restore import land
 from support.view import ok
-from support.world import run_bounded, write_lf
+from support.world import SPEC_FORM, run_bounded, write_lf
 
 TOKEN = "hunter2-91c4d7"
 CONFIG = ".tessera/registries.toml"
@@ -226,6 +226,40 @@ class Scene:
 
     def story(self) -> str:
         return "\n".join(self.told)
+
+
+DOCUMENT, SECOND_DOCUMENT, CITING = f"docs/decisions/DEC-{1}.md", f"docs/decisions/DEC-{3}.md", "README.md"
+SECTIONS = "# DEC-{} — Decision\n\n## 1 Context\n\nWhy we ask.\n\n## 2 Choice\n\nWhat we chose, and since when.\n"
+
+
+def renumbered(world, tmp_path, where: str = "", strangers: bool = False, branch: str = "main") -> Scene:
+    """`README.md` cites a section of two decisions; no commit holds the edit that gives each its new number."""
+    _, repo = drafted_fixture(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(
+        "[global]\n", SPEC_FORM.replace("registries.spec", "registries.decisions").lstrip("\n") + "\n[global]\n", 1))
+    write_lf(repo / DOCUMENT, SECTIONS.format(1))
+    write_lf(repo / SECOND_DOCUMENT, SECTIONS.format(3))
+    write_lf(repo / CITING, "# Acme\n\nWe follow DEC-1.2 and DEC-3.2.\n")
+    land(world, repo, "a page that cites two sections")
+    if branch != "main":
+        world.git(repo, "switch", "-q", "-c", branch)
+    return Scene(world, tmp_path, repo, where, strangers)
+
+
+def renumber(at: Scene, path: str) -> None:
+    text = (at.repo / path).read_text("utf-8")
+    write_lf(at.repo / path, text.replace("## 2 Choice", "## 3 Choice"))
+
+
+def tree(at: Scene) -> dict[str, bytes]:
+    """Every file of the working tree but `.git`'s, and every hook."""
+    return {path.relative_to(at.repo).as_posix(): path.read_bytes() for path in sorted(at.repo.rglob("*")) if path.is_file()
+            and (".git" not in path.relative_to(at.repo).parts or path.parent == at.repo / ".git/hooks")}
+
+
+def index(at: Scene) -> tuple[str, str]:
+    git = at.world.git
+    return git(at.repo, "ls-files", "-s"), git(at.repo, "status", "--porcelain", "--untracked-files=all")
 
 
 def printed(done) -> str:
