@@ -25,10 +25,11 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 
 ### 2.1. One object reader per request and replace view
 
-- **What reads through it.** Every read of a git object that an engine request makes: an object's bytes, its type,
-  its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request and per replace
-  view (with or without `--no-replace-objects`, ADR-6.2), the object reader. It starts at the request's first object
-  read and never before, and it ends with the request. A request that reads no object starts none.
+- **What reads through it.** Every read of a git object that an engine request makes, but those of a Scope's history
+  (ADR-33.2.6.2): an object's bytes, its type, its id, whether it exists, a commit's parent. It is one `git cat-file
+  --batch` process per request and per replace view (with or without `--no-replace-objects`, ADR-6.2), the object
+  reader. It starts at the request's first object read and never before, and it ends with the request. A request that
+  reads no object starts none.
 - **What it is asked: object names alone.** A question is a full object id in the repository's object format,
   followed by any sequence of `^{<type>}`, `^<n>` and `~<n>` (`<n>` optional, as git reads it), then optionally by
   `:<path>`: `<id>^^{commit}`, the commit a parent names, is one. It is never a ref name, `HEAD`, an abbreviated id
@@ -230,13 +231,13 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   and its next git call resolves them again.
 - **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
   questions to save fewer process starts. The first rule above holds for every process, since it starts none.
-- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a
-  partial clone, a `cat-file` or a `blame` fetches a missing object from the promisor remote, and that fetch is a
-  child of R (the engine sets no `GIT_NO_LAZY_FETCH`). There the guarantee is Git for Windows' own design. Its real
-  binary, started with `MSYSTEM` unset, sets the same three variables and prepends the same directories as the
-  launcher (read in its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child
-  receives differs, `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the
-  real binary builds and after them under the launcher, and the launcher alone reads the `MSYS=` lines of
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a partial
+  clone, a `cat-file` or a `blame` fetches a missing object from the promisor remote, and that fetch is a child of R
+  (the engine sets `GIT_NO_LAZY_FETCH` for the read of ADR-33.2.6.2 alone). There the guarantee is Git for Windows' own
+  design. Its real binary, started with `MSYSTEM` unset, sets the same three variables and prepends the same directories
+  as the launcher (read in its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child
+  receives differs, `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the real
+  binary builds and after them under the launcher, and the launcher alone reads the `MSYS=` lines of
   `<root>\etc\git-bash.config`.
 - **What breaks if this is wrong.** A local read behaves differently by R than by L: a filter, a `textconv` or a
   reference-transaction hook found in `%HOME%\bin` first. A Windows user then sees a `check` verdict or a hook's

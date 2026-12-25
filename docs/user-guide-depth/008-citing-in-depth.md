@@ -763,7 +763,8 @@ Each Citation of a declared Scope is then one of three things:
   - Where the history shows another section, or cannot be read within 60 s, `tessr fix` writes nothing for it and exits 1.
     It prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you
     mean.
-  - `check` never reads that history, so it says the same before and after `tessr fix`.
+  - `check` never reads that history, so it says the same before and after `tessr fix`. Neither does `tessr sync`, which
+    leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
   There is no finding and one notice per Scope, and `check --json` lists each under `unverified`.
 

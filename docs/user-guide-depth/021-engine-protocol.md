@@ -213,7 +213,8 @@ time, none runs for 60 s (UGD-7.1). The request stays a read.
 A foreign Scope's fetch writes its store alone. So it runs beside the serial queue, on the request's thread, under a
 lock that lets one fetch of a Scope run at a time. This covers the lazy fetch's scopes, within 60 s of their own, and
 those of `tessr system fetch` and `tessr sync`, once their queued part is done. A side effect queued behind a `check`
-never waits for its scopes.
+never waits for its scopes. The read of a Scope's history by `tessr fix` runs beside the queue too, one at a time and
+within 60 s in all (UGD-8.2.4.1).
 
 A lazy fetch that finds a Scope's lock held fetches nothing for it and judges at the store as it stands, which its stamp
 names. `tessr system fetch` and `tessr sync` wait for the lock.
@@ -766,8 +767,8 @@ or `debt`), and these fields:
   "rewrites", "planned", "outside"}` per finding holding a rewrite, each rewrite `{"path", "line", "column", "old",
   "new"}` (`tessr help fix`).
 - `"unproved"`, the findings of another project's sections whose rewrite is not proved (UGD-8.2.4.1), one per Citation,
-  each with its `suggestions`, `[]` for none. `rewrites` holds each with `"planned": false`, and `not_planned` counts
-  none of them.
+  each with its `suggestions`, and `[]` when there is none. `rewrites` holds each with `"planned": false`, as it holds
+  one of a choice, which `unproved` does not list. `not_planned` counts none of them.
 - `"plan"`, and `"written"`, the files written, empty on a plan.
 - `"next"`, the `git add` of each file written and of each file whose change a rewrite follows and the index does not
   hold yet. It is null when the run wrote none.

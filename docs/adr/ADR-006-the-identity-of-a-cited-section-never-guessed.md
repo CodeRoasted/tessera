@@ -260,7 +260,8 @@ stopped for editing a section nobody cites.
     verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
     covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
     leaves that step unproven, read as such a step is (above).
-  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree, as `tessr fix` does.
+  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree, as `tessr fix` does, but one of another
+    repository's section (ADR-33.2.6.2).
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
   - Every Address of the moves file is read with each former prefix of its Registry as the declared one
