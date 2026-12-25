@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 
 import pytest
 
@@ -16,22 +17,30 @@ SCRIPT = REPO / "tools" / "measure" / "request_census.py"
 
 
 def census(world, repo, told):
+    """The argv of each git process, per request and pass, and the answers."""
     out = world.root / "census"
     ran = run_bounded([sys.executable, str(SCRIPT), str(repo), "--src", str(SRC), "--out", str(out),
                        "--address", "NOTE-1"], cwd=world.root, env=world.env, capture_output=True)
     assert ran.returncode == 0, ran.stderr.decode("utf-8")
     counted = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
-    by_subcommand = {key: row["by_subcommand"] for key, row in sorted(counted.items())}
-    return by_subcommand, answers(out.with_suffix(".answers.json"), world.root, told)
+    return ({key: row["argv"] for key, row in sorted(counted.items())},
+            answers(out.with_suffix(".answers.json"), world.root, told))
 
 
 @pytest.mark.runs_scripts
 def test_with_no_cap_declared_the_census_starts_no_more_git_processes_than_the_build_before(world):
     # refs: AC-595
-    """No title is changed: ADR-5.2 gives a changed one processes of its own, counted in `test_request_census_places.py`."""
-    counted, _ = census(world, nocaps_repo(world, retitled=False), [])
+    """No title is changed: ADR-5.2 gives a changed one processes of its own, counted in `test_request_census_places.py`.
+    One more is started: `check` and `brief`, which start a git that reads the trees of `HEAD`, prove them first by one
+    `git ls-tree -r`, a rule younger than that build (ADR-29.2.5). `resolve` and `status` start none."""
+    repo = nocaps_repo(world, retitled=False)
+    started, _ = census(world, repo, [])
     before = json.loads(recorded("census.json"))
-    assert sorted(counted) == sorted(before) and all(counted.values())
+    assert sorted(started) == sorted(before) and all(started.values())
+    proof = ["ls-tree", "-r", world.git(repo, "rev-parse", "HEAD")]
+    assert {request: argvs.count(proof) for request, argvs in started.items()} == {
+        request: int(request.startswith(("check-", "brief-"))) for request in started}
+    counted = {request: Counter(argv[0] for argv in argvs if argv != proof) for request, argvs in started.items()}
     more = {f"{request}: {command}": (number, before[request].get(command, 0))
             for request, commands in counted.items() for command, number in commands.items()
             if number > before[request].get(command, 0)}

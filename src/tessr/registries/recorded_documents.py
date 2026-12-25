@@ -41,6 +41,7 @@ class RecordedDocuments:
     def __init__(self, git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead):
         self.git, self.index, self.registry, self.head = git, index, registry, head
         self._read: dict[str, str] = {}
+        self._obtained: dict[str, bool] = {}
 
     # -- what is recorded ------------------------------------------------------------------------------------------------
 
@@ -71,8 +72,8 @@ class RecordedDocuments:
         kept = dict(self.index.get(RECORDED_TITLES, key) or {})
         unread = [blob for blob in self._by_text if blob not in kept]
         for start in range(0, len(unread), TEXTS_READ):
-            read = self.git.read_paths(unread[start:start + TEXTS_READ])
-            kept.update((blob, document_title(data)) for blob, data in read.items() if data is not None)
+            read = self._texts(unread[start:start + TEXTS_READ])
+            kept.update((blob, document_title(data)) for blob, data in read.items())
         if any(blob in kept for blob in unread):
             self.index.put(RECORDED_TITLES, key, kept)
         return {blob: self._shown(title) for blob, title in kept.items()}
@@ -92,7 +93,7 @@ class RecordedDocuments:
         if blob not in self._read:
             kept = self.index.get(TITLES, {"blob": blob})
             if kept is None:
-                data = read() if read is not None else self.git.read_paths([blob])[blob]
+                data = read() if read is not None else self._texts([blob]).get(blob)
                 if data is None:
                     return ""
                 kept = {"title": document_title(data)}
@@ -111,12 +112,25 @@ class RecordedDocuments:
         return bool(body) and body == self._body(was)
 
     def _body(self, blob: str, read: Bytes | None = None) -> str:
-        data = read() if read is not None else self.git.read_paths([blob])[blob] if blob else None
+        data = read() if read is not None else self._texts([blob]).get(blob) if blob else None
         return body_text(data) if data is not None else ""
 
     def held(self, blob: str) -> bool:
         """Whether this clone holds the text: a mint records one that no commit may ever hold."""
-        return self.git.objects([blob])[0] is not None
+        return self._stored([blob]) == [blob]
+
+    def _texts(self, blobs: list[str]) -> dict[str, bytes]:
+        """The bytes of those of `blobs` that this clone holds."""
+        read = self.git.read_paths(self._stored(blobs))
+        return {blob: data for blob, data in read.items() if data is not None}
+
+    def _stored(self, blobs: list[str]) -> list[str]:
+        """Those of `blobs` that this clone holds, once those that a partial clone left out are fetched."""
+        unasked = [blob for blob in blobs if blob not in self._obtained]
+        if unasked:
+            obtained = self.git.obtained(unasked) if self.git.partial() else self.git.stored(unasked)
+            self._obtained.update((blob, blob in obtained) for blob in unasked)
+        return [blob for blob in blobs if self._obtained[blob]]
 
     def has_title(self, number: int, title: str) -> bool:
         """Whether `title` is one that the entry was given under, or the title of a text recorded for it."""

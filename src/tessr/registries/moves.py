@@ -499,17 +499,6 @@ def head_line(git: Git, commit: str | None = None) -> int | None:
     return parse(CommitTree(git, "HEAD", commit).read(MOVES_FILE)).drafting_at if commit is not None else None
 
 
-def head_and_branch(git: Git) -> tuple[str | None, str | None]:
-    """`HEAD`'s commit and the branch it names, read by one git process: (None, the branch) with no commit yet, (the
-    commit, None) with `HEAD` detached."""
-    found = git.run("rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
-    if found.returncode != 0:
-        named = git.run("symbolic-ref", "--quiet", "HEAD")
-        return None, (named.text.strip().removeprefix("refs/heads/") or None) if named.returncode == 0 else None
-    commit, name = found.text.split()
-    return commit, name.removeprefix("refs/heads/") if name.startswith("refs/heads/") else None
-
-
 def drafting_of(git: Git, data: bytes | None, policy: str | None = None) -> Drafting:
     """The `Drafting` of a tree whose Moves file holds `data` (None: no file), read beside `HEAD`'s tree, under
     `policy`, the Default branch when its configuration sets `policy.draft = "all"`."""
@@ -530,11 +519,14 @@ def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     if state is None:
         return None
     tip = git.resolve(source_ref(state.default_branch, state.remote))
-    blob = git.run("cat-file", "blob", f"{tip}:{REGISTRIES_FILE}") if tip is not None else None
-    if blob is None or blob.returncode != 0:
+    if tip is None:
+        return None
+    spec = f"{tip}:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    if data is None:
         return None
     try:
-        policy = tomllib.loads(blob.stdout.decode("utf-8")).get("policy", {})
+        policy = tomllib.loads(data.decode("utf-8")).get("policy", {})
     except (tomllib.TOMLDecodeError, UnicodeDecodeError):
         return None
     return state.default_branch if isinstance(policy, dict) and policy.get("draft") == DRAFT_ALL else None

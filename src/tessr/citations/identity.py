@@ -7,10 +7,11 @@ the judged tree by exact proofs only; anything else is refused with a named choi
   `check`'s.
 - **Attribution** runs the pinned blame invocation, one call per citing file with every citation
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
-  `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
-  tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
-- **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
-  `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
+  `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `^<HEAD> <judged>` for the
+  working and the staged tree, their text a commit made for the call (`uncommitted`), with the five reading
+  rules and the fallback.
+- **Git answers about commits in the object view** (ADR-29.2.5), where no setting and no replace ref reaches it; a
+  non-empty `info/grafts` is refused.
 - **Meaning and lineage** (UGD-8.3): the entry's document at the introducing commit is located on
   the judged tree's first-parent history by following its path back through exact moves (read
   backwards), and the node is followed along every step that changes the entry's blob by rules
@@ -56,6 +57,7 @@ from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionM
 from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
 from . import baseline as baselines
 from .citations import Citation, CitationTable, citation_table
+from .uncommitted import Uncommitted, committed
 
 GIT_FLOOR = (2, 34, 1)
 TREE = "tree"
@@ -339,7 +341,7 @@ def parse_porcelain(out: bytes) -> list[BlameLine]:
 
 @dataclass(frozen=True)
 class Shallow:
-    """The clone's shallow file: its commits, and a digest every history-derived record of
+    """The clone's shallow file: its commits, and the digest of the object view, which every history-derived record of
     the index is keyed by, so a clone deepened, unshallowed or re-shallowed recomputes them."""
 
     commits: frozenset[str]
@@ -347,9 +349,8 @@ class Shallow:
 
     @staticmethod
     def read(git: Git) -> "Shallow":
-        path = git.git_path("shallow")
-        data = path.read_bytes() if path.is_file() else b""
-        return Shallow(frozenset(data.decode("ascii").split()), hashlib.sha256(data).hexdigest())
+        view = git.view()
+        return Shallow(view.cut(), view.digest)
 
 
 class _Fallback(Exception):
@@ -392,7 +393,7 @@ class Attributor:
         self.index = index
         self.prefixes = sorted(prefixes)
         self.shallow = shallow.commits
-        self.shallow_digest = shallow.digest
+        self.view_digest = shallow.digest
         self.zero = git.zero_oid()
         self.bound = bound
         self.descends = descends
@@ -404,7 +405,7 @@ class Attributor:
     def _key(self, **extra: Any) -> dict[str, Any]:
         bounded = ({"adopted" if self.bound.adopted else "baseline": self.bound.commit} if self.bound is not None
                    else {})
-        return {"prefixes": self.prefixes, "shallow": self.shallow_digest, **bounded, **extra}
+        return {"prefixes": self.prefixes, "view": self.view_digest, **bounded, **extra}
 
     def _bound(self) -> str | None:
         return self.bound.commit if self.bound is not None else None
@@ -412,19 +413,22 @@ class Attributor:
     def _bounded(self, revision: list[str]) -> list[str]:
         return [f"^{self.bound.commit}", *revision] if self.bound is not None else revision
 
-    def blame(self, path: str, lines: list[int], revision: list[str], contents: bytes | None = None,
+    def blame(self, path: str, lines: list[int], revision: list[str], judged: Uncommitted | None = None,
               first_parent: bool = False) -> list[BlameLine]:
         """One file's porcelain lines, blamed on the engine's pool and nowhere else: a blame on any other
-        thread would run past the w the descriptor budget allows, so it is refused as a defect."""
+        thread would run past the w the descriptor budget allows, so it is refused as a defect. `judged`, the commit
+        of the judged tree when `revision` names it: a line git credits to it is no commit's (`self.zero`)."""
         if not POOL.on_pool():
             raise fail("E-ENGINE-INTERNAL", path, "a blame ran outside the engine's attribution pool",
                        "every blame on the pool's workers", f"a blame on thread {threading.current_thread().name}",
                        "report this to the Tessera maintainers")
         ranges = [arg for line in lines for arg in ("-L", f"{line},{line}")]
-        stdin = ["--contents", "-"] if contents is not None else []
         followed = ["--first-parent"] if first_parent else []
-        out = self.git.check(*BLAME, *followed, *ranges, *stdin, *revision, "--", path, input_bytes=contents).stdout
-        return parse_porcelain(out)
+        git = self.git if judged is None else judged.git
+        rows = parse_porcelain(git.check(*BLAME, *followed, *ranges, *revision, "--", path).stdout)
+        if judged is None:
+            return rows
+        return [replace(row, commit=self.zero) if row.commit == judged.commit else row for row in rows]
 
     def _is_root(self, commit: str) -> bool:
         """Whether `commit` has no parent, read once per commit whichever blame thread asks first (AC-195)."""
@@ -580,11 +584,11 @@ class Attributor:
             result.update(self._run(tasks))
         return result
 
-    def _full(self, path: str, numbers: list[int], revision: list[str], contents: bytes | None = None) -> dict[int, str]:
-        found = self.read(self.blame(path, numbers, revision, contents), None, None, True, self._bound(), path)
-        return self._entered(path, found, revision, contents)
+    def _full(self, path: str, numbers: list[int], revision: list[str], judged: Uncommitted | None = None) -> dict[int, str]:
+        found = self.read(self.blame(path, numbers, revision, judged), None, None, True, self._bound(), path)
+        return self._entered(path, found, revision, judged)
 
-    def _entered(self, path: str, found: dict[int, str], revision: list[str], contents: bytes | None) -> dict[int, str]:
+    def _entered(self, path: str, found: dict[int, str], revision: list[str], judged: Uncommitted | None) -> dict[int, str]:
         """Under an adoption floor (ADR-6.2), a line `found` credits to a commit that does not descend from A_K, one a
         branch forked before the adoption brought in, is introduced at its entry into the first-parent chain: the
         commit `git blame --first-parent` credits for it, one call per file holding such a line, so nothing written
@@ -595,7 +599,7 @@ class Attributor:
                         if _is_commit(credited) and credited == introducing(credited) and not self._descends(credited))
         if not strays:
             return found
-        rows = self.blame(path, strays, revision, contents, first_parent=True)
+        rows = self.blame(path, strays, revision, judged, first_parent=True)
         return {**found, **self.read(rows, None, None, True, self._bound(), path)}
 
     def _descends(self, commit: str) -> bool:
@@ -603,12 +607,12 @@ class Attributor:
         return self.descends(self.bound.commit, commit, self._tip)
 
     def _ranged(self, path: str, numbers: list[int], revision: list[str], last: str,
-                previous: dict[str, dict[int, str]], full_revision: list[str], contents: bytes | None) -> dict[int, str]:
+                previous: dict[str, dict[int, str]], full_revision: list[str], judged: Uncommitted | None) -> dict[int, str]:
         try:
-            found = self.read(self.blame(path, numbers, revision, contents), last, previous, False, self._bound(), path)
-            return self._entered(path, found, full_revision, contents)
+            found = self.read(self.blame(path, numbers, revision, judged), last, previous, False, self._bound(), path)
+            return self._entered(path, found, full_revision, judged)
         except _Fallback:
-            return self._full(path, numbers, full_revision, contents)
+            return self._full(path, numbers, full_revision, judged)
 
     def _touched(self, last: str, tip: str) -> set[str]:
         """Files touched by any commit of the range, against any parent, both sides of a rename."""
@@ -617,11 +621,11 @@ class Attributor:
         return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
                 if token.strip(b"\n")}
 
-    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
-                staged: dict[str, bytes], keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
+    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None, tips: tuple[str, ...],
+                keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
         """The attribution of the lines of `table`'s citations that `keep` selects (by default those with segments,
         the identity judge's) in a judged tree; `head_table` is `HEAD`'s whole table beneath a staged or working tree,
-        and `staged` the staged bytes of each of its citing files. `HEAD`'s attributions are brought current for the
+        and its text is blamed as a commit on `tips`, `HEAD`'s and those of a merge in progress (`committed`). `HEAD`'s attributions are brought current for the
         lines of `head_table` in the judged paths alone: a line on
         the boundary at `HEAD` that the record lacks, a judged file renamed from another path, takes rule 2's
         fallback. A file `HEAD` cannot hold, an untracked candidate or the path `check --propose` writes untracked,
@@ -642,7 +646,7 @@ class Attributor:
         buffers = tree.overlay if tree.kind == "worktree" else {}
         changed |= set(buffers)
         result: dict[str, dict[int, str]] = {}
-        tasks = {}
+        blamed = {}
         for path, numbers in lines.items():
             old = head.get(path, {})
             if path not in changed and all(number in old for number in numbers):
@@ -651,13 +655,14 @@ class Attributor:
             if path in table.untracked or (path == tree.proposed and not tree.tracked(path)):
                 result[path] = {number: TREE for number in numbers}
                 continue
-            contents = staged.get(path) if cached else buffers.get(path)
-            # note: no tip is named, so blame reads the judged file over `HEAD` and the `MERGE_HEAD` commits; `<X>..`
-            # names `HEAD`, whose own file it would read where X is an older commit, a branch's landing.
-            tasks[path] = (lambda path=path, numbers=numbers, contents=contents:
-                           self._ranged(path, numbers, [f"^{tree.commit}"], tree.commit, head, self._bounded([]),
-                                        contents))
-        result.update(self._run(tasks))
+            blamed[path] = numbers
+        if blamed:
+            with committed(self.git, tree, list(blamed), tips) as judged:
+                result.update(self._run({
+                    path: (lambda path=path, numbers=numbers:
+                           self._ranged(path, numbers, [f"^{tree.commit}", judged.commit], tree.commit, head,
+                                        self._bounded([judged.commit]), judged))
+                    for path, numbers in blamed.items()}))
         return result
 
     def carried(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
@@ -747,8 +752,8 @@ def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shall
     run, so a declaration under a configuration this build cannot read keeps its adoption there, older than the
     readable boundary. None when `desired` does not declare it; `UNKNOWN` when the run reaches this clone's shallow
     boundary, which hides where it starts. Never stored in a Ledger; kept in the Derived index by `desired`, `key` and
-    the shallow boundary."""
-    record = {"desired": desired, "registry": key, "shallow": shallow.digest}
+    the object view."""
+    record = {"desired": desired, "registry": key, "view": shallow.digest}
     found = index.get(ADOPTIONS, record)
     if found is not None:
         return found["commit"]
@@ -1026,7 +1031,7 @@ def _keep(kept: dict, key: Any, value: Any) -> None:
 
 class History:
     """First-parent lists, the first-parent log of a pathspec per tip and the entry timelines derived from it,
-    entry points and authors, read with `--no-replace-objects`."""
+    entry points and authors."""
 
     def __init__(self, git: Git, index: DerivedIndex, shallow: Shallow):
         self.git = git
@@ -1050,10 +1055,10 @@ class History:
 
     def first_parent(self, tip: str) -> tuple[str, ...]:
         """`tip`'s first-parent chain, newest first: read once per History, and recorded per tip (`first-parents`),
-        keyed as every history-derived record is, by the shallow state too (`Shallow`), so a repeated judgement at one
+        keyed as every history-derived record is, by the object view too (`Shallow`), so a repeated judgement at one
         tip reads none of it (ADR-3.2, row D)."""
         if tip not in self._first_parent:
-            key = {"tip": tip, "shallow": self.shallow.digest}
+            key = {"tip": tip, "view": self.shallow.digest}
             chain = self.index.get("first-parents", key, tuple)
             if chain is None:
                 chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
@@ -1178,7 +1183,7 @@ class History:
         self._descents.setdefault((descent.start, descent.tip), descent)
 
     def _log_key(self, paths: tuple[str, ...], **extra: Any) -> dict[str, Any]:
-        return {"paths": list(paths), "shallow": self.shallow.digest, **extra}
+        return {"paths": list(paths), "view": self.shallow.digest, **extra}
 
     def log(self, tip: str, paths: tuple[str, ...]) -> PathLog:
         """The first-parent log of `paths` at `tip`: read once per request, recorded per pathspec and tip
@@ -1238,9 +1243,8 @@ class History:
             seen, asked, found = {commit}, [commit], []
             while asked:
                 found += [at[each] for each in asked if each in at]
-                read = [each for each in self.git.objects([each for each in asked if each not in at]) if each is not None]
-                above = {line[len(b"parent "):].decode("ascii") for _, _, data in read
-                         for line in data.split(b"\n\n", 1)[0].split(b"\n") if line.startswith(b"parent ")}
+                read = self.git.objects([each for each in asked if each not in at])
+                above = {parent for each in read if each is not None for parent in self.git.parents(each)}
                 asked = sorted(above - seen)
                 seen |= above
             self._forks[tip, commit] = min(found, default=None)
@@ -1249,7 +1253,7 @@ class History:
     def changes(self, tip: str, registry: Registry, path: str, blob: str, locators: Locators) -> list[Change]:
         entry = locators.entry
         key = {"tip": tip, "storage": registry.path, "path": path, "locators": locators.digest,
-               "shallow": self.shallow.digest,
+               "view": self.shallow.digest,
                **({"entry": entry.number, "judged": sorted(entry.judged)} if entry is not None else {})}
         cached = self.index.get("timelines", key)
         if cached is not None:
@@ -1286,7 +1290,7 @@ class History:
         cache = {"tip": tip, "row": document, "path": registry.path,
                  "rows": [registry.rows.key_text(), registry.prefix, list(registry.former), list(registry.peers),
                           registry.slugs],
-                 "shallow": self.shallow.digest}
+                 "view": self.shallow.digest}
         cached = self.index.get("timelines", cache)
         if cached is not None:
             return [Change(commit, tuple(before) if before else None, tuple(after)) for commit, before, after in cached]
@@ -2087,13 +2091,8 @@ class CitationJudge:
         if refusal is not None:
             return Report([], [refusal])
         head_table = None
-        staged: dict[str, bytes] = {}
         if tree.kind in ("index", "worktree") and tree.commit is not None:
             head_table = self.table(self._beneath_tree(CommitTree, tree.commit))
-        if tree.kind == "index":
-            paths = sorted(table.lines_by_path(has_segments))
-            self._read([table.blobs[path] for path in paths])
-            staged = {path: self._bytes[table.blobs[path]] for path in paths}
         if merging is None:
             merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
@@ -2102,10 +2101,13 @@ class CitationJudge:
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         moved = self.moved(tree)
         carried: dict[str | None, dict[Citation, str]] = {}
+        # note: a landing is read over an older commit than `HEAD`, which `merging` names (`check.landing_lines`).
+        tips = merging if tree.label == LANDING else (tree.commit, *merging)
         for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
             attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
                                     self.history.descends_from)
-            attributions[floor] = attributor.at_tree(tree, table, head_table, staged, partial(self._floored, tree, floor))
+            attributions[floor] = attributor.at_tree(tree, table, head_table, tips,
+                                                      partial(self._floored, tree, floor))
             carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}

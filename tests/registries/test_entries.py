@@ -623,7 +623,7 @@ def test_ac40_a_blob_the_clone_lacks_is_named_never_read_as_no_move(world):
     for argv in (("resolve", "DEC-1"), ("check",)):
         told = world.tessr(twin, *argv)
         assert told.code == 2 and "error[E-GIT]" in told.err and blob in told.err, f"{argv}: {told.out}{told.err}"
-        assert "next: check the objects of this clone: git fsck" in told.err, told.err
+        assert re.search(rf"next: fetch the object: git .*\bfetch .* origin {blob}(;|$)", told.err, re.M), told.err
         assert "unbound" not in told.out + told.err, f"{argv}: {told.out}{told.err}"
 
 

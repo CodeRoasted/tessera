@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
+from urllib.request import url2pathname
 
 import pytest
 
@@ -324,18 +325,20 @@ _at = [_os.path.splitext(_os.path.basename(_arg))[0] == "tessr" for _arg in _sys
 _typed = _sys.orig_argv[_at.index(True) + 1:] if True in _at else []
 if (_typed[:1] == ["init"] and _os.path.exists(".tessera/registries.toml")
         or _typed[:2] in (["setup", "converge"], ["draft", "stop"])) \\
-        and not {"--plan", "--json", "--defaults"} & set(_typed) and not _sys.stdin.isatty():
-    _out, _in = _os.pipe()
-    _os.write(_in, b"y\\n")
-    _os.close(_in)
-    _os.dup2(_out, 0)
-    _os.close(_out)
+        and not {"--plan", "--json", "--defaults"} & set(_typed):
     import tessr.foundation.runtime as _runtime
-    _runtime.is_terminal = lambda stream: stream is _sys.stdin or stream is _sys.stderr
+    if not _runtime.is_terminal(_sys.stdin):
+        _out, _in = _os.pipe()
+        _os.write(_in, b"y\\n")
+        _os.close(_in)
+        _os.dup2(_out, 0)
+        _os.close(_out)
+        _runtime.is_terminal = lambda stream: stream is _sys.stdin or stream is _sys.stderr
 """
 """Python that makes a `tessr` command find the owner of the numbers at its terminal, who answers `y` to the one question
 a new Ledger asks: the three commands that ask it, with a declared configuration, find standard input and standard error
-on a terminal and `y` typed. At a real terminal the test or the page answers."""
+on a terminal and `y` typed. At a real terminal the test or the page answers: `is_terminal` says so, since `isatty()` is
+true on Windows of the null device, which a pytest-xdist worker gives every command it starts for standard input."""
 
 TESSR_SHIM = ANSWERING + "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n"
 """A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`: the `tessr`
@@ -640,6 +643,14 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onexc=writable)
 
 
+def deletable(path: Path) -> Path:
+    """`path`, a file that git made read-only, as POSIX lets the owner of its folder delete it: Windows refuses to delete
+    a read-only file. An absent path is no failure."""
+    if path.is_file() and not path.is_symlink():
+        os.chmod(path, 0o644)
+    return path
+
+
 LONG_PATHS = ("-c", "core.longpaths=true")
 """`git clone`'s option that lets Git for Windows check out a path past Windows' 260 characters, which a file of this
 repository and the depth of pytest's temporary directories reach together: the longest name under `docs/adr/` is 157
@@ -718,6 +729,15 @@ def git_shell(program: str) -> str:
         return found
     exec_path = run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout
     return str(Path(exec_path.strip()).parents[2] / "bin" / f"{program}.exe")
+
+
+def shell_path(path: str) -> str:
+    """`path`, a PATH value, as a line of `sh` assigns it: Git for Windows' `sh` reads `/c/dir:/d/dir`, not `C:\\dir;D:\\dir`,
+    though it converts the PATH it inherits."""
+    if os.name != "nt":
+        return path
+    return ":".join(re.sub("^([A-Za-z]):", lambda drive: f"/{drive[1].lower()}", entry.replace("\\", "/"))
+                    for entry in path.split(os.pathsep) if entry)
 
 
 def path_first(directory: Path, path: str) -> str:
@@ -1227,7 +1247,8 @@ class World:
         return argv[:1] == ("init",) and UNWORDED.search(told) is not None and "tessr draft stop" not in told
 
     def _place(self, cwd: Path, remote: str) -> Path:
-        return Path(self.git(cwd, "remote", "get-url", remote, check=False).removeprefix("file://"))
+        url = self.git(cwd, "remote", "get-url", remote, check=False)
+        return Path(url2pathname(url.removeprefix("file://"))) if url.startswith("file://") else Path(url)
 
     def _ended(self, place: Path) -> str:
         """What records that a Ledger of `place` ended on purpose: its clear and its purges."""

@@ -24,7 +24,7 @@ from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, operand, quoted
-from ..foundation.gitio import Git, remembered
+from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
 from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, holding, judge
@@ -820,12 +820,8 @@ def _fork(git: Git, one: str, two: str) -> str | None:
             return
         held |= marks
         read = git.objects([commit])[0]
-        if read is None:
-            return
-        lines = read[2].split(b"\n\n", 1)[0].decode("utf-8", "replace").split("\n")
-        parents = [line[len("parent "):] for line in lines if line.startswith("parent ")]
-        stamp = next(int(line.split()[-2]) for line in lines if line.startswith("committer "))
-        heapq.heappush(waiting, (-stamp, commit, parents))
+        assert read is not None
+        heapq.heappush(waiting, (-committed_at(read[2]), commit, git.parents(read)))
 
     reach(one, {"one"})
     reach(two, {"two"})

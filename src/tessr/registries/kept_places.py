@@ -269,7 +269,7 @@ class _Commits:
         paths = sorted({self.path(each, number) for each in declared for number in numbers})
         ids = f"({'|'.join(registry.prefixes)})-({'|'.join(map(str, numbers))})([^0-9]|$)"
         commits = self.git.check(
-            "--no-replace-objects", "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
+            "log", "--no-patch", "--format=%H", "--first-parent", "--diff-merges=first-parent",
             "--root", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             *([f"-G{ids}"] if registry.is_file else []), self.default, "--",
             *(f":(literal){path}" for path in paths)).text.split()
@@ -367,7 +367,7 @@ def _above(git: Git, heads: tuple[str, ...], default: str) -> dict[str, tuple[st
         return {}
 
     def listed() -> dict[str, tuple[str, ...]]:
-        out = git.check("--no-replace-objects", "rev-list", "--parents", *heads, f"^{default}").text
+        out = git.check("rev-list", "--parents", *heads, f"^{default}").text
         return {commit: tuple(parents) for commit, *parents in (line.split() for line in out.splitlines())}
 
     return remembered(("kept-places-commits", str(git.worktree), heads, default), listed)

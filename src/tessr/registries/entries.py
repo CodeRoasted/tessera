@@ -22,7 +22,6 @@ records the new locator."""
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable
 
@@ -1002,7 +1001,7 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
     (`DerivedIndex.row_history`) is that commit's whole answer, and only the versions after it are read; the record is
     then kept at the newest commit that changed the file, whose answer is `tip`'s, and at `tip`, whose record answers
     without the walk. A version's keys are those its row table would hold, read by `read` (`version_keys` when None),
-    which builds no table (ADR-3.2). The records are keyed by the clone's shallow and grafts files too
+    which builds no table (ADR-3.2). The records are keyed by the clone's object view too
     (`history_digest`), which cut the history the fold reads. A fold another caller is making of the same record is
     waited for, never made twice (`index.IN_FLIGHT`)."""
     cut = history_digest(git)
@@ -1017,7 +1016,7 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
         for running in others:
             running.wait()
     try:
-        out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+        out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                         "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
                         registry.path).stdout
         found = keys_folded(git, registry, changes_by_commit(out, registry.path), cut, index, read)
@@ -1075,14 +1074,9 @@ def changes_by_commit(out: bytes, path: str) -> list[tuple[str, str | None]]:
 
 
 def history_digest(git: Git) -> str:
-    """The SHA-256 of the clone's shallow file and of its grafts file, each empty when absent: what cuts the history a
-    `git log` reads."""
-    digest = hashlib.sha256()
-    for name in ("shallow", "info/grafts"):
-        path = git.git_path(name)
-        data = path.read_bytes() if path.is_file() else b""
-        digest.update(len(data).to_bytes(8, "big") + data)
-    return digest.hexdigest()
+    """The digest of the object view, which holds what cuts the history a `git log` reads: the clone's `shallow` and
+    `info/grafts`."""
+    return git.view().digest
 
 
 def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]:
@@ -1276,7 +1270,7 @@ def _thawed(stored: Any, registry: Registry) -> dict[str, Any]:
 
 
 def _fold_rows(git: Git, registry: Registry, revisions: str, state: dict[str, Any]) -> None:
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+    out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", revisions, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
@@ -1353,7 +1347,7 @@ def _row_removals(git: Git, registry: Registry, tip: str, index: DerivedIndex) -
     stored = index.get("row-removals", key)
     if stored is not None:
         return stored["keys"]
-    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+    out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
