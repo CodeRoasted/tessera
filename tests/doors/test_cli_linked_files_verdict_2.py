@@ -83,6 +83,18 @@ def test_a_linked_hook_of_the_tree_is_not_opened_however_its_folder_is_spelled(w
     assert sorted(hook.name for hook in (clone.path / "hk").iterdir()) == ["pre-commit"]
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="setup hooks answers E-ENGINE-INTERNAL, a traceback and "
+                   "`report this defect`, where the folder that core.hooksPath names cannot be made: a share off the network "
+                   "or an absent drive on Windows, a folder closed to the account, a file on the way")
+def test_a_hooks_folder_that_cannot_be_made_is_no_defect_of_tessera(world):
+    # refs: AC-320
+    clone = stranger(world)
+    world.git(clone.path, "config", "core.hooksPath", "docs/plain.md/hooks")
+    write_lf(clone.path / "docs/plain.md", "# Plain\n")
+    result = clone.run("setup", "hooks")
+    assert result.code != 0 and "Traceback" not in result.err and "E-ENGINE-INTERNAL" not in result.err, outcome(result)
+
+
 @pytest.mark.parametrize("name", ["hk/post-merge", CONFIG])
 def test_setup_hooks_refused_for_its_last_hook_or_for_the_configuration_has_written_none(world, name):
     # refs: AC-634
@@ -142,7 +154,7 @@ def test_a_hook_that_the_account_links_in_its_own_folder_outside_the_clone_is_re
     result = clone.run("setup", "hooks")
     kept = [line for line in result.out.splitlines() if line.startswith("unchanged ") and line.endswith("/shared/pre-commit")]
     assert (result.code, len(kept), "notice[hook]" in result.err) == (0, 1, False), outcome(result)
-    assert os.readlink(shared / "pre-commit") == str(clone.secret)
+    assert os.readlink(shared / "pre-commit").removeprefix("\\\\?\\") == str(clone.secret)  # Windows writes a full path so
 
 
 @pytest.mark.parametrize("name", FOR_AGENTS)
