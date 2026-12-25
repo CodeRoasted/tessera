@@ -62,14 +62,14 @@ def test_ac375_did_you_mean_names_the_brief_of_the_entry_with_its_title_or_state
 
 @pytest.mark.parametrize(("argument", "resolve", "brief"), [
     ("DEC-" + "9" * 4_300, "E-RESOLVE-UNKNOWN", "E-RESOLVE-UNKNOWN"),
-    ("DEC-" + "9" * 4_301, "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"),
-    ("DEC-0" + "9" * 4_301, "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"),
+    ("DEC-" + "9" * 4_301, "E-RESOLVE-UNKNOWN", "E-RESOLVE-UNKNOWN"),
+    ("DEC-0" + "9" * 4_301, "E-RESOLVE-UNKNOWN", "E-RESOLVE-UNKNOWN"),
     ("DEC-" + "0" * 5_000 + "1", "E-RESOLVE-ADDRESS", "E-RESOLVE-ADDRESS")],
     ids=["4300 digits", "4301 digits", "4301 digits padded", "5000 zeros then 1"])
 def test_a_number_of_any_length_is_refused_and_never_an_engine_failure(world, argument, resolve, brief):
-    """An id's number holds at most 4 300 digits, its leading zeros aside: a longer one is no Address, so `resolve`
-    refuses it as one it cannot read and `brief` looks it up as a name. The last argument is `DEC-1` but for its
-    zeros, however many."""
+    # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.3
+    """An id's number holds at most 4 300 digits, its leading zeros aside: a longer one is the number of no Entry, as
+    one never granted is. The last argument is `DEC-1` but for its zeros, however many."""
     repo = fixture(world)
     for command, code in (("resolve", resolve), ("brief", brief)):
         refused = world.tessr(repo, command, argument)
