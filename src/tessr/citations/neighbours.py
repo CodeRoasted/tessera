@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
 from ..foundation.gitio import Git
+from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
 from .pending import WRITES
 
@@ -163,7 +164,7 @@ class Neighbours:
         cited = sorted(set(cited), key=lambda one: (*one[:4], sorted(one[4])))
         said = [(*one[:4], blobs[one[0]], *sorted(one[4])) for one in cited]
         key = {"tips": list(self.tips), "shallow": self.shallow,
-               "cited": hashlib.sha256(repr((said, reader)).encode("ascii", "backslashreplace")).hexdigest()}
+               "cited": hashlib.sha256(canonical_json([said, reader])).hexdigest()}
         held = self.index.get("neighbours", key)
         if held is None:
             held = self._among(cited, texts)

@@ -2885,7 +2885,7 @@ class _Sections:
             owner = next((owner for owner in owners if path == owner.path or path.startswith(f"{owner.path}/")), entry.registry)
             document: str | None = blob
             if owner.is_file:
-                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], owner.id_number(entry_id))
+                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], entry.registry.id_number(entry_id))
                 document = None if key is None else row_id(blob, key)
             readers = {form_key(reader.form, reader.slugs, row=reader.is_file): reader for reader in (
                 self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
@@ -2944,7 +2944,8 @@ class _Sections:
         return self._entries[(entry_id, at)]
 
     def _entry_then(self, registry: Registry, number: int, commit: str) -> _Entry | None:
-        """The Entry as the commit `commit` holds it: from the judged tree's own timeline for a commit of its chain."""
+        """The Entry as the commit `commit` holds it, under the declaration it is read by there: from the judged tree's own
+        timeline for a commit of its chain."""
         history, entry_id = self.judge.history, registry.entry_id(number)
         positions = history.positions(self.tree.commit)
         judged = self._entry(entry_id, TREE)
@@ -2962,7 +2963,7 @@ class _Sections:
             return None
         timeline = Timeline(commit, history.positions(commit), [change for change, _ in steps], state, [],
                             [after for _, after in steps], owner)
-        return _Entry(registry, entry_id, timeline, self.judge.read_facts(state[1], entry_id, owner), state[1])
+        return _Entry(self.judge._reading(owner), entry_id, timeline, self.judge.read_facts(state[1], entry_id, owner), state[1])
 
 
 def redeclared(former: Registry, registry: Registry) -> bool:
