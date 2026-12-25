@@ -112,6 +112,10 @@ class Bench:
         assert code is None or done.returncode == code, f"tessr {argv}: {done.returncode}\n{done.stdout!r}"
         return done.stdout
 
+    def pasted(self, shell: str, line: bytes) -> subprocess.CompletedProcess:
+        """`line` as printed, run by `shell` at the root of the clone."""
+        return run_bounded([shell, "-c", line], cwd=self.here.repo, env=self.here.world.env, capture_output=True)
+
     def write(self, path: str | bytes, text: str) -> None:
         file = Path(os.fsdecode(os.path.join(os.fsencode(self.here.repo), os.fsencode(path))))
         file.parent.mkdir(parents=True, exist_ok=True)
