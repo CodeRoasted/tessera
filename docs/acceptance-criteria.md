@@ -7897,7 +7897,7 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
-## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
+## AC-330 — Under redact, no byte of a Knowledge base file names an Address, a name or a title its view withholds, as the residue gate reads it, nor holds a digest of the policy file
 
 Built on 2026-12-14: `tessr kb export` under `dangling = "redact"`.
 

@@ -1562,7 +1562,7 @@ name what is withheld**: they are printed for the owner, so a public log is no p
 - AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 - AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 - AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
-- AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
+- AC-330 — Under redact, no byte of a Knowledge base file names an Address, a name or a title its view withholds, as the residue gate reads it, nor holds a digest of the policy file
 - AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 - AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 - AC-333 — Over a view that shows everything, the engine answers every tool from the imported file as from the clone, byte for byte outside the stamp
