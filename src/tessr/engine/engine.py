@@ -752,10 +752,7 @@ class Engine:
                 read = self._question(read)
             waits = (method, path) in FETCHED_FIRST if door == MCP_DOOR else (method, path) == FIND
             if waits and not isinstance(self.service, KnowledgeService):
-                def fetched_first() -> Any:
-                    _fetched_first(self)
-                    return self.read(read, progress)
-                return fetched_first
+                read = self._after_the_fetch(read)
             return lambda: self.read(read, progress)
         if isinstance(job, Then):
             if advance:
@@ -764,6 +761,15 @@ class Engine:
         if advance and callable(job):
             job = self._advanced(job, lambda seen: self.service.advance(seen))
         return lambda: self.submit(job, progress)
+
+    def _after_the_fetch(self, read: Callable[[], Any]) -> Callable[[], Any]:
+        """`read`, once the session's fetch it asks for has ended (`_fetched_first`), as an operation of its own, which
+        records nothing read before that fetch."""
+        def run() -> Any:
+            _fetched_first(self)
+            self.service.begin_operation()
+            return read()
+        return run
 
     def _advanced(self, job: Callable[[], Any], moved: Callable[[list[Any]], Any]) -> Callable[[], Any]:
         """`job`, a command's read or side effect, then the move of the marks to the Ledger heads it read (ADR-2.2, rule
@@ -980,9 +986,10 @@ def _session_started(engine: Engine) -> None:
 
 def _fetched_first(engine: Engine) -> None:
     """Before an MCP read (`FETCHED_FIRST`, ADR-22.2.5) and `tessr find` in a shell (ADR-36.2): where a fetch could bring
-    a declared Ledger that the clone lacks, the session's fetch queued as `POST /v1/session` queues it, under its gates, then waited for until it ends, at most to its own deadline
-    (`Service.session_wait`). Asked in a request scope of its own, so the read that follows remembers nothing it read
-    before the fetch. A refusal here is the read's own to give: the read, which asks the same configuration, gives it."""
+    a declared Ledger that the clone lacks, the session's fetch queued as `POST /v1/session` queues it, under its gates,
+    then waited for until it ends, at most to its own deadline (`Service.session_wait`). Asked in a request scope and a
+    memory of its own, so the read that follows remembers nothing it read before the fetch. A refusal here is
+    the read's own to give: the read, which asks the same configuration, gives it."""
     def ask() -> None:
         try:
             remote = _session_queued(engine)
@@ -990,7 +997,8 @@ def _fetched_first(engine: Engine) -> None:
             return
         if remote is not None:
             engine.service.session_wait()
-    gitio.serve(ask)
+    with gitio.remembering(gitio.Memory()):
+        gitio.serve(ask)
 
 
 def _session_fetch(engine: Engine, remote: str) -> bool:

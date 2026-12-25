@@ -2482,18 +2482,22 @@ class Service:
         return {key: head if head is not None and head.registry == key else None for key, head in found.items()}
 
     def _view_reader(self, fetches: bool) -> Callable[[DesiredState], checking.LedgerView]:
-        """How a run reads the ledgers: `_ledgers_read`, for which no earlier fetch answers where the run makes its own
-        (`fetches`, ADR-22.2.5)."""
-        return (lambda state: replace(self._ledgers_read(state), answered=False)) if fetches else self._ledgers_read
+        """How a read's run reads the ledgers: the engine's last fetch answers where it does (`_answered_view`), and never
+        for a run that makes its own (`fetches`, ADR-22.2.5)."""
+        return self._ledgers_read if fetches else self._answered_view
 
     def _answered(self, state: DesiredState) -> bool:
         """Whether the engine's last fetch of the ledgers answers for `state` (`Runtime.answers`), a state read with no
         default branch located included, whose coordinate is none of a default branch's."""
         return self.runtime.answers(state.remote, state.coordinate if state.default_branch else None)
 
+    def _answered_view(self, state: DesiredState) -> checking.LedgerView:
+        """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
+        them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
+        return replace(self._ledgers_read(state), answered=self._answered(state))
+
     def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers and the floors a judgement reads, as last fetched (or local)."""
-        answered = self._answered(state)
         allocator = self.allocator(state)
         view = allocator.view_refs()
         refs = allocator.local_view(view)
@@ -2502,14 +2506,14 @@ class Service:
                 and (found := ledger.held_purge(self.git, floors, registry.prefix, key,
                                                 converge.cleared_counter(self.git, state, registry.prefix))) is not None}
         return checking.LedgerView(refs, self._heads(state, refs),
-                                   {prefix: floor.counter for prefix, floor in floors.items()}, view, undo, answered)
+                                   {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
-    def _judged_view(self, state: DesiredState, tree: Tree) -> dict[str, ledger.LedgerHead | None]:
-        """The ledger heads `tree` is judged against, as `check` judges it: an absent ledger's projection where
-        it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
+    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False) -> dict[str, ledger.LedgerHead | None]:
+        """The ledger heads `tree` is judged against, as `check` judges it, by a read's view where one `reads`
+        (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
         reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._ledgers_read(state))
+        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -3159,7 +3163,7 @@ class Service:
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
@@ -3203,7 +3207,7 @@ class Service:
         try:
             tree, state, _ = self.judged(tree_label, read=True)
             coordinate = checking.stamp(self.git, tree, state)
-            view = self._ledgers_read(state)
+            view = self._answered_view(state)
             unread = checking.never_fetched(self.git, self.index, state, view)
             if unread and not checking.fetched(state, view.refs):
                 return {"coordinate": coordinate, **hints.unfetched(text)}
@@ -3363,8 +3367,8 @@ class Service:
         fetch could bring its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
-        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree))
-        unread = checking.never_fetched(self.git, self.index, state, self._ledgers_read(state))
+        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree, reads=True))
+        unread = checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         return {"registries": [{**row, "highest": None} if row["registry"] in unread else row
                                for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration}
 
@@ -3559,14 +3563,14 @@ class Service:
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
         tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
-        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
 
     def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> briefing.Graph:
         """`_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
         as `brief` of it is; an Address of a foreign scope names none here."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        heads = (self._judged_view(state, tree) if foreign_scopes.foreign_argument(address, state) is not None
+        heads = (self._judged_view(state, tree, reads=True) if foreign_scopes.foreign_argument(address, state) is not None
                  else self._read_view(reach, foreign_scopes.own_argument(address, state),
                                       f"tessr brief {operand(address)}"))
         return briefing.Graph(self.git, self.index, state, tree, heads)
@@ -3598,7 +3602,8 @@ class Service:
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
         (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
-        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
+        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); what the engine's last fetch
+        answers for (`Runtime.answered`, ADR-22.2.5); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
         (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
@@ -3661,6 +3666,7 @@ class Service:
         _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE))
         _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
+        _keyed(digest, b"answered", json.dumps(self.runtime.answered).encode())
         for path, data in buffered:
             _keyed(digest, b"buffer", path)
             _keyed(digest, b"bytes", data)
@@ -3686,7 +3692,7 @@ class Service:
         the default branch they name cannot be read (it is absent, or holds no `.tessera/`, as on a branch that adds
         Tessera before it lands), whichever configuration code that read carries (AC-83). A readable working tree
         is judged against the ledger heads of the reach's own projection, as `check` judges it."""
-        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, buffers, read=True)
+        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._answered_view, buffers, read=True)
         try:
             tree, state, _ = self._configured(reach)
         except TesseraError as exc:
@@ -3706,7 +3712,7 @@ class Service:
                     raise
                 return None, reach
             tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git), buffers)
-            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree)), reach
+            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True)), reach
         return briefing.Graph(self.git, self.index, state, tree, reach.projection.heads), reach
 
     def _at(self, graph: briefing.Graph, body: dict[str, Any]) -> tuple[briefing.Graph, str, int, int, str]:
@@ -4598,7 +4604,7 @@ class Service:
             _, state, _ = self.judged("worktree", read=True)
             if state.local_mode or self.allocator(state).local_view().keys() >= set(state.ledger_keys()):
                 return True
-            return not checking.never_fetched(self.git, self.index, state, self._ledgers_read(state))
+            return not checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         except LedgerLost:
             return True
 
