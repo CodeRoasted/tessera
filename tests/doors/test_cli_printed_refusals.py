@@ -192,8 +192,6 @@ def test_a_folder_over_a_staged_change_of_the_configuration_is_moved_aside_in_wo
     kept_by(at, line, CONFIG)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the line's git checkout, run before the folder is moved, "
-                   "deletes the folder and what no commit holds in it: ADR-26.2.24.2's table prints it over a path that is taken")
 def test_the_line_of_a_folder_at_the_configurations_path_run_too_soon_keeps_the_folder(world, tmp_path):
     # refs: AC-557, ADR-26.2.24.2
     at, _ = foldered(world, tmp_path)
