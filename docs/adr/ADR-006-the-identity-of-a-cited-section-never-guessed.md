@@ -260,6 +260,10 @@ stopped for editing a section nobody cites.
         the commit that was told wrote it, so no new commit writes it, and an item put back at its place changes
         nothing. The last tip can be silent too: `tessr check --was <the first tip>`, the commit that the notice named,
         asks.
+      - Two identical lines of a file, of which the last tip holds one alone, beside the inserted item, and that are
+        both written again. No document moved since that tip, so it settles each line with those bytes, and does not
+        count them. Its own commit had said that they are not checked. `tessr check --was <the first tip>`, which that
+        notice named, finds both.
       - Rows alike of which one was dropped and another added in the same work: they are as many as before, and a row
         whose bytes differ is read as the author's writing.
     - **What it can say too much.** A branch moved by hand with `git branch -f` leaves the same ids as a reset followed
