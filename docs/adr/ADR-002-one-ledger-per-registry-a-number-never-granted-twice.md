@@ -1086,9 +1086,11 @@ discover it at merge.
       that it lost. Which heads descend from the view or the mark is therefore judged on commits alone, before any file
       is read. The files of a head that git's log names are asked of the remote once: in one fetch for all, and, where
       the remote refuses it, in one for each head, since one lost file fails the whole fetch. The search of the objects
-      fetches nothing, and takes the heads whose files the clone holds. A head that could not be read is saved as such,
-      and not asked for again. No notice says so: after a purge it would be a false alarm, and the clone cannot name
-      the numbers.
+      fetches nothing, and takes the heads whose files the clone holds. A head is saved as unread only where the remote
+      says that it lacks a file of it, and is then not asked for again. A fetch that broke says nothing of the kind,
+      even where the remote answers another request just after: nothing is saved, and the next run asks again. No
+      notice names a head that was not read: after a purge it would be a false alarm, and the clone cannot name the
+      numbers.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for.
@@ -1107,14 +1109,15 @@ discover it at merge.
       And a reset. A plan of theirs looks, and writes no entry and no file. The engine keeps what its search found for
       the commands that follow, as long as the clone gains no object. No other command does: `check`, `status`, `system
       fetch`, a `sync` that grants nothing, `retire --now` and `restore --now` cost what they cost.
-    - **What it costs.** One search at most for a command, whatever the number of its Ledgers. It writes the entry
-      of every Ledger of the remote that the clone holds, searches once, and saves what it found for each. Without a
+    - **What it costs.** One search at most for a command, whatever the number of its Ledgers. It writes the entry of
+      every Ledger of the remote that the clone holds, searches once, and saves what it found for each. Without a
       search, one git process for each Ledger granted in, which reads the log, and for a validation one more, which
       finds the heads that the Ledger does not descend from. What a commit says never changes, so an engine reads each
       commit that the log names once in its life, and a long log slows no series of grants. The search lists every
       object of the clone, so it grows with the repository: 12 s for 1.2 million objects. Nothing is printed meanwhile,
-      and no interim answer is sent (UGD-21.4.1). A search longer than the client's bound, 90 s, ends `E-ENGINE-LOST`
-      though the number is given, and its `next:` reads what was given. It is made at the first grant after an upgrade,
+      and no interim answer is sent (UGD-21.4.1). The fetches of the held heads' files, in a partial clone, are as
+      silent. A run that they and the search make longer than the client's bound, 90 s, ends `E-ENGINE-LOST` though the
+      number is given, and its `next:` reads what was given. The search is made at the first grant after an upgrade,
       after a prune of the view of the Ledger granted in, and 30 days after the last one. A Ledger with no grant yet
       has a head with no parent, so no entry is written there, and its second grant searches again.
     - **A number that landed above the Ledger's own counter is refused as below** (`E-ALLOC-LANDED`), and never passed
@@ -1306,7 +1309,10 @@ discover it at merge.
     run has already found stays on record in that clone alone: a lost Ledger is then put back without it, and another
     clone gives it again.
   - **A Ledger head whose files a partial clone lacks**, and that the remote no longer gives, or that no log names.
-    What it gave is given again, unless it landed.
+    What it gave is given again, unless it landed. The one run whose fetch of those files broke can give it again too.
+  - **A lost head in a shallow clone, where every row that it shares with the Ledger has moved since.** The history
+    between the two is cut, and no row of the same number, place and file is left to tie them: `DEC-4` is given twice,
+    unless it landed.
   - **A clone's own grant that the Ledger lost**, once that clone has lost both its file of marks and git's log of the
     view. Among the objects its own commits do not count, since one of them may never have been pushed.
   - **A Ledger started again beside a lost one that no log names.** A head found among the objects does not count where

@@ -16907,13 +16907,17 @@ until the one each clause names. Each clause holds where B's last grant wrote it
 - **A log whose entries expired.** Every line of that log is more than 30 days old, and git has dropped the one that
   names `S`, whose commit is still among the objects. Whether or not git kept B's entry, the mint of the first clause
   gives `DEC-5`.
-- **A shallow Ledger.** So it does where B's git fetched each head of `adr` with `--depth 1`.
+- **A shallow Ledger.** So it does where B's git fetched each head of `adr` with `--depth 1`. Where `DEC-1` to `DEC-3`
+  were all moved after the Ledger was set back, `tessr sync` has recorded it, and B's git has fetched that head, the
+  mint gives `DEC-4`.
 - **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, and its log names `S`. While the remote still
   gives the files of `S`, the mint gives `DEC-5`, and so it does where the log names another head whose files the
   remote no longer has. Once the remote has thrown `S` away, each mint, adoption, validation and plan of a reset exits
   as in a clone that never held `S`: the mint gives `DEC-4`, with no notice, and the next one asks nothing about `S`
-  again. Where no log names `S`, the search starts no fetch, and the mint gives `DEC-4`. With `adr` withdrawn, purged
-  and declared again, a mint in B gives the number after the floor.
+  again. Where the fetch of the files of `S` broke instead, and the remote answers any later request, the next act that
+  gives a number asks for them again, in another engine too, and passes over the numbers of `S`. Where no log names
+  `S`, the search starts no fetch, and the mint gives `DEC-4`. With `adr` withdrawn, purged and declared again, a mint
+  in B gives the number after the floor.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
   gc --prune=now`, the mint of the first clause gives `DEC-4`: nothing is left in the clone that tells it.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
