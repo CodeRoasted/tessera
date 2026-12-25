@@ -15,8 +15,9 @@ import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from support.check import shim
 from support.scratch import VIEW
-from support.world import World, local_repo_with, write_lf
+from support.world import World, local_repo_with, run_bounded, write_lf
 from tessr.engine.service import Service
 from tessr.foundation.errors import TesseraError
 
@@ -52,6 +53,9 @@ HOMES = {5: "old", 6: "other", 7: "last"}
 BODIES = {5: "The cold store keeps its doors shut from dusk, and the porter alone holds the key.",
           6: "A night shift is two people, one of whom has worked the week before it.",
           7: "The harbour gate opens at high water, whatever the hour the pilots would like."}
+
+UNTITLED = {5: "The cold store keeps it.\n", 6: "A night shift is two people.\n"}
+"""Two documents with no title."""
 
 
 def at(name: str) -> str:
@@ -120,8 +124,18 @@ def asked(line: str) -> tuple[str, list[str]] | None:
     return (found[1], re.split(r", and |, | and ", found[2])) if found else None
 
 
+NEW_NAME = "give the file a new name: "
+PUT_BACK = "to put the names back: "
+"""The words that open a line whose command holds a blank, where no condition stands before it (AC-39)."""
+
+
+def new_name(name: str) -> str:
+    """The line of a file that can only be a new document, at a name that is not free."""
+    return f"{NEW_NAME}git mv {at(name)} <a new name>"
+
+
 def back_in_a_round(first: str, second: str) -> str:
-    """The one line that puts two exchanged names back through a free one."""
+    """The commands that put two exchanged names back through a free one, as a choice holds them."""
     return (f"git mv {at(first)} <a new name> && git mv {at(second)} {at(first)} && "
             f"git mv <that new name> {at(second)}")
 
@@ -170,16 +184,18 @@ def actions(line: str, fresh: str) -> tuple[list[str], list[str]] | None:
     mv` of a new document alone, nor the round that puts names back."""
     if found := asked(line):
         return _in_turn(found[0], fresh), [f"retitle {path}" for path in found[1]]
-    if re.fullmatch(r"git mv \S+ <a new name>( && git mv .+)+", line):
-        return _in_turn(line, fresh), _in_turn(line, fresh)
+    if re.fullmatch(PUT_BACK + r"git mv \S+ <a new name>( && git mv .+)+", line):
+        commands = _in_turn(line.removeprefix(PUT_BACK), fresh)
+        return commands, commands
     if found := _PUT_OVER.fullmatch(line):
         return [found[1]], [found[2]]
     if found := _NEW_OR_REWRITTEN.fullmatch(line):
         return [found[2].replace("<a new name>", fresh)], [found[3].replace("<a new name>", fresh)]
     if found := _BESIDE.fullmatch(line):
         return [*([f"git mv {found[2]} {fresh}"] if found[2] else []), found[3]], [found[4]]
-    if re.fullmatch(r"git mv \S+ <a new name>", line):
-        return [line.replace("<a new name>", fresh)], [line.replace("<a new name>", fresh)]
+    if re.fullmatch(NEW_NAME + r"git mv \S+ <a new name>", line):
+        commands = _in_turn(line.removeprefix(NEW_NAME), fresh)
+        return commands, commands
     return None
 
 
@@ -342,6 +358,12 @@ class Names:
         else:
             self.git("merge", "-q", *(["--no-ff", "-m", "Merge work"] if how == "merge" else ["--ff-only"]), "work")
         self.push()
+
+    def row(self, number: int) -> str:
+        """The row of `number` in the Ledger, as its file holds it."""
+        home = self.root / "remote.git" if self.remote else self.repo
+        held = (self.world.ledger_file(home, "refs/tessera/alloc/adr", "entries") or "").splitlines()
+        return next(line for line in held if line.split("\t")[0] == str(number))
 
     # -- readings ----------------------------------------------------------------------------------------------------
 
@@ -519,3 +541,20 @@ def with_its_lines(world, act: str, commits: int = 1, **options) -> Names:
         names.run(line)
     names.commit("the lines")
     return names
+
+
+ADOPTING = "\n[policy]\nadopt_on_commit = true\n"
+"""The hook that adopts, for the registries of a `Names`."""
+
+
+def hooked(world, names: Names, tmp_path) -> list[str]:
+    """The lines a commit prints when the hook that adopts refuses it; the Ledger stays as it was."""
+    head = names.git("rev-parse", "refs/tessera/alloc/adr")
+    names.git("add", "-A")
+    assert world.tessr(names.repo, "setup", "hooks").code == 0
+    commit = run_bounded(["git", "commit", "-q", "-m", "an act"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
+                         capture_output=True, encoding="utf-8")
+    said = commit.stdout + commit.stderr
+    assert commit.returncode != 0, said
+    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head, said
+    return said.splitlines()

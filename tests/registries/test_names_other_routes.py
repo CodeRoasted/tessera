@@ -6,11 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from support.check import shim
-from support.exchanged import (ACTS, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, actions, answered, at, back_in_a_round,
-                               beside, changed_or_right, document, exchanged, new_text, offers, own, plan, refused,
+from support.exchanged import (ACTS, ADOPTING, ENDS, HOMES, REGISTRIES, SUBJECTS, Names, actions, answered, at, back_in_a_round,
+                               beside, changed_or_right, document, exchanged, hooked, new_text, offers, own, plan, refused,
                                relink, relinks, with_its_lines)
-from support.world import run_bounded
 
 BACK = f"git mv {at('other')} {at('old')}"
 UNBOUND, UNREGISTERED = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED"
@@ -371,8 +369,19 @@ def test_the_displaced_document_adopted_by_hand_leaves_three_numbers_on_three_fi
     assert names.ends(5, 6, 7) == {**MAIN, "DEC-7": (at("third"), SUBJECTS[6])}
 
 
+def test_the_displaced_document_drafted_by_hand_is_offered_to_no_second_number(world):
+    # refs: AC-28, ADR-5.2
+    """A draft names the file, and no Ledger does: the names are put back, as where the adoption is granted."""
+    names = exchanged(world, "shift", drafting=True)
+    names.service.adopt([at("third")], False)
+    names.git("add", "-A")
+    assert names.lines() == {(UNBOUND, at("old")): BACK, (UNBOUND, at("other")): BACK}
+    names.run(BACK)
+    assert (names.errors(), names.ends(5, 6)) == ([], own(_5="old", _6="third"))
+
+
 WITHHELD = {"registry": "adr", "path": at("third"), "moved": "DEC-6", "from": at("other")}
-WITHHELD_LINE = f"withheld\t{at('third')}\t(the document of DEC-6, moved from {at('other')})"
+WITHHELD_LINE = f"withheld\t{at('third')}\t(the file of DEC-6, moved from {at('other')})"
 
 
 @pytest.mark.parametrize("drafting", [False, True], ids=["planned", "drafted"])
@@ -393,20 +402,6 @@ def test_the_adoption_of_the_folder_withholds_the_displaced_document(world, draf
         assert answer["withheld"] == [WITHHELD]
 
 
-ADOPTING = "\n[policy]\nadopt_on_commit = true\n"
-
-
-def hooked(world, names: Names, tmp_path) -> list[str]:
-    """The lines a commit prints when the hook that adopts refuses it; the Ledger stays as it was."""
-    head = names.git("rev-parse", "refs/tessera/alloc/adr")
-    names.git("add", "-A")
-    assert world.tessr(names.repo, "setup", "hooks").code == 0
-    commit = run_bounded(["git", "commit", "-q", "-m", "an act"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
-                         capture_output=True, encoding="utf-8")
-    said = commit.stdout + commit.stderr
-    assert commit.returncode != 0, said
-    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head, said
-    return said.splitlines()
 
 
 def test_the_commit_hook_withholds_the_displaced_document_for_the_same_reason(world, tmp_path):

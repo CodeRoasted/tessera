@@ -8,7 +8,7 @@ import pytest
 
 from support.check import shim
 from support.exchanged import (ACTS, ENDS, EXCHANGE, MOVES, REGISTRIES, Names, answered, at, exchanged,
-                               line_of, new_text, own, refused, relink, relinks)
+                               line_of, new_name, new_text, own, plan, refused, relink, relinks)
 from support.world import local_repo_with, run_bounded, write_lf
 from tessr.engine.service import Service
 
@@ -190,7 +190,7 @@ def test_an_untitled_document_back_and_edited_beside_another_file_takes_a_new_na
     names.holds({"fourth": "Written today, with no title.\n"})
     before = names.moves()
     refusal = names.refusal(lambda: names.service.relink("DEC-5", at("third")))
-    assert (refusal["code"], refusal["next"]) == ("E-RELINK-TARGET", f"git mv {at('third')} <a new name>")
+    assert (refusal["code"], refusal["next"]) == ("E-RELINK-TARGET", new_name("third"))
     assert names.moves() == before
     names.run(f"git mv {at('third')} {at('fifth')}")
     names.run(relink(5, "fifth"))
@@ -227,6 +227,20 @@ def service(repo) -> Service:
     built = Service(repo)
     built.begin_operation()
     return built
+
+
+def test_a_line_to_a_former_name_counts_for_nothing_while_the_document_stands_at_the_recorded_one_too(world):
+    # refs: AC-28, ADR-5.2
+    """The document at both names: the copy at the former one is a new document."""
+    names = Names(world)
+    names.on_main(lambda: [names.renamed([("old", "fresh")]), names.run(relink(5, "fresh"))])
+    names.recorded()
+    names.holds({"old": names.text("fresh")})
+    names.typed((5, "old"))
+    answer = names.answer()
+    assert [(error["location"], error["next"]) for error in answer["errors"]] == [(at("old"), plan("old"))]
+    assert "DEC-5" in str(answer["old_lines"]), answer
+    assert names.ends(5) == own(_5="fresh")
 
 
 # -- lines that answer an exchange nobody wrote them for -------------------------------------------------------------

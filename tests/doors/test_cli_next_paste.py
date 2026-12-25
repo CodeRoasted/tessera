@@ -429,24 +429,14 @@ def test_no_next_follows_its_command_with_a_gloss():
 
 
 PUT_BACK_LAST = "git mv <that new name> {}"
-"""The last command of the line that puts exchanged names back (ADR-5.2): it holds a name for the reader to choose."""
+"""The last command of the line that puts exchanged names back (ADR-5.2), which the source joins to the words that open the
+line: read alone, it starts with a command. `test_names_paste.py` reads that line as it is printed."""
 
 
 def test_every_command_a_next_names_pastes_in_bash_and_zsh():
-    """`PUT_BACK_LAST` aside, which the next test judges alone, so that its mark hides no other line."""
     found = [f"{template.where}: {defect}" for template in next_templates() if template.text != PUT_BACK_LAST
              for defect in paste_defects(template)]
     assert found == [], f"{len(found)} commands a next: names do not paste:\n" + "\n".join(found)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "`git mv <its document> <a new name> && …` starts with a command and holds a name left to the reader: ADR-5.2 and "
-    "AC-28 prescribe the line, AC-39 refuses it; it should start with words"))
-def test_the_line_that_puts_exchanged_names_back_is_no_command_line_with_a_hole():
-    # refs: AC-39
-    found = [defect for template in next_templates() if template.text == PUT_BACK_LAST
-             for defect in paste_defects(template)]
-    assert found == [], "\n".join(found)
 
 
 @pytest.mark.parametrize("text, defect", [

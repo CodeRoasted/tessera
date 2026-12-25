@@ -1,22 +1,18 @@
-"""Two changes of names on the default branch, the second landed with no check before `tessr sync` recorded the lines of
-the first (AC-28, ADR-5.2, *A change of names that landed with no check*): `main` is refused as the branch was, and
+"""Several changes of names on the default branch, the last landed with no check before `tessr sync` recorded the lines of
+those before it (AC-28, ADR-5.2, *A change of names that landed with no check*): `main` is refused as the branch was, and
 `tessr sync` never clears it while a number is on another document."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
-from support.exchanged import HOMES, SUBJECTS, Names, at
+from support.exchanged import HOMES, SUBJECTS, Names, asked, at
 
 UNBOUND = "E-ENTRY-UNBOUND"
 TURN = {"old": "other", "other": "last", "last": "old"}
 PAIR_AND_MOVE = {"old": "other", "other": "old", "last": "third"}
-
-SILENT = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "check of the default branch finds nothing, though two numbers are on each other's documents: over landed lines that "
-    "no sync has recorded, an Entry's home falls back to its recorded path, which another Entry holds"))
-CLEARED = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "sync records the landed lines of two entries whose documents have exchanged names since, and the red main is green"))
 
 
 def swapped(names: Names, renames: dict[str, str]) -> None:
@@ -63,7 +59,6 @@ def astray(names: Names) -> list[str]:
             and title != SUBJECTS[int(entry.removeprefix("DEC-"))]]
 
 
-@SILENT
 @pytest.mark.parametrize("edited", [False, True], ids=["texts-kept", "edited"])
 @pytest.mark.parametrize("pair", [("old", "other"), ("other", "last")], ids=["first-two", "last-two"])
 def test_two_files_of_an_unrecorded_turn_exchanged_with_no_check_leave_main_refused(world, pair, edited):
@@ -73,7 +68,7 @@ def test_two_files_of_an_unrecorded_turn_exchanged_with_no_check_leave_main_refu
     assert refused_ids(names, "default") == moved, f"main is green, with {astray(names)} on another's document"
 
 
-@pytest.mark.parametrize("edited", [False, pytest.param(True, marks=CLEARED)], ids=["texts-kept", "edited"])
+@pytest.mark.parametrize("edited", [False, True], ids=["texts-kept", "edited"])
 def test_sync_clears_no_red_main_while_a_number_is_on_anothers_document(world, edited):
     # refs: AC-28, ADR-5.2
     names, _, _ = landed_twice(world, PAIR_AND_MOVE, ("other", "third"), edited)
@@ -102,3 +97,94 @@ def test_a_document_that_takes_the_name_of_one_put_over_a_moved_entry_is_refused
     names.commit("the exchange, unanswered")
     refusals = {error["location"].split(":")[0]: error["next"] for error in names.errors("HEAD")}
     assert refusals.get(at("last")) == f"tessr relink DEC-7 {at('third')}", (refusals, names.ends(*HOMES, tree="HEAD"))
+
+
+# -- more than two changes ----------------------------------------------------------------------------------------------
+
+PAIR, LATER = {"old": "other", "other": "old"}, {"other": "last", "last": "other"}
+STEPS = {
+    "three-in-a-row": [("lines", TURN), ("lines", PAIR), ("no-check", LATER)],
+    "two-unanswered": [("lines", TURN), ("no-check", PAIR), ("no-check", LATER)],
+    "never-checked": [("no-check", PAIR), ("no-check", LATER)],
+    "a-line-met-again": [("lines", PAIR), ("sync", {}), ("lines", PAIR), ("no-check", LATER)],
+    "a-retirement-between": [("lines", PAIR), ("retire", {}), ("no-check", PAIR)],
+}
+"""Each act of `main` in turn. `lines` are run and landed with the change; the retired number is the one at `last.md`,
+which has no line."""
+
+
+class Main:
+    """`main` as its authors mean it: where each document stands (`stands`), and where its number was last put
+    (`bound`), by the Ledger (`recorded`) or by a line."""
+
+    def __init__(self, world, edited: bool):
+        self.names, self.edited = Names(world, numbers=HOMES), edited
+        self.stands, self.bound, self.recorded, self.retired = dict(HOMES), dict(HOMES), dict(HOMES), set()
+
+    def moved(self) -> set[int]:
+        return {number for number in HOMES if number not in self.retired and self.stands[number] != self.bound[number]}
+
+    def act(self, how: str, renames: dict[str, str]) -> None:
+        names = self.names
+        names.git("checkout", "-q", "-B", "work", "main")
+        if how == "sync":
+            names.service.sync()
+            self.recorded = dict(self.bound)
+        elif how == "retire":
+            [gone] = [number for number, name in self.stands.items() if name == "last"]
+            names.service.retire(f"DEC-{gone}", "", force=True)
+            self.retired.add(gone)
+        swapped(names, renames)
+        self.stands = {number: renames.get(name, name) for number, name in self.stands.items()}
+        for name in renames.values() if self.edited else ():
+            names.append(name)
+        names.git("add", "-A")
+        if how == "lines":
+            names.untyped(*sorted(self.moved()))
+            for number in sorted(n for n in self.moved() if self.stands[n] != self.recorded[n]):
+                names.service.relink(f"DEC-{number}", at(self.stands[number]))
+            names.git("add", "-A")
+            self.bound = dict(self.stands)
+        names.commit(f"{how} {renames}")
+        names.land("squash")
+
+
+def followed(names: Names) -> None:
+    """Every printed line run on the branch until nothing is found, for the author who says that the files changed names."""
+    for _ in range(9):
+        errors = names.errors()
+        if not errors:
+            return
+        assert names.wrong_offers() == []
+        error = errors[0]
+        line = choice[0] if (choice := asked(error["next"])) else error["next"]
+        if "edit or delete the line in .tessera/moves" in line:
+            located = re.fullmatch(r"\.tessera/moves:(\d+)(?::\d+)?", error["location"])
+            said = names.moves()[int(located[1]) - 1] if located else line
+            names.untyped(int(re.search(r"DEC-(\d+)", said)[1]))
+        else:
+            names.run(line)
+    raise AssertionError((names.errors(), names.moves()))
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["texts-kept", "edited"])
+@pytest.mark.parametrize("steps", STEPS.values(), ids=list(STEPS))
+def test_after_several_changes_with_no_sync_main_is_refused_until_each_number_is_on_its_document(world, steps, edited):
+    # refs: AC-28, ADR-5.2
+    main = Main(world, edited)
+    names = main.names
+    for how, renames in steps:
+        main.act(how, renames)
+        assert refused_ids(names, "default") == {f"DEC-{number}" for number in main.moved()}, (how, renames, astray(names))
+    refused = refused_ids(names, "default")
+    names.git("checkout", "-q", "main")
+    names.service.sync()
+    names.commit("what sync wrote")
+    assert refused and refused_ids(names, "default") == refused, f"after the sync, {astray(names)} on another's document"
+    names.git("checkout", "-q", "-B", "work", "main")
+    followed(names)
+    active = {number: name for number, name in main.stands.items() if number not in main.retired}
+    ends = {f"DEC-{number}": (at(name), SUBJECTS[number]) for number, name in sorted(active.items())}
+    assert names.ends(*sorted(active)) == ends
+    names.commit("answered")
+    names.lands("squash", ends)
