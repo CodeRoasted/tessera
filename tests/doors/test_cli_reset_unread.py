@@ -228,8 +228,6 @@ def test_of_that_work_read_whole_the_command_finds_the_line(world, whose):
     assert here.verdict("--was", old) == [STALE]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the reader takes a document that the clone lost for one with no "
-                   "section: the object view (#423) refuses it, and the join of the two branches is owed")
 @LOST
 @OF
 def test_the_command_refuses_a_work_left_of_which_the_clone_lost_a_document(world, whose, damage):
