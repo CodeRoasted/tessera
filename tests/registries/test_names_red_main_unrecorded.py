@@ -82,3 +82,23 @@ def test_sync_clears_no_red_main_while_a_number_is_on_anothers_document(world, e
     names.service.sync()
     names.commit("what sync wrote")
     assert names.errors("default") != [], f"main is green, with {astray(names)} on another's document"
+
+
+def test_a_document_that_takes_the_name_of_one_put_over_a_moved_entry_is_refused(world):
+    # refs: AC-28, ADR-5.2
+    """DEC-5's landed line names a file that a copy of DEC-6's document has filled since: DEC-7's document, put there in
+    its turn, still belongs to DEC-7."""
+    names = Names(world, numbers=HOMES)
+    names.git("mv", at("old"), at("third"))
+    names.service.relink("DEC-5", at("third"))
+    names.commit("a move, with its line")
+    names.land("squash")
+    names.git("checkout", "-q", "-B", "work", "main")
+    names.write("third", names.text("other"))
+    names.commit("the copy over it")
+    names.land("squash")
+    names.git("checkout", "-q", "-B", "work", "main")
+    swapped(names, {"third": "last", "last": "third"})
+    names.commit("the exchange, unanswered")
+    refusals = {error["location"].split(":")[0]: error["next"] for error in names.errors("HEAD")}
+    assert refusals.get(at("last")) == f"tessr relink DEC-7 {at('third')}", (refusals, names.ends(*HOMES, tree="HEAD"))
