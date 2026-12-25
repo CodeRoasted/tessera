@@ -15,8 +15,8 @@ import pytest
 
 from support.check import shim
 from support.mcp import Mcp
-from support.unfetched import (CONFIG, FETCH, cut_off, declared, land, never_fetched, ok, published, pulled, refusals,
-                               then_brief, then_status)
+from support.unfetched import (CONFIG, FETCH, cut_off, declared, land, never_fetched, ok, or_start, published, pulled,
+                               refusals, then_brief, then_status)
 from support.world import run_bounded, write_lf
 
 RENAME = "git remote rename"
@@ -26,12 +26,12 @@ NOTICE_NEXT = "next: fetch the ledgers: tessr system fetch; if this notice stays
 READS = {
     "brief": ("brief", {"address": "SPEC-1"}, "specs", then_brief("SPEC-1")),
     "brief-granted-and-not-landed": ("brief", {"address": "SPEC-2"}, "specs", then_brief("SPEC-2")),
-    "brief-a-name": ("brief", {"address": "Keel"}, "aaa", then_brief("Keel")),
+    "brief-a-name": ("brief", {"address": "Keel"}, "aaa", or_start(then_brief("Keel"))),
     "resolve": ("resolve", {"address": "SPEC-2"}, "specs", f"{FETCH} && tessr resolve SPEC-2"),
     "cites": ("cites", {"address": "SPEC-1"}, "specs", then_brief("SPEC-1")),
     "citers": ("citers", {"address": "SPEC-2"}, "specs", then_brief("SPEC-2")),
     "list": ("list", {"registry": "specs"}, "specs", then_status("specs")),
-    "list-the-names": ("list", {"registry": "aaa"}, "aaa", then_status("aaa")),
+    "list-the-names": ("list", {"registry": "aaa"}, "aaa", or_start(then_status("aaa"))),
     "find-in-one": ("find", {"registry": "specs", "words": "Berth"}, "specs", then_status("specs")),
     "find-by-words": ("find", {"words": "Quay"}, "specs", then_status("specs")),
     "find-the-plan": ("find", {"plan": True}, "specs", then_status("specs")),
@@ -83,7 +83,8 @@ def test_with_the_remote_there_a_read_is_right_or_its_next_run_once_makes_it_rig
     door = Mcp(world, clone)
     if told(door, read) is not None:
         assert refusals(door, [READS[read]]) == {}
-        ran = sh(world, tmp_path, clone, READS[read][3])
+        way_out = READS[read][3].removeprefix("with a network: ").partition(";")[0]
+        ran = sh(world, tmp_path, clone, way_out)
         pending = read in ("brief-granted-and-not-landed", "resolve", "citers")
         assert ran.returncode == 0 or pending and "E-RESOLVE-PENDING" in ran.stderr, ran.stdout + ran.stderr
         assert told(door, read) is None, "the refusal's next: leads back to it"
