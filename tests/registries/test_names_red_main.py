@@ -321,3 +321,46 @@ def test_a_landed_line_whose_file_holds_another_document_since_is_neither_record
     assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
     names.commit("answered")
     names.lands("squash", ends)
+
+
+# -- a landed exchange, one of whose documents moves on --------------------------------------------------------------
+
+EXCHANGE_ON = [("other", "between"), ("last", "other"), ("between", "last")]
+
+
+@pytest.mark.parametrize("edited", [(), ("old",), ("last",), ("other",), ("old", "last", "other")],
+                         ids=lambda names: "-".join(names) or "none")
+def test_a_document_of_a_landed_exchange_that_changes_names_with_a_third_leaves_each_number_on_its_own(world, edited):
+    # refs: AC-28, ADR-5.2
+    """`main` holds an exchange of `old.md` and `other.md` with its two lines, which no `tessr sync` recorded. DEC-5's
+    document then exchanges with DEC-7's: DEC-5's line is the one to change, and DEC-6's, which is true, stays."""
+    names = Names(world, numbers=(5, 6, 7))
+    names.renamed(EXCHANGE)
+    for line in relinks("exchange"):
+        names.run(line)
+    names.commit("an exchange, with its lines")
+    names.land("squash")
+    names.git("checkout", "-q", "-B", "work", "main")
+    names.renamed(EXCHANGE_ON)
+    for name in edited:
+        names.append(name)
+    names.git("add", "-A")
+    ends = own(_5="last", _6="old", _7="other")
+    done = []
+    for _ in range(6):
+        errors = names.errors()
+        if not errors:
+            break
+        assert names.wrong_offers() == []
+        line = errors[0]["next"]
+        done.append(f"{errors[0]['location']}: {line}")
+        if line == KEEP.format(5):
+            names.untyped(5)
+            continue
+        assert "line in .tessera/moves" not in line, f"DEC-6's line is true: {done}"
+        choice = actions(line, at("fresh"))
+        for command in choice[0] if choice else [line]:
+            names.run(command)
+    assert (names.errors(), names.ends(5, 6, 7)) == ([], ends), done
+    names.commit("each line")
+    names.lands("squash", ends)
