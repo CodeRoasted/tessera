@@ -428,8 +428,9 @@ Each leaves the same files: `DEC-2`'s file holds a new text, and an unregistered
 - it is a new document, as the old text of a page you rewrote is: run its `tessr adopt`.
 
 You may have edited the renamed document too. `check` still asks if you kept its title. It also asks when the document
-has no title, or a new one, and stands at a name it had before: `the file may be DEC-2's document: DEC-2 is bound at
-<path>, whose text and title are recorded for no entry`. Open both files, and answer for the one the message is at.
+has no title, or a new one, and stands at a name it had before: `the file may be DEC-2's document: DEC-2 was "Cache
+reads", and its file <path> holds another text`. For a page with no title, it gives the first line that the page had.
+Open both files. If the one that the message is at is that page, take the first action.
 
 An empty file, or a template of which main holds another copy, asks nothing: the new file gets its adoption. If the
 rename and the new text have landed with no check, `check` asks on main too, and `tessr sync` records nothing of `DEC-2`

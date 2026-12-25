@@ -684,13 +684,17 @@ guessing which file a vanished one became.
     its title is recorded for nobody either, and it stands where the Ledger has or had the Entry, or where a line of the
     tree puts it. Such a tree is left by a document renamed and edited while a new page takes its name, and by one that
     goes back to a name it had, edited, while a new page takes the one it left. So `check` asks, with the choice of a
-    text left beside its home, and names both files:
+    text left beside its home. The message says what `ADR-5` was, so that a person who opens both files can answer:
 
     ```
-    tessr: error[E-ENTRY-UNREGISTERED]: docs/adr/old.md: the file may be ADR-5's document: ADR-5 is bound at docs/adr/fresh.md, whose text and title are recorded for no entry; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
+    tessr: error[E-ENTRY-UNREGISTERED]: docs/adr/old.md: the file may be ADR-5's document: ADR-5 was "Cold store", and its file docs/adr/fresh.md holds another text; adopting it gives it a number for good; expected every candidate an entry, found an unregistered file.
       next: if it is ADR-5, moved: rename or delete docs/adr/fresh.md, then: tessr relink ADR-5 docs/adr/old.md; if it is a new document: tessr adopt docs/adr/old.md --plan
     ```
 
+    - What it was is the title of the last text that the Ledger recorded for it. With no title, it is the first line of
+      that text, its front matter left out: `ADR-5 began "The porter alone holds the key"`, cut after 60 characters with
+      `…`. With no line, it is `ADR-5 was a page with no text`. Where the clone lacks that text and the Ledger holds no
+      title, the message starts at `its file`. Only this refusal reads that text.
     - Where an active Entry is unbound beside them, AC-30's choice stands in place of the last action. The finding of
       that Entry, in `check` and in `resolve`, names `<its file>`, never the file asked about.
     - Nothing is asked where the default branch holds the Entry's file as the tree does, and holds none of the others.
