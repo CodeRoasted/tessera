@@ -1,0 +1,169 @@
+"""Texts that a stranger wrote and Tessera prints (ADR-draft-32c1f8-13.2.10): which are plain, how the others are written, a
+`next:` read as a shell reads it, and the fixture of AC-640 made again and again in one clone with other titles or
+another file's name."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import unicodedata
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+
+from support.rewritten import CITING, DEC_1, KEEP, UNHOOKED, desk, listing, said
+from support.world import World, run_bounded
+
+TITLE_LENGTH = 80
+"""The code points of the longest plain title."""
+MARKS = ",.?'-_/()&:"
+"""The marks that a plain text can hold beside the ASCII space."""
+OLD_UNNAMED, NEW_UNNAMED = "what {} cited before", "what {} cites now"
+"""What a `next:` says in place of a title that is not plain."""
+RENAME = "rename what is written above with an escape, then run the command again"
+"""The whole `next:` whose command would hold a name that is not printable."""
+
+
+# -- how a text is written -------------------------------------------------------------------------------------------------
+
+def is_plain(text: str, title: bool = True) -> bool:
+    """Whether a `next:` may repeat `text`. Only a title has a length to keep."""
+    return (not (title and len(text) > TITLE_LENGTH)
+            and all(char == " " or char in MARKS or unicodedata.category(char)[0] in "LM" and not "\u02b0" <= char <= "\u02ff"
+                    or unicodedata.category(char) == "Nd" for char in text)
+            and not any(run in text for run in ("''", "&&", ": ")) and not text.endswith(":"))
+
+
+def is_printed(char: str) -> bool:
+    """Whether `char` is printed as it is, a no-break space included."""
+    return char.isprintable() or char == "\u00a0"
+
+
+def escaped(text: str) -> str:
+    """`text`, each character that is not printed written as its escape, a byte that is no UTF-8 as its code point's."""
+    return "".join(char if is_printed(char) else char.encode("unicode_escape").decode("ascii") for char in text)
+
+
+def quoted(text: str) -> str:
+    """`text` between double quotes, as a message or `found` holds it."""
+    return '"' + escaped(text.replace("\\", "\\\\").replace('"', '\\"')) + '"'
+
+
+def unprinted(output: bytes) -> list[str]:
+    """The characters of `output` that no command prints, but the line feeds."""
+    return sorted({ascii(char) for char in output.decode("utf-8", "surrogateescape") if char != "\n" and not is_printed(char)})
+
+
+# -- a `next:`, read as a shell reads it ---------------------------------------------------------------------------------------
+
+SHELLS = [shell for shell in ("bash", "zsh", "sh") if shutil.which(shell)] if os.name != "nt" else []
+STUBS = r"""PATH=/nonexistent
+for each in tessr git mv; do eval "$each() { printf '%s\\0' $each \"\$@\"; printf '\\0'; }"; done
+"""
+"""Each program that a `next:` names, in the place of which its words are printed. No other program is found."""
+
+
+def words_in(shell: str, command: str, empty: Path) -> list[list[str]]:
+    """The commands of `command`, each its words, as `shell` gives them to a program. It runs in the folder `empty`, which
+    it must leave so: a text that opened a command or a redirection would write there."""
+    done = run_bounded([shell, "-c", STUBS + command], cwd=empty, capture_output=True, stdin=subprocess.DEVNULL)
+    assert done.returncode == 0 and not done.stderr, f"{shell}: {command!r}: {done.returncode} {done.stderr!r}"
+    assert not list(empty.iterdir()), f"{shell}: {command!r} wrote {list(empty.iterdir())}"
+    text = done.stdout.decode("utf-8", "surrogateescape")
+    return [one.split("\0") for one in text.removesuffix("\0\0").split("\0\0")] if text else []
+
+
+# -- the words of the choice ---------------------------------------------------------------------------------------------------
+
+def meant(title: str | None, address: str = "DEC-1.1") -> str:
+    """The first half of a choice, up to its action: `title` the old one, None where it is not plain."""
+    return "if you meant " + (OLD_UNNAMED.format(address) if title is None else f'"{title}"') + ": "
+
+
+def meant_now(title: str | None, address: str = "DEC-1.1") -> str:
+    """The second half, `title` the new one."""
+    return "if you meant " + (NEW_UNNAMED.format(address) if title is None else f'"{title}"') + ": "
+
+
+def one_choice(old: str | None = "Alpha.", new: str | None = "New.", repair: str = "tessr fix", keep: str = KEEP) -> str:
+    return f"  next: {meant(old)}{repair}; {meant_now(new)}{keep}"
+
+
+# -- the fixture, again and again -------------------------------------------------------------------------------------------
+
+class Bench:
+    """The clone of AC-640, whose `main` and `topic` are made anew for each case."""
+
+    def __init__(self, world: World) -> None:
+        self.here = desk(world)
+        self.base = self.here.at()
+
+    def git(self, *argv: str | bytes, code: int | None = 0) -> bytes:
+        """What git and the hooks print, on both streams, as the bytes they are."""
+        done = run_bounded(["git", *argv], cwd=self.here.repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           env={**self.here.world.env, "GIT_EDITOR": "false", **self.here.env})
+        assert code is None or done.returncode == code, f"git {argv}: {done.returncode}\n{done.stdout!r}"
+        return done.stdout
+
+    def tessr(self, *argv: str, code: int | None = None) -> bytes:
+        done = run_bounded(["tessr", *argv], cwd=self.here.repo, env=self.here.world.env, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT)
+        assert code is None or done.returncode == code, f"tessr {argv}: {done.returncode}\n{done.stdout!r}"
+        return done.stdout
+
+    def pasted(self, shell: str, line: bytes) -> subprocess.CompletedProcess:
+        """`line` as printed, run by `shell` at the root of the clone."""
+        return run_bounded([shell, "-c", line], cwd=self.here.repo, env=self.here.world.env, capture_output=True)
+
+    def write(self, path: str | bytes, text: str) -> None:
+        file = Path(os.fsdecode(os.path.join(os.fsencode(self.here.repo), os.fsencode(path))))
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(text.encode("utf-8"))
+
+    def commit(self, files: dict[str | bytes, str], message: str = "work") -> str:
+        for path, text in files.items():
+            self.write(path, text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--no-verify", "--allow-empty", "-m", message)
+        return self.here.at()
+
+    def forked(self, before: Sequence[str] = ("Alpha.", "Beta."), new: str = "New.",
+               notes: dict[str | bytes, str] | None = None) -> str:
+        """`main` lists `before`, `topic` adds `notes`, and `main` inserts `new` above: O. `topic` is checked out, and no
+        reflog tells of the case before."""
+        self.git("switch", "-q", "-f", "main")
+        self.git("reset", "-q", "--hard", self.base)
+        self.git("clean", "-fdq")
+        self.git("branch", "-q", "-D", "topic", code=None)
+        self.git("reflog", "expire", "--expire=now", "--all")
+        if tuple(before) != ("Alpha.", "Beta."):
+            self.commit({DEC_1: listing(*before)})
+        self.git("switch", "-q", "-c", "topic")
+        old = self.commit({"notes.md": CITING} if notes is None else notes, "topic")
+        self.git("switch", "-q", "main")
+        self.commit({DEC_1: listing(new, *before)}, "main moves")
+        self.git("push", "-q", "-f", "origin", "main")
+        self.git("switch", "-q", "topic")
+        return old
+
+    def squashed(self, *argv, **options) -> str:
+        """`forked`, then the squash on `main`, staged, no hook run."""
+        old = self.forked(*argv, **options)
+        self.git("switch", "-q", "main")
+        self.git(*UNHOOKED, "merge", "-q", "--squash", "topic")
+        return old
+
+
+def shown(output: bytes) -> list[str]:
+    """The lines Tessera printed in `output`, each byte that is no UTF-8 kept apart."""
+    return said(output.decode("utf-8", "surrogateescape"))
+
+
+def findings(lines: Iterable[str], code: str) -> list[tuple[str, str]]:
+    """Each finding `code` of `lines`, with the `next:` below it."""
+    held = list(lines)
+    return [(line, held[at + 1]) for at, line in enumerate(held) if line.startswith(f"tessr: error[{code}]: ")]
+
+
+FOUND = re.compile(r"; expected .*, found (.*)\.$", re.DOTALL)
