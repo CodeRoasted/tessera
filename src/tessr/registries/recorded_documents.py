@@ -148,6 +148,10 @@ class RecordedDocuments:
         title = self.title(blob, read)
         return bool(title) and not self.has_title(number, title) and title in self._by_title
 
+    def untold(self, blob: str, read: Bytes | None = None) -> bool:
+        """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""
+        return blob not in self._by_text and not self.title(blob, read)
+
     def text_of_another(self, number: int, blob: str) -> bool:
         """`of_another`, by the text alone."""
         return blob in self._by_text and number not in self._by_text[blob]

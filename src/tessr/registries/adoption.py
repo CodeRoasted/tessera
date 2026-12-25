@@ -1047,7 +1047,8 @@ def relink_check(registry: Registry, judgement: Judgement, number: int, path: st
         raise fail("E-RELINK-STATE", entry_id, "a released entry never binds again", "an unbound or pending entry",
                    f"{entry_id} released",
                    f"adopt the document, which receives a new id: tessr adopt {operand(path)} --plan")
-    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves):
+    if entry is None or not (entry.state in (UNBOUND, PENDING) or given_back and entry.resolves
+                             or entry.state == BOUND and judgement.untold(number, path)):
         state = "unknown" if entry is None else entry.state
         raise fail("E-RELINK-STATE", entry_id, "only an unbound or pending entry can be relinked",
                    "an unbound or pending entry", f"{entry_id} {state}",

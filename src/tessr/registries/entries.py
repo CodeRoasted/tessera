@@ -159,6 +159,16 @@ class Judgement:
         return self.recorded is not None and path in self.tree.files(self.registry.path) \
             and self.recorded.text_of_another(number, self.tree.blobs([path])[path])
 
+    def untold(self, number: int, path: str) -> bool:
+        """Whether nothing but its author's word says which is the document of entry `number`: the file at its recorded place,
+        or the one at `path`. The Ledger knows the text of neither, and neither has a title."""
+        row = self.head.row(number)
+        if self.recorded is None or row is None or row.locator.startswith(LOCATOR_MARK):
+            return False
+        files = self.tree.files(self.registry.path)
+        return all(place in files and self.recorded.untold(self.tree.blobs([place])[place], lambda place=place: self.tree.read(place))
+                   for place in (self.registry.repo_path(row.locator), path))
+
     def second_at(self, number: int) -> SecondDocument | None:
         """The second document at the place of entry `number`, None where none stands."""
         return next((second for second in self.seconds.values() if second.number == number), None)
@@ -446,8 +456,9 @@ def answered_again(judgement: Judgement) -> dict[int, str]:
 def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
     """The lines of `lines`, a `relink` path by entry number, that hold in the judged tree of a directory registry, read
     together (ADR-5.2): each names a candidate that the ledger records for no entry, or for one a line that holds takes
-    elsewhere; and its own entry's recorded file is gone, or is given to another entry by a line that holds. Of two
-    lines that name one file, the lower number's holds."""
+    elsewhere; and its own entry's recorded file is gone, or is given to another entry by a line that holds, or tells no
+    more than the line's own file whose it is (`Judgement.untold`). Of two lines that name one file, the lower number's
+    holds."""
     registry, head = judgement.registry, judgement.head
     files = judgement.tree.files(registry.path)
     recorded: dict[str, int] = {}
@@ -465,7 +476,7 @@ def holding(judgement: Judgement, lines: dict[int, str]) -> dict[int, str]:
         while True:
             given = set(held.values())
             kept = {number: path for number, path in held.items()
-                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given)}
+                    if recorded.get(path, number) in held and (at[number] not in files or at[number] in given or judgement.untold(number, path))}
             if kept == held:
                 return held
             held = kept

@@ -641,7 +641,7 @@ def _turns(reading: Reading, base: Base) -> tuple[list[Turn], dict[int, list[str
     moved = {number: paths[0] for number, paths in stands.items() if len(paths) == 1 and paths[0] != base.homes[number]
              and not _anothers(judgement, base, number, paths[0], blobs[paths[0]])}
     names = {number: base.homes[number] for number in moved}
-    for number, home in _bound_elsewhere(judgement, base, blobs).items():
+    for number, home in _bound_elsewhere(judgement, base, stands).items():
         entry = judgement.entries[number]
         moved[number] = home
         names[number] = entry.path if entry.path and entry.state != FOLLOWED else _recorded(judgement)[number]
@@ -719,16 +719,17 @@ def _title(judgement: Judgement, path: str) -> str:
     return judgement.recorded.title(judgement.tree.blobs([path])[path], lambda: judgement.tree.read(path))
 
 
-def _bound_elsewhere(judgement: Judgement, base: Base, blobs: dict[str, str]) -> dict[int, str]:
-    """The home of each active entry whose document it still holds, while the tree binds the entry to another path or to
-    none: what a line of `base`, or a move, that no `sync` has recorded leaves (ADR-5.2)."""
+def _bound_elsewhere(judgement: Judgement, base: Base, stands: dict[int, list[str]]) -> dict[int, str]:
+    """The home of each active entry whose document it still holds, edited or not (it has none of `stands`), while
+    the tree binds the entry to another path or to none: what a line of `base`, or a move, that no `sync` has recorded
+    leaves (ADR-5.2)."""
     homes = [(home, base.texts.get(number)) for number, home in base.homes.items()]
     out = {}
     for number, home in base.homes.items():
         entry = judgement.entries.get(number)
         if entry is not None and entry.row.state == ACTIVE and entry.path != home \
                 and homes.count((home, base.texts.get(number))) == 1 \
-                and blobs.get(home) == base.texts.get(number):
+                and number not in stands:
             out[number] = home
     return out
 
