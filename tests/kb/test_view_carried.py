@@ -12,10 +12,12 @@ LEXICON_ONLY = 'schema = 1\n\n[views.v]\ninclude = ["lexicon"]\ndangling = "remo
 
 
 def test_adr30_2_3_a_global_entrys_line_holds_its_names_primary_first_and_its_ended_names(exporter):
+    # refs: ADR-30.2.3
+    """The view withholds the other registries, so the ended names stand under `history = true` alone."""
     answer = graph("view")
     ended = [{"name": "Tome", "state": "retired"}]
     next(item for item in answer["names"] if item["address"] == "WORD-1")["ended"] = ended
-    run = exporter.run(LEXICON_ONLY, "v", answer=answer)
+    run = exporter.run(LEXICON_ONLY + "history = true\n", "v", answer=answer)
     assert run.code == 0, run.err
     lines = {node["address"]: node for node in run.nodes()}
     assert lines["WORD-1"]["names"] == ["Ledger", "Ledgers book"] and lines["WORD-1"]["ended"] == ended, lines["WORD-1"]
