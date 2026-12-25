@@ -83,6 +83,10 @@ A reader can still hold a defect that nobody has met. Where one file of the Cita
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
 
+A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
+again, as ADR-29.2.5 says, and the rules above hold for what still fails. An object that the clone lacks is no such
+failure: the request is `E-GIT` (ADR-29.2.5).
+
 ### 2.6. No link leads a write out of the clone, and no Registry is reached through one
 
 What leads out, and the refusal, are those of ADR-39.2.1, which rules the files that Tessera names itself. This section
@@ -98,8 +102,9 @@ rules the folders that a command writes in, wherever their names come from.
   Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
   out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
   `set path = "docs/kept"` in the Registry's storage table, and land that change.
-- **For root, ADR-3 holds where it is stricter**: root follows no link, inside the clone either, and writes no hook
-  outside it.
+- **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
+  replace the link, and leave the rows in two files, one of them without the new row.
+- **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
 
@@ -119,22 +124,77 @@ refuses it, `E-CHECK-BINARY`, exit 1, by C4, once a file, at the line of its fir
 - **A link is none.** It holds no text of its own, and a file of the tree that it names is read under its own name.
 - **Another name is none.** A file whose name does not say markdown can be binary for good reason.
 
-### 2.9. A knowledge folder in a git working tree is read through no link
+### 2.9. A knowledge folder found is the account's own or root's, and one in a git working tree is read through no link
 
-A pull request can carry a knowledge folder whole, its `trust.toml` included, and that file says which files are read
-unsigned. So the rule that a person writes the trust file holds nothing off there.
+The `trust.toml` of a knowledge folder says which files are read unsigned (ADR-30.2.7). So whoever makes the folder
+chooses what an agent takes for true. Two strangers can make one: another account of the machine, and a pull request.
 
-- **The rule.** Where the path of the folder, as it is given, lies in a git working tree, no link stands on that path
-  below the top of the tree, nor in the place of the `trust.toml`, of a `*.kb.zip` or of a signature that is read there.
-  It is so wherever the link leads, and whoever named the folder: `.tessera/kb`, `TESSR_KB_DIR`, `--kb` or `tessr kb
-  merge`. A person who names a folder does not know the links that a pull request put in it.
-- **The refusal** is that of ADR-39.2.1. For a file its `next` is `if you made this link, copy the file itself to
-  <file>; if someone else's change brought the link, remove it, and copy nothing from where it leads`. For the folder or
-  its `trust.toml`, the command is refused. For a file or its signature, `tessr kb merge` is refused and writes nothing.
-  The engine that serves the folder leaves that file out, serves the others, and names it among those it refused, as it
-  does for every file it cannot use.
-- **Outside a git working tree** links are followed. The person or the deployment made that folder, and a container
-  platform mounts each file of a volume as a link.
+**Whose folder it is.** Tessera looks for `.tessera/kb/` from the current folder up. So another account can put one
+above the place where somebody works, as in `/tmp`.
+
+- **The rule.** A knowledge folder that Tessera finds by itself is read only where three folders belong to the account
+  that runs the command, or to root: the one that holds `.tessera/`, `.tessera/` itself and `kb/`. Where one is reached
+  through links, so do each link met, the folder that each stands in, and the folder at the end. The owner is asked of
+  the folder once it is open, and the files are read from the `kb/` so opened, by the engine too. A folder that the
+  account may only pass through is judged as any other.
+- **When it is asked.** At each folder, as soon as something stands at `.tessera/kb`, or a link at `.tessera`, and
+  before the links are judged as those of a git working tree. A `.tessera` that passes and leads to no `kb` is passed,
+  and the search goes up. A `kb` that passes and is no folder is refused, as one that a person names is.
+- **The refusal** is `E-ENGINE-UNREACHABLE`, exit 2. The command opens no file there, starts no engine and looks no
+  further up. Its location is the first of the three that fails, by its full path. `expected` is `a knowledge folder
+  that you or root own, with the folders that hold it, or one that you name`. `found` is `<path>, which belongs to
+  <owner>`. For a link it is `<path>, a link of <owner> to <target>, which belongs to <owner>`, `<target>` the first
+  thing on its way that fails, or else its end; where nothing stands there, it ends after `<target>`. An owner with no
+  name is given by number. `next` is `run it outside <folder>, and leave it to a person to name this knowledge folder in
+  TESSR_KB_DIR`, `<folder>` the one that holds `.tessera/`; where that is `/`, only the second half. It gives no command
+  that trusts the folder, since an agent does what `next` says.
+- **Where the system does not answer** what stands at `.tessera/kb`, as in a `.tessera/` or below a folder that is
+  closed to the account, the command is refused with the same code. `expected` is `a path that this account may look
+  at`, `found` the path and the system's words, and `next` is `run it outside <folder>, or have a person open it to this
+  account`.
+- **The Prompt hint** prints its line for a prompt that `tessr` refused, with the code (ADR-22.2.4), and nothing at the
+  session's start. `tessr system hint <text>` is refused as any command.
+- **A folder that a person names is read, whoever owns it**: by `--kb`, `TESSR_KB_DIR` or `tessr kb merge <folder>`.
+  Git's `safe.directory` is not asked. Nor is who owns the files of a folder, or who may write in it.
+- **The number that stands for every account left out**, where the system maps only some of them, as in a sandbox or a
+  container without root's rights, is never taken for the account's own.
+- **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
+  these rules.
+- **On Windows** the rule is the same, and AC-draft-bcb275-2 states it: how an owner is read there waits for a decision.
+- **The cache folder** (ADR-30.2.7) is asked by each command that reaches the engine of a knowledge folder, named or
+  not; `tessr kb merge` uses none. It belongs to the account or to root, or, where it is not there, the nearest folder
+  above it does. Each folder from `tessera/` down belongs to the account. Links are judged as above, and the files are
+  read and written from the folders so opened. Else the command is refused with the same code, its location the first
+  folder that fails and `found` as above. `expected` is `a cache folder that you or root own, and in it a tessera/ of
+  yours`, and `next` is `set XDG_CACHE_HOME to a folder of yours, then run the command again`.
+  - **An account shown as the number of those left out** has its cache served, or no knowledge folder would be, one that
+    a person names included. The cost: another account left out that shares this cache passes too.
+- **A running engine answers for the `kb/` that it opened.** Where a folder of another device or inode stands at that
+  path, it refuses the request and stops, as for a clone (ADR-3.2), and the client starts another.
+
+**Links in a git working tree.** A pull request can carry a knowledge folder whole, its `trust.toml` included. So the
+rule that a person writes the trust file holds nothing off there.
+
+- **The rule.** No link that stands in a git working tree is followed to a knowledge folder, nor to its `trust.toml`, a
+  `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
+  whether git opens that tree or not. It is so wherever the link leads, and whoever named the folder: a person who names
+  one does not know the links that a pull request put on its path.
+- **The refusal** is that of ADR-39.2.1. For a trust file, which is a text that a person writes, its `next` is that of
+  ADR-39.2.2. Where the folder's engine gives it, the restart follows, as after each refusal of the import (ADR-30.2.7).
+  For another file its `next` is `if you made this link, copy the file itself to <file>; if someone else's change
+  brought the link, remove it, and copy nothing from where it leads`. For the folder or its `trust.toml`, the command is
+  refused. For a file or its signature, `tessr kb merge` is refused and writes nothing. The engine that serves the
+  folder leaves that file out, serves the others, and names it among those it refused, as it does for every file it
+  cannot use.
+- **A file given by its path is under the same rule**, whatever its name: the file of `tessr kb text`, `tessr kb verify`
+  and `tessr kb import`, that of the MCP door's `import`, the signature read beside it, and the trust file of
+  `--trust`. Whoever gives the path does not know of the link either. Followed, `text` prints a private file whole,
+  `import` answers from it, and `verify` vouches for a file that the tree does not hold. The command or the call is
+  refused, and the engine serves what it served.
+- **Any other link** is followed. The person or the deployment made that folder, and a container platform mounts each
+  file of a volume as a link.
+- **A knowledge folder that a pull request carries with no link is read**, deliberately. It shows nothing but what the
+  tree holds, as any document of it does.
 
 ## 3. Why
 
@@ -144,13 +204,21 @@ unsigned. So the rule that a person writes the trust file holds nothing off ther
   parentheses of a destination to 32. One number for all is one thing to know.
 - **Why a refusal, and not a notice.** A depth no document needs, in a file that may hide a Citation, is for a person
   to look at. A notice would leave the check green.
-- **Why root is stricter about links.** Another account can change a link while root's command runs.
+- **Why a rule for root may be stricter.** Another account can change a link while root's command runs.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
+- **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
+  is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
+- **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
+- **Why the cache folder may be root's.** A container platform mounts an empty volume as root's, for every account to
+  write in.
+- **Why the account names a folder, and does not trust it in git.** `safe.directory` also lets the owner's programs run,
+  and is often `*` in a container or a CI job, which would let every account's folder in.
 
 **What breaks if this is wrong.** A reader left out of section 2.2 lets one pull request hold a CI job until its time
-limit. A write left out of section 2.6 puts a file where nobody looks for it.
+limit. A write left out of section 2.6 puts a file where nobody looks for it. With another account's knowledge folder
+read, an agent works from documents that this account wrote.
 
 ## 4. Consequences
 
@@ -158,6 +226,10 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
   for this record does.
 - A markdown file saved as UTF-16 turns `check` red until it is saved as UTF-8, or excluded.
 - A knowledge folder in a git working tree holds the files themselves, copied or downloaded there.
+- A service, a CI job or a teammate that works from the `.tessera/kb/` of another account names it in `TESSR_KB_DIR`.
+  Where root owns the three folders, every account of the machine reads it by itself.
+- An account that can write in `/tmp` can have the commands that others run below it, outside a clone, refused, and
+  never answered.
 - The brief of an Entry no longer depends on the health of every other file.
 - A project whose Registry folder is a link declares the true folder once. Its numbers and its citations stay.
 - A number with a very long run of digits costs no reader a failure, and names nothing.
@@ -171,6 +243,12 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
   unread for no fault of theirs.
 - **Reading any depth.** The time of a line grows with its depth, so a file of `n` bytes could cost `n` squared.
 - **Leaving a linked knowledge file out, with no word.** An answer would look whole while a part is missing.
+- **Passing over another account's knowledge folder**, to one above it or to none. The answer would come from another
+  base than the nearest one, or say that there is none, with no word of why.
+- **Reading it, with a notice.** An agent has then read the documents.
+- **Asking the owner of each file.** An archive that root unpacks keeps the numbers of the accounts that made it, and
+  only somebody whom the owner of the folder let in can put a file there.
+- **Refusing a folder below one that others can write.** It would end every use below `/tmp`.
 - **Refusing links in every knowledge folder.** It would end every folder that a container platform mounts.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-39.3 gives.
@@ -188,3 +266,5 @@ limit. A write left out of section 2.6 puts a file where nobody looks for it.
 - AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+- AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+- AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root

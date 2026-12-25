@@ -699,6 +699,8 @@ with, including on the commits that change the configuration itself.
     - **three kinds of files, whole**: the changed ones; each that an ignore item or an entry of `citations.debt` names;
       and each that is an Entry's or a Draft's in one of the two trees and not the same one's in the other, as when a
       second file that stated the same number goes;
+    - **each file of the scope that a reader fails on**, touched or not: it is always reported
+      (ADR-draft-32c1f8-13.2.5);
     - **in every other file**, each Citation of a node the change adds, removes or edits: an Entry's, a Draft's under
       its Provisional id or under the number that its file or its row states (ADR-34.2.11.1), or a Global entry's
       declaring row (ADR-23.2.8); each link whose target is a changed path or a

@@ -31,7 +31,6 @@ from tessr.documents import markdown, rows
 from tessr.engine.service import Service
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
-from tessr.foundation.wire import canonical_json
 from tessr.registries import entries, ledger, trees
 from tessr.registries import index as index_module
 
@@ -136,25 +135,41 @@ def grows(memo: Callable[[], Any], write: Callable[[World], Any]) -> Probe:
 
 
 def record_written(kind: str, key: dict, write: Callable[[World], Any]) -> Probe:
-    """A Derived-index record: made when its file holds bytes or the record cache holds it."""
+    """A Derived-index record: made when a file of its kind was added, or when a later request finds it, on the disk or
+    in the record cache. The index alone knows what else its key holds (ADR-29.2.5)."""
 
     def probe(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
         index = world.service.index
-        encoded = canonical_json(key)
-        return (lambda: write(world)), (lambda: index._file(kind, encoded).exists()
-                                        or index.cache.get((kind, encoded)) is not None)
+        before = set((index.root / kind).glob("*.json"))
+
+        def written() -> bool:
+            found: list = []
+            in_request(lambda: found.append(index.get(kind, key)), CLEAN)
+            return found != [None] or set((index.root / kind).glob("*.json")) != before
+
+        return (lambda: write(world)), written
 
     return probe
 
 
 def _cached_read(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
-    """The record cache, filled by a read of a record the disk holds."""
+    """The record cache, filled by a read of a record the disk holds: made when a later request still finds the record
+    once its file is gone."""
     index = world.service.index
     key = {"probe": "record-cache", "n": id(world)}
     in_request(lambda: index.put("probe", key, {"v": 1}), CLEAN)
     index.cache.clear()
-    slot = ("probe", canonical_json(key))
-    return (lambda: index.get("probe", key)), (lambda: index.cache.get(slot) is not None)
+
+    def written() -> bool:
+        files = list((index.root / "probe").glob("*.json"))
+        assert files, "the record was never on the disk: the read had nothing to keep"
+        for path in files:
+            path.unlink()
+        found: list = []
+        in_request(lambda: found.append(index.get("probe", key)), CLEAN)
+        return found != [None]
+
+    return (lambda: index.get("probe", key)), written
 
 
 def _token_sets(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
@@ -442,6 +457,7 @@ EXEMPT_WRITES = {
     ("tessr.engine.service.Service", "session_fetch"): "the session's fetch ended, and whether the remote served it: "
                                                          "facts of the queue and the remote",
     ("tessr.engine.service.Service", "rebuild_index"): "drops the warm graph and the index",
+    ("tessr.engine.service.Service", "drop_index"): "drops all that the engine remembers: the sets put in place are empty",
     ("tessr.engine.service.Service", "_cold_nodes"): "the address tables the scan pool derived, written through "
                                                       "`DerivedIndex.put`, which asks `gitio.failed` (its probe above)",
     ("tessr.registries.index.RecordCache", "get"): "the hit and miss counts; a held record's recency and request are "
