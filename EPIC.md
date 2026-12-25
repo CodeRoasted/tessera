@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (105 red, 33 guards); its builder starts when piece 2 is joined | `--names-contract` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (2cf51e65), reviewed once, being corrected; tester at work; H19: the reader of root for every account | `--rewritten`, `--rewritten-tests` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (9ac76c96), reviewed and corrected, merged here; tester at work; H19: the reader of root for every account | `--rewritten`, `--rewritten-tests` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
