@@ -147,3 +147,18 @@ def test_in_a_git_working_tree_a_file_given_by_its_path_with_no_link_is_read(tre
            tree.run("kb", "import", "--kb", SERVED, name)]
     assert [each.code for each in ran] == [0, 0, 0], tree.said
     assert {part["file"] for part in given.parts()} == {f"{SERVED}.kb.zip", FILE}, tree.said
+
+
+def test_an_import_keeps_the_names_of_the_files_left_out_for_a_link(tree):
+    # refs: AC-draft-32c1f8-15
+    given = Given(tree, IGNORED, tree.path)
+    os.symlink(given.private / FILE, given.served / "z.kb.zip")
+    tree.commit()
+
+    def left() -> list[dict]:
+        return tree.run("status", "--json", named=given.served).json()["refused"]
+
+    assert left() == [{"file": "z.kb.zip", "code": UNREACHABLE}], tree.said
+    imported = tree.run("kb", "import", "--kb", SERVED, f"kept/{FILE}")
+    assert imported.code == 0 and FILE in {part["file"] for part in given.parts()}, imported
+    assert left() == [{"file": "z.kb.zip", "code": UNREACHABLE}], tree.said
