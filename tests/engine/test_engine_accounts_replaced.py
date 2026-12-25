@@ -240,19 +240,24 @@ exec "{two.git_program}" "$@"
     assert holding == "", f"records of root's clone hold the user's bytes: {holding}"
 
 
-def test_a_clone_put_in_place_just_before_root_fetches_a_lacking_object_starts_no_program(two):
+@pytest.mark.parametrize("inside", [False, True], ids=["just before that git starts", "once it is in its folder"])
+def test_a_clone_put_in_place_as_root_fetches_a_lacking_object_starts_no_program(two, inside):
     # refs: AC-draft-6aa761-1
     """Root's partial clone lacks a cited document, so root's git fetches it: a git asked in a clone of the user's would
-    start the program that `core.sshCommand` names there."""
+    start the program that `core.sshCommand` names there. Git goes into the folder that `-C` names, then reads its settings:
+    the exchange comes before the first, then between the two."""
     clone, _, _ = partial(two, ROOT, shared_folder(two))
     decoy, ran = hostile(two, clone)
     exchange = Exchange(two, clone, decoy)
-    program = two.program("fetching/git", f"""case " $* " in *" --filter=blob:none "*) if [ -d "{decoy}" ]; then {exchange.move}; fi;; esac
+    program = two.program("fetching/git", f"""case " $* " in *" --filter=blob:none --stdin "*) if [ -d "{decoy}" ]; then
+    if [ {'"$1" = -C' if inside else '1 = 0'} ]; then cd "$2" || exit 9; shift 2; echo inside >> "{exchange.calls}"; fi
+    {exchange.move}
+fi;; esac
 exec "{two.git_program}" "$@"
 """)
     env = {**exchange.environment(), "PATH": f"{program.parent}:{two.path}"}
     said = two.tessr(ROOT, clone, "check", "--tree", "default", env=env)
-    assert lines(exchange.calls) == ["exchanged"], f"the premise: a git that fetches: {said}"
+    assert lines(exchange.calls) == [*(["inside"] if inside else []), "exchanged"], f"the premise: a git that fetches: {said}"
     two.no_engine("after its idle time")
     assert lines(ran) == [], f"programs of the user's clone ran, by name and account: {sorted(set(lines(ran)))}"
     two.run(ROOT, two.git_program, "fetch", "origin", cwd=clone, env=two.environment(ROOT, GIT_DIR=str(clone / ".git")))

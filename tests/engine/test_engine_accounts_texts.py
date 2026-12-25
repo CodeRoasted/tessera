@@ -98,8 +98,10 @@ class Secret:
         found = self.two.ok(self.user, PYTHON, "-I", "-c", FOUND, str(self.clones), self.two.git_program, *self.told)
         return json.loads(found)
 
-    def judged(self, said, place: str, kind: str) -> bool:
-        """Whether the command was refused for what stands at `place`; an answer, or that refusal, is all it may give."""
+    def judged(self, said, place: str, kind: str, stands: bool = False) -> bool:
+        """Whether the command was refused for what is at `place`; an answer, or that refusal, is all it may give. The line
+        of a link at a file that Tessera names is every account's where it `stands` there; where it comes during the
+        command, the line of a link of root's passes too, which a test of its own judges."""
         assert not self.shown(said), f"root's command shows a line of root's file, {self.shown(said)}: {said}"
         text = (said.out + said.err).decode("utf-8", "replace")
         assert "E-ENGINE-INTERNAL" not in text and "Traceback" not in text, said
@@ -110,7 +112,8 @@ class Secret:
             refused(said, found=(str(at), "root"), following=f"run it as {self.user}")
         else:
             following = refused(said, found=str(at))
-            if place in (CONFIGURATION, MOVES):  # Tessera names it itself, so the line is every account's
+            own = place in (CONFIGURATION, MOVES)
+            if own and (stands or following == way_out(str(at))):
                 assert following == way_out(str(at)), said
                 return True
             line = f"make {at} a {'folder' if kind == 'a link to its folder' else 'file'} of the clone, not a link, then run the command again"
@@ -132,7 +135,7 @@ def test_a_text_of_root_s_that_stands_in_the_clone_reaches_nobody(two, place, ki
     for name, argv in READ.items():
         said = two.tessr(ROOT, made.clone, *argv)
         try:
-            stopped += [name] if made.judged(said, place, kind) else []
+            stopped += [name] if made.judged(said, place, kind, stands=True) else []
         except AssertionError as error:
             wrong.append(f"--- {name}: {error}")
     found = made.held()
@@ -208,6 +211,22 @@ def test_a_text_of_root_s_met_at_the_opening_of_a_file_reaches_nobody(two, comma
         raise AssertionError("no run came to the end of the command")
 
 
+@pytest.mark.xfail(strict=True, reason="a link met at the opening has root's line, not the one of every account (ADR-39.2.2)")
+@pytest.mark.parametrize("place", [CONFIGURATION, MOVES])
+def test_a_link_met_at_the_opening_of_a_file_that_tessera_names_has_the_line_of_every_account(two, place):
+    # refs: AC-draft-6aa761-1
+    made = Secret(two, place)
+    opening = AtOpen(two, made.clone / place, made.clones / "aside", made.file, "a link")
+    opening.ready(1)
+    said = two.tessr(ROOT, made.clone, "status")
+    changes = opening.changes()
+    two.kill_engines()
+    opening.end()
+    if not changes:
+        pytest.fail(f"the premise: status opens {place}: {said}")
+    assert refused(said, found=str(made.clone / place)) == way_out(str(made.clone / place)), said
+
+
 # -- what root may read, and what it may not --------------------------------------------------------------------------------
 
 THIRD = 2
@@ -234,15 +253,16 @@ def test_a_document_is_read_where_the_clone_s_owner_can_read_it(two, whose, mode
 def test_a_file_of_root_s_that_reads_as_a_record_of_a_scope_shows_nowhere(two):
     # refs: AC-draft-6aa761-1
     """`tessr` keeps a word and a number for a Scope whose schema it does not read, and says both. The user gives that name
-    to a file of root's of one word and one number, before each command: a fetch of the Scope takes the name away."""
+    to a file of root's of one word and one number, before each command: a fetch of the Scope takes the name away. The word
+    has the form of a commit's id, as a key can have."""
     clone, clones = two.scoped(two.user), two.root / f"clones-{two.user}"
-    record, secret, told = clone / ".git/tessera/scopes/pub.git.unread", two.root / "secret", ("correcthorsebattery", "471108")
+    record, secret, told = clone / ".git/tessera/scopes/pub.git.unread", two.root / "secret", (secrets.token_hex(20), "471108")
     own = clones / "record"
-    for uid, path in ((ROOT, secret), (two.user, own)):
-        two.write(uid, path, " ".join(told) + "\n")
+    two.write(ROOT, secret, f"{' '.join(told)}\n")
+    two.write(two.user, own, f"{'5f' * 20} 260519\n")
     two.trusts(clone, *(clone / ".git/tessera" / store for store in two.stores(clone)), clones / "clone.git", clones / "pub.git")
 
-    def shown(source: Path, mode: str) -> list[str]:
+    def shown(source: Path, mode: str, *words: str) -> list[str]:
         found = []
         for argv in (("check", "--fetched"), ("check", "--fetched", "--json"), ("brief", CITED), ("brief", CITED, "--json"),
                      ("status",), ("check",), ("system", "fetch")):
@@ -250,11 +270,11 @@ def test_a_file_of_root_s_that_reads_as_a_record_of_a_scope_shows_nowhere(two):
             said = two.tessr(ROOT, clone, *argv)
             text = (said.out + said.err).decode("utf-8", "replace")
             assert "E-ENGINE-INTERNAL" not in text, said
-            found += [f"{' '.join(argv)}: {text}" for word in told if word in text]
+            found += [f"{' '.join(argv)}: {text}" for word in words if word in text]
         return found
 
-    assert shown(own, "0644"), "the premise: a record that the user can read is told"
-    found = shown(secret, "0600")
+    assert shown(own, "0644", "5f" * 6, "260519"), "the premise: a record that the user can read is told"
+    found = shown(secret, "0600", told[0][:12], told[1])
     two.kill_engines()
     assert not found, "\n".join(found)
     kept = json.loads(two.ok(two.user, PYTHON, "-I", "-c", FOUND, str(clones), two.git_program, *told))
