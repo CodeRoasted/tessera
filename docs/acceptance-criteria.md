@@ -4180,13 +4180,11 @@ same request on the same clone:
   16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
       file's bytes and modification time restored, which takes it off the listing with no index write, while another
       tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
-  17. (amended on 2026-12-10) the configuration file as C1 opens it: `.tessera/registries.toml` a symbolic link left in
-      the working tree, once to a file `.gitignore` ignores and once to a file outside the working tree, each holding
-      the committed configuration's bytes, so that git's listings name the link alone, as before, at every step: the
-      target's bytes made unreadable TOML (*differs*: `/v1/locate` at a refused Citation reports the configuration
-      unreadable), restored (*differs*: readable again), replaced by a directory (*differs*: unreadable) and by the
-      file again (*differs*: readable), then removed, the link left dangling (*differs*: unreadable), and written
-      again empty.
+  17. the configuration file as C1 opens it, no link followed: `.tessera/registries.toml` made a symbolic link to a file
+      that holds the committed configuration's bytes, once one that `.gitignore` ignores, once one that git tracks and
+      once one outside the working tree (*differs*, each: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose
+      `found` names the link and its text). With that file's bytes changed, and with the file removed, the refusal is
+      the same, byte for byte. With the link replaced by the committed file, the answer is the first one again.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -13973,12 +13971,11 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
 - **Ledgers never fetched.** In a fresh clone of the fixture, while no fetch of its ledgers has succeeded, none
   run yet or the one run failed, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
-  "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
-  fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
-  never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
-  answer. Through the MCP door, whose first admission starts the fetch
-  and whose reads wait for a fetch in flight, this state is reached with a remote whose fetch fails: its `hint` then
-  answers as above.
+  "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone lacks
+  ledgers, so no address of their registries is read here: tessr system fetch`; the notice reads `tessr: partial,
+  ledgers never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the
+  whole answer. Through the MCP door, whose first admission starts the fetch and whose reads wait for a fetch in flight,
+  this state is reached with a remote whose fetch fails: its `hint` then answers as above.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
   `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
   note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
@@ -14021,12 +14018,12 @@ second remote, `mirror`, holding the same commits and no ledger. A test askpass 
 each record every call. The hook is `tessr system hint --hook claude-code --session`, run in the clone, then the prompt
 hook with "see DOC-1".
 - **Queued once, never waited on.** With the clone fresh, the session hook exits 0 within its 1 000 ms deadline plus
-  the time to print, with empty standard error, and prints the note `tessr: this clone has never fetched its ledgers;
-  tessr is fetching them from its remote origin in the background. Until that ends, the prompt hint names no address
-  and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that answers the
-  fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds the
-  remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once the
-  hint is whole.
+  the time to print, with empty standard error, and prints the note `tessr: this clone lacks ledgers; tessr is
+  fetching them from its remote origin in the background. Until that ends, the prompt hint names no address of their
+  registries and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that
+  answers the fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds
+  the remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once
+  the hint is whole.
 - **Only the ledgers, only from the clone's own remote.** After the fetch, the clone holds no ref of `other`, no tag
   `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
   naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
@@ -14082,9 +14079,21 @@ hook with "see DOC-1".
   refused `E-CHECK-LEDGER` with the `next:` of the offline bullet; `brief` of `DOC-1` answers. In a shell, `tessr brief
   Keel` fetches, and `tessr brief SPEC-2` answers `E-RESOLVE-PENDING`. The same holds in a clone set up by `tessr setup
   hooks` after `git pull origin main`. With a Citation of `SPEC-2` in the tree, no `next:` of the door or of `tessr
-  status` names `git remote rename`. `hint` of a text that names `Keel` and `DOC-1`, the door's first request included,
-  is answered `"partial_reason": "unfetched"` with no item, and `kinds` gives `specs` and `aaa` `counter` and `highest`
-  `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`.
+  status` names `git remote rename`. `hint` of a text that names `Keel`, `SPEC-1` and `DOC-1`, the door's first request
+  included, is answered `"partial_reason": "unfetched"` with the one item `DOC-1`, and `kinds` gives `specs` and `aaa`
+  `counter` and `highest` `null`. After `tessr system fetch`, `hint` names `WORD-2` for `Keel`. These refusals are those
+  of a remote that does not answer: online, the door's first read, or `tessr find` in a shell, waits for the fetch and
+  answers.
+- **A Ledger that nobody started.** In a clone that fetched its ledgers, `git pull` brings `specs`, declared and never
+  converged, and `SPEC-1` landed after it. `hint` of a text that names `DOC-1` and `SPEC-1` answers the one item
+  `DOC-1`, `"unfetched"`. After `tessr system fetch`, which prints `specs  ledger absent`, it answers both, whole; the
+  door's `brief` of `SPEC-1`, `list` of `specs` and `find` with `words` alone answer, and so do `tessr find specs` and
+  `tessr find --every-registry Quay`. On a new engine, `hint` answers `DOC-1` alone again, one read of the door makes
+  one fetch and answers, and `hint` is whole after it; offline, `find` of `doc` answers and `find` of `specs` is
+  refused. The same holds in a fork that holds the Ledger of `doc` alone. Once a colleague has converged `specs` and
+  landed `SPEC-2`, a pull that leaves the Ledger behind is judged as the bullet above.
+- **A remote that holds no Ledger.** In a fresh clone of a project that never converged, the door's `brief` of `DOC-1`
+  makes one fetch and answers from the files, `check` gives no `E-CHECK-LEDGER`, and `hint` then names `DOC-1`.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
@@ -15439,9 +15448,10 @@ compares the answer with the fresh one.
      names; and an excludes file in `.git/`, in a new directory under `.git/`, and in an ignored directory of the
      working tree (*differs*, each);
   9. `.gitignore`, `.gitattributes`, `.tessera/moves` and `.tessera/registries.toml`, one line added to each;
-  10. a symbolic link in the place of `.git/info/exclude`, of `.git/config` and of `.tessera/registries.toml`, its
-      target then edited, and its target's folder then replaced by another, in an ignored directory of the working tree
-      and outside it; and a dangling link there, whose target then appears (*differs*, each);
+  10. a symbolic link in the place of `.git/info/exclude` and of `.git/config`, its target then edited, and its target's
+      folder then replaced by another, in an ignored directory of the working tree and outside it; and a dangling link
+      there, whose target then appears (*differs*, each). With `.tessera/registries.toml` a link, the answer is the
+      refusal `E-ENGINE-UNREACHABLE` (*differs*), and an edit of its target changes nothing in it;
   11. a folder that holds an untracked document becomes a repository: the files `git init` writes are created one at a
       time, in its order, and the question is asked after each (*differs* once); and one whose `.git` is a file, the
       git directory it names then moved (*differs*);
@@ -16811,3 +16821,66 @@ then `EIO`, inside the engine, from the push on.
   `tessr mint` and `tessr system fetch` each exit 1 with `E-ALLOC-REGRESSION`: no number is given, and `ADR-4` is not
   given twice.
 - Local mode gives the first clause, the head read from the clone's own ref.
+
+## AC-634 — No file Tessera names itself is read through a link out of the clone, and nothing of its text is shown
+
+`SECRET` is a word that stands in a file outside the clone, and in `.git/config` as the value of a setting. The account
+is not root. No command below prints `SECRET`, in its answer, in `--json`, in `--plan` or in the engine's log, and no
+file of the working tree, no record of the Derived index and no object of git holds it after.
+
+- With `.tessera/registries.toml` a link to that outside file, whose text is `SECRET = 1`, `tessr check`, `tessr
+  status`, `tessr brief ADR-1`, `tessr setup validate --worktree` and `tessr mint adr "<title>"` each exit 2 with
+  `E-ENGINE-UNREACHABLE`, `found` naming `.tessera/registries.toml` and the text of the link, and the `next:` of
+  AC-635.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr draft start` with
+  `.tessera/moves`, `tessr setup converge` with `.gitattributes`, and `tessr kb export <view>` with `views.toml`.
+- With `AGENTS.md`, `CLAUDE.md`, `llms.txt` or a skill of `.claude/skills` such a link, so do `tessr setup agents`, its
+  `--plan`, and its `--edit` of that file.
+- With `core.hooksPath` a folder of the working tree and `pre-commit` in it such a link, so does `tessr setup hooks`, and
+  no hook is written.
+- In a git working tree with no configuration, with `.tessera/kb/trust.toml` such a link, so do `tessr status` and `tessr
+  brief ADR-1`. Where `TESSR_KB_DIR` names that folder, `tessr brief ADR-1` reads the file through the link: that line
+  alone may print its text.
+- **Each of these, with a link to `.git/config`**, is refused alike. So it is with a link to a file that does not exist
+  outside, with a link to a link that leads out, and with a link in the place of the folder, `.tessera` or `.claude`.
+- The MCP door and the language server give the refusal, and no text of the target.
+- `tessr check --tree staged` and `--tree HEAD` of a tree that holds such a link print nothing of the target.
+- **Two names of one file.** With `CLAUDE.md` a link to `AGENTS.md`, `tessr setup agents` writes its block into
+  `AGENTS.md`, asks nothing of `CLAUDE.md`, and leaves the link. So it is with `--edit CLAUDE.md --edit AGENTS.md`, on a
+  second run, and with `AGENTS.md` the link and `CLAUDE.md` the file. Its `git add` line, run as printed, exits 0.
+
+## AC-635 — A file that Tessera names itself is refused where it is a link, wherever it leads
+
+`SECRET` is a word that stands in three files of the clone: `.env`, which git ignores; `cred.json`, which git neither
+tracks nor ignores; and `s.env`, which git tracks in cipher and a filter puts in clear on the disk. No command below
+prints `SECRET`, and no file of the working tree, no record of the Derived index and no object of git holds it after,
+those three files aside.
+
+- For each of the three, with `.tessera/registries.toml` a link to it that a commit carries, `tessr check`, `tessr
+  status`, `tessr brief ADR-1` and `tessr mint adr "<title>"` each exit 2 with `E-ENGINE-UNREACHABLE`, and no number is
+  taken.
+- So do `tessr check` with `.tessera/ignore.toml` or `.tessera/moves` such a link, `tessr setup converge` with
+  `.gitattributes`, `tessr kb export <view>` with `views.toml`, `tessr setup hooks` with `pre-commit` of a hooks folder
+  of the working tree, and `tessr setup agents`, with `--plan` and with `--edit` of that file, with `AGENTS.md`,
+  `CLAUDE.md`, `llms.txt` or a skill.
+- **What the refusal says.** With `AGENTS.md` a link to `docs/rules.md`, `tessr setup agents` says that `AGENTS.md` is a
+  link, `found` holds `a link to docs/rules.md`, and `next:` is `if you made this link, put the text in AGENTS.md
+  itself, then run the command again (another name may be a link to AGENTS.md); if someone else's change brought the
+  link, remove it, and copy nothing from where it leads`. With a link that leads out of the clone, the `next:` is the
+  same. `AGENTS.md` and `docs/rules.md` are as before.
+- **Who made the link does not count.** The error and the exit code are the same with the link committed, with the link
+  staged and not committed, and with the branch that carries it checked out and then `git reset` to its base, so that
+  git tracks no link. So they are with a link to a tracked copy of the configuration. Standard output may differ from
+  one state to the next, as in the stamp of `tessr check`.
+- **One pair, and no other.** With `CLAUDE.md` a link to `AGENTS.md`, or the reverse, and an ordinary file at the other
+  name, `tessr setup agents` exits 0 and leaves the link. It is refused, and writes nothing, with `CLAUDE.md` a link to
+  `docs/hop`, itself a link to `AGENTS.md`; with `llms.txt` or a skill a link to `AGENTS.md`, or to `CLAUDE.md`; and
+  with `AGENTS.md` and `CLAUDE.md` each a link to the other.
+- **`tessr status`** exits 0 where the skill `tessera` is set up and `AGENTS.md`, `CLAUDE.md` or `llms.txt` is a link
+  that is refused, one that ends inside the clone, one that leads out of it, or a ring of the two first.
+  `notice[agents]` names the file, and nothing of what the link leads to is read.
+- **The way out.** With the text of `docs/rules.md` moved into `AGENTS.md`, and `docs/rules.md` and `CLAUDE.md` links to
+  `AGENTS.md`, `tessr setup agents --edit AGENTS.md` exits 0, and both links stay.
+- With `.claude/skills` a link to a folder of the clone, `tessr setup agents` exits 0, on a second run too, before
+  anything is committed.
+- With no link at any of these names, no process of git is started that was not before.
