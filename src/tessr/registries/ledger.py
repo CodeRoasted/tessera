@@ -1055,8 +1055,8 @@ def copies(git: Git, refs: dict[str, str]) -> dict[str, Copy]:
 
 def _read_once(kept: dict[str, T], commits: Iterable[str], read: Callable[[list[str]], dict[str, T]]) -> dict[str, T]:
     """What `read` says of each of `commits`, kept in `kept` for the process: a commit's bytes never change."""
-    asked = set(commits)
-    found = {commit: kept[commit] for commit in asked if commit in kept}
+    asked, held = set(commits), dict(kept)  # another request may clear `kept` meanwhile
+    found = {commit: held[commit] for commit in asked if commit in held}
     missing = sorted(asked - found.keys())
     if missing:
         fresh = read(missing)
