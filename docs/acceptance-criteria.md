@@ -7582,7 +7582,9 @@ the configuration and the block on the default branch:
   `tessr setup hooks` and `tessr init` each exit 1 with `E-CONVERGE-PATH` at that folder, `found` naming
   `docs/plain.md` and the system's cause, `next:` holding `git config --show-origin core.hooksPath`, and write no file;
   `tessr setup hooks` is refused with the same code and `next:` where the folder is there and the account may not enter
-  it or write in it;
+  it or write in it, where the account may not read the file at the name of one of the four hooks, and where a folder
+  stands at one of those names, `found` naming that file or folder: the four are read before any is written, so whichever
+  of them it is, no hook is written and that folder stays;
 - a hook Tessera wrote under another version is replaced; a `pre-merge-commit` hook the user wrote, whose second line
   is not the marker and that runs no gate line, is kept byte-unchanged, listed under `foreign`, and named by `tessr:
   notice[hook]: .git/hooks/pre-merge-commit: a pre-merge-commit hook Tessera did not write, and tessr cannot see
@@ -8785,6 +8787,12 @@ block:
   not write in it while it holds a hook `tessr setup hooks` wrote, `tessr setup clear --plan` and the confirmed apply
   each exit 1 with `E-CONVERGE-PATH` at that folder, and nothing is written, in the clone or on the remote; once the
   folder is open again, the apply with the digest of the plan printed before runs;
+- where the apply that deletes the ledgers has landed and the account cannot delete `$GIT_DIR/tessera/` whole, the
+  apply exits 0 and prints its answer, `clear: landed` and the line `if <branch> declares <key> again:` of each Ledger
+  included, without `deleted the runtime state once the engine stopped`; standard error holds `tessr: notice[clear]:
+  <the folder's path> could not be deleted: <the system's cause>` and `  next: once this account can delete it, delete
+  what is left: tessr setup clear --plan`, whose plan then lists that folder; under `--json`, `runtime` is null and
+  standard error holds the same two lines;
 - in a clone whose default branch, fetched after the clear landed, holds no configuration, while its working tree
   holds none either and its `refs/tessera/` still holds the views it fetched before, `tessr setup clear --plan` lists
   those refs and the hooks, its first line naming the working tree's folder, and `--confirm` with that name applies
