@@ -46,6 +46,7 @@ drafted decisions at docs/decisions: 2 files, {n:04}-{title}.md
 wrote .git/hooks/pre-commit
 wrote .git/hooks/pre-merge-commit
 wrote .git/hooks/post-merge
+wrote .git/hooks/post-rewrite
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
 next: git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init
 ```
@@ -94,6 +95,7 @@ adopted 2 in decisions
 unchanged .git/hooks/pre-commit
 unchanged .git/hooks/pre-merge-commit
 unchanged .git/hooks/post-merge
+unchanged .git/hooks/post-rewrite
 unchanged remote.origin.fetch
 for coding agents: instructions, skills and the Claude Code plugin
 next: tessr setup agents
