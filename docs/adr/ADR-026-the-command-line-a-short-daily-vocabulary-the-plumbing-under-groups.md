@@ -2887,7 +2887,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - **A named choice.** A `next:` names two actions only for a code of the table below. A code enters it through this
   section, when both hold: no input the engine reads says which action the writer means; and neither action is the
   one the order above selects, so a default would be a guess. Its form is two actions, each after its condition, `if <condition>, <action>; if <condition>, <action>`, or
-  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4).
+  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4). A condition that would
+  quote a title or another text that is not plain takes the words of ADR-draft-32c1f8-13.2.10 in its place.
 
   | Code | The two actions | Why two |
   |---|---|---|

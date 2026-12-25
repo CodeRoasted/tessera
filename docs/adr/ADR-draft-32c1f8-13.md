@@ -54,8 +54,9 @@ since its Ledger was never fetched.
   (ADR-6.2), in its size and in the commits it names.
 - **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
   head is a commit listed that is the parent of no other one listed, and git gives one for each branch squashed. Past
-  32, none is judged, no exit code changes, and `check` and the hooks print `tessr: notice[squash]: this squash lists
-  <n> separate works, more than 32: what it moved in the citations of those works is not checked`.
+  32, none is judged and no exit code changes. `check` and the hooks print `tessr: notice[squash]: this squash takes <n>
+  separate works, more than 32: neither the citations it moved nor the documents of its numbers are checked against
+  them`, then `  next: ask for each branch that you squashed: tessr check --tree staged --was <branch>`.
 - **No number of files stops a command.** Names of files whose number a branch decides go to git on its standard input,
   or are not given to it. They never stand on a command line, whose length the system bounds.
 - **The commits that the clone does not hold** are named in their notice (ADR-6.2) five at most, then `and <n> more`.
@@ -76,7 +77,7 @@ has for a number never granted, or for a line it cannot read:
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
 | an integer of a TOML file | the file does not parse |
 | an integer in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
-| the date of a commit | none: git is asked about that commit, and the others are read as before |
+| the date of a commit | none: it shortens no reading, and the parents of the commit are read as those of any other |
 | an option, such as `--n` of `tessr find` | the refusal of a value that does not parse, `E-FIND-RANGE` there |
 
 ### 2.4. A TOML file is read by one reader
@@ -254,14 +255,21 @@ rule that a person writes the trust file holds nothing off there.
 
 ### 2.10. What a stranger wrote is no part of a command that Tessera prints
 
-An agent does what a `next:` says, and reads it in haste. These rules hold for every line of a finding, a refusal or a
-notice, of every command. The text is one that a stranger may have written: a title, the name of a file or of a branch,
-a declared name, or the words of a commit.
+An agent does what a `next:` says, and reads it in haste. These rules hold for every `next:`, and for every line of a
+finding, a refusal or a notice, of every command. The text is one that a stranger may have written: a title, the name of
+a file or of a branch, a declared name, or the words of a commit. The Prompt hint keeps its own rule (ADR-22.2), but for
+the characters that are escaped.
 
-- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument.
-- **In the rest of a `next:`, it stands only where it is plain.** It then holds none of `"`, `\`, `` ` ``, `$`, `;`,
-  `&&` and `||`, no colon before a space, and no character that is escaped (below). A title has 80 characters at most. A
-  title, and a text that holds a space, stand between double quotes.
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
+  reads it as that name, never as an option or a pattern (ADR-29.2.4): after `--` where it could be an option, and to
+  git as `:(literal)<path>` where it could be a pattern.
+- **In the rest of a `next:`, it stands only where it is plain.** A plain text has 80 code points at most, and holds
+  nothing but:
+  - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
+    like a quote or a colon;
+  - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
+    before a space or at the end.
+- **A title, and a text that holds a space**, stand there between double quotes.
 - **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
 
   | In place of | The `next:` says |
@@ -277,26 +285,36 @@ a declared name, or the words of a commit.
   "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds.
-- **No control character is printed.** Each one is written as its escape: `\n`, `\r`, `\t`, `\x1b`, `\u009b`. So are a
-  separator of lines or paragraphs and a mark that turns the direction of the text, `\u2028`, and a byte that is no
-  UTF-8, `\xff`. Any other character is printed as it is.
-- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `give what is written above
-  with an escape a name that needs none, then run the command again`. For a ref, ADR-29.2.4 holds.
+- **No character that is not printable is printed.** Each is written as the escape that a refusal already gives the name
+  of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`. So are a no-break space, `\xa0`, and a byte that is no UTF-8, 0x9B as
+  `\udc9b`.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
-  `--json`, which has JSON's own escapes.
+  `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
+  as that code point.
 
 **The text of a squash** is read from `SQUASH_MSG`, or from `MERGE_MSG` where its author keeps the lines (ADR-6.2).
 
 - **One reader gives both files, to every account and to every part of Tessera.** No link is followed at the file's
   name, and only an ordinary file is read. The answer is its bytes, or that nothing stands there. Anything else is
-  refused `E-GIT` (ADR-29.2.5), and for root by the rule of ADR-3, as in section 2.6.
+  refused `E-GIT` (ADR-29.2.5) at the path of the file, with `a file of the git directory cannot be read`, expected `its
+  bytes`, `found` `a symbolic link`, `a folder`, `a named pipe`, `a socket`, `a device` or the system's words, and
+  `next` `make it a file that you can read: <path>`. For root, the rule of ADR-3 holds, as in section 2.6.
 - **A commit's message that opens as a squash does is taken for one in `MERGE_MSG`.** Git can leave such a message
   there, and nothing in the file tells it from the text that the author moved. It can add a notice, or the finding of a
   number's document. It takes no finding away, since the lines it keeps have the verdict of a check told nothing.
 
 **The commits after a `git reset`** are read from the clone's files for every account but root, since a git process for
-each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone. The date of a
-commit shortens that reading only where it is no later than the clock: past it, the history alone gives the order.
+each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone.
+
+- **No date proves that a step did not go back.** The hook asks, in this order: whether the step adds one commit or
+  replaces the last one; whether it goes forward, as a pull does; whether a branch's own reflog holds it. Only then does
+  it look for the commit reset to among the ancestors of the commit left, by their parents alone.
+- **A date can order a reading**, and end one whose wrong answer only adds a notice.
+- **The limit that stays** is one of cost. The hook reads 1,000 commits at most for each of these questions, then asks
+  git once. So a commit after a pull of more than 1,000 commits, or after a reset to a commit of another line of
+  history, can start git once more, though nothing went back (AC-642).
 
 ## 3. Why
 
@@ -313,8 +331,10 @@ commit shortens that reading only where it is no later than the clock: past it, 
 - **Why `MERGE_MSG` is read at all.** Left unread, a squash whose lines are kept would lose the finding of a number's
   document, and pass.
 - **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
-- **Why these marks are not plain.** A double quote ends the title. The others open or join commands, in a shell or in
-  a `next:`. `<`, `>` and one `&` or `|` do nothing between double quotes.
+- **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
+  space, and nobody lists them all.
+- **What bounds a plain text is its quotes alone.** Its words can still read as an order. They stand between the quotes,
+  they are short, and nothing in them looks like the end of the quotes or the start of a command.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
@@ -364,7 +384,7 @@ read, an agent works from documents that this account wrote.
 
 - **Repeating every title in a `next:`, its double quotes escaped.** A reader in haste, as an agent can be, takes what
   follows an escaped quote for words of ours.
-- **Repeating none.** The two titles are what tells the author which line to take, and nearly every title is plain.
+- **Repeating none.** The two titles are what tells the author which line to take, and most titles are plain.
 - **Naming a file by its escape in a command.** `git diff` prints nothing for a name that no file has, which reads as no
   difference.
 
