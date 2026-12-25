@@ -226,7 +226,9 @@ Each place is listed with its Entry, its file and line or its field, and what wa
 
 - a line of a file: rewrite it;
 - the history, such as a retirement's reason: set `history = false`, or exclude the Entry;
-- the name of a shown Entry or of its file: rename it, or exclude the Entry;
+- the name of a shown Entry or of its file: rename it, or exclude the Entry. With `011-ci.md` withheld and
+  `011-ci-action.md` shown, the list says that `011-ci-action.md` holds `011-ci`, since the shown name tells the
+  withheld one. Every such file is listed at once, so you can rename or exclude them all before you run it again;
 - the configuration: rewrite the line and land it, or leave the Registry out of the view. A Registry's path is changed
   by `tessr registry move`, which moves its files too, and its key by no command. For the view's own name, `repository`
   or `open`, rewrite the view.
