@@ -1,5 +1,7 @@
 Status: running
 
+Orders read: up to H9
+
 # Epic: hostile files, for dev7
 
 Goal: no file that somebody commits, however odd, stops `tessr check`, makes it pass by mistake, holds it for minutes,
@@ -13,7 +15,8 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written; builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, 20 guard tests written, judge at work; underscores: tester at work | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
-| 5 | Writes through links | last, small; not begun | |
+| 5 | Writes through links | not begun, small | |
+| 6 | The owner of a folder on Windows | after 5, small; its contract is being completed (`--contract-3`) | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -23,26 +26,21 @@ The short branch names above begin with `epic/hostile-files`.
   their own. They merge the join before they commit.
 - `find` follows main (ADR-22.2.5, AC-560), which landed after the contract was written: no partial answer, no
   `not_read`. Nothing of it is left to build.
+- Answered by the Product Owner (H1 to H9): the owner of a folder on Windows is read by the system's own call, as the
+  last piece, proved on a Windows runner; `safe.directory` is not honoured for an ordinary account; root's knowledge
+  folder is read by every account; one of the account's own is read whoever can write in it; the owner that the system
+  reports is trusted; accounts that the system does not map share a cache at their risk; `find` stays as on main.
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
 
-1. **Windows, knowledge folder of another account.** Python gives no owner there. Recommendation: the same rule through
-   the system's own call, as a piece of its own, tested on Windows.
-2. **`safe.directory` for an ordinary account.** Recommendation: not honoured, since it is often `*`.
-3. **A knowledge folder of root's is read by every account.** Recommendation: yes; images and deployments need it.
-4. **A knowledge folder of the account's own that others can write.** The rule asks the owner, not the mode.
-   Recommendation: keep it so, and say it in the guide; containers with an open umask would break.
-5. **RUL-212, point 3, first sentence.** Recommendation: change it as follows.
+1. **RUL-212, point 3, first sentence.** Recommendation: change it as follows.
    - Old: "**Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the
      command, else `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one."
    - New: the same, ending "its nearest ancestor holding one, refused where it is neither the account's nor root's (the
      draft record on hostile files, section 2.9)."
-6. **A file system that invents the owner**, as FAT and some network shares do. Recommendation: trust the owner that it
-   reports; `tessr` sees no other.
-7. **The cache of an account that the system does not map**, in a sandbox or a container. All such accounts show one
-   number, so another one that shares the cache folder passes too. Recommendation: accept it; refusing would leave the
-   account no knowledge folder at all.
+   - The Product Owner proposes the ending "refused where it belongs neither to the account nor to root". It waits for
+     the owner's word (H5); the ruling is not edited.
 
 ## Found beside the pieces, for the owner
 
@@ -53,8 +51,6 @@ The short branch names above begin with `epic/hostile-files`.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
   `mint` then refuse, and no number is lost. ADR-34 says that any command that fetches refuses it. The row or the
   command should change.
-- `find` offline: the contract answered from the ledgers it had and named the others; main refuses. The join follows
-  main. Recommendation: keep main's, which is built and tested.
 
 ## What main already satisfies
 
