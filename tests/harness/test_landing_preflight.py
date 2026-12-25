@@ -7,6 +7,7 @@ functions."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -97,6 +98,36 @@ def test_every_taken_test_is_kept_in_the_order_and_an_unknown_one_after():
     kept = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, (1, 1))]
     assert kept[:3] == [*ORDER[:2], "tests/a/test_a.py::test_new[1]"], kept[:3]
     assert sorted(kept) == sorted(item.nodeid for item in ITEMS if function(item.nodeid) in TAKEN)
+
+
+def test_a_case_of_each_changed_function_runs_before_a_second_case_of_any():
+    changed = {"tests/a/test_a.py::test_new", "tests/a/test_a.py::test_alone"}
+    kept = [item.nodeid for item in planned(ITEMS, TAKEN, ORDER, SECONDS, (1, 1), changed)]
+    assert kept[:5] == ["tests/a/test_a.py::test_new[1]", "tests/a/test_a.py::test_alone", "tests/a/test_a.py::test_new[2]",
+                        *ORDER[:2]], kept[:5]
+
+
+SLEEPY = ("import time\n\nimport pytest\n\n\n@pytest.mark.parametrize('n', range(9))\ndef test_many(n):\n"
+          "    time.sleep(1)\n\n\n@pytest.mark.reads_repository\ndef test_marked():\n    pass\n\n\ndef test_listed():\n    pass\n")
+
+
+@pytest.mark.parametrize("changed_seconds, left", [(2, True), (60, False)])
+def test_past_their_time_only_the_changed_tests_are_left_and_the_run_says_how_many(tmp_path, changed_seconds, left):
+    """A listed test and a marked one run whatever was spent, and what was left makes nothing red."""
+    write_lf(tmp_path / "conftest.py", f"import sys\nsys.path[:0] = [{str(REPO / 'tests')!r}]\n"
+             "pytest_plugins = ['support.preflight']\n\n\ndef pytest_configure(config):\n"
+             "    config.addinivalue_line('markers', 'reads_repository: x')\n")
+    write_lf(tmp_path / "test_it.py", SLEEPY)
+    names = [f"test_it.py::test_{name}" for name in ("many", "marked", "listed")]
+    write_lf(tmp_path / "plan.json", json.dumps({"named": names[2:], "changed": names, "order": names, "seconds": {}}))
+    report = tmp_path / "junit.xml"
+    done = run_bounded([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--preflight", "plan.json",
+                        "--preflight-changed", str(changed_seconds), f"--junitxml={report}", "test_it.py"], cwd=tmp_path,
+                       capture_output=True, encoding="utf-8")
+    assert done.returncode == 0, done.stdout + done.stderr
+    count = landing_suite().left(report)
+    assert (0 < count < 9) if left else count == 0, (count, done.stdout)
+    assert f"{11 - count} passed" in done.stdout, done.stdout
 
 
 @pytest.mark.parametrize("count", [2, 3])

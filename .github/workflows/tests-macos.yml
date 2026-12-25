@@ -4,8 +4,8 @@
 # leg is the run that carries that claim.
 # What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
 # runs what it is given, on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull
-# request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is 5 jobs of
-# 37 to 66 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
+# request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is hours of
+# work on runners of which an account runs at most 5 at once, so on every pull request push it held every
 # macOS slot. No run is of the event `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no
 # head drafts here: the job `drafting` that tests.yml holds answers only a pull request.
 # The schedule starts at minute 37 of 00, 06, 12 and 18 UTC: off the hour that GitHub's scheduler delays, and 20 min
@@ -14,15 +14,16 @@
 # The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
-# an account on any plan below Enterprise runs at most 5 macOS jobs at once, so the parallel half is cut in 5 slices,
-# the most that run together; the nightly's slow part waits for a free one.
-# Measured on macos-26 (macOS 26.7.2, arm64, 3 vCPUs, Python 3.12.10), the parallel half in 5 slices (runs 47686641146
-# and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
-# start to end, each job's tools about 2 min. The parts have grown since: the longest that ended by itself took 65 min
-# 34 s (run 51205558806, part 1, 2026-12-23), and the slow part takes 25 to 31 min. Each part's `timeout-minutes` is
-# 100, the longest job measured and a half again (98 min 21 s), rounded up to 5 min.
+# an account on any plan below Enterprise runs at most 5 macOS jobs at once. The parallel half is cut in 9 slices, which
+# with the slow part make two rounds of 5.
+# Measured in 5 slices on 2026-12-25 (run 51742883680): 21 452 s of pytest in all, the longest part 86 min, the slow one
+# 27 min, each job's tools about 1 min. In 9, a slice has 40 min on average, and the longest 1.2 times that. Each part
+# gives itself `PART_SECONDS`, 75 min, and then the test that runs fails by its name (tests/support/limit.py); its job
+# has 10 min more, for its tools and for the end of the tests it names.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
+# What ci/nightly.py knows a whole run by.
+run-name: "tests-macos: ${{ inputs.marks || 'all' }}, Python ${{ inputs.python || '3.12' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -43,6 +44,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
+  PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
   # The tools' versions, the same as tests.yml's (tests/system/test_install.py checks it); each platform's sha256
@@ -60,14 +62,14 @@ jobs:
   macos-part:
     name: macos part ${{ matrix.part }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "slow"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "slow"]') }}
     env:
       PART: ${{ matrix.part }}
-      SHARDS: "5"
+      SHARDS: "9"
       DISABLE_AUTOUPDATER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -155,6 +157,7 @@ jobs:
       # AC-251 and AC-269 read on Linux alone). The runner's bash is macOS's own 3.2, which has no `mapfile`: the
       # refspecs are read line by line.
       - name: pytest
+        id: pytest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,9 +178,9 @@ jobs:
           while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
           if [ "$PART" = slow ]; then
-            set -- -m slow
+            set -- -m slow --limit "$PART_SECONDS"
           else
-            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS"
           fi
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
@@ -197,15 +200,19 @@ jobs:
           path: ${{ runner.temp }}/engine-logs
           if-no-files-found: ignore
           retention-days: 7
+      # A red part records its tests too: ci/nightly.py names those that failed, and compares with the run before, hence
+      # the 7 days.
       - name: record the tests that ran
+        if: ${{ !cancelled() && steps.pytest.outcome != 'skipped' }}
         shell: bash
         run: python tools/tests_ran.py record "$RUNNER_TEMP/junit.xml" "$RUNNER_TEMP/ran/part-$PART.tsv"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.pytest.outcome != 'skipped' }}
         with:
           name: ran-macos-part-${{ matrix.part }}
           path: ${{ runner.temp }}/ran/part-${{ matrix.part }}.tsv
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           overwrite: true
   # The macOS leg's verdict, as `linux` is the Linux leg's, over the macOS parts alone, so neither leg waits for the
   # other. It is not a required check.
@@ -215,7 +222,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SHARDS: "5"
+      SHARDS: "9"
     steps:
       - name: every part passed
         shell: bash

@@ -331,7 +331,8 @@ jobs:
   # a changed test of theirs would miss them. It skips here and runs in its part. Red, it stops the run there: `part`
   # and `unicode-15` need it, so they are skipped, and `linux` is red. One half red leaves the other to run (`fail-fast:
   # false`), so a run shows the faults of both. `--seconds` is the guard against a preflight that grows
-  # (tools/suite.py).
+  # (tools/suite.py), and `--changed-seconds` against a branch that changes hundreds of tests: they had half of it for
+  # 30 min and it was cancelled at 33 % and 60 % (run 51764489262). Past 7 min, the others are left to their parts.
   preflight:
     name: preflight ${{ matrix.part }}
     needs: [drafting]
@@ -371,7 +372,7 @@ jobs:
           git remote set-head "$remote" --auto
           sudo prlimit --pid $$ --nofile=1048576:1048576
           export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
-          python tools/suite.py --preflight --part "$PART" --seconds 900 --workers "$(nproc)"
+          python tools/suite.py --preflight --part "$PART" --seconds 900 --changed-seconds 420 --workers "$(nproc)"
   # The Linux leg's one verdict, the required check: red unless the preflight, every part and `unicode-15`
   # passed, and the parts ran, each exactly once, every test this job's own collection selects for MARKS. It runs
   # whatever the parts did (`always()`), so a part cancelled or skipped reddens it rather than leaving it skipped, which a required check

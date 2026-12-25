@@ -1,0 +1,42 @@
+# What the Windows and macOS legs say of the Default branch, told where it is read: one issue for each system while its
+# last whole run is red, edited in place, closed by a green one (ci/nightly.py, which says how). Both legs run on a
+# schedule and block no pull request, and between 2026-12-23 and 25 both were red and nobody knew.
+# Why an issue: GitHub's own mail about a scheduled run goes to whoever last changed the cron line, here an agent's
+# account, and says neither since when nor what is new; a badge says red or green alone; a comment needs a pull request,
+# and a red Default branch has none. An issue also stays in the list until it is over.
+# This file runs as the Default branch holds it, on `workflow_run`: it runs no test, and the legs, which run them, hold
+# no right to write. It checks out the Default branch, never the tested commit. Its token writes issues and nothing else.
+# Every run reads the whole state again, so one that waits may be replaced by a newer one.
+name: nightly
+on:
+  workflow_run:
+    workflows: [tests-macos, tests-windows]
+    types: [completed]
+permissions: {}
+concurrency:
+  group: nightly-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+jobs:
+  tell:
+    if: >-
+      ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ci
+          persist-credentials: false
+      - name: tell
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+        run: python3 -I ci/nightly.py tell "$WORKFLOW"

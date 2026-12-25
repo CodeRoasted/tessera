@@ -14,8 +14,6 @@ import pytest
 
 from support.world import REPO, write_lf
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGALRM, which the limit needs")
-
 PLUGINS = """
 import sys
 sys.path.insert(0, {tests!r})
@@ -34,7 +32,8 @@ def run(tmp_path, body: str, *args: str) -> tuple[int, str, str, float]:
     return done.returncode, done.stdout, done.stderr, time.monotonic() - began
 
 
-WAITS = "subprocess.run(['sleep', '60'])"
+WAITS = "time.sleep(60)" if sys.platform == "win32" else "subprocess.run(['sleep', '60'])"
+"""Windows ends no wait for a child process: `test_a_wait_that_nothing_ends_is_named_at_once`."""
 AFTER = "\n\ndef test_after():\n    pass\n"
 
 
@@ -62,6 +61,17 @@ def test_a_test_that_swallows_its_failure_is_named_and_the_run_stops(tmp_path):
     code, out, err, took = run(tmp_path, body, "--limit", "2")
     assert code != 0 and took < 50 and "test_it.py::test_long still ran" in err, out + err
     assert "1 passed" in out, "the test after it ran"
+
+
+def test_a_wait_that_nothing_ends_is_named_at_once_and_fails_once_it_ends(tmp_path):
+    """The way of Windows, read on every system: the words come from another thread, whatever the test waits for."""
+    body = ("import signal, support.limit\nsupport.limit.signal = type('Bare', (), {name: getattr(signal, name) for name in "
+            "('SIGINT', 'signal', 'raise_signal')})\n\n\n"
+            "def test_long():\n    subprocess.run([sys.executable, '-c', 'import time; time.sleep(8)'])\n"
+            f"    print('its wait is over')\n    time.sleep(1)\n{AFTER}")
+    code, out, err, took = run(tmp_path, f"import sys\n{body}", "--limit", "2")
+    assert code == 1 and 8 <= took < 50 and "1 failed" in out and "passed" not in out, out + err
+    assert "test_it.py::test_long still ran when the run reached its limit of 2 s: it had taken 2 s" in err, out + err
 
 
 def test_a_run_under_its_limit_is_untouched(tmp_path):
