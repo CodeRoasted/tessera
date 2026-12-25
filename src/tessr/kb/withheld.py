@@ -7,7 +7,6 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Iterable, Iterator
-from functools import partial
 from itertools import accumulate
 from typing import Any
 
@@ -167,12 +166,12 @@ class Withheld:
         tells = self._tells(name)
         written = Words(decoded(Traced(name)))
         edges = (written.text[:written.spans[0][0]], written.text[written.spans[-1][1]:]) if written.spans else ("", "")
-        around = longer or partial(self.path_around, whole=tells)
         for words, name_words in zip(words_of(Traced(said)), words_of(Traced(name))):
             if words.exact:
                 yield Thing(node, said, words.lowered, PATH, blank=words.blank(0, len(words.spans)), whole=not tells,
                             last=len(words.exact) - len(name_words.exact) if page and not tells else None, edges=edges,
-                            shown=self.anchors.get(words.lowered, ()) if page else (), longer=around(words.lowered))
+                            shown=self.anchors.get(words.lowered, ()) if page else (), longer=(
+                                *self.path_around(words.lowered, tells), *(longer(words.lowered) if longer else ())))
 
     def _page(self, node: str, path: str, longer: Around | None = None) -> Iterator[Thing]:
         """Where a site publishes a file, or a folder, by the shortest tail no shown page ends with."""
@@ -228,7 +227,8 @@ class Withheld:
         """The title of each withheld Entry that is no declared name, the one its last text gives where the tree no
         longer holds it, and of each withheld section of a shown one, by its Address."""
         for node in self.nodes():
-            if title := None if self.kinds[node["registry"]].get("global") else node["title"] or node.get("last_title"):
+            title = node["title"] or node.get("last_title")
+            if title and not self.kinds[node["registry"]].get("global"):
                 yield node["address"], title
 
     def _title(self, node: str, title: str, around: Around) -> Iterator[Thing]:

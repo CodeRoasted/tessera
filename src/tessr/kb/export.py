@@ -278,8 +278,12 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
         told = sys.stdout if asking else sys.stderr
         told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused)}")
         if asking and result.unrefused:
-            print("write the file? [y/N] ", end="", flush=True)
-            answer = typed()
+            try:
+                print("write the file? [y/N] ", end="", flush=True)
+                answer = typed()
+            except KeyboardInterrupt:
+                print()
+                answer = None
             if answer is None:
                 return INTERRUPTED
             if not answered_yes(answer):
