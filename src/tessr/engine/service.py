@@ -3050,16 +3050,14 @@ class Service:
             return checking.run(git, self.index, STAGED, False, self._cache, self._ledgers_read, reach=taken.reach,
                                 snapshot=taken, only=files, was=tip).rewritten
 
-        def read() -> dict[str, Any]:
-            cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
-            return WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told).said(left)
-
+        cited = [token for token in judged.tokens.values() if isinstance(token, Citation)]
+        again = WrittenAgain(git, taken.tree, cited, list(dict.fromkeys(stored)), told)
         try:
-            said = gitio.serve_apart(read)
+            said = gitio.serve_apart(lambda: again.said(left))
         except Exception as exc:
             if not isinstance(exc, (TesseraError, OSError)):
                 traceback.print_exc(file=sys.stderr)
-            return {"unread": {"cause": cause_of(exc, self.worktree), "was": left[0]}}
+            return {"unread": {"cause": cause_of(again.lost() or exc, self.worktree), "was": left[0]}}
         lines = [item for item in said.get("left", ()) if item["location"] not in refused]
         positions = {*said.get("unproved", ()), *(item["position"] for item in lines if "position" in item)}
         return {name: value for name, value in {

@@ -23,8 +23,8 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import fail
-from ..foundation.gitio import Found, Git, ReaderFailed, serve_apart
+from ..foundation.errors import TesseraError, fail
+from ..foundation.gitio import Found, Git, serve_apart
 from ..registries.trees import IndexTree
 from .citations import Citation
 from .rewritten import BY_HAND, Told, in_number, names_in, uncommitted_files
@@ -32,7 +32,6 @@ from .rewritten import BY_HAND, Told, in_number, names_in, uncommitted_files
 Place = tuple[str, int]
 """A line of the staged tree: its file and its number."""
 _ADDRESS = rb"[A-Z][A-Z0-9]*-[\w.-]+"
-_FOLDER, _SUBMODULE = b"40000", b"160000"
 _NO_FILE = frozenset({"000000", "160000"})
 
 
@@ -49,6 +48,8 @@ class WrittenAgain:
     _changed: set[str] = field(default_factory=set)
     _texts_of: dict[tuple[str, str], bytes | None] = field(default_factory=dict)
     """By tip and name, each file read."""
+    _reading: dict[str, str] = field(default_factory=dict)
+    """What is being read, each question with its name (`_read`)."""
     _moved_from: dict[tuple, dict[str, str]] = field(default_factory=dict)
     """By what a tip holds at each stored path, its documents that the staged tree holds otherwise (`_moved`)."""
 
@@ -124,37 +125,39 @@ class WrittenAgain:
         return out
 
     def _readable(self, tips: list[str]) -> None:
-        self._held_whole({**{f"{tip}^{{commit}}": f"commit {tip[:12]}" for tip in tips},
-                          **{f"{tip}^{{tree}}": f"the tree of commit {tip[:12]}" for tip in tips}})
+        self._read({**{f"{tip}^{{commit}}": f"commit {tip[:12]}" for tip in tips},
+                    **{f"{tip}^{{tree}}": _root(tip) for tip in tips}})
 
-    def _held_whole(self, named: dict[str, str]) -> None:
-        """Fetches each object of `named` that the clone lacks, asked in a part of the request that may fail; one still
-        lost ends the reading, under the name `named` gives it. A file that its commit does not hold is not lost."""
-        if not (lost := self._lacked(named)):
-            return
-        try:
-            serve_apart(lambda: self.git.objects(list(lost)))
-        except ReaderFailed as failed:
-            raise _absent(next(iter((self._lacked(lost) or lost).values()))) from failed
-
-    def _lacked(self, named: dict[str, str]) -> dict[str, str]:
-        """Those of `named` that the clone lacks, each with the name of what is lost on its way."""
-        there = self.git.stored(list(named))
-        found = {}
-        for question, name in named.items():
-            commit, inside, path = question.partition(":")
-            lost = None if question in there else self._lost(commit, path) if inside else name
-            if lost is not None:
-                found[question] = lost
+    def _read(self, named: dict[str, str]) -> list[Found | None]:
+        """What the commits left hold at each question of `named`, None where one holds no such file. `named` gives what a
+        reader calls each: of a reading that fails, `lost` says which it was."""
+        self._reading = named
+        found = self.git.objects(list(named))
+        self._reading = {}
         return found
 
-    def _lost(self, commit: str, path: str) -> str | None:
-        specs = {folder: f"{commit}:{folder}" if folder else f"{commit}^{{tree}}" for folder in ("", *_above(path))}
-        there = self.git.stored(list(specs.values()))
-        held = {folder: spec for folder, spec in specs.items() if spec in there}
-        trees = dict(zip(held, self.git.objects(list(held.values())), strict=True))
-        lost = _lost(path, trees.get)
-        return None if lost is None else f"{lost or 'the tree'} of commit {commit[:12]}"
+    def lost(self) -> TesseraError | None:
+        """What the reading that ended the request could not read, by its name; None where it ended for another cause.
+        Asked once the request is over, since its reader answers nothing more."""
+        asked = list(self._reading)
+        while len(asked) > 1:
+            half = asked[:len(asked) // 2]
+            asked = half if self._fails(half) else asked[len(half):]
+        for question in asked:
+            commit, inside, path = question.partition(":")
+            way = {f"{commit}^{{tree}}": _root(commit),
+                   **{f"{commit}:{folder}": f"{folder} of commit {commit[:12]}" for folder in _above(path)}} if inside else {}
+            for step, name in {**way, question: self._reading[question]}.items():
+                if self._fails([step]):
+                    return _absent(name)
+        return None
+
+    def _fails(self, questions: list[str]) -> bool:
+        try:
+            serve_apart(lambda: self.git.objects(questions))
+        except (TesseraError, OSError):
+            return True
+        return False
 
     def _held(self, tips: list[str], added: dict[Place, bytes]) -> tuple[dict[str, dict[Place, str]], dict[str, set[Place]]]:
         """By tip, each line of `added` it holds in the file of the same name, with that name; and each it may hold in a
@@ -175,9 +178,9 @@ class WrittenAgain:
 
     def _texts(self, asked: list[tuple[str, str]]) -> dict[tuple[str, str], bytes | None]:
         """The text of each file `asked`, by its tip and its name there, None where the tip holds none; refused where the clone lacks it."""
-        self._held_whole({f"{tip}:{name}": f"{name} of commit {tip[:12]}" for tip, name in asked})
-        read = self.git.read_paths([f"{tip}:{name}" for tip, name in asked])
-        texts = {(tip, name): read[f"{tip}:{name}"] for tip, name in asked}
+        read = self._read({f"{tip}:{name}": f"{name} of commit {tip[:12]}" for tip, name in asked})
+        texts = {place: found[2] if found is not None and found[1] == "blob" else None
+                 for place, found in zip(asked, read, strict=True)}
         self._texts_of.update(texts)
         return texts
 
@@ -270,7 +273,7 @@ class WrittenAgain:
         for commit, name, old, _ in changes:
             if old is not None:
                 versions.setdefault(old, f"{name} before commit {commit[:12]}")
-        self._held_whole(versions)
+        self._read(versions)
 
 
 def _literal(paths: Iterable[str]) -> list[str]:
@@ -312,29 +315,10 @@ def _above(name: str) -> list[str]:
     return ["/".join(parts[:at]) for at in range(1, len(parts))]
 
 
-def _lost(name: str, held: Callable[[str], Found | None]) -> str | None:
-    """The first of the folders of `name`, or `name` itself, that a tree of one commit lists and the clone does not hold;
-    None where the commit holds no file of that name. `held`, what the clone holds of a folder."""
-    for folder, below in zip(("", *_above(name)), (*_above(name), name), strict=True):
-        tree = held(folder)
-        if tree is None:
-            return folder
-        mode = _entries(tree[2], len(tree[0]) // 2).get(below.rsplit("/", 1)[-1].encode("utf-8", "surrogateescape"))
-        if mode is None or mode == _SUBMODULE or below != name and mode != _FOLDER:
-            return None
-    return None if mode == _FOLDER else name
+def _root(commit: str) -> str:
+    return f"the tree of commit {commit[:12]}"
 
 
-def _entries(tree: bytes, size: int) -> dict[bytes, bytes]:
-    """By name, the mode of each entry of a tree object, whose object names are of `size` bytes."""
-    out, at = {}, 0
-    while at < len(tree):
-        space, end = tree.index(b" ", at), tree.index(b"\0", at)
-        out[tree[space + 1:end]] = tree[at:space]
-        at = end + 1 + size
-    return out
-
-
-def _absent(what: str) -> Exception:
+def _absent(what: str) -> TesseraError:
     return fail("E-GIT", what, "an object of a commit left cannot be read", "every object of that commit",
                 "not in this clone", "git fsck")

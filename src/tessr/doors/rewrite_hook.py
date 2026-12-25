@@ -73,14 +73,14 @@ def _kept(git: Git, folder: Path) -> str | None:
     """The tip the branch had, as git keeps it in `folder` while a rebase runs."""
     path = folder / "orig-head"
     kept = path.read_text("ascii", "replace").strip() if path.is_file() else ""
-    return kept if _ID.fullmatch(kept) and git.has_commit(kept) else None
+    return git.revision(kept) if _ID.fullmatch(kept) else None
 
 
 def _commit_at(git: Git, name: str) -> str | None:
     """The commit at `name`, `ORIG_HEAD` or a place of a reflog, None where git names none or the clone lacks it."""
     read = git.run("rev-parse", "--verify", "--quiet", name)
     commit = read.text.strip()
-    return commit if read.returncode == 0 and _ID.fullmatch(commit) and git.has_commit(commit) else None
+    return git.revision(commit) if read.returncode == 0 and _ID.fullmatch(commit) else None
 
 
 def _amended(git: Git) -> str | None:
@@ -296,7 +296,7 @@ class _Commits:
 
     @staticmethod
     def _read(git: Git, commit: str) -> list[str]:
-        if not git.has_commit(commit):
+        if git.revision(commit) is None:
             raise _Lost(commit, f"commit {commit[:12]}: not in this clone")
         return git.parents(git.objects([commit])[0])
 
