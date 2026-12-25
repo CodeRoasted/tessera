@@ -83,6 +83,10 @@ A reader can still hold a defect that nobody has met. Where one file of the Cita
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
 
+A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
+again, as ADR-29.2.5 says, and the rules above hold for what still fails. An object that the clone lacks is no such
+failure: the request is `E-GIT` (ADR-29.2.5).
+
 ### 2.6. No link leads a write out of the clone, and no Registry is reached through one
 
 What leads out, and the refusal, are those of ADR-39.2.1, which rules the files that Tessera names itself. This section

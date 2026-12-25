@@ -112,8 +112,8 @@ operation`. Its `found` names the phase that failed, then the trace:
 | After a side effect completed | `a failure after <verb> completed (its effect happened; the response could not be built): <trace>` | the same |
 
 A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
-a read, the engine has deleted the Derived index and run the read a second time, once in its life: a damaged record is
-not the cause.
+a read, or leaves a file out of one, the engine has deleted the Derived index and run the read a second time, once in
+its life: a damaged record is not the cause.
 
 ## 3. The codes by area
 

@@ -17390,6 +17390,9 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   `tessr brief ADR-1` exits 0.
 - Once the reader no longer fails, with the file unchanged and the engine still running, the next `check` and `brief`
   read it.
+- **A damaged record is no failure of the file.** With no reader that fails, the test changes the record of `good.md` in
+  the Derived index so that the read of it fails. The first `tessr check` of a new engine, and in another run its first
+  `tessr brief ADR-1`, answer as with an empty index, and neither names `good.md` as unread.
 
 ## AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
 
