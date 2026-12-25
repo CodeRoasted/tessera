@@ -147,7 +147,7 @@ class Written:
 
     def names(self, paths: Iterable[str], credits: Iterable[str]) -> set[str]:
         """`paths`, and the names their files had since `credits`: where a commit adds one, the file it takes out with the
-        same bytes, or else each file it takes out; where a side of a merge lacks one, the file it is renamed from there."""
+        same bytes, or else each file it takes out; where a side of a merge lacks one, those of the commit that added it."""
         found = set(paths)
         pending = list(found)
         while pending:
@@ -155,12 +155,10 @@ class Written:
             for write in self.since(name, credits):
                 if write.blob is None or write.before and len(write.before) == len(self.parents[write.commit]):
                     continue
-                if write.before:
-                    former = {old for parent in self.parents[write.commit]
-                              if (old := self.renames(parent, write.commit).get(name)) is not None}
-                else:
-                    out = self._out.get(write.commit, ())
-                    former = {path for path, blob in out if blob == write.blob} or {path for path, _ in out}
+                former = set()
+                for added in [one for one in self.files[name] if not one.before] if write.before else [write]:
+                    out = self._out.get(added.commit, ())
+                    former |= {path for path, blob in out if blob == added.blob} or {path for path, _ in out}
                 pending += former - found
                 found |= former
         return found

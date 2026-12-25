@@ -2801,8 +2801,10 @@ class _Sections:
 
     def divided(self, path: str) -> bool:
         """Whether, in a merge in progress, two of its sides hold two versions of the file `path`."""
+        if not self.merging:
+            return False
         if path not in self._divided:
-            sides = {commit: self.named(path, commit) for commit in (self.tree.commit, *self.merging)} if self.merging else {}
+            sides = {commit: self.named(path, commit) for commit in (self.tree.commit, *self.merging)}
             self._divided[path] = len(set(sides.values())) > 1 or self.neighbours.written.apart(set(sides.values()), list(sides)) \
                 and len({self.neighbours.graph(name).at.get(commit) for commit, name in sides.items()}) > 1
         return self._divided[path]
