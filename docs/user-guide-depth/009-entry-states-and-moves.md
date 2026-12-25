@@ -406,6 +406,7 @@ You may also meet one of these:
 - a file renamed over another Entry's file, once it has landed;
 - a new document written in the file of an Entry: it is an edit of that Entry;
 - a file that takes the name of a retired Entry, while a new text stands at its old name;
+- a retired Entry's document that you adopted again, once it has exchanged names and landed with no check;
 - a document that main holds twice, as an archived copy, then renamed while a new text takes its name.
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name

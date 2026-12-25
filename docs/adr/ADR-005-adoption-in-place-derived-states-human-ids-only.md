@@ -638,7 +638,9 @@ guessing which file a vanished one became.
     line that holds gives that path to another Entry. A line to a path recorded for another Entry holds only when a line
     that holds takes that Entry elsewhere. So one branch carries a whole change of names, and lands it by any merge. One
     line alone binds nothing: it is no `E-MOVES-LINE`, its own Entry has no finding, and the entries whose lines are
-    missing keep the tree refused.
+    missing keep the tree refused. `sync` records them together too: a move or a line to a path that the Ledger records
+    for another active Entry waits until that Entry's own is recorded. Else the Ledger would hold two entries at one
+    path.
   - **What `relink` accepts here.** The line of a finding is accepted, though the recorded path stands or is another
     Entry's. `--now` is refused `E-RELINK-BOUND` for each such line, landed or not. Another Entry's document is refused
     `E-RELINK-TARGET`. Until the lines are written, `resolve` answers a bound Entry at its recorded path.
@@ -712,8 +714,10 @@ guessing which file a vanished one became.
       merge can leave it. The rule cannot say that such a document moved, so a whole turn that takes it in is unseen;
     - a document that the default branch holds at another path too, as an archived copy or as a file that a merge kept
       twice. Renamed under a new text, it is offered its adoption alone;
-    - a document renamed under a new text, both landed with no check, and edited after the Ledger recorded it: it is
-      offered its adoption alone;
+    - a document renamed under a new text, both landed with no check, and edited after the Ledger recorded it, or
+      renamed so on a branch that is behind a default branch that edited it: it is offered its adoption alone;
+    - a retired Entry's document adopted again under a new number, then exchanged and landed with no check: the branch
+      is refused, and the default branch is not;
     - an old line whose path holds a new text, while no file stands at its Entry's recorded path: the line takes that
       text for the Entry's document.
   - **A File registry is outside this rule.** A row's key is its identity (UGD-9.5), so its `relink` lines are read one

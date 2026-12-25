@@ -543,6 +543,11 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   - `main` holds a shift with its two lines, and a branch writes a new `docs/adr/old.md`: the three findings of the
     shift get `next: git mv docs/adr/old.md <a new name>`, and no line is an `E-MOVES-LINE`. After that `git mv`, or
     after `tessr sync` in place of it, the new file gets its adoption alone.
+  - `main` holds `ADR-5` at `third.md` and `ADR-6` at `old.md` by two lines that no `sync` has recorded, then lands
+    `third.md` renamed `fourth.md` and `last.md` renamed `third.md`, with no check. `tessr sync` records neither line,
+    since `third.md` now holds `ADR-7`'s document. On a branch that renames `fourth.md` to `old.md`, `old.md` to
+    `third.md` and `third.md` to `fourth.md` in one commit, `check` refuses the three entries, whether that `sync` ran or
+    not. `ADR-5` ends at `old.md`, `ADR-6` at `third.md` and `ADR-7` at `fourth.md`.
 - **A text left beside its home.** With no change of names, each tree below gets one finding, `E-ENTRY-UNREGISTERED` at
   the file that holds the text, whose `next:` is `if it is <id>, moved: rename or delete <its file>, then: tessr relink
   <id> <that path>; if it is a new document: tessr adopt <that path> --plan`:
