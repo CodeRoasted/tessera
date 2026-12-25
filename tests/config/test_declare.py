@@ -129,7 +129,7 @@ def test_ac299_the_move_of_the_records_at_the_root_names_each_file_then_the_decl
         "mkdir -p docs/adr && git mv adr-001-use-adrs.md adr-002-configuration.md adr-017-simplify.md docs/adr/ && "
         "tessr setup declare docs/adr")
     assert move_command(root_records(["rfc-1-a b.md", "rfc-2-b.md"])[0], False) == (
-        'mkdir -p docs/rfc && mv "rfc-1-a b.md" rfc-2-b.md docs/rfc/ && tessr setup declare docs/rfc --key rfc '
+        'mkdir -p docs/rfc && mv -n "rfc-1-a b.md" rfc-2-b.md docs/rfc/ && tessr setup declare docs/rfc --key rfc '
         "--prefix RFC")
     assert move_command(root_records(["0001-a.md", "0002-b.md"])[0], True) == (
         "choose the folder and the prefix of these records: mkdir -p <folder> && git mv 0001-a.md 0002-b.md <folder>/ "

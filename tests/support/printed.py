@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -243,6 +244,21 @@ def stated(done) -> str:
 
 
 DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
+
+
+MISTAKE = "if this clear was a mistake: "
+SECOND_MISTAKE = "if this clear was a mistake, on an up-to-date main with nothing uncommitted: "
+CLEAR_UNDO = re.compile(r"git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff ([0-9a-f]{40}) ([0-9a-f]{40}) "
+                        r"-- (.+) \| git apply --index --whitespace=nowarn( && tessr setup hooks)?")
+
+
+def clear_undo(world, repo: Path, command: str, hooks: bool) -> list[str]:
+    """The files that `command`, the undo of a clear's first run as printed at the top and before its commit, names in
+    order: it patches the index that the clear left back to `HEAD`'s commit, and writes the hooks again with `hooks`."""
+    read = CLEAR_UNDO.fullmatch(command)
+    assert read and bool(read[4]) == hooks, command
+    assert (read[1], read[2]) == (world.git(repo, "write-tree"), world.git(repo, "rev-parse", "HEAD")), command
+    return sorted(shlex.split(read[3]))
 
 
 def plain(paths) -> list[str]:

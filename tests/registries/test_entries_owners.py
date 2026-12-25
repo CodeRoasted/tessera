@@ -150,8 +150,8 @@ def test_ac25_known_file_names_the_rename_route_by_owner_state(world):
     untracked = world.tessr(clone, "adopt", "docs/spec/SPEC-5-seven.md", "--json")
     error = one_error(untracked, "E-ADOPT-KNOWN", "docs/spec/SPEC-5-seven.md")
     assert error["next"] == ("nothing to adopt: the file is SPEC-5 at its recorded path; if it is another document, "
-                             "rename it and adopt it there: mv docs/spec/SPEC-5-seven.md <new name> && tessr adopt <new name> "
-                             "--plan"), error
+                             "rename it and adopt it there: mv -n docs/spec/SPEC-5-seven.md <new name> && tessr adopt <new "
+                             "name> --plan"), error
 
     tracked = world.tessr(clone, "adopt", "docs/spec/four.md", "--json")
     error = one_error(tracked, "E-ADOPT-KNOWN", "docs/spec/four.md")
@@ -232,7 +232,7 @@ def test_ac25_known_retired_file_names_the_new_number_route(world):
 
     world.git(clone, "rm", "-q", "--cached", "docs/spec/four.md")
     error = one_error(world.tessr(clone, "adopt", "docs/spec/four.md", "--json"), "E-ADOPT-KNOWN", "docs/spec/four.md")
-    assert error["next"] == full.replace("git mv docs/spec/four.md", "mv docs/spec/four.md"), error
+    assert error["next"] == full.replace("git mv docs/spec/four.md", "mv -n docs/spec/four.md"), error
     world.git(clone, "add", "docs/spec/four.md")
 
     assert world.tessr(clone, "retire", "--now", "SPEC-3", "--by", "SPEC-4").code == 0
@@ -242,7 +242,7 @@ def test_ac25_known_retired_file_names_the_new_number_route(world):
     assert error["next"] == succeeded, error
     world.git(clone, "rm", "-q", "--cached", "docs/spec/four.md")
     error = one_error(world.tessr(clone, "adopt", "docs/spec/four.md", "--json"), "E-ADOPT-KNOWN", "docs/spec/four.md")
-    assert error["next"] == succeeded.replace("git mv docs/spec/four.md", "mv docs/spec/four.md"), error
+    assert error["next"] == succeeded.replace("git mv docs/spec/four.md", "mv -n docs/spec/four.md"), error
 
     assert world.tessr(clone, "retire", "--now", "CHORE-2", "--force").code == 0
     error = one_error(world.tessr(clone, "adopt", "docs/chores.md#feed-the-cat", "--json"), "E-ADOPT-KNOWN",
