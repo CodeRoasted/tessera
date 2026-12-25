@@ -204,6 +204,28 @@ names that refusal. Change the Registry's names first, in a commit of its own.
 Before a clone creates the Ledger, `check` judges against this creation's projection on the Judged tree. `--json`
 names it under `projected`, the commit convergence will write once the declaration has landed.
 
+Without the Ledger, a name's number is only a count of the rows. A read that needs the number fetches first: `find`,
+`tessr status <key>`, `brief` and `resolve`. Offline it is refused `E-CHECK-LEDGER`, whose `next:` names the fetch and
+the start of the numbers, and `tessr status <key>` prints `counter unknown (ledgers not fetched)`. Once a fetch found no
+Ledger, in Local mode, and on a branch whose declaration has not landed, the read answers with the count, and `tessr
+status <key>` with none. `--json` then lists the Registry under `missing`, and a text that prints a number adds
+`notice[ledger]`.
+
+`tessr check` fetches too. When that fetch fails, it judges the files alone and says so with `notice[ledger]`: a retired
+name then reads as bound. It lists nothing under `missing` for a declaration that has not landed. `tessr kb export` and
+`tessr system graph` write no count: they are refused `E-CHECK-LEDGER`.
+
+In JSON, each object that holds a number so counted adds `"uncertain"`, the list of those numbers: `["WORD-1"]`. Never
+write one down, nor store it.
+
+In a fork, or when the Ledger was lost, read `tessr explain E-ALLOC-ABSENT` first: it says how to reach the Ledger that
+gave the numbers. Only where nobody ever started them does their owner run `tessr setup converge`.
+
+Your clone may also hold a Ledger older than the file. When you ask `find` or `tessr status <key>` for a name it does
+not hold, the answer leaves the name out and says so, with `notice[ledger]` and, in JSON, `"unregistered"`: the
+Registry, the names and the `next:`, which is `tessr system fetch`, then the adoption if the name is still unbound.
+`brief` refuses such a name with the same two steps.
+
 ### 5.3. A Registry declared, edited or removed
 
 Such a change is judged with its own configuration (UGD-7.1), and each part has its Ledger act before the commit lands.
