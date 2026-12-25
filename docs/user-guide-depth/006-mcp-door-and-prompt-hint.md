@@ -715,7 +715,7 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
   the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
   that gained a numbered document since its declaration. On one engine, a fetch that succeeded is queued again only once
-  the Default branch has moved in the clone.
+  the Default branch has moved in the clone, or once the remote or its URL has changed.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
   view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
   `refs/tessera/` alone.
