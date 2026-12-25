@@ -17728,9 +17728,14 @@ the withheld things alone, each form below written at each place below gives equ
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each
   under its way out: a line of a file; the history; the name of a shown thing; the configuration. `next:` is the way out
-  of the first place listed. `--plan` lists the same groups, and `--json` gives each place the keys `root`, `path`,
-  `line`, `field`, `literal` and `group`, `null` where it has none, `group` being `text`, `history`, `name` or
-  `configuration`.
+  of the first place listed. `--plan` lists the same groups, every place in one run. Beside a
+  withheld `docs/priv/011-ci.md` and `docs/priv/012-start.md`, the shown files `011-ci-action.md` of `ADR-11` and
+  `012-start-here.md` of `ADR-12`, in `docs/adr`, are both listed by one refusal and by one plan under
+  `rename it, or exclude the Entry`, indented by two blanks, the first as
+  `ADR-11  docs/adr/011-ci-action.md  holds 011-ci`; in `--json` its `field` is `path`, its `path`
+  `docs/adr/011-ci-action.md`, its `line` `null` and its `literal` `011-ci`. `--json` gives
+  each place the keys `root`, `path`, `line`, `field`, `literal` and `group`, `null` where it has none, `group` being
+  `text`, `history`, `name` or `configuration`.
 - **Each `next:` runs as printed.** On a repository with a hit in each group, and in a shown Registry's title, path and
   key, a loop makes the edit the words of the `next:` ask for, with `tessr registry move` for the path, runs its command
   in a shell as printed, finds the place gone from the plan, and commits. The `next:` for the view's own name holds no

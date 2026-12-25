@@ -762,14 +762,16 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     lines, and refuses nothing. In `--json` they are `unrefused`, each `{"address", "title", "lines"}`, in the graph's
     order. The export prints the same list before it writes (section 2.8).
   - **In `--json`, a place has six keys**, all present in each: `root`, the shown Entry's Address, `null` for the
-    configuration's and the policy file's; `path` and `line`, or `field` where the place has no line, the others `null`;
-    `literal`, the withheld thing as the repository writes it; and `group`, `text`, `history`, `name` or
-    `configuration`, in the order of the table below. The field of a string of the configuration or of the policy file
-    is its dotted key: `registries.adr.title`, `project.name`, `views.public.repository`, and `registries.adr` and
-    `views.public` for a Registry's key and the view's name.
-  - **The refusal says what to do, by kind of place.** The places are listed in four groups, in this order, each under
-    its way out, and `next:` is the one of the first place listed. `<again>` is `tessr kb export <view>`, with `--policy
-    <file>` and `--tree <rev>` when the command had them, `--tree` in the second and third groups alone:
+    configuration's and the policy file's; `path` and `line`, or `field` where the place has no line, the others `null`,
+    but for a shown file's path, whose `field` is `path` and whose `path` is that path, whole; `literal`, the withheld
+    thing as the repository writes it; and `group`, `text`, `history`, `name` or `configuration`, in the order of the
+    table below. The field of a string of the configuration or of the policy file is its dotted key:
+    `registries.adr.title`, `project.name`, `views.public.repository`, and `registries.adr` and `views.public` for a
+    Registry's key and the view's name.
+  - **The refusal says what to do, by kind of place.** The places are listed, all of them at once, in the refusal as in
+    `--plan`, in four groups, in this order, each under its way out, and `next:` is the one of the first place listed.
+    `<again>` is `tessr kb export <view>`, with `--policy <file>` and `--tree <rev>` when the command had them, `--tree`
+    in the second and third groups alone:
 
     | The group | The place | Its way out, over the group | `next:` |
     |---|---|---|---|
@@ -781,6 +783,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     | | a Registry's key, which no command renames | leave the Registry out | `add "<key>" to exclude under [views.<view>] in <policy file>, then run: <again> --plan` |
     | | the policy file: the view's name, `repository` or `open` | rewrite the view | `rewrite [views.<view>] in <policy file>, then run: <again> --plan`, and for the view's name `rename [views.<view>] in <policy file>, then plan the view by its new name`, with no command |
 
+    - A shown file's path is listed whole, with the withheld name that stands in it,
+      `<root>  <path>  holds <literal>`: `UGD-11  docs/user-guide-depth/011-ci-action.md  holds 011-ci`, where
+      `011-ci.md` is withheld. Registries that number documents on the same subjects meet it often, and one run names
+      every file to rename or exclude.
     - Under `redact`, the first group also says that `dangling = "remove"` lets an Address, a name and a title stay,
       and never a path: the way out when the titles are commands or common phrases.
     - Under `block`, an Entry excluded so may leave citations that name it. The next plan lists them, and
