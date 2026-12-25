@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F4 (`origin/claudia/epic-orders`, 23:36 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 23:38 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -59,6 +59,10 @@ history shows that one section ever stood at that address. The smallest of three
     body literally; where several reasons hold, a history that cannot be read whole comes first, then the order of the
     list in ADR-33's section 2.6.3.
 
+12. **The bound of 60 s holds only once `epic/hostile-files--markdown` is in** (order F5): `fix` never interrupts the parse
+    of one document, and that epic makes every reader linear in this same release. It lands before us, and our last run
+    is made on a tree that holds it.
+
 ## Changes outside this epic's files
 
 As of `epic/foreign-citations--build` b29b85ad. Our own file is `citations/foreign_history.py`.
@@ -99,13 +103,7 @@ once (1,486 citations), whose answer was not understood.
 
 ## Questions for the owner
 
-5. **May `fix` give up its 60 s for one hostile document?** A 160 KB title made of `[a](`, in an old version, keeps the
-   parser busy for minutes. Today `fix` stops that parse by force from another thread (61.5 s in the trial). `check` has the
-   same weakness at the scope's tip, with no bound: 30,000 bytes of it make each `check` take 31 s on main. A stated limit
-   ("the parse of one document is never interrupted, as in `check`") would remove the thread and its code; the real repair
-   is in the parser, for both, outside this epic. It is a limit of security, so it is not mine to take.
-   Recommendation: remove the forced stop, state the limit, and repair the parser in a piece of its own. Until an answer,
-   the forced stop stays, with a test.
+None open. Questions 1 to 5 were answered by the orders F1 to F5.
 
 ## Next step
 
