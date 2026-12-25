@@ -5,6 +5,7 @@ before the remote was rewound, take their numbers."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -12,10 +13,11 @@ from pathlib import Path
 import pytest
 
 from support.environment import CALLER, ended, left_running, real_git, script, stopped
+from support.marks import LOCKED_SECONDS, Marks, Steps
 from support.view import ok
 from support.world import FETCH_LEDGERS, WAIT_SECONDS
-from test_engine_marks import LOCKED_SECONDS, Marks, Steps, pytestmark  # noqa: F401
 
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 READS = {"status": ("status", "dec")}
 """`brief` reads the marks once, before it reads the tree, and `find` tells the tree's Entries alone."""
 TWICE = [("mint", "dec", "Of one shell"), ("mint", "dec", "Of another shell")]

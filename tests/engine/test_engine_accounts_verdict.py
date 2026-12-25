@@ -7,8 +7,8 @@ import json
 
 import pytest
 
+from support.accountsecret import Secret
 from support.accounts import ROOT, Accounts, lines, refused
-from test_engine_accounts_texts import Secret
 
 HOOKED = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "what does DEC-1 say?"}).encode()
 OPENING = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
