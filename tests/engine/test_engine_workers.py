@@ -292,13 +292,13 @@ def test_ac249_a_blame_on_a_request_s_thread_is_refused_as_a_defect(world):
     from tessr.foundation.gitio import Git
 
     repo = fixture(world)
-    git = Git(repo).history()
+    git, tip = Git(repo), world.git(repo, "rev-parse", "HEAD")
     attributor = identity.Attributor(git, None, ["SPEC"], identity.Shallow.read(git))
     with pytest.raises(TesseraError) as raised:
-        attributor.blame("docs/plan.md", [3], ["HEAD"])
+        attributor.blame("docs/plan.md", [3], [tip])
     [found] = raised.value.diagnostics
     assert (found.code, found.message) == ("E-ENGINE-INTERNAL", "a blame ran outside the engine's attribution pool"), (
         raised.value)
     identity.POOL.size(connections.capacity().workers)
-    on_pool = identity.POOL.run([lambda: attributor.blame("docs/plan.md", [3], ["HEAD"])])
+    on_pool = identity.POOL.run([lambda: attributor.blame("docs/plan.md", [3], [tip])])
     assert on_pool[0] and on_pool[0][0].final == 3, on_pool
