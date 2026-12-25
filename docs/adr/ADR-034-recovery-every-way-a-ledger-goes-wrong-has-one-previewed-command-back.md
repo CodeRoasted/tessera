@@ -1111,8 +1111,8 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   its 7 drafted acts there: tessr sync`, `its drafted act` for one, in place of `; land that commit on main (merge or
   pull request)`, which stays where it holds none. Under the policy (section 2.11.4), where the validation is the
   one writer on the Default branch too, the `endings:` line ends `the validation on main records them after the
-  landing`, and the clause ends `then validate its 7 drafted acts there: tessr draft stop --plan`. After the landing,
-  the notice of ADR-26.2.24.13 names each line the Default branch's sync has not recorded.
+  landing`, and the clause ends `then validate its 7 drafted acts there: git fetch origin && tessr draft stop --plan`.
+  After the landing, the notice of ADR-26.2.24.13 names each line the Default branch's sync has not recorded.
 - **The three commits stay**, each carrying one thing a reviewer reads: the line's commit, which makes the mode a fact
   of the branch that `HEAD` states (section 2.11.3); the validation's; and the commit of the Moves file after the
   Default branch's sync deleted its recorded lines. That third commit is not drafting's: every drafted ending has

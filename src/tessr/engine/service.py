@@ -18,6 +18,7 @@ from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from functools import cache, partial, wraps
 from dataclasses import dataclass, field, replace
+from itertools import islice
 from datetime import date
 from importlib import resources
 from pathlib import Path
@@ -75,6 +76,7 @@ from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           mapped, names as naming_rows)
+from ..registries.held_head import Held, Known, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
@@ -442,7 +444,10 @@ def _folded(requests: list[MintRequest], owners: list[int],
         elif refused is not None:
             folded.append(refused)
         elif request.also:
-            folded.append({**mine[0], "also": mine[1:]})
+            stepped = [item for outcome in mine for item in outcome.get("passed_over", ())]
+            folded.append({**mine[0], "also": [{key: value for key, value in outcome.items() if key != "passed_over"}
+                                               for outcome in mine[1:]],
+                           **({"passed_over": stepped} if stepped else {})})
         else:
             folded.append(mine[0])
     return folded
@@ -1253,6 +1258,8 @@ class _Grant:
     provisional: str | None = None
     """The Provisional id of a drafted adoption's `draft` line (ADR-34.2.9), which the grant records in the `map`."""
     path: str | None = None
+    kept: int | None = None
+    """The number that a Ledger head this clone holds gave the draft, and that it keeps (ADR-2.2); None for none."""
 
 
 @dataclass
@@ -1286,6 +1293,8 @@ class _Layout:
     and grants nothing."""
     consumed: dict[str, set[int]]
     finals: dict[str, list[tuple[str, int, bool]]]
+    passed: dict[str, frozenset[int]]
+    """The numbers the grants of each registry step over (`_passed`), as `finals` gives them."""
     edits: _Edits = field(default_factory=_Edits)
     stale: list[tuple[Citation, str]] = field(default_factory=list)
 
@@ -1301,11 +1310,12 @@ class _Layout:
 
     def gaps(self, counters: dict[str, int]) -> list[dict[str, Any]]:
         """Each run of numbers above a registry's counter on record and below the counter the sync leaves that no grant takes, a
-        stated number having skipped them: `{"registry", "prefix", "from", "to"}`, the prefix the desired state
+        stated number having skipped them, those that a held head records aside (`passed`): `{"registry", "prefix", "from", "to"}`, the prefix the desired state
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
         return [{"registry": key, "prefix": self.grants[key][0].registry.prefix, "from": first, "to": last}
                 for key, finals in self.finals.items()
-                for first, last in converge.skipped_runs(counters[key], (number for _, number, fresh in finals if fresh))]
+                for first, last in converge.skipped_runs(counters[key], [
+                    *(number for _, number, fresh in finals if fresh), *self.passed[key]])]
 
     def drafted(self) -> list[tuple[_Grant, str, str]]:
         """Each draft grant, its final id and its final path."""
@@ -1463,8 +1473,55 @@ def _draft_taken(layout: _Layout, items: list[_Grant], numbered: list[tuple[str,
 
 
 def _claimed(grants: list[_Grant]) -> frozenset[int]:
-    return frozenset(grant.candidate.number for grant in grants
-                     if grant.candidate is not None and grant.candidate.number is not None)
+    """The numbers that `grants` take of themselves, none that the counter gives: those their candidates state, and those
+    their drafts keep (`_keeping`)."""
+    return frozenset(number for grant in grants for number in (
+        grant.candidate.number if grant.candidate is not None else None, grant.kept) if number is not None)
+
+
+def _keeping(allocator: Allocator, registry: Registry, grants: list[_Grant], head: ledger.LedgerHead) -> None:
+    """Give each draft of `grants` that a Ledger head this clone holds granted the number it had there (`_Grant.kept`,
+    ADR-2.2): but one that `head` records, that a floor covers or that another of `grants` takes."""
+    for grant in grants:
+        grant.kept = None
+    drafted = [(grant, grant.name if grant.kind == movesfile.DRAFT else grant.provisional) for grant in grants
+               if (grant.candidate is None or grant.candidate.number is None)
+               and drafts.given(head, grant.name, None, registry.declared_form) is None]
+    held = allocator.held(registry, head, whole=True) if drafted else Held()
+    if not held.heads:
+        return
+    recorded, floor = head.by_number(), allocator.floors(allocator.listed()).get(registry.prefix)
+    for grant, provisional in drafted:
+        number = held.drafted(provisional, registry.declared_form) if provisional is not None else None
+        if number is not None and number not in recorded and number not in _claimed(grants) \
+                and (floor is None or number > floor.counter):
+            grant.kept = number
+
+
+def _start(allocator: Allocator, registry: Registry, grants: list[_Grant], head: ledger.LedgerHead) -> int:
+    """The number above which the counter gives those `grants` do not take of themselves: the counter on record, or the
+    greatest number that landed above it where one of `grants` takes it, since it claims it first (ADR-2.2)."""
+    counter, landed = allocator.counter(registry, head), allocator.landings.of(registry.key)
+    above = landed.above(counter) if landed is not None else None
+    return above if above in _claimed(grants) else counter
+
+
+def _stating(allocator: Allocator, registry: Registry, candidates: list[adoption.Candidate],
+             head: ledger.LedgerHead | None) -> Held:
+    """The held heads an adoption of `candidates` on `head` is judged against (ADR-2.2): every one where a candidate states
+    a number that `head` does not record."""
+    recorded = head.by_number() if head is not None else {}
+    return allocator.held(registry, head, whole=any(
+        candidate.number is not None and candidate.number not in recorded for candidate in candidates))
+
+
+def _passed(allocator: Allocator, registry: Registry, grants: list[_Grant], numbered: list[tuple[str, int, bool]],
+            head: ledger.LedgerHead) -> frozenset[int]:
+    """The numbers that `grants`, given `numbered` on `head`, step over (`Allocator.passed`)."""
+    claimed = _claimed(grants)
+    given = [number for _, number, fresh in numbered if fresh and number not in claimed]
+    return allocator.passed(registry, head, given, _start(allocator, registry, grants, head)) - claimed if given \
+        else frozenset()
 
 
 _TEMPORARY = re.compile(r"(?:^|/)\.[^/]*\.\d+\.\d+\.tmp$")
@@ -1497,12 +1554,11 @@ def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], he
               ) -> list[tuple[str, int, bool]]:
     """Each grant's final id and number against `head`, in grant order, and whether this sync grants it: a draft the
     head's map records keeps its id, and its path (`_Grant.path`); a candidate whose name or row states a number keeps it wherever its line sits, as
-    `adopt` gives it; every other grant takes the next number above the counter on record (`Allocator.counter`),
-    consecutive around the numbers candidates state, or above the greatest number that landed above that counter where a
-    candidate states it, since its adoption claims it first (ADR-2.2)."""
-    stated, counter, landed = _claimed(grants), allocator.counter(registry, head), allocator.landings.of(registry.key)
-    above = landed.above(counter) if landed is not None else None
-    numbers = following(above if above in stated else counter, stated | registry.reused_numbers)
+    `adopt` gives it; a draft that a Ledger head this clone holds granted keeps the number it had there (`_keeping`); every
+    other grant takes the next number above the one they start from (`_start`), consecutive around the numbers the others
+    take and those a held head records (ADR-2.2)."""
+    _keeping(allocator, registry, grants, head)
+    numbers: Iterator[int] | None = None
     kept, out = allocator.kept(head), []
     for grant in grants:
         grant.path = None
@@ -1518,7 +1574,9 @@ def _numbered(allocator: Allocator, registry: Registry, grants: list[_Grant], he
         if grant.candidate is not None and grant.candidate.number is not None:
             number = grant.candidate.number
         else:
-            number = next(numbers)
+            numbers = numbers or giving(_start(allocator, registry, grants, head), registry, allocator.held(registry, head),
+                                        _claimed(grants))
+            number = grant.kept if grant.kept is not None else next(numbers)
         out.append((registry.entry_id(number), number, True))
     return out
 
@@ -1863,6 +1921,13 @@ def _put_back_json(absent: Iterable[Absent]) -> list[dict[str, str]]:
     return [{"registry": item.registry, "ledger": item.head} for item in absent]
 
 
+def _prefixes(state: DesiredState, keys: frozenset[str]) -> frozenset[str]:
+    """Every prefix, former ones included, of the registries `keys`, the Global registry among them."""
+    declared = [*state.registries.values(), *([state.names] if state.names is not None else [])]
+    return frozenset(prefix for registry in declared if registry.key in keys
+                     for prefix in (registry.prefix, *registry.former))
+
+
 def _held(held: naming_rows.Creation | TesseraError) -> Callable[[], naming_rows.Creation]:
     """`held`, a creation read, as `checking.project` reads it: the creation, or its refusal raised again."""
 
@@ -2124,17 +2189,20 @@ class Service:
         self._lazy_paused_until = float("-inf")
         # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
         # or running, None when none is, with its deadline, a `time.monotonic()` instant, and the future its end
-        # answers, which an MCP read waits on (`session_wait`); and whether one succeeded, which ends the case for this
-        # engine. A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
+        # answers, which a read waits on (`session_wait`). What a success answers for is the runtime's
+        # (`Runtime.answers`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
         self._session_lock = threading.Lock()
         self._session_queued: str | None = None
         self._session_deadline = float("-inf")
         self._session_ended: Future[bool] | None = None
-        self._session_fetched = False
         self.history_git = self.git.history()
         self.worktree = worktree
         self.retry_seconds = retry_seconds
         self.pace: dict[str, Pace] = {}
+        self.ledger_commits: Memo[str, Said | None] = Memo()
+        self.ledger_search: Memo[str, tuple[tuple, tuple[str, ...]]] = Memo()
+        self.unserved_heads: Memo[str, bool] = Memo()
+        """With the two above, what `_known_heads` hands to each command (ADR-2.2)."""
         self.runtime = Runtime(self.git.git_dir())
         self.index = DerivedIndex(self.runtime.dir, cache_bytes=cache_bytes)
         self.limit = capacity()
@@ -2185,6 +2253,7 @@ class Service:
         self._operation.coordinate = None
         self._operation.read = False
         self._operation.seen = {}
+        self._operation.passed = {}
         MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
@@ -2238,11 +2307,11 @@ class Service:
         return self._configured(self._reach(tree_label, overlay, git, opened, read=read))
 
     def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
-               opened: Tree | None = None, observed: bool = False, read: bool = False) -> checking.Reach:
+               opened: Tree | None = None, observed: bool = False, read: bool = False, fetches: bool = False) -> checking.Reach:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
         `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
-        `judged` reads it."""
-        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._ledgers_read, overlay,
+        `judged` reads it; `fetches`, a run that makes its own fetch, and reads that one alone (ADR-22.2.5)."""
+        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._view_reader(fetches), overlay,
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
@@ -2298,7 +2367,11 @@ class Service:
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
-                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state))
+                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state),
+                         known=self._known_heads())
+
+    def _known_heads(self) -> Known:
+        return Known(self.ledger_commits, self.ledger_search, self.unserved_heads)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
@@ -2307,6 +2380,17 @@ class Service:
         (`advance`) reads no object."""
         return [move for (local_mode, remote), heads in sorted(getattr(self._operation, "seen", {}).items()) if heads
                 for move in allocator_advances(self.git, self.runtime, remote, local_mode, heads)]
+
+    def _step_over(self, registry: Registry | GlobalRegistry, runs: Iterable[Passed]) -> None:
+        """Keep `runs`, which an act or a plan of this operation steps over in `registry`, for its answer (`_passed_over`)."""
+        kept = getattr(self._operation, "passed", {})
+        kept.update({(registry.key, run): registry for run in runs})
+
+    def _passed_over(self, state: DesiredState) -> dict[str, Any]:
+        """The field of an answer that says each number its operation stepped over (ADR-2.2), once."""
+        kept = getattr(self._operation, "passed", {})
+        return passed_over(state.remote, [(kept[key, run], [run]) for key, run in sorted(
+            kept, key=lambda item: (item[0].encode("utf-8", "surrogateescape"), item[1].first))])
 
     def advance(self, moves: list[Any]) -> dict[str, Any]:
         """Rule 2 of the High-water mark (ADR-2.2), a job of the serial queue, as every mark moves: each of `moves`
@@ -2394,7 +2478,7 @@ class Service:
         view = {} if state.local_mode else allocator.fetched_view()
         if apply:
             self._level_marks(state, view)
-        allocator.before = view
+        allocator.before, allocator.asks = view, True
         try:
             return allocator.fetch(), ()
         except Gone as refused:
@@ -2473,6 +2557,21 @@ class Service:
         found = {key: read[view[key]] if key in view else None for key in state.registries}
         return {key: head if head is not None and head.registry == key else None for key, head in found.items()}
 
+    def _view_reader(self, fetches: bool) -> Callable[[DesiredState], checking.LedgerView]:
+        """How a read's run reads the ledgers: the engine's last fetch answers where it does (`_answered_view`), and never
+        for a run that makes its own (`fetches`, ADR-22.2.5)."""
+        return self._ledgers_read if fetches else self._answered_view
+
+    def _answered(self, state: DesiredState) -> bool:
+        """Whether the engine's last fetch of the ledgers answers for `state` (`Runtime.answers`), a state read with no
+        default branch located included, whose coordinate is none of a default branch's."""
+        return self.runtime.answers(state.remote, state.coordinate if state.default_branch else None)
+
+    def _answered_view(self, state: DesiredState) -> checking.LedgerView:
+        """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
+        them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
+        return replace(self._ledgers_read(state), answered=self._answered(state))
+
     def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers and the floors a judgement reads, as last fetched (or local)."""
         allocator = self.allocator(state)
@@ -2485,12 +2584,12 @@ class Service:
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
-    def _judged_view(self, state: DesiredState, tree: Tree) -> dict[str, ledger.LedgerHead | None]:
-        """The ledger heads `tree` is judged against, as `check` judges it: an absent ledger's projection where
-        it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
+    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False) -> dict[str, ledger.LedgerHead | None]:
+        """The ledger heads `tree` is judged against, as `check` judges it, by a read's view where one `reads`
+        (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
         reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._ledgers_read(state))
+        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -2534,7 +2633,8 @@ class Service:
         pending = self._pending(state, heads, tree)
         registries = []
         unfetched = not (observed or listed.lost or checking.fetched(state, view))
-        projection = (checking.project(self.git, self.index, state, tree, self._ledgers_read(state), observed=observed)
+        projection = (checking.project(self.git, self.index, state, tree,
+                                       self._view_reader(refresh is not None)(state), observed=observed)
                       if not unfetched and not listed.lost and any(key not in view for key in state.registries) else None)
         for key, reg in state.registries.items():
             commit, head = view.get(key), heads[key]
@@ -2623,12 +2723,14 @@ class Service:
         ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08), and the listing of the view that Ledger view was
         read from (`Allocator.trusted`), which holds its floor refs too, and each Ledger `status` leaves out as lost:
         `refresh`, the CLI door's lazy fetch, run once
-        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; never from another
-        door."""
+        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; from another door,
+        the engine's last fetch, where it answers (`_answered`)."""
         state = self.desired()
         listed = self.allocator(state).trusted()
         view = self.allocator(state).local_view(listed.refs)
-        if refresh is None or checking.fetched(state, view) or refresh() is None:
+        if refresh is None:
+            return state, view, self._answered(state), listed
+        if checking.fetched(state, view) or refresh() is None:
             return state, view, False, listed
         state = self.desired()
         listed = self.allocator(state).trusted()
@@ -2924,7 +3026,8 @@ class Service:
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
-        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, self._ledgers_read,
+        ledgers = self._view_reader(lazy)
+        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, ledgers,
                                                   buffers, proposed, fetched, first=first, history=history,
                                                   editor=editor, looked=fetched and self.runtime.has_fetched()))
         asked = judged.errors
@@ -2941,7 +3044,7 @@ class Service:
                                                       judged.snapshot.coordinate):
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
-                git, self.index, tree_label, changed, self._cache, self._ledgers_read, buffers, proposed, True,
+                git, self.index, tree_label, changed, self._cache, ledgers, buffers, proposed, True,
                 snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
@@ -3136,7 +3239,7 @@ class Service:
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
@@ -3171,24 +3274,27 @@ class Service:
     def hint(self, text: str, tree_label: str) -> dict[str, Any]:
         """`POST /v1/hint` (ADR-22): the declared addresses a prompt names, in the judged tree (the working
         tree), stamped with that tree's coordinate; reads the ledgers as last fetched, writes nothing, and never
-        writes or logs the prompt's text. A clone that shows no fetch of the ledgers (`checking.fetched`), or of one
-        (`checking.never_fetched`), gets the `unfetched` answer before any projection; a Global registry whose creation is not read yet gets `reading`
+        writes or logs the prompt's text. Where a fetch could bring declared Ledgers (`checking.never_fetched`), the
+        answer is `unfetched`: before any projection where the clone holds none, else with no item of their registries,
+        the Global registry's creation then left unread; a Global registry whose creation is not read yet gets `reading`
         (`_hint_creation`, ADR-22.2.4)."""
         with self._hint_prompts:
             self._hint_answering += 1
         try:
             tree, state, _ = self.judged(tree_label, read=True)
             coordinate = checking.stamp(self.git, tree, state)
-            view = self._ledgers_read(state)
-            if not checking.fetched(state, view.refs) or checking.never_fetched(self.git, self.index, state, view):
+            view = self._answered_view(state)
+            unread = checking.never_fetched(self.git, self.index, state, view)
+            if unread and not checking.fetched(state, view.refs):
                 return {"coordinate": coordinate, **hints.unfetched(text)}
-            creation, named = self._hint_creation(state, tree, view, coordinate)
+            creation, named = ((_unread, False) if state.names is not None and state.names.key in unread
+                               else self._hint_creation(state, tree, view, coordinate))
             projection = checking.project(self.git, self.index, state, tree, view, creation=creation)
             if projection.shallow is not None:
                 raise TesseraError(projection.shallow)
             graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
             return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named,
-                                                           state.scope)}
+                                                           state.scope, _prefixes(state, unread))}
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1
@@ -3333,12 +3439,12 @@ class Service:
     def kinds(self) -> dict[str, Any]:
         """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
         and row counts by state from its ledger as last fetched (or local), the address forms it serves, and
-        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2), null, as its counter, where this
-        clone never fetched its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
+        `highest`, the last Address `list` gives of it in the default tree (ADR-12.2), null, as its counter, where a
+        fetch could bring its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
-        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree))
-        unread = checking.never_fetched(self.git, self.index, state, self._ledgers_read(state))
+        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree, reads=True))
+        unread = checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         return {"registries": [{**row, "highest": None} if row["registry"] in unread else row
                                for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration}
 
@@ -3379,14 +3485,14 @@ class Service:
         """`tessr status <registry> [--tree …] [--offset n]` (`POST /v1/registry`, ADR-26.2.4): the Registry's row as
         `kinds` lists it, as `kind`, then its numbers as `list` lists them, both read from the one configuration the
         judged tree selects, under one stamp, whose `ledger_digest` names the Ledger heads its counter and its states
-        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once when the view shows that this
-        clone never fetched the Registry's Ledger (`checking.Reach.never_fetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
+        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once where a
+        fetch could bring the Registry's Ledger (`checking.Reach.never_fetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
         2026-12-08); where nothing does, the counter is unknown, `null`, the counts `null`, no number is listed,
         `fetched` is false and `next` the fetch, then this `status` again. A Registry whose Ledger is absent is read
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
-        reach = self._reach(tree_label, read=True)
+        reach = self._reach(tree_label, read=True, fetches=refresh is not None)
         if reach.readable and reach.never_fetched(key) and refresh is not None and refresh() is not None:
             reach = self._reach(tree_label, observed=True, read=True)
         tree, state, configuration = self._configured(reach)
@@ -3467,8 +3573,8 @@ class Service:
         do not declare is refused with the tree's configuration alone read. The tree is then judged as `list` judges
         it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
         its `max_results`, and the last hits left out until the answer fits its `max_bytes`. It needs the Ledger of
-        the Registry it names, or every declared one's (`_needed_view`, ADR-22.2.5). Reads only: it writes no file, no
-        Ledger and no ref, and never fetches."""
+        the Registry it names, or every declared one's (`_needed_view`, ADR-22.2.5). Reads only: it writes no file and
+        no Ledger, and the engine fetches before it only as ADR-22.2.5 says (`_fetched_first`)."""
         reach = self._reach(str(body.get("tree", self.default_tree)), read=True)
         tree, state, configuration = self._configured(reach)
         declarations = _declarations(state)
@@ -3533,14 +3639,14 @@ class Service:
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
         tree, state, _ = self.judged(WORKTREE, _buffers(overlay), read=True)
-        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
 
     def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> briefing.Graph:
         """`_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
         as `brief` of it is; an Address of a foreign scope names none here."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        heads = (self._judged_view(state, tree) if foreign_scopes.foreign_argument(address, state) is not None
+        heads = (self._judged_view(state, tree, reads=True) if foreign_scopes.foreign_argument(address, state) is not None
                  else self._read_view(reach, foreign_scopes.own_argument(address, state),
                                       f"tessr brief {operand(address)}"))
         return briefing.Graph(self.git, self.index, state, tree, heads)
@@ -3572,7 +3678,8 @@ class Service:
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
         (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
-        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
+        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); what the engine's last fetch
+        answers for (`Runtime.answered`, ADR-22.2.5); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
         (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
@@ -3635,6 +3742,7 @@ class Service:
         _keyed(digest, *_named_item(self.worktree, movesfile.MOVES_FILE))
         _keyed(digest, *_named_item(self.worktree, REGISTRIES_FILE))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
+        _keyed(digest, b"answered", json.dumps(self.runtime.answered).encode())
         for path, data in buffered:
             _keyed(digest, b"buffer", path)
             _keyed(digest, b"bytes", data)
@@ -3660,7 +3768,7 @@ class Service:
         the default branch they name cannot be read (it is absent, or holds no `.tessera/`, as on a branch that adds
         Tessera before it lands), whichever configuration code that read carries (AC-83). A readable working tree
         is judged against the ledger heads of the reach's own projection, as `check` judges it."""
-        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._ledgers_read, buffers, read=True)
+        reach = checking.Reach(self.git, self.index, WORKTREE, self._cache, self._answered_view, buffers, read=True)
         try:
             tree, state, _ = self._configured(reach)
         except TesseraError as exc:
@@ -3680,7 +3788,7 @@ class Service:
                     raise
                 return None, reach
             tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git), buffers)
-            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree)), reach
+            return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True)), reach
         return briefing.Graph(self.git, self.index, state, tree, reach.projection.heads), reach
 
     def _at(self, graph: briefing.Graph, body: dict[str, Any]) -> tuple[briefing.Graph, str, int, int, str]:
@@ -4434,7 +4542,8 @@ class Service:
         run = LazyFetch(None if overlay else refresh)
 
         def first() -> tuple[checking.Reach, Tree, DesiredState, dict[str, Any]]:
-            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True)
+            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True,
+                                fetches=refresh is not None and not overlay)
             return reach, *self._configured(reach)
 
         reach, tree, state, configuration = run.reading(first)
@@ -4537,18 +4646,18 @@ class Service:
         self._lazy_paused_until = self.clock() + LAZY_FETCH_PAUSE_SECONDS
 
     def session_asked(self) -> tuple[str | None, bool]:
-        """`POST /v1/session` (ADR-22.2.5), and an MCP read in a clone that never fetched its ledgers, read on the
+        """`POST /v1/session` (ADR-22.2.5), and a read that waits for the session's fetch, read on the
         request's thread: the remote the session's fetch fetches from, and whether this request queues it, its deadline
         `SESSION_FETCH_SECONDS` from now. The one already queued or running is answered again and queues nothing,
-        so a request sent again after a lost answer queues no second fetch. None, and nothing queued, once one
-        succeeded on this engine, while the lazy fetch is paused (`lazy_fetch_paused`), and where the clone shows the
-        ledgers fetched (`_shows_fetched`). An allocator remote that is no remote of the clone's own git configuration
+        so a request sent again after a lost answer queues no second fetch. None, and nothing queued, while the lazy
+        fetch is paused (`lazy_fetch_paused`), and where no fetch could bring a declared Ledger that the clone lacks
+        (`_shows_fetched`). An allocator remote that is no remote of the clone's own git configuration
         is refused `E-CONFIG-SOURCE` before anything is queued (`fetch_coordinate`): a name the clone lacks fetches
         nothing, and no committed file can name a URL or an option."""
         with self._session_lock:
             if self._session_queued is not None:
                 return self._session_queued, False
-            if self._session_fetched or self.lazy_fetch_paused():
+            if self.lazy_fetch_paused():
                 return None, False
         located = fetch_coordinate(self.git)
         if self._shows_fetched():
@@ -4562,17 +4671,18 @@ class Service:
         return located.remote, True
 
     def _shows_fetched(self) -> bool:
-        """Whether the clone shows the ledgers fetched: the hint's `unfetched` test (`checking.fetched`), which Local
-        mode always passes, over the configuration that judges the working tree and the declared ledgers in the view; a
-        lost Ledger shows it, since this clone saw its head, and the read that follows names the fetch.
-        It reads the view's refs alone, never the heads, floors and purges a judgement reads (`_ledgers_read`), whose
-        refs are the same."""
+        """Whether no fetch could bring a declared Ledger that the clone lacks: the hint's `unfetched` test
+        (`checking.never_fetched`), which Local mode always passes, over the configuration that judges the working tree;
+        a lost Ledger shows it, since this clone saw its head, and the read that follows names the fetch.
+        Where the clone lacks none, it reads the view's refs alone, never the heads, floors and purges a judgement reads
+        (`_ledgers_read`)."""
         try:
             _, state, _ = self.judged("worktree", read=True)
-            view = self.allocator(state).local_view()
+            if state.local_mode or self.allocator(state).local_view().keys() >= set(state.ledger_keys()):
+                return True
+            return not checking.never_fetched(self.git, self.index, state, self._answered_view(state))
         except LedgerLost:
             return True
-        return checking.fetched(state, view)
 
     def cold_scan(self) -> None:
         """The cold Citation scan of the working tree at HEAD, made beside the session's fetch in a clone that never
@@ -4647,7 +4757,7 @@ class Service:
             IN_FLIGHT.release("nodes", list(pending.values()))
 
     def session_wait(self) -> None:
-        """An MCP read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than
+        """A read's wait for the session's fetch queued or running (ADR-22.2.5): until it ends, and no later than
         its own deadline; at once when none is."""
         with self._session_lock:
             ended, deadline = self._session_ended, self._session_deadline
@@ -4662,7 +4772,7 @@ class Service:
         """The session's fetch (ADR-22.2.5), a job of the serial queue: the ledgers, the reset refs and the floors of
         `remote`, as the lazy fetch fetches them (`Allocator.fetch_within`), never a scope, branch or tag, git given
         what remains before the deadline `session_asked` set, with no prompt, askpass or credential dialog
-        (`Git.noninteractive`). True when they were fetched, which ends the case for this engine. False, fetching
+        (`Git.noninteractive`). True when they were fetched. False, fetching
         nothing, where a command queued ahead of it has fetched them since (`_shows_fetched`), or where the
         remote changed since it was queued; and False, starting the lazy fetch's pause (`pause_lazy_fetch`), when
         git failed or passed the deadline (`fetch_within`, which starts no git with none of it left, the case of a job
@@ -4682,7 +4792,6 @@ class Service:
         finally:
             with self._session_lock:
                 self._session_queued = None
-                self._session_fetched = self._session_fetched or fetched
                 ended, self._session_ended = self._session_ended, None
             if failed:
                 self.pause_lazy_fetch()
@@ -4988,7 +5097,7 @@ class Service:
             return {}
         return {"scopes": [item.to_json() for item in foreign_scopes.fetch_all(self.git, state.scopes, pulse=pulse)]}
 
-    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False, word: converge.Word = NO_WORD
+    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False, word: converge.Word | None = None
                    ) -> FetchRead:
         """`tessr system fetch`'s act, which `tessr sync` runs first (ADR-26.2.7): one `git fetch --prune` of the
         default branch, the ledgers, the reset refs and the floors of `state`'s remote, then each Ledger head checked
@@ -4997,7 +5106,8 @@ class Service:
         `E-ALLOC-REMOTE`, its `next:` naming `again`, the command to run once the remote answers. With `repair`
         (`tessr system fetch`, `tessr sync`), the lines of Tessera's in git's fetch configuration are put right first
         (`_repaired_lines`), answered under `fetch`. The marks move to the heads of the view first, which the fetch may
-        prune. A Ledger that is gone and that `word` speaks for is put back, then all is fetched again."""
+        prune. A Ledger that is gone and that `word` speaks for is put back, then all is fetched again; with no `word`,
+        the command asks nobody for one (`Allocator.asks`)."""
         self.runtime.high_water()
         repaired = self._repaired_lines(state, plan=False) if repair else {}
         remote, branch = state.remote, state.default_branch
@@ -5021,16 +5131,18 @@ class Service:
 
         allocator.settle_published()
         listed = fetch()
-        gone = allocator.gone(listed, word.returned)
+        allocator.asks = word is not None
+        gone = allocator.gone(listed, (word or NO_WORD).returned)
         if gone:
             listed = allocator.put_back(gone, accepted)
             gone = tuple(item for item in gone if listed.get(allocator.view_ref(item.registry)) == item.head)
         else:
             allocator.accept(listed)
         self._lazy_paused_until = float("-inf")
+        tip = self.git.resolve(_tracking(remote, branch)) if branch else None
+        self.runtime.fetch_answered(remote, tip)
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
-        return FetchRead(remote, branch, held, now, tracked,
-                         self.git.resolve(_tracking(remote, branch)) if branch else None, repaired, gone)
+        return FetchRead(remote, branch, held, now, tracked, tip, repaired, gone)
 
     def _level_marks(self, state: DesiredState, view: dict[str, str]) -> None:
         """Move each mark to the head of `view`, the Ledger heads of the view by key as an act finds them before it
@@ -5053,7 +5165,7 @@ class Service:
             fetchlines.apply(self.git, repair)
         return {"fetch": repair.to_json()}
 
-    def _read_remote(self, state: DesiredState, again: str, word: converge.Word = NO_WORD
+    def _read_remote(self, state: DesiredState, again: str, word: converge.Word | None = None
                      ) -> tuple[FetchRead, dict[str, str | None]]:
         """What a plan reads in place of `_fetch_all` (ADR-26.2.24.3, RUL-167.4): the default branch, the ledgers,
         the reset refs and the floors of `state`'s remote, listed by one `git ls-remote` and their objects brought by
@@ -5099,9 +5211,9 @@ class Service:
             read.update({name: None for name in held[kind] if name not in now[kind]})
             read.update(now[kind])
         allocator = self.allocator(state)
-        allocator.before = _by_key(held["ledgers"], namespaces["ledgers"])
+        allocator.before, allocator.asks = _by_key(held["ledgers"], namespaces["ledgers"]), word is not None
         with gitio.overlaid(read):
-            gone = allocator.gone(allocator.fetched_refs(), word.returned)
+            gone = allocator.gone(allocator.fetched_refs(), (word or NO_WORD).returned)
         read.update({allocator.view_ref(item.registry): item.head for item in gone})
         return FetchRead(remote, branch, held, now, tracked, read[tracking], {"read": True}, gone), read
 
@@ -5194,6 +5306,7 @@ class Service:
         try:
             if groups:
                 allocator = self.allocator(state)
+                allocator.gives()
                 first = self._mint_first(state, allocator, groups, requests, owners, renders, outcomes)
                 if first is not None:
                     for key, refusal in first.below.items():
@@ -5299,6 +5412,8 @@ class Service:
             title = requests[index].title
             outcomes[index] = outcome = (self._write_row(reg, minted, title) if reg.is_file
                                          else self._write_entry(reg, minted, title))
+            if isinstance(outcome, dict):
+                outcome.update(passed_over(allocator.remote, [(reg, minted.passed)]))
             if allocator.unmarked is not None:
                 path = reg.path if reg.is_file else reg.entry_path(minted.number, title)
                 marked = allocator.mark_refusal(f"{minted.entry_id} is granted, its place {path}")
@@ -5552,13 +5667,15 @@ class Service:
                 if refused:
                     raise refused[min(refused)]
             planned = []
+            numbers = list(islice(allocator.numbers(reg, head), len(units)))
+            stepped = allocator.runs(reg, head, allocator.passed(reg, head, numbers))
             rows = [ledger.Row(number, ledger.ACTIVE, render(number, unit.title, day)[0] if reg.is_file
                                else reg.locator(reg.entry_path(number, unit.title)), "")
-                    for number, unit in zip(allocator.numbers(reg, head), units)]
+                    for number, unit in zip(numbers, units)]
             occupied = None if drafting else allocator.taken_refusal(head, rows, partial(mint_taken, reg))
             if occupied is not None:
                 raise occupied
-            for number, unit in zip(allocator.numbers(reg, head), units):
+            for number, unit in zip(numbers, units):
                 if reg.is_file:
                     path, data = reg.path, render(number, unit.title, day)[1]
                 else:
@@ -5567,7 +5684,8 @@ class Service:
                                 "bytes": data.decode("utf-8", "surrogateescape")})
             return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
-                    **({"drafting": True} if drafting else {}), **ledger.floor_notices(floors)}
+                    **({"drafting": True} if drafting else {}), **ledger.floor_notices(floors),
+                    **passed_over(state.remote, [(reg, stepped)])}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
         """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]`: refuse every name the
@@ -5638,7 +5756,7 @@ class Service:
         row = naming_rows.row_bytes(registry, header[0], request.title, list(request.aliases))
         locator = f"{target}#{naming_rows.name_key(request.title, state.slugs)}"
 
-        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[int, str]]:
+        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[int, str, tuple[Passed, ...]]]:
             refused = naming_rows.taken_refusal(registry, head, wanted, None, state.slugs, default)
             if refused is not None:
                 raise TesseraError(refused)
@@ -5646,23 +5764,26 @@ class Service:
             entry = ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", row))
             bound = ledger.with_names(head.names, [ledger.NameBinding(name, number, ledger.ACTIVE) for name in wanted])
             message = f"Mint {registry.entry_id(number)}\n\n" + _bind_lines(registry, number, previews, coordinate)
+            passed = allocator.passed(registry, head, [number])
             built = allocator.child(head, number, ledger.with_rows(head, [entry]),
                                     f"mint {number} {request.title}\n" + ledger.bind_op(number, wanted), message,
-                                    dates={number: day}, names=bound, author=author)
-            return built, (number, built.commit)
+                                    dates={number: day}, names=bound, author=author, passed=passed)
+            return built, (number, built.commit, allocator.runs(registry, head, passed))
 
-        def landed(_key: str, granted: tuple[int, str], _attempts: int) -> None:
+        def landed(_key: str, granted: tuple[int, str, tuple[Passed, ...]], _attempts: int) -> None:
             entry_id = registry.entry_id(granted[0])
             try:
                 self._write_declaring_row(registry, target, row, f"; {entry_id} stays owned")
             except OSError as failed:
                 raise _undelivered(entry_id, target, row, failed, row=True) from failed
 
-        (number, commit), _ = allocator.write({registry.key: compute}, heads, landed=landed,
+        allocator.gives()
+        (number, commit, stepped), _ = allocator.write({registry.key: compute}, heads, landed=landed,
                                               ids=lambda _, granted: [registry.entry_id(granted[0])])[registry.key]
         entry_id = registry.entry_id(number)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
-                "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
+                "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews],
+                **passed_over(state.remote, [(registry, stepped)])}
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
         """`tessr adopt <file>[#<name>]… [--plan]` (ADR-23.2.2): bind every name of the declaring row that
@@ -5733,7 +5854,7 @@ class Service:
             locator = f"{path}#{naming_rows.name_key(row.names[0].name, state.slugs)}"
 
             def compute(head: ledger.LedgerHead, unbound=unbound, number=number, previews=previews, blob=blob,
-                        locator=locator, row=row) -> tuple[ledger.BuiltCommit, tuple[int, str]]:
+                        locator=locator, row=row) -> tuple[ledger.BuiltCommit, tuple[int, str, tuple[Passed, ...]]]:
                 unbound = [name for name in unbound if head.binding(name) is None]
                 if not unbound:
                     raise fail("E-ADOPT-KNOWN", f"{row.path}#{row.names[0].name}", "every name of the row is bound",
@@ -5750,9 +5871,10 @@ class Service:
                 refused = naming_rows.taken_refusal(registry, head, unbound, granted, state.slugs, default)
                 if refused is not None:
                     raise TesseraError(refused)
-                rows, counter, dates, op = list(head.rows), head.counter, {}, ""
+                rows, counter, dates, op, passed = list(head.rows), head.counter, {}, "", frozenset()
                 if granted is None:
                     granted = counter = next(allocator.numbers(registry, head))
+                    passed = allocator.passed(registry, head, [granted])
                     rows = ledger.with_rows(head, [ledger.Row(granted, ledger.ACTIVE, locator, blob)])
                     dates = {granted: day}
                     op = f"adopt {granted}\n"
@@ -5764,16 +5886,18 @@ class Service:
                 if drafted and locator in drafted:
                     pairs = (*head.drafts, (drafted[locator], registry.entry_id(granted)))
                 built = allocator.child(head, counter, rows, op + ledger.bind_op(granted, unbound), message,
-                                        dates=dates, names=bound, author=author, drafts=pairs)
-                return built, (granted, built.commit)
+                                        dates=dates, names=bound, author=author, drafts=pairs, passed=passed)
+                return built, (granted, built.commit, allocator.runs(registry, head, passed))
 
-            (granted, commit), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
+            allocator.gives()
+            (granted, commit, stepped), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
                 registry.entry_id(bound[0])])[registry.key]
             heads = None
+            self._step_over(registry, stepped)
             adopted.append({**item, "id": registry.entry_id(granted), "number": granted, "ledger": commit})
         return {"plan": plan_only, "registries": [], "names": created + adopted,
                 **({"configuration": checking.selected_configuration(self.git, state, reading.form)}
-                   if plan_only else {}), **ledger.floor_notices(floors)}
+                   if plan_only else {}), **ledger.floor_notices(floors), **self._passed_over(state)}
 
     def adopt_registries(self, members: list[str], plan_only: bool) -> dict[str, Any]:
         """`tessr adopt .tessera/registries.toml[#<name>]… [--plan]` (ADR-23.2.6): bind every name of each named
@@ -5876,7 +6000,7 @@ class Service:
         data = ownfiles.held(self.worktree, REGISTRIES_FILE)
         lines = split_lines(data)
 
-        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[list[int], str]]:
+        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, tuple[list[int], str, tuple[Passed, ...]]]:
             rows, counter, dates, bound, adopted, op, message = list(head.rows), head.counter, {}, [], [], "", ""
             kept = allocator.kept(head)
             granted_numbers, fresh = [], allocator.numbers(registry, head)
@@ -5914,16 +6038,19 @@ class Service:
                 granted_numbers.append(granted)
             names = ledger.with_names(head.names, bound)
             title = "Adopt " + ", ".join(registry.entry_id(number) for number in dict.fromkeys(granted_numbers))
+            passed = allocator.passed(registry, head, adopted) if adopted else frozenset()
             built = allocator.child(head, counter, sorted(rows, key=lambda row: row.number),
                                     (ledger.adopt_op(adopted) if adopted else "") + op, f"{title}\n\n{message}",
-                                    dates=dates, names=names, author=author)
-            return built, (granted_numbers, built.commit)
+                                    dates=dates, names=names, author=author, passed=passed)
+            return built, (granted_numbers, built.commit, allocator.runs(registry, head, passed))
 
-        (granted, commit), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
+        allocator.gives()
+        (granted, commit, stepped), _ = allocator.write({registry.key: compute}, heads, ids=lambda _, bound: [
             registry.entry_id(number) for number in dict.fromkeys(bound[0])])[registry.key]
         return {"plan": False, "registries": [], "ledger": commit,
                 "names": [{**item, "id": registry.entry_id(number), "number": number}
-                          for item, number in zip(planned, granted)], **ledger.floor_notices(floors)}
+                          for item, number in zip(planned, granted)], **ledger.floor_notices(floors),
+                **passed_over(desired.remote, [(registry, stepped)])}
 
     def _global(self, state: DesiredState, key: str) -> GlobalRegistry:
         if state.names is None or key != state.names.key:
@@ -6536,7 +6663,7 @@ class Service:
                                                     **self._repaired_lines(located, plan=True)}
                 planned = {**self._sync_plan(state, fetch is not None, starts, word), "fetch": fetch,
                            "configuration": self._configuration(state), **ledger.floor_notices(floors),
-                           **({"put_back": _put_back_json(gone)} if gone else {})}
+                           **({"put_back": _put_back_json(gone)} if gone else {}), **self._passed_over(state)}
             if plan_only:
                 return planned
             if digest != planned["digest"]:
@@ -6608,7 +6735,7 @@ class Service:
                                           _endings_then(len(endings), state.draft_all, state.remote),
                                           VALIDATE_WHY if validate and not state.draft_all else "",
                                           self._heads(state, fetched)),
-                **reach}
+                **reach, **self._passed_over(state)}
 
     def _sync_read(self, located: DesiredState, again: str, word: converge.Word
                    ) -> tuple[FetchRead | None, dict[str, str | None], tuple[Absent, ...]]:
@@ -6646,7 +6773,7 @@ class Service:
             refused = allocator.landed_refusal(key, heads[key], Given(
                 {number: grant.candidate.locator if grant.candidate is not None else ""
                  for grant, (_, number, fresh) in zip(items, numbered) if fresh},
-                _claimed(items)))
+                _claimed(items), passed=_passed(allocator, state.registries[key], items, numbered, heads[key])))
             if refused is not None:
                 raise refused
         written = set(grants)
@@ -6988,14 +7115,19 @@ class Service:
             return out
         head = checking.names_head(self.git, state, refs) if state.names.key in refs else self._planned_creation(
             state, WorktreeTree(self.git, "worktree", head_commit(self.git)), state).head()
-        numbers = self.allocator(state).numbers(state.names, head)
+        allocator, granted = self.allocator(state), []
+        numbers = allocator.numbers(state.names, head)
         for item in self.adopt_names(list(drafted), True)["names"]:
             names = [{"name": name["name"]} for name in item["names"]]
             if "at" in item or any(name["name"] in succeeding for name in names):
                 continue
-            number = item["number"] if item["number"] is not None else next(numbers)
+            number = item["number"]
+            if number is None:
+                granted.append(number := next(numbers))
             out.append({"path": item["path"], "row": item["row"], "id": state.names.entry_id(number), "number": number,
                         "names": names})
+        if granted:
+            self._step_over(state.names, allocator.runs(state.names, head, allocator.passed(state.names, head, granted)))
         return out
 
     def _sync_drafted_names(self, state: DesiredState) -> list[dict[str, Any]]:
@@ -7277,10 +7409,14 @@ class Service:
                     row = grant.draft.row
                     grant.source, grant.title = tree.read(grant.registry.path)[row.start:row.end], grant.draft.title or ""
         allocator = self.allocator(state)
+        allocator.gives()
         floors = allocator.floors(allocator.listed())
         finals = {key: _numbered(allocator, state.registries[key], items, heads[key])
                   for key, items in grants.items()}
-        layout = _Layout(allocator, grants, known, consumed, finals)
+        passed = {key: _passed(allocator, state.registries[key], items, finals[key], heads[key]) for key, items in grants.items()}
+        for key, numbers in passed.items():
+            self._step_over(state.registries[key], allocator.runs(state.registries[key], heads[key], numbers))
+        layout = _Layout(allocator, grants, known, consumed, finals, passed)
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
@@ -7288,7 +7424,7 @@ class Service:
                 adoption.AdoptionPlan(registry, candidates).assign(
                     heads[key], allocator.counter(registry, heads[key]),
                     floors[registry.prefix].counter if registry.prefix in floors else None,
-                    _draft_taken(layout, items, finals[key]))
+                    _draft_taken(layout, items, finals[key]), _stating(allocator, registry, candidates, heads[key]))
         today = allocator.today()
         days = {grant.name: day for key, items in grants.items()
                 for grant, (_, number, fresh) in zip(items, finals[key])
@@ -7518,7 +7654,8 @@ class Service:
                 held = allocator.floors(allocator.listed()).get(registry.prefix)
                 adoption.AdoptionPlan(registry, candidates).assign(head, allocator.counter(registry, head),
                                                                    held.counter if held is not None else None,
-                                                                   _draft_taken(layout, items, numbered))
+                                                                   _draft_taken(layout, items, numbered),
+                                                                   _stating(allocator, registry, candidates, head))
             for grant, (final, number, granted) in zip(items, numbered):
                 if grant.kind == movesfile.DRAFT and not registry.is_file:
                     if granted:
@@ -7529,7 +7666,8 @@ class Service:
             days = {grant.name: day if granted else recorded.get(number)
                     for grant, (_, number, granted) in zip(items, numbered)}
             if not fresh:
-                return None, (numbered, days)
+                return None, (numbered, days, ())
+            passed = _passed(allocator, registry, items, numbered, head)
             rows = [ledger.Row(number, ledger.ACTIVE, *self._granted_row(layout, grant, final, number, day))
                     for grant, final, number in fresh]
             op = "".join(f"mint {number} {grant.title}\n" if grant.kind == movesfile.DRAFT else f"adopt {number}\n"
@@ -7547,12 +7685,14 @@ class Service:
                 drafts=(*head.drafts, *((grant.name if grant.kind == movesfile.DRAFT else grant.provisional, final)
                                         for grant, final, _ in fresh
                                         if grant.kind == movesfile.DRAFT or grant.provisional is not None)),
-                claimed=_claimed(items), taken=_draft_taken(layout, items, numbered))
-            return built, (numbered, days)
+                claimed=_claimed(items), passed=passed, taken=_draft_taken(layout, items, numbered))
+            return built, (numbered, days, allocator.runs(registry, head, passed))
 
-        def landed(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None]], _: int) -> None:
+        def landed(key: str, result: tuple[list[tuple[str, int, bool]], dict[str, str | None], tuple[Passed, ...]], _: int
+                   ) -> None:
             nonlocal deleted
-            numbered, days = result
+            numbered, days, stepped = result
+            self._step_over(state.registries[key], stepped)
             items = layout.grants.get(key, [])
             mappings[key], paths = self._write_grants(state, layout, state.registries[key], items, numbered,
                                                       {name: day for name, day in days.items() if day is not None})
@@ -7970,7 +8110,7 @@ class Service:
             if removed:
                 report["removed"] = removed
         if not plan_only:
-            return {"plan": False, "registries": reports, **held}
+            return {"plan": False, "registries": reports, **held, **self._passed_over(state)}
         above = any("above_view" in row for report in reports for row in report["adopted"])
         leave, pairs = released.adoption_notes(released.Released(self.history_git, self.index, state, judgements, tree),
                                                heads, [(state.registries[report["registry"]], row["id"], row["path"])
@@ -7980,7 +8120,7 @@ class Service:
             return {"plan": True, "registries": reports, **held, "removed": removals,
                     "configuration": self._configuration(state), "leave": leave, "drafting": True}
         return {"plan": True, "registries": reports, **held, "removed": removals,
-                "configuration": self._configuration(state), "leave": leave,
+                "configuration": self._configuration(state), "leave": leave, **self._passed_over(state),
                 **({"next": ABOVE_VIEW_PLAN_NEXT} if above else {}),
                 **({"renumber": "tessr fix renumber " + " ".join(f"{source}={target}" for source, target in pairs)
                     + " --plan"} if pairs else {})}
@@ -8233,7 +8373,7 @@ class Service:
         if landed_above:
             raise landed_above[min(landed_above)]
         out: dict[str, Any] = {"plan": False, "policy": True,
-                               "registries": self._record_adoption(state, plans, heads, False)}
+                               "registries": self._record_adoption(state, plans, heads, False), **self._passed_over(state)}
         if withheld:
             out["withheld"] = [item.to_json() for item in withheld]
         return out
@@ -8404,7 +8544,7 @@ class Service:
             return {"skipped": converge.skipped_json(registry, listed)} if listed else {}
 
         computes = {}
-        landed: dict[str, tuple[list[ledger.Row], str | None, int]] = {}
+        landed: dict[str, tuple[list[ledger.Row], str | None, int, tuple[Passed, ...]]] = {}
         if not plan_only:
             day = allocator.today()
             for key in sorted(plans, key=lambda key: key.encode("utf-8")):
@@ -8412,6 +8552,7 @@ class Service:
                 computes[key] = partial(self._adoption_commit, allocator, registry, plans[key], day,
                                         self._drafted_locators(state, registry))
         if computes:
+            allocator.gives()
             written = allocator.write(computes, ids=lambda key, result: [state.registries[key].entry_id(row.number)
                                                                          for row in result[0]])
             landed = {key: result for key, (result, _) in written.items()}
@@ -8428,10 +8569,12 @@ class Service:
             above: dict[int, int] = {}
             if plan_only:
                 held = allocator.floors(allocator.listed()).get(registry.prefix)
-                rows = plan.assign(heads[key], allocator.counter(registry, heads[key]),
-                                   held.counter if held is not None else None)
+                counted, heads_held = allocator.counter(registry, heads[key]), _stating(allocator, registry, plan.candidates, heads[key])
+                rows = plan.assign(heads[key], counted, held.counter if held is not None else None, held=heads_held)
+                passed = heads_held.passed(plan.start(counted), [row.number for row in rows if row.number not in plan.claimed])
+                stepped = heads_held.runs(passed)
                 refused = None if self._drafting() is not None or not state.local_mode else allocator.landed_refusal(
-                    key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed))
+                    key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed, passed=passed))
                 if refused is not None:
                     raise refused
                 ledger_at, counter_at = heads[key].commit or None, allocator.counter(registry, heads[key])
@@ -8440,7 +8583,8 @@ class Service:
                     if counter is not None:
                         above[candidate.number] = counter
             else:
-                rows, ledger_at, counter_at = landed[key]
+                rows, ledger_at, counter_at, stepped = landed[key]
+            self._step_over(registry, stepped)
             reports.append({"registry": key, "ledger": ledger_at,
                             "adopted": creation + [{"id": registry.entry_id(row.number), "number": row.number,
                                                     "path": registry.repo_path(row.locator),
@@ -8450,29 +8594,33 @@ class Service:
                                                     **({"states": stated} if (stated := adoption.states_foreign(
                                                         registry, registry.repo_path(row.locator))) else {})}
                                                    for row in rows],
-                            **skips(registry, converge.skipped_runs(counter_at, (row.number for row in rows)))})
+                            **skips(registry, converge.skipped_runs(counter_at, [
+                                *(row.number for row in rows),
+                                *(number for run in stepped for number in range(run.first, run.last + 1))]))})
         return reports
 
     @staticmethod
     def _adoption_commit(allocator: Allocator, registry: Registry, plan: adoption.AdoptionPlan, day: str,
                          drafted: dict[str, str], head: ledger.LedgerHead
-                         ) -> tuple[ledger.BuiltCommit | None, tuple[list[ledger.Row], str, int]]:
+                         ) -> tuple[ledger.BuiltCommit | None, tuple[list[ledger.Row], str, int, tuple[Passed, ...]]]:
         """The commit adopting `plan`'s candidates of `registry` on `head` (`_record_adoption`): their rows, assigned
         on that head, a drafted adoption's grant recorded in the `map` (`drafted`, its Provisional id by locator); and
-        the rows, the head and the counter they were counted from. The floor is read on each attempt, as the counter is."""
+        the rows, the head, the counter they were counted from and the runs they step over. The floor is read on each attempt, as the counter is."""
         held, kept = allocator.floors(allocator.listed()).get(registry.prefix), allocator.kept(head)
         plan = replace(plan, candidates=[candidate for candidate in plan.candidates if candidate.locator not in kept])
-        rows = plan.assign(head, allocator.counter(registry, head), held.counter if held is not None else None)
+        counted, heads_held = allocator.counter(registry, head), _stating(allocator, registry, plan.candidates, head)
+        rows = plan.assign(head, counted, held.counter if held is not None else None, held=heads_held)
+        passed = heads_held.passed(plan.start(counted), [row.number for row in rows if row.number not in plan.claimed])
         given = sorted([*rows, *(row for row in head.rows if row.number in kept.values())], key=lambda row: row.number)
         if not rows:
-            return None, (given, head.commit, allocator.counter(registry, head))
+            return None, (given, head.commit, counted, ())
         numbers = [row.number for row in rows]
         granted = tuple((drafted[row.locator], registry.entry_id(row.number)) for row in rows if row.locator in drafted)
         built = allocator.child(head, max([head.counter, *numbers]), ledger.with_rows(head, rows),
                                 ledger.adopt_op(numbers), f"Adopt {len(rows)} in {registry.key}\n",
                                 dates={number: day for number in numbers}, drafts=(*head.drafts, *granted) if granted else None,
-                                claimed=plan.claimed, taken=partial(plan.refused_place, head))
-        return built, (given, head.commit, allocator.counter(registry, head))
+                                claimed=plan.claimed, passed=passed, taken=partial(plan.refused_place, head))
+        return built, (given, head.commit, counted, heads_held.runs(passed))
 
     def _planned_start(self, state: DesiredState, keys: list[str]) -> None:
         """Refuse a plan that writes in the ledgers `keys` where its command is refused for want of a word
@@ -11887,32 +12035,33 @@ class Service:
         def standing() -> dict[str, ledger.LedgerHead | None]:
             """Every head, a lost Ledger's as it stands, since the reset is what repairs it (ADR-2.2, rule 1)."""
             return self._heads(state, {**allocator.fetched_view(), **allocator.local_view(allocator.trusted().refs)})
-        return resetting.Reset(self.git, self.runtime, state, self.index, standing)
+        return resetting.Reset(self.git, self.runtime, state, self.index, standing, self._known_heads())
 
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the
-        Global registry's key joins its histories by their names (ADR-34.2.4). The git floor is checked before any
-        other git call (UGD-18), then, in Remote mode, that the remote's default branch is the one the clone records
-        (`_default_tip`)."""
+        """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply, each judging
+        the documents by the default branch as the remote holds it now (`_default_now`); the Global registry's key joins its
+        histories by their names (ADR-34.2.4). The git floor is checked before any other git call (UGD-18)."""
         from ..recovery import reset as resetting
 
         identity.check_git_version(self.git, resetting.GIT_NEEDS)
         request = resetting.Request(str(body.get("registry", "")), _reset_includes(body.get("include")),
                                     _reset_floor(body.get("floor")), _reset_unknown(body.get("unknown")))
-        state = self.desired()
-        registry = state.names if state.names is not None and request.registry == state.names.key else \
-            self._registry(state, request.registry,
-                           lambda: f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
-        resetter = self.resetter(state)
-        if not plan_only:
+        _, _, branch, remote = locate_coordinate(self.git)
+        read = self._default_now(remote, branch, f"tessr ledger reset {operand(request.registry)} --plan")
+        with gitio.overlaid(read):
+            state = self.desired()
+            registry = state.names if state.names is not None and request.registry == state.names.key else \
+                self._registry(state, request.registry,
+                               lambda: f"tessr ledger reset {operand(request.registry)}{' --plan' if plan_only else ''}")
+            resetter = self.resetter(state)
+            if plan_only:
+                return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
             self._shared("tessr ledger reset")
-        if not state.local_mode:
-            self._default_tip(state.remote, state.default_branch, f"tessr ledger reset {operand(request.registry)} --plan")
-        if plan_only:
-            return {**resetter.plan(request, registry).json, "configuration": self._configuration(state)}
-        confirm, digest = body.get("confirm"), body.get("digest")
-        return resetter.apply(request, registry, None if confirm is None else str(confirm),
-                              None if digest is None else str(digest))
+            confirm, digest = body.get("confirm"), body.get("digest")
+            landed = resetter.apply(request, registry, None if confirm is None else str(confirm),
+                                    None if digest is None else str(digest))
+        self._take(read)
+        return landed
 
     def purger(self, state: DesiredState) -> purging.Purge:
         from ..recovery import purge as purging
@@ -11943,11 +12092,11 @@ class Service:
         return landed
 
     def _default_now(self, remote: str, branch: str, again: str) -> dict[str, str | None]:
-        """The default branch `branch` of `remote` as the remote holds it now, for a red button that deletes a Ledger
-        once its Registry is no longer declared (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
+        """The default branch `branch` of `remote` as the remote holds it now, for a red button, which deletes a Ledger once
+        its Registry is no longer declared, or releases a number once its document no longer states it (ADR-13.2): listed by `git ls-remote`, its objects brought by a fetch
         that moves no ref and writes no `FETCH_HEAD`, and answered by the name of its remote-tracking ref, for
-        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again, and nothing
-        is deleted on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
+        `gitio.overlaid`. The clone's own view may be older than a landing that declares the Registry again or moves its files, and
+        nothing is deleted or released on its word: a remote that does not answer is refused `E-ALLOC-REMOTE`, its `next:` naming `again`,
         and a branch it no longer holds `E-CONFIG-SOURCE`. Nothing in Local mode, whose default branch is the clone's
         own."""
         self.runtime.high_water()  # refused in Local mode too, as `_default_tip` refuses it

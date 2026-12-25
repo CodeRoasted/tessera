@@ -174,7 +174,7 @@ def test_ac30_a_first_line_that_states_no_id_keeps_the_adoption_the_residue_acce
 
 def test_ac30_the_adoption_a_next_names_is_its_plan_and_the_plan_ends_on_its_apply(world, tmp_path):
     """ADR-26.2.24.7: the finding's `next:`, pasted whole, runs the plan and grants nothing; the plan ends on its apply,
-    `tessr adopt` and the operands as typed, from the directory it was run in; that line, pasted whole, adopts the file,
+    `tessr adopt` and the operands from the top, whatever folder it was run in (ADR-26.2.24.2); that line, pasted whole, adopts the file,
     and `tessr check --tree staged` then passes. A plan that adopts nothing prints no apply line."""
     repo = local_repo_with(world, {"docs/decisions/DEC-1-first.md": "# DEC-1 — First\n\nBody.\n"}, DECISIONS, "planned",
                            adopt=("docs/decisions",))
@@ -190,7 +190,7 @@ def test_ac30_the_adoption_a_next_names_is_its_plan_and_the_plan_ends_on_its_app
     assert apply == f"next: tessr adopt {CACHE}", planned.stdout
     typed = run_bounded(["sh", "-c", "tessr adopt decisions/cache.md --plan --json"], cwd=repo / "docs", env=env,
                         capture_output=True, encoding="utf-8")
-    assert json.loads(typed.stdout)["apply"] == "tessr adopt decisions/cache.md", "the operands as typed, where typed"
+    assert json.loads(typed.stdout)["apply"] == f"tessr adopt {CACHE}", "the operands from the top"
     adopted = run_bounded(["sh", "-c", apply.removeprefix("next: ")], cwd=repo, env=env, capture_output=True,
                           encoding="utf-8")
     assert adopted.returncode == 0 and adopted.stdout.startswith("adopted DEC-2\t"), adopted.stdout + adopted.stderr

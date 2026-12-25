@@ -62,6 +62,8 @@ PLACEHOLDER = re.compile(r"<[^<>]+>|\{\}")
 """A value the reader fills (`<title>`), or one the engine fills at run time (`{}`)."""
 FILLED = "x1"
 """What a placeholder is read as when a command is parsed: one plain word."""
+FLOOR = re.compile(r"(--floor )<[^<>]+>")
+"""The one placeholder that stands for a number, which the command line reads as one."""
 ZSH_UNQUOTED = re.compile(r"[*?\[]|(^| )[#=~^]")
 """What zsh reads, unquoted, otherwise than bash does: a glob character, which zsh refuses when nothing matches where
 bash passes the word on; a word led by `#`, a comment only with `interactive_comments`; a word led by `=`, `~` or `^`,
@@ -322,7 +324,7 @@ def _commands(text: str) -> tuple[bool, list[str]]:
 def _words(command: str) -> list[str] | str:
     """The words of a command, its placeholders filled; a string naming the defect when it holds what zsh or bash
     reads otherwise than a word."""
-    filled = PLACEHOLDER.sub(FILLED, command)
+    filled = PLACEHOLDER.sub(FILLED, FLOOR.sub(r"\g<1>9", command))
     if filled.count("(") != filled.count(")"):
         return "unbalanced parentheses"
     lexer = shlex.shlex(filled, posix=True, punctuation_chars=";&|()<>")
@@ -848,6 +850,13 @@ def test_each_choice_of_the_ledger_holds_two_actions_each_after_its_condition(li
     # refs: AC-39
     assert held(line), f"no text of the package prints {line!r}"
     assert (len(routes_of(line)), route_defects(line)) == (2, []), route_defects(line)
+
+
+def test_a_floor_left_to_the_reader_is_read_as_a_number_and_another_word_there_is_refused():
+    # refs: AC-39, AC-636
+    line = "tessr ledger reset adr --unknown released --floor {} --plan"
+    assert paste_defects(Template("planted", f"start above it: {line.format('<a number above the last one given>')}")) == []
+    assert paste_defects(Template("planted", f"start above it: {line.format('high')}")) != []
 
 
 def test_each_routed_line_opens_as_a_text_of_the_package_does():

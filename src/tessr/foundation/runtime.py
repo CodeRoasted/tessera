@@ -453,7 +453,24 @@ def _read_or_none(path: Path) -> bytes | None:
 
 
 HIGH_WATER_FILE = "high-water.json"
+HELD_FILE = "held.json"
 """This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+
+
+def _is_commit(found: Any) -> bool:
+    return is_hex(found, 40) or is_hex(found, 64)
+
+
+def _is_held(found: Any) -> bool:
+    if not (isinstance(found, dict) and isinstance(found.get("log"), str | None) and type(found.get("at", 0)) in (int, float)
+            and isinstance(found.get("heads"), list) and isinstance(found.get("unread", []), list)):
+        return False
+    return all(map(_is_commit, found.get("unread", []))) and all(
+        isinstance(head, dict) and _is_commit(head.get("head"))
+        and type(head.get("counter")) is int and isinstance(head.get("numbers"), list)
+        and all(type(number) is int for number in head["numbers"]) for head in found["heads"])
+
+
 _JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
 
 
@@ -466,6 +483,10 @@ def held_clone_id(git_dir: Path) -> str | None:
 
 
 class Runtime:
+    answered: tuple[str, str | None] | None = None
+    """In memory alone (ADR-22.2.5): the remote of the last fetch of the ledgers that succeeded, and the commit of the
+    default branch it was read with, None where the clone locates none."""
+
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -580,6 +601,23 @@ class Runtime:
             return None
         return self._read_json(HIGH_WATER_FILE, {})
 
+    def held_read(self) -> dict[str, dict[str, Any]]:
+        """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
+        the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
+        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
+        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        gives a number searches again."""
+        try:
+            read = self._read_json(HELD_FILE, {})
+        except (OSError, ValueError):
+            return {}
+        return {ref: one for ref, one in read.items() if _is_held(one)} if isinstance(read, dict) else {}
+
+    def held_write(self, ref: str, found: dict[str, Any]) -> None:
+        """Record `found` (`held_read`) for `ref`. A file that cannot be written refuses nothing: the next run searches."""
+        with suppress(OSError):
+            self._write_json(HELD_FILE, {**self.held_read(), ref: found})
+
     def high_water_found(self) -> str | None:
         """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the
         file is absent or reads."""
@@ -614,6 +652,19 @@ class Runtime:
         it is there shows that the remote was read (`has_fetched`, ADR-8.2)."""
         if not self.high_water_path.exists():
             self._write_marks({})
+
+    def fetch_answered(self, remote: str, commit: str | None) -> None:
+        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; not kept once the
+        request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+        from .gitio import failed  # gitio.py imports this module, so it is imported here
+
+        if not failed():
+            self.answered = remote, commit
+
+    def answers(self, remote: str, commit: str | None) -> bool:
+        """Whether that fetch still answers for a default branch at `commit`: a Ledger it did not bring does not exist
+        yet (ADR-22.2.5)."""
+        return self.answered == (remote, commit)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""

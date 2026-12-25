@@ -8,7 +8,6 @@ one that has, and Local mode."""
 
 from __future__ import annotations
 
-import shlex
 from pathlib import Path
 
 import pytest
@@ -62,21 +61,17 @@ def test_offline_a_find_in_every_registry_names_the_global_registry_last(world):
     assert door.close() == 0
 
 
-def test_a_remote_that_holds_no_ledger_yet_gives_the_same_refusals(world):
-    # refs: ADR-22.2.5
-    """The remote answers, and its first convergence has not run: a fetch by hand changes no answer."""
+def test_a_remote_that_holds_no_ledger_yet_is_answered_from_the_files(world):
+    # refs: AC-560, ADR-22.2.5
+    """The remote answers, and its first convergence has not run: the door's fetch brings no Ledger, which answers."""
     clone = never_fetched(world, published(world, ledgers=False))
     door = Mcp(world, clone)
-    asked = [OF_AN_ADDRESS[0], OF_AN_ADDRESS[3], *OF_A_REGISTRY, *OF_EVERY_REGISTRY]
-    assert refusals(door, asked) == {}
-    assert world.tessr(clone, "system", "fetch").code == 0
-    assert refusals(door, asked) == {}
+    assert door.data("brief", {"address": "DOC-1"})["node"]["address"] == "DOC-1"
+    shown_whole(answers(door))
+    assert door.data("check", {})["errors"] == []
+    assert [item["address"] for item in door.data("hint", {"text": "see DOC-1"})["items"]] == ["DOC-1"]
     assert door.close() == 0
-    refused = world.tessr(clone, "find", "doc", "--json")
-    for command in refused.json()["error"]["next"].split(" && "):
-        followed = world.tessr(clone, *shlex.split(command)[1:])
-        assert followed.code == 0, followed.out + followed.err
-    assert "DOC" in followed.out, "the refusal's next: ends on no answer"
+    assert world.git(clone, "for-each-ref", "refs/tessera/fetched") == "", "the premise: no Ledger came"
 
 
 ON_THE_COMMAND_LINE = [
@@ -88,25 +83,29 @@ ON_THE_COMMAND_LINE = [
 ]
 
 
-@pytest.mark.parametrize("reachable", [True, False], ids=["online", "offline"])
 @pytest.mark.parametrize("argv, key", ON_THE_COMMAND_LINE)
-def test_find_on_the_command_line_is_refused_and_fetches_nothing(world, argv, key, reachable):
+def test_find_on_the_command_line_fetches_and_answers(world, argv, key):
     # refs: AC-560, ADR-22.2.5, ADR-36.2
-    """The refusal is the one `tessr brief` gives, exit status included, but for its `next:`. A remote that answers
-    changes nothing, since `find` never fetches."""
     clone = never_fetched(world, published(world))
-    if not reachable:
-        cut_off(world, clone)
+    shown = world.tessr(clone, "find", *argv)
+    assert shown.code == 0 and "E-CHECK-LEDGER" not in shown.out + shown.err, shown.out + shown.err
+    assert f"/{key}" in world.git(clone, "for-each-ref", "refs/tessera/fetched"), "find fetched nothing"
+
+
+@pytest.mark.parametrize("argv, key", ON_THE_COMMAND_LINE)
+def test_offline_find_on_the_command_line_is_refused(world, argv, key):
+    # refs: AC-560, ADR-22.2.5, ADR-36.2
+    """The refusal is the one `tessr brief` gives, exit status included, but for its `next:`."""
+    clone = never_fetched(world, published(world))
+    cut_off(world, clone)
     shown = world.tessr(clone, "find", *argv)
     coded = world.tessr(clone, "find", *argv, "--json")
-    assert world.git(clone, "for-each-ref", "refs/tessera/fetched") == "", "find fetched"
     assert shown.err.startswith(f"tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/{key}: "), shown.out + shown.err
     assert shown.err.rstrip("\n").splitlines()[-1].strip() == f"next: {then_status(key)}" and shown.out == "", shown.err
     error = coded.json()["error"]
     assert (error["code"], error["location"], error["next"]) == (
         "E-CHECK-LEDGER", f"refs/tessera/alloc/{key}", then_status(key)), coded.out
-    if not reachable:
-        assert shown.code == coded.code == world.tessr(clone, "brief", "DOC-1").code
+    assert shown.code == coded.code == world.tessr(clone, "brief", "DOC-1").code
 
 
 def test_offline_the_reads_that_need_no_ledger_and_the_refusals_of_brief_and_resolve_stay(world):
