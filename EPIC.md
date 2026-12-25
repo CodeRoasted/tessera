@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); builder of numbers, TOML, Moves file and patterns at work (`--limits`), builder of the markdown readers at work (`--markdown`); one file's failure last | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 35 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
-| 5 | Writes through links | small; tester at work | `--writes-tests` |
+| 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder starts from piece 4's code | `--writes-tests` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract written, reviewer at work | `--names-contract` |
 | 7 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
