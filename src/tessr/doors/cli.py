@@ -2363,6 +2363,9 @@ def _path_from_cwd(path: str, worktree: Path) -> str:
     except ValueError:
         raise fail("E-CLI-USAGE", path, "the path is on another drive than the repository",
                    f"a path inside {worktree.as_posix()}", path, "name a path inside the repository's working tree") from None
+    if Path(relative).parts[:1] == (os.pardir,):
+        from ..foundation.listedname import spelled_below
+        relative = spelled_below(worktree, os.path.abspath(path)) or relative
     return _as_listed(PurePosixPath(*Path(relative).parts).as_posix(), worktree) if relative != "." else ""
 
 

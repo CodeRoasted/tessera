@@ -57,6 +57,17 @@ def test_two_files_stay_two(world, written, typed):
     assert (listed_name(Git(repo), typed), listed_name(Git(repo), written)) == (typed, written)
 
 
+def test_the_clone_s_own_folder_is_taken_in_each_spelling_that_the_disk_takes(world):
+    repo = landed(world)
+    write_lf(repo / "docs/dec/new.md", "# New\n")
+    typed = repo.with_name(repo.name.upper()) / "docs/dec/new.md"
+    result = world.tessr(repo, "adopt", str(typed), "--plan")
+    if os.path.lexists(typed):
+        assert result.code == 0 and "\tdocs/dec/new.md\n" in result.out, result
+    else:
+        assert result.code == 1 and "error[E-ADOPT-" in result.err, result
+
+
 @pytest.mark.parametrize("command", ["adopt", "check", "fix"])
 def test_a_command_takes_each_spelling_that_the_disk_takes(world, command):
     repo = landed(world)
@@ -64,6 +75,8 @@ def test_a_command_takes_each_spelling_that_the_disk_takes(world, command):
     spellings = [name for name in (NFC, NFD) if os.path.lexists(repo / name)]
     argv = {"adopt": ("adopt", "{}", "--plan"), "check": ("check", "--path", "{}"), "fix": ("fix", "{}", "--plan")}[command]
     said = [world.tessr(repo, *(word.format(name) for word in argv)) for name in spellings]
+    for one, name in zip(said, spellings, strict=True):
+        one.out = one.out.replace(f"next: tessr adopt {name}", "next: tessr adopt <the name typed>")
     assert all((one.code, one.out, one.err) == (said[0].code, said[0].out, said[0].err) for one in said), said
     assert "E-ADOPT-OUTSIDE" not in said[0].err and "E-CLI-USAGE" not in said[0].err, said[0]
     if command != "fix":

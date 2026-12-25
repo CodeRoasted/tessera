@@ -33,6 +33,15 @@ def listed_name(git: Git, path: str) -> str:
     return min(same, key=lambda name: (not names[name], name != path, name), default=path)
 
 
+def spelled_below(worktree: Path, path: str) -> str | None:
+    """`path`, an absolute path, from `worktree`, where one of its folders is that working tree in another spelling that
+    the disk takes for it; else None. A link to the working tree is another folder."""
+    for above in (Path(path), *Path(path).parents):
+        if _folded(str(above)) == _folded(str(worktree)) and os.path.lexists(above):
+            return os.path.relpath(path, above) if os.path.samefile(above, worktree) else None
+    return None
+
+
 def _folded(name: str) -> str:
     return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
 
