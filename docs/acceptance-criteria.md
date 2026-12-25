@@ -3734,7 +3734,9 @@ link and whose body is empty (`## See [the logo](../img/logo.png)`), cited with 
   records the four new locators and grants no number. These verdicts are the same after deleting the Derived index,
   and in a clone whose Derived index was built by the previous engine;
 - a second `registry move` of the Registry run after the first and before the commit refuses `E-REWRITE-DIRTY`, naming the
-  files the first moved or rewrote, and writes nothing;
+  files the first moved or rewrote, and writes nothing. So does the move of another Registry, naming
+  `.tessera/registries.toml`, and the second move of a Registry that holds no Entry. Its `next:` followed on a branch,
+  each of the two commits passes the hook, and so does the branch, merged;
 - an Entry holding a byte that is not UTF-8, whose link the move would rewrite, refuses the plan `E-MOVE-IDENTITY`
   naming its file, and nothing is written;
 - by hand, without `registry move`: one step that moves Entry 3 and rewrites one of its link destinations leaves it bound
@@ -5973,9 +5975,13 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
 - **Carried.** A later mint's Ledger commit of `adr` holds the same `map` file, byte-identical.
 - **Committed.** The sync's `next:` is `git add <path>… && git commit -m "Record what tessr sync wrote"`, then the
   landing of that commit on the Default branch, its paths every path the sync wrote, in path order: each renamed
-  draft file by its old and its new path, and each file it rewrote, with each path whose change a rewrite follows
-  while its working-tree file differs from the index (a section renamed in place in a document not staged). A sync
-  that wrote no file prints no `next:`.
+  draft file by its old and its new path, and each file it rewrote. A sync that wrote no file prints no `next:`.
+- **Beside its reader's change.** In a repository with a remote, `main` checked out, `README.md` cites `ADR-1.2`. An
+  edit of `docs/adr/ADR-1-one.md` renumbers that section `3`, and no commit holds the edit. Staged, `tessr sync` ends
+  `next: git add README.md; commit that with your change to docs/adr/ADR-1-one.md`. Unstaged, the `git add` names both
+  files. On another branch than the default, the line is the same. With `keys.txt` staged too, the line does not name
+  it. Once the `git add` has run, a commit of the two files passes the commit hook. Where `ADR-1` was also renamed,
+  edited and relinked with `tessr relink`, a commit that also holds `.tessera/moves` and each mended link passes it.
 - **Once.** In clone B, on a branch holding `docs/adr/DEC-draft-<a6>-1.md` as committed before A's sync,
   `tessr sync` exits 0, leaves the Ledger head of `adr` unchanged, and renames that file to the final id A's sync
   recorded.

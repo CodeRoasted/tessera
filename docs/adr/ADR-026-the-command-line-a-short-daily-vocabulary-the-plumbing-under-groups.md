@@ -2309,6 +2309,20 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **`tessr setup agents` commits its own files alone.** Where the working tree's configuration differs from `HEAD`'s
     by more than the `[mcp]` table, its `next:` is `git add <path>…`, and the commit of that change takes them. So no
     commit holds agent files that name another configuration than its own.
+  - **`tessr sync` leaves its reader's change to its reader.** Where a section moves in a file and no commit holds that
+    move, sync rewrites each Citation of it. The commit hook takes the two only together, and that file may rest on
+    more of the reader's work. So the line is the `git add` that `tessr fix` prints, then words: `git add README.md
+    docs/adr/ADR-2-two.md; commit that with your change to docs/adr/ADR-1-one.md`. The words name every such file. The
+    `git add` names one too where it holds an unstaged change. No push follows. The words of a validation's line keep
+    their place after that clause. `.tessera/moves` is no such file, since Tessera writes it.
+    - **Rejected:** that file named after `git commit … --`. Where it was also renamed and relinked, the commit left out
+      the relink and the links mended by hand, and the hook refused it. Rejected too: the reader's change committed
+      first, which the hook refuses, since the Citations are then stale.
+  - **`tessr registry move` starts from a committed configuration.** It writes `.tessera/registries.toml`, so an
+    uncommitted change of that file refuses it `E-REWRITE-DIRTY` (section 2.9), an earlier move's change included. Two
+    moves make two commits, and one pull request may hold both. **Rejected:** one commit for the two. git does not say
+    which staged files are the first move's: a page whose link it mended was left out, and a file staged beside it was
+    taken.
   - **No act of ours enters a merge that its reader is making.** While a merge waits for its commit, the line is
     `finish the merge first: git commit --no-edit; then: <the same line>`, or `finish the cherry-pick first: …`. A
     horizon moves alone, and a declaration may need two commits: neither fits in that one commit. `registry move` and
@@ -2318,7 +2332,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **A line that answers a refused commit** commits what the reader had staged for it: `E-ENTRY-UNBOUND`'s exact move
     and a storage change (ADR-8.2) keep `git commit -m "…"`.
   - **The limit:** `git push <remote> <branch>` publishes the branch, so a commit that the reader made earlier and never
-    pushed goes with it.
+    pushed goes with it. A file that the line names is committed whole, with the edits that its reader made there. Where
+    such an edit cites a document that no commit holds, the hook refuses the commit. The line stops there: nothing is
+    committed or pushed.
   - **What breaks if this is wrong.** After `git add notes.txt`, `tessr sync`'s line published `notes.txt` under
     `Record what tessr sync wrote`.
 - **An undo names the files that its command touched, and nothing else.** The first run of `setup clear` ends `if this

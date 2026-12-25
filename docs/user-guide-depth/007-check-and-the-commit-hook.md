@@ -1046,9 +1046,9 @@ The old file-name template, which "a file name states its number" needs, is the 
 of the Registry on the Default branch's first-parent history.
 
 `tessr registry move <registry> [--path <path>] [--template <template>] [--plan]` makes exactly that commit
-(UG-16.2). It moves the files, rewrites the configuration, and accepts uncommitted configuration changes that are
-themselves relocations, so two moves can share one commit. A target path that already holds a file, tracked or
-untracked, is refused `E-MIGRATE-TARGET`.
+(UG-16.2). It moves the files and rewrites the configuration. While `.tessera/registries.toml` holds an uncommitted
+change, it is refused `E-REWRITE-DIRTY`: commit a first move before the second. One pull request can hold both. A
+target path that already holds a file, tracked or untracked, is refused `E-MIGRATE-TARGET`.
 
 ### 1.17. A declaration
 
