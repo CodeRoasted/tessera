@@ -332,9 +332,7 @@ def _kept(place: str, above: Folder | None, ends: Callable[[int], bool]) -> Fold
     way = walk(asked, above)
     if not way.stands:
         _refuse_cache(place if way.links else way.at.path, way._replace(left=()), _cached)
-        at = way.at
-        for name in way.left:
-            at = _make_folder(at, name)
+        made(way)
         way = walk(asked, above)
     _refuse_cache(place, way, ends)
     if way.folder is None:
@@ -349,6 +347,14 @@ def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
             UNREACHABLE, escaped(place), "tessr keeps the cache of a knowledge folder only in a folder that nobody else can change",
             "a cache folder that you or root own, and in it a tessera/ of yours", foreign,
             "set XDG_CACHE_HOME to a folder of yours, then run the command again"))
+
+
+def made(way: Way) -> Folder:
+    """The folder that `way` leads to, each folder left on it made in the one above, open."""
+    at = way.at
+    for name in way.left:
+        at = _make_folder(at, name)
+    return at
 
 
 def _make_folder(at: Folder, name: str) -> Folder:

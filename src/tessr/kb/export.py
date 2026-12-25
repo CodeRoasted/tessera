@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from .archive import members, zipped
 from .container import MANIFEST, TEXT, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
+from ..foundation import ownfiles, walk
 from ..foundation.errors import literal
 from ..foundation.runtime import write_atomic
 
@@ -123,11 +125,23 @@ def record_text(record: dict[str, Any], manifest: Path) -> str:
             f"{counts['text_bytes']} bytes of text\n")
 
 
-def write(path: Path, data: bytes) -> None:
+def write(path: Path, data: bytes) -> Path:
     """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file. Refused
-    `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole."""
+    `E-CLI-USAGE`, naming the path and why, when no file can be made there or the disk does not take it whole. In the
+    working tree that the command runs in, through no link that leads out of it (`ownfiles`). Answers `path`, or where it
+    is written when a link leads there."""
+    here = Path.cwd()
     try:
-        write_atomic(path, data, mode=0o600)
+        trees = walk.walk(here).at.trees
+        name = ownfiles.given(Path(trees[-1]), here / path) if trees else None
+        if name is None:
+            write_atomic(path, data, mode=0o600)
+            return path
+        tree = Path(trees[-1])
+        ownfiles.put(tree, name, data, 0o600, make=False)
+        true = tree / name
+        return path if os.path.normpath(here / path) == str(true) else \
+            true if path.is_absolute() else Path(os.path.relpath(true, here))
     except OSError as cause:
         raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
                       "and may be written", cause.strerror or type(cause).__name__, "name another path with --out") \
@@ -196,7 +210,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                       residue_text(result.residue))
     data = zipped(files)
     out = Path(args.out or f"{view.name}.kb.zip")
-    write(out, data)
+    out = write(out, data)
     write(sidecar(out), files[MANIFEST])
     record = {"file": str(out), "sha256": hashlib.sha256(data).hexdigest(),
               "identity": hashlib.sha256(files[MANIFEST]).hexdigest(), "commit": commit,

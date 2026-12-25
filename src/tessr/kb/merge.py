@@ -585,7 +585,7 @@ def command(args: argparse.Namespace, folder: Path, held: Folder) -> int:
                       "one *.kb.zip file or more", "no *.kb.zip file", "place the files and their .sig in the folder")
     done = merge(trust, inputs)
     data = zipped(done.members)
-    write(out, data)
+    out = write(out, data)
     record = record_of(str(out), done, data)
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                      else record_text(record))
