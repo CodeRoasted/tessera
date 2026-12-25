@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E5, A3** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E7, A3** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -39,17 +39,11 @@ None yet.
 
 **Answered by the orders:** the three limits of a stray copy are accepted, one sentence each in the guide (E1, done); `epic/numbers--wrong-ref` does not land in dev7, ADR-1.2 stands as we write it (E2); a withheld Registry's title, key and folder stay looked for under `redact` (E4); the other refs of Tessera are answered in the session (E5).
 
-**Open: what E3 takes.** The condition: whoever publishes sees, before anything is written, what the gate does not look for, and the withheld titles of one word or in another case. Today `tessr kb export` writes without a word of it; the contract has only `--plan` list those titles. What it takes:
-- the export of a view that withholds something prints, before it writes, two sentences on what no policy hides (the guide's "Before you publish", KBG-1) and, under `redact`, the list that `--plan` gives, with its count of lines;
-- at a terminal it then asks `write the file? [y/N]`, as other commands ask, and writes nothing on a no;
-- with no terminal (CI, an agent, `--json`) nobody can answer: it prints the same on the error stream, or in `--json`, before it writes, and goes on, since a refusal there would need an option to lift it;
-- one clause in ADR-30.2.5 and in the criterion, one paragraph in KBG-1, about 40 lines of code by estimate, and tests. No new command, option or setting.
-
-Recommendation: do it in this epic, with the gate's code. Is the last case, no terminal, right as written? Until an answer, the contract and the tests are prepared so.
+The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
 
 ## Next step
 
-Settle the two contracts with their reviewers. Then a tester for each (the gate's starts from `--compare`), a builder (the gate's starts from `--gate-build`), a judge.
+Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
 ## For a successor
 
