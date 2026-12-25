@@ -134,7 +134,6 @@ HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
 
 @UNREAD
 @pytest.mark.parametrize("closed", HOOKS[1:])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="setup hooks writes each hook before it reads the next one")
 def test_setup_hooks_writes_none_where_the_account_cannot_read_one(world, closed):
     # refs: AC-320
     clone = stranger(world)
@@ -149,7 +148,6 @@ def test_setup_hooks_writes_none_where_the_account_cannot_read_one(world, closed
 
 
 @pytest.mark.parametrize("name", HOOKS)
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a folder at the name of a hook ends in a traceback")
 def test_a_folder_that_has_the_name_of_a_hook_is_no_defect_of_tessera(world, name):
     # refs: AC-320
     clone = stranger(world)

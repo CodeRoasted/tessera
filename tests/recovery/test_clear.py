@@ -249,8 +249,6 @@ def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_t
 
 
 @pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account deletes from every folder")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the runtime folder is deleted before the answer is printed, and "
-                   "its refusal by the system ends in a traceback")
 def test_ac354_a_clear_that_landed_prints_its_answer_though_its_runtime_folder_cannot_be_deleted(world):
     """The remote's part is done, so what it deleted and each Ledger's way back are printed; the folder left is named."""
     fixture = installed(world)

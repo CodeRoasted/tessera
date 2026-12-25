@@ -2392,13 +2392,27 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
 
 def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Colour) -> int:
     """A clear's answer printed, after the clone's last part once it applied (ADR-13): the engine stopped, then
-    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted."""
+    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted. The clear has landed by then, so where that folder
+    cannot be deleted the answer, each Ledger's way back in it, is printed all the same, its `runtime` null, and a notice
+    on standard error names the folder; the exit stays the clear's."""
+    kept = None
     if "error" not in payload and not payload["plan"] and payload["runtime"] is not None:
-        from ..foundation.runtime import remove_tree
+        from ..foundation.runtime import remove_tree, said
 
-        client.request("POST", "/v1/shutdown", None, start=False)
-        remove_tree(Path(payload["runtime"]))
-    return _print(payload, "setup clear", as_json, colour)
+        folder = payload["runtime"]
+        try:
+            client.request("POST", "/v1/shutdown", None, start=False)
+            remove_tree(Path(folder))
+        except (OSError, TesseraError) as refusal:
+            why = said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].message
+            kept = (f"tessr: {colour.err.notice('clear')}: {escaped(folder)} could not be deleted: {why}\n"
+                    f"{colour.err.next('once this account can delete it, delete what is left: tessr setup clear --plan', '  ')}")
+            payload = {**payload, "runtime": None}
+    code = _print(payload, "setup clear", as_json, colour)
+    if kept is not None:
+        sys.stdout.flush()
+        print(kept, file=sys.stderr)
+    return code
 
 
 def _declared_again(payload: dict[str, Any]) -> list[str]:

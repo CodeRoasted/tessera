@@ -4160,8 +4160,9 @@ class Service:
         from which alone the door prints that notice; one whose gate line ends it before the commands below, in the same
         shape, under `stops`; one git cannot run as written, under `crlf`. It refuses no hook that it finds, only a link
         that leads one, or the configuration, out of the clone, and a folder that cannot be made (`_allow_hooks`), before
-        it writes any: it wrote what it may. A folder that is there and that the account may not read or write is refused
-        as it is met (`hooksfolder.refusing`). Then the lines of Tessera's in git's own fetch
+        it writes any: it wrote what it may. Every hook is read before one is written, so a hook that the account may not
+        read, and a folder at a hook's name, are refused before any too (`hooksfolder.refusing`). Then the lines of
+        Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
         ADR-26.2.24.3) it writes nothing and answers what it would write, `changed` as the run would set it."""
@@ -4171,10 +4172,13 @@ class Service:
         stops: list[dict[str, Any]] = []
         crlf: list[str] = []
         self._allow_hooks()
+        found: list[tuple[str, Path, bytes | None]] = []
         for hook in HOOKS:
             path = hooksfolder.hook_path(self.git, hook)
             with hooksfolder.refusing(self.worktree, path.parent):
-                before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+                hooksfolder.replaceable(path)
+                found.append((hook, path, ownfiles.configured(self.worktree, self.git.git_dir(), path)))
+        for hook, path, before in found:
             shown = hooksfolder.shown(self.worktree, path)
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)

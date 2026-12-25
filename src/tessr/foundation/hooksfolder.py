@@ -14,9 +14,9 @@ from .gitio import Git
 from .runtime import said
 
 REFUSED = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EEXIST, errno.EACCES, errno.EPERM, errno.EROFS, errno.ELOOP,
-                     errno.ENAMETOOLONG, errno.EINVAL})
-"""What the OS answers of a folder that is not there, not a folder, or not this account's to use; `EINVAL` is Python's word
-for each error of Windows that has no other, an unreachable share's among them."""
+                     errno.ENAMETOOLONG, errno.EINVAL, errno.EISDIR})
+"""What the OS answers of a folder that is not there, not a folder, or not this account's to use, and of a folder at a
+hook's name; `EINVAL` is Python's word for each error of Windows that has no other, an unreachable share's among them."""
 
 
 def hook_path(git: Git, hook: str) -> Path:
@@ -55,6 +55,12 @@ def makeable(folder: Path) -> None:
         raise _met(errno.ENOTDIR, above)
     if above != folder:
         writable(above)
+
+
+def replaceable(hook: Path) -> None:
+    """Post: no folder stands at `hook`; else the `OSError` that writing the hook there would meet."""
+    if hook.is_dir() and not hook.is_symlink():
+        raise _met(errno.EISDIR, hook)
 
 
 def writable(folder: Path) -> None:
