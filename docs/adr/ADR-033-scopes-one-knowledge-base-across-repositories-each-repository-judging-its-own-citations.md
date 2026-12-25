@@ -396,22 +396,24 @@ though a Citation into it had no verdict (ADR-8.2): reading fewer could only hid
 that applies decides:
 
 1. Title and body are the same: one section.
-2. A `section` line that records its body takes that title and that body away from the Address: two sections, whatever
-   title came after.
+2. A `section` line that records its body, to another Address or to `-`, takes that title and that body away from the
+   Address: two sections, whatever title came after, at every commit where they stood before it.
 3. The title is the same: one section, its body edited.
 4. The body is the same and is not empty: one section, renamed in place.
 5. A `confirm` line of the Scope's Moves file goes from the one title to the other at that Address, with the body
    before it: one section.
 6. Anything else: two sections.
 
-One section ever stood at the Address where these steps join every version that holds it.
+One section ever stood at the Address where these steps join every version that holds it, directly or through others.
+Documents of the same bytes are one version, whatever their commit and their path.
 Titles and bodies compare as rules R1 to R3 compare them (ADR-6.2). Equality alone decides, never a likeness (RUL-13).
-A section that left the Address and came back is two sections, unless the whole document returned to the same bytes.
+A section that left the Address and came back is therefore two sections, unless its document returned to the same bytes.
 
 **When nothing is proved.** Nor is the rewrite written where:
 
 - one document gives the Address twice, or one file the Row key;
-- no line that leaves the Address names a title that the section had there, its `confirm` lines followed;
+- no line that leaves the Address names a title that the section had there, its `confirm` lines followed by
+  their titles;
 - a `section` line that records no body leaves the Address, and its title stood there with more than one body: the line
   does not say which one left. No command writes such a line any more (ADR-6.2);
 - a commit that holds the document declares another `project.slugs` than the tip, or for its Registry another `document`
@@ -442,6 +444,11 @@ collide far more than real ones do:
 **What it does not prove.** The 24 are at the other end. The section went on from the target with a line, and another
 section was written there under the same title. Asking for one section at the target too leaves none of the 24, and loses
 13.6 % of the right rewrites.
+
+At the cited Address, a section that takes another's place in one commit, with no line that records the other's body,
+reads as the same one where it has the other's title, or its body and that body is not empty, as in ADR-6.2. The rewrite
+then names the later section. Deleting one of two sections of one title, and giving the other its number, is such a
+commit.
 
 #### 2.6.2. How the history is read
 
