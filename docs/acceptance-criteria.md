@@ -4198,6 +4198,8 @@ same request on the same clone:
       once one outside the working tree (*differs*, each: `/v1/locate` is refused with `E-ENGINE-UNREACHABLE`, whose
       `found` names the link and its text). With that file's bytes changed, and with the file removed, the refusal is
       the same, byte for byte. With the link replaced by the committed file, the answer is the first one again.
+  18. the engine's memory of its last fetch of the ledgers: on a new engine, in a clone that has fetched them, a `tessr
+      system fetch` that moves no ref and changes no file the key reads.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -14115,6 +14117,15 @@ hook with "see DOC-1".
   landed `SPEC-2`, a pull that leaves the Ledger behind is judged as the bullet above.
 - **A remote that holds no Ledger.** In a fresh clone of a project that never converged, the door's `brief` of `DOC-1`
   makes one fetch and answers from the files, `check` gives no `E-CHECK-LEDGER`, and `hint` then names `DOC-1`.
+- **A remote whose URL changes.** In a fresh clone of `mirror`, on whose `origin` the door's `brief` of `DOC-2`, granted
+  in the first remote and not landed, has answered `E-RESOLVE-UNKNOWN`, `git remote set-url origin <the first remote>`
+  is run. On the same engine, the door's next `brief` of `DOC-2` fetches and answers `E-RESOLVE-PENDING`, and `list` of
+  `doc` holds `DOC-2`. The same holds where `git config url.<the first remote>.insteadOf <mirror>` changes the URL.
+- **A second remote at the same URL.** In a fresh clone, `git remote add` gives the remotes `second` and `third` the URL
+  of `origin`, and no HEAD is recorded for either. With `[allocator] remote` naming `second` in the working tree, the
+  door's `brief` of `DOC-2`, granted and not landed, fetches and answers `E-RESOLVE-PENDING`. The High-water file is
+  then deleted and the working tree names `third`: on the same engine, the next `brief` of `DOC-2` fetches and answers
+  the same, and `list` of `doc` holds `DOC-2`.
 - **A running door follows a fetch made elsewhere.** With the fetch failed as above and the remote restored, `tessr
   system fetch` run in a shell makes the same door's next `brief` answer the entry, with no restart of the door or the
   engine.
