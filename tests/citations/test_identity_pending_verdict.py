@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, GAMMA, NEW, ROWS, Scene, bare, numbers_of, sentences
+from support.pending import ALPHA, BETA, DOCUMENTS, GAMMA, NEW, ROWS, RULES, Scene, bare, numbers_of, sentences
+from support.world import FORMS_REGISTRIES, local_repo_with
 
 LONG = "".join(f"\nLine {place} of the text that follows the list.\n" for place in range(12))
 
@@ -153,3 +154,27 @@ def test_no_repair_of_a_merge_moves_a_row_that_each_side_repaired(world, first):
     scene.git("commit", "-q", "--no-verify", "-m", "the merge")
     assert all(one.asks for one in scene.found("HEAD"))
     assert not scene.fix()
+
+
+def under_an_accent(*items: str) -> str:
+    return "# DEC-1 — Rules 1\n\n## Решение\n\n" + "".join(f"- {item}\n" for item in items)
+
+
+def test_a_row_that_blame_gives_to_its_neighbour_is_read_by_its_history_under_a_non_ascii_address(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.1.5
+    """From rows 1, 2: an item inserted and the rows repaired, 2, 3; the row 3 taken out; the item taken back."""
+    def rows(*numbers: int) -> str:
+        return "# List\n\n" + "".join(f"- DEC-1.решение.{number}\n" for number in numbers)
+
+    unicode = FORMS_REGISTRIES.replace('[project]\n', '[project]\nslugs = "unicode"\n', 1)
+    assert "unicode" in unicode
+    repo = local_repo_with(world, {RULES: under_an_accent(ALPHA, BETA, GAMMA)}, registries=unicode, adopt=(DOCUMENTS,))
+    scene = Scene(world, {"list.md": rows(1, 2)}, repo=repo)
+    scene.write(RULES, under_an_accent(NEW, ALPHA, BETA, GAMMA))
+    assert scene.fix() and scene.text("list.md") == rows(2, 3)
+    scene.commit("an item inserted, the rows repaired")
+    scene.write("list.md", rows(2))
+    scene.commit("Beta's row out")
+    assert scene.found("HEAD") == []
+    scene.write(RULES, under_an_accent(ALPHA, BETA, GAMMA))
+    assert scene.fix() and scene.text("list.md") == rows(1)
