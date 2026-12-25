@@ -321,6 +321,13 @@ def plumbing(world: World, repo: Path, *args: str, data: bytes = b"") -> str:
     return proc.stdout.decode("utf-8").strip()
 
 
+def git_dir_of(call: dict) -> Path:
+    """The git directory that a call of the log was given: its `GIT_DIR`, from the folder that `-C` names."""
+    argv = call["argv"]
+    started = argv[1] if argv[:1] == ["-C"] else ""
+    return Path(os.path.realpath(Path(call["cwd"], started, call["env"].get("GIT_DIR", ".git"))))
+
+
 def commit_of(world: World, files: dict[bytes, bytes], name: str = "names") -> tuple[Path, str]:
     """A repository whose one commit holds `files` (name -> bytes), names any byte but NUL and `/`, built by git's
     plumbing so that no file system is asked to hold the names."""

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from support.catfile import commit_of, log_this_process
+from support.catfile import commit_of, git_dir_of, log_this_process
 from support.hiding import hiding_fixture, partial_clone, whole_clone
 from support.lacking import loose
 from support.objectview import unguarded
@@ -112,7 +112,7 @@ def test_each_command_of_the_table_runs_where_it_must(world, monkeypatch):
         calls = [call for call in log.calls(os.getpid()) if name in call["argv"]]
         assert calls, f"git {name} was not started"
         for call in calls:  # one that fails is never asked again elsewhere
-            viewed = "/tessera/view/" in Path(call["env"].get("GIT_DIR", "")).as_posix()
+            viewed = "/tessera/view/" in git_dir_of(call).as_posix()
             if viewed is not (name in OBJECT_COMMANDS):
                 bad.append(f"git {name} runs in {'the view' if viewed else 'the clone'}")
             if not viewed and (lacks := unguarded(call["env"])):
@@ -135,7 +135,7 @@ def test_no_object_command_ran_in_a_clone_that_holds_every_object(world, monkeyp
     assert [item is None for item in found] == [False, True, True, True, True, True, True]
     commands = [call for call in log.calls(os.getpid()) if OBJECT_COMMANDS & set(call["argv"])]
     assert commands, "no object command was started"
-    assert [call["argv"] for call in commands if "/tessera/view/" not in Path(call["env"].get("GIT_DIR", "")).as_posix()] == []
+    assert [call["argv"] for call in commands if "/tessera/view/" not in git_dir_of(call).as_posix()] == []
 
 
 @pytest.mark.parametrize("name", ["shortlog", "archive", "rev-list-x"])

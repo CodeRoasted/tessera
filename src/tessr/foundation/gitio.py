@@ -28,6 +28,9 @@ if TYPE_CHECKING:
     from . import objectview
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
+ITSELF = {"GIT_DIR": "."}
+"""What names, to a git that starts in it, a repository of Tessera's own: Git for Windows refuses a `GIT_DIR` of more than
+220 characters, and a relative one is short wherever the clone lies."""
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
 ALTERNATES_ENV = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
 ELSEWHERE = frozenset({ALTERNATES_ENV, "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
@@ -769,7 +772,7 @@ class Git:
 
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
-        return Git(path, extra_env={"GIT_DIR": str(path)}, places=places, of_scope=True)
+        return Git(path, extra_env=dict(ITSELF), places=places, of_scope=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
@@ -1054,10 +1057,10 @@ class Git:
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
         path = self._env.get("PATH")
-        placed, env = self._place(args)
+        folder, placed, env = self._place(args)
         program, env = started_by(path, args, env)
         try:
-            proc = subprocess.Popen([program, "-C", str(self.worktree), *placed], stdin=stdin,
+            proc = subprocess.Popen([program, "-C", str(folder), *placed], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
         except FileNotFoundError as exc:
             forget_git(path, _GIT_PROGRAMS.get(path or ""))
@@ -1074,21 +1077,25 @@ class Git:
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW
 
-    def _place(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str]]:
-        """What git is started with for `args`, and its environment: in the object view, in the repository of a fetch
-        apart, or in the clone."""
+    def _place(self, args: tuple[str, ...]) -> tuple[Path, list[str], dict[str, str]]:
+        """The folder that git starts in for `args`, what it is started with, and its environment: in the object view, in
+        the repository of a fetch apart, or in the clone. A fetch apart starts in the working tree, from which a relative
+        URL counts."""
         if self._in_view(args) or self._apart is not None:
             from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
             if self._apart is not None:
-                return list(args), objectview.fetch_environment(self._env, self._apart)
-            return list(args), objectview.environment(self._env, self.view(), self._objects())
+                folder, named = objectview.named_from(self.worktree, self._apart)
+                return folder, list(args), objectview.fetch_environment(self._env, named)
+            view = self.view()
+            return view.within, list(args), objectview.environment(self._env, view, self._objects(), self.worktree)
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
         if self._settings and subcommand in REPOSITORY_SUBCOMMANDS:
             settings = f"{self._settings.get(SETTINGS_ENV, '')} {_SETTINGS}".lstrip()
-            return [*self.options, *args], {**self._env, **self._settings, SETTINGS_ENV: settings}
-        return [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], self._env
+            return self.worktree, [*self.options, *args], {**self._env, **self._settings, SETTINGS_ENV: settings}
+        return (self.worktree, [*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]],
+                self._env)
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:
@@ -1637,7 +1644,8 @@ class Git:
         from . import repair  # a failure's alone
 
         unset, file = repair.Unset.here(), self.git_path(ref)
-        leads = repair.at_git_dir(file.parents[ref.count("/")]) if unset.first else ""
+        holder = file.parents[ref.count("/")]
+        leads = repair.at_git_dir(holder) if unset.first else ""
         if ref == "HEAD" and not self._of_scope:
             return f"name the branch of this worktree again: {unset.first}git {leads}symbolic-ref HEAD refs/heads/<branch>{unset.last}"
         find = ""
@@ -1645,7 +1653,7 @@ class Git:
             again = "tessr system fetch"
         elif ref.startswith("refs/remotes/"):
             remotes = [remote for remote in self._remotes() if ref.startswith(f"refs/remotes/{remote}/")]
-            stands = f"-C {operand(os.path.abspath(self.worktree))} {leads}" if leads else ""
+            stands = repair.at_git_dir(holder, Path(os.path.abspath(self.worktree))) if leads else ""
             again = f"git {stands}fetch {operand(max(remotes, key=len)) if remotes else '<remote>'}"
         else:
             known = self._last_known(ref)

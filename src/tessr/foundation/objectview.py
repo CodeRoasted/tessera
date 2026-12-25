@@ -8,6 +8,7 @@ from __future__ import annotations
 import filecmp
 import hashlib
 import os
+import re
 import threading
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -15,14 +16,17 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .errors import fail
-from .gitio import ELSEWHERE, read_private
+from .gitio import ALTERNATES_ENV, ELSEWHERE, read_private
 from .runtime import move, remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
 SHALLOW = "shallow"
 GRAFTS = "info/grafts"
-_KEPT = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_TRACE")
+NAMED = 16
+"""How many hex digits of its digest name a view. Git for Windows reads a repository's `config` before it takes a path of
+260 characters, so a view's own adds few to the store's."""
+_KEPT = (ALTERNATES_ENV, "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
 _PACKS = "objects/pack"
 TEMPORARY = "tmp_"
@@ -49,10 +53,11 @@ class Store(NamedTuple):
 
 
 class View(NamedTuple):
-    """One object view: its directory, its digest, and the repository's `shallow` and `info/grafts` as it copies them,
+    """One object view: its directory, the folder above it that git starts in, its digest, and the repository's `shallow` and `info/grafts` as it copies them,
     None for a file the repository does not hold."""
 
     path: Path
+    within: Path
     digest: str
     shallow: bytes | None
     grafts: bytes | None
@@ -116,13 +121,13 @@ def _lay(made: Path, files: dict[str, bytes]) -> None:
 
 
 def current(store: Store, folder: Path | None = None) -> View:
-    """The view, in `folder` or among the repository's own, of `store` as its repository's `shallow` and `info/grafts` stand, written at its first use. The engine
-    deletes at its start every view it finds (`clear`), so one that is there is its own."""
+    """The view, in `folder` or among the repository's own, of `store` as its repository's `shallow` and `info/grafts`
+    stand, written at its first use. The engine deletes at its start every view it finds (`clear`), so one that is there is its own."""
     shallow, grafts = read_private(store.shallow), read_private(store.grafts)
     files = _files(store.object_format, shallow, grafts)
     digest = _digest(files)
-    folder = folder or store.git_dir.joinpath(*FOLDER)
-    view = View(folder / digest, digest, shallow, grafts)
+    within, folder = (store.git_dir, store.git_dir.joinpath(*FOLDER)) if folder is None else (folder, folder)
+    view = View(folder / digest[:NAMED], within, digest, shallow, grafts)
     if view.path.is_dir():
         return view
     try:
@@ -153,15 +158,32 @@ def clear(git_dir: Path) -> None:
         remove_tree(folder)
 
 
-def environment(inherited: Mapping[str, str], view: View, objects: str) -> dict[str, str]:
-    """What git starts in to read `objects` through `view`: `inherited` less every variable whose name starts with
-    `GIT_`, save the one that says only where other objects are and those of git's trace (`_KEPT`)."""
+def environment(inherited: Mapping[str, str], view: View, objects: str, top: Path) -> dict[str, str]:
+    """What git starts in, in the folder `view.within`, to read `objects` through `view`: `inherited` less every variable
+    whose name starts with `GIT_`, save the one that says only where other objects are, counted from `top`, and those of
+    git's trace (`_KEPT`)."""
     env = {name: value for name, value in inherited.items()
            if not name.upper().startswith("GIT_") or name.upper().startswith(_KEPT)}
-    env.update(LC_ALL="C", GIT_DIR=str(view.path), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
+    env.update(LC_ALL="C", GIT_DIR=str(view.path.relative_to(view.within)), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_ATTR_NOSYSTEM="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
                GIT_NO_REPLACE_OBJECTS="1")
+    if ALTERNATES_ENV in env:
+        env[ALTERNATES_ENV] = _counted(env[ALTERNATES_ENV], os.path.abspath(top))
     return env
+
+
+def named_from(folder: Path, path: Path) -> tuple[Path, str]:
+    """`folder`, and the name of the repository at `path` for a git that starts there: git for Windows refuses a `GIT_DIR`
+    of more than 220 characters, so a relative one, or in full where that is shorter. `folder` is given free of links
+    where the name leaves it, since `..` goes up from where a link leads."""
+    if path.is_relative_to(folder):
+        return folder, str(path.relative_to(folder))
+    real = Path(os.path.realpath(folder))
+    try:
+        name = os.path.relpath(os.path.realpath(path), real)
+    except ValueError:  # another drive of Windows
+        return folder, str(path)
+    return (real, name) if len(name) < len(str(path)) else (folder, str(path))
 
 
 # -- a fetch apart (ADR-29.2.5) ------------------------------------------------------------------------------------
@@ -183,9 +205,9 @@ def fetching(store: Store, view: View) -> Iterator[Path]:
             remove_tree(made)
 
 
-def fetch_environment(inherited: Mapping[str, str], made: Path) -> dict[str, str]:
-    """What a `git fetch` into `made` starts in: `inherited`, with its login, and no way to another repository."""
-    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": str(made)}
+def fetch_environment(inherited: Mapping[str, str], named: str) -> dict[str, str]:
+    """What a `git fetch` into the repository `named` starts in: `inherited`, with its login, and no way to another."""
+    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": named}
 
 
 def take(made: Path, objects: Path, object_format: str) -> None:
@@ -219,4 +241,25 @@ def alternate(path: str) -> str:
     """`path` as one entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`: in double quotes where it holds the separator."""
     if os.pathsep not in path and not path.startswith('"'):
         return path
-    return '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return f'"{_escaped(path)}"'
+
+
+def _escaped(path: str) -> str:
+    return path.replace("\\", "\\\\").replace('"', '\\"')
+
+
+_ENTRY = re.compile(rf'("(?:[^"\\]|\\.)*"(?={re.escape(os.pathsep)}|\Z)|[^{re.escape(os.pathsep)}]*)({re.escape(os.pathsep)}|\Z)')
+"""One entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`, in double quotes or not, and the separator after it."""
+
+
+def _counted(entries: str, top: str) -> str:
+    """The folders of `entries`, as `GIT_ALTERNATE_OBJECT_DIRECTORIES` holds them, each relative one counted from `top`,
+    where git counts it when it starts there. An entry that starts with `#` is a comment to git."""
+    def counted(found: re.Match[str]) -> str:
+        entry, end = found.groups()
+        if not entry or entry.startswith("#"):
+            return entry + end
+        if entry.startswith('"') and entry.endswith('"') and len(entry) > 1:
+            return f'"{os.path.join(_escaped(top), entry[1:-1])}"{end}'
+        return alternate(os.path.join(top, entry)) + end if not os.path.isabs(entry) else entry + end
+    return _ENTRY.sub(counted, entries)

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import operand
-from .objectview import alternate
+from .objectview import alternate, named_from
 from .runtime import read_bytes
 from .wire import REGISTRIES_FILE
 from .words import page
@@ -56,10 +56,11 @@ class Unset(NamedTuple):
         return cls(f"unset {' '.join(sorted(names))} && ", "; in fish, set -e stands for unset")
 
 
-def at_git_dir(git_dir: Path) -> str:
-    """The option that leads a git to `git_dir`, whatever folder the shell is in: once a line has unset the variables,
-    git would look for a repository there."""
-    return f"--git-dir={operand(str(git_dir))} "
+def at_git_dir(git_dir: Path, top: Path | None = None) -> str:
+    """The options that lead a git to `git_dir`, whatever folder the shell is in: once a line has unset the variables,
+    git would look for a repository there. It starts in `top`, from which a relative URL counts, else in `git_dir`."""
+    folder, named = named_from(git_dir if top is None else top, git_dir)
+    return f"-C {operand(str(folder))} --git-dir={operand(named)} "
 
 
 class Packs(NamedTuple):
@@ -93,11 +94,6 @@ class Places:
         first = [f"cd {operand(str(self.top))}"] if self.within else []
         moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in self.listings()]
         return " && ".join([*first, *moves, *commands])
-
-    def from_top(self) -> str:
-        """The option of a fetch through a repository made in the git directory, run from anywhere: a relative URL of the
-        clone's remote counts from the top of its working tree (ADR-29.2.5)."""
-        return f"-C {operand(str(self.top))}"
 
     def folder(self) -> str:
         """The first of `repair`, `repair-2` and so on that does not exist or is empty, here and in the store, where the
@@ -238,10 +234,11 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     hiding = [*(path.name for path in sorted(packs.glob("pack-*.keep"))),
               *(f"{name}.idx" for name in unlisted if os.path.lexists(packs / f"{name}.idx"))]
     made = f"objects/{name_of_folder}"
-    stands, leads = ("", "") if places.within else (f"{places.from_top()} ", at_git_dir(places.git_dir))
+    apart, leads = ((f"--git-dir={folder} ", "") if places.within else
+                    (at_git_dir(places.git_dir / name_of_folder, places.top), at_git_dir(places.git_dir)))
     line = places.line(
         f"git init -q --bare {form}{folder}",
-        f"git {stands}--git-dir={folder} -c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
+        f"git {apart}-c include.path={configuration} fetch -q {source} '+refs/*:refs/all/*'",
         *(f"mv {places.path(f'objects/pack/{name}')} {folder}/" for name in hiding),
         f"mkdir -p {places.path(made)}",
         f"GIT_ALTERNATE_OBJECT_DIRECTORIES={fetched} git {leads}{UNGRAPHED} pack-objects --all --keep-unreachable "
@@ -270,7 +267,7 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
     first = "".join(f"{move} && " for move in moves)
     unset = first_unset = Unset.here() if moves else Unset("", "")
     leads = at_git_dir(places.git_dir) if unset.first else ""
-    goes = f"{places.from_top()} {leads}" if leads else ""
+    goes = at_git_dir(places.git_dir, places.top) if leads else ""
     why = "move aside what can keep git from reading its objects, then " if moves else ""
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
@@ -278,10 +275,10 @@ def object_line(git: Git, places: Places, lacked: list[str]) -> str:
              f"{UNMAINTAINED} {source}")
     if refs_lack(git, places.git_dir):
         unset = Unset.here()
-        apart = operand(str(places.git_dir / "no-refs"))
+        apart = places.git_dir / "no-refs"
         form = "" if git.object_format() == "sha1" else f"--object-format={git.object_format()} "
-        fetch = (f"git init -q --bare {form}{apart} && GIT_OBJECT_DIRECTORY={operand(str(folder))} git {places.from_top()} "
-                 f"--git-dir={apart} -c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags "
+        fetch = (f"git init -q --bare {form}{operand(str(apart))} && GIT_OBJECT_DIRECTORY={operand(str(folder))} "
+                 f"git {at_git_dir(apart, places.top)}-c include.path={operand(str(places.git_dir / 'config'))} fetch -q --no-tags "
                  f"{UNMAINTAINED} {source}")
     other = ("<repository> the path or URL of a repository that holds the object" if remote is None else
              f"where {remote} does not hold the object, put in its place the path or URL of a repository that does")

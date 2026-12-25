@@ -167,7 +167,7 @@ def repaired(world: World, repo: Path, line: str, lent: str | None = None, branc
             one = command.replace("<id>", oid)
             done = run_bounded([shell, "-c", one], cwd=where or repo, env={**world.env, **(env or {})}, capture_output=True)
             words = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
-            if re.search(r"\bgit (--git-dir=.+ )?fsck$", one):  # it exits with the kinds of damage it found
+            if re.search(r"\bgit (-C .+ --git-dir=.+ )?fsck$", one):  # it exits with the kinds of damage it found
                 missing = re.findall(rf"^missing \w+ ({ID})$", words, re.MULTILINE)
             elif "<id>" not in command:  # a file that git calls missing where it cannot read it, the answers judge
                 assert done.returncode == 0, f"{one}: {words[-300:]}"
@@ -186,7 +186,8 @@ at = 0
 while at < len(argv) and argv[at].startswith("-"):
     at += 2 if argv[at] in ("-C", "-c", "--git-dir") else 1
 command = argv[at] if at < len(argv) else ""
-in_view = "/tessera/view/" in os.environ.get("GIT_DIR", "").replace(os.sep, "/")
+started = argv[argv.index("-C") + 1] if "-C" in argv[:at] else ""
+in_view = "/tessera/view/" in os.path.join(started, os.environ.get("GIT_DIR", "")).replace(os.sep, "/")
 line, only = os.environ.get("KLEIO_LINE"), os.environ.get("KLEIO_ONLY")
 if line and in_view and command in OBJECT and command == only:
     _append(os.environ["KLEIO_MARK"], command + "\\n")

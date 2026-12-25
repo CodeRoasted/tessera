@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from support.appending import APPEND
-from support.catfile import GitLog
+from support.catfile import GitLog, git_dir_of
 from support.hiding import NAME_GONE, NO_SECTION, RETITLED_SINCE, UNKNOWN, hiding_fixture, lacks_objects, partial_clone, whole_clone
 from support.lacking import ASKS, CHECKS, PATHS, PATH_IDS, ask, egit, emptied, ended, forgotten, git_first, loose, repaired, wrong
 from support.objectview import OBJECT_COMMANDS
@@ -201,7 +201,7 @@ def test_no_object_command_and_no_fetch_of_an_object_runs_in_the_clone(world, fi
         for call in log.calls_all():
             command = next((word for word in call["argv"] if word in OBJECT_COMMANDS or word == "fetch"), None)
             if command is not None:
-                git_dir = Path(call["env"].get("GIT_DIR", repo / ".git"))
+                git_dir = git_dir_of(call)
                 inside = next((name for name, folder in (("view", views), ("temporary", temporary))
                                if git_dir.is_relative_to(folder)), "clone")
                 found.setdefault(command, set()).add(inside)
