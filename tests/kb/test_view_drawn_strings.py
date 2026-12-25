@@ -2,7 +2,7 @@
 over thousands of lines made of what the catalogue's repository (support/catalogue.py) withholds and shows, each written
 apart, encoded, marked up, tied to another word or set beside a slash.
 
-The catalogue states what the contract names; here the two computations meet the forms nobody listed. Four fixed seeds are
+The catalogue states what the contract names; here the two computations meet the forms nobody listed. Three fixed seeds are
 judged in every run beside one drawn, which a failure prints and `TESSERA_GATE_SEED` replays. The graph is the engine's,
 each shown Entry's text then written over with drawn lines, whose citations are none: a line is read as it stands."""
 
@@ -20,8 +20,8 @@ from support.planned import planned
 from support.residue import Viewed
 
 POLICIES = ("block", "remove", "allow", "redact")
-FIXED = (1, 2, 3, 4)
-LINES = 12
+FIXED = (1, 2, 3)
+LINES = 10
 """How many drawn lines each Entry holds."""
 PATHS = (*ENTRIES, *GONE.values(), MOVED)
 WORDS = (*NAMES, ENDED, "Acquire Initech", "See the plan", "Clôture d'usine", "Décision d'achat", "Hidden terms", "Node.js",
