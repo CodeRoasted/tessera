@@ -406,18 +406,22 @@ def lines(path: Path) -> list[str]:
     return path.read_text("utf-8", "replace").splitlines()
 
 
-def refused_at_once(ask, found: str | tuple[str, ...] = "", following: str = "", tries: int = 3) -> str:
-    """What `ask` gives is the refusal (`refused`), and comes within the criterion's second: the fastest of `tries`, since
-    a loaded machine makes one late, and a command that waits for an engine makes all of them late. Its `next`."""
+def refused_at_once(two: Accounts, ask, found: str | tuple[str, ...] = "", following: str = "", tries: int = 3) -> str:
+    """What `ask` gives is the refusal (`refused`), and it waited for nothing: it takes less than the criterion's second more
+    than a `tessr --version` run just before it, which asks neither git nor an engine. So the time that a slow machine
+    needs to start a `tessr` is in both, and what waits, waits 2 s at least. The first of `tries` that does is enough, since
+    a loaded machine makes one late, and a wait makes all of them late. Its `next`."""
     took = []
     for _ in range(tries):
         began = time.monotonic()
+        two.ok(ROOT, *two.command("--version"))
+        between = time.monotonic()
         said = ask()
-        took.append(time.monotonic() - began)
+        took.append((round(between - began, 2), round(time.monotonic() - between, 2)))
         following_said = refused(said, found, following)
-        if took[-1] < AT_ONCE_SECONDS:
+        if took[-1][1] < took[-1][0] + AT_ONCE_SECONDS:
             return following_said
-    raise AssertionError(f"refused, but not within {AT_ONCE_SECONDS:g} s: {[round(one, 2) for one in took]} s\n{said}")
+    raise AssertionError(f"refused, but later than {AT_ONCE_SECONDS:g} s after a `tessr --version` would end: {took} s\n{said}")
 
 
 def refused(said: Said, found: str | tuple[str, ...] = "", following: str = "", code: str = UNREACHABLE) -> str:
@@ -450,7 +454,7 @@ ASIDE = re.compile(r"once no tessr engine runs in this clone, by default 10 minu
 
 def set_aside(two: Accounts, clone: Path, *argv: str) -> None:
     """The user's command names what is in its way within a second, and what its `next` says is run as printed."""
-    following = refused_at_once(lambda: two.tessr(two.user, clone, *(argv or ("check",)), seconds=30), found="root")
+    following = refused_at_once(two, lambda: two.tessr(two.user, clone, *(argv or ("check",)), seconds=30), found="root")
     told = SET_ASIDE.fullmatch(following)
     assert told is not None and told[1] == "root", f"`next` is the user's own way out: {following!r}"
     moved = two.run(two.user, "sh", "-c", told[2], cwd=clone)

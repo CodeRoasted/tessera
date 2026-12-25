@@ -126,19 +126,20 @@ def the_one_error(result, argv: tuple[str, ...]) -> dict:
     return errors[0]
 
 
-def refused_at_the_key(case: str, argv: tuple[str, ...], result, value: str) -> None:
+def refused_at_the_key(case: str, argv: tuple[str, ...], result, written: str) -> None:
     assert result.code == 1, (case, argv, result.out, result.err)
     error = the_one_error(result, argv)
     assert (error["location"], error["message"]) == (AT_KEY, REFUSED_MESSAGE), (case, argv, error)
-    assert error["found"] == json.dumps(value, ensure_ascii=False), (case, argv, error["found"])
+    assert error["found"] == written, (case, argv, error["found"])
     assert error["next"] == REFUSED_NEXT, (case, argv, error["next"])
 
 
-def refused_before_git(world, clone: Path, value: str, case: str) -> None:
+def refused_before_git(world, clone: Path, value: str, case: str, written: str | None = None) -> None:
+    """`value` is refused, and its `found` is `written`: the value between quotes, by default."""
     committed_remote(world, clone, value)
     results, log = runs(world, clone, case)
     for argv in THREE[:2]:
-        refused_at_the_key(case, argv, results[argv], value)
+        refused_at_the_key(case, argv, results[argv], written or f'"{value}"')
     echoed = [line for line in next_lines(results[THREE[2]]) if value in line]
     assert echoed == [], (case, "the commit hook's next: names the value", echoed)
     assert holding(log, value) == [], (case, holding(log, value))
@@ -160,13 +161,12 @@ def test_ac561_a_name_that_begins_with_a_dash_is_refused_before_git(world):
 
 def test_ac561_a_name_git_cannot_write_as_a_ref_component_is_refused_before_git(world):
     """`or*gin`, `a b` and `a`, U+0007, `b`, each refused as a name that begins with `-` is, the last one's `found`
-    written `"a\\u0007b"`."""
+    written `"a\\x07b"`, as the table of UGD-20.1 writes a control character."""
     _, clone = fetched_clone(world)
-    for number, value in enumerate(("or*gin", "a b", "a\u0007b")):
-        refused_before_git(world, clone, value, f"ref-component-{number}")
+    for number, (value, written) in enumerate((("or*gin", '"or*gin"'), ("a b", '"a b"'), ("a\x07b", r'"a\x07b"'))):
+        refused_before_git(world, clone, value, f"ref-component-{number}", written)
         world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
         world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")
-    assert json.dumps("a\u0007b", ensure_ascii=False) == '"a\\u0007b"'
 
 
 def test_ac561_the_commit_hook_refuses_the_name_on_a_branch_that_never_held_a_configuration(world):

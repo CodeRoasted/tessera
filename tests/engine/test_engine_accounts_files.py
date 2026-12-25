@@ -125,7 +125,7 @@ def test_a_log_or_a_lock_that_is_no_regular_file_is_refused_until_it_is_moved(tw
     place = clone / ".git/tessera" / name
     put(two, kind, place, outside)
     before = two.tree(outside)
-    following = refused_at_once(lambda: two.tessr(ROOT, clone, "check", seconds=10), found=name)
+    following = refused_at_once(two, lambda: two.tessr(ROOT, clone, "check", seconds=10), found=name)
     assert two.tree(outside) == before, f"the file outside is changed: {before} {two.tree(outside)}"
     told = ASIDE.fullmatch(following)
     assert told is not None, f"`next` says what to move: {following!r}"

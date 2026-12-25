@@ -42,7 +42,7 @@ def test_sudo_is_refused_in_every_clone(two, owner):
     for number in (two.user, two.user + 2**32):
         env = two.environment(ROOT, SUDO_UID=str(number), PATH=path)
         for argv in (("check",), ("mint", "dec", "Second"), ("system", "engine", "stop")):
-            refused_at_once(lambda: two.tessr(ROOT, clone, *argv, env=env), following=SUDO_NEXT)
+            refused_at_once(two, lambda: two.tessr(ROOT, clone, *argv, env=env), following=SUDO_NEXT)
     assert lines(calls) == [], f"a git started by root's tessr under sudo: {lines(calls)}"
     assert two.engines() == [], "an engine of root's, started under sudo"
     assert two.tree(clone / ".git") == before, "a file under the git directory is new or changed"

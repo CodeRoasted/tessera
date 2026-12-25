@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 from pathlib import Path
 
 import pytest
@@ -483,15 +484,19 @@ def test_ac473_a_remote_that_holds_no_ledger_takes_no_ref(world, monkeypatch, tm
     as_a_fetch_first_ends(world, a, engine, outcome)
 
 
-def test_ac473_an_unreachable_remote_is_refused_as_a_fetch_first_mint_is(world, monkeypatch, tmp_path):
+def test_ac473_an_unreachable_remote_is_refused_with_the_number_its_push_may_have_taken(world, monkeypatch, tmp_path):
+    """Nobody can tell whether the push landed, so the refusal names the number and the mint writes nothing (ADR-2.2,
+    "After a read-back that fails")."""
     _, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
     world.git(a, "remote", "set-url", "origin", str(world.root / "gone.git"))
     outcome, network = engine.attempt("unreachable")
     assert network == ["push", "fetch"], network
     error = outcome.diagnostics[0]
     assert (error.code, outcome.exit_code) == ("E-ALLOC-REMOTE", 2), outcome
+    assert re.search(r"; DEC-3 may be taken, by commit [0-9a-f]{12}$", error.message), error.message
+    assert error.next == ('if this clone should reach the remote, once it answers: tessr mint dec "unreachable"; if you work '
+                          "offline: run the command again with --provisional"), error.next
     assert not (a / "docs/dec/DEC-3.md").exists()
-    as_a_fetch_first_ends(world, a, engine, outcome)
 
 
 @pytest.mark.parametrize(("budget", "attempts"), [(0.0, 8), (9.5 * CYCLE, 10)], ids=["the count", "the budget"])
@@ -514,7 +519,7 @@ def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from
         f"each lost attempt the mint went on from, the first push's among them, is told: {engine.told}")
 
 
-def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_and_leaves_a_gap(
+def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_once_its_file_is_written(
         world, monkeypatch, tmp_path):
     remote, a, b = two_clones(world)
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
@@ -533,9 +538,11 @@ def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_min
     assert (error.code, error.location) == ("E-ALLOC-REGRESSION", notes), outcome
     assert "design-notes (not among your arguments)" in error.message, error.message
     assert world.ledger_file(remote, REF, "counter") == "3\n", "the push landed: DEC-3 is granted"
-    assert not (a / "docs/dec/DEC-3.md").exists(), "the refused mint wrote its file"
+    written = a / "docs/dec/DEC-3.md"
+    assert written.is_file() and "lands, then refused" in written.read_text("utf-8"), "the number is taken, so its document is written"
+    assert "DEC-3" in error.message, f"the refusal names what was written: {error.message}"
     status = world.tessr(a, "status", "dec", "--json")
-    assert [entry["state"] for entry in status.json()["entries"] if entry["address"] == "DEC-3"] == ["pending"], \
+    assert [entry["state"] for entry in status.json()["entries"] if entry["address"] == "DEC-3"] == ["bound"], \
         status.out
     again, network = engine.attempt("fetches first")
     assert network == ["fetch"], f"the view of design-notes stands off its mark: {network}"

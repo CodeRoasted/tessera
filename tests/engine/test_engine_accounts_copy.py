@@ -234,7 +234,7 @@ def test_where_root_owns_tessera_the_way_out_of_it_comes_before_the_copy(two):
     two.as_root("chown", "0:0", str(runtime))
     before = made.ledgers(made.git_dir)
     ask = lambda: two.tessr(two.user, made.clone, "mint", "rul", "Denied", seconds=30)
-    first = SET_ASIDE.fullmatch(refused_at_once(ask, found="root"))
+    first = SET_ASIDE.fullmatch(refused_at_once(two, ask, found="root"))
     assert first is not None, "the line of .git/tessera/ comes first"
     two.ok(two.user, "sh", "-c", first[2], cwd=made.clone)
     told = told_to_copy(made, ask(), path)

@@ -335,3 +335,40 @@ def test_each_git_of_root_s_starts_in_the_root_of_the_disk(two, whose):
     assert any(call.startswith(str(clone)) for call in calls), f"the premise: gits of the clone: {calls[:5]}"
     astray = [call for call in calls if call.split(" ")[1] != "/"]
     assert not astray, f"{len(astray)} of {len(calls)} start elsewhere: {astray[:5]}"
+
+
+def test_each_git_of_root_s_hooks_starts_in_the_root_of_the_disk(two):
+    # refs: AC-draft-6aa761-1
+    """Git runs the four hooks: a call counts where a `python` made it, since git starts gits of its own there."""
+    clone, seen, git = two.clone(ROOT), two.open_log("of-hooks"), two.git_program
+    record = f'case "$(ps -o comm= -p $PPID)" in *[Pp]ython*) echo "$PWD $*" >> "{seen}";; esac'
+    program = Git(two, "hooked", "git version 2.56.1", "none", record).program
+    env = two.environment(ROOT, PATH=first(two, program), GIT_EXEC_PATH=str(beside(two, program)), GIT_EDITOR="true")
+    two.ok(ROOT, "rm", str(clone / "docs/dec/DEC-7.md"))
+    two.write(ROOT, clone / "docs/notes.md", "# Notes\n\nSee DEC-1.\n")
+    assert two.tessr(ROOT, clone, "setup", "hooks").code == 0
+    for words in (("add", "-A"), ("commit", "-q", "--no-verify", "-m", "notes"), ("checkout", "-q", "-b", "side"),
+                  ("commit", "-q", "--no-verify", "--allow-empty", "-m", "one"), ("commit", "-q", "--no-verify", "--allow-empty", "-m", "two"),
+                  ("reset", "-q", "HEAD~1")):
+        two.ok(ROOT, git, *words, cwd=clone)
+
+    def hooked(name: str, *argv: str) -> None:
+        two.as_root("truncate", "-s", "0", str(seen))
+        said = two.run(ROOT, *argv, cwd=clone, env=env)
+        assert said.code == 0, f"{name}: {said}"
+        calls = lines(seen)
+        assert calls, f"{name}: the premise: its hook starts a git"
+        astray = [call for call in calls if not call.startswith("/ ")]
+        assert not astray, f"{name}: {len(astray)} of {len(calls)} start elsewhere: {astray[:5]}"
+
+    two.write(ROOT, clone / "docs/side.md", "# Side\n\nSee DEC-1.\n")
+    two.ok(ROOT, git, "add", "-A", cwd=clone)
+    hooked("pre-commit, after a reset", git, "commit", "-q", "-m", "side")
+    two.write(ROOT, clone / "docs/side.md", "# Side\n\nSee DEC-1 again.\n")
+    hooked("post-rewrite, after an amend", git, "commit", "-q", "-a", "--amend", "--no-edit")
+    two.ok(ROOT, git, "checkout", "-q", "main", cwd=clone)
+    hooked("post-merge, after a squash", git, "merge", "-q", "--squash", "side")
+    two.ok(ROOT, git, "reset", "-q", "--hard", cwd=clone)
+    two.ok(ROOT, git, "commit", "-q", "--no-verify", "--allow-empty", "-m", "main", cwd=clone)
+    hooked("pre-merge-commit, then post-merge", git, "merge", "-q", "--no-ff", "--no-edit", "side")
+    hooked("setup clear --plan", *two.command("setup", "clear", "--plan"))

@@ -23,9 +23,10 @@ text, and declares no such scope."""
 EXPECTED = "an https or ssh URL, or an absolute local path"
 AT_KEY = ".tessera/registries.toml#scopes.kb.url"
 TEST_OPTION = "--tessr-test-option"
+BELL = "https://example.invalid/k\x07b.git"
 REFUSED = ("http://example.invalid/kb.git", "git://example.invalid/kb.git", "ftp://example.invalid/kb.git", "ext::sh",
            "fd::0", "helper::example.invalid/kb", "../kb.git", "kb.git", "~/kb.git", TEST_OPTION, "-x:kb.git",
-           "git@-x:kb.git", "ssh://-x/kb.git", "https://example.invalid/k\u0007b.git")
+           "git@-x:kb.git", "ssh://-x/kb.git", BELL)
 """The values AC-562 refuses, the https one with U+0007 inside it last."""
 
 
@@ -80,7 +81,7 @@ def accepted_urls(kb_remote: Path) -> list[str]:
 
 def test_ac562_the_forms_a_scopes_url_may_take(world):
     """Each accepted form validates; each refused value is `E-CONFIG-SCHEMA` at `scopes.kb.url`, its `expected` the
-    fixed text and its `found` the value as a JSON string."""
+    fixed text and its `found` the value between quotes, U+0007 as the table of UGD-20.1 writes it."""
     kb_remote, cite = kb_fixture(world)
     for url in accepted_urls(kb_remote):
         result = validated(world, cite, url)
@@ -89,8 +90,9 @@ def test_ac562_the_forms_a_scopes_url_may_take(world):
         result = validated(world, cite, url)
         assert result.code == 1, (url, result.out, result.err)
         errors = [error for error in errors_of(result) if error["location"] == AT_KEY]
+        written = r'"https://example.invalid/k\x07b.git"' if url == BELL else f'"{url}"'
         assert [(error["code"], error["expected"], error["found"]) for error in errors] == \
-            [("E-CONFIG-SCHEMA", EXPECTED, json.dumps(url, ensure_ascii=False))], (url, result.json())
+            [("E-CONFIG-SCHEMA", EXPECTED, written)], (url, result.json())
         assert url not in errors[0]["next"], (url, errors[0]["next"])
 
 

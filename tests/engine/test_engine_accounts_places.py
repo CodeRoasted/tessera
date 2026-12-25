@@ -10,7 +10,7 @@ import pytest
 
 from support.accounts import ROOT, Accounts, lines, refused
 
-HOOKS = ("pre-commit", "pre-merge-commit", "post-merge")
+HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
 
 
 @pytest.fixture
