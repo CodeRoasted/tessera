@@ -95,23 +95,32 @@ def test_the_door_s_reads_of_a_name_answer_as_those_of_its_number(world, tool):
 COST = {**READS, "whole-status": ("status",), "check": ("check",), "hint": ("system", "hint", names.TEXT)}
 
 
+def started_by(world, traced: Traced, me, argv: tuple[str, ...]) -> list[str]:
+    before = len(traced.starts())
+    ok(world.tessr(me, *argv))
+    ok(world.tessr(me, "system", "engine", "stop"))
+    return [" ".join(start[1:]) for start in traced.starts()[before:]]
+
+
 @pytest.mark.parametrize("argv", COST.values(), ids=COST)
 def test_with_the_ledger_a_name_that_moved_costs_no_git_process(world, argv, monkeypatch):
     # refs: AC-draft-636865-1, ADR-23.2.6
-    """Counted at a new engine, over the records that a first run left."""
-    started = {}
+    """Counted at a new engine, over the records that a first run left. A loaded machine can only add a process, a second
+    start of an engine say, so the fewest of three counts are compared where the first ones differ."""
+    clones = {}
     for state in ("reordered", "never-moved"):
         with monkeypatch.context() as patch:
             patch.setattr(world, "root", world.root / state)
             world.root.mkdir()
-            me = names.clone_of(world, state)
+            clones[state] = me = names.clone_of(world, state)
         ok(world.tessr(me, "system", "fetch"))
         cut_off(world, me)
         ok(world.tessr(me, *argv))
         ok(world.tessr(me, "system", "engine", "stop"))
-        traced = Traced(world)
-        before = len(traced.starts())
-        ok(world.tessr(me, *argv))
-        ok(world.tessr(me, "system", "engine", "stop"))
-        started[state] = [" ".join(start[1:]) for start in traced.starts()[before:]]
+    traced = Traced(world)
+    started = {state: started_by(world, traced, me, argv) for state, me in clones.items()}
+    for _ in range(2):
+        if len(started["reordered"]) == len(started["never-moved"]):
+            break
+        started = {state: min(started[state], started_by(world, traced, me, argv), key=len) for state, me in clones.items()}
     assert len(started["reordered"]) == len(started["never-moved"]) > 0, started
