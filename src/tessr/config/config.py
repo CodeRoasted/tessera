@@ -614,9 +614,16 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
                         f'set candidates = "named" in [registries.{key}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
+        folders = _Folders(keys)
+        within: list[set[int]] = [set() for _ in keys]
+        for index, folded in enumerate(keys):
+            for at in folders.holding(folded):
+                if at != index:
+                    within[max(index, at)].add(min(index, at))
         for index, (key, path, kind) in enumerate(paths):
-            for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
-                folded = keys[index]
+            folded = keys[index]
+            for at in sorted(within[index]):
+                (other_key, other_path, other_kind), other_folded = paths[at], keys[at]
                 if _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
                                 if folded == other_folded else
@@ -643,6 +650,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and isinstance(glob.get("files"), list):
         stored = [(key, entry.get("path"), entry.get("kind")) for key, entry in sorted(storage.items())
                   if isinstance(entry.get("path"), str)]
+        folders = _Folders(fold_key(path) for _, path, _ in stored)
         seen: dict[str, int] = {}
         for index, path in enumerate(glob["files"]):
             location = ("global", "files", index)
@@ -658,7 +666,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                     f"{describe(path)}, also global.files[{seen[folded]}]", "name each declaring file once")
             else:
                 seen[folded] = index
-                for key, other, kind in stored:
+                for key, other, kind in (stored[at] for at in folders.holding(folded)):
                     other_folded = fold_key(other)
                     if folded == other_folded or _below(folded, other_folded) and _among(
                             folded, other_folded, _named_template(registries.get(key) if isinstance(registries, dict)
@@ -687,24 +695,32 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
     (ADR-26.2.26.3): none is a candidate of another directory registry (`_holds`), a File registry's file nor a
     declaring file, compared as S3 compares two storage paths. Each break is located at its entry of `include`, whose
     `next:` removes it from there."""
-    held: list[tuple[str, str, str, str]] = []
+    held: dict[str, list[tuple[str, str, str]]] = {}
     for key, entry in sorted(storage.items()):
         location = _storage_path(key, "path")
         if entry.get("kind") == FILE and isinstance(entry.get("path"), str) \
                 and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(entry["path"]), "S8", "the file of a file registry",
-                         f"{dotted(location)} {describe(entry['path'])}"))
+            held.setdefault(fold_key(entry["path"]), []).append(
+                ("S8", "the file of a file registry", f"{dotted(location)} {describe(entry['path'])}"))
     files = glob.get("files") if isinstance(glob, dict) else None
     for index, path in enumerate(files if isinstance(files, list) else ()):
         location = ("global", "files", index)
         if isinstance(path, str) and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(path), "S14", "a declaring file of the global registry",
-                         f"{dotted(location)} {describe(path)}"))
+            held.setdefault(fold_key(path), []).append(
+                ("S14", "a declaring file of the global registry", f"{dotted(location)} {describe(path)}"))
     folders = {key: entry for key, entry in sorted(storage.items()) if entry.get("kind") != FILE
                and isinstance(entry.get("path"), str)
                and f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'path'))}" not in flagged}
     holders = {key: _candidate_reader(registries.get(key) if isinstance(registries, dict) else None, entry, flagged, key)
                for key, entry in folders.items()}
+    order = list(folders)
+    above = _Folders(fold_key(entry["path"]) for entry in folders.values())
+    listing: dict[str, set[int]] = {}
+    for at, entry in enumerate(folders.values()):
+        include = entry.get("include")
+        for listed in include if isinstance(include, list) else ():
+            if isinstance(listed, str):
+                listing.setdefault(_listed_path(entry["path"], listed), set()).add(at)
     out: list[Diagnostic] = []
     for key, entry in folders.items():
         under, include = entry["path"], entry.get("include")
@@ -715,14 +731,16 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
             if not isinstance(listed, str) or location in flagged:
                 continue
             path, written = _listed_path(under, listed), listed if under == ROOT else f"{under}/{listed}"
+            lists = listing[path]
             holding = [("S3", "a file another directory registry holds",
-                        f"{dotted(_storage_path(other, 'path'))} {describe(where['path'])}")
-                       for other, where in folders.items() if other != key and _holds(path, written, where, holders[other])]
+                        f"{dotted(_storage_path(other, 'path'))} {describe(folders[other]['path'])}")
+                       for at in sorted(lists.union(above.holding(path))) if (other := order[at]) != key
+                       and (at in lists or _holds(path, written, folders[other], holders[other]))]
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
                                f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
                                path=REGISTRIES_FILE)
-                    for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
+                    for rule, what, where in [*holding, *held.get(path, ())]]
     return out
 
 
@@ -745,16 +763,37 @@ def _candidate_reader(decl: Any, storage: dict[str, Any], flagged: set[str], key
 
 
 def _holds(folded: str, path: str, storage: dict[str, Any], holder: Registry | None) -> bool:
-    """Whether the file at `path`, folded `folded`, is a candidate of the directory storage `storage` (ADR-5.2): one its
-    `include` lists, or one below its path, the folders compared as S3 compares them, that `holder` reads as one."""
-    include, under = storage.get("include"), storage["path"]
-    if isinstance(include, list) and any(isinstance(listed, str) and _listed_path(under, listed) == folded
-                                         for listed in include):
-        return True
+    """Whether the file at `path`, folded `folded`, which its `include` does not list, is a candidate of the directory
+    storage `storage` (ADR-5.2): one below its path, the folders compared as S3 compares them, that `holder` reads as
+    one."""
+    under = storage["path"]
     if holder is None or not _below(folded, fold_key(under)):
         return False
     below = path if under == ROOT else "/".join(path.split("/")[under.count("/") + 1:])
     return holder.is_candidate(holder.repo_path(below))
+
+
+class _Folders:
+    """The folded paths `paths`, by place, asked which of them hold another, with no comparison of each to each
+    (ADR-draft-32c1f8-13.2.2): a tree of their components, the root's at its head."""
+
+    def __init__(self, paths: Iterable[str]):
+        self._head: tuple[dict[str, Any], list[int]] = ({}, [])
+        for at, path in enumerate(paths):
+            node = self._head
+            for part in path.split("/") if path != ROOT else ():
+                node = node[0].setdefault(part, ({}, []))
+            node[1].append(at)
+
+    def holding(self, folded: str) -> list[int]:
+        """The places of the paths that `folded` equals or lies under (`_below`), in order."""
+        node, found = self._head, [*self._head[1]]
+        for part in folded.split("/") if folded != ROOT else ():
+            node = node[0].get(part)
+            if node is None:
+                break
+            found += node[1]
+        return sorted(found)
 
 
 def _below(folded: str, outer: str) -> bool:
