@@ -577,10 +577,10 @@ class _File:
 
     def _alike(self, old: list[Line], row: Line, count: int) -> Callable[[Citation], Diagnostic]:
         """The question about rows alike, by the commit it lasts from: the one that left it, or where no section moved
-        since `HEAD`, the one that moved them."""
+        or was taken out since `HEAD`, the one that moved them."""
         sections = self.sections
         judged, commit = sections.leads(sections.uncommitted), sections.leads(self.tree.commit)
-        moved = any(repaired(line, judged) != repaired(line, commit) for line in old)
+        moved = any(means(line, judged) != means(line, commit) for line in old)
 
         def question(citation: Citation) -> Diagnostic:
             since = row.since if row.since != sections.uncommitted else None
