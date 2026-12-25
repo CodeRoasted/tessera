@@ -2038,10 +2038,11 @@ once a rebase or an amend is made. Each hook runs its own command,
     above is settled, run: tessr check --tree staged --was <old tip>`.
 - `tessr system post-rewrite` judges `HEAD` as `tessr check --tree HEAD --was <old tip>` does (UGD-8.3). The old tip is
   the one git kept for the rebase, when it holds each commit git lists on the standard input, and else each head of that
-  list. With nothing on the standard input, or with that input closed, git's record of the rebase or the amend is read
-  alone. It prints only the findings that differ from those of `tessr check --tree HEAD`, each with its repair, then
-  `tessr: the rebase is made, and no later check repeats this: settle it before you push`, or `the amend is made`. Where
-  `check` refuses each of those places too, the line is `tessr: the rebase is made: settle this before you push`.
+  list. With nothing on the standard input, with that input closed, or with a list cut before it names one commit whole,
+  git's record of the rebase or the amend is read alone, and where git kept none, the hook says that nothing is checked.
+  It prints only the findings that differ from those of `tessr check --tree HEAD`, each with its repair, then `tessr:
+  the rebase is made, and no later check repeats this: settle it before you push`, or `the amend is made`. Where `check`
+  refuses each of those places too, the line is `tessr: the rebase is made: settle this before you push`.
   - It prints nothing when no finding differs and no notice below is due, for an amend inside a rebase still in
     progress, and where `HEAD` holds no configuration. An aborted rebase runs no hook.
   - When a cited item holds its Address by its position in a list, one more line, `tessr: notice[anchor]`, names the
