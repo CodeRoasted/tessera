@@ -85,6 +85,7 @@ from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, rename, write_atomic
+from ..foundation.leftout import refusing
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -518,9 +519,14 @@ class DerivedIndex:
         self.put("nodes", key, value)
         return value
 
-    def entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
+    def entry_addresses(self, registry, path: str, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         """The address table of an entry: its document's, or for a file registry its row's (UGD-12), with
-        lines and bytes counted in the file; a table row is one node and holds no address inside it."""
+        lines and bytes counted in the file; a table row is one node and holds no address inside it. A failure to read
+        it is the file's, at `path` (`leftout.refusing`)."""
+        with refusing(path):
+            return self._entry_addresses(registry, data, entry_id, key)
+
+    def _entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         if key is None:
             return self.addresses(data, entry_id, registry.form, registry.slugs)
         row = self.rows(data, registry).find(key)
@@ -551,7 +557,11 @@ class DerivedIndex:
 
     def rows(self, data: bytes | None, registry) -> RowTable:
         """The file's row table, cached as its objects (AC-197); a record another derivation is making is waited for
-        (`IN_FLIGHT`), never made twice."""
+        (`IN_FLIGHT`), never made twice. A failure to read it is the file's (`leftout.refusing`)."""
+        with refusing(registry.path):
+            return self._rows(data, registry)
+
+    def _rows(self, data: bytes | None, registry) -> RowTable:
         if data is None:
             return RowTable((), (), ())
         key = {**self._rows_key(registry), "bytes": _content_digest(data)}

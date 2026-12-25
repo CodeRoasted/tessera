@@ -40,6 +40,7 @@ from typing import Any, Callable, Iterable
 from .. import quantity
 from ..config.config import DesiredState
 from ..documents.markdown import line_texts
+from ..foundation import leftout
 from ..foundation.gitio import Git
 from ..foundation.slug import casefold
 from ..foundation.spelling import distance
@@ -547,28 +548,29 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
         data = sources.data.get(path)
         if data is None and found.get(oid):
             data = found[oid][1]
-        value: dict[str, list[list]] = {"names": [], "unread": []}
-        if data is not None and b"\0" not in data[:BINARY_PROBE]:
-            record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
-            if record is None:
-                record = markdown_scope(data)
-                index.put("scope", scope_key(oid), record)
-            scope = NameScope.of(record)
-            claimed = claimed_spans(sources.records[path], table.scopes, foreign.get(path, ()))
-            value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
-                                             table.own, names.names))
-            if scope.unread:
-                read = claimed_spans(sources.records[path], table.scopes,
-                                     [*foreign.get(path, ()), *unread_foreign.get(path, ())])
-                value["unread"] = _rows(
-                    item for item in _names_of(path, data, compiled, scope.as_if_read(), read,
-                                               sources.records[path]["heads"], table.own, names.names)
-                    if any(line in scope.unread for line, _, _ in item.pieces))
-        index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
-        rows[path] = value
+        with leftout.reading(path):
+            value: dict[str, list[list]] = {"names": [], "unread": []}
+            if data is not None and b"\0" not in data[:BINARY_PROBE]:
+                record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
+                if record is None:
+                    record = markdown_scope(data)
+                    index.put("scope", scope_key(oid), record)
+                scope = NameScope.of(record)
+                claimed = claimed_spans(sources.records[path], table.scopes, foreign.get(path, ()))
+                value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
+                                                 table.own, names.names))
+                if scope.unread:
+                    read = claimed_spans(sources.records[path], table.scopes,
+                                         [*foreign.get(path, ()), *unread_foreign.get(path, ())])
+                    value["unread"] = _rows(
+                        item for item in _names_of(path, data, compiled, scope.as_if_read(), read,
+                                                   sources.records[path]["heads"], table.own, names.names)
+                        if any(line in scope.unread for line, _, _ in item.pieces))
+            index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
+            rows[path] = value
     out = []
     taken: dict[str, list[NameCitation]] = {}
-    for path in paths:
+    for path in filter(rows.__contains__, paths):
         for listed, kind in ((out, "names"), (taken.setdefault(path, []), "unread")):
             for line, start, name, span, first in rows[path][kind]:
                 citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))

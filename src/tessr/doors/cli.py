@@ -5097,6 +5097,17 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
     return not (os.path.isfile(hook) or os.path.islink(hook))
 
 
+def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
+    """`notice[unread]` on standard error, one for each file a read's answer leaves out because a reader failed on it
+    (ADR-draft-32c1f8-13.2.5), after standard output is flushed."""
+    files = payload.get("unread", [])
+    if files and not sys.stdout.closed:
+        sys.stdout.flush()
+    for path in files:
+        print(f"tessr: {colour.err.notice('unread')}: {escaped(path)}: tessr failed to read this file, so this answer "
+              f"leaves it out\n{colour.err.next('tessr check, which names the failure', '  ')}", file=sys.stderr)
+
+
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
                  colour: _Colour) -> None:
     """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it."""
@@ -5287,6 +5298,7 @@ def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
     an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
     def read(tree: str) -> dict[str, Any]:
         _, payload = client.request("POST", "/v1/graph", {"tree": tree})
+        _notice_unread(payload, _Colour.decided("auto"))
         if "error" in payload:
             refused = payload["error"]
             raise TesseraError([Diagnostic.from_json(item) for item in refused] if isinstance(refused, list)
@@ -5411,6 +5423,7 @@ def _run(argv: list[str] | None) -> int:
         code = _print(payload, command, args.json, colour, command in (*STAMPED, *LISTED_BY_VERBOSE) and args.verbose,
                       _Selection.of(args, client.worktree, payload.get("clone")) if command == "check" else None,
                       changed=command == "check" and args.changed, debt=command == "check" and args.debt)
+        _notice_unread(payload, colour)
         _notice_hook(command, args, payload, client.worktree, colour)
         return code
     except (TesseraError, Uninstalled) as caught:

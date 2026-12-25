@@ -43,6 +43,7 @@ from ..documents.forms import form_key, node_table
 from ..documents.markdown import (REPLACEMENT, Block, Document, SourceLine, WrittenLink, front_matter_end, inline,
                                   parse, split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
+from ..foundation import leftout
 from ..foundation.errors import Rewrite, fail
 from ..foundation.gitio import Git
 from ..foundation.numbers import number_of
@@ -957,7 +958,8 @@ def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str],
             continue
         data = full.read_bytes()
         if b"\0" not in data[:BINARY_PROBE]:
-            out.extend(scan_read(path, data, pattern))
+            with leftout.refusing(path):
+                out.extend(scan_read(path, data, pattern))
     return out
 
 
@@ -995,12 +997,12 @@ line (0 without one), and each node label's declaration, `[address, line, first 
 line the span its label rule reads covers (ADR-4.2, ADR-7.2)."""
 
 
-def _declared_of(index, registry, data: bytes, entry_id: str, row) -> tuple[int, list[list]]:
+def _declared_of(index, registry, path: str, data: bytes, entry_id: str, row) -> tuple[int, list[list]]:
     """What the entry `entry_id` declares in `data`, its document's bytes or, given its heading `row`, the file's: the
     root title heading's line, and its node labels' spans under a declared form, located in the file. Under the default
     form the line is read from the entry's address table, which the index keeps."""
     if registry.form is None:
-        return index.entry_addresses(registry, data, entry_id, None)["root"][7], []
+        return index.entry_addresses(registry, path, data, entry_id, None)["root"][7], []
     piece = data if row is None else data[row.start:row.end]
     shift = 0 if row is None else row.line - 1
     table = node_table(piece, entry_id, registry.form, registry.slugs, row=row is not None)
@@ -1024,7 +1026,10 @@ def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str,
         return path, entry_id, row.start if row is not None else 0
 
     def record(registry, path: str, entry_id: str, row, data: bytes) -> None:
-        line, labels = _declared_of(index, registry, data, entry_id, row)
+        with leftout.reading(path):
+            keep(registry, path, entry_id, row, *_declared_of(index, registry, path, data, entry_id, row))
+
+    def keep(registry, path: str, entry_id: str, row, line: int, labels: list[list]) -> None:
         index.put("declarations", key(registry, path, entry_id, row), {"line": line, "labels": labels})
         out[slot(path, entry_id, row)] = (line, labels)
 
@@ -1051,7 +1056,8 @@ def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str,
     for registry, path, entry_id, row in unlisted:
         data = read.get(path)
         if data is not None:
-            out[slot(path, entry_id, row)] = _declared_of(index, registry, data, entry_id, row)
+            with leftout.reading(path):
+                out[slot(path, entry_id, row)] = _declared_of(index, registry, path, data, entry_id, row)
     return out
 
 
@@ -1231,7 +1237,9 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         held = parsed.get(path) if parsed else None
         return held.reading if held is not None and held.digest == hashlib.sha256(data).hexdigest() else None
 
-    def written(path: str, result: scanpool.Result) -> None:
+    def written(path: str, result: scanpool.Result | leftout.Failure) -> None:
+        if isinstance(result, leftout.Failure):
+            return  # note: no record says that a file was not read, so the next read reads it again
         record, scope = result
         index.put("citations", key(path), record)
         if scope is not None:
@@ -1264,6 +1272,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             if cached is not None:
                 records.update((path, cached) for path in sharing.pop(name))
 
+    left: dict[str, leftout.Failure] = {}
     while sharing:
         names = list(sharing)
         if between is not None:
@@ -1282,7 +1291,11 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             IN_FLIGHT.release("citations", [keys[at] for at in positions])
         for claimed in own:
             paths = sharing.pop(claimed)
-            record, scope = results[paths[0]]
+            result = results[paths[0]]
+            if isinstance(result, leftout.Failure):
+                left.update(dict.fromkeys(paths, result))
+                continue
+            record, scope = result
             for path in paths:
                 records[path] = record
                 if scope is not None:
@@ -1290,6 +1303,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         for running in others:
             running.wait()
         recorded([name for name in names if name in sharing])
+    leftout.met(left)
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
     links: list[Link] = []
@@ -1299,20 +1313,26 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     body = {path: record["body"] for path, record in records.items() if "body" in record}
     git_line: dict[tuple[str, int], int] = {}
     for path in sorted(records, key=lambda name: name.encode("utf-8", "surrogateescape")):
-        for line, number, start, end, token in records[path]["citations"]:
-            citations.append(cited(path, line, start, end, token))
-            git_line[(path, line)] = number
-        for line, number, start, end, token in records[path]["padded"]:
-            lookalikes.append(Citation(path, line, start, end, token))
-            git_line[(path, line)] = number
-        for line, number, start, end, scope, token in records[path]["foreign"]:
-            git_line[(path, line)] = number
-            if scope != state.scope:
-                foreign.append(foreign_cited(path, line, start, end, scope, token))
-            elif pattern.fullmatch(token.split(".", 1)[0]):
-                owned.append(cited(path, line, start + len(scope) + 2, end, token))
-        links.extend(Link(path, *fields) for fields in records[path]["links"])
-        found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
+        with leftout.reading(path):
+            for line, number, start, end, token in records[path]["citations"]:
+                citations.append(cited(path, line, start, end, token))
+                git_line[(path, line)] = number
+            for line, number, start, end, token in records[path]["padded"]:
+                lookalikes.append(Citation(path, line, start, end, token))
+                git_line[(path, line)] = number
+            for line, number, start, end, scope, token in records[path]["foreign"]:
+                git_line[(path, line)] = number
+                if scope != state.scope:
+                    foreign.append(foreign_cited(path, line, start, end, scope, token))
+                elif pattern.fullmatch(token.split(".", 1)[0]):
+                    owned.append(cited(path, line, start + len(scope) + 2, end, token))
+            links.extend(Link(path, *fields) for fields in records[path]["links"])
+            found.extend(Conflict(path, *lines) for lines in records[path]["conflicts"])
+    for path in leftout.files().keys() & blobs.keys():
+        del blobs[path]
+        if records.pop(path, None) is not None:
+            for listed in (citations, lookalikes, foreign, owned, links, found):
+                listed[:] = [item for item in listed if item.path != path]
     if owned:  # the scan of local tokens reads all of them but those of link destinations
         read_once = set(citations)
         citations += [citation for citation in owned if citation not in read_once]
@@ -1334,20 +1354,20 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
 
 
 def _scanned_here(jobs: list[scanpool.Job], reading: Callable[[str, bytes], ParseReading | None],
-                  written: Callable[[str, scanpool.Result], None], inputs: tuple[re.Pattern[str], re.Pattern[str], str]
-                  ) -> dict[str, scanpool.Result]:
-    """Each job's scan, by path, each written as it is had (`written`): a file whose parsed reading the request holds,
+                  written: Callable[[str, scanpool.Result | leftout.Failure], None],
+                  inputs: tuple[re.Pattern[str], re.Pattern[str], str]) -> dict[str, scanpool.Result | leftout.Failure]:
+    """Each job's scan, by path, or why the file was not read, each written as it is had (`written`): a file whose parsed reading the request holds,
     an editor's buffer, on this thread, every other one on the scan pool (ADR-3.2). A worker lost during the scan is
     `E-ENGINE-INTERNAL`, naming the files whose records were written; those stand, and the next read scans the rest."""
     pattern, padded, slugs = inputs
-    results: dict[str, scanpool.Result] = {}
+    results: dict[str, scanpool.Result | leftout.Failure] = {}
     pooled: list[scanpool.Job] = []
     for path, data in jobs:
         held = reading(path, data)
         if held is None:
             pooled.append((path, data))
             continue
-        results[path] = _scan_record(path, data, pattern, padded, slugs, held)
+        results[path] = scanpool.attempted(_scan_record, path, data, pattern, padded, slugs, held)
         written(path, results[path])
     try:
         for path, result in scanpool.POOL.scan((pattern.pattern, pattern.flags, padded.pattern, padded.flags, slugs),

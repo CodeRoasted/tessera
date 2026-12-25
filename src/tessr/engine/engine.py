@@ -8,6 +8,7 @@ if __name__ == "__main__":
     stamp_standard_streams()
 
 import argparse
+import contextlib
 import errno
 import io
 import json
@@ -31,7 +32,7 @@ from typing import Any, Callable
 from .. import API_VERSION, product_version, quantity
 from ..citations import identity, scanpool, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
-from ..foundation import gitio
+from ..foundation import gitio, leftout
 from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
@@ -108,6 +109,10 @@ class Stop:
 
     def __init__(self, cause: str):
         self.cause = cause
+CHECKED = "POST /v1/check"
+"""The read that says itself which file a reader failed on, as a finding (ADR-draft-32c1f8-13.2.5)."""
+REFUSED_UNREAD = frozenset({"POST /v1/rename"})
+"""The read whose answer an editor writes to files, refused as a command that rewrites them is."""
 CONVERGE = ("POST", "/v1/converge")
 """The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan."""
 DOOR_SWITCH = ("POST", "/v1/door")
@@ -537,30 +542,46 @@ class Engine:
         return future
 
     def read(self, job: Callable[[], Any], progress: "Progress") -> Any:
-        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect
-        is run again, once, with the Derived index deleted (`_index_dropped`)."""
+        """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect,
+        or that leaves out a file a reader failed on, is run again, once, with the Derived index deleted
+        (`_index_dropped`). What it still leaves out is its `unread` (ADR-draft-32c1f8-13.2.5), but for a check, which
+        holds a finding at each; a read that gives rewrites, or a plan, goes on without no file (`leftout.met`)."""
         progress.phase = READ
+        gathers = progress.request not in REFUSED_UNREAD and not progress.plans
+        found = leftout.Gathered()
 
         def run() -> Any:
             self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
         def served() -> Any:
-            with gitio.remembering(progress.memory), gitio.requesting(progress.request):
+            nonlocal found
+            with (gitio.remembering(progress.memory), gitio.requesting(progress.request),
+                  leftout.gathering() if gathers else contextlib.nullcontext(leftout.Gathered()) as found):
                 return gitio.serve(run)
 
+        def answered(result: Any) -> Any:
+            if not found.files or progress.request == CHECKED:
+                return result
+            return {**result, "unread": sorted(found.files, key=lambda path: path.encode("utf-8", "surrogateescape"))}
+
         try:
-            return served()
+            result = served()
+            if not found.met or not self._index_dropped(leftout.Unread(found.met), progress):
+                return answered(result)
         except Exception as exc:
             if not self._index_dropped(exc, progress):
                 raise
         progress.memory = gitio.Memory()
         try:
-            return served()
+            result = served()
         except Exception as exc:
             if _is_defect(exc):
                 self.index_cleared = True
             raise
+        if found.met:
+            self.index_cleared = True
+        return answered(result)
 
     def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
         """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
@@ -775,6 +796,7 @@ class Engine:
         _served(method, path)
         _fields(method, path, body)
         progress.request = f"{method} {path}"
+        progress.plans = row_of(method, path).cls != READ_ROW
         if isinstance(self.service, KnowledgeService):
             self.service.refuse_unserved(method, path)
         job = HANDLERS[(method, path)](self, body, door, client_build)
@@ -996,7 +1018,7 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
     to the engine's log as one line, and the read that needs the records derives them itself and gives its own
     answer."""
     try:
-        with gitio.requesting(f"the engine's {name}"):
+        with gitio.requesting(f"the engine's {name}"), leftout.gathering():
             gitio.serve(derive)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
@@ -1187,6 +1209,8 @@ class Progress:
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+        self.plans = False
+        """Whether it plans a side effect, which its act would refuse for a file that no reader could read."""
         self.request = request
         """What the engine's log names the request by (`gitio.requesting`): its method and path once the endpoint table
         routes it, never a byte a peer chose; the engine's own job's name for a job of its own."""

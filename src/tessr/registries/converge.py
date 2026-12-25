@@ -14,7 +14,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation import toml
+from ..foundation import leftout, toml
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
@@ -110,7 +110,8 @@ def _scan_rows(tree: Tree, registry: Registry) -> list[ledger.Row]:
     data = tree.read(registry.path)
     if data is None:
         return []
-    table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+    with leftout.refusing(registry.path):
+        table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
     repeated = sorted({row.number for row in table.duplicates if row.number is not None})
     if repeated:
         found = "; ".join(f"{registry.entry_id(number)} at lines " + ", ".join(

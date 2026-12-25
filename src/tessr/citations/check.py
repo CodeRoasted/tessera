@@ -47,6 +47,7 @@ change can have affected, and the base only when a finding stands outside the ch
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import os
@@ -74,7 +75,7 @@ from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE, TEXT_KEY, FileRow
 from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding, Shape, Sizes, judge_caps, judge_entry,
                                 judge_row_bytes, shape_of, tightens)
-from ..foundation import ownfiles, toml
+from ..foundation import leftout, ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -2195,6 +2196,8 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
     by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
     The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
+    if isinstance(exc, leftout.Unread):
+        leftout.met(exc.files)
     first = exc.diagnostics[0]
     if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
         wrapped = tuple(exc.diagnostics)
@@ -2886,7 +2889,9 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             elif registry.named and not registry.template_names(entry.path) and not registry.included(entry.path):
                 out.append(off_template_entry(registry, entry, tree))
         data = judgement.data if registry.is_file else contents[entry.path]
-        table = index.entry_addresses(registry, data, entry.entry_id, entry.key)
+        table = {"errors": []}
+        with leftout.reading(entry.path):
+            table = index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
         if table["errors"]:
             first = table["errors"][0]
             unaddressable[entry.entry_id] = RefusedForm(f"{entry.path}:{first['line']}:{first['column']}",
@@ -3480,8 +3485,10 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
             piece = contents.get(entry.path)
             if piece is None:
                 continue
-        found = shaped_document(registry, entry.path, piece, shift, facts, pattern, old.get(number),
-                                number in old)
+        found = []
+        with leftout.reading(entry.path):
+            found = shaped_document(registry, entry.path, piece, shift, facts, pattern, old.get(number),
+                                    number in old)
         if found:
             out[number] = found
     return out
@@ -4197,9 +4204,11 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
             if registry.is_file and registry.rows.on == TABLE:
                 documents[entry_id] = DraftDocument(True, (), ())
             else:
-                table = index.entry_addresses(registry, tree.read(draft.path), entry_id,
-                                              draft.row.key if draft.row is not None else None)
-                documents[entry_id] = DraftDocument(False, tuple(
+                documents[entry_id] = DraftDocument(True, (), ())
+                with leftout.reading(draft.path):
+                    table = index.entry_addresses(registry, draft.path, tree.read(draft.path), entry_id,
+                                                  draft.row.key if draft.row is not None else None)
+                    documents[entry_id] = DraftDocument(False, tuple(
                     Diagnostic(error["code"], f"{draft.path}:{error['line']}:{error['column']}", error["message"],
                                error["expected"], error["found"], error["next"], path=draft.path)
                     for error in table["errors"]), tuple(node[0] for node in table["nodes"]))
@@ -4694,7 +4703,8 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
             registry = prefixes[parsed.prefix]
             entry = judgements[registry.key].entries[parsed.number]
             data = judgements[registry.key].data if registry.is_file else tree.read(entry.path)
-            nodes = [node[0] for node in index.entry_addresses(registry, data, entry.entry_id, entry.key)["nodes"]]
+            nodes = [node[0] for node in index.entry_addresses(registry, entry.path, data, entry.entry_id,
+                                                                    entry.key)["nodes"]]
             if verdict.citation.address not in nodes:
                 found.append(_section_error(verdict.citation, parsed.entry_id, nodes, False,
                                             table.read_whole(verdict.citation), git,
@@ -5071,7 +5081,9 @@ def changed_declarations(git: Git, index: DerivedIndex, state: DesiredState, nam
     if named is None or changed is None or base_tree is None or not (REGISTRIES_FILE in changed
                                                                      or any(map(state.names.declares_in, changed))):
         return set()
-    base = judge_names(git, base_state(git, state, base_tree.commit), heads_before.get(state.names.key), base_tree, index)
+    with leftout.apart():
+        base = judge_names(git, base_state(git, state, base_tree.commit), heads_before.get(state.names.key), base_tree,
+                           index)
     return {state.names.entry_id(number) for number in changed_entries(named, base)}
 
 
@@ -5088,11 +5100,13 @@ class Edited:
         """Whether the change adds, removes or edits what `address` names."""
         return address is not None and (address in self.nodes or address.split(".", 1)[0] in self.whole)
 
-    def compare(self, index: DerivedIndex, registry: Registry, entry_id: str, now: tuple[str | None, bytes],
-                before: tuple[str | None, bytes]) -> None:
-        """Adds what differs between the documents of `entry_id` in the two trees, each its row key and its bytes."""
+    def compare(self, index: DerivedIndex, registry: Registry, entry_id: str, now: tuple[str, str | None, bytes],
+                before: tuple[str, str | None, bytes]) -> None:
+        """Adds what differs between the documents of `entry_id` in the two trees, each its path, its row key and its
+        bytes."""
         current, refused = _nodes(index, registry, entry_id, *now)
-        previous, was_refused = _nodes(index, registry, entry_id, *before)
+        with leftout.apart():
+            previous, was_refused = _nodes(index, registry, entry_id, *before)
         differing = {address for address in set(current) | set(previous) if current.get(address) != previous.get(address)}
         self.nodes |= differing
         if differing and (refused or was_refused):
@@ -5120,13 +5134,15 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
                 out.whole.add(entry.entry_id)
             elif entry.resolves and (entry.path in changed or before.path in changed or entry.path != before.path):
                 out.compare(index, registry, entry.entry_id,
-                            (entry.key, judgement.data if registry.is_file else tree.read(entry.path)),
-                            (before.key, base.data if registry.is_file else base_tree.read(before.path)))
+                            (entry.path, entry.key, judgement.data if registry.is_file else tree.read(entry.path)),
+                            (before.path, before.key, base.data if registry.is_file else base_tree.read(before.path)))
     if not any(registry.path == path if registry.is_file else registry.contains(path)
                for path in changed for registry in state.registries.values()):
         return out
-    mine, theirs = ({draft.entry_id: draft for draft in stated_drafts(state, judged, index.rows)}
-                    if judged is not None else {} for judged in (tree, base_tree))
+    mine = {draft.entry_id: draft for draft in stated_drafts(state, tree, index.rows)}
+    with leftout.apart():
+        theirs = {draft.entry_id: draft for draft in stated_drafts(state, base_tree, index.rows)} \
+            if base_tree is not None else {}
     for entry_id in {*mine, *theirs}:
         now, before = mine.get(entry_id), theirs.get(entry_id)
         draft = now or before
@@ -5137,8 +5153,9 @@ def changed_nodes(index: DerivedIndex, state: DesiredState, tree: Tree, base_tre
         elif now.path in changed or before.path in changed:
             for name in cited:
                 out.compare(index, now.registry, name,
-                            (now.row.key if now.row is not None else None, tree.read(now.path)),
-                            (before.row.key if before.row is not None else None, base_tree.read(before.path)))
+                            (now.path, now.row.key if now.row is not None else None, tree.read(now.path)),
+                            (before.path, before.row.key if before.row is not None else None,
+                             base_tree.read(before.path)))
     return out
 
 
@@ -5156,14 +5173,16 @@ def rebound(judgement: Judgement, base: Judgement) -> set[str]:
     return {path for path in {*now, *before} if now.get(path) != before.get(path)}
 
 
-def _nodes(index: DerivedIndex, registry: Registry, entry_id: str, key: str | None, data: bytes
+def _nodes(index: DerivedIndex, registry: Registry, entry_id: str, path: str, key: str | None, data: bytes
            ) -> tuple[dict[str, bytes], bool]:
-    """Each Address of a document with its bytes, and whether its form is refused."""
-    if key is not None and index.rows(data, registry).find(key) is None:
-        return {}, False
-    table = index.entry_addresses(registry, data, entry_id, key)
-    return ({node[0]: data[node[4]:node[5]] for node in [table["root"], *table["nodes"]]},
-            bool(table["errors"]))
+    """Each Address of a document with its bytes, and whether its form is refused, or a reader failed on it."""
+    with leftout.reading(path):
+        if key is not None and index.rows(data, registry).find(key) is None:
+            return {}, False
+        table = index.entry_addresses(registry, path, data, entry_id, key)
+        return ({node[0]: data[node[4]:node[5]] for node in [table["root"], *table["nodes"]]},
+                bool(table["errors"]))
+    return {}, True
 
 
 # -- the run ---------------------------------------------------------------------------------------------------
@@ -5275,7 +5294,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         declares = bump.declares if isinstance(bump, Declaration) else ()
         refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump))
                    for key, item in projection.undecided.items()]
-        return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken,
+        return Outcome(coordinate, ledgers, _sorted(errors + refused + leftout.findings(leftout.files())), arms, judged,
+                       fetched=said, snapshot=taken,
                        unobserved=projection.lacks)
     heads = projection.heads
     memo: dict[tuple[str, int], Judgement] = {}
@@ -5286,7 +5306,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         slot = (registry.key, id(judged))
         if slot not in memo:
             head = heads_before.get(registry.key) if judged is base_tree else heads[registry.key]
-            memo[slot] = judge(git, registry, head, judged, index)
+            with leftout.apart() if judged is not tree else contextlib.nullcontext():
+                memo[slot] = judge(git, registry, head, judged, index)
         return memo[slot]
 
     tree.prepare(state.registries.values())
@@ -5312,7 +5333,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             changed |= set(tree.overlay)
         elif changed is not None:
             touched = frozenset(changed)
-            beneath = base_reach(git, index, cache, view, reach, base, touched, first)
+            with leftout.apart():
+                beneath = base_reach(git, index, cache, view, reach, base, touched, first)
             if beneath is None or any(path.startswith(TESSERA_DIR) for path in touched):
                 changed = None
     whole = not editor and (only is None or asked is not None)
@@ -5509,6 +5531,14 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += foreign.findings
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
     skipped: set[tuple[str, str]] | None = None if history else set()
+    blind = {entry.entry_id for judgement in judgements.values() for entry in judgement.entries.values()
+             if entry.path in leftout.files()}
+    # note: what a section of a file that was not read holds, nobody knows, so no Citation of one has a verdict
+    withheld = {(citation.path, citation.address) for citation in table.citations
+                if "." in citation.address and citation.address.split(".", 1)[0] in blind}
+    if withheld:
+        table = replace(table, citations=[citation for citation in table.citations
+                                          if (citation.path, citation.address) not in withheld])
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
@@ -5547,8 +5577,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  lambda entry: whole and (changed is None or not entry.code.startswith("E-CITE-")
                                                           or entry.path in changed)
-                                 and not (skipped and entry.code in (*LINEAGE_CODES, "E-CITE-SECTION")
-                                          and (entry.path, entry.address) in skipped))
+                                 and entry.path not in leftout.files()
+                                 and not ((skipped or withheld) and entry.code in (*LINEAGE_CODES, "E-CITE-SECTION")
+                                          and (entry.path, entry.address) in {*(skipped or ()), *withheld}))
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES
                                                    for error in [*kept, *(item.finding for item in ignored)])
     def is_debt(error: Diagnostic) -> bool:
@@ -5558,7 +5589,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
-    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed, {path for path, _ in skipped or ()})
+    kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed, {
+        *(path for path, _ in (*(skipped or ()), *withheld)), *leftout.files()})
     if beneath is not None:
         waived = {entry.location: entry.path for entry in lists.judged}
         waived.update((_debt_at(line, column), path) for path, line, column in listed_debt)
@@ -5586,6 +5618,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                                                 {(tree.kind, tree.commit): located}),
                                  table) if history else [])] \
         if branch is not None else []
+    kept += [error for error in leftout.findings(leftout.files()) if in_scope(error)]
     return Outcome(coordinate, ledgers, _sorted(kept), arms, judged, projection.projected, listed,
                    ignored if listing is not None else None, listing, tokens,
                    {"branch": branch, "count": counted, "acts": acted, **({"drafting": True} if drafting else {}),
@@ -5669,8 +5702,9 @@ def given_before(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Des
     tree, own = beneath.configured[:2]
     asked = Asked(branch, ignores_before(lists, ignore_lists(git, own, tree, base))
                   if ignore.IGNORE_FILE in touched else lists)
-    errors = run(git, index, base, False, cache, view, reach=beneath, only=files, first=first, refreshed=refreshed,
-                 history=history, asked=asked).errors
+    with leftout.apart():
+        errors = run(git, index, base, False, cache, view, reach=beneath, only=files, first=first, refreshed=refreshed,
+                     history=history, asked=asked).errors
     given = {error.subject: error.excess for error in errors}
     if moving.MOVES_FILE not in touched:
         given.update({(error.hides, error.location): 0 for error in errors if error.hides})
@@ -5810,8 +5844,10 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
     def listing(judging: DesiredState | None) -> DesiredState | None:
         return None if judging is None else replace(judging, citation_debt=tuple(held), carried=listing(judging.carried))
 
-    before = _identities(_debt_judgement(git, index, cache, view, reach, at_base, listing(state), bump, held, fetched,
-                                         False, history), held, {old: new for new, old in olds.items()}) if held else {}
+    with leftout.gathering():
+        before = _identities(_debt_judgement(git, index, cache, view, reach, at_base, listing(state), bump, held,
+                                             fetched, False, history), held,
+                             {old: new for new, old in olds.items()}) if held else {}
     grown = []
     for path in files:
         was, now = before.get(olds[path], Counter()), after[path]
@@ -5843,7 +5879,8 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
         state = reading(git, own, view(own).refs)
     except LedgerLost:
         return None
-    judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
+    with leftout.gathering():
+        judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
     if judged.findings_exit == EXIT_ENVIRONMENT:
         return None
     found = _identities(judged, paths, {})

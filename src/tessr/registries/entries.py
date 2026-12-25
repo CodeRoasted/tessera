@@ -27,8 +27,8 @@ from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
-from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
-from ..foundation import wire
+from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
+from ..foundation import leftout, wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
 from . import history
@@ -635,6 +635,15 @@ def history_gap(git: Git, tip: str | None = None, start: str | None = None) -> s
     return history_cut(git, tip, start)
 
 
+def _rows_as_recorded(registry: Registry, head: LedgerHead | None) -> RowTable:
+    """The rows the Ledger records in the file of `registry`: what stands for its rows where a reader failed on the file
+    (ADR-draft-32c1f8-13.2.5), so that no Citation of an Entry, and no Entry, is refused for want of reading it. Each
+    is at the file's first line, untitled."""
+    return RowTable(tuple(FileRow(key, registry.id_number(key), "", 1, 1, 0, 0, 1, 1, registry.rows.on)
+                          for row in (head.rows if head is not None else ()) if row.state not in VACATED
+                          if (key := row.locator.partition(LOCATOR_MARK)[2])), (), ())
+
+
 def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
     """A file registry judged in `tree`. A locator of the other storage kind binds by the number the former directory
     declaration's template reads in it (bound, other kind); a clone whose history does not reach that
@@ -642,7 +651,10 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     files = tree.files(registry.path)
     judgement = Judgement(registry, head, tree)
     judgement.data = tree.read(registry.path) if registry.path in files else None
-    judgement.rows = index.rows(judgement.data, registry)
+    with leftout.reading(registry.path):
+        judgement.rows = index.rows(judgement.data, registry)
+    if judgement.rows is None:
+        judgement.rows = _rows_as_recorded(registry, head)
     keys = _row_keys(registry, table_keys(judgement.rows))
     judgement.candidates = [registry.repo_path(row.locator) for row in judgement.rows.rows
                             if row_draft(registry, row) is None]

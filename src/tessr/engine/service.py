@@ -59,7 +59,7 @@ from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
                                  from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
-from ..foundation import gitio, landing as landings, toml, wire
+from ..foundation import gitio, landing as landings, leftout, toml, wire
 from ..foundation import objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
 from ..foundation.numbers import number_of
@@ -3267,6 +3267,7 @@ class Service:
                 raise refused
             payload = briefing.build(self.git, self.index, state, tree, heads,
                                      resolution.relaxed_reading(state, bare) or bare, fetched, short)
+            leftout.answering(payload["node"]["path"])
             if bare != argument:
                 payload["resolved"] = {**payload["resolved"], "argument": argument}
             global_.append(state.names)
@@ -3350,7 +3351,7 @@ class Service:
                 self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
         except TesseraError as refusal:
             held = refusal
-        if failed():
+        if failed() or leftout.files():
             return held
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
@@ -3413,7 +3414,7 @@ class Service:
             if creation is not None:
                 state, tree, view, key = creation
                 held = self._created(state, tree, view, canonical_json(key), self._after_prompts)
-                if failed():
+                if failed() or leftout.files():
                     return
                 self.index.put(HINT_CREATION, key, True)
                 graph = briefing.Graph(self.git, self.index, state, tree, checking.project(
@@ -3430,7 +3431,8 @@ class Service:
 
         def run() -> None:
             try:
-                gitio.serve(build)
+                with leftout.gathering():
+                    gitio.serve(build)
             finally:
                 with self._hint_lock:
                     self._hint_building = False
@@ -3439,8 +3441,8 @@ class Service:
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has
-        failed (ADR-29.2.2)."""
-        if failed():
+        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.files`)."""
+        if failed() or leftout.files():
             return
         with self._hint_lock:
             self._hint_tables.pop(key, None)
@@ -3676,7 +3678,7 @@ class Service:
             self._operation.read, self._operation.coordinate = kept.read, kept.coordinate
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
-        if key is not None and self._warm_key(buffers) == key and not failed():
+        if key is not None and self._warm_key(buffers) == key and not failed() and not leftout.files():
             self._warm = Warm(key, graph, reach, getattr(self._operation, "read", False),
                               getattr(self._operation, "coordinate", None))
         return graph, reach
@@ -4278,7 +4280,7 @@ class Service:
         parsed = parse_address(address)
         if parsed is None:
             draft = next(draft for draft in drafts.stated(state, tree, self.index.rows) if draft.entry_id == head)
-            table = self.index.entry_addresses(draft.registry, tree.read(draft.path), head,
+            table = self.index.entry_addresses(draft.registry, draft.path, tree.read(draft.path), head,
                                                draft.row.key if draft.row is not None else None)
         else:
             registry = next((reg for reg in state.registries.values() if reg.prefix == parsed.prefix), None)
@@ -4287,7 +4289,7 @@ class Service:
             judgement = self._judge(state, heads, tree)[registry.key]
             entry = judgement.entries[parsed.number]
             data = judgement.data if registry.is_file else tree.read(entry.path)
-            table = self.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+            table = self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
         return next(node[6] for node in [table["root"], *table["nodes"]] if node[0] == address)
 
     def _stale_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
@@ -4765,7 +4767,8 @@ class Service:
         pending = {jobs[at][0]: keys[at] for at in positions}
         try:
             for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
-                self.index.put("nodes", pending[name], value)
+                if not isinstance(value, leftout.Failure):  # the read that needs it reads it, and says so
+                    self.index.put("nodes", pending[name], value)
                 IN_FLIGHT.release("nodes", [pending.pop(name)])
         finally:
             IN_FLIGHT.release("nodes", list(pending.values()))
@@ -4842,6 +4845,7 @@ class Service:
         except TesseraError as refusal:
             raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), address,
                                        refusal) from None
+        leftout.answering(found.get("path"))
         return found
 
     # -- side effects --------------------------------------------------------------------
@@ -6699,6 +6703,7 @@ class Service:
             returned = found.returned
         state = self.desired()
         floors = self._refuse_sync_floors(state)
+        self._scope_read(state)
         fetch = None if found is None else found.answer(state.ledger_keys())
         reach = {"fetch": fetch, "configuration": self._configuration(state), **ledger.floor_notices(floors),
                  **({"put_back": _put_back_json(returned)} if returned else {})}
@@ -6720,6 +6725,9 @@ class Service:
         if successors:
             refs = self.allocator(state).local_view()
             tree, heads, layout = self._act_layout(state, refs)
+        if any(layout.grants.values()):
+            # note: a grant rewrites the untracked files too, so one that no reader can read is refused before it
+            untracked_citations(self.git, state.prefixes(), state.relaxed(), state.citation_excluded, (), state.scope)
         mappings, known, written = self._sync_drafts(state, refs, tree, heads, layout)
         bound = successors + self._sync_drafted_names(state)
         with self._after_grants("the numbers of this sync" if mappings or bound else ""):
@@ -6748,6 +6756,13 @@ class Service:
                                           VALIDATE_WHY if validate and not state.draft_all else "",
                                           self._heads(state, fetched)),
                 **reach, **self._passed_over(state)}
+
+    def _scope_read(self, state: DesiredState) -> None:
+        """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
+        one that a reader fails on refuses it here (`leftout.met`), since the command would leave a dead id in it
+        (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again."""
+        citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), state, self.index, {},
+                       list(state.former_prefixes()))
 
     def _sync_read(self, located: DesiredState, again: str, word: converge.Word
                    ) -> tuple[FetchRead | None, dict[str, str | None], tuple[Absent, ...]]:
@@ -8012,7 +8027,9 @@ class Service:
             for path in markdown:
                 if contents[path] is None:
                     continue
-                for link in moving.link_rewrites(path, contents[path], relocated, True):
+                with leftout.refusing(path):
+                    links = moving.link_rewrites(path, contents[path], relocated, True)
+                for link in links:
                     out.links.append(link)
                     out.linked[(link.path, link.line, link.column)] = names.get(link.target, "")
                     out.edits.setdefault(path, []).append((link.destination_line, link.start, link.end, link.after))
@@ -9551,9 +9568,10 @@ class Service:
         changes: dict[str, migration.DocumentChange] = {}
         for entry in sorted((entry for entry in judgement.entries.values() if entry.resolves),
                             key=lambda entry: registry.locator(entry.path).encode("utf-8", "surrogateescape")):
-            changes[entry.entry_id] = migration.migrate_document(entry.path, entry.entry_id, tree.shown(entry.path),
-                                                                 registry.slugs, source, target, pair,
-                                                                 lambda body: identity.body_identity(self.git, body))
+            with leftout.refusing(entry.path):
+                changes[entry.entry_id] = migration.migrate_document(
+                    entry.path, entry.entry_id, tree.shown(entry.path), registry.slugs, source, target, pair,
+                    lambda body: identity.body_identity(self.git, body))
         rewrites: list[migration.CitationRewrite] = []
         orphans: list[Diagnostic] = []
         table = citation_table(self.git, tree, state, self.index,
@@ -9651,6 +9669,7 @@ class Service:
         if diagnostics:
             raise TesseraError(diagnostics)
         moved = state_from(documents, None, rewritten[REGISTRIES_FILE]).registries[key]
+        self._scope_read(state)
         tree, judgement = self._judged_in_worktree(state, registry)
         tracked = sorted(record.decode("utf-8", "surrogateescape") for record in
                          self.git.check("ls-files", "-z", "--", registry.path).stdout.split(b"\0") if record)
@@ -9807,7 +9826,8 @@ class Service:
             if data is None:
                 continue
             kept = current.in_history(path) or current.citation_excluded(path)
-            out.extend(moving.link_rewrites(path, data, relocated, not kept))
+            with leftout.refusing(path):
+                out.extend(moving.link_rewrites(path, data, relocated, not kept))
         return out, contents
 
     def _move_entry(self, registry: Registry, entry: EntryState, tree: Tree) -> moving.Entry:
@@ -9818,7 +9838,8 @@ class Service:
         locator = registry.locator(entry.path)
         title = ""
         if registry.template.title_text(locator) is None:
-            root = self.index.entry_addresses(registry, tree.shown(entry.path), entry.entry_id, None)["root"]
+            root = self.index.entry_addresses(registry, entry.path, tree.shown(entry.path), entry.entry_id,
+                                              None)["root"]
             title = name_title(root[6], (registry.prefix,), entry.row.number)
         return moving.Entry(entry.row.number, locator, title)
 

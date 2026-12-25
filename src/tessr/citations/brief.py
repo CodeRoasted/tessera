@@ -44,6 +44,7 @@ from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation import leftout
 from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
@@ -329,7 +330,11 @@ class Graph:
         if cached is not None:
             return self._anchors.keep(path, [(line, anchor) for line, anchor in cached])
         data = self.tree.shown(path)
-        found = heading_anchors(data) if data is not None else []
+        found = None
+        with leftout.reading(path):
+            found = heading_anchors(data) if data is not None else []
+        if found is None:
+            return []
         if failed():
             return found
         if oid is not None and data is not None:
@@ -504,16 +509,17 @@ class Graph:
         if slot in self._spans:
             return self._spans[slot]
         data = self.document(registry, entry.path) if entry.path is not None else None
-        row = self.index.rows(data, registry).find(entry.key) if entry.key is not None and data is not None else None
         out: list[Span] = []
-        if data is not None and (entry.key is None or row is not None):
-            table = self.index.entry_addresses(registry, data, entry.entry_id, entry.key)
-            root = table["root"]
-            title = row.title if row is not None else root_title(entry.entry_id, root[6], registry.former)
-            out.append(Span(root[0], title, entry.path, root[2], root[3], root[4], root[5], root[7] or root[2],
-                            root[1]))
-            out.extend(Span(node[0], node[6], entry.path, node[2], node[3], node[4], node[5], node[2], node[1],
-                            node[7], node[8], node[9]) for node in table["nodes"])
+        with leftout.reading(entry.path):
+            row = self.index.rows(data, registry).find(entry.key) if entry.key is not None and data is not None else None
+            if data is not None and (entry.key is None or row is not None):
+                table = self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
+                root = table["root"]
+                title = row.title if row is not None else root_title(entry.entry_id, root[6], registry.former)
+                out.append(Span(root[0], title, entry.path, root[2], root[3], root[4], root[5], root[7] or root[2],
+                                root[1]))
+                out.extend(Span(node[0], node[6], entry.path, node[2], node[3], node[4], node[5], node[2], node[1],
+                                node[7], node[8], node[9]) for node in table["nodes"])
         return self._spans.keep(slot, out)
 
     def document(self, registry: Registry, path: str | None) -> bytes | None:
@@ -894,8 +900,11 @@ def node_cites(graph: Graph, address: str) -> dict[str, Any]:
     """The cites of one address (UGD-21), exactly as its brief lists them; an address that does not resolve
     is refused with its `E-RESOLVE-*` code, and a retired entry cites what its file or row cites while the tree holds
     it, else nothing."""
-    found = graph.resolve(address)["address"]
-    return {"address": found, "cites": cites_on(graph, _node_lines(graph, found))}
+    resolved = graph.resolve(address)
+    found = resolved["address"]
+    cites = cites_on(graph, _node_lines(graph, found))
+    leftout.answering(resolved.get("path"))
+    return {"address": found, "cites": cites}
 
 
 def _table_header(data: bytes, line: int) -> dict[str, Any]:
@@ -1092,7 +1101,8 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
     if last.data is None:
         return out
     key = entry.row.locator[len(LOCATOR_MARK):] if registry.is_file else None
-    table = graph.index.entry_addresses(registry, last.data, entry.entry_id, key)
+    table = graph.index.entry_addresses(registry, registry.path if registry.is_file else registry.repo_path(
+        entry.row.locator), last.data, entry.entry_id, key)
     found = next((node for node in [table["root"], *table["nodes"]] if node[0] == address), None)
     if found is not None:
         out["text"] = last.data[found[4]:found[5]].decode("utf-8", "replace")

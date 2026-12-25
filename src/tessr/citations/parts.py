@@ -28,6 +28,7 @@ from ..documents.forms import outline
 from ..documents.markdown import SourceLine, split_lines
 from ..documents.passages import Weights, passages, terms
 from ..documents.rows import TABLE
+from ..foundation import leftout
 from ..registries.entries import EntryState
 from ..registries.trees import Tree
 from . import brief as briefing, find, resolution
@@ -108,6 +109,11 @@ class Cloned:
         return out
 
     def _entry(self, registry: Registry, entry: EntryState, successor: str | None) -> find.Entry:
+        with leftout.reading(entry.path):
+            return self._read(registry, entry, successor)
+        return find.Entry(entry.row.number, entry.entry_id, entry.state, successor, None, None, (), {}, None, None)
+
+    def _read(self, registry: Registry, entry: EntryState, successor: str | None) -> find.Entry:
         graph = self.graph
         spans = graph.spans(registry, entry) if entry.declares and not graph.taken(registry, entry) else []
         data = graph.document(registry, entry.path) if spans else None

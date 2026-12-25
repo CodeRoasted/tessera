@@ -21,6 +21,7 @@ from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
 from ..documents.rows import TABLE
+from ..foundation import leftout
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
 from ..foundation.slug import casefold, word_character
@@ -240,7 +241,9 @@ class _FormErrors:
             registry, entry = _entry(self.graph, entry_id)
             data = (self.graph.judgements[registry.key].data if registry.is_file
                     else self.graph.tree.read(entry.path))
-            table = self.graph.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+            table = {"errors": []}
+            with leftout.reading(entry.path):
+                table = self.graph.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
             first = table["errors"][0] if table["errors"] else None
             self._known[entry_id] = None if first is None else check.RefusedForm(
                 f"{entry.path}:{first['line']}:{first['column']}", first["code"],

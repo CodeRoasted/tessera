@@ -128,7 +128,7 @@ class Released:
                           if draft.entry_id == head), None)
             if draft is None:
                 return None
-            table = self.index.entry_addresses(draft.registry, self.tree.read(draft.path), head,
+            table = self.index.entry_addresses(draft.registry, draft.path, self.tree.read(draft.path), head,
                                                draft.row.key if draft.row is not None else None)
             return _title(table, address)
         parsed = grammar.parse(address)
@@ -143,7 +143,7 @@ class Released:
         data = judgement.data if registry.is_file else self.tree.read(entry.path)
         if data is None:
             return None
-        return _title(self.index.entry_addresses(registry, data, entry.entry_id, entry.key), address)
+        return _title(self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key), address)
 
     def reading(self, address: str, mapped: dict[str, str], sections: tuple[moving.SectionMove, ...]) -> Reading | None:
         """What a Citation of `address`, whose entry is released, reads as under the `released` lines `mapped` and the

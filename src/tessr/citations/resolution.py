@@ -13,7 +13,7 @@ from .. import quantity
 from ..config import declare as declaring
 from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
-from ..foundation import wire
+from ..foundation import leftout, wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
 from ..registries import drafts, ledger
@@ -161,13 +161,15 @@ def hop_title(tree: Tree, index: DerivedIndex, registry: Registry, entry: EntryS
     data = tree.shown(entry.path) if entry.declares else None
     if data is None:
         return None
-    row = index.rows(data, registry).find(entry.key) if entry.key is not None else None
-    if entry.key is not None and row is None:
-        return None
-    table = index.entry_addresses(registry, data, entry.entry_id, entry.key)
-    if address == entry.entry_id:
-        return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former)
-    return next((node[6] for node in table["nodes"] if node[0] == address), None)
+    with leftout.reading(entry.path):
+        row = index.rows(data, registry).find(entry.key) if entry.key is not None else None
+        if entry.key is not None and row is None:
+            return None
+        table = index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
+        if address == entry.entry_id:
+            return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former)
+        return next((node[6] for node in table["nodes"] if node[0] == address), None)
+    return None
 
 
 def superseded_by(state: DesiredState, tree: Tree, index: DerivedIndex, judge: Callable[[Registry], Judgement],
@@ -660,7 +662,7 @@ def _addressed(index: DerivedIndex, tree: Tree, registry: Registry, base: dict[s
     errors, of a wrong case, or of a section the document does not hold, whose `expected` counts every
     addressable node of the Entry, its own Address included."""
     entry_id, target = base["id"], base["address"]
-    table = index.entry_addresses(registry, tree.shown(path), entry_id, key)
+    table = index.entry_addresses(registry, path, tree.shown(path), entry_id, key)
     if segmented and table["errors"]:
         errors = [Diagnostic(error["code"], f"{path}:{error['line']}:{error['column']}", error["message"],
                              error["expected"], error["found"], error["next"], path=path) for error in table["errors"]]

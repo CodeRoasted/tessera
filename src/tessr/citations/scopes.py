@@ -17,7 +17,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
-from ..foundation import gitio, toml
+from ..foundation import gitio, leftout, toml
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
@@ -665,7 +665,8 @@ class Foreign:
         if registry.key not in self._judged:
             tree = self.tree
             tree.prepare([registry])
-            self._judged[registry.key] = judge(self.git, registry, self.head(registry.key), tree, self.index)
+            with leftout.within(self.scope):
+                self._judged[registry.key] = judge(self.git, registry, self.head(registry.key), tree, self.index)
         return self._judged[registry.key]
 
     def names(self) -> NamesJudgement | None:
@@ -673,8 +674,9 @@ class Foreign:
         if self.state is None or self.state.names is None:
             return None
         if not self._names:
-            self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree,
-                                           self.index))
+            with leftout.within(self.scope):
+                self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree,
+                                               self.index))
         return self._names[0]
 
     def moves(self) -> moving.Moves:
@@ -704,10 +706,12 @@ class Foreign:
         data = judgement.data if registry.is_file else self.tree.read(path)
         if data is None:
             return None
-        table = self.index.entry_addresses(registry, data, entry_id, key)
-        if table["errors"]:
-            return None
-        return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
+        with leftout.within(self.scope), leftout.reading(path):
+            table = self.index.entry_addresses(registry, path, data, entry_id, key)
+            if table["errors"]:
+                return None
+            return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
+        return None
 
     def entry(self, address: str) -> tuple[Registry, EntryState] | None:
         """The Entry of `address` where a section of it can resolve at the tip: one whose document the tip holds."""
@@ -1023,17 +1027,18 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
             data = found[table.blobs[path]][1]
         if data is None or b"\0" in data[:BINARY_PROBE]:
             continue
-        oid = table.blobs.get(path)
-        record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
-        if record is None:
-            record = markdown_scope(data)
-        addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
-        scope = naming.NameScope.of(record)
-        out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
-        if scope.unread:
-            taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
-                                                             sources.records[path]["heads"], addresses, tables)
-                      if any(line in scope.unread for line, _, _ in named.pieces)]
+        with leftout.reading(path):
+            oid = table.blobs.get(path)
+            record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
+            if record is None:
+                record = markdown_scope(data)
+            addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
+            scope = naming.NameScope.of(record)
+            out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
+            if scope.unread:
+                taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
+                                                                 sources.records[path]["heads"], addresses, tables)
+                          if any(line in scope.unread for line, _, _ in named.pieces)]
     return replace(table, foreign_names=out, scope_keys=keys, unread_foreign_names=taken,
                    directives=[naming.taking(directive, NAME, taken) for directive in table.directives])
 
@@ -1166,7 +1171,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                         f"cite {citation.scope}::{successor}, its successor, at the section you mean" if successor
                         else "write the words you mean, or cite the Entry alone")
     nodes = view.nodes(registry, parsed.entry_id, entry.path, entry.key)
-    if nodes is not None and str(parsed) in nodes:
+    if nodes is not None and str(parsed) in nodes or f"{citation.scope}::{entry.path}" in leftout.files():
         return None
     held = (f"{len(nodes)} addressable nodes in {entry.path}" if nodes is not None
             else f"a document of {entry.path} with no form error")
@@ -1201,8 +1206,10 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
         data = (view.clone / path).read_bytes()
     except OSError:
         return False
-    table = view.index.entry_addresses(registry, data, parsed.entry_id, key)
-    return str(parsed) in {node[0] for node in table["nodes"]}
+    with leftout.within(view.scope), leftout.reading(path):
+        table = view.index.entry_addresses(registry, path, data, parsed.entry_id, key)
+        return str(parsed) in {node[0] for node in table["nodes"]}
+    return False
 
 
 @dataclass(frozen=True)

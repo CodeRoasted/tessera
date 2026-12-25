@@ -33,6 +33,7 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex
@@ -104,7 +105,11 @@ def _target_record(index: DerivedIndex, tree: Tree, tracked: TrackedPaths, table
     if data is None:
         return None
     if path.endswith(".md"):
-        record: dict[str, Any] = {"anchors": markdown_anchors(data)}
+        record: dict[str, Any] | None = None
+        with leftout.reading(path):
+            record = {"anchors": markdown_anchors(data)}
+        if record is None:
+            return None
     elif b"\0" in data[:BINARY_PROBE]:
         record = {"binary": True}
     else:

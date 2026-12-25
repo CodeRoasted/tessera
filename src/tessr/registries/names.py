@@ -31,7 +31,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalReg
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
-from ..foundation import toml
+from ..foundation import leftout, toml
 from ..foundation.errors import Diagnostic, TesseraError, literal, operand, quoted
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
@@ -338,6 +338,26 @@ class NamesJudgement:
         return kept[3].get(number)
 
 
+def _rows_as_recorded(path: str, head: LedgerHead | None, slugs: str) -> list[DeclaringRow]:
+    """The rows the Ledger records in the declaring file at `path`: what stands for its rows where a reader failed on the
+    file (ADR-draft-32c1f8-13.2.5), so that no name is refused for want of reading it. Each is at the file's first line,
+    and holds the names the Ledger binds to its number and has not released."""
+    if head is None:
+        return []
+    bindings = {bound.name: bound for bound in head.names}
+    rows = []
+    for row in head.rows:
+        if row.locator.rpartition("#")[0] != path:
+            continue
+        primary = ledger_primary(row, bindings, slugs)
+        names = [name for name, bound in bindings.items() if bound.number == row.number and bound.state != RELEASED]
+        names.sort(key=lambda name: name != primary)
+        if names:
+            rows.append(DeclaringRow(path, 1, tuple(DeclaredName(name, at == 0, path, 1, 0, 0)
+                                                    for at, name in enumerate(names)), (), None, ""))
+    return rows
+
+
 def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tree,
                 index: DerivedIndex) -> NamesJudgement:
     """The global registry of `state`, the configuration that judges `tree`, in `tree` against the ledger head `head`
@@ -350,9 +370,11 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
     contents = tree.read_many(list(registry.files))
     rows = registry_rows(state)
     for path in sorted(registry.files, key=lambda name: name.encode("utf-8", "surrogateescape")):
-        found, errors = declaring_rows(path, contents.get(path), registry)
-        rows.extend(found)
-        judgement.errors.extend(errors)
+        found = None
+        with leftout.reading(path):
+            found, errors = declaring_rows(path, contents.get(path), registry)
+            judgement.errors.extend(errors)
+        rows.extend(_rows_as_recorded(path, head, state.slugs) if found is None else found)
     judgement.rows = sorted(rows, key=_path_order)
     declared = set(judgement.declared())
     released = {bound.name for bound in (head.names if head is not None else ()) if bound.state == RELEASED}

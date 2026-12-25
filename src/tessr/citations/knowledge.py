@@ -49,6 +49,7 @@ from ..documents import address as grammar, destinations, shapes
 from ..documents.forms import outline
 from ..documents.markdown import SourceLine, split_lines
 from ..documents.rows import TABLE
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
 from ..kb.cited import cited_digest
@@ -229,7 +230,9 @@ class Knowledge:
             return [node], []
         data = self.graph.document(registry, root.path)
         offsets = _Offsets(data, self._source(root.path, data), root.start, root.end)
-        node["fields"] = self._fields(registry, entry, root, spans, data, offsets)
+        node["fields"] = []
+        with leftout.reading(root.path):
+            node["fields"] = self._fields(registry, entry, root, spans, data, offsets)
         ended = entry.state in (RETIRED, REMOVED)
         nodes = [node]
         holding = [root]
