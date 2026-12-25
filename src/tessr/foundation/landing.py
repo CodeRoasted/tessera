@@ -35,13 +35,15 @@ def after_fetch(remote: str, then: str) -> str:
 class Changes:
     """What git reports of the working tree: the paths whose index entry differs from `HEAD`'s (`staged`), every path
     untracked or changed, those included (`changed`), each path the index holds renamed, with its name in `HEAD`
-    (`renamed`), those neither the index nor the working tree holds any more, which `git add` refuses (`gone`), and
-    whether a merge or a cherry-pick waits for its commit, during which git refuses a commit by paths (`waits`)."""
+    (`renamed`), those neither the index nor the working tree holds any more, which `git add` refuses (`gone`), those the
+    index alone holds, which `git add` takes out of it so that no commit by paths knows them (`dropped`), and whether a
+    merge or a cherry-pick waits for its commit, during which git refuses a commit by paths (`waits`)."""
 
     staged: frozenset[str]
     changed: frozenset[str]
     renamed: Mapping[str, str]
     gone: frozenset[str] = frozenset()
+    dropped: frozenset[str] = frozenset()
     waits: bool = False
 
 
@@ -51,6 +53,7 @@ def changes(git: Git) -> Changes:
     changed: set[str] = set()
     renamed: dict[str, str] = {}
     gone: set[str] = set()
+    dropped: set[str] = set()
     untracked: set[str] = set()
     for record in records:
         if not record:
@@ -67,12 +70,14 @@ def changes(git: Git) -> Changes:
         changed.update(names)
         if index == b"D":
             gone.add(path)
+        if index in (b"A", b"R", b"C") and record[1:2] == b"D":
+            dropped.add(path)
         if index == b"?":
             untracked.add(path)
         elif index not in b" !":
             staged.update(names)
     waits = any((git.git_dir() / name).exists() for name in WAITING)
-    return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), waits)
+    return Changes(frozenset(staged), frozenset(changed), renamed, frozenset(gone - untracked), frozenset(dropped), waits)
 
 
 @dataclass(frozen=True)
@@ -88,7 +93,8 @@ class Files:
 def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Files(), held: Files = Files()) -> str:
     """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
     the command staged itself. A path that is gone takes no `git add`. Where `index` holds a change to any other path,
-    the commit names its own, so that what was staged for something else stays staged. While a merge or a cherry-pick
+    the commit names its own, so that what was staged for something else stays staged; with none that git still knows,
+    the `git add` leaves nothing to commit. While a merge or a cherry-pick
     waits for its commit, the line is the `git add` alone, empty with nothing to add: that commit takes the files
     (ADR-26.2.19, ADR-26.2.24.2)."""
     paths = list(dict.fromkeys(paths))
@@ -100,7 +106,9 @@ def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Fi
     if index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
         return line
     gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
-    return f"{line} -- {' '.join(map(operand, dict.fromkeys([*added, *held.named, *gone])))}"
+    dropped = {literal(path) for path in index.dropped}
+    known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in dropped]
+    return f"{line} -- {' '.join(map(operand, known))}" if known else staging
 
 
 def commit_staged(message: str) -> str:
