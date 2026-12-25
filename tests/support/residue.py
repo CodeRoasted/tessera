@@ -259,18 +259,25 @@ class Longer:
 
     def __init__(self, texts: Iterable[str], any_case: bool):
         self.any_case = any_case
-        self.first: dict[str, list[tuple[tuple[str, ...], bool]]] = {}
+        self.first: dict[str, list[tuple[tuple[str, ...], bool, frozenset[int]]]] = {}
         for text in dict.fromkeys(texts):
-            for found in exact(text):
-                self.first.setdefault(found[0].casefold(), []).append(
-                    (fold(found) if any_case else found, BLANK.search(text) is not None))
+            parts = [read(part) for part in parts_of(text)]
+            for at, one in enumerate(read(text)):
+                if one.words:
+                    ends = frozenset(sum(len(part[at].words) for part in parts[:end]) for end in range(len(parts) + 1))
+                    held = one.folded if any_case else one.exact, BLANK.search(text) is not None, ends
+                    if held not in self.first.setdefault(one.folded[0], []):
+                        self.first[one.folded[0]].append(held)
 
-    def around(self, reading: Reading, first: int, last: int) -> bool:
+    def around(self, reading: Reading, first: int, last: int, whole: bool = False) -> bool:
+        """Whether the words `first` to `last` stand inside one of them; `whole`, and are whole components of it."""
         source = reading.folded if self.any_case else reading.exact
         for word in set(reading.folded[:first + 1]) & self.first.keys():
             for start in (at for at in reading.at[word] if at <= first):
-                for found, blank in self.first[word]:
+                for found, blank, ends in self.first[word]:
                     end = start + len(found)
+                    if whole and not {first - start, last + 1 - start} <= ends:
+                        continue
                     if end > last and len(found) > last - first + 1 and source[start:end] == found and (
                             not self.any_case or blank
                             or not any(BLANK.search(reading.gap(at)) for at in range(start, end - 1))):
@@ -348,7 +355,7 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
         beside = reading.words[at + thing.name_at].start, reading.words[last].end
         if text[max(beside[0] - 1, 0):beside[0]] not in ("/", "\\") and text[beside[1]:beside[1] + 1] not in ("/", "\\"):
             return False
-    return not shown.paths.around(reading, at, last) and not (thing.registry and shown.keys.around(reading, at, last))
+    return not shown.paths.around(reading, at, last, whole=thing.tells) and not (thing.registry and shown.keys.around(reading, at, last))
 
 
 @dataclass(frozen=True)

@@ -162,14 +162,15 @@ def test_the_plan_s_json_gives_each_place_its_group_its_root_and_the_thing_as_th
     assert by_group["text"] == [("ADR-2", ADR_2, 3, A.file), ("ADR-2", ADR_2, 5, A.title)], places
     assert sorted(by_group["history"]) == [("ADR-4", None, None, A.file), ("ADR-4", None, None, "priv")], places
     assert {place.field for place in places if place.group == "history"} == {"reason"}, places
+    page = A.file.removesuffix(".md")
     assert {(root, literal) for root, _, _, literal in by_group["name"]} in (
-        {("ADR-3", A.title), *((row, A.title) for row in rows)} for rows in (("SEV-1",), ("SEV-2",), ("SEV-1", "SEV-2"))), \
+        {("ADR-3", A.title), *((row, page) for row in rows)} for rows in (("SEV-1",), ("SEV-2",), ("SEV-1", "SEV-2"))), \
         places
     fields = {place.field: place.literal for place in places if place.group == "configuration"}
     assert fields.pop("registries.adr.title") == A.title and fields.pop(f"registries.{SLUG}") == A.title, places
-    assert fields.pop("views.public.repository") == A.file.removesuffix(".md"), places
+    assert fields.pop("views.public.repository") == page, places
     assert {field.split(".")[1]: literal for field, literal in fields.items()} == {
-        "several": A.title, "moved": A.title}, places
+        "several": page, "moved": A.title}, places
 
 
 TEXT = re.compile(r"rewrite (?P<path>\S+):(?P<line>[0-9]+), then run: ")
