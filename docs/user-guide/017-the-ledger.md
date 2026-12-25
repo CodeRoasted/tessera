@@ -95,7 +95,7 @@ If the connection is cut just after a mint sent its number, `tessr` cannot tell 
 says so, `DEC-5 may be taken`, and you run the same mint again once the remote answers. If the remote had taken `DEC-5`,
 your document gets the next number, and `tessr status decisions` shows `DEC-5 · pending`, with no document. Leave it so:
 nobody else is given that number. Do not write a document under a number that `status` shows as pending: it can be a
-colleague's, whose document has not landed yet. To mark `DEC-5` as ended, a person can run `tessr retire DEC-5`.
+colleague's, whose document has not landed yet.
 
 ## 3. What leaves your machine
 

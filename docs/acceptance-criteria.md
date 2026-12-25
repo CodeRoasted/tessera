@@ -17372,7 +17372,7 @@ number that was never allocated.
   `status`, `mint`, `system fetch`, `setup hooks` and `system engine stop`, its MCP door and the hook of its `git
   commit` are each refused `E-GIT-VERSION`, exit 2, located at the path of that git. The message is `this git does not
   check who owns a clone, so somebody else's program could run with root's rights`, `expected` `a git that refuses a
-  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened one`, and
+  clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`, `found` `git 2.34.1, which opened another account's clone`, and
   `next` `if git can be updated here: update it, then run the command again; if another account owns the clone: run the
   command as that account`. No file of the clone is made or changed, no engine starts, and a `git` on `PATH` records no
   call in the clone. So it is with `safe.directory` set to `*`. `tessr --version`, `tessr --help` and `tessr explain`

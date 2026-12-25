@@ -599,7 +599,7 @@ setuid program of root's runs root's commands, whichever account started it.
     somebody else's program could run with root's rights` where one of the two opened, else `tessr cannot tell whether
     this git checks who owns a clone, and without that check somebody else's program could run with root's rights`.
     `expected` is `a git that refuses a clone of another account, as 2.34.4, 2.35.4, 2.36.2, 2.37.1 and later do`.
-    `found` is `git <version>, which opened one`, or `git <version>, which could not be tried: <why>`. `next` is `if git
+    `found` is `git <version>, which opened another account's clone`, or `git <version>, which could not be tried: <why>`. `next` is `if git
     can be updated here: update it, then run the command again; if another account owns the clone: run the command as
     that account`.
   - **What it leaves.** A `git` on `PATH` that starts one version or another by the folder it runs in, as some version
