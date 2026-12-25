@@ -249,6 +249,24 @@ def test_a_list_of_one_again_keeps_the_question_of_the_commit_that_left_it(world
     still_asked(scene, name, text, commit, "HEAD")
 
 
+def test_a_question_left_on_a_line_stays_when_its_other_citation_is_edited(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """`DEC-1.1` is asked about, `DEC-2.1` beside it is not: an edit of the second answers nothing of the first."""
+    def rows(*pairs: tuple[int, int]) -> str:
+        return "# List\n\n" + "".join(f"- {at(first)} and {at(second, 2)}\n" for first, second in pairs)
+
+    scene = Scene(world, {"list.md": rows((1, 1))})
+    scene.items(*INSERTED)
+    scene.write("list.md", rows((1, 1), (2, 1)))
+    left = scene.commit("New, and a row added")
+    scene.write("list.md", rows((1, 1)))
+    scene.commit("the row out")
+    scene.write("list.md", rows((1, 2)))
+    (question,) = scene.asked()
+    assert question.location == "list.md:3:3" and left[:12] in question.message
+    assert not scene.fix()
+
+
 def test_a_list_of_one_again_is_not_asked_about_where_the_repair_and_the_row_were_two_commits(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     scene = Scene(world, {"list.md": bare(1)})
