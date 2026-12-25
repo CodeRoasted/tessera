@@ -28,7 +28,7 @@ from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
-from ..registries.allocator import Allocator, advances, lease, restoring
+from ..registries.allocator import Allocator, lease, restoring
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
@@ -244,8 +244,8 @@ class Reset:
             return mark
         ref = f"{ledger.FETCHED_PREFIX}{self.state.remote}/{key}"
         viewed = self.git.refs(ref).get(ref)
-        newer = advances(self.git, self.runtime, self.state.remote, False, {key: viewed}) if viewed is not None else []
-        return {"ledger": newer[0].head, "counter": newer[0].counter} if newer else mark
+        newer = None if viewed is None else Allocator(self.git, self.runtime, self.state).ahead(key, viewed)
+        return mark if newer is None else {"ledger": newer.head, "counter": newer.counter}
 
     # -- reading ---------------------------------------------------------------------------------------------
 

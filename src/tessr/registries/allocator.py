@@ -752,6 +752,11 @@ class Allocator:
                     break
         return moved
 
+    def ahead(self, registry: str, head: str) -> Advance | None:
+        """The move that `raise_marks` would make of the mark of `registry` to `head`, for a plan, which makes none."""
+        mark = (self.runtime.high_water_read() or {}).get(registry)
+        return self._following(registry, head, None if mark is None else mark["ledger"], lambda _: None)
+
     def _following(self, registry: str, head: str, judged: str | None, refuse: Callable[[Marked], None]) -> Advance | None:
         """The move of the mark of `registry` to `head`, by the mark that stands now; None where it does not move."""
         marks = self.runtime.high_water_read()
