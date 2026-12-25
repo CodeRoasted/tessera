@@ -245,7 +245,7 @@ def test_ac345_a_file_registry_s_new_file_lands_without_the_row_it_brings(world)
     world.git(repo, "add", "-A")
     refused(world, repo, [MORE],
             f"land this change without the row RL-2 of {MORE} on main (merge or pull request), then write it back and "
-            f"adopt it: tessr adopt {MORE}#RL-2 --plan")
+            f"adopt it: git fetch origin && tessr adopt {MORE}#RL-2 --plan")
     write_lf(repo / MORE, ROW)
     commit(world, repo, "Store the rules in more.md")
     land(world, repo)

@@ -15,12 +15,11 @@ import pytest
 
 from support.check import shim
 from support.mcp import Mcp
-from support.unfetched import (FETCH, LEXICON, NAMES, cut_off, declared, never_fetched, published, refusals, then_brief,
-                               then_status)
+from support.unfetched import (CONFIG, FETCH, cut_off, declared, land, never_fetched, ok, published, pulled, refusals,
+                               then_brief, then_status)
 from support.world import run_bounded, write_lf
 
 RENAME = "git remote rename"
-CONFIG = ".tessera/registries.toml"
 NOTICE = ("tessr: notice[ledger]: specs: this clone holds no ledger of specs, though SPEC-1 landed after its declaration: "
           "this answer reads the files alone, where a retired entry reads as bound")
 NOTICE_NEXT = "next: fetch the ledgers: tessr system fetch; if this notice stays: tessr explain E-ALLOC-ABSENT"
@@ -42,55 +41,6 @@ TOLD = {
     "list-the-names": "WORD-2",
 }
 """What the answer of a read holds once its Ledger is there."""
-
-
-def land(world, repo: Path, message: str) -> None:
-    world.git(repo, "add", "-A")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
-    world.git(repo, "push", "-q", "origin", "main")
-
-
-def ok(result):
-    assert result.code == 0, result.out + result.err
-    return result
-
-
-def a_registry_more(world, colleague: Path, cited: bool = False) -> None:
-    """`specs` and `aaa` declared, converged and used, from the colleague's clone; with `cited`, a landed text cites `SPEC-2`."""
-    config = colleague / CONFIG
-    write_lf(config, config.read_text("utf-8") + declared("specs", "SPEC") + NAMES)
-    write_lf(colleague / "docs/lexicon.md", LEXICON)
-    land(world, colleague, "two registries more")
-    ok(world.tessr(colleague, "setup", "converge"))
-    minted = ok(world.tessr(colleague, "mint", "specs", "Berth", "--json")).json()
-    assert minted["id"] == "SPEC-1", minted
-    for number, name in enumerate(("Vault", "Keel"), 1):
-        assert ok(world.tessr(colleague, "mint", "aaa", name, "--json")).json()["id"] == f"WORD-{number}"
-    lexicon = colleague / "docs/lexicon.md"
-    write_lf(lexicon, "".join(row for row in lexicon.read_text("utf-8").splitlines(keepends=True) if "Vault" not in row))
-    land(world, colleague, "SPEC-1, and one name of two")
-    assert ok(world.tessr(colleague, "mint", "specs", "Later", "--json")).json()["id"] == "SPEC-2"
-    if cited:
-        write_lf(colleague / "NOTES.md", "It follows SPEC-2.\n")
-        world.git(colleague, "add", "NOTES.md")
-        world.git(colleague, "commit", "-q", "--no-verify", "-m", "a text that cites it")
-        world.git(colleague, "push", "-q", "origin", "main")
-    ok(world.tessr(colleague, "system", "engine", "stop"))
-
-
-def pulled(world, tmp_path: Path, how: str = "never-set-up", cited: bool = False) -> Path:
-    remote = published(world)
-    clone = never_fetched(world, remote)
-    ok(world.tessr(clone, *{"never-set-up": ("system", "fetch"), "hooks-alone": ("setup", "hooks"), "set-up": ("init",)}[how],
-                   env=shim(tmp_path)))
-    if how == "hooks-alone":
-        ok(world.tessr(clone, "system", "fetch"))
-    a_registry_more(world, world.root / "first", cited)
-    world.git(clone, "pull", "-q", *(("origin", "main") if how == "hooks-alone" else ()))
-    held = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/")
-    if how != "set-up":
-        assert "/doc" in held and "/specs" not in held and "/aaa" not in held, f"the premise: a pull left them\n{held}"
-    return clone
 
 
 LEFT = pytest.mark.parametrize("how", ["never-set-up", "hooks-alone"])
@@ -244,3 +194,48 @@ def test_offline_a_registry_that_landed_with_its_one_number_answers(world):
     assert door.close() == 0
     status = ok(world.tessr(clone, "status"))
     assert "notice[ledger]" not in status.out + status.err, status.out + status.err
+
+
+# -- the two reads that answer: `hint` and `kinds` ----------------------------------------------------------------------
+
+PROMPT = "What do Keel and DOC-1 say?"
+
+
+def rows_of(door: Mcp) -> dict[str, tuple[int | None, str | None]]:
+    return {row["registry"]: (row["counter"], row["highest"]) for row in door.data("kinds", {})["registries"]}
+
+
+def hinted(door: Mcp) -> tuple[str | None, set[str]]:
+    said = door.data("hint", {"text": PROMPT})
+    return said.get("partial_reason"), {item["address"] for item in said["items"]}
+
+
+@LEFT
+@pytest.mark.parametrize("first", ["hint", "kinds"])
+def test_hint_and_kinds_say_what_a_pull_left_and_answer_once_it_is_fetched(world, tmp_path, how, first):
+    # refs: AC-560, ADR-22.2.4, ADR-22.2.5
+    clone = pulled(world, tmp_path, how)
+    url = cut_off(world, clone)
+    door = Mcp(world, clone)
+    said = {}
+    for tool in sorted(("hint", "kinds"), key=lambda name: name != first):
+        said[tool] = hinted(door) if tool == "hint" else rows_of(door)
+    assert said["hint"] == ("unfetched", set())
+    assert said["kinds"] == {"doc": (2, "DOC-2"), "notes": (1, "NOTE-1"), "specs": (None, None), "aaa": (None, None)}
+    world.git(clone, "remote", "set-url", "origin", url)
+    ok(world.tessr(clone, "system", "fetch"))
+    reason, named = hinted(door)
+    assert reason != "unfetched" and named == {"WORD-2", "DOC-1"}
+    assert rows_of(door) == {"doc": (2, "DOC-2"), "notes": (1, "NOTE-1"), "specs": (2, "SPEC-2"), "aaa": (2, "WORD-2")}
+    assert door.close() == 0
+
+
+def test_hint_and_kinds_of_a_clone_that_took_the_ledgers_with_its_pull_answer(world, tmp_path):
+    # refs: AC-560, ADR-22.2.4, ADR-22.2.5
+    clone = pulled(world, tmp_path, "set-up")
+    cut_off(world, clone)
+    door = Mcp(world, clone)
+    reason, named = hinted(door)
+    assert reason != "unfetched" and named == {"WORD-2", "DOC-1"}
+    assert rows_of(door) == {"doc": (2, "DOC-2"), "notes": (1, "NOTE-1"), "specs": (2, "SPEC-2"), "aaa": (2, "WORD-2")}
+    assert door.close() == 0

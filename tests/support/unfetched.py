@@ -1,15 +1,18 @@
 """A clone that lacks Ledgers its remote holds, and what a read of its door must say (AC-560): the remote of three
-registries, the clone that never fetched, the remote cut off, and each refusal compared with the one expected."""
+registries, the clone that never fetched, the remote cut off, the Registries a pull brought
+without their Ledgers, and each refusal compared with the one expected."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.world import write_lf
 from tessr.config.config import SCHEMA_VERSION
 
+CONFIG = ".tessera/registries.toml"
 FETCH = "tessr system fetch"
 
 
@@ -94,3 +97,53 @@ def names_that_lost_a_row(world) -> Path:
     world.git(first, "push", "-q", "origin", "HEAD:main")
     assert world.tessr(first, "system", "engine", "stop").code == 0
     return remote
+
+
+def land(world, repo: Path, message: str) -> None:
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
+    world.git(repo, "push", "-q", "origin", "main")
+
+
+def ok(result):
+    assert result.code == 0, result.out + result.err
+    return result
+
+
+def a_registry_more(world, colleague: Path, cited: bool = False) -> None:
+    """`specs` and `aaa` declared, converged and used, from the colleague's clone; with `cited`, a landed text cites `SPEC-2`."""
+    config = colleague / CONFIG
+    write_lf(config, config.read_text("utf-8") + declared("specs", "SPEC") + NAMES)
+    write_lf(colleague / "docs/lexicon.md", LEXICON)
+    land(world, colleague, "two registries more")
+    ok(world.tessr(colleague, "setup", "converge"))
+    minted = ok(world.tessr(colleague, "mint", "specs", "Berth", "--json")).json()
+    assert minted["id"] == "SPEC-1", minted
+    for number, name in enumerate(("Vault", "Keel"), 1):
+        assert ok(world.tessr(colleague, "mint", "aaa", name, "--json")).json()["id"] == f"WORD-{number}"
+    lexicon = colleague / "docs/lexicon.md"
+    write_lf(lexicon, "".join(row for row in lexicon.read_text("utf-8").splitlines(keepends=True) if "Vault" not in row))
+    land(world, colleague, "SPEC-1, and one name of two")
+    assert ok(world.tessr(colleague, "mint", "specs", "Later", "--json")).json()["id"] == "SPEC-2"
+    if cited:
+        write_lf(colleague / "NOTES.md", "It follows SPEC-2.\n")
+        world.git(colleague, "add", "NOTES.md")
+        world.git(colleague, "commit", "-q", "--no-verify", "-m", "a text that cites it")
+        world.git(colleague, "push", "-q", "origin", "main")
+    ok(world.tessr(colleague, "system", "engine", "stop"))
+
+
+def pulled(world, tmp_path: Path, how: str = "never-set-up", cited: bool = False) -> Path:
+    """A clone that fetched its Ledgers, `how` it was set up, then took `a_registry_more` by a pull."""
+    remote = published(world)
+    clone = never_fetched(world, remote)
+    ok(world.tessr(clone, *{"never-set-up": ("system", "fetch"), "hooks-alone": ("setup", "hooks"), "set-up": ("init",)}[how],
+                   env=shim(tmp_path)))
+    if how == "hooks-alone":
+        ok(world.tessr(clone, "system", "fetch"))
+    a_registry_more(world, world.root / "first", cited)
+    world.git(clone, "pull", "-q", *(("origin", "main") if how == "hooks-alone" else ()))
+    held = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/")
+    if how != "set-up":
+        assert "/doc" in held and "/specs" not in held and "/aaa" not in held, f"the premise: a pull left them\n{held}"
+    return clone

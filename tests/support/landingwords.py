@@ -5,7 +5,8 @@ A value is followed through the names it is bound to, both sides of a choice, a 
 function of the package returns. A parameter is what every call gives it; in a function that writes a landing, and in
 each that is called after one, it is what the call being read gives it. The remote is there: a choice the remote decides
 has one side, the words of Local mode land nothing, and of a choice between a fetch and nothing, the fetch is read. What
-comes `once adopted: ` follows the adoption, which names its own fetch. A value nothing gives is read as words that name
+comes `once adopted: ` follows the adoption, which names its own fetch. A choice on a field, `x.field`, holds in the
+functions its side hands `x` to. A value nothing gives is read as words that name
 neither a landing nor a command."""
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ FETCH = "git fetch "
 LANDS = "(merge or pull request)"
 STRINGS = (ast.JoinedStr, ast.BinOp, ast.Call)
 Function = ast.FunctionDef | ast.AsyncFunctionDef
+Chosen = frozenset[tuple[str, str, bool]]
+"""Each `(x, field, whether it holds)` that a choice on `x.field` decided."""
 
 
 @dataclass(frozen=True)
@@ -48,12 +51,19 @@ class Landings:
         self.after: set[tuple[str, str, str]] = set()
         self.lines: dict[int, str] = {}
         self.read: dict[tuple, set[str | None]] = {}
+        self.chosen: Chosen = frozenset()
+        """The fields a choice above what is being read decided."""
+        beneath: dict[int, Chosen] = {}
         within: set[int] = set()
         whole: list[tuple[Path, ast.AST]] = []
         for path, tree in self.package.modules.items():
             for node in ast.walk(tree):
                 if isinstance(node, ast.JoinedStr):
                     self.lines.update({id(part): judge().literal(node) or "" for part in node.values})
+                if isinstance(node, ast.IfExp):
+                    for side, holds in ((node.body, True), (node.orelse, False)):
+                        for part in ast.walk(side):
+                            beneath[id(part)] = beneath.get(id(part), frozenset()) | fields(node.test, holds)
                 if isinstance(node, Function):
                     self.functions[id(node)] = node
                     self.named.setdefault(node.name, []).append((path, node))
@@ -73,13 +83,14 @@ class Landings:
 
         for path, node in sorted(whole, key=lambda item: of_a_writer(item[1])):
             if not (of_a_writer(node) and any(key[0] == id(node) for key in self.read)):
+                self.chosen = beneath.get(id(node), frozenset())
                 self.through(path, node, None, None, ())  # a writer's text is read from its calls, else alone
 
     def through(self, path: Path, node: ast.AST, landed: str | None, given: Given | None,
                 above: tuple) -> set[str | None]:
         """Where the landing not yet followed by a command is written, None for none, once `node` is read after
         `landed`: one for each way the source reads it."""
-        key = (id(node), landed, given)
+        key = (id(node), landed, given, self.chosen)
         if key in self.read:
             return self.read[key]
         if key in above or len(above) > 60:
@@ -97,7 +108,8 @@ class Landings:
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
             return self._in_turn(path, [node.left, node.right], landed, given, above)
         if isinstance(node, ast.IfExp):
-            return self._any([(path, side, given) for side in self._sides(node, given)], landed, above)
+            return set().union(*(self._beneath(self.chosen | fields(node.test, side is node.body), path, side, landed,
+                                               given, above) for side in self._sides(node, given)))
         if isinstance(node, ast.BoolOp):
             return self._any([(path, value, given) for value in node.values], landed, above)
         if isinstance(node, (ast.List, ast.Tuple)):
@@ -116,20 +128,34 @@ class Landings:
             if isinstance(joined, (ast.GeneratorExp, ast.ListComp)):
                 joined = joined.generators[0].iter
             return self.through(path, joined, landed, given, above)
-        values = []
+        found: set[str | None] = set()
         for where, function in self.named.get(name, []):
             inside = self._given(path, node, function, given) if landed is not None or id(function) in self.writers \
                 else None
-            values += [(where, value, inside) for value, guards in returned(function)
-                       if all(self._holds(test, inside) is not (not side) for test, side in guards)]
-        return self._any(values, landed, above)
+            chosen, handed = self.chosen, frozenset(
+                (taken, field, holds) for taken, value in filled(node, function).items() if isinstance(value, ast.Name)
+                for given_name, field, holds in self.chosen if given_name == value.id)
+            for value, guards in returned(function):
+                self.chosen = handed
+                read = all(self._holds(test, inside) is not (not side) for test, side in guards)
+                self.chosen = chosen
+                if read:
+                    found |= self._beneath(handed, where, value, landed, inside, above)
+        return found or {landed}
+
+    def _beneath(self, chosen: Chosen, path: Path, node: ast.AST, landed: str | None, given: Given | None,
+                 above: tuple) -> set[str | None]:
+        """`through`, the fields `chosen` decided."""
+        before, self.chosen = self.chosen, chosen
+        try:
+            return self.through(path, node, landed, given, above)
+        finally:
+            self.chosen = before
 
     def _given(self, path: Path, call: ast.Call, function: Function, caller: Given | None) -> Given:
-        taken = [item.arg for item in (*function.args.posonlyargs, *function.args.args)]
-        bare = taken[1:] if taken[:1] in (["self"], ["cls"]) else taken
-        filled = {**dict(zip(bare, call.args)), **{keyword.arg: keyword.value for keyword in call.keywords if keyword.arg}}
-        self.nodes.update({id(value): value for value in filled.values()})
-        return Given(id(function), tuple(sorted((name, id(value)) for name, value in filled.items())), path, caller)
+        values = filled(call, function)
+        self.nodes.update({id(value): value for value in values.values()})
+        return Given(id(function), tuple(sorted((name, id(value)) for name, value in values.items())), path, caller)
 
     def _words(self, path: Path, node: ast.Constant, landed: str | None) -> str | None:
         for told in TOLD.finditer(node.value):
@@ -177,6 +203,9 @@ class Landings:
         name = test.id if isinstance(test, ast.Name) else test.attr if isinstance(test, ast.Attribute) else ""
         if name == "remote":
             return True
+        for holds in (True, False):
+            if fields(test, holds) & self.chosen:
+                return holds
         if isinstance(test, ast.Name) and given is not None:
             bound = self._parameter(test, given)
             if bound is not None and isinstance(bound[1], (ast.Constant, ast.Name)):
@@ -225,6 +254,22 @@ class Landings:
 
 def called(node: ast.Call) -> str:
     return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def fields(test: ast.AST, holds: bool) -> Chosen:
+    """The field that `test`, `x.field` or its negation, decides where it `holds`; none for any other test."""
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return fields(test.operand, not holds)
+    if isinstance(test, ast.Attribute) and isinstance(test.value, ast.Name):
+        return frozenset({(test.value.id, test.attr, holds)})
+    return frozenset()
+
+
+def filled(call: ast.Call, function: Function) -> dict[str, ast.AST]:
+    """Each argument of `call` by the parameter of `function` it fills."""
+    taken = [item.arg for item in (*function.args.posonlyargs, *function.args.args)]
+    bare = taken[1:] if taken[:1] in (["self"], ["cls"]) else taken
+    return {**dict(zip(bare, call.args)), **{keyword.arg: keyword.value for keyword in call.keywords if keyword.arg}}
 
 
 def defaults(function: Function) -> dict[str, ast.AST]:
