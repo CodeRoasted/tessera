@@ -12,6 +12,7 @@ import signal
 import pytest
 
 from support.landedrepo import FIRST, MOVES, REGISTRIES, SECOND, directory, document, errors, landed, unhooked, write
+from support.world import command_shim, path_first
 
 TWO = ("Two", "Text two.")
 
@@ -148,16 +149,17 @@ def test_a_race_for_the_number_keeps_the_landing_line_true(world):
     step(world, repo, {FIRST: document((f"Uno of {draft}", "Text one."), TWO)})
     step(world, repo, {FIRST: document((f"Uno of {draft}", "Edited."), TWO)})
     bin_, flag = world.root / "racing", world.root / "race"
-    bin_.mkdir()
     write(world.root, {"race": ""})
-    write(bin_, {"git": f"""#!/bin/sh
-case " $* " in *" push "*) if [ -f '{flag}' ]; then rm '{flag}'
-  (cd '{other}' && PATH='{world.env["PATH"]}' python3 -m tessr mint dec Taken) >'{world.root}/race.out' 2>&1; fi;; esac
-exec '{shutil.which("git")}' "$@"
-"""})
-    (bin_ / "git").chmod(0o755)
+    command_shim(bin_, "git", f"""import os, subprocess, sys
+if "push" in sys.argv[1:] and os.path.exists({str(flag)!r}):
+    os.remove({str(flag)!r})
+    with open({str(world.root / "race.out")!r}, "wb") as out:
+        subprocess.run([sys.executable, "-m", "tessr", "mint", "dec", "Taken"], cwd={str(other)!r}, stdin=subprocess.DEVNULL,
+                       env={{**os.environ, "PATH": {world.env["PATH"]!r}}}, stdout=out, stderr=out)
+sys.exit(subprocess.run([{shutil.which("git")!r}, *sys.argv[1:]]).returncode)
+""")
     world.tessr(repo, "system", "engine", "stop")
-    done = world.tessr(repo, "sync", env={"PATH": f"{bin_}:{world.env['PATH']}"})
+    done = world.tessr(repo, "sync", env={"PATH": path_first(bin_, world.env["PATH"])})
     world.tessr(repo, "system", "engine", "stop")
     assert not flag.exists() and "DEC-3" in (world.root / "race.out").read_text("utf-8")
     assert done.code == 0 and "## 1. Uno of DEC-4\n" in (repo / FIRST).read_text("utf-8"), done.out + done.err

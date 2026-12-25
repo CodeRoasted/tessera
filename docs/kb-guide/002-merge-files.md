@@ -34,7 +34,8 @@ scopes = ["docs"]
   file the folder does not hold does nothing, so taking a file out of the folder needs no edit of the trust file.
 - In a git working tree, the folder, the files in it and the folders above it are no links: a pull request could make
   one lead to a private file, and mark that file trusted. The merge is then refused `E-ENGINE-UNREACHABLE`, exit 2: copy
-  the file in. Outside a git working tree, links are followed.
+  the file in. A file that you give by its path to `tessr kb text`, `verify` or `import`, to `--trust`, or to the MCP
+  door's `import`, is refused in the same way. Outside a git working tree, links are followed.
 - `not_before = "YYYY-MM-DD"` refuses a part whose commit is older.
 - `home = "<scope>"` names the part a bare Address in a question goes to first; the merged file records it.
 

@@ -69,6 +69,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
     _held_lock = _held_threading.Lock()
     _held_count = [0]
     _held_rewrites = [0]
+    _held_writing = _held_threading.local()
 
     def _held(path, data):
         if path.suffix == ".json" and path.parent.is_dir() and not _held_os.path.lexists(path):
@@ -83,15 +84,17 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
             with open(_held_os.path.join(marks, f"record-{{count}}"), "w") as mark:
                 mark.write(repr(_held_time.monotonic()))
             return _held_write(path, data)
+        if path.parent.name == "walks" and _held_os.path.lexists(path):
+            _held_writing.over = True
         return _held_write(path, data)
 
     _held_index._write = _held
     _held_put = _held_index.DerivedIndex.put
 
     def _held_rewrite(self, kind, key, value, decoded=None):
-        rewrite = kind == "walks" and _held_os.path.lexists(self._file(kind, _held_index.canonical_json(key)))
+        _held_writing.over = False
         _held_put(self, kind, key, value, decoded)
-        if rewrite:
+        if _held_writing.over:
             with _held_lock:
                 _held_rewrites[0] += 1
                 first = _held_rewrites[0] == 1
