@@ -2297,7 +2297,8 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
 - **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
   Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
   the three promises, the line says in words what to do, and holds no such command. A command that follows words in its
-  line keeps the three promises once those words hold. The items below apply this rule, but for the limits below.
+  line keeps the three promises once those words hold, and destroys no work where its reader skipped them. Where it
+  would, the line holds the words alone. The items below apply this rule, but for the limits below.
 - **A printed commit holds the files that its line names, and nothing else.** Its reader runs it unread. `git add` names
   each file that the command wrote, or that its act brings, never a folder: `.tessera/registries.toml`, not `.tessera`,
   whose `kb/` may hold another repository's export. Every commit that a command prints follows section 2.19's rules for
@@ -2393,7 +2394,7 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
     | `E-ENTRY-UNBOUND` | `origin/main binds ADR-1 at docs/adr/ADR-1-one.md: put its document there and stage it, keeping the work that stands there` |
     | `E-RESTORE-UNBOUND` | `commit ADR-1's document at docs/adr/ADR-1-one.md, keeping the work that stands there`, then its landing |
     | `E-CONFIG-SOURCE`, the file deleted and a change of it staged | `restore the file: put .tessera/registries.toml back as you staged it` |
-    | `E-CONFIG-SOURCE`, a folder at its path | `restore the file, once the folder at its path is moved aside: git checkout HEAD -- .tessera/registries.toml` |
+    | `E-CONFIG-SOURCE`, a folder at its path | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as HEAD holds it` |
     | the same, a change of the file staged | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as you staged it` |
 
   - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
@@ -2410,8 +2411,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
       removed. It is the undo after the clear's commit too, and leaves the files staged.
     - **The limit:** a folder standing where the clear deleted a file stops git midway, and keeps what it holds. git has
       then written some files and left the index as it was, so it refuses the same line again. Once the folder is moved
-      aside, the line with `--cached` in place of `--index` puts the index back. `git restore` then brings each file
-      that git left missing or without its block (UC-6).
+      aside, the line with `--cached` in place of `--index` puts the index back, and `git checkout-index --` with the
+      same files writes those that are missing (UGD-18.14). It writes over nothing: `git restore` deletes the folder,
+      and what it holds, where it was not moved.
     - **Rejected:** `git restore --staged --worktree -- <path>…`, which wiped an edit of `CLAUDE.md` made after the
       clear. Rejected too: `git stash push -- <path>…`, which fails on a path that the index no longer holds.
   - **The undo of the clear's second run says where to run it**: `if this clear was a mistake, on an up-to-date main
@@ -2437,8 +2439,10 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   - **The limits.** git replaces an ignored file that stands where a merge, a switch or a pull brings one, so a printed
     `git merge` loses it. A version that was staged, and that the file no longer holds, leaves the index at a `git add`,
     a `git restore --staged` or a `git reset --keep`: only `git fsck --lost-found` still finds it, until git prunes it.
-  - **What breaks if this is wrong.** After `git rm --cached`, `E-ENTRY-UNBOUND`'s line wiped the edit still in the
-    file. `E-RESTORE-UNBOUND`'s replaced a draft that its reader was writing at the same path.
+  - **What breaks if this is wrong.** `git checkout HEAD -- .tessera/registries.toml`, printed after "once the folder at
+    its path is moved aside" and pasted before that, deleted the folder and what it held, and exited 0. After `git rm
+    --cached`, `E-ENTRY-UNBOUND`'s line wiped the edit still in the file. `E-RESTORE-UNBOUND`'s replaced a draft that
+    its reader was writing at the same path.
 - **A printed command runs from the folder where its reader stands.** Every path of a command that Tessera prints is
   written from the top of the working tree. Run anywhere else, `tessr` opens each command line it prints with `cd <top>
   && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line

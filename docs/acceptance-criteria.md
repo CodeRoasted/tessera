@@ -14024,8 +14024,8 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `restore the file: git checkout HEAD -- .tessera/registries.toml`, and
   `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`. With a change of the file staged
   before the deletion, the line reads `restore the file: put .tessera/registries.toml back as you staged it`. With a
-  folder at that path, it is `restore the file, once the folder at its path is moved aside: git checkout HEAD --
-  .tessera/registries.toml`, which passes once the folder is moved.
+  folder at that path, it is `restore the file: move the folder at its path aside, then put .tessera/registries.toml
+  back as HEAD holds it`, and holds no command. With a change of the file staged too, it ends `back as you staged it`.
 - **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
   the file, or declare the registries again with init`.
 
