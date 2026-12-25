@@ -466,7 +466,7 @@ def held_clone_id(git_dir: Path) -> str | None:
 
 
 class Runtime:
-    _answered: tuple[str, str | None] | None = None
+    answered: tuple[str, str | None] | None = None
     """In memory alone (ADR-22.2.5): the remote of the last fetch of the ledgers that succeeded, and the commit of the
     default branch it was read with, None where the clone locates none."""
 
@@ -625,12 +625,12 @@ class Runtime:
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
         if not failed():
-            self._answered = remote, commit
+            self.answered = remote, commit
 
     def answers(self, remote: str, commit: str | None) -> bool:
         """Whether that fetch still answers for a default branch at `commit`: a Ledger it did not bring does not exist
         yet (ADR-22.2.5)."""
-        return self._answered == (remote, commit)
+        return self.answered == (remote, commit)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
