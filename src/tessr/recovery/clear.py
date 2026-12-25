@@ -722,12 +722,14 @@ class Clear:
         landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
         return f"{line}; then {landing}" if again else f"{line}; {landing}"
 
-    @staticmethod
-    def _tree_undo(plan: Plan) -> str | None:
-        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so each tracked file the run wrote
-        or removed is put back as `HEAD` holds it, by its name, and no other (ADR-26.2.24.2), then the hooks it removed
-        are written again. None when it did neither."""
-        steps = [landings.put_back(edit.path for edit in plan.tracked)] if plan.tracked else []
+    def _tree_undo(self, plan: Plan) -> str | None:
+        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so what the run wrote or removed in
+        each tracked file, by its name, is applied in reverse, which git refuses over later work (`landings.undone`), then
+        the hooks it removed are written again. None when it did neither."""
+        steps = []
+        if plan.tracked:
+            tree, commit = (self.git.check(*asked).text.strip() for asked in (("write-tree",), ("rev-parse", "HEAD")))
+            steps.append(landings.undone((edit.path for edit in plan.tracked), tree, commit))
         return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
 
     def _undo(self, plan: Plan) -> str | None:

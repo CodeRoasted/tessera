@@ -77,9 +77,9 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, adoption, operand, quoted)
+                                 TesseraError, adoption, operand, quoted, renamer)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, commit_staged, land, stage
+from ..foundation.landing import after_fetch, commit_staged, land, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -2853,7 +2853,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
         entry = judgement.entries[number]
         if entry.state == UNBOUND:
             landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-            unbound = unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+            unbound = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                                     state.default_ref if landed else None, judgement.staged_moves.get(number))
             conflict = (relinking or {}).get(entry.entry_id)
             out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
@@ -2908,7 +2908,7 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
-    move = "mv" if isinstance(tree, WorktreeTree) and not tree.tracked(entry.path) else "git mv"
+    move = renamer(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path))
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
@@ -3250,10 +3250,12 @@ def in_flight_registries(git: Git, tree: Tree) -> dict[str, Registry]:
 class Placed:
     """Where a staged tree's candidates of the route stand (ADR-8.2 as amended on 2026-12-08): whether a path's index
     bytes differ from `HEAD`'s, or `HEAD` lacks it (`staged`), and, by Registry, the candidates `HEAD`'s tree holds
-    (`held`), read once asked."""
+    (`held`), read once asked; and whether the index holds the configuration's change and nothing else, the paths given
+    aside, with no git operation under way (`alone`), so that a commit of the whole index holds that change alone."""
 
     staged: Callable[[str], bool]
     held: Callable[[Registry], frozenset[str]]
+    alone: Callable[[list[str]], bool]
 
 
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
@@ -3295,7 +3297,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
         restored = ([registry.path] if staged else []) if registry.is_file else staged
         carried = [member for member in members if member in placed.held(registry) and member not in landed(registry)]
-        routes[key] = in_flight_route(key, restored, carried, adopted, where)
+        routes[key] = in_flight_route(key, restored, carried, adopted, where, placed.alone(restored))
     out = []
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
@@ -3312,7 +3314,7 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
     """Where the staged tree `tree`'s candidates stand against `HEAD` (`Placed`): with no `HEAD`, every path is staged
     and `HEAD` holds no candidate."""
     if tree.commit is None:
-        return Placed(lambda path: True, lambda registry: frozenset())
+        return Placed(lambda path: True, lambda registry: frozenset(), lambda restored: False)
     staged = changed_paths(git, tree, tree.commit) or set()
     held: dict[str, frozenset[str]] = {}
 
@@ -3322,7 +3324,8 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
                                                  index).candidates)
         return held[registry.key]
 
-    return Placed(staged.__contains__, at_head)
+    return Placed(staged.__contains__, at_head, lambda restored: staged - {*restored} == {REGISTRIES_FILE}
+                  and not under_way(git, True))
 
 
 def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
@@ -3396,12 +3399,18 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
 
-def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
+def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing,
+                    alone: bool) -> str:
     """The route of `in_flight_nexts` for Registry `key` in a staged tree (ADR-8.2 as amended on 2026-12-08): unstage
     `restored`, when it names any, and commit the storage change; then land it: without `carried`, the candidates
     `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
-    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
+    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it. Where the index holds anything
+    else, or a git operation is under way (not `alone`), a commit of the whole index would take it, so the landing is
+    words (ADR-26.2.24.2)."""
+    if not alone:
+        route = f"land the change to registries.{key}.storage alone"
+        return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
     restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
     commit = restore + commit_staged(f"Change the storage of {key}")
     adopt = adoption(*adopted) if adopted else None

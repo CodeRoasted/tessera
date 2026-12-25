@@ -647,8 +647,9 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr registry move, registry migrate or the first run of setup clear would write a file that has an "
-         "uncommitted change, which git restore could not give back, or stage files that the commit of a merge under "
-         "way would take. Nothing is written; make that commit first, then run it again."),
+         "uncommitted change or that git is told to skip, or stage files during a merge, a rebase or another git "
+         "operation, whose commit would take them. Nothing is written; do what the next: line says, then run it "
+         "again."),
         "docs/user-guide/016-changing-a-registry.md#2-renaming-or-moving-every-file"),
     "E-MIGRATE-TARGET": Code(
         EXIT_REFUSED,
@@ -1511,6 +1512,12 @@ def _ordered(verb: str, operands: Iterable[str], options: Iterable[str]) -> str:
 def adoption(*operands: str) -> str:
     """The plan of the adoption of `operands`, which every line names in place of the adoption (ADR-26.2.24.7)."""
     return _ordered("tessr adopt", operands, ["--plan"])
+
+
+def renamer(tracked: bool) -> str:
+    """The command that renames a file: `git mv` for one the index holds (`tracked`), which refuses a taken name by
+    itself, else `mv -n`, which replaces no file (ADR-26.2.24.2)."""
+    return "git mv" if tracked else "mv -n"
 
 
 def declaration(folder: str, *options: str) -> str:

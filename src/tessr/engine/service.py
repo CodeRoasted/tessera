@@ -58,7 +58,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, declaration, escaped, fail,
                                  operand, from_folder, quoted, sent)
-from ..foundation.errors import command as suggested
+from ..foundation.errors import command as suggested, renamer
 from ..foundation import gitio, landing as landings, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import ownfiles
@@ -119,13 +119,15 @@ Refresh = Callable[[], "Fetched | None"]
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
 BIND_FIRST = "bind each first, as its own finding says: tessr check --tree worktree"
 """The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered."""
-MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr "
-                 "registry migrate {key}")
+AGAIN = "then run it again: "
+MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, " + AGAIN +
+                 "tessr registry migrate {key}")
 """The `next:` of `E-REWRITE-DIRTY` for `registry migrate` (ADR-26.2.9, AC-49): the document's own changes committed
 first, judged by the form the default branch declares, then the migration, which labels every heading."""
-MOVE_DIRTY = "commit those changes, then run it again: "
+MOVE_DIRTY = "commit those changes, " + AGAIN
+MOVE_IN_FLIGHT = "commit the move in flight, " + AGAIN
 """What the `next:` of `E-REWRITE-DIRTY` for `registry move` and `setup clear` holds before the command as typed
-(ADR-26.2.9)."""
+(ADR-26.2.9), the second over an earlier move that no commit holds."""
 AGENTS_COMMIT = "Set up Tessera for agents"
 """The message of the commit `setup agents`'s `next` names (ADR-26.2.12)."""
 SYNC_COMMIT = "Record what tessr sync wrote"
@@ -5561,7 +5563,7 @@ class Service:
                         again: str) -> str:
         """`E-MINT-NUMBERING`'s `next:` (ADR-2.2): with numbered files, their numbering made the Registry's: all in one
         other folder, the repository root included, the Registry moved there (`registry move`, which writes `candidates
-        = "named"` for the root, ADR-5.2), else the files outside its storage moved into it (`git mv`, `mv` when the
+        = "named"` for the root, ADR-5.2), else the files outside its storage moved into it (`git mv`, `mv -n` when the
         index does not hold one); then the template their names state detected, the change landed, and the convergence
         that adopts them, each under the number its name states, as the projection of a Ledger that has granted no
         number (ADR-8.2); with padded
@@ -5579,7 +5581,7 @@ class Service:
             home = folders.pop()
             steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
         else:
-            move = "git mv" if all(path in indexed for path in outside) else "mv"
+            move = renamer(all(path in indexed for path in outside))
             steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
                      f"{operand(reg.path)}/"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
@@ -8265,7 +8267,7 @@ class Service:
         dirty = self._dirty([movesfile.MOVES_FILE, movesfile.ATTRIBUTES_FILE])
         paths = [path for path in (movesfile.MOVES_FILE, movesfile.ATTRIBUTES_FILE) if path in dirty]
         index = landings.changes(self.git)
-        return landings.after_merge(index, landings.commit(START_COMMIT, paths, index)) if paths else None
+        return landings.after_operation(index, landings.commit(START_COMMIT, paths, index)) if paths else None
 
     def _drafted_adoption(self, state: DesiredState, paths: list[str]) -> dict[str, Any]:
         """An adoption in a tree that drafts every act (ADR-34.2.9): one `adopt` line per unregistered candidate the
@@ -9676,7 +9678,8 @@ class Service:
         typed = " ".join(["tessr registry move", operand(key), *(
             f"{flag} {operand(value)}" for flag, value in (("--path", path), ("--template", template))
             if value is not None)])
-        dirty = self._refuse_merging(typed, plan_only) or self._refuse_dirty(touched, MOVE_DIRTY + typed, plan_only)
+        dirty = self._refuse_operation(typed, plan_only) or self._refuse_dirty(
+            touched, (MOVE_IN_FLIGHT if self._move_in_flight() else MOVE_DIRTY) + typed, plan_only)
         tree.rewritable(edited)
         for path in edited:
             if path in entries and path in moved_from:
@@ -9714,6 +9717,13 @@ class Service:
                               "written": written, "staged": configs, "removed": removed,
                               "next": self._moved_next(state, registry, target, [*written, *sorted(moved_from)])
                               if written else None}, dirty)
+
+    def _move_in_flight(self) -> bool:
+        """Whether the working tree's configuration moves a Registry against `HEAD`'s, as an earlier move leaves it until
+        its commit (ADR-26.2.9)."""
+        commit = head_commit(self.git)
+        return commit is not None and bool(checking.relocated_keys(checking.plain_config(self.git, commit), {
+            REGISTRIES_FILE: tomllib.loads(ownfiles.text(self.worktree, REGISTRIES_FILE))}))
 
     def _moved_next(self, state: DesiredState, registry: Registry, target: str, staged: list[str]) -> str:
         """The `next` of `tessr registry move` (ADR-26.2.24.2): the commit of what it `staged`, the old names among it,
@@ -9923,6 +9933,19 @@ class Service:
         out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *paths).stdout
         return {record[3:].decode("utf-8", "surrogateescape") for record in out.split(b"\0") if len(record) > 3}
 
+    def _marked(self, paths: list[str]) -> dict[str, list[str]]:
+        """The files among `paths` that stand in the working tree marked `--assume-unchanged`, which `git ls-files -v`
+        tags in lower case, or `--skip-worktree`, tagged `S`, by the option that takes the mark off, in byte order."""
+        out = self.git.check("ls-files", "-v", "-z", "--", *map(landings.literal, paths)).stdout
+        marked: dict[str, list[str]] = {}
+        for record in sorted(filter(None, out.split(b"\0")), key=lambda record: record[2:]):
+            tag, path = record[:1], record[2:].decode("utf-8", "surrogateescape")
+            if os.path.lexists(self.worktree / path):
+                for option, held in (("--no-assume-unchanged", tag.islower()), ("--no-skip-worktree", tag in b"Ss")):
+                    if held:
+                        marked.setdefault(option, []).append(path)
+        return marked
+
     def _unstaged(self, paths: set[str]) -> set[str]:
         """The paths among `paths` whose working-tree file differs from the index, as `git status` names them:
         untracked, changed or deleted since they were staged; none when `paths` is empty."""
@@ -9938,27 +9961,36 @@ class Service:
         restore` could not give back: raised for the act; for a plan, returned, since the refusal guards a write and
         does not decide the plan, which is computed and printed before it (ADR-26.2.24.3, `_with_refusal`). None when
         every file is clean. Its `next:` is one action (ADR-26.2.9, ADR-26.2.24.7): commit those changes, then `then`, the write
-        again (`MIGRATE_DIRTY`, `MOVE_DIRTY`); never their restoration, which discards the work the refusal protects."""
+        again (`MIGRATE_DIRTY`, `MOVE_DIRTY`); never their restoration, which discards the work the refusal protects. Else,
+        a file of `paths` that stands in the working tree marked `--assume-unchanged` or `--skip-worktree`, whose changes
+        git reports nowhere, refuses it too: its marks taken off first (ADR-26.2.24.2)."""
         if not paths:
             return None
         dirty = sorted(self._dirty(paths), key=lambda path: path.encode("utf-8", "surrogateescape"))
-        if not dirty:
+        marked = {} if dirty else self._marked(paths)
+        if dirty:
+            refused = fail("E-REWRITE-DIRTY", ", ".join(dirty), "it would write files with uncommitted changes, which "
+                           "git restore could not give back", "committed files", ", ".join(dirty), then)
+        elif marked:
+            files = ", ".join(dict.fromkeys(path for held in marked.values() for path in held))
+            refused = fail("E-REWRITE-DIRTY", files, "it would write files marked --assume-unchanged or "
+                           "--skip-worktree, whose changes git does not report", "files with neither mark",
+                           files, f"{landings.unmarked(marked)}; {AGAIN}{then.partition(AGAIN)[2]}")
+        else:
             return None
-        refused = fail("E-REWRITE-DIRTY", ", ".join(dirty), "it would write files with uncommitted changes, which "
-                       "git restore could not give back", "committed files", ", ".join(dirty), then)
         if not plan_only:
             raise refused
         return refused
 
-    def _refuse_merging(self, typed: str, plan_only: bool) -> TesseraError | None:
-        """`E-REWRITE-DIRTY` for the command `typed`, which stages what it writes, while a merge waits for its commit,
-        which would take it (ADR-26.2.24.2): raised or returned as `_refuse_dirty`'s."""
-        waits = landings.changes(self.git).waits
-        if not waits:
+    def _refuse_operation(self, typed: str, plan_only: bool) -> TesseraError | None:
+        """`E-REWRITE-DIRTY` for the command `typed`, which stages what it writes, while a git operation is under way,
+        whose commit would take it (ADR-26.2.24.2): raised or returned as `_refuse_dirty`'s."""
+        operation = landings.changes(self.git).operation
+        if not operation:
             return None
-        refused = fail("E-REWRITE-DIRTY", "HEAD", f"it would stage files that the commit of the {waits} under way would "
-                       "take", f"no {waits} under way", f"a {waits} that waits for its commit",
-                       f"{landings.finish(waits)}; then run it again: {typed}")
+        refused = fail("E-REWRITE-DIRTY", "HEAD", f"it would stage files that the commit of the {operation} under way "
+                       "would take", f"no {operation} under way", f"a {operation} that is not finished",
+                       f"{landings.finish(operation)}; then run it again: {typed}")
         if not plan_only:
             raise refused
         return refused
@@ -11877,7 +11909,7 @@ class Service:
             line = f"{commit} && git push {operand(remote)} {operand(branch)}" if remote else commit
         else:
             line = f"{commit}; {landings.land('that commit', remote, branch)}"
-        return landings.after_merge(index, line)
+        return landings.after_operation(index, line)
 
     def _landing_then(self, message: str, remote: str, branch: str, then: str, files: landings.Files = landings.Files(),
                       said: str = landings.AGAIN, written: bool = False, adopted: str = "",
@@ -11899,8 +11931,8 @@ class Service:
         global registry's among them, created or found untracked (ADR-32.2.12). `index`, what git reports of the working
         tree, read here when not given. `written`, whether the steps before the
         landing write the configuration, so that the commit is made whatever the working tree holds now. `held`, what
-        those steps stage. `lead`, what the line says and runs before it all, but for a merge that waits for its commit
-        (`landings.after_merge`)."""
+        those steps stage. `lead`, what the line says and runs before it all, but for a git operation under way
+        (`landings.after_operation`)."""
         index = landings.changes(self.git) if index is None else index
         to_commit = written or bool(files.named) or REGISTRIES_FILE in index.changed
         stale = self._agents_chained(remote, branch) if to_commit else []
@@ -11911,12 +11943,12 @@ class Service:
         if self._checked_out() == branch:
             push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
             line = lead + " && ".join(command for command in (commit, push, then) if command) + once
-            return landings.after_merge(index, line) if commit else line
+            return landings.after_operation(index, line) if commit else line
         landing = landings.land("that commit" if to_commit else f"the commit of {REGISTRIES_FILE}", remote, branch,
                                 then, said)
         if not commit:
             return lead + landing + once
-        return landings.after_merge(index, lead + (f"{commit}; then {landing}" if then else f"{commit}; {landing}") + once)
+        return landings.after_operation(index, lead + (f"{commit}; then {landing}" if then else f"{commit}; {landing}") + once)
 
     def _agents_chained(self, remote: str, branch: str) -> list[str]:
         """The agent files a `declare` or `detect` write leaves stale (`_stale_agents`), which its `next` has `tessr
@@ -12137,10 +12169,10 @@ class Service:
                 f"--{name} {operand(str(body[name]))}" for name in ("confirm", "digest") if body.get(name) is not None)])
 
             def refuse(plan: clearing.Plan) -> TesseraError | None:
-                """The first run's refusal over a merge, or an uncommitted change of a file it writes and stages."""
+                """The first run's refusal over a git operation under way, or an uncommitted change of a file it writes and stages."""
                 if plan.phase != clearing.TREE or not plan.tracked:
                     return None
-                return self._refuse_merging(typed, plan_only) or self._refuse_dirty(
+                return self._refuse_operation(typed, plan_only) or self._refuse_dirty(
                     [edit.path for edit in plan.tracked], MOVE_DIRTY + typed, plan_only)
 
             if plan_only:
@@ -12317,8 +12349,8 @@ class Service:
         """`E-RESTORE-UNBOUND` (ADR-34.2.3): the Default branch's tree, just fetched, judged against the Ledger as the
         restore would leave it, holds the numbered Entry's document neither at its recorded locator nor at a path it
         followed from there. Its `next:` is the commit that puts the file back at its recorded path, from the parent of
-        the commit of the Default branch that last changed that path, then the restore's plan again; once that commit
-        lands, the restore passes."""
+        the commit of the Default branch that last changed that path, in words where work stands there (`landings.free`),
+        then the restore's plan again; once that commit lands, the restore passes."""
         registry, number = found.registry, found.number
         restored = replace(found.head, rows=tuple(found.rows()), superseded=found.superseded())
         if self._default_binding(state, registry, restored, number) is not None:
@@ -12329,7 +12361,8 @@ class Service:
                 else None)
         landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
                                 "and restore again", fetches=True)
-        if registry.kind == "directory" and last is not None and last.returncode == 0 and last.text.strip():
+        free = landings.free(self.git, path)
+        if registry.kind == "directory" and free and last is not None and last.returncode == 0 and last.text.strip():
             index = landings.changes(self.git)
             commit = landings.commit(f"Put back {found.entry_id} at {path}", [], index,
                                      held=landings.Files((landings.literal(path),), frozenset({path})))
@@ -12338,9 +12371,10 @@ class Service:
                       f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
                       if self._checked_out() == state.default_branch and state.remote else
                       f"put its file back at its recorded path: {put}; then {landing}")
-            remedy = landings.after_merge(index, remedy)
+            remedy = landings.after_operation(index, remedy)
         else:
-            remedy = f"commit {found.entry_id}'s document at {path}, {landing}"
+            keeping = "" if free or registry.kind != "directory" else ", keeping the work that stands there"
+            remedy = f"commit {found.entry_id}'s document at {path}{keeping}, {landing}"
         raise fail("E-RESTORE-UNBOUND", found.entry_id, f"{state.default_ref} holds no document of {found.entry_id} at "
                    f"{path} or at a path it followed, so the restored entry would bind nothing",
                    f"its document at {path} on {state.default_branch}", "no such file", remedy)
@@ -12505,15 +12539,15 @@ class Service:
         files it manages, `paths` in the order printed, never from what this run wrote: the commit of each one git
         reports untracked, staged or changed (the configuration file only when its change is the `[mcp]` table alone,
         `_mcp_appended`), then its landing (`_named_next`); their `git add` alone beside another change of the
-        configuration, whose own commit takes them (ADR-26.2.24.2). What the index holds is the merge's while
-        one waits for its commit. When `HEAD` holds them all as the working tree does, the
+        configuration, whose own commit takes them (ADR-26.2.24.2). What the index holds is a git operation's
+        while one is under way. When `HEAD` holds them all as the working tree does, the
         landing alone while the default branch, as last fetched, holds them otherwise; else None."""
         index = landings.changes(self.git)
-        dirty = self._unstaged(set(paths)) if index.waits else self._dirty(paths)
-        in_flight = REGISTRIES_FILE in dirty and not self._mcp_appended(bool(index.waits))
+        dirty = self._unstaged(set(paths)) if index.operation else self._dirty(paths)
+        in_flight = REGISTRIES_FILE in dirty and not self._mcp_appended(bool(index.operation))
         pending = [path for path in paths if path in dirty and not (in_flight and path == REGISTRIES_FILE)]
         if pending and in_flight:
-            return landings.after_merge(index, landings.stage(pending))
+            return landings.stage(pending)
         if pending:
             return self._named_next(state, pending, AGENTS_COMMIT, landed=False, holding="them")
         landed = self.git.run("diff", "--quiet", state.default_ref, "HEAD", "--", *paths)
@@ -12544,7 +12578,7 @@ class Service:
                     + (f"; {why}" if why else "")
             else:
                 line = f"{commit}; {why + '; ' if why else ''}{landings.land('that commit', remote, branch)}{then}"
-            return landings.after_merge(index, line)
+            return landings.after_operation(index, line)
         if landed:
             return None
         if on_default:

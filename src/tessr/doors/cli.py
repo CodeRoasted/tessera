@@ -19,7 +19,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
-from ..foundation.errors import command as suggested
+from ..foundation.errors import command as suggested, renamer
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -2272,7 +2272,8 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            lines.append(from_top(f"if this clear was a mistake: {payload['undo']}", paint.top))
+            where = "" if payload["phase"] == "tree" else f", on an up-to-date {operand(payload['branch'])} with nothing uncommitted"
+            lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
         lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]
         if payload.get("free") is not None:
@@ -4489,12 +4490,12 @@ def _shell_quoted(path: str) -> str:
 
 def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
                   paint: _Paint) -> list[str]:
-    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv` for an
+    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv -n` for an
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
     lines = [(item["from"], "  rename: " + _moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + ("git mv" if item["tracked"] else "mv")
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renamer(item["tracked"])
         + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top)) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]

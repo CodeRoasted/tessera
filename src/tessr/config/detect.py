@@ -167,7 +167,7 @@ def statement(template: BoundTemplate, locator: str) -> Statement | None:
 
 @dataclass(frozen=True)
 class Rename:
-    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv`), and
+    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv -n`), and
     `mkdir` the target's directory the command creates first, None when it exists."""
 
     source: str

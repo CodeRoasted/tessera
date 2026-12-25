@@ -161,7 +161,7 @@ SUBCOMMANDS: dict[str, str] = {
     **dict.fromkeys(("--version", "add", "blame", "cat-file", "check-attr", "check-ignore", "check-ref-format", "config",
                      "diff", "diff-files", "diff-index", "diff-tree", "for-each-ref", "gc", "grep", "hash-object",
                      "init", "log", "ls-files", "ls-tree", "merge-base", "mv", "rev-list", "rev-parse", "rm", "show",
-                     "show-ref", "status", "symbolic-ref", "update-ref", "var"), CLONE_REACH),
+                     "show-ref", "status", "symbolic-ref", "update-ref", "var", "write-tree"), CLONE_REACH),
 }
 """Every git subcommand Tessera runs, with its reach (ADR-29.2.3): `remote` for one whose forms contact a remote or run
 a credential helper, `clone` for every other. A subcommand not declared here is refused before any process starts."""

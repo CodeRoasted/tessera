@@ -17,7 +17,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand, renamer
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -128,7 +128,7 @@ class AdoptionPlan:
                     f"{entry_id} at {where}, {holder.state}",
                     f"give the row another title, then adopt it under its new key: tessr adopt {operand(registry.path)}#<its "
                     "new key> --plan" if registry.is_file else
-                    f"rename it and adopt it there: {'git mv' if tracked else 'mv'} {operand(path)} <new name> && tessr adopt "
+                    f"rename it and adopt it there: {renamer(tracked)} {operand(path)} <new name> && tessr adopt "
                     "<new name> --plan")
 
 
@@ -171,7 +171,7 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
     """The `next:` of `E-ADOPT-KNOWN` (AC-25), true of the file or row it names, `path`, which its move names: a
     retired entry's file takes a new number by a move, an adoption, the move landed and the retirement's successor
     recorded (left out when the ledger already names one, the move then landed last); any other entry's file is
-    already that entry (`where` it is), and another document moves to a name of its own; `mv` in place of `git mv`
+    already that entry (`where` it is), and another document moves to a name of its own; `mv -n` in place of `git mv`
     for a file the git index does not hold. A row changes its key."""
     entry_id = registry.entry_id(number)
     if registry.is_file:
@@ -180,7 +180,7 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
                     "its new key")
         return (f"nothing to adopt: the row is {entry_id}; if it is another entry, change its key and adopt the row "
                 "under its new key")
-    move = f"{'git mv' if tracked else 'mv'} {operand(path)}"
+    move = f"{renamer(tracked)} {operand(path)}"
     if retired:
         steps = (f"rename it and adopt it under its new name: {move} <new name> && tessr adopt <new name> "
                  f"--plan; then land the move, and name its successor: tessr retire {entry_id} --by <its new id>"
@@ -633,11 +633,11 @@ def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated)
     declared template's rendering of the number the name states, with the `{title}` text it read, when no row of the
     Ledger holds that number, no candidate of the Registry states or holds it, it is no year, and the target is free;
     else to that `{title}` text alone, a name stating no number, which adoption gives the counter's next number;
-    `mv` for a file of the working tree the index does not hold, else `git mv`. A target the tree holds, folded, or one that is no portable name,
+    `mv -n` for a file of the working tree the index does not hold, else `git mv`. A target the tree holds, folded, or one that is no portable name,
     or a name the declared template or a candidate still numbers, falls to the next; with none left, the rename to a
     name of the reader's choice. A tree other than the working tree holds the file in a commit or the index, so its
     move is `git mv`."""
-    move = "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
+    move = _move(judgement, path)
     held = judgement.tree.files(registry.path)
     folded = Folded(held)
     title = parse_template(stated.template).bind(registry.prefix, registry.former).title_text(registry.locator(path))
@@ -802,7 +802,7 @@ def off_template_error(registry: Registry, judgement: Judgement, path: str, stat
     """`E-FORM-NAME` of a file that states the prefix off a `"named"` template (ADR-5.2, RUL-183.2): the file is no
     record, and its `next:` renames it to the template's rendering of the number it states with the title its name
     held, adopting it there, while no Ledger row, Entry or other candidate holds that number and the target is free
-    and portable (`mv` for a file the index does not hold), else to a name the template names or one that states no
+    and portable (`mv -n` for a file the index does not hold), else to a name the template names or one that states no
     prefix; then its exclusion."""
     name = posixpath.basename(path)
     template = registry.template.source
@@ -840,8 +840,8 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
 
 
 def _move(judgement: Judgement, path: str) -> str:
-    """`mv` for a file of the working tree the index does not hold, else `git mv`."""
-    return "mv" if isinstance(judgement.tree, WorktreeTree) and not judgement.tree.tracked(path) else "git mv"
+    """`mv -n` for a file of the working tree the index does not hold, else `git mv`."""
+    return renamer(not isinstance(judgement.tree, WorktreeTree) or judgement.tree.tracked(path))
 
 
 def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffTemplate) -> str | None:
