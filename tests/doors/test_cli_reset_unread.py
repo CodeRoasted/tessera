@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from support.appending import APPEND
 from support.recording_git import by_git
 from support.rewritten import (CITING, DEC_1, LEFT_COMMITTED, NOTES, SHIFTED, UNREAD, Desk, desk, left, said,
                                unchecked)
@@ -21,11 +22,10 @@ WHICH = "<the commit you left>"
 ASK = "  next: if you reset this branch: tessr check --was "
 UNREADABLE = pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="a file the user cannot read")
 SHELL = pytest.mark.skipif(os.name == "nt", reason="a shell cuts or closes the standard input")
-FAILING = """#!{python}
+FAILING = "#!{python}\n" + APPEND + """
 import os, sys
 if any({old!r} in argument for argument in sys.argv[1:]):
-    with open({log!r}, "a") as log:
-        log.write(" ".join(sys.argv[1:]) + "\\n")
+    _append({log!r}, " ".join(sys.argv[1:]) + "\\n")
     sys.exit("fatal: this git fails")
 os.execv({real!r}, [{real!r}, *sys.argv[1:]])
 """
