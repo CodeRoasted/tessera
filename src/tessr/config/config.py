@@ -8,6 +8,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from importlib import resources
 from typing import Any, Callable, Iterable, Iterator
 
@@ -614,12 +615,18 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
                         f'set candidates = "named" in [registries.{key}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
-        folders = _Folders(keys)
-        within: list[set[int]] = [set() for _ in keys]
+        # A path that several registries hold is compared with the others once, by the first of them, which each of the
+        # rest is refused against alone: the file is refused for each as it is, and its findings grow as it does.
+        first: dict[str, int] = {}
         for index, folded in enumerate(keys):
-            for at in folders.holding(folded):
-                if at != index:
-                    within[max(index, at)].add(min(index, at))
+            first.setdefault(folded, index)
+        alone = list(first.values())
+        folders = _Folders(first)
+        within: list[set[int]] = [{first[folded]} - {index} for index, folded in enumerate(keys)]
+        for index in alone:
+            for at in folders.holding(keys[index]):
+                if alone[at] != index:
+                    within[max(index, alone[at])].add(min(index, alone[at]))
         for index, (key, path, kind) in enumerate(paths):
             folded = keys[index]
             for at in sorted(within[index]):
@@ -1742,11 +1749,13 @@ class DesiredState:
         """`text`, an id or an address, with a former prefix of exactly one declared ledger read as that ledger's
         declared prefix (ADR-1.2, ADR-6.2): how the moves file's addresses are read. A prefix two ledgers own offers no
         one reading, and stays as written."""
-        owners = self.former_prefixes()
-        prefix = next((former for former in owners if text.startswith(f"{former}-")), None)
-        if prefix is None or len(owners[prefix]) != 1:
-            return text
-        return owners[prefix][0][1] + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        owners = self._former_owners.get(prefix, ())
+        return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
+
+    @cached_property
+    def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        return self.former_prefixes()
 
     def prefixes(self) -> list[str]:
         """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""

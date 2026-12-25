@@ -82,7 +82,7 @@ def current(git: Git, state: DesiredState, refs: dict[str, str], view: dict[str,
         if data is not None:
             found.append((f"the Ledger {ledger.ledger_ref(key)}", data[1].decode("ascii", "replace").strip(), key))
     if witness_ref in view and read[f"{view[witness_ref]}:start"] is not None:
-        found.append((f"the witness {witness_ref}", read[f"{view[witness_ref]}:start"][1].decode("ascii").strip(),
+        found.append((f"the witness {witness_ref}", read[f"{view[witness_ref]}:start"][1].decode("ascii", "replace").strip(),
                       None))
     if not found:
         return None
