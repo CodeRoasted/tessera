@@ -2332,12 +2332,8 @@ class Service:
     def advance(self, seen: Iterable[tuple[Allocator, Seen]]) -> dict[str, Any]:
         """Rule 2 of the High-water mark (ADR-2.2), on the thread of the command that read `seen`, once it has its answer: each
         mark moved to the head read, or left, and the command refused where a mark that moved meanwhile is of another
-        history (`Allocator.settle`). Nothing of what it read is kept then. It reads no network, no Desired state and no
-        working tree, answers no coordinate."""
-        try:
-            return {"moved": self._settled(seen), "coordinate": None}
-        finally:
-            self._operation.seen = {}
+        history (`Allocator.settle`). It reads no network, no Desired state and no working tree, answers no coordinate."""
+        return {"moved": self._settled(seen), "coordinate": None}
 
     @staticmethod
     def _settled(seen: Iterable[tuple[Allocator, Seen]]) -> list[str]:
