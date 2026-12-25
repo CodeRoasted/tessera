@@ -459,7 +459,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **A file of the git directory**, `MERGE_HEAD` or `shallow` for one, is absent only where the system says that there
     is no such file. Another failure to read it is `E-GIT`, and each id in `MERGE_HEAD` names an object that must be
     there.
-  - **A damaged `MERGE_HEAD`**, which holds a word that is no id, is `E-GIT`. Its `next:` keeps the merge a merge:
+  - **A damaged `MERGE_HEAD`**, which is empty or holds a word that is no id, is `E-GIT`. Over an empty one, git makes
+    the next commit with one parent and says nothing. The `next:` keeps the merge a merge:
     `write in .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG names;
     to read an id, where that branch has not moved since: git rev-parse <the branch merged>; if you cannot find it, keep
     every file and let the next commit be no merge: git merge --quit`. Each of the two paths is written in full, the

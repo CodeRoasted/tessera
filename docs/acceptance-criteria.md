@@ -17276,12 +17276,12 @@ an older commit. The wanted ones come from a clone that holds every object.
     stops at its `mkdir`, the branch still at that commit. After the line of a damaged pack and a commit, the same line
     exits with another status than 0, `git fsck` finds no fault, and `.git/repair/pack` holds the same files.
 - **A damaged `MERGE_HEAD`.** In a merge with a new file and an edit staged, its conflict standing or resolved,
-  `MERGE_HEAD` holds `garbage`. `tessr check --tree staged` is `E-GIT` at that file, its `next:` `write in
-  .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG names; to read an
-  id, where that branch has not moved since: git rev-parse <the branch merged>; if you cannot find it, keep every file
-  and let the next commit be no merge: git merge --quit`, the two paths in full. With the id written, the conflict
-  resolved and `git commit --no-edit`, the commit has two parents and holds the new file and the edit. With `git merge
-  --quit` in its place, `git status` lists what it listed before, and `check` answers.
+  `MERGE_HEAD` holds `garbage`, or is empty. In each case, `tessr check --tree staged` is `E-GIT` at that file, its
+  `next:` `write in .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG
+  names; to read an id, where that branch has not moved since: git rev-parse <the branch merged>; if you cannot find it,
+  keep every file and let the next commit be no merge: git merge --quit`, the two paths in full. With the id written,
+  the conflict resolved and `git commit --no-edit`, the commit has two parents and holds the new file and the edit. With
+  `git merge --quit` in its place, `git status` lists what it listed before, and `check` answers.
 - **Each line runs as printed in bash, zsh and fish**, in a clone whose path holds a space, in one whose path holds a
   `:`, and in a linked worktree of each.
 - **A broken `HEAD`.** `next:` names the file of the branch that the file of `HEAD` names, through another symbolic ref
