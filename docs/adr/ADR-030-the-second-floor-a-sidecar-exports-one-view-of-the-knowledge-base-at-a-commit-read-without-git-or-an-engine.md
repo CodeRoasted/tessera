@@ -719,7 +719,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     word before or after. So `release-notes.md` is not `notes.md`, and `old-001-acquire-initech.md` is a hit.
 
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
-    without: `2026.notes.md` shown is no hit of `notes.md`. Nor is a page or a slug just after a `#`, where a shown
+    without: `2026.notes.md` shown is no hit of `notes.md`. Where the withheld last name tells, only whole components of
+    that path shield it, the shown side's own folder or file: `001-acquire-initech.md` is a hit in a shown
+    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown
     heading has that anchor. The configuration file, which declares a Registry's own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
     `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
@@ -793,18 +795,19 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 
     | Withheld | Every policy: a path | `redact` | Titles | Addresses | Names | The Registry's title, key, folder |
     |---|---|---|---|---|---|---|
-    | `acceptance` | 8 | 672 | 646 | 18 | 0 | 0 |
+    | `acceptance` | 8 | 675 | 649 | 18 | 0 | 0 |
     | `adr` | 0 | 1 051 | 6 | 867 | 0 | 326 |
     | `cases` | 0 | 49 | 6 | 38 | 0 | 5 |
-    | `examples` | 0 | 6 415 | 6 406 | 2 | 0 | 12 |
+    | `examples` | 0 | 6 541 | 6 532 | 2 | 0 | 12 |
     | `kb-guide` | 0 | 7 | 1 | 0 | 0 | 6 |
     | `rulings` | 28 | 50 | 11 | 14 | 0 | 27 |
-    | `user-guide` | 11 | 51 | 5 | 19 | 0 | 30 |
+    | `user-guide` | 34 | 74 | 5 | 19 | 0 | 30 |
     | `user-guide-depth` | 3 | 10 | 0 | 3 | 0 | 7 |
-    | `lexicon` | 60 | 1 054 | 0 | 53 | 965 | 49 |
+    | `lexicon` | 60 | 1 060 | 0 | 53 | 971 | 49 |
 
     The criteria's titles stand mostly in lists that copy them, which the gate is right to refuse. The examples' are
-    commands: `redact` is of no use there, and `remove` lets words stay.
+    commands: `redact` is of no use there, and `remove` lets words stay. Of the 34 lines for `user-guide`, 5 are the
+    paths of shown entries, `011-ci-action.md` for `011-ci.md`: a number and a word that two registries share.
   - **Alternatives rejected.**
     - One rule per form, a list of attributes and of places: each round of review found a form the list lacked.
     - What a markdown renderer shows: a test would need the product's parser to say what is right, and text in a
@@ -1342,20 +1345,21 @@ import them into the engine of a knowledge folder.
     job that cannot read the foreign repository would publish, green, a file whose foreign citations can never bind; a
     view that does not need them takes the scope out of `open`.
   - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1; decided, not built). The export of
-    a view that withholds anything, once nothing refuses it and before it writes, prints two lines, then under
-    `redact` the list of section 2.5 where it holds a title, under `withheld titles the text may still show:`, one line
-    each, its Address, title and count of lines:
+    a view that withholds anything, once nothing refuses it and before it writes, prints a notice of two sentences, then
+    under `redact` the list of section 2.5 where it holds a title, under `withheld titles the text may still show:`, one
+    line each, its Address, title and count of lines:
 
-    ``` No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact"
-    its title, written as words, may stay. A published file cannot be called back: read it before you send it.
+    ```
+    tessr: notice[export]: No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" its title, written as words, may stay.
+      A published file cannot be called back: read it before you send it.
     ```
 
     Where that list holds a title, and standard input and output are a terminal, it then asks `write the file? [y/N]`.
     `y` or `yes`, in any case, writes it; any other answer, and the end of the input, write nothing and are refused
     `E-KB-CONFIRM`, exit 1, `next:` the same command with `--plan`; an interrupt ends with status 130, as at every
     question. Where the list is empty it asks nothing and writes. With no terminal it asks nothing either: the text goes
-    to standard error and the export goes on. With `--json` it asks
-    nothing and prints nothing more: the record holds the sentences in `notice` and the list in `unrefused`, present and
+    to standard error and the export goes on. With `--json` it asks nothing
+    and prints nothing more: the record holds the sentences in `notice` and the list in `unrefused`, present and
     empty where no title was seen, so that a job can refuse by itself. A view that withholds nothing prints none of it,
     and `--plan` never asks. **What breaks if this is wrong:** a person who never learnt of `--plan` publishes what they
     think the policy hid.

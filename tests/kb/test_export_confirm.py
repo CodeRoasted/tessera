@@ -22,6 +22,8 @@ from support.terminal import POSIX_ONLY, Asked, Streams
 from support.withheld import A, B, policy, small_repository
 
 QUESTION = "write the file? [y/N]"
+TAG = "tessr: notice[export]:"
+"""What the sentences are printed after, but in a record's JSON."""
 ADR_2 = f"docs/adr/ADR-{2:03}.md"
 SEEN = "Wedgewood is sold.\n\nThe Wedgewood it is, a wedgewood.\n\nThey acquire Initech now.\n"
 TITLES = [{"address": A.address, "title": A.title, "lines": 1}, {"address": B.address, "title": "Wedgewood", "lines": 2}]
@@ -70,11 +72,11 @@ def words(text: str) -> str:
 
 @pytest.fixture(scope="module")
 def notice(told) -> str:
-    """The sentences, as the record holds them."""
+    """The sentences as an export prints them, after their tag; the record holds them without it."""
     run = told.box.tessr(told.clone, *told.argv("quiet", "remove", "--json", "--out", str(told.directory / "notice.kb.zip")))
     said = words(json.loads(run.stdout)["notice"])
-    assert "redact" in said and "own" in said, said
-    return said
+    assert "redact" in said and "own" in said and TAG not in said, said
+    return f"{TAG} {said}"
 
 
 def lists(text: str) -> list[tuple[str, str, int]]:
@@ -115,15 +117,15 @@ def test_with_no_terminal_it_says_so_on_standard_error_and_writes(told, notice, 
     run = told.box.tessr(told.clone, *told.argv(commit, dangling, "--out", str(file)))
     named = commit == "seen" and dangling == "redact"
     assert notice in words(run.stderr) and lists(run.stderr) == (NAMED if named else []), run.stderr
-    assert notice not in words(run.stdout) and not lists(run.stdout) and str(file) in run.stdout, run.stdout
+    assert TAG not in run.stdout and not lists(run.stdout) and str(file) in run.stdout, run.stdout
     assert QUESTION not in run.stdout + run.stderr and written(file) == (True, True)
     record = told.box.tessr(told.clone, *told.argv(commit, dangling, "--json", "--out", str(file)))
     answer = json.loads(record.stdout)
-    assert words(answer["notice"]) == notice and answer["unrefused"] == (TITLES if named else []), answer
-    assert notice not in words(record.stderr) and QUESTION not in record.stderr, record.stderr
+    assert f"{TAG} {words(answer['notice'])}" == notice and answer["unrefused"] == (TITLES if named else []), answer
+    assert TAG not in record.stderr and QUESTION not in record.stderr, record.stderr
 
 
-def test_a_refusal_a_plan_and_a_view_that_withholds_nothing_say_none_of_it(told, notice, tmp_path):
+def test_a_refusal_a_plan_and_a_view_that_withholds_nothing_say_none_of_it(told, tmp_path):
     # refs: AC-draft-dce5e6-1, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     refused = told.box.tessr(told.clone, *told.argv("refused", "redact", "--out", str(file)), check=False)
@@ -131,7 +133,7 @@ def test_a_refusal_a_plan_and_a_view_that_withholds_nothing_say_none_of_it(told,
     plan = told.box.tessr(told.clone, *told.argv("seen", "redact", "--plan"))
     whole = told.box.tessr(told.clone, *told.argv("seen", "all", "--out", str(file), view="all"))
     for run in (refused, plan, whole):
-        assert notice not in words(run.stdout + run.stderr) and QUESTION not in run.stdout + run.stderr, run
+        assert TAG not in run.stdout + run.stderr and QUESTION not in run.stdout + run.stderr, run
     record = json.loads(told.box.tessr(told.clone, *told.argv("seen", "all", "--json", "--out", str(file), view="all")).stdout)
     assert not {"notice", "unrefused"} & set(record), record
 
@@ -189,23 +191,23 @@ def test_at_a_terminal_an_export_that_names_no_title_says_so_asks_nothing_and_wr
     # refs: AC-draft-dce5e6-1, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     done = Asked(told.box, told.clone, *told.argv(commit, dangling, "--out", str(file))).finish()
-    said = (done.out + done.err).decode("utf-8")
-    assert done.code == 0 and written(file) == (True, True), done.shown()
+    said = done.out.decode("utf-8")
+    assert done.code == 0 and written(file) == (True, True) and TAG.encode() not in done.err, done.shown()
     assert notice in words(said) and not lists(said) and QUESTION not in said, said
 
 
 @POSIX_ONLY
 @pytest.mark.parametrize("more", [["--json"], ["--plan"]], ids=["--json", "--plan"])
-def test_at_a_terminal_a_plan_and_a_record_in_json_ask_nothing(told, notice, tmp_path, more):
+def test_at_a_terminal_a_plan_and_a_record_in_json_ask_nothing(told, tmp_path, more):
     # refs: AC-draft-dce5e6-1, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     done = Asked(told.box, told.clone, *told.argv("seen", "redact", *more, "--out", str(file))).finish()
     out, err = done.out.decode("utf-8"), done.err.decode("utf-8")
-    assert done.code == 0 and QUESTION not in out + err and notice not in words(err), done.shown()
+    assert done.code == 0 and QUESTION not in out + err and TAG not in err, done.shown()
     if more == ["--json"]:
         assert json.loads(out)["unrefused"] == TITLES and written(file) == (True, True), out
     else:
-        assert notice not in words(out) and written(file) == (False, False), out
+        assert TAG not in out and written(file) == (False, False), out
 
 
 @POSIX_ONLY
@@ -215,4 +217,4 @@ def test_with_standard_output_no_terminal_it_asks_nothing_and_writes(told, notic
     file = tmp_path / "out.kb.zip"
     done = on_a_pty(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)), typed="n\n")
     assert done.code == 0 and written(file) == (True, True) and QUESTION not in done.out + done.err, done
-    assert notice in words(done.err) and notice not in words(done.out) and str(file) in done.out, done
+    assert notice in words(done.err) and TAG not in done.out and str(file) in done.out, done

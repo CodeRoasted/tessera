@@ -69,6 +69,8 @@ FIELDS = (
           "registries.adr", "configuration", "rewrite registries.adr"),
     Field("the project's name", lambda answer, said: answer.update(project=f"Of {said} here"), None, "project",
           "configuration", "rewrite project"),
+    Field("a shown file's path", lambda answer, said: node_of(answer, "ADR-1").update(path=f"docs/adr/draft-{said}-note.md"),
+          "ADR-1", "path", "name", 'add "ADR-1" to exclude under [views.public] in views.toml, then run: '),
     Field("a row's key", lambda answer, said: node_of(answer, "WORD-1")["resolve"].update(row=f"Of {said} here"), "WORD-1",
           "", "name", 'add "Ledger" to exclude under [views.public] in views.toml, then run: '),
     Field("a declared name", lambda answer, said: next(
@@ -113,7 +115,7 @@ def test_a_withheld_thing_in_a_string_of_the_file_is_refused_naming_its_field(ex
 
 def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exporter):
     # refs: AC-draft-dce5e6-1, ADR-30.2.5
-    """The title's slug, which `redact` looks for. A withheld path there is inside a longer shown path, no hit of it."""
+    """The title's slug, which `redact` looks for."""
     answer = graph("view")
     node_of(answer, "ADR-1").update(path="docs/adr/of-secret-plan.md")
     places, ways = judged(exporter, "redact", answer, public("redact"))
@@ -127,6 +129,30 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
     assert [(place.root, place.group) for place in globally] == [("WORD-1", "name"), (None, "configuration")], globally
     assert globally[1].field.startswith("registries.lexicon"), globally
     assert ways == ['add "ADR-1" to exclude under [views.public] in views.toml, then run: tessr kb export public --plan']
+
+
+@pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
+def test_a_shown_file_whose_name_holds_a_withheld_one_exports_once_excluded_or_renamed(exporter, dangling):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    answer = graph("view")
+    node_of(answer, "ADR-1").update(path=f"docs/adr/draft-{PATH}.md")
+    assert planned(exporter, public(dangling), answer).places
+    out = public(dangling).replace('exclude = [', 'exclude = ["ADR-1", ')
+    for policy, held in ((out, answer), (public(dangling), graph("view"))):
+        assert judged(exporter, dangling, held, policy) == ([], [])
+
+
+@pytest.mark.parametrize("dangling", POLICIES)
+def test_a_withheld_file_named_as_the_shown_file_of_a_folder_is_no_hit_in_that_file_s_path(exporter, dangling):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    """`release-notes.md` tells, and is a whole component of `docs/release-notes.md`: its name is refused by itself."""
+    answer = graph("view")
+    node_of(answer, "ADR-1").update(path="docs/release-notes.md")
+    node_of(answer, "ADR-2").update(path="release-notes.md", recorded="release-notes.md")
+    assert not planned(exporter, public(dangling), answer).places
+    for said, refused in (("docs/release-notes.md", []), ("release-notes.md", ["release-notes.md"])):
+        written = rewritten(answer, {}, {"ADR-1": f"\nSee `{said}` there.\n"})
+        assert [place.literal for place in planned(exporter, public(dangling), written).places] == refused, said
 
 
 @pytest.mark.parametrize("dangling", POLICIES)
