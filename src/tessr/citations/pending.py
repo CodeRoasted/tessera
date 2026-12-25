@@ -4,6 +4,8 @@
 - **A line with no other alike** (`read_lone`) is read Citation by Citation.
 - **Lines alike** (`read_rows`) are read as a whole: all as they were, all repaired, or asked about together. `settled`
   asks at once about the rows whose repair would leave a list to ask about.
+- **A merge** (`read_merge`) is read against each of its parents: what each says of a row (`Word`), the side that went on
+  believed (`_went_on`) where the other has a row that its repair can have written (`_spent`).
 - **History** (`Lists`): the lines of one shape followed from version to version of their file (`Versions`), each version
   read against its parents by the same rule, where blame refuses one of them.
 - **The question** (`lone_question`, `rows_question`): `E-CITE-STALE` with no rewrite.
