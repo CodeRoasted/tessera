@@ -16,7 +16,7 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; red tests written (82 red, 24 guards); builder at work | `--kb-tests`, `--kb` |
 | 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder starts from piece 4's code | `--writes-tests` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract refused by its reviewer; being rewritten on a smaller rule | `--names-contract` |
+| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract rewritten on a smaller rule, in its second review | `--names-contract` |
 | 7 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -45,7 +45,7 @@ The short branch names above begin with `epic/hostile-files`.
 
 3. **Piece 6, its one cost.** The rule: the names' Ledger, absent where there is a remote, is always one that a fetch
    could bring. So a project that declared names and never started their numbers can no longer read them offline, nor
-   export them, until it starts them. A finer rule read the history, and missed two ordinary cases. Recommendation:
+   export them online either, until it starts them; and its CI run warns each time that the numbers are only counts. A finer rule read the history, and missed two ordinary cases. Recommendation:
    accept the cost. The work goes on with it unless you say otherwise.
 
 ## Found beside the pieces, for the owner
