@@ -28,11 +28,16 @@ stopped for editing a section nobody cites.
     - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
       ends on a wrong item unasked. Two changes in one commit can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
-    the tree is `HEAD`'s when the two are alike, in one file. Each section that `HEAD`'s line cites is followed from
-    `HEAD` to the tree. A renamed file is the same file, whether the rename is committed, staged or in the working tree:
-    where the older version does not hold a file's name, git's rename detection between the two says which file it was.
-    In a merge, the name that the file had in the history of the other parent is tried first. An untracked file is new
-    until it is added.
+    the tree is `HEAD`'s when the two are alike, in one file. The last element of a JSON list has no comma, so it is not
+    alike to those above it. Each section that `HEAD`'s line cites is followed from `HEAD` to the tree.
+
+    A renamed file is the same file, whether the rename is committed, staged or in the working tree: where the older
+    version does not hold a file's name, git's rename detection between the two says which file it was. Tessera gives
+    git the threshold, 50%, and the limit, 1,000 files, so no setting of the user changes the answer. In a merge, the
+    name that the file had in the history of the other parent is tried first. A file is new, and its lines are its
+    author's, where git finds no rename: an untracked file until it is added, and a file of which more than half changed
+    in the commit that renames it.
+
   - **A line with no other alike** is read Citation by Citation:
 
     | The Citation now reads | It is |
@@ -45,10 +50,11 @@ stopped for editing a section nobody cites.
   - **Lines alike are repaired together, or not at all.** In a list of bare ids or a table, the repair of `- DEC-1.1`
     writes `- DEC-1.2`, the bytes of the row below, so no row can be told by itself. Take the rows of `HEAD` whose
     section has moved:
-    - each is there as it was, and no other row has the same bytes: they are `HEAD`'s rows, and `tessr fix` repairs
-      them;
+    - each is there as it was: they are `HEAD`'s rows, and `tessr fix` repairs them, unless another row has the bytes of
+      one of them;
     - each is there as `tessr fix` writes it, one row for each: they are repaired;
-    - otherwise, or where both hold, nothing tells, and every row that cites the same Entry is asked about.
+    - otherwise, or where they are there both ways, whatever row is added beside them, nothing tells, and every row that
+      cites the same Entry is asked about.
 
     A row whose section has not moved is there as it was, and is not asked about; a second copy of it counts as one more
     row. The rows beyond `HEAD`'s, where nothing is asked, were added, and mean what their Address holds now. A repair
@@ -122,8 +128,8 @@ stopped for editing a section nobody cites.
     these hold, decided alike for a merge in progress and for its commit:
     - a commit that the one blame names does not hold, on any side of a merge, changed the lines alike to this one, be
       there one or more, or the file had another name there;
-    - the Address was another section's in that commit, in the one blame names, or in between. A section renamed in
-      place is still the same.
+    - the Address was another section's in that commit, in the one blame names, or in between, or a section that Tessera
+      cannot follow from one of them to another. A section renamed in place is still the same.
 
     With the history read only where blame refuses, a wrong row stays green. From the rows 1.1 and 1.2, New is inserted
     above Alpha and the rows are repaired, 1.2 and 1.3; Beta's row is taken out; New is taken back; each is a commit.
@@ -139,20 +145,24 @@ stopped for editing a section nobody cites.
     - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
       branch, where neither of the two was, and where the pull request's own check was green.
   - **A merge is read against each of its parents,** by the same rules, and gives one answer staged and committed.
-    - Lines that equal a parent's are that parent's, and a parent that they do not equal is not read.
-    - Otherwise each parent says what it can of each row: which of its own rows it is, as it was or repaired, or that
-      nothing tells. A row left over with the bytes of one of that parent's rows whose section moved is one that nothing
-      tells.
-    - A line with no other alike is read Citation by Citation. A parent speaks of the Citations it holds as they are
-      written.
-    - The side that went on is believed. What a parent says of a row rests on the commits that wrote the rows of its own
-      that this row can be. Where another parent holds these commits too and says otherwise, it is set aside.
-    - One section said is the meaning. Two sections, or a question left, are asked about. With nothing said, the
-      Citation is the merge's own writing, and means what its Address holds there.
+    - A parent says the section of each Citation that it holds in a line alike, as it is written or as its repair would
+      write it.
+    - Lines alike are read together, as above. Where a parent cannot tell its rows, it says of each row every section
+      that the row can be: that of each of its own rows whose section moved, and whose bytes, as they were or as
+      repaired, are this row's.
+    - The side that went on is believed. What a parent says rests on the commit that wrote the row it speaks of. It is
+      set aside where another parent holds that commit and says another section by a commit that the first does not
+      hold. Where each of the two holds the other's commit, neither is set aside.
+    - One section said, by a parent that can tell, is the meaning. Two sections are asked about, and so is a row that no
+      parent can tell, or one that a parent holds with a question left.
+    - Where no parent says anything of a Citation in a line that one of them holds alike, the merge's author wrote it,
+      as from the Address of one side and the words of the other. It is asked about where its Address held another
+      section in one of the parents. Elsewhere it means what its Address holds there, as every Citation of a new line
+      does.
 
-    No parent wins for being the first, so a merge made from either branch gives the same answer. A repair is not held
-    back in a merge for what it leaves to ask: the question then comes after `tessr fix`, as it does in a new commit
-    after the merge.
+    No parent wins for being the first, nor for holding the same lines, so a merge made from either branch gives the
+    same answer. Git can take one side's line with no conflict where the two sides mean two sections by it. A repair
+    that would leave a list to ask about is asked about at once in a merge too.
 
     An example. One side inserts New and repairs the rows, 1.2 and 1.3; the other takes Beta's row out, and holds 1.1.
     The merge keeps the row 1.2: each side says Alpha, and nothing is asked. With a second item inserted by the other
@@ -170,8 +180,7 @@ stopped for editing a section nobody cites.
       read as one row added and one repaired.
     - **An item is taken out, taken back or exchanged, before or after a repair.** Taken back after `tessr fix`, no
       section has moved: it is the state of an author who chose another section, and a question there would meet every
-      such edit. With two items exchanged, their rows read as each other's repair once a third row is repaired by hand,
-      or once one of the two is written twice: 1.1, 1.2, 1.2 is both repaired and one added.
+      such edit. With two items exchanged, their rows read as each other's repair once a third row is repaired by hand.
     - **A row is taken out, and another one is added.** From 1.1, 1.2, 1.3 with New inserted above, the row of Alpha out
       and 1.4 added for Gamma give 1.2, 1.3, 1.4, the bytes of an ordinary repair. From 1.1, 1.2 with Alpha taken out,
       its refused row left and Beta's row out, 1.1 reads as Beta's repair. A question there would meet every author who
@@ -181,12 +190,19 @@ stopped for editing a section nobody cites.
       it.
     - **A question about rows is answered in part.** The rows left are read again, and can read as repaired, or as they
       were.
-    - **The author of a merge makes one line of two.** The Address of one side's line, written with the words of the
-      other's, is a Citation that neither side holds in that line: it is his writing, and means what its Address holds
-      in the merge. Written in the bytes of one side's line, it is that side's.
+    - **The author of a merge writes the Address of one side with the words of the other,** and the line has the bytes
+      of the other side's own, as it was or as repaired. It is read as that side's. A question there would meet every
+      line rightly repaired in a merge where both sides moved items. It ended wrong in 3 lists of 2,009 merges drawn.
 
-    Two more are no change of an author's. A line with no other alike can be committed past the hook while it is asked
-    about. Git merges two rows into one, where one side repairs 1.2 to 1.3 and the other adds a row 1.3 below it.
+    One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
+    about.
+
+    **One change can read so too: a row written by the numbers of another branch.** Main moves an item, and a branch
+    that does not hold the move writes a row for it, or gives a row another Address. A merge keeps the branch as a
+    parent, and tells. A squash, a cherry-pick or a patch leaves a commit where the item stands at one place before and
+    after, and the row reads as an author's choice. A question there would meet every row that an author adds. The way
+    out is on the branch: merge the Default branch into it and run `tessr fix` before the squash.
+
   - **What it costs.** However many lists were once repaired, the first check of a commit runs at most three git
     processes more than before this rule, and the same check again at most one more. Three things are skipped, and none
     can hide a doubt:
@@ -208,7 +224,15 @@ stopped for editing a section nobody cites.
     - **A question at each line whose Address alone changed.** An author who corrects a Citation would always be asked.
     - **In a merge, the first parent's reading, or the parent's since which the fewest sections moved.** The answer then
       depends on the branch the merge was made from. `tessr fix` moved right rows, and 13 of 317 merges drawn read
-      otherwise staged than committed; by the rule above, none of 886.
+      otherwise staged than committed; by the rule above, none of 2,009.
+    - **In a merge, the parent whose lines are the same, and the other not read.** One side repaired Beta's line to 1.3,
+      the other wrote its line anew for Alpha, and git took the first with no conflict. Alpha was at 1.3 in the merge,
+      and `tessr fix` wrote 1.4.
+    - **In a merge, a question from each parent that cannot tell.** An author who takes one side whole is then asked for
+      what the other side did: 101 lists of 784 merges drawn, against 78 by the rule above.
+    - **In a merge, a parent that cannot tell left out where another one can.** From rows 1.1 and 1.3, one side inserts
+      New and repairs, 1.2 and 1.4, and the other writes 1.2 for Beta. Git gives 1.2 and 1.4 with no conflict. The first
+      side says Alpha, and nothing would be asked.
     - **The first of two rows with the same bytes.** One of the two is refused, and the other is wrong in silence.
     - **Blame's answer wherever it refuses nothing.** One change per commit then ended on a wrong item with nothing
       asked, in 2 of 240 histories drawn on the build of 2026-12-24.
@@ -990,10 +1014,11 @@ stopped for editing a section nobody cites.
   repository is known to hold it, so a range read never fails `E-GIT` on a missing commit. A restored index then
   only speeds what it matches. **What breaks if this is wrong:** a CI cache restore, the one way to warm a fresh
   job's index, fails the job with exit 2 on any pull request whose history differs from the cached one.
-- **A record's key names exactly the bytes its value was computed from** (2026-10-28). A key that
-  holds a git blob id holds a value computed from that blob's bytes; a value computed from any other
-  bytes is keyed by their own SHA-256, never by a blob id. A record written before this rule lies under another
-  build's directory and is never read, since a poisoned record cannot be told from an honest one.
+- **A record's key names exactly the bytes its value was computed from** (2026-10-28). A key that holds a git blob id
+  holds a value computed from that blob's bytes; a value computed from any other bytes is keyed by their own SHA-256,
+  never by a blob id. A record written before this rule lies under another build's directory and is never read, since a
+  poisoned record cannot be told from an honest one. An object that git does not hold has no bytes: the read is refused
+  `E-GIT`, and nothing is recorded, so the answer is right once the object is back.
 - **A record belongs to the build that wrote it, and the index holds one build's records** (AC-295).
   Records live under `$GIT_DIR/tessera/index/<build>/<kind>/`,
   `<build>` the build digest's 64 hex digits (UG-21.1), the digest of the package's bytes and its stated version.
