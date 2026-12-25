@@ -28,9 +28,6 @@ from ..registries.trees import Tree
 from .citations import Citation
 
 Shape = tuple[str, ...]
-Leads = Callable[[str, str], "str | None"]
-"""Where the section an Address named at a credit is in the version being read: its Address there, None where no proof
-leads to one."""
 Node = tuple[str, str]
 """A version of a file: its commit and the file's name there."""
 BATCH = 32
@@ -38,6 +35,14 @@ BATCH = 32
 RENAMES = ("-r", "-M50%", "-l1000", "--diff-filter=R", "--name-status", "-z")
 """How git is asked which files a commit or a tree renames, whatever the user's configuration says."""
 _SECTION = rb"[A-Z][A-Z0-9]{0,7}-(?:draft-[0-9a-f]{6}-)?[0-9]+(?:\.[A-Za-z0-9_\x80-\xff-]+)+"
+
+
+class Leads(Protocol):
+    """Where the section that an Address named at a credit is, in one version (`identity._Leads`): its Address there, or None
+    where nothing leads to one; `gone`, what tells such a section from another."""
+
+    def __call__(self, address: str, credit: str) -> str | None: ...
+    def gone(self, address: str, credit: str) -> object: ...
 
 
 @dataclass(frozen=True)
@@ -180,9 +185,9 @@ def read_change(old: Sequence[Line], new: Sequence[Line], leads: Leads, version:
 
 
 def means(row: Line, leads: Leads) -> tuple[object, ...]:
-    """The section each Citation of `row` means in the version read: its Address there, or where nothing leads to one, the
-    Address and the credit it was written under."""
-    return tuple(leads(address, credit) or (address, credit) for address, credit in zip(row.addresses, row.credits, strict=True))
+    """The section each Citation of `row` means in the version read: its Address there, or where nothing leads to one,
+    what tells the section that is gone."""
+    return tuple(leads(address, credit) or leads.gone(address, credit) for address, credit in zip(row.addresses, row.credits, strict=True))
 
 
 def apart(rows: Sequence[Line], leads: Leads, version: str,
@@ -306,8 +311,8 @@ class Graph(Protocol):
 
 
 class Versions:
-    """The versions of one file reachable from a commit (`graph`, by path; `texts`, the bytes of blobs), followed across a rename of the whole file. Of
-    each, the lines that write an Address of a section are kept, never the text."""
+    """The versions of one file reachable from a commit (`graph`, by path; `texts`, the bytes of blobs), followed across a
+    rename of the whole file. Of each, the lines that write an Address of a section are kept, never the text."""
 
     def __init__(self, graph: Callable[[str], Graph], texts: Callable[[list[str]], dict[str, bytes]]) -> None:
         self.graph, self.texts = graph, texts

@@ -2769,6 +2769,30 @@ class CitationJudge:
         return f"commit {label[:12]} ({self.history.author(label)})"
 
 
+@dataclass(frozen=True)
+class _Gone:
+    """A section that no proof leads to any more: the step that lost it and its Address before that step, or, where no step
+    did, the commit and the Address it was cited at."""
+
+    step: str
+    address: str
+
+
+@dataclass(frozen=True)
+class _Leads:
+    """Where the section an Address named at a credit is in the version `at` (`pending.Leads`)."""
+
+    sections: "_Sections"
+    at: str
+
+    def __call__(self, address: str, credit: str) -> str | None:
+        led = self.sections.led(address, credit, self.at)
+        return led if isinstance(led, str) else None
+
+    def gone(self, address: str, credit: str) -> _Gone | str:
+        return self.sections.led(address, credit, self.at)
+
+
 class _Sections:
     """Where the sections a line cites are, in the judged tree (`TREE`) and in each older version `pending` reads: what one
     judgement knows, asked by a credit, the commit that wrote the line in the words of `Attributor`."""
@@ -2783,7 +2807,7 @@ class _Sections:
         self._entries: dict[tuple[str, str], _Entry | None] = {(entry_id, TREE): entry
                                                                for entry_id, entry in entries.items()}
         self._attributors = attributors
-        self._leads: dict[tuple[str, str, str], str | None] = {}
+        self._leads: dict[tuple[str, str, str], str | _Gone] = {}
         self._floors: dict[str, str | None] = {}
         self._decided: dict[frozenset[str], str] = {}
         self._renamed: dict[str, dict[str, str]] = {}
@@ -2925,15 +2949,15 @@ class _Sections:
     # -- sections
 
     def leads(self, at: str) -> pending.Leads:
-        """Where the section an Address named at a credit is in the version `at`."""
-        def lead(address: str, credit: str) -> str | None:
-            slot = (address, credit, at)
-            if slot not in self._leads:
-                self._leads[slot] = self._lead(address, credit, at)
-            return self._leads[slot]
-        return lead
+        return _Leads(self, at)
 
-    def _lead(self, address: str, credit: str, at: str) -> str | None:
+    def led(self, address: str, credit: str, at: str) -> "str | _Gone":
+        slot = (address, credit, at)
+        if slot not in self._leads:
+            self._leads[slot] = self._lead(address, credit, at) or _Gone(credit, address)
+        return self._leads[slot]
+
+    def _lead(self, address: str, credit: str, at: str) -> "str | _Gone | None":
         credit = self.introduced(address, credit, at)
         if credit == TREE or credit == at:
             return address
@@ -2958,7 +2982,7 @@ class _Sections:
             return address
         labelled = self.judge._read_steps(entry, (commit, state[1], owner, reader), steps)
         lineage = self.judge._lineage(entry, start, (commit, reader), labelled, self.moved)
-        return lineage.address if lineage.followed else None
+        return lineage.address if lineage.followed else _Gone(lineage.step or credit, lineage.address)
 
     # -- neighbours
 
