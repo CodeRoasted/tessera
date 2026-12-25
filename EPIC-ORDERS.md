@@ -43,6 +43,12 @@ An answer marked "the owner's word" waits for him: go on with something else.
   test_markdown_time.py) turned red twice today on GitHub, on branches that do not touch it: 8.5 and 9.45 for a limit of
   8. Either the reader still has a part that is not linear, and your piece removes it, or the test reads the load of the
   machine: then measure as your criterion says, in processor time, the least of three runs. Say which in EPIC.md.
+- H13. Piece 6, question 1, where no fetch can bring the names' Ledger: agreed, with one condition: an agent reads the JSON
+  and the MCP door, not the notice: the answer itself says there that the number is not certain, beside each number, in a
+  key of its own. `kb export` and `system graph` refused: agreed.
+- H14. Piece 6, question 2, a Ledger older than the names file: no fetch and no new rule, but not in silence: where a
+  name that stands in the file is asked for and the Ledger does not hold it, the answer says so and names
+  `tessr system fetch`, by the notice of H13. If another Registry has the same silence, write it in your list.
 
 ## Safe exports
 
