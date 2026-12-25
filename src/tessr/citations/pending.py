@@ -290,18 +290,19 @@ Parent = tuple[str, Sequence[Line]]
 
 
 def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, version: str, keep: bool,
-               within: Callable[[str, str], bool]) -> list[Line]:
+               within: Callable[[str, str], bool], rewrote: Callable[[str, str], bool]) -> list[Line]:
     """`new`, the rows of a merge, read against every one of its `parents`. A Citation means the one section that they say,
     where one of them can tell; else, and where a question is left, it is asked about. One that none speaks of is its
     author's, asked about where its Address held another section in a parent. `within(credit, commit)`: whether `commit`
-    holds the commit of a credit."""
+    holds the commit of a credit; `rewrote(commit, other)`, whether the first rewrote rows alike by a commit that `other`
+    does not hold."""
     if not any(rows for _, rows in parents):
         return list(new)
     said = [_against(commit, rows, new, leads, version, keep) for commit, rows in parents]
     spoken = [[[word for rows in said for word in rows[at].get(place, ())] for place in range(len(now.addresses))]
               for at, now in enumerate(new)]
     left = [[_believed(words, within) for words in places] for places in spoken]
-    spent = _spent(parents, left, leads)
+    spent = _spent(parents, new, left, leads, rewrote)
     left = [[_believed(words, within, spent) for words in places] for places in spoken]
     out: list[Line] = []
     meant: list[list[set[object]]] = []
@@ -331,17 +332,23 @@ def _believed(words: Sequence[Word], within: Callable[[str, str], bool],
     return [word for word in words if not any(_went_on(word, other, within) and not spent(word, other) for other in words)]
 
 
-def _spent(parents: Sequence[Parent], left: Sequence[Sequence[Sequence[Word]]], leads: Leads) -> Callable[[Word, Word], bool]:
+def _spent(parents: Sequence[Parent], new: Sequence[Line], left: Sequence[Sequence[Sequence[Word]]], leads: Leads,
+           rewrote: Callable[[str, str], bool]) -> Callable[[Word, Word], bool]:
     """Whether the side of a word has no row left that the other's repair can have written: it held that section, and each of
-    its rows alike that means it is another row of the merge, by the words `left` standing. The merge's author then took
-    this row as that side wrote it."""
+    its rows that mean it is another row of the merge, by the words `left` standing. The merge's author then took this row
+    as that side wrote it; not so where git gives the other's rows with no conflict, that side having rewritten none."""
+    merged, sides = Counter(row.addresses for row in new), dict(parents)
+
+    def whole(rows: Sequence[Line]) -> bool:
+        return merged in (Counter(row.addresses for row in rows), Counter(repaired(row, leads) for row in rows))
+
     def spent(word: Word, other: Word) -> bool:
         if not word.told or not isinstance(other.meaning, str) or not leads.stood(other.meaning, word.commit):
             return False
-        held = sum(means(row, leads).count(other.meaning) for commit, rows in parents if commit == word.commit for row in rows)
+        held = sum(means(row, leads).count(other.meaning) for row in sides[word.commit])
         given = sum(any(one.commit == word.commit and one.told and one.meaning == other.meaning for one in words)
                     for places in left for words in places)
-        return given >= held
+        return given >= held and (not whole(sides[other.commit]) or rewrote(word.commit, other.commit))
     return spent
 
 
@@ -500,6 +507,22 @@ class Lists:
             if top == node:
                 self.kept(node).write(self._credited[node])
 
+    def rewrote(self, sides: dict[str, Node | None], commit: str, other: str) -> bool:
+        """Whether a commit that `commit` holds and `other` does not changed the lines of the shape in the file, whose
+        version in each of these commits is in `sides`."""
+        newest = sides[commit]
+        pending, seen = [] if newest is None else [newest], set()
+        while pending:
+            node = pending.pop()
+            if node in seen or self.within(node[0], other):
+                continue
+            seen.add(node)
+            before = [version for _, version in self.versions.sides(node) if version is not None]
+            if all(self._cut(version) != self._cut(node) for version in before):
+                return True
+            pending += before
+        return False
+
     def _cut(self, node: Node) -> list[bytes]:
         return [line for line in self.versions.lines(node) if self._line.fullmatch(line)]
 
@@ -511,7 +534,7 @@ class Lists:
         lines = self.written(node)
         parents = [(parent, [] if version is None else self._credited[version]) for parent, version in sides]
         if len(parents) > 1:
-            return read_merge(parents, lines, self.leads(node[0]), node[0], False, self.within)
+            return read_merge(parents, lines, self.leads(node[0]), node[0], False, self.within, partial(self.rewrote, dict(sides)))
         before = parents[0][1] if parents else []
         if len(lines) < 2 and len(before) < 2:
             return before if [row.addresses for row in before] == [line.addresses for line in lines] else lines
@@ -626,7 +649,8 @@ class _File:
                 self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
         if merging:
             rows = read_merge([(commit, self._committed(commit, shape)) for commit in parents], new, leads, judged, True,
-                              sections.within)
+                              sections.within, partial(self._history(shape, []).rewrote, {
+                                  commit: self.versions.newest(commit, self._name(commit)) for commit in parents}))
             then = [replace(row, since=MERGED) if row.asked else row for row in rows]
         else:
             rows = read_change(old, new, leads, judged, True)

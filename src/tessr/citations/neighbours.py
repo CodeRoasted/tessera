@@ -275,9 +275,9 @@ class Graph:
 
 class Neighbours:
     """Which of the lines blame credits can be another row's, under one or more `tips`, whose history `listed` lists.
-    `sections(row, blobs, commits)` gives what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
-    of `commits` declares; `texts`, the bytes of blobs; `declares`, the file whose writes can change that form, and
-    `reformed(address, commits)` whether `commits` declare the Entry of `address` in several."""
+    `sections(row, blobs, commits)` gives what each Address of the row's Entry held, by title and by body, in each version
+    `blobs`, by its file, in the form each of `commits` declares; `texts`, the bytes of blobs; `declares`, the file whose
+    writes can change that form, and `reformed(address, commits)` whether `commits` declare the Entry of `address` in several."""
 
     def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], listed: Callable[[tuple[str, ...]], Written],
                  declares: str, shallow: str, texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
