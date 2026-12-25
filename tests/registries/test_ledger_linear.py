@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import pytest
 
-from support.linear import ID, ON_LINUX, Text, assert_linear, fresh, judged_in, numbered, repeated
+from support.linear import HERE_SECONDS, ID, JUDGED_SHORT, ON_LINUX, Text, assert_linear, fresh, judged_in, numbered, repeated
 from tessr.foundation.gitio import Git
 from tessr.registries import ledger
 
@@ -83,7 +83,7 @@ def test_a_ledger_commit_of_four_times_the_bytes_takes_about_four_times_as_long(
             return time.process_time() - began
         return once
 
-    assert_linear(measured, lambda size: str(size).encode("ascii"), judged=40_000)
+    assert_linear(measured, lambda size: str(size).encode("ascii"), JUDGED_SHORT, HERE_SECONDS)
 
 
 @pytest.fixture(scope="module")
@@ -120,7 +120,7 @@ def test_check_beside_a_ledger_commit_of_four_times_the_bytes_takes_about_four_t
         return once
 
     try:
-        assert_linear(measured, lambda size: str(size).encode("ascii"), judged=40_000)
+        assert_linear(measured, lambda size: str(size).encode("ascii"), judged=JUDGED_SHORT)
     finally:
         after = judged.world.git(judged.repo, "commit-tree", f"{before}^{{tree}}", "-p", head(), "-m", "the first files")
         judged.world.git(judged.repo, "update-ref", ref, after)

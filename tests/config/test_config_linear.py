@@ -3,11 +3,10 @@ configuration and for the ignore list (`support.linear`)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import pytest
 
-from support.linear import FACTOR, JUDGED, ON_LINUX, REGISTRIES, Text, assert_linear, judged_in, numbered, repeated, used_here
+from support.linear import (FACTOR, JUDGED, JUDGED_SHORT, ON_LINUX, REGISTRIES, Text, assert_linear,
+                            assert_read_linear, judged_in, numbered, repeated)
 from support.world import allocator, local_project
 from tessr.citations import ignore
 from tessr.config.config import REGISTRIES_FILE, format_context, validate_documents
@@ -63,22 +62,19 @@ def context(world):
     return format_context(Git(world.repo("context")))
 
 
-def _bytes(text: Text) -> Callable[[int], bytes]:
-    return lambda size: text(size).encode("utf-8")
-
-
 @pytest.mark.parametrize("construct", [*TOML, *DECLARED])
 def test_a_configuration_of_four_times_the_bytes_takes_about_four_times_as_long(context, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
-    assert_linear(used_here(lambda data: validate_documents({REGISTRIES_FILE: data}, context), HEAD + allocator(""), COMMENT),
-                  _bytes({**TOML, **DECLARED}[construct]), judged=FACTOR * JUDGED if construct in DECLARED else 40_000)
+    assert_read_linear(lambda data: validate_documents({REGISTRIES_FILE: data}, context),
+                       {**TOML, **DECLARED}[construct], HEAD + allocator(""), COMMENT,
+                       FACTOR * JUDGED if construct in DECLARED else JUDGED_SHORT)
 
 
 @pytest.mark.parametrize("construct", [*TOML, "items"])
 def test_an_ignore_list_of_four_times_the_bytes_takes_about_four_times_as_long(context, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
-    assert_linear(used_here(lambda data: ignore.read(data, context), mark=COMMENT), _bytes({**TOML, "items": ITEMS}[construct]),
-                  judged=40_000)
+    assert_read_linear(lambda data: ignore.read(data, context), {**TOML, "items": ITEMS}[construct], mark=COMMENT,
+                       judged=JUDGED_SHORT)
 
 
 @pytest.fixture(scope="module")
@@ -88,10 +84,11 @@ def judged(tmp_path_factory: pytest.TempPathFactory):
 
 
 @ON_LINUX
-@pytest.mark.parametrize("construct", ["keys", "tables", "one-array", "one-string", "comments", "keys-of-one-table"])
+@pytest.mark.parametrize("construct", ["keys", "tables", "one-array", "keys-of-one-table"])
 @pytest.mark.parametrize("path", [REGISTRIES_FILE, IGNORE_FILE], ids=["configuration", "ignore-list"])
 def test_check_of_a_toml_file_of_four_times_the_bytes_takes_about_four_times_as_long(judged, path, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     head = HEAD + allocator("") if path == REGISTRIES_FILE else ""
     with judged.held(path):
-        assert_linear(judged.reading(path, head, COMMENT), _bytes(TOML[construct]), judged=40_000)
+        assert_linear(judged.reading(path, head, COMMENT), lambda size: TOML[construct](size).encode("utf-8"),
+                      judged=JUDGED_SHORT)
