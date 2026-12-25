@@ -9,6 +9,8 @@ the judged tree by exact proofs only; anything else is refused with a named choi
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
   `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
   tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
+- **A line in which Addresses alone changed** since `HEAD`, and lines alike that blame refuses, are read by
+  `pending.py`'s rule instead (`CitationJudge._placed`, `_Sections`).
 - **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
   `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
 - **Meaning and lineage** (UGD-8.3): the entry's document at the introducing commit is located on
@@ -42,7 +44,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_r
 from ..config.template import NUMBERED
 from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
+from ..documents.markdown import canonical_body, masked_form, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
@@ -54,8 +56,8 @@ from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
 from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
-from . import baseline as baselines
-from .citations import Citation, CitationTable, citation_table
+from . import baseline as baselines, neighbours, pending
+from .citations import Citation, CitationTable, citation_table, tokens_of
 
 GIT_FLOOR = (2, 34, 1)
 TREE = "tree"
@@ -66,6 +68,8 @@ CHANGE = "change"
 RESOLVES = "resolves"
 STALE = "stale"
 IDENTITY = "identity"
+ASKED = "asked"
+"""Nothing tells which section the line means since `HEAD` or since a commit: `E-CITE-STALE` with no rewrite (ADR-6.2)."""
 DROPPED = "dropped"
 HISTORY = "history"
 PAIRED = "paired"
@@ -660,74 +664,6 @@ class Attributor:
         result.update(self._run(tasks))
         return result
 
-    def carried(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
-                found: dict[str, dict[int, str]], sections: Iterable[SectionMove | Confirmation]) -> dict[Citation, str]:
-        """The Citations on a line `found` credits to the judged tree (`TREE`) that keep the attribution of a line of
-        `HEAD`: the line is that line of `HEAD`'s file with one Citation or more rewritten from the
-        source of a section move of the moves file, `sections`, to its target, every other character equal. Each
-        Citation the rewrite left as written keeps that line's attribution; each one it wrote stays the judged tree's.
-        When several lines of `HEAD` are such a rewrite of it, none is kept. Empty for a tree with no `HEAD` beneath it
-        (`head_table` None)."""
-        if head_table is None:
-            return {}
-        pairs = {(move.source, move.target) for move in sections if isinstance(move, SectionMove)}
-        targets = {target for _, target in pairs}
-        rewritten: dict[str, set[int]] = {}
-        for citation in table.citations:
-            if citation.address in targets and \
-                    found.get(citation.path, {}).get(table.git_line[(citation.path, citation.line)]) == TREE:
-                rewritten.setdefault(citation.path, set()).add(citation.line)
-        paths = sorted(rewritten, key=lambda path: path.encode("utf-8", "surrogateescape"))
-        now, then = tree.read_many(paths), CommitTree(self.git, "HEAD", tree.commit).read_many(paths)
-        out: dict[Citation, str] = {}
-        for path in paths:
-            older: dict[tuple[str, ...], list[tuple[int, list[Citation]]]] = {}
-            texts = split_lines(then[path] or b"")
-            for number, cited in _by_line(head_table.citations, path).items():
-                older.setdefault(_gaps(texts[number - 1].text, cited), []).append((number, cited))
-            texts = split_lines(now[path])
-            lines = _by_line(table.citations, path)
-            matches: dict[int, tuple[int, tuple[int, ...]]] = {}
-            for number in sorted(rewritten[path]):
-                found_ = [(old, kept) for old, held in older.get(_gaps(texts[number - 1].text, lines[number]), [])
-                          if (kept := _kept(held, lines[number], pairs)) is not None]
-                if len(found_) == 1:
-                    matches[number] = found_[0]
-            asked = sorted({head_table.git_line[(path, old)] for old, _ in matches.values()})
-            credited = self.at_commit(tree.commit, {path: asked}, "head").get(path, {})
-            for number, (old, kept) in matches.items():
-                out.update({lines[number][index]: credited[head_table.git_line[(path, old)]] for index in kept})
-        return out
-
-
-def _by_line(citations: list[Citation], path: str) -> dict[int, list[Citation]]:
-    """`path`'s Citations by line, each line's in column order."""
-    out: dict[int, list[Citation]] = {}
-    for citation in citations:
-        if citation.path == path:
-            out.setdefault(citation.line, []).append(citation)
-    return {number: sorted(cited, key=lambda citation: citation.start) for number, cited in out.items()}
-
-
-def _gaps(text: str, cited: list[Citation]) -> tuple[str, ...]:
-    """A line's `text` with its Citations `cited` cut out: the text before, between and after them."""
-    bounds = [0, *(edge for citation in cited for edge in (citation.start, citation.end)), len(text)]
-    return tuple(text[bounds[index]:bounds[index + 1]] for index in range(0, len(bounds), 2))
-
-
-def _kept(older: list[Citation], newer: list[Citation], pairs: set[tuple[str, str]]) -> tuple[int, ...] | None:
-    """The positions of `newer`'s Citations written as `older`'s, where `newer` is `older` with one Citation or more
-    rewritten from a pair's source to its target; None when it is not."""
-    kept, moved = [], False
-    for index, (old, new) in enumerate(zip(older, newer, strict=True)):
-        if new.written == old.written:
-            kept.append(index)
-        elif (old.address, new.address) in pairs:
-            moved = True
-        else:
-            return None
-    return tuple(kept) if moved else None
-
 
 ADOPTIONS = "adoptions"
 """The Derived index's record of a Registry's adoption commit (`adoption_commit`), keyed by the Desired state's commit
@@ -884,6 +820,13 @@ class PathLog:
         return PathLog(tuple(commit for commit, _ in steps), records,
                        {path: tuple(positions) for path, positions in touching.items()})
 
+    def before(self, positions: dict[str, int], where: int, newer: list[list]) -> "PathLog":
+        """The log of an older tip: the steps `newer` of its own, then those of this one at the position `where` of its
+        chain, `positions`, or older."""
+        kept = [at for at, commit in enumerate(self.commits) if positions[commit] >= where]
+        return PathLog.of([*newer, *([self.commits[at], [[path, *record] for path, record in self.records[at].items()]]
+                                     for at in kept)])
+
     def next_touch(self, path: str, start: int) -> int | None:
         """The first position at or after `start` whose commit's records hold `path`."""
         positions = self.touching.get(path, ())
@@ -983,6 +926,8 @@ class History:
         self._descents: dict[tuple[str, str], baselines.Descent] = {}
         self._parents: dict[str, dict[str, list[str]]] = {}
         self._descent: dict[tuple[str, str], dict[str, bool]] = {}
+        self._behind: dict[str, set[str]] = {}
+        self._readable: dict[str, bool | None] = {}
         self._walk_lock = threading.Lock()
         self.forms = BlobForms(git)
 
@@ -991,13 +936,30 @@ class History:
         keyed as every history-derived record is, by the shallow state too (`Shallow`), so a repeated judgement at one
         tip reads none of it (ADR-3.2, row D)."""
         if tip not in self._first_parent:
-            key = {"tip": tip, "shallow": self.shallow.digest}
-            chain = self.index.get("first-parents", key, tuple)
+            chain = self._first_parent_within(tip)
             if chain is None:
-                chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
-                self.index.put("first-parents", key, list(chain), chain)
+                key = {"tip": tip, "shallow": self.shallow.digest}
+                chain = self.index.get("first-parents", key, tuple)
+                if chain is None:
+                    chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
+                    self.index.put("first-parents", key, list(chain), chain)
             self._first_parent[tip] = chain
         return self._first_parent[tip]
+
+    def _first_parent_within(self, commit: str) -> tuple[str, ...] | None:
+        """The first-parent chain of `commit` as the history already read for another tip holds it, None for a commit it
+        does not hold: an older commit's chain costs no git process."""
+        for tip, chain in list(self._first_parent.items()):
+            where = self.positions(tip).get(commit)
+            if where is not None:
+                return chain[where:]
+        parents = next((parents for parents in list(self._parents.values()) if commit in parents), None)
+        if parents is None:
+            return None
+        chain = [commit]
+        while parents[chain[-1]]:
+            chain.append(parents[chain[-1]][0])
+        return tuple(chain)
 
     def positions(self, tip: str) -> dict[str, int]:
         """Each commit of `tip`'s first-parent chain by its position, the tip at 0; one mapping per tip."""
@@ -1039,7 +1001,9 @@ class History:
             changed = [chain[position] for position in self.configured(tip)]
             if chain[-1] not in changed:
                 changed.append(chain[-1])
-            self._declaring[tip] = changed, readable_at(self.git, changed)
+            unread = [commit for commit in changed if commit not in self._readable]
+            self._readable.update(readable_at(self.git, unread) if unread else {})
+            self._declaring[tip] = changed, {commit: self._readable[commit] for commit in changed}
         return self._declaring[tip]
 
     def readable_boundary(self, tip: str) -> str | None:
@@ -1121,6 +1085,8 @@ class History:
     def log(self, tip: str, paths: tuple[str, ...]) -> PathLog:
         """The first-parent log of `paths` at `tip`: read once per request, recorded per pathspec and tip
         (`path-logs`), and `path-log-last` naming the last tip read, from which the next tip continues."""
+        if (paths, tip) not in self._logs and (within := self._log_within(tip, paths)) is not None:
+            self._logs[(paths, tip)] = within
         if (paths, tip) not in self._logs:
             key = self._log_key(paths, tip=tip)
             steps = self.index.get("path-logs", key)
@@ -1130,6 +1096,20 @@ class History:
                 self.index.put("path-log-last", self._log_key(paths), {"tip": tip})
             self._logs[(paths, tip)] = PathLog.of(steps)
         return self._logs[(paths, tip)]
+
+    def _log_within(self, commit: str, paths: tuple[str, ...]) -> PathLog | None:
+        """The log of `paths` at `commit` from one read already at another tip, whose first-parent chain `commit` stands
+        on or was forked from: only the commits of its own side are asked of git, and nothing is recorded. None when no
+        log read holds a commit of its chain."""
+        chain = self._first_parent.get(commit)
+        for (read, tip), log in list(self._logs.items()) if chain is not None else ():
+            positions = self.positions(tip)
+            base = next((older for older in chain if older in positions), None) if read == paths else None
+            if base is not None:
+                own = [] if base == commit else _parse_log(
+                    self.git.check(*_LOG, f"{base}..{commit}", "--", *paths).stdout)
+                return log.before(positions, positions[base], own)
+        return None
 
     def _read_log(self, tip: str, paths: tuple[str, ...]) -> list[list]:
         """The range after the last tip read joined to its record when that tip is on `tip`'s first-parent chain;
@@ -1225,6 +1205,10 @@ class History:
         entry points and the descent from an adoption commit share."""
         with self._walk_lock:
             if tip not in self._parents:
+                wider = next((parents for parents in self._parents.values() if tip in parents), None)
+                if wider is not None:
+                    self._parents[tip] = wider
+                    return wider
                 parents: dict[str, list[str]] = {}
                 for line in self.git.check("rev-list", "--parents", tip).text.splitlines():
                     commit, *rest = line.split()
@@ -1259,6 +1243,27 @@ class History:
                 known[current] = any(known[parent] for parent in parents.get(current, []))
                 pending.pop()
             return known[commit]
+
+    def reached(self, tip: str, commit: str) -> bool:
+        """Whether `tip` reaches `commit`, by the walk `_parents_of` reads."""
+        return commit in self._parents_of(tip)
+
+    def behind(self, commit: str, floor: str, tip: str) -> bool:
+        """Whether `commit` is `floor` or one of its ancestors, by the positions of both on `tip`'s first-parent chain, else
+        by one walk back from `floor`."""
+        positions = self.positions(tip)
+        if commit in positions and floor in positions:
+            return positions[commit] >= positions[floor]
+        if floor not in self._behind:
+            parents = self._parents_of(tip)
+            found, pending = {floor}, [floor]
+            while pending:
+                for parent in parents.get(pending.pop(), ()):
+                    if parent not in found:
+                        found.add(parent)
+                        pending.append(parent)
+            self._behind[floor] = found
+        return commit in self._behind[floor]
 
     def merged_parents(self, commit: str) -> list[str]:
         """The parents of `commit` after its first, the sides a merge brings; none for any other commit."""
@@ -1987,12 +1992,12 @@ class CitationJudge:
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
         moved = self.moved(tree)
-        carried: dict[str | None, dict[Citation, str]] = {}
+        attributors: dict[str | None, Attributor] = {}
         for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
             attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
                                     self.history.descends_from)
             attributions[floor] = attributor.at_tree(tree, table, head_table, staged, partial(self._floored, tree, floor))
-            carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
+            attributors[floor] = attributor
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}
         attributed: list[tuple[Citation, str, _Entry]] = []
@@ -2004,8 +2009,8 @@ class CitationJudge:
                 entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
             entry = entries[parsed.entry_id]
             floor = floors[citation]
-            attribution = (TREE if floor == TREE else carried[floor].get(citation)
-                           or attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
+            attribution = (TREE if floor == TREE else
+                           attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
             attributed.append((citation, attribution, entry))
             meeting = (entry.entry_id, attribution)
             if _is_commit(attribution) and meeting not in origins:
@@ -2014,8 +2019,71 @@ class CitationJudge:
         self._configured.update(registries_at_many(
             self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
                               if origin.diff is not None and introducing(introduced) not in self._configured})))
-        return Report([self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
-                                     moved) for citation, attribution, entry in attributed], [])
+        verdicts = [self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
+                    for citation, attribution, entry in attributed]
+        return Report(self._placed(_Sections(self, tree, judgements, entries, attributors, moved, merging), table, floors,
+                                   attributed, verdicts), [])
+
+    def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
+                attributed: list[tuple[Citation, str, _Entry]], verdicts: list[Verdict]) -> list[Verdict]:
+        """`verdicts`, blame's, each Citation of a line in which Addresses alone changed, or of one alike to another that
+        blame refuses or can give to its neighbour (`_neighbours`), read by `pending` instead (ADR-6.2)."""
+        tree = sections.tree
+        if tree.commit is None or tree.label == LANDING:
+            return verdicts
+        uncommitted = {(citation.path, citation.line) for citation, attribution, _ in attributed
+                       if attribution == TREE and floors[citation] != TREE}
+        refused = {(verdict.citation.path, verdict.citation.line) for verdict in verdicts if verdict.diagnostic is not None}
+        refused |= self._neighbours(sections, table, attributed)
+        if not uncommitted and not refused:
+            return verdicts
+        found = pending.read(self.git, sections, tree, table.blobs, uncommitted, refused)
+        out = []
+        for (citation, attribution, entry), verdict in zip(attributed, verdicts):
+            reading = found.get((citation.path, citation.line, citation.start))
+            if reading is None:
+                out.append(verdict)
+            elif reading.question is not None:
+                out.append(Verdict(citation, ASKED, diagnostic=reading.question(citation)))
+            elif (credit := sections.introduced(citation.address, reading.credit, TREE)) == attribution:
+                out.append(verdict)
+            else:
+                origin = sections.origin(entry, credit, TREE) if _is_commit(credit) else None
+                out.append(self._verdict(citation, credit, entry, origin, sections.moved))
+        return out
+
+    def _neighbours(self, sections: "_Sections", table: CitationTable, attributed: list[tuple[Citation, str, _Entry]]
+                    ) -> set[tuple[str, int]]:
+        """The lines that blame can give to a row beside them (`neighbours`)."""
+        cited = [(citation.path, citation.line, self.state.as_declared(citation.address), introducing(attribution), entry)
+                 for citation, attribution, entry in attributed if _is_commit(attribution)]
+        if not cited:
+            return set()
+        entries = {entry.entry_id: entry for *_, entry in cited}
+        reader = [(entry_id, self._facts_key("", entry_id, entry.registry)) for entry_id, entry in sorted(entries.items())]
+        files = {entry_id: sections.files(entry) for entry_id, entry in entries.items()}
+        return sections.neighbours.among([(path, line, address, credit, files[entry.entry_id])
+                                          for path, line, address, credit, entry in cited],
+                                         table.blobs, sections.tree.read_many, reader)
+
+    def kept(self, tree: Tree, table: CitationTable, attributor: Attributor, uncommitted: list[Citation]
+             ) -> dict[Citation, str]:
+        """The attribution under no floor of each of `uncommitted`, Citations of `tree` on lines blame credits to no commit,
+        that stands as it was on a line of `HEAD` in which Addresses alone changed (`pending`)."""
+        if tree.commit is None or not uncommitted:
+            return {}
+        _, judgements = self.candidates(tree, table)
+        merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
+        sections = _Sections(self, tree, judgements, {}, {None: attributor}, self.moved(tree), merging, floored=False)
+        found = pending.read(self.git, sections, tree, table.blobs, {(item.path, item.line) for item in uncommitted}, set())
+        lines = {(path, line): reading.line for (path, line, _), reading in found.items()}
+        out = {}
+        for citation in uncommitted:
+            reading = found.get((citation.path, citation.line, citation.start))
+            credit = reading.credit if reading is not None else lines.get((citation.path, citation.line), "")
+            if credit not in ("", TREE):
+                out[citation] = credit
+        return out
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
@@ -2654,6 +2722,248 @@ class CitationJudge:
         if label == CHANGE:
             return f"your merge of {self._merging[0][:12]}" if self._merging else "your change"
         return f"commit {label[:12]} ({self.history.author(label)})"
+
+
+class _Sections:
+    """Where the sections a line cites are, in the judged tree (`TREE`) and in each older version `pending` reads: what one
+    judgement knows, asked by a credit, the commit that wrote the line in the words of `Attributor`."""
+
+    def __init__(self, judge_: CitationJudge, tree: Tree, judgements: dict[str, Judgement], entries: dict[str, _Entry],
+                 attributors: dict[str | None, Attributor], moved: tuple[SectionMove | Confirmation, ...],
+                 merging: tuple[str, ...], floored: bool = True) -> None:
+        """`floored`: whether a line is attributed under the floor of the Registry it cites (`CitationJudge.floor`)."""
+        self.floored = floored
+        self.judge, self.tree, self.judgements, self.moved, self.merging = judge_, tree, judgements, moved, merging
+        self.uncommitted = TREE
+        self._entries: dict[tuple[str, str], _Entry | None] = {(entry_id, TREE): entry
+                                                               for entry_id, entry in entries.items()}
+        self._attributors = attributors
+        self._leads: dict[tuple[str, str, str], str | None] = {}
+        self._floors: dict[str, str | None] = {}
+        self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), REGISTRIES_FILE,
+                                                judge_.shallow.digest, self._reformed, self._held)
+
+    # -- files
+
+    def beneath(self, commit: str) -> Tree:
+        return self.judge._beneath_tree(CommitTree, commit)
+
+    def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
+        return tokens_of(self.judge.index, self.judge.state, path, oid, data)
+
+    # -- credits
+
+    def _floor(self, address: str) -> str | None:
+        if not self.floored:
+            return None
+        prefix = address.split("-", 1)[0]
+        if prefix not in self._floors:
+            self._floors[prefix] = self.judge._floor_of(
+                self.tree, Citation("", 0, 0, 0, self.judge.state.as_declared(address)))
+        return self._floors[prefix]
+
+    def blamed(self, commit: str, path: str, lines: list[tuple[int, tuple[str, ...]]]) -> list[tuple[str, ...]]:
+        """The credit blame gives each Address of `lines` of `path` in `commit`, each its git line and Addresses."""
+        numbers = sorted({number for number, _ in lines})
+        slot = "head" if commit == self.tree.commit else "merged"
+        found: dict[str | None, dict[int, str]] = {TREE: dict.fromkeys(numbers, TREE)}
+        for floor in {self._floor(address) for _, addresses in lines for address in addresses} - {TREE}:
+            if floor not in self._attributors:
+                self._attributors[floor] = Attributor(
+                    self.judge.git, self.judge.index, self.judge.state.prefixes(), self.judge.shallow,
+                    self.judge._bound(self.tree, floor), self.judge.history.descends_from)
+            found[floor] = self._attributors[floor].at_commit(commit, {path: numbers}, slot)[path]
+        return [tuple(found[self._floor(address)][number] for address in addresses) for number, addresses in lines]
+
+    def behind(self, commit: str, address: str) -> bool:
+        """Whether `commit` stands at or behind the floor of `address`, or at the shallow boundary."""
+        floor = self._floor(address)
+        return commit in self.judge.shallow.commits or floor == TREE or floor is not None and self.judge.history.behind(
+            commit, floor, self.tree.commit)
+
+    def wrote(self, commit: str, address: str, held: Callable[[str], bool]) -> str:
+        """The credit of `address` on a line `commit` wrote, as `Attributor.read` gives it: its floor for a commit behind it
+        where the floor's own file holds the line (`held`)."""
+        floor = self._floor(address)
+        if floor == TREE:
+            return TREE
+        if commit in self.judge.shallow.commits:
+            return SHALLOW_MARK + commit
+        if floor is not None and self.judge.history.behind(commit, floor, self.tree.commit) and held(floor):
+            return self.judge._bound(self.tree, floor).mark + floor
+        return commit
+
+    def introduced(self, address: str, credit: str, at: str) -> str:
+        """`credit`; under an adoption commit (ADR-6.2), that commit or the one that brought the line into the first-parent
+        history of `at` for a line written before the adoption (`Attributor._entered`)."""
+        floor = self._floor(address)
+        if floor in (None, TREE) or not _is_commit(credit) or introducing(credit) != credit:
+            return TREE if floor == TREE else credit
+        bound, history = self.judge._bound(self.tree, floor), self.judge.history
+        tip = self.tree.commit if at == TREE else at
+        if not bound.adopted or history.descends_from(floor, credit, tip):
+            return credit
+        point = history.entry_point(tip, credit)
+        if point is None:
+            return credit
+        return bound.mark + floor if history.behind(point, floor, self.tree.commit) else point
+
+    # -- sections
+
+    def leads(self, at: str) -> pending.Leads:
+        """Where the section an Address named at a credit is in the version `at`."""
+        def lead(address: str, credit: str) -> str | None:
+            slot = (address, credit, at)
+            if slot not in self._leads:
+                self._leads[slot] = self._lead(address, credit, at)
+            return self._leads[slot]
+        return lead
+
+    def _lead(self, address: str, credit: str, at: str) -> str | None:
+        credit = self.introduced(address, credit, at)
+        if credit == TREE or credit == at:
+            return address
+        if not _is_commit(credit):
+            return None
+        address, commit = self.judge.state.as_declared(address), introducing(credit)
+        parsed = grammar.parse(address)
+        if parsed is None:
+            return address
+        entry = self._entry(parsed.entry_id, at)
+        if entry is None or not self._read(entry, commit):
+            return None
+        origin = self.origin(entry, credit, at)
+        state, steps, owner = self.judge._start(entry, origin)
+        if state is None:
+            return None
+        reader = self.judge._reader(owner, self.judge._declared_by(entry, commit))
+        start = self.judge._node_at(state[1], entry, reader, address)
+        if start is None:
+            return None
+        if any(fact.address == address and fact.title == start.title for fact in entry.tree_nodes or []):
+            return address
+        labelled = self.judge._read_steps(entry, (commit, state[1], owner, reader), steps)
+        lineage = self.judge._lineage(entry, start, (commit, reader), labelled, self.moved)
+        return lineage.address if lineage.followed else None
+
+    # -- neighbours
+
+    @staticmethod
+    def files(entry: _Entry) -> frozenset[str]:
+        """The paths of the document of `entry`, along its timeline."""
+        states = [state for change in entry.timeline.changes for state in (change.before, change.after)]
+        return frozenset(state[0] for state in (*states, entry.timeline.tip_state) if state is not None)
+
+    def stood(self, path: str, shape: pending.Shape, address: str, credit: str, at: str) -> bool:
+        """Whether a credit of blame in the version `at` is the row's own, never its neighbour's (`neighbours`)."""
+        credit = self.introduced(address, credit, at)
+        if not _is_commit(credit):
+            return True
+        address = self.judge.state.as_declared(address)
+        entry = self._entry(pending.entry_of(address), at)
+        return entry is None or not self.neighbours.can_be(neighbours.Row(
+            path, neighbours.shape_between(shape), address, introducing(credit), self.files(entry)))
+
+    def _reformed(self, address: str, commits: set[str]) -> bool:
+        entry = self._entry(pending.entry_of(address), TREE)
+        if entry is None or not commits:
+            return False
+        self.judge._configured.update(registries_at_many(self.judge.git, sorted(commits)))
+        readers = [self.judge._reader(entry.registry, self.judge._configured[commit]) for commit in commits]
+        return len({form_key(reader.form, reader.slugs, row=reader.is_file) for reader in (entry.registry, *readers)}) > 1
+
+    def _held(self, row: neighbours.Row, blobs: set[tuple[str, str]], commits: set[str]
+              ) -> list[list[tuple[str, tuple[Any, ...]]]]:
+        entry_id = pending.entry_of(row.address)
+        entry = self._entry(entry_id, TREE) or self._entry(entry_id, self.tree.commit)
+        if entry is None:
+            return []
+        owners = [owner for owner in (*entry.timeline.owners, entry.registry) if owner is not None]
+        out = []
+        self.judge._read(sorted(blob for _, blob in blobs))
+        for path, blob in sorted(blobs):
+            owner = next((owner for owner in owners if path == owner.path or path.startswith(f"{owner.path}/")), entry.registry)
+            document: str | None = blob
+            if owner.is_file:
+                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], entry.registry.id_number(entry_id))
+                document = None if key is None else row_id(blob, key)
+            readers = {form_key(reader.form, reader.slugs, row=reader.is_file): reader for reader in (
+                self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
+            out += [[(fact.address, (("title", fact.identity), *(() if fact.empty else (("body", fact.rooted_body),))))
+                     for fact in self.judge.read_facts(document, entry_id, reader) or []]
+                    for reader in readers.values() if document is not None]
+        return out
+
+    def _read(self, entry: _Entry, commit: str) -> bool:
+        """Whether this build reads the configuration of `commit`, in which a line's meaning is read."""
+        tip, history = entry.timeline.tip, self.judge.history
+        boundary = history.readable_boundary(tip)
+        return boundary is None or boundary != TREE and not history.before(tip, boundary, commit) \
+            or history.readable(tip, commit)
+
+    def origin(self, entry: _Entry, credit: str, at: str) -> _Origin:
+        origin = self.judge._origin(entry, introducing(credit), self.merging if at == TREE else ())
+        if origin.at is not None:
+            self.judge._read_at_commits([origin.at])
+        return origin
+
+    def title(self, address: str, at: str) -> str | None:
+        """The title of the section at `address` in the version `at`, None where it holds none."""
+        address = self.judge.state.as_declared(address)
+        entry = self._entry(pending.entry_of(address), at)
+        return None if entry is None else next((fact.title for fact in entry.tree_nodes or []
+                                                if fact.address == address), None)
+
+    def step(self, commit: str) -> str:
+        return self.judge._step_name(commit)
+
+    def since(self, address: str) -> str:
+        """The newest commit that gave `address` the title it has in the judged tree's history."""
+        address = self.judge.state.as_declared(address)
+        entry = self._entry(pending.entry_of(address), TREE)
+        for change, owner in zip(entry.timeline.changes, entry.timeline.owners) if entry is not None else ():
+            before, after = (None if state is None else self.judge._node_at(state[1], entry, owner, address)
+                             for state in (change.before, change.after))
+            if (before.title if before is not None else None) != (after.title if after is not None else None):
+                return change.commit
+        return self.tree.commit
+
+    def _entry(self, entry_id: str, at: str) -> _Entry | None:
+        if (entry_id, at) not in self._entries:
+            parsed = grammar.parse(entry_id)
+            registry = self.judge.prefixes.get(parsed.prefix) if parsed is not None else None
+            if registry is None or registry.is_file and registry.rows.on == TABLE:
+                found = None
+            elif at == TREE:
+                current = self.judgements[registry.key].entries.get(parsed.number)
+                found = self.judge._entry(registry, parsed.number, self.tree, self.judgements) \
+                    if current is not None and current.resolves else None
+            else:
+                found = self._entry_then(registry, parsed.number, at)
+            self._entries[(entry_id, at)] = found
+        return self._entries[(entry_id, at)]
+
+    def _entry_then(self, registry: Registry, number: int, commit: str) -> _Entry | None:
+        """The Entry as the commit `commit` holds it, under the declaration it is read by there: from the judged tree's own
+        timeline for a commit of its chain."""
+        history, entry_id = self.judge.history, registry.entry_id(number)
+        positions = history.positions(self.tree.commit)
+        judged = self._entry(entry_id, TREE)
+        if commit in positions and judged is not None:
+            held = judged.timeline
+            state, owner = held.owned_at(commit)
+            steps = [(change, after) for change, after in zip(held.changes, held.owners)
+                     if positions[change.commit] >= positions[commit]]
+        else:
+            if commit not in positions and history.reached(self.tree.commit, commit):
+                history.first_parent(commit)
+            state, owner = self.judge._state_in(registry, number, self.beneath(commit))
+            steps = [] if state is None else list(zip(*self.judge._timeline(commit, owner, state, registry, number)))
+        if state is None:
+            return None
+        timeline = Timeline(commit, history.positions(commit), [change for change, _ in steps], state, [],
+                            [after for _, after in steps], owner)
+        return _Entry(self.judge._reading(owner), entry_id, timeline, self.judge.read_facts(state[1], entry_id, owner), state[1])
 
 
 def redeclared(former: Registry, registry: Registry) -> bool:

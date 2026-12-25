@@ -1,0 +1,587 @@
+"""Which old line each line of a file is, where Addresses alone changed (ADR-6.2, a pending change is read against `HEAD`).
+
+- **Alike** (`Shape`): two lines equal once each Address of a section is taken out.
+- **A line with no other alike** (`read_lone`) is read Citation by Citation.
+- **Lines alike** (`read_rows`) are read as a whole: all as they were, all repaired, or asked about together. `settled`
+  asks at once about the rows whose repair would leave a list to ask about.
+- **History** (`Lists`): the lines of one shape followed from version to version of their file (`Versions`), each version
+  read against its parents by the same rule, where blame refuses one of them.
+- **The question** (`lone_question`, `rows_question`): `E-CITE-STALE` with no rewrite.
+
+A line carries for each Citation its credit, the commit that wrote it, in the words of `identity.Attributor`. What a
+credit means is the citation judge's (`Leads`); nothing here reads an Entry."""
+
+from __future__ import annotations
+
+import re
+from collections import Counter, deque
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
+from functools import partial
+from typing import Protocol
+
+from ..documents.markdown import split_lines
+from ..foundation.errors import Diagnostic
+from ..foundation.gitio import Git
+from ..registries.trees import Tree
+from .citations import Citation
+
+Shape = tuple[str, ...]
+Leads = Callable[[str, str], "str | None"]
+"""Where the section an Address named at a credit is in the version being read: its Address there, None where no proof
+leads to one."""
+Node = tuple[str, str]
+"""A version of a file: its commit and the file's name there."""
+BATCH = 32
+"""How many versions of a file are read from git at once."""
+_SECTION = rb"[A-Z][A-Z0-9]{0,7}-(?:draft-[0-9a-f]{6}-)?[0-9]+(?:\.[A-Za-z0-9_\x80-\xff-]+)+"
+
+
+@dataclass(frozen=True)
+class Line:
+    """A line that cites a section. `asked`: the positions of the Citations nothing places, and `since` the version that
+    leaves them so, in the words of a credit; `before`, the credit of the older line it is, whatever it cited."""
+
+    number: int
+    addresses: tuple[str, ...]
+    credits: tuple[str, ...]
+    asked: tuple[int, ...] = ()
+    since: str = ""
+    before: str = ""
+
+
+def entry_of(address: str) -> str:
+    return address.split(".", 1)[0]
+
+
+def shaped(data: bytes, tokens: Iterable[Citation]) -> dict[Shape, list[tuple[int, list[Citation]]]]:
+    """The lines of `data` that cite a section, by shape, each with its number and those Citations, in order."""
+    held: dict[int, list[Citation]] = {}
+    for token in tokens:
+        if "." in token.address:
+            held.setdefault(token.line, []).append(token)
+    texts = split_lines(data) if held else []
+    out: dict[Shape, list[tuple[int, list[Citation]]]] = {}
+    for number in sorted(held):
+        cited = sorted(held[number], key=lambda token: token.start)
+        text = texts[number - 1].text
+        edges = [0, *(edge for token in cited for edge in (token.start, token.end)), len(text)]
+        out.setdefault(tuple(text[edges[at]:edges[at + 1]] for at in range(0, len(edges), 2)), []).append((number, cited))
+    return out
+
+
+Addressed = dict[Shape, list[tuple[int, tuple[str, ...]]]]
+"""The lines of a text that cite a section, by shape, each its number and Addresses."""
+
+
+def _addressed(lines: dict[Shape, list[tuple[int, list[Citation]]]]) -> Addressed:
+    return {shape: [(number, tuple(token.address for token in cited)) for number, cited in held]
+            for shape, held in lines.items()}
+
+
+# -- the rule ------------------------------------------------------------------------------------------------
+
+def read_lone(old: Line, new: Line, leads: Leads, asks: Callable[[str, str, str], bool]) -> Line:
+    """`new`, credited to its version, read against `old`, each the only line of its shape: a Citation as it was keeps its
+    credit. `asks(was, to, now)`: whether one rewritten to `now` is asked about, where its section is at `to`."""
+    credits, asked = list(new.credits), []
+    for at, (was, now) in enumerate(zip(old.addresses, new.addresses, strict=True)):
+        if was == now:
+            credits[at] = old.credits[at]
+        elif (to := leads(was, old.credits[at])) not in (None, was, now) and asks(was, to, now):
+            asked.append(at)
+    return replace(new, credits=tuple(credits), asked=tuple(asked), since=new.credits[asked[0]] if asked else "",
+                   before=old.credits[0])
+
+
+def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool) -> list[Line]:
+    """`new`, each row credited to `version`, read against the rows alike `old` of the version before. `keep`: a repaired
+    row keeps the credit of each Citation the repair left as written, as a pending change does."""
+    if [row.addresses for row in old] == [row.addresses for row in new]:
+        return [replace(row, number=now.number, before=row.credits[0]) for row, now in zip(old, new)]
+    out = list(new)
+    places: dict[tuple[str, ...], deque[int]] = {}
+    for at, row in enumerate(new):
+        places.setdefault(row.addresses, deque()).append(at)
+
+    def stands(row: Line) -> None:
+        if places.get(row.addresses):
+            at = places[row.addresses].popleft()
+            out[at] = replace(row, number=new[at].number, before=row.credits[0])
+
+    moved: list[tuple[Line, tuple[str, ...]]] = []
+    gone: list[Line] = []
+    for row in old:
+        led = [leads(address, credit) for address, credit in zip(row.addresses, row.credits, strict=True)]
+        to = tuple(now or address for now, address in zip(led, row.addresses))
+        if to != row.addresses:
+            moved.append((row, to))
+        elif None in led:
+            gone.append(row)
+        else:
+            stands(row)
+
+    was, repairs = Counter(row.addresses for row, _ in moved), Counter(to for _, to in moved)
+    free = Counter({addresses: len(held) for addresses, held in places.items()})
+    kept = Counter(row.addresses for row in gone) & free
+
+    def reads(held: Counter[tuple[str, ...]]) -> tuple[bool, bool]:
+        """Whether every row of `moved` is there as it was, and whether every one is as its repair writes it."""
+        return was == Counter({addresses: count for addresses, count in held.items() if addresses in was}), repairs <= held
+
+    as_were, as_repaired = reads(free - kept)
+    if moved and not as_were and not as_repaired and repairs <= free and not (free - repairs).keys() & was.keys():
+        as_repaired, kept = True, kept & (free - repairs)
+    entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
+    unplaced = bool(kept.keys() & repairs.keys() & (free - kept).keys())
+    if unplaced:
+        gone = [row for row in gone if not entries.intersection(map(entry_of, row.addresses))]
+    if not moved or as_were != as_repaired and not unplaced:
+        goes = {id(row): to for row, to in moved}
+        for row in old:
+            to = goes.get(id(row))
+            if to is None or as_were:
+                if to is not None or row in gone and kept[row.addresses] > 0:
+                    kept.subtract([row.addresses] if to is None else ())
+                    stands(row)
+            elif places.get(to):
+                at = places[to].popleft()
+                credits = tuple(before if keep and address == now else credit for address, now, before, credit
+                                in zip(row.addresses, to, row.credits, new[at].credits, strict=True))
+                out[at] = replace(row, number=new[at].number, addresses=to, credits=credits, before=row.credits[0])
+        return out
+    for row in gone:
+        stands(row)
+    rest = sorted(at for held in places.values() for at in held)
+    positions = sorted({at for row, to in moved for at, pair in enumerate(zip(row.addresses, to)) if pair[0] != pair[1]})
+    for at in rest:
+        asked = tuple(position for position in positions if entry_of(new[at].addresses[position]) in entries)
+        if asked:
+            out[at] = replace(new[at], asked=asked, since=version)
+    return out
+
+
+def settled(read: Callable[[Sequence[Line]], list[Line]], new: Sequence[Line], leads: Leads, version: str) -> list[Line]:
+    """`read(new)`, where a repair that would leave a list to ask about is asked about at once."""
+    said = read(new)
+    after = [row.addresses if row.asked else repaired(row, leads) for row in said]
+    if after == [row.addresses for row in new]:
+        return said
+    again = read([replace(row, addresses=addresses) for row, addresses in zip(new, after)])
+    if not any(row.asked and row.since == version for row in again) \
+            and [repaired(row, leads) for row in again if not row.asked] == [row.addresses for row in again if not row.asked]:
+        return said
+    return [row if row.asked or addresses == row.addresses and not then.asked else replace(
+        row, asked=tuple(at for at, pair in enumerate(zip(row.addresses, addresses)) if pair[0] != pair[1]) or then.asked,
+        since=version) for row, addresses, then in zip(said, after, again)]
+
+
+def repaired(row: Line, leads: Leads) -> tuple[str, ...]:
+    return tuple(leads(address, credit) or address for address, credit in zip(row.addresses, row.credits, strict=True))
+
+
+def read_merge(parents: Sequence[Sequence[Line]], new: Sequence[Line], leads: Leads, version: str, keep: bool
+               ) -> list[Line]:
+    """`new`, the rows of a merge, read against those of each of its `parents`: a parent's own when they equal them, else
+    against the parent since which the fewest of their sections moved, each row left over being another parent's that
+    holds its bytes. Rows that two parents, as near, read as two sections are asked about."""
+    def moves(rows: Sequence[Line]) -> int:
+        return sum(repaired(row, leads) != row.addresses for row in rows)
+
+    addresses = [row.addresses for row in new]
+    equal = [rows for rows in parents if [row.addresses for row in rows] == addresses]
+    near = equal or parents
+    fewest = min(moves(rows) for rows in near)
+    first, *others = [_merged(rows, [other for other in parents if other is not rows], new, leads, version, keep,
+                              bool(equal)) for rows in near if moves(rows) == fewest]
+    return [row if row.asked or all(repaired(other[at], leads) == repaired(row, leads) and not other[at].asked
+                                    for other in others)
+            else replace(new[at], asked=tuple(range(len(row.addresses))), since=version) for at, row in enumerate(first)]
+
+
+def _merged(nearest: Sequence[Line], others: list[Sequence[Line]], new: Sequence[Line], leads: Leads, version: str,
+            keep: bool, equal: bool) -> list[Line]:
+    if equal:
+        return [replace(row, number=now.number) for row, now in zip(nearest, new)]
+    out = read_rows(nearest, new, leads, version, keep)
+    for rows in others:
+        held: dict[tuple[str, ...], deque[Line]] = {}
+        for row in rows:
+            held.setdefault(row.addresses, deque()).append(row)
+        for at, row in enumerate(out):
+            if row.credits == new[at].credits and not row.asked and held.get(row.addresses):
+                out[at] = replace(held[row.addresses].popleft(), number=row.number)
+    return out
+
+
+# -- the history of a file -------------------------------------------------------------------------------------
+
+class Versions:
+    """The versions of one file reachable from a commit, as `git rev-list` simplifies them for a path, followed across a
+    rename of the whole file. Of each, the lines that write an Address of a section are kept, never the text."""
+
+    def __init__(self, git: Git) -> None:
+        self.git = git
+        self._parents: dict[Node, list[str]] = {}
+        self._newest: dict[Node, Node | None] = {}
+        self._cut: dict[Node, tuple[bytes, ...] | None] = {}
+        self._objects: dict[Node, str] = {}
+
+    def newest(self, commit: str, path: str) -> Node | None:
+        """The version `commit` holds, by the commit that gave it."""
+        if (commit, path) not in self._newest:
+            listed = [line.split() for line in self.git.check("rev-list", "--parents", commit, "--",
+                                                              f":(top,literal){path}").text.splitlines()]
+            held = {found[0] for found in listed}
+            for found, *parents in listed:
+                self._parents.setdefault((found, path), [parent for parent in parents if parent in held])
+            self._newest[(commit, path)] = (listed[0][0], path) if listed else None
+        return self._newest[(commit, path)]
+
+    def parents(self, node: Node) -> list[Node]:
+        """The versions before `node` that hold the file; the one it was renamed from for a version that adds it."""
+        before = [(parent, node[1]) for parent in self._parents[node]]
+        self._read([node, *before])
+        found = [parent for parent in before if self._cut[parent] is not None]
+        return found or [renamed for renamed in [self._renamed(node)] if renamed is not None]
+
+    def lines(self, node: Node) -> tuple[bytes, ...]:
+        """The lines of `node` that write an Address of a section, code included."""
+        self._read([node])
+        return self._cut[node] or ()
+
+    def blob(self, node: Node) -> str:
+        self._read([node])
+        return self._objects[node]
+
+    def _renamed(self, node: Node) -> Node | None:
+        commit, path = node
+        parent = self.git.check("rev-list", "--parents", "-n", "1", commit).text.split()[1:2]
+        if not parent:
+            return None
+        fields = self.git.check("diff-tree", "-r", "-M", "--diff-filter=R", "--name-status", "-z", parent[0],
+                                commit).stdout.split(b"\0")
+        names = [name.decode("utf-8", "surrogateescape") for name in fields]
+        before = next((names[at + 1] for at in range(0, len(names) - 2, 3) if names[at + 2] == path), None)
+        return None if before is None else self.newest(parent[0], before)
+
+    def _read(self, nodes: list[Node]) -> None:
+        """Reads `nodes`, and with them the next versions of the file not read yet."""
+        if all(node in self._cut for node in nodes):
+            return
+        wanted = [node for node in nodes if node not in self._cut]
+        path = wanted[0][1]
+        for node in self._parents:
+            if len(wanted) >= BATCH:
+                break
+            if node[1] == path and node not in self._cut and node not in wanted:
+                wanted.append(node)
+        found = self.git.read_objects([f"{commit}:{name}" for commit, name in wanted])
+        for commit, name in wanted:
+            held = found[f"{commit}:{name}"]
+            if held is not None:
+                self._objects[(commit, name)] = held[0]
+            self._cut[(commit, name)] = None if held is None else tuple(
+                line for line in re.split(rb"\r\n|\n|\r", held[1]) if WRITES.search(line))
+
+
+WRITES = re.compile(_SECTION)
+
+
+class Lists:
+    """The lines of one shape in the versions of a file, each credited (`at`). `written`, the lines of the shape a
+    version holds, each credited to it; `leads`, those of the version named
+    first; `ends`, whether no older version is read."""
+
+    def __init__(self, versions: Versions, shape: Shape, written: Callable[[Node], list[Line]],
+                 leads: Callable[[str], Leads], ends: Callable[[Node], bool]) -> None:
+        self.versions, self.written, self.leads, self.ends = versions, written, leads, ends
+        self._line = re.compile(_SECTION.join(re.escape(text.encode("utf-8", "surrogateescape")) for text in shape))
+        self._credited: dict[Node, list[Line]] = {}
+
+    def at(self, node: Node) -> list[Line]:
+        """The lines of the shape in `node`, credited."""
+        pending = [node]
+        while pending:
+            top = pending[-1]
+            if top in self._credited:
+                pending.pop()
+                continue
+            parents = [] if self.ends(top) else self.versions.parents(top)
+            before = [parent for parent in parents if parent not in self._credited]
+            if before:
+                pending += before
+                continue
+            self._credited[top] = self._read(top, parents)
+            pending.pop()
+        lines = self.written(node)
+        found = self._credited[node]
+        if [line.addresses for line in found] == [line.addresses for line in lines]:
+            return [replace(line, number=now.number) for line, now in zip(found, lines)]
+        return read_rows(found, lines, self.leads(node[0]), node[0], False)
+
+    @property
+    def several(self) -> bool:
+        """Whether a version read holds more than one line of the shape."""
+        return any(len(lines) > 1 for lines in self._credited.values())
+
+    def _cut(self, node: Node) -> list[bytes]:
+        return [line for line in self.versions.lines(node) if self._line.fullmatch(line)]
+
+    def _read(self, node: Node, parents: list[Node]) -> list[Line]:
+        """The lines of `node`: its one parent's where it wrote none of them, and then its text is not scanned. A line
+        alone in `node` and in each parent is a parent's as it is, or else its author's word."""
+        if len(parents) == 1 and self._cut(parents[0]) == self._cut(node):
+            return self._credited[parents[0]]
+        lines = self.written(node)
+        if not parents:
+            return lines
+        before = [self._credited[parent] for parent in parents]
+        if all(len(rows) < 2 for rows in (lines, *before)):
+            same = (rows for rows in before if [row.addresses for row in rows] == [line.addresses for line in lines])
+            return next(same, lines)
+        if len(before) > 1:
+            return read_merge(before, lines, self.leads(node[0]), node[0], False)
+        return read_rows(before[0], lines, self.leads(node[0]), node[0], False)
+
+
+# -- one judgement ---------------------------------------------------------------------------------------------
+
+class Sections(Protocol):
+    """What the citation judge knows of the sections cited (`identity._Sections`): `uncommitted` is the credit of the
+    judged tree's own lines, and the name of its version."""
+
+    uncommitted: str
+    merging: tuple[str, ...]
+
+    def beneath(self, commit: str) -> Tree: ...
+    def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]: ...
+    def blamed(self, commit: str, path: str, lines: list[tuple[int, tuple[str, ...]]]) -> list[tuple[str, ...]]: ...
+    def wrote(self, commit: str, address: str, held: Callable[[str], bool]) -> str: ...
+    def behind(self, commit: str, address: str) -> bool: ...
+    def leads(self, at: str) -> Leads: ...
+    def title(self, address: str, at: str) -> str | None: ...
+    def stood(self, path: str, shape: Shape, address: str, credit: str, at: str) -> bool: ...
+    def since(self, address: str) -> str: ...
+    def step(self, commit: str) -> str: ...
+
+
+@dataclass(frozen=True)
+class Reading:
+    """How a Citation reads: its credit, or the question it is asked about by; `line`, the credit of the older line its line
+    is, empty for one the author wrote."""
+
+    credit: str
+    line: str
+    question: Callable[[Citation], Diagnostic] | None = None
+
+
+Readings = dict[tuple[str, int, int], Reading]
+"""By path, line and first column."""
+
+
+def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncommitted: set[tuple[str, int]],
+         refused: set[tuple[str, int]]) -> Readings:
+    """The reading of each Citation of the lines of `tree` that blame credits to no commit (`uncommitted`) or refuses, by
+    path and line, and of the lines alike to them; none for a line that keeps blame's answer."""
+    paths = sorted({path for path, _ in uncommitted | refused}, key=lambda path: path.encode("utf-8", "surrogateescape"))
+    texts = tree.read_many(paths)
+    out: Readings = {}
+    for path in paths:
+        file = _File(git, sections, tree, path)
+        for shape, held in file.lines(blobs[path], texts[path] or b"").items():
+            places = {(path, line) for line, _ in held}
+            if places & uncommitted or places & refused:
+                out.update(file.read(shape, held, bool(places & uncommitted), bool(places & refused)))
+    return out
+
+
+class _File:
+    """One citing file of the judged tree, read against the same file in the commits beneath it."""
+
+    def __init__(self, git: Git, sections: Sections, tree: Tree, path: str) -> None:
+        self.git, self.sections, self.tree, self.path = git, sections, tree, path
+        self.versions = Versions(git)
+        self._older: dict[tuple[str, str], Addressed] = {}
+        self._cited: dict[str, Addressed] = {}
+        self._git_lines: dict[tuple[str, str], dict[int, int]] = {}
+
+    def lines(self, oid: str, data: bytes) -> dict[Shape, list[tuple[int, list[Citation]]]]:
+        return shaped(data, self.sections.tokens(self.path, oid, lambda: data)[0])
+
+    def read(self, shape: Shape, held: list[tuple[int, list[Citation]]], uncommitted: bool, refused: bool) -> Readings:
+        """The readings of the lines `held` of one shape, one of which blame credits to no commit or refuses."""
+        sections = self.sections
+        judged, leads, merging = sections.uncommitted, sections.leads(sections.uncommitted), bool(sections.merging)
+        beneath = [commit for commit in (self.tree.commit, *sections.merging) if self._lines(commit, shape)]
+        alone = len(held) == 1 and bool(beneath) and len(self._lines(beneath[0], shape)) == 1
+        if alone and refused and not uncommitted and not merging:
+            row = replace(self._committed(beneath[0], shape)[0], number=held[0][0])
+            return self._readings(held, [row], lambda row, _: self._alike([row], row, 1))
+        if len(held) == 1 and beneath and merging and refused and not uncommitted:
+            address = tuple(token.address for token in held[0][1])
+            parents = [self._committed(commit, shape) for commit in beneath]
+            own = next((rows[0] for rows in parents if len(rows) == 1 and rows[0].addresses == address), None)
+            if own is not None:
+                return self._readings(held, [replace(own, number=held[0][0])], lambda row, _: self._alike([row], row, 1))
+        if not beneath or alone and not uncommitted or not alone and (
+                merging and not refused or len(held) == 1 and (merging or self.tree.kind == "commit")):
+            return {}
+        new = [Line(number, tuple(token.address for token in cited), (judged,) * len(cited)) for number, cited in held]
+        old = self._committed(beneath[0], shape)
+        if alone:
+            row = read_lone(old[0], new[0], leads, lambda was, to, now: not merging and entry_of(was) == entry_of(now)
+                            and sections.title(now, judged) is not None)
+            left = tuple(at for at in old[0].asked if row.addresses[at] == old[0].addresses[at])
+            return self._readings(held, [replace(row, asked=(*row.asked, *left))], lambda row, at: (
+                self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
+        parents = [old, *(self._committed(commit, shape) for commit in beneath[1:])]
+        against = partial(read_merge, parents) if merging else partial(read_rows, old)
+        rows = against(new, leads, judged, True)
+        if (gone := self._before_repair(rows, leads)) is None:
+            rows = settled(lambda lines: against(lines, leads, judged, True), new, leads, judged)
+        counts = Counter(row.since for row in rows if row.asked)
+        if gone is not None:
+            rows = [row if row.asked else replace(row, asked=tuple(
+                at for at, pair in enumerate(zip(row.addresses, repaired(row, leads))) if pair[0] != pair[1])) for row in rows]
+            return self._readings(held, rows, lambda row, at: self._alike(old, row, counts[row.since]) if row.since in counts
+                                  else partial(waits, to=repaired(row, leads)[at], line=gone))
+        return self._readings(held, rows, lambda row, _: self._alike(old, row, counts[row.since]))
+
+    @staticmethod
+    def _before_repair(rows: list[Line], leads: Leads) -> int | None:
+        """The first line whose section is gone and whose bytes the repair of another row would write."""
+        writes = {repaired(row, leads) for row in rows if not row.asked and repaired(row, leads) != row.addresses}
+        return next((row.number for row in rows if not row.asked and row.addresses in writes
+                     and None in map(leads, row.addresses, row.credits)), None)
+
+    def _readings(self, held: list[tuple[int, list[Citation]]], rows: list[Line],
+                  asks: Callable[[Line, int], Callable[[Citation], Diagnostic]]) -> Readings:
+        return {(self.path, number, token.start): Reading(row.credits[at], row.before, asks(row, at) if at in row.asked else None)
+                for (number, cited), row in zip(held, rows, strict=True) for at, token in enumerate(cited)}
+
+    def _lone(self, old: Line, row: Line, at: int) -> Callable[[Citation], Diagnostic]:
+        sections, commit = self.sections, self.tree.commit
+        was, credit = old.addresses[at], old.credits[at]
+        to = sections.leads(sections.uncommitted)(was, credit)
+        title = sections.title(sections.leads(commit)(was, credit) or was, commit) or sections.title(
+            to, sections.uncommitted) or was
+        return lambda citation: lone_question(citation, sections.title(row.addresses[at], sections.uncommitted) or "",
+                                              title, to)
+
+    def _alike(self, old: list[Line], row: Line, count: int) -> Callable[[Citation], Diagnostic]:
+        """The question about rows alike, by the commit it lasts from: the one that left it, or where no section moved
+        since `HEAD`, the one that moved them."""
+        sections = self.sections
+        judged, commit = sections.leads(sections.uncommitted), sections.leads(self.tree.commit)
+        moved = any(repaired(line, judged) != repaired(line, commit) for line in old)
+
+        def question(citation: Citation) -> Diagnostic:
+            since = row.since if row.since != sections.uncommitted else None
+            if since is None and not moved and not sections.merging:
+                since = sections.since(citation.address)
+            return rows_question(citation, sections.title(citation.address, sections.uncommitted), count,
+                                 None if since is None else sections.step(since))
+        return question
+
+    # -- the commits beneath
+
+    def _lines(self, commit: str, shape: Shape, path: str | None = None) -> list[tuple[int, tuple[str, ...]]]:
+        """The lines of the shape in `commit`, each its number and Addresses; `path`, the file's name there, by default its
+        own."""
+        path = path or self.path
+        if (commit, path) not in self._older:
+            data = self.sections.beneath(commit).read_many([path])[path]
+            tokens, self._git_lines[(commit, path)] = ([], {}) if data is None else self.sections.tokens(
+                path, self.git.object_oid("blob", data), lambda: data)
+            self._older[(commit, path)] = _addressed(shaped(data or b"", tokens))
+        return self._older[(commit, path)].get(shape, [])
+
+    def _committed(self, commit: str, shape: Shape) -> list[Line]:
+        """The lines of the shape in `commit`, credited: by blame, or by the history of the file where blame leaves
+        one refused there that is, or was in an older version, alike to another."""
+        lines, numbers = self._lines(commit, shape), self._git_lines[(commit, self.path)]
+        credited = self.sections.blamed(commit, self.path, [(numbers[number], addresses) for number, addresses in lines])
+        rows = [Line(number, addresses, credits) for (number, addresses), credits in zip(lines, credited)]
+        leads = self.sections.leads(commit)
+        if all(leads(address, credit) == address and self.sections.stood(self.path, shape, address, credit, commit)
+               for row in rows for address, credit in zip(row.addresses, row.credits)):
+            return rows
+        node = self.versions.newest(commit, self.path)
+        if node is None:
+            return rows
+        history = self._history(shape, [address for _, addresses in lines for address in addresses])
+        found = history.at(node)
+        if len(rows) == 1 and not history.several:
+            return rows
+        return [replace(row, number=number) for row, (number, _) in zip(found, lines, strict=True)]
+
+    def _history(self, shape: Shape, addresses: list[str]) -> Lists:
+        def ends(node: Node) -> bool:
+            return all(self.sections.behind(node[0], address) for address in addresses) and all(
+                credit != node[0] for line in self._written(shape, node) for credit in line.credits)
+        return Lists(self.versions, shape, partial(self._written, shape), self.sections.leads, ends)
+
+    def _written(self, shape: Shape, node: Node) -> list[Line]:
+        """The lines of the shape in the version `node`, each credited to it; a floor (ADR-6.2) that stands after it is
+        credited in its place with as many lines of the same Addresses as the floor holds."""
+        left: dict[str, Counter[tuple[str, ...]]] = {}
+        out = []
+        for number, addresses in self._cites(shape, node, self.versions.blob(node)):
+            taken: dict[str, bool] = {}
+
+            def held(floor: str) -> bool:
+                if floor not in taken:
+                    if floor not in left:
+                        left[floor] = Counter(found for _, found in self._lines(floor, shape, node[1]))
+                    taken[floor] = left[floor][addresses] > 0
+                    left[floor][addresses] -= 1
+                return taken[floor]
+
+            out.append(Line(number, addresses, tuple(self.sections.wrote(node[0], address, held) for address in addresses)))
+        return out
+
+    def _cites(self, shape: Shape, node: Node, oid: str) -> list[tuple[int, tuple[str, ...]]]:
+        if oid not in self._cited:
+            data = self.git.read_objects([oid])[oid][1]
+            self._cited[oid] = _addressed(shaped(data, self.sections.tokens(node[1], oid, lambda: data)[0]))
+        return self._cited[oid].get(shape, [])
+
+
+# -- the question ----------------------------------------------------------------------------------------------
+
+def _is(address: str, title: str | None) -> str:
+    return f"{address} is no section" if title is None else f'{address} is "{title}"'
+
+
+def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnostic:
+    """The question about a line of `HEAD` with no other alike: `title`, the section its Address holds now; `was`, the one
+    it cites in `HEAD`, which is at `to` now."""
+    address = citation.address
+    return Diagnostic("E-CITE-STALE", citation.location,
+                      f'{_is(address, title)} now, and in HEAD this line cites "{was}", which is at {to} now: nothing '
+                      "tells which one it means", to, address,
+                      f'if you meant "{was}": write {to}; if you meant "{title}": add to this line a word that no such '
+                      "line holds", path=citation.path)
+
+
+def waits(citation: Citation, to: str, line: int) -> Diagnostic:
+    """A row whose list is repaired once `line`, whose section is gone, no longer has the bytes that a repair writes."""
+    return Diagnostic("E-CITE-STALE", citation.location, f"{citation.address} cites a section that is at {to} now, and line "
+                      f"{line}, alike to it, cites one that Tessera cannot follow", to, citation.address,
+                      f"answer line {line} first", path=citation.path)
+
+
+def rows_question(citation: Citation, title: str | None, lines: int, step: str | None) -> Diagnostic:
+    """The question about `lines` lines alike, answered in one edit; `step` names the commit that leaves it, None for a
+    pending change."""
+    these = "this line" if lines == 1 else f"these {lines} lines"
+    on, end = ("on this line" if lines == 1 else f"on each of these {lines} lines"), ""
+    if step is None:
+        since = f"{_is(citation.address, title)} now, and nothing tells whether {these} {'was' if lines == 1 else 'were'} " \
+                "repaired since HEAD"
+    else:
+        since = f"{_is(citation.address, title)} now, and nothing tells whether {step} repaired {these}"
+        end = ", in a new commit"
+    return Diagnostic("E-CITE-STALE", citation.location, since, "a line that tells", citation.address,
+                      f"{on}, write the address you mean and a word that no such line holds{end}", path=citation.path)
