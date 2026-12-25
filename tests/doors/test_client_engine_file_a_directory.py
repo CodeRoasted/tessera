@@ -100,6 +100,9 @@ class Clone:
             assert not self.file.exists(), "a stopped engine left its file"
         self.state = state
         self.file.mkdir()
+        by = time.monotonic() + WAIT_SECONDS
+        while list(self.world.starts.glob("*.spawned")) and time.monotonic() < by:  # the engine's record takes its last name
+            time.sleep(0.05)
         self.started = self.starts()
         self.logged = self.log.read_bytes()
         self.began = time.monotonic()
