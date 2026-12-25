@@ -29,6 +29,13 @@ SHAPES = {
     "code": r"[A-Za-z]+[1-9][0-9]*",
     "token": r"[A-Za-z][A-Za-z0-9-]{0,31}",
 }
+_REVERSED = {
+    "number": r"(?:[0-9]*[1-9]\.)*[0-9]*[1-9]",
+    "section": r"(?:[a-z]?[0-9]*[1-9]\.)*[a-z]?[0-9]*[1-9]",
+    "code": r"[0-9]*[1-9][A-Za-z]+",
+    "token": r"[A-Za-z0-9-]{0,31}[A-Za-z]",
+}
+"""Each of `SHAPES`, read from its end."""
 
 
 PARAGRAPH = "paragraph"
@@ -272,6 +279,10 @@ def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
 class _Compiled:
     rule: LabelRule
     pattern: re.Pattern[str]
+    back: re.Pattern[str] | None = None
+    """For a rule at the end of a text, its pattern read from there: it finds where the match starts in one read, where a
+    search would read the text again from each character of it (ADR-draft-32c1f8-13.2.2). None too where a digit of the
+    syntax follows a padded number, whose width then says nothing from the end."""
 
 
 def _number_pattern(width: int) -> str:
@@ -285,20 +296,29 @@ def _number_pattern(width: int) -> str:
 def compile_rule(rule: LabelRule) -> _Compiled:
     """The rule's pattern: its literals, the label in its shape, and each identity field read for any entry, so that
     a node naming another entry matches and is refused rather than left unlabelled (ADR-4.2)."""
-    pieces = []
+    pieces, back = [], []
     for part in parse_syntax(rule.syntax):
         if isinstance(part, str):
             pieces.append(re.escape(part))
+            back.append(re.escape(part[::-1]))
         elif part.kind == "label":
             pieces.append(f"(?P<label>{SHAPES[rule.shape]})")
+            back.append(_REVERSED[rule.shape])
         elif part.kind == "id":
             pieces.append(f"(?P<prefix>{_PREFIX_FIELD})-(?P<n>{_NUMBER_FIELD})")
+            back.append("[0-9]*[1-9]-[A-Z0-9]{0,7}[A-Z]")
         elif part.kind == "PREFIX":
             pieces.append(f"(?P<prefix>{_PREFIX_FIELD})")
+            back.append("[A-Z0-9]{0,7}[A-Z]")
         else:
             pieces.append(f"(?P<n>{_number_pattern(part.width)})")
+            back.append(f"(?:[0-9]{{{part.width - 1},}}[1-9]|(?=[0-9]*[1-9])[0-9]{{{part.width}}})" if part.width
+                        else "[0-9]*[1-9]")
     body = "".join(pieces)
-    return _Compiled(rule, re.compile(body + r"\Z" if rule.at == "end" else body))
+    if rule.at != "end":
+        return _Compiled(rule, re.compile(body))
+    return _Compiled(rule, re.compile(body + r"\Z"), None if re.search(r"\{n:0[1-9]\}[0-9]", rule.syntax)
+                     else re.compile("".join(reversed(back))))
 
 
 @dataclass(frozen=True)
@@ -315,7 +335,10 @@ class LabelMatch:
 
 
 def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
-    if compiled.rule.at == "end":
+    if compiled.back is not None:
+        found = compiled.back.match(text[::-1])
+        match = compiled.pattern.match(text, len(text) - found.end()) if found is not None else None
+    elif compiled.rule.at == "end":
         match = compiled.pattern.search(text)
     else:
         match = compiled.pattern.match(text)
