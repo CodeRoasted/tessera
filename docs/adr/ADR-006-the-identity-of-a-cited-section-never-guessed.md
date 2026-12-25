@@ -26,7 +26,8 @@ stopped for editing a section nobody cites.
     - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as neither or both,
       `check` asks, and `tessr fix` leaves it.
     - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
-      ends on a wrong item unasked. Two changes in one commit can read as another one: the silent cases below.
+      ends on a wrong item unasked, but for a row written by another branch's numbers (below). Two changes in one commit
+      can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
     the tree is `HEAD`'s when the two are alike, in one file. The last element of a JSON list has no comma, so it is not
     alike to those above it. Each section that `HEAD`'s line cites is followed from `HEAD` to the tree.
@@ -158,8 +159,8 @@ stopped for editing a section nobody cites.
       parent can tell, or one that a parent holds with a question left.
     - Where no parent says anything of a Citation in a line that one of them holds alike, the merge's author wrote it,
       as from the Address of one side and the words of the other. It is asked about where its Address held another
-      section in one of the parents. Elsewhere it means what its Address holds there, as every Citation of a new line
-      does.
+      section in one of the parents than it holds in the merge. Elsewhere it means what its Address holds there, as
+      every Citation of a new line does.
 
     No parent wins for being the first, nor for holding the same lines, so a merge made from either branch gives the
     same answer. Git can take one side's line with no conflict where the two sides mean two sections by it. A repair
@@ -192,8 +193,8 @@ stopped for editing a section nobody cites.
     - **A question about rows is answered in part.** The rows left are read again, and can read as repaired, or as they
       were.
     - **The author of a merge writes the Address of one side with the words of the other,** and the line has the bytes
-      of the other side's own, as it was or as repaired. It is read as that side's. A question there would meet every
-      line rightly repaired in a merge where both sides moved items. It ended wrong in 3 lists of 2,009 merges drawn.
+      of the other side's own, as it was or as repaired. It is read as that side's. A question there would also meet
+      lines rightly repaired in a merge. It ended wrong in 3 lists of 2,009 merges drawn.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
@@ -201,8 +202,10 @@ stopped for editing a section nobody cites.
     **One change can read so too: a row written by the numbers of another branch.** Main moves an item, and a branch
     that does not hold the move writes a row for it, or gives a row another Address. A merge keeps the branch as a
     parent, and tells. A squash, a cherry-pick or a patch leaves a commit where the item stands at one place before and
-    after, and the row reads as an author's choice. A question there would meet every row that an author adds. The way
-    out is on the branch: merge the Default branch into it and run `tessr fix` before the squash.
+    after, and the row reads as an author's choice. A question there would meet every row that an author adds. For a
+    squash, the way out is on the branch: before it, merge the Default branch into the branch, run `tessr fix` and
+    answer what is asked, and do it again if the Default branch moves. For a cherry-pick or a patch, the author checks
+    the rows it adds.
 
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
