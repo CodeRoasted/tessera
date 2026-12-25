@@ -310,7 +310,7 @@ if "tessr.engine.engine" in _sys.orig_argv:
                 continue
             seen.add(id(one))
             if isinstance(one, (str, bytes, bytearray)):
-                text = one.encode("utf-8", "surrogateescape") if isinstance(one, str) else bytes(one)
+                text = one.encode("utf-8", "surrogatepass") if isinstance(one, str) else bytes(one)
                 if wanted in text:
                     found.append(type(one).__name__ + " of " + str(len(one)))
             else:

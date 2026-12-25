@@ -77,7 +77,7 @@ def test_root_is_told_to_run_as_the_owner_before_anything_is_written(two, git):
         two.kill_engines()
         assert (two.tree(clone), engines) == (before, []), f"{argv}: a file or an engine left in the clone: {said}"
         told_the_owner(two, said, clone)
-    trusted(two, clone, clone.with_name("clone.git"))
+    trusted(two, clone, clone.with_name(f"{clone.name}.git"))
     assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env)), "root's own answer, once it ran the command"
 
 

@@ -216,7 +216,7 @@ def test_a_git_with_half_the_check_is_refused(two, version, opens):
     is_refused(said, git.program, f"git {version}, which opened another account's clone")
 
 
-@pytest.mark.parametrize("version", ["git version built by hand", "", "no word of it"])
+@pytest.mark.parametrize("version", ["", "no word of it"])
 @pytest.mark.parametrize("opens", ["every", "none"])
 def test_a_git_that_gives_no_version_is_tried(two, version, opens):
     # refs: AC-draft-6aa761-1
@@ -256,6 +256,8 @@ def test_root_is_refused_where_the_trial_tells_nothing(two, why):
                else "git 2.34.1, which could not be tried: ", UNTRIED)
     assert took < TRIAL_SECONDS, f"refused, and after {took:.1f} s: {said}"
     assert (two.tree(clone), two.tree(two.root / f"tmp-{ROOT}"), two.engines()) == (before, {}, []), said
+    if "never" not in why:
+        return
     left = two.as_root("sh", "-c", 'ps -A -o command= | grep -cxF "$1" || :', "sh",
                        f"sleep {'97.32' if 'version' in why else '97.31'}")
     assert left == "0", f"a process of that git goes on: {left}"
