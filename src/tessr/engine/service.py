@@ -9328,7 +9328,7 @@ class Service:
     def _here(self, state: DesiredState) -> DesiredState:
         """The configuration that `check` judges the working tree by (UGD-7.1), which spells the ids it prints there;
         `state`, the Desired state, where the working tree changes nothing of it, or holds one that cannot be read."""
-        ours = WorktreeTree(self.git, "worktree", head_commit(self.git)).read(REGISTRIES_FILE)
+        ours = ownfiles.held(self.worktree, REGISTRIES_FILE)
         landed = f"{state.coordinate}:{REGISTRIES_FILE}"
         if state.coordinate is None or ours is None or ours == self.git.read_paths([landed])[landed]:
             return state

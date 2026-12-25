@@ -3017,7 +3017,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     waiting = names.next_of if names is not None else lambda member: None
 
     def possible(member: str) -> list[EntryState]:
-        return [entry for entry in unbound if names is None or names.offers(entry.row.number, member)]
+        """The unbound entries that the file may be: several, where no text tells them apart, else the one that its title does
+        not tell apart either."""
+        several = [entry for entry in unbound if names is None or names.offers(entry.row.number, member, titles=False)]
+        return several if len(several) > 1 or names is None else \
+            [entry for entry in several if names.offers(entry.row.number, member)]
 
     def relinked(entry: EntryState, member: str) -> str:
         return f"tessr relink {entry.entry_id} {operand(member)}" if titles is None else titles.relink(entry.row.number, member)
@@ -3046,7 +3050,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if stated is not None:
             entry = by_number.get(stated)
             if not registry.is_file and (stated in released if entry is None
-                                         else entry not in possible(member)):
+                                         else names is not None and not names.offers(stated, member)):
                 return renaming_next(member)
             return relinked(entry, member) if entry is not None else f"tessr adopt {path} --plan"
         named = None if registry.is_file else \

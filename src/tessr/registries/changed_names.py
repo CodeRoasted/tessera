@@ -15,6 +15,7 @@ document while that entry's file holds another text (`ChangedNames.beside`), and
 from __future__ import annotations
 
 import heapq
+from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Iterable
@@ -191,25 +192,29 @@ class ChangedNames:
         entry = self.judgement.entries.get(number)
         return entry is not None and entry.state == FOLLOWED and (entry.path == path or self.beside.get(path) == number)
 
-    def offers(self, number: int, path: str) -> bool:
+    def offers(self, number: int, path: str, titles: bool = True) -> bool:
         """Whether a `next:` may offer entry `number` the file at `path`: no file that holds another entry's document
-        and not its own, none that the branch did not create, and none but a file that holds its own where one does."""
+        and not its own, none that the branch did not create, and none but a file that holds its own where one does. A
+        document is known by its text alone without `titles`: a choice that asks which of several entries it is."""
         if self.reading is None:
             return True
-        if path in self.inherited or self.judgement.owner(path) not in (None, number):
+        recorded = self.judgement.recorded
+        if path in self.inherited or (self.judgement.owner(path) not in (None, number) if titles
+                                      else recorded.text_of_another(number, self.reading.blobs[path])):
             return False
         blob = self.reading.blobs.get(path)
-        others = {other for other, paths in self.stands.items() if path in paths} \
+        others = {other for other, paths in self.stands.items() if path in paths and (titles or other in self.members)} \
             | {other for other, text in self.texts.items() if text == blob}
-        own = self._own_files(number)
-        return (not own or path in own) and (not others or number in others or self.judgement.recorded.holds(number, blob))
+        own = self._own_files(number, titles)
+        return (not own or path in own) and (not others or number in others or recorded.holds(number, blob))
 
-    def _own_files(self, number: int) -> list[str]:
+    def _own_files(self, number: int, titles: bool) -> list[str]:
         """The files that hold the document of entry `number`: those of a change of names, else the unregistered files
         that are its by the record."""
-        return self.stands.get(number) or [path for path in self.judgement.unregistered
-                                           if self.judgement.recorded.holds(number, self.reading.blobs[path])
-                                           or self.judgement.owner(path) == number]
+        stands = self.stands.get(number) if titles or number in self.members else None
+        return stands or [path for path in self.judgement.unregistered
+                          if self.judgement.recorded.holds(number, self.reading.blobs[path])
+                          or titles and self.judgement.owner(path) == number]
 
     @cached_property
     def inherited(self) -> frozenset[str]:
@@ -300,7 +305,10 @@ class ChangedNames:
         here = {path: reading.blobs[path] for path in judgement.unregistered if path not in self.documents
                 and path not in judgement.stated_pending and path not in judgement.earlier_files
                 and path not in self.inherited}
-        return {**self._recorded_beside(here), **self._landed_beside(here)} if here else {}
+        if not here or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate \
+                and not _untold(judgement):
+            return {}
+        return {**self._recorded_beside(here), **self._landed_beside(here)}
 
     def _recorded_beside(self, here: dict[str, str]) -> dict[str, int]:
         """Those of the files `here` whose text is recorded for one entry that stands at another document, where the
@@ -543,14 +551,26 @@ def _crossed(judgement: Judgement) -> bool:
     """Whether the Ledger says that the file of a bound entry is the document of another one, which is not at its own."""
     changed = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
     blobs = judgement.tree.blobs(list(changed.values()))
-    for number, path in changed.items():
-        if judgement.entries[number].row.blob == blobs[path] \
-                or not judgement.recorded.of_another(number, blobs[path], lambda path=path: judgement.tree.read(path)):
+    for number, path in _untold(judgement).items():
+        if not judgement.recorded.of_another(number, blobs[path], lambda path=path: judgement.tree.read(path)):
             continue
         owner = judgement.owner(path)
         if owner in judgement.entries and (changed.get(owner) is None or judgement.owner(changed[owner]) != owner):
             return True
     return False
+
+
+def _untold(judgement: Judgement) -> dict[int, str]:
+    """The entries whose file the Ledger's head does not say to be their document, with that file: its text is not the one
+    recorded there, and its title not the one of that text, or one that another such entry has or had."""
+    held = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
+    blobs = judgement.tree.blobs(list(held.values()))
+    changed = {number: path for number, path in held.items() if judgement.entries[number].row.blob != blobs[path]}
+    titles = {number: (_title(judgement, path), judgement.recorded.title(judgement.entries[number].row.blob))
+              for number, path in changed.items()}
+    shared = Counter(title for pair in titles.values() for title in set(pair))
+    return {number: path for number, path in changed.items()
+            if not (now := titles[number][0]) or now != titles[number][1] or shared[now] > 1}
 
 
 def _own_documents(reading: Reading) -> Base:
