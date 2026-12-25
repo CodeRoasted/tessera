@@ -115,17 +115,10 @@ class Linked(Misplaced):
     """A link in the place of a file."""
 
 
-def _mending(path: str, line: str) -> str:
-    """`line`, which names `path`, for the owner of the clone; for a name that breaks a line, which could add one of its own
-    to what root reads, the command alone."""
-    return repair(line) if path.isprintable() else \
-        "run it as an account that is not root" if CLONE.owner == ROOT else f"run it as {account(CLONE.owner)}"
-
-
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
                    f"a {kind} of the clone", f"{path} is a symbolic link",
-                   _mending(path, f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
+                   repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
     return (Linked if kind == "file" else Misplaced)(refused.diagnostics[0])
 
 
@@ -150,7 +143,7 @@ def _open_to_owner(root: Folder, found: os.stat_result, everyone: int, group: in
 def _no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
     refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
-                   _mending(path, f"move {operand(path)} out of the way, then run the command again"))
+                   repair(f"move {operand(path)} out of the way, then run the command again"))
     return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 

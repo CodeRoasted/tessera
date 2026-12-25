@@ -72,6 +72,37 @@ def read_bytes(path: Path, anew: bool = False) -> bytes:
     return read[0]
 
 
+TRUST_BYTES = 1 << 20
+SIGNATURE_BYTES = 1 << 16
+KNOWLEDGE_BYTES = 1 << 30
+"""The most that is read of a trust file, of a signature and of a Knowledge base file, which another account may have put in
+a folder found above the current one: far above what each holds."""
+
+
+def read_plain(path: Path, limit: int) -> bytes:
+    """The bytes of the regular file that `path` leads to, `limit` at most, the read retried as `read_bytes` is. A pipe, a
+    device or a longer file is an `OSError`, asked of what was opened, with no wait and nothing more read."""
+    def content() -> bytes:
+        fd = os.open(path, os.O_RDONLY | BINARY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0))
+        try:
+            mode = os.fstat(fd).st_mode
+            if stat.S_ISDIR(mode):
+                raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), str(path))
+            if not stat.S_ISREG(mode):
+                raise OSError(errno.EINVAL, "not a regular file", str(path))
+            with open(fd, "rb", closefd=False) as file:
+                data = file.read(limit + 1)
+        finally:
+            os.close(fd)
+        if len(data) > limit:
+            raise OSError(errno.EFBIG, f"more than {limit} bytes", str(path))
+        return data
+
+    read: list[bytes] = []
+    _retried(lambda: read.append(content()))
+    return read[0]
+
+
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
     with suppress(FileNotFoundError), opened.spot(path) as at:

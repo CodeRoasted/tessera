@@ -25,7 +25,7 @@ from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
 from ..foundation import denied, cloneowner
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, visible
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
@@ -56,7 +56,7 @@ def quoted(value: object) -> str:
 def bare(text: str) -> str:
     """`text` as it reads when it holds no control character, else as a JSON string: a path or a method the client's
     message carries, written as the person knows it while it cannot break a line."""
-    return quoted(text) if any(ord(char) < 0x20 or ord(char) == 0x7f for char in text) else text
+    return visible(quoted(text)) if "\t" in text or visible(text) != text else text
 
 
 def milliseconds(seconds: float) -> int:
@@ -107,7 +107,7 @@ class DoorLog:
         except TesseraError as refusal:
             return cls(door, None, refusal.diagnostics[0].message, None, terminal), None
         if found is None:
-            return cls(door, None, f"{cwd.as_posix()} is in no git working tree", None, terminal), None
+            return cls(door, None, f"{visible(cwd.as_posix())} is in no git working tree", None, terminal), None
         clone, git_dir = found
         path = git_dir / "tessera" / f"{door}.log"
         try:
@@ -131,7 +131,7 @@ class DoorLog:
     def notice(self, head: tuple[str, str]) -> None:
         """On a terminal, the door's three lines on standard error (UGD-5): `head`, what it is and how to stop it,
         then where its log is, or why it has none."""
-        shown = f"log: {self.path.as_posix()}" if self.path is not None else f"log: none, {self.absent}"
+        shown = f"log: {visible(self.path.as_posix())}" if self.path is not None else f"log: none, {self.absent}"
         with self.lock:
             sys.stderr.write("".join(f"{line}\n" for line in (*head, shown)))
             sys.stderr.flush()
@@ -176,7 +176,7 @@ class DoorLog:
         """The log at `path` cannot be written: the door goes on without it and never writes it again, the failure told
         once (`tell`), `, from now on` once the log has taken a line of this process (UGD-5)."""
         reason = (exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else exc.diagnostics[0].expected + " is needed"
-        self.absent = f"{path.as_posix()} cannot be written ({reason})"
+        self.absent = f"{visible(path.as_posix())} cannot be written ({reason})"
         self.untold = f"{self.absent}, from now on" if self.wrote else self.absent
 
     def tell(self) -> None:

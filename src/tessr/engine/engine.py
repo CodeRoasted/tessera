@@ -36,7 +36,7 @@ from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import environment as environments
 from ..foundation import acted, denied, gitio
 from ..foundation.environment import Caller, Environment, caller, serve_callers
-from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent
+from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, recorded, sent, visible
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp, trace, trace_without_text
@@ -379,32 +379,38 @@ class Engine:
     # -- the serial queue ---------------------------------------------------------
 
     def worker(self) -> None:
-        while True:
-            job, future, progress = self.queue.get()
-            asker = progress.caller
-            if isinstance(job, Stop):
-                with self.activity_lock:
-                    self.stopping = True
-                self.connections.stop()
-                print(f"tessr engine {os.getpid()}: stopping, {job.cause}", file=sys.stderr, flush=True)
-                future.set_result({})
-                for _, queued, _ in self.queue.close():
-                    queued.set_exception(_stopping_error())
-                self._start(self._stop_when_replied)
-                return
-            if isinstance(job, MintRequest):
-                self._mint_group([(job, future, progress)] + self.queue.take_mints(asker))
-                continue
-            self.serving = [progress]
-            try:
-                with _as_asked(asker), deriving(self._derived(self.serving)):
-                    future.set_result(self._effect(lambda: self._run_side_effect(job, progress), progress))
-            except BaseException as exc:
-                future.set_exception(exc)
-            finally:
-                self.serving = []
-                progress.done()
-                self._ended()
+        while self._next_served():
+            pass
+
+    def _next_served(self) -> bool:
+        """Serve the queue's next item; False once it stops the engine. In a call of its own: what a request brought, its
+        caller's variables, is held by nothing of the worker's while it waits for the next (ADR-3.2.2, *Secrets*)."""
+        job, future, progress = self.queue.get()
+        asker = progress.caller
+        if isinstance(job, Stop):
+            with self.activity_lock:
+                self.stopping = True
+            self.connections.stop()
+            print(f"tessr engine {os.getpid()}: stopping, {visible(job.cause)}", file=sys.stderr, flush=True)
+            future.set_result({})
+            for _, queued, _ in self.queue.close():
+                queued.set_exception(_stopping_error())
+            self._start(self._stop_when_replied)
+            return False
+        if isinstance(job, MintRequest):
+            self._mint_group([(job, future, progress)] + self.queue.take_mints(asker))
+            return True
+        self.serving = [progress]
+        try:
+            with _as_asked(asker), deriving(self._derived(self.serving)):
+                future.set_result(self._effect(lambda: self._run_side_effect(job, progress), progress))
+        except BaseException as exc:
+            future.set_exception(exc)
+        finally:
+            self.serving = []
+            progress.done()
+            self._ended()
+        return True
 
     def _ended(self) -> None:
         """An operation ended: every request that waits behind it on the queue is told (ADR-3.4), so a client waits for
@@ -527,7 +533,7 @@ class Engine:
             if not self.displaced or self.stopping:
                 return
             self.stopping = True
-        print(f"tessr engine {os.getpid()}: {self.clone[1]} no longer names the directory this engine started in; "
+        print(f"tessr engine {os.getpid()}: {visible(str(self.clone[1]))} no longer names the directory this engine started in; "
               "stopping", file=sys.stderr, flush=True)
         self.queue.put((Stop(f"{self.clone[1]} no longer names its directory"), Future(), Progress.own("shutdown")))
 
@@ -697,12 +703,12 @@ class Engine:
         """A peer closed its connection before the answer to its admitted request was written: one line naming
         the method, the routed path, the status and the error, no traceback."""
         print(f"tessr engine {os.getpid()}: a client closed its connection before the {status} answer to {method} "
-              f"{path} was written ({_error_name(error)})", file=sys.stderr, flush=True)
+              f"{visible(path)} was written ({_error_name(error)})", file=sys.stderr, flush=True)
 
     def body_cut(self, method: str, path: str, error: str) -> None:
         """An admitted request whose body was not read whole, never served: one line naming the method, the
         routed path and the error, no traceback."""
-        print(f"tessr engine {os.getpid()}: the body of a request to {method} {path} was not read whole ({error}); "
+        print(f"tessr engine {os.getpid()}: the body of a request to {visible(method)} {visible(path)} was not read whole ({error}); "
               "it was not served", file=sys.stderr, flush=True)
 
     def watch_connections(self) -> None:
@@ -1916,7 +1922,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
             service.index.sweep_temporaries()
             service.index.prune(started)
         except TesseraError as refusal:  # a link in root's way: the command that writes there is refused, and says it
-            print(f"tessr engine {os.getpid()}: index not pruned: {refusal.diagnostics[0].found}", file=sys.stderr, flush=True)
+            print(f"tessr engine {os.getpid()}: index not pruned: {visible(refusal.diagnostics[0].found)}", file=sys.stderr, flush=True)
         service.renew_views()
 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
@@ -2052,13 +2058,13 @@ class _ServingLog:
             if self._held is not None:
                 self._held.append(line)
                 return
-        print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True)
+        print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
 
     def serving(self) -> None:
         with self._lock:
             held, self._held = self._held or [], None
         for line in held:
-            print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True)
+            print(f"tessr engine {os.getpid()}: {visible(line)}", file=sys.stderr, flush=True)
 
 
 class LateReaders:

@@ -58,7 +58,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.environment import Pauses, Unnamed, author_date, caller, carried
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, escaped, fail, operand, visible,
                                  from_folder, quoted, sent)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, objectview, wire
@@ -2256,7 +2256,7 @@ class Service:
                     cloneowner.store(path)
                 objectview.clear(path)
             except TesseraError as refusal:  # root's: the command that needs the store is refused, and says it
-                print(f"tessr engine {os.getpid()}: views not deleted: {refusal.diagnostics[0].found}", file=sys.stderr,
+                print(f"tessr engine {os.getpid()}: views not deleted: {visible(refusal.diagnostics[0].found)}", file=sys.stderr,
                       flush=True)
         try:
             foreign_scopes.forget_failures(git_dir)
@@ -5185,8 +5185,6 @@ class Service:
         self._level_marks(state, _by_key(held["ledgers"], namespaces["ledgers"]))
 
         def fetch() -> dict[str, str]:
-            if is_root():  # git writes this one by its path, through a link
-                refuse_misplaced([self.git.git_path("FETCH_HEAD")])
             fetched = self.git.run(*ledger.fetch_argv(remote, branch))
             if fetched.returncode != 0:
                 raise _unreached(remote, "fetching the default branch and the ledgers failed" if branch

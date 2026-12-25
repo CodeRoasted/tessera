@@ -1454,23 +1454,24 @@ class Diagnostic:
         number (`(removed)`, `(released)` for those states, ADR-26.2.24.2), `(retired; superseded by <last>)`
         when the ledger names its successor, `<last>` the chain's last hop. The first line is one
         line ending in one period, whatever each part quotes: a `found` of several lines, as git's own words often are, or a
-        path that holds a line feed, is folded by `one_line`, and no period is added after one that already ends in one."""
-        found = one_line(self.found)
+        path that holds a line feed, is folded by `one_line` or shows it as its escape, as each character that a terminal obeys
+        (`visible`), and no period is added after one that already ends in one."""
+        found = visible(one_line(self.found))
         end = "" if found.endswith(".") else "."
-        lines = [f"tessr: error[{self.code}]: {one_line(self.location)}: {one_line(self.message)}; "
-                 f"expected {one_line(self.expected)}, found {found}{end}"]
+        lines = [f"tessr: error[{self.code}]: {visible(self.location)}: {visible(self.message)}; "
+                 f"expected {visible(self.expected)}, found {found}{end}"]
         commands = [item for item in self.suggestions if item["why"] == COMMAND_SUGGESTION]
-        lines += [f"  did you mean: {item['address']}" for item in commands]
+        lines += [f"  did you mean: {visible(item['address'])}" for item in commands]
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
                 shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command else f"  did you mean: {shown}")
-                named = _named(item)
+                lines.append(f"  did you mean: {command} {operand(shown)}" if command else f"  did you mean: {visible(shown)}")
+                named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
-        lines.append(f"  next: {self.next}")
+        lines.append(f"  next: {visible(self.next)}")
         if self.after:
-            lines.append(self.after)
+            lines.append(visible(self.after, lines=True))
         return "\n".join(lines)
 
 
@@ -1492,7 +1493,7 @@ _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 def operand(word: str) -> str:
     """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
-    return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
+    return word if _SHELL_SPECIAL.search(word) is None and visible(word) == word else quoted(word)
 
 
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
@@ -1507,8 +1508,42 @@ def command(verb: str, operands: Iterable[str], *options: str) -> str:
 def quoted(word: str) -> str:
     """`word` quoted as one operand of a suggested command, whatever it holds: between double quotes, the form a
     declared name takes in a suggestion, unless a character of it stays special there, else in the single-quoted form
-    of `shlex.quote`."""
+    of `shlex.quote`; one that holds a line feed or a character that a terminal obeys, in the form of `$'…'`, which bash, zsh
+    and ksh read, so that it adds no line to what is printed."""
+    if visible(word) != word:
+        return "$'" + visible(word.replace("\\", "\\\\").replace("'", "\\'")) + "'"
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
+
+
+_UNSEEN = re.compile("\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]")
+"""What a terminal obeys or hides in place of showing it: a control character, but a tab and the end of a line, and a mark
+that turns the direction of the text or ends a line that no line feed ends."""
+
+
+def visible(text: str, lines: bool = False) -> str:
+    """`text`, which may come from outside, a path, a name or git's words, as it may be printed: each character that a
+    terminal obeys written as its escape, so that nothing in it writes a line of Tessera's or hides one. `lines`: a text whose
+    own lines are kept, such as a diff; else a line feed is an escape too."""
+    shown = _UNSEEN.sub(lambda found: f"\\x{ord(found[0]):02x}" if found[0] < "\x80" else f"\\u{ord(found[0]):04x}", text)
+    return shown if lines else shown.replace("\r", "\\r").replace("\n", "\\n")
+
+
+_ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
+                          "target", "source", "name", "title", "remote", "branch", "url", "prefix", "key", "registry", "id", "address",
+                          "next", "apply", "command"})
+"""The fields of an answer that hold a path, a name, an address or a command."""
+
+
+def shown_answer(answer: Any, field: str = "") -> Any:
+    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path, a
+    name or a command. The JSON form prints the answer itself."""
+    if isinstance(answer, str):
+        return visible(answer, lines=field not in _ON_ONE_LINE)
+    if isinstance(answer, dict):
+        return {visible(key) if isinstance(key, str) else key: shown_answer(value, key) for key, value in answer.items()}
+    if isinstance(answer, (list, tuple)):
+        return type(answer)(shown_answer(item, field) for item in answer) if type(answer) in (list, tuple) else answer
+    return answer
 
 
 def escaped(text: str) -> str:

@@ -27,6 +27,8 @@ from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any
 from .export import sidecar
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
+from ..foundation.errors import visible
+from ..foundation.runtime import SIGNATURE_BYTES, TRUST_BYTES, read_plain
 
 
 def signature_path(file: Path) -> Path:
@@ -59,7 +61,7 @@ def verify(args: argparse.Namespace) -> int:
     trust = None
     if args.trust is not None:
         try:
-            trust_bytes = Path(args.trust).read_bytes()
+            trust_bytes = read_plain(Path(args.trust), TRUST_BYTES)
         except OSError as cause:
             raise refused("E-KB-TRUST", args.trust, "the trust file cannot be read", "a readable trust.toml",
                           cause.strerror or type(cause).__name__, "name the trust file with --trust") from None
@@ -77,14 +79,14 @@ def verify(args: argparse.Namespace) -> int:
     if isinstance(held, Merged):
         record = merged_record(args.file, held, trust, file.name if of_folder else None)
         sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else merged_text(record))
+                         else visible(merged_text(record), lines=True))
         return 0
     stamp = held.manifest.get("stamp") if isinstance(held.manifest.get("stamp"), dict) else {}
     named = None
     if trust is not None:
         sig = signature_path(file)
         try:
-            signature = sig.read_bytes()
+            signature = read_plain(sig, SIGNATURE_BYTES)
         except FileNotFoundError:
             signature = None
         except OSError as cause:
@@ -101,7 +103,7 @@ def verify(args: argparse.Namespace) -> int:
               "commit": stamp.get("commit"), "committed": stamp.get("committed"), "view": stamp.get("view"),
               "publisher": named}
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else record_text(record))
+                     else visible(record_text(record), lines=True))
     return 0
 
 

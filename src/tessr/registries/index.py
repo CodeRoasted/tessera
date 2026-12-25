@@ -83,6 +83,7 @@ from typing import Any, Callable, Iterator
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation import clonefiles, environment
+from ..foundation.errors import visible
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, remove, remove_tree, rename, freshen, write_atomic
 from ..foundation.opened import make_folder
@@ -414,7 +415,7 @@ class DerivedIndex:
             try:
                 rename(self.folder / name, target)
             except OSError as exc:
-                print(f"tessr engine {os.getpid()}: index/{name} not pruned: {exc}", file=sys.stderr, flush=True)
+                print(f"tessr engine {os.getpid()}: index/{visible(name)} not pruned: {visible(str(exc))}", file=sys.stderr, flush=True)
                 continue
             doomed.append(target)
         due = self._age_pass_due()

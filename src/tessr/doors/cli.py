@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted, shown_answer, visible,
                                  rendered)
 from ..foundation.errors import command as suggested
 from ..foundation.gitio import INDEX_FILE_ENV, Git
@@ -1709,7 +1709,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
-        print(offline_notice(remote, colour.out))
+        print(offline_notice(visible(remote), colour.out))
     if adopted.get("unjudged") is True:
         return EXIT_OK
     code = _print(adopted, "adopt", False, colour)
@@ -1831,7 +1831,7 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     try:
         while True:
             _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
-            asked = payload.get("ask")
+            asked = shown_answer(payload.get("ask"))
             if "question" in payload:
                 return _started(client, "/v1/init", {**body, "answers": answers}, payload, "init", args, colour)
             if asked is None:
@@ -1882,7 +1882,7 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     sys.stdout.flush()
     typed, said = Answers(), {"answered": [], "returned": []}
     while "question" in payload:
-        print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
+        print(f"{visible(payload['question'], lines=True)} ", end="", file=sys.stderr, flush=True)
         try:
             line = typed.line()
         except KeyboardInterrupt:
@@ -1897,7 +1897,7 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
         else:
             _, payload = client.request("POST", path, {**body, **said, "asks": False})
     if "steps" in payload:
-        return _init_printed(payload, colour, args.verbose, printed=len(done))
+        return _init_printed(shown_answer(payload), colour, args.verbose, printed=len(done))
     return _print(payload, command, False, colour, getattr(args, "verbose", False))
 
 
@@ -1931,7 +1931,7 @@ def _prompted_restore(client: Client, args: argparse.Namespace, colour: _Colour)
     if "error" in payload:
         return _print(payload, "ledger restore", False, colour)
     print(_human("ledger restore", {**payload, "next": []}, colour.out))
-    print(colour.out.span(RED, f"type the registry's key ({payload['registry']}) to apply this restore: "), end="",
+    print(colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "), end="",
           flush=True)
     typed = _typed_line()
     if typed is None:
@@ -1966,11 +1966,12 @@ def _asked_agents(client: Client, args: argparse.Namespace, colour: _Colour) -> 
     typed = Answers()
     try:
         for question in payload["questions"]:
+            shown = shown_answer(question)
             if question["path"] in given:
                 continue
-            print(question["diff"], end="")
+            print(shown["diff"], end="")
             while True:
-                print(f"{question['prompt']} ", end="", flush=True)
+                print(f"{shown['prompt']} ", end="", flush=True)
                 line = typed.line()
                 if line == "":
                     print()
@@ -2012,7 +2013,7 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
     try:
         while True:
             _, payload = client.request("POST", "/v1/declare", _declare_body(args, client.worktree, answers))
-            asked = payload.get("ask")
+            asked = shown_answer(payload.get("ask"))
             if asked is None:
                 return _print(payload, "setup declare", False, colour, args.verbose)
             del answers[asked["answered"]:]
@@ -2060,7 +2061,7 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
     print(_human("ledger purge", payload, colour.out))
-    for line in floor_notices(payload, colour.out):
+    for line in floor_notices(shown_answer(payload), colour.out):
         print(line)
     print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
     typed = _typed_line()
@@ -2183,7 +2184,7 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
     print(_human("setup clear", payload, colour.out))
-    print(colour.out.span(RED, f"type the project's name ({payload['project']}) to apply this clear: "), end="",
+    print(colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "), end="",
           flush=True)
     typed = _typed_line()
     if typed is None:
@@ -2548,7 +2549,8 @@ def _fetch_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
     """`payload`, the answer to `command`, as text; `verbose`, a stamped command's stamp in full (ADR-26.2.20);
-    `debt`, how `check`'s `debt:` line reads (`_check_summary`)."""
+    `debt`, how `check`'s `debt:` line reads (`_check_summary`). What it holds from outside is `visible`."""
+    payload = shown_answer(payload)
     text = _text(command, payload, paint, verbose, debt)
     if command == "resolve" and not verbose:
         scoped = f"\n{payload['scope_stamp']}" if "scope_stamp" in payload else ""
@@ -4507,7 +4509,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
             if as_json:
                 print(canonical_json({"engine": "not running", "worktree": worktree}).decode("utf-8"))
             else:
-                print(f"no engine running for {worktree}\n"
+                print(f"no engine running for {visible(worktree)}\n"
                       "  the next command that needs one starts it; nothing needs starting by hand")
             return EXIT_OK
         endpoint = client.endpoint()
@@ -4517,7 +4519,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
                 print(canonical_json({"engine": "another build", "worktree": worktree, "build": build,
                                       "client_build": build_digest()}).decode("utf-8"))
             else:
-                print("\n".join([f"engine running for {worktree}, of another build",
+                print("\n".join([f"engine running for {visible(worktree)}, of another build",
                                  f"  {'its build':<13}{build[:BUILD_HEX]}",
                                  f"  {'this tessr':<13}{build_digest()[:BUILD_HEX]}",
                                  "  the next command that needs the engine stops it and starts one of this build"]))
@@ -4527,7 +4529,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
             _, payload = response
             if as_json or "error" in payload:
                 return _print(payload, "system engine status", as_json, colour)
-            print(_engine_text(payload))
+            print(_engine_text(shown_answer(payload)))
             return EXIT_OK
 
 
@@ -4789,7 +4791,9 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
     (AC-368), and both exit with the judgement's code; `check` prints its verdict first, written before any finding
     (ADR-26.2.13), and with a `selection` (`--code`, `--path`) only the findings it selects, the verdict counting them
-    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5)."""
+    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5). A text holds nothing from
+    outside that a terminal obeys (`shown_answer`)."""
+    payload = payload if as_json else shown_answer(payload)
     if command == "fix" and "error" not in payload and not payload["plan"]:
         if as_json:
             print(canonical_json(payload).decode("utf-8"))
@@ -4847,7 +4851,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
-            for line in floor_notices(payload, colour.out):
+            for line in floor_notices(shown_answer(payload), colour.out):
                 print(line)
         return payload["exit"]
     if as_json:
@@ -5380,7 +5384,7 @@ def _run(argv: list[str] | None) -> int:
                                            **clone_header(located.clone)}, located.kb,
                         git_dir=located.git_dir)
         if located.clone is not None and not args.json:
-            print(f"clone: {located.clone}, below this folder", flush=True)
+            print(f"clone: {visible(located.clone)}, below this folder", flush=True)
         if command == "system engine status":
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":

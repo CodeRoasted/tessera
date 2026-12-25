@@ -198,7 +198,7 @@ def _git_dir_told(link: Path) -> str:
     """What the file `.git` of a linked worktree or a submodule says, in a folder that no one has opened yet: a regular file
     alone is read, since a named pipe there would hold the command."""
     with open(os.open(link, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
-        return os.fsdecode(file.read()).partition("gitdir:")[2].strip() if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else ""
+        return os.fsdecode(file.read(1 << 16)).partition("gitdir:")[2].strip() if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else ""
 
 
 def found(cwd: Path) -> tuple[Path, Path] | None:
