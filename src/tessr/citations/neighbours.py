@@ -21,7 +21,7 @@ from typing import Any, Callable, Iterable, Iterator
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
-from .pending import BATCH, WRITES
+from .pending import BATCH, RENAMES, WRITES
 
 LOG = ("log", "--topo-order", "--full-history", "--diff-merges=combined", "--root", "--raw", "--no-renames", "--no-abbrev", "-r", "-z",
        "--format=%x01%H %P")
@@ -78,7 +78,9 @@ class Written:
     it differs from each parent's."""
 
     def __init__(self, git: Git, tips: tuple[str, ...]) -> None:
+        self.git = git
         self.parents: dict[str, list[str]] = {}
+        self._renames: dict[tuple[str, str], dict[str, str]] = {}
         self.files: dict[str, list[Write]] = {}
         self._out: dict[str, list[tuple[str, str]]] = {}
         self._behind: dict[str, set[str]] = {}
@@ -123,22 +125,42 @@ class Written:
             self._behind[at] = found
         return commit in self._behind[at]
 
+    def apart(self, paths: Iterable[str], commits: list[str]) -> bool:
+        """Whether one of `paths` was written by a commit that some of `commits` reach and others do not."""
+        return any(len({self.behind(write.commit, commit) for commit in commits}) > 1
+                   for path in paths for write in self.files.get(path, ()))
+
     def since(self, path: str, credits: Iterable[str]) -> list[Write]:
         """The writes of `path` by each commit that one of `credits` does not reach."""
         return [write for write in self.files.get(path, ())
                 if any(not self.behind(write.commit, credit) for credit in credits)]
 
+    def renames(self, parent: str, commit: str) -> dict[str, str]:
+        """The files that `commit` renames since `parent`, each by its new name; git is asked once, and only where some
+        commit takes a file out."""
+        if (parent, commit) not in self._renames:
+            asked = commit in self._out or len(self.parents[commit]) > 1
+            fields = self.git.check("diff-tree", *RENAMES, parent, commit).stdout.split(b"\0") if asked else []
+            names = [name.decode("utf-8", "surrogateescape") for name in fields]
+            self._renames[(parent, commit)] = {names[at + 2]: names[at + 1] for at in range(0, len(names) - 2, 3)}
+        return self._renames[(parent, commit)]
+
     def names(self, paths: Iterable[str], credits: Iterable[str]) -> set[str]:
         """`paths`, and the names their files had since `credits`: where a commit adds one, the file it takes out with the
-        same bytes, or else each file it takes out."""
+        same bytes, or else each file it takes out; where a side of a merge lacks one, the file it is renamed from there."""
         found = set(paths)
         pending = list(found)
         while pending:
-            for write in self.since(pending.pop(), credits):
-                if write.before or write.blob is None:
+            name = pending.pop()
+            for write in self.since(name, credits):
+                if write.blob is None or write.before and len(write.before) == len(self.parents[write.commit]):
                     continue
-                out = self._out.get(write.commit, ())
-                former = {path for path, blob in out if blob == write.blob} or {path for path, _ in out}
+                if write.before:
+                    former = {old for parent in self.parents[write.commit]
+                              if (old := self.renames(parent, write.commit).get(name)) is not None}
+                else:
+                    out = self._out.get(write.commit, ())
+                    former = {path for path, blob in out if blob == write.blob} or {path for path, _ in out}
                 pending += former - found
                 found |= former
         return found
@@ -154,6 +176,7 @@ class Graph:
     of its sides gave it the same bytes by two versions: these can mean two things, and no side is preferred."""
 
     def __init__(self, git: Git, written: Written, path: str) -> None:
+        self.written, self.path = written, path
         wrote = {write.commit: write.blob for write in written.files.get(path, ())}
         merged: dict[str, str | None] = {}
         self.at, self.before, unread = self._walked(written, wrote, merged)
@@ -196,6 +219,12 @@ class Graph:
         return at, before, unread
 
 
+    def renamed(self, commit: str) -> list[tuple[str, str]]:
+        """Each parent of the version `commit` that lacks the file and holds it under another name, with that name."""
+        return [(parent, name) for parent in self.written.parents[commit] if self.at.get(parent) is None
+                for name in [self.written.renames(parent, commit).get(self.path)] if name is not None]
+
+
 class Neighbours:
     """Which of the lines blame credits can be another row's, under one or more `tips`. `sections(row, blobs, commits)` gives
     what each Address of the row's Entry held, by title and by body, in each version `blobs`, by its file, in the form each
@@ -227,21 +256,22 @@ class Neighbours:
             self._written = Written(self.git, self.tips)
         return self._written
 
-    def among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], blobs: dict[str, str],
+    def among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], blobs: dict[str, str], former: dict[str, str],
               texts: Callable[[list[str]], dict[str, bytes | None]], reader: Any) -> set[tuple[str, int]]:
         """The lines, by path and number, among `cited`, each its path, line, Address, credit and Entry's files, `blobs` the
-        citing files' and `reader` what else decides the answer: kept in the Derived index for the same commit."""
+        citing files', `former` the name a commit knows a file by that the judged tree renames, and `reader` what else decides
+        the answer: kept in the Derived index for the same commit."""
         cited = sorted(set(cited), key=lambda one: (*one[:4], sorted(one[4])))
         said = [(*one[:4], blobs[one[0]], *sorted(one[4])) for one in cited]
         key = {"tips": list(self.tips), "shallow": self.shallow,
-               "cited": hashlib.sha256(canonical_json([said, reader])).hexdigest()}
+               "cited": hashlib.sha256(canonical_json([said, sorted(former.items()), reader])).hexdigest()}
         held = self.index.get("neighbours", key)
         if held is None:
-            held = self._among(cited, texts)
+            held = self._among(cited, former, texts)
             self.index.put("neighbours", key, held)
         return {cited[at][:2] for at in held}
 
-    def _among(self, cited: list[tuple[str, int, str, str, frozenset[str]]],
+    def _among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], former: dict[str, str],
                texts: Callable[[list[str]], dict[str, bytes | None]]) -> list[int]:
         """The places of those lines in `cited`. A citing file is read only for the lines whose Entry was written since."""
         written = self.written
@@ -257,7 +287,7 @@ class Neighbours:
         credits: dict[str, set[str]] = {}
         for at in asked:
             credits.setdefault(cited[at][0], set()).add(cited[at][3])
-        writes = {path: {name: written.since(name, since) for name in written.names([path], since)}
+        writes = {path: {name: written.since(name, since) for name in written.names([former.get(path, path)], since)}
                   for path, since in credits.items()}
         self._read_rows({name: list({id(write): write for by_name in writes.values() for write in by_name.get(name, ())}.values())
                          for name in sorted({name for by_name in writes.values() for name in by_name})})
@@ -270,7 +300,8 @@ class Neighbours:
             path, line, address, credit, files = cited[at]
             if path in rewritten:
                 shape = shape_of(lines[path][line - 1])
-                if (shape, _entry(address)) in rewritten[path] and self.can_be(Row(path, shape, address, credit, files)):
+                if (shape, _entry(address)) in rewritten[path] and self.can_be(
+                        Row(former.get(path, path), shape, address, credit, files)):
                     held.append(at)
         return held
 

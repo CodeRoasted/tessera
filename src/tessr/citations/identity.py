@@ -37,7 +37,7 @@ import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Collection, Iterable
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
                              registries_at, registries_at_many, relocated)
@@ -2051,7 +2051,8 @@ class CitationJudge:
                               if origin.diff is not None and introducing(introduced) not in self._configured})))
         verdicts = [self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
                     for citation, attribution, entry in attributed]
-        return Report(self._placed(_Sections(self, tree, judgements, entries, attributors, moved, merging), table, floors,
+        return Report(self._placed(_Sections(self, tree, judgements, entries, attributors, moved, merging,
+                                             head_table.blobs if head_table is not None else ()), table, floors,
                                    attributed, verdicts), [])
 
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
@@ -2065,6 +2066,8 @@ class CitationJudge:
                        if attribution == TREE and floors[citation] != TREE}
         refused = {(verdict.citation.path, verdict.citation.line) for verdict in verdicts if verdict.diagnostic is not None}
         refused |= self._neighbours(sections, table, attributed)
+        refused |= {(citation.path, citation.line) for citation, attribution, _ in attributed
+                    if _is_commit(attribution) and sections.divided(citation.path)}
         if not uncommitted and not refused:
             return verdicts
         found = pending.read(self.git, sections, tree, table.blobs, uncommitted, refused)
@@ -2092,9 +2095,11 @@ class CitationJudge:
         entries = {entry.entry_id: entry for *_, entry in cited}
         reader = [(entry_id, self._facts_key("", entry_id, entry.registry)) for entry_id, entry in sorted(entries.items())]
         files = {entry_id: sections.files(entry) for entry_id, entry in entries.items()}
+        former = {path: name for path in {path for path, *_ in cited} for commit in (*reversed(sections.merging), sections.tree.commit)
+                  if (name := sections.named(path, commit)) != path}
         return sections.neighbours.among([(path, line, address, credit, files[entry.entry_id])
                                           for path, line, address, credit, entry in cited],
-                                         table.blobs, sections.tree.read_many, reader)
+                                         table.blobs, former, sections.tree.read_many, reader)
 
     def kept(self, tree: Tree, table: CitationTable, attributor: Attributor, uncommitted: list[Citation]
              ) -> dict[Citation, str]:
@@ -2769,9 +2774,9 @@ class _Sections:
 
     def __init__(self, judge_: CitationJudge, tree: Tree, judgements: dict[str, Judgement], entries: dict[str, _Entry],
                  attributors: dict[str | None, Attributor], moved: tuple[SectionMove | Confirmation, ...],
-                 merging: tuple[str, ...], floored: bool = True) -> None:
-        """`floored`: whether a line is attributed under the floor of the Registry it cites (`CitationJudge.floor`)."""
-        self.floored = floored
+                 merging: tuple[str, ...], committed: Collection[str] = (), floored: bool = True) -> None:
+        """`committed`: files that `HEAD` holds beneath the judged tree, those known already. `floored`: whether a line is attributed under the floor of the Registry it cites (`CitationJudge.floor`)."""
+        self.floored, self.committed = floored, committed
         self.judge, self.tree, self.judgements, self.moved, self.merging = judge_, tree, judgements, moved, merging
         self.uncommitted = TREE
         self._entries: dict[tuple[str, str], _Entry | None] = {(entry_id, TREE): entry
@@ -2780,6 +2785,9 @@ class _Sections:
         self._leads: dict[tuple[str, str, str], str | None] = {}
         self._floors: dict[str, str | None] = {}
         self._decided: dict[frozenset[str], str] = {}
+        self._renamed: dict[str, dict[str, str]] = {}
+        self._there: dict[tuple[str, str], bool] = {}
+        self._divided: dict[str, bool] = {}
         self.neighbours = neighbours.Neighbours(judge_.git, judge_.index, (tree.commit, *merging), REGISTRIES_FILE,
                                                 judge_.shallow.digest, judge_.texts, self._reformed, self._held)
 
@@ -2790,6 +2798,31 @@ class _Sections:
 
     def texts(self, blobs: list[str]) -> dict[str, bytes]:
         return self.judge.texts(blobs)
+
+    def divided(self, path: str) -> bool:
+        """Whether, in a merge in progress, two of its sides hold two versions of the file `path`."""
+        if path not in self._divided:
+            sides = {commit: self.named(path, commit) for commit in (self.tree.commit, *self.merging)} if self.merging else {}
+            self._divided[path] = len(set(sides.values())) > 1 or self.neighbours.written.apart(set(sides.values()), list(sides)) \
+                and len({self.neighbours.graph(name).at.get(commit) for commit, name in sides.items()}) > 1
+        return self._divided[path]
+
+    def named(self, path: str, commit: str) -> str:
+        """The name `commit`, one beneath the judged tree, knows the file `path` by: another where the judged tree renames
+        the whole file, as git finds a rename between two commits."""
+        if self.tree.kind == "commit":
+            return path
+        if (commit, path) not in self._there:
+            self._there[(commit, path)] = commit == self.tree.commit and path in self.committed \
+                or self.beneath(commit).read(path) is not None
+        if self._there[(commit, path)]:
+            return path
+        if commit not in self._renamed:
+            cached = ["--cached"] if self.tree.kind == "index" else []
+            fields = self.judge.git.check("diff-index", *cached, *pending.RENAMES, commit).stdout.split(b"\0")
+            names = [name.decode("utf-8", "surrogateescape") for name in fields]
+            self._renamed[commit] = {names[at + 2]: names[at + 1] for at in range(0, len(names) - 2, 3)}
+        return self._renamed[commit].get(path, path)
 
     def graph(self, path: str) -> neighbours.Graph:
         return self.neighbours.graph(path)
@@ -2850,6 +2883,10 @@ class _Sections:
         floor = self._floor(address)
         return commit in self.judge.shallow.commits or floor == TREE or floor is not None and self.judge.history.behind(
             commit, floor, self.tree.commit)
+
+    def within(self, credit: str, commit: str) -> bool:
+        """Whether `commit` holds the commit that `credit` names."""
+        return _is_commit(credit) and self.neighbours.written.behind(introducing(credit), commit)
 
     def wrote(self, commit: str, address: str, held: Callable[[str], bool]) -> str:
         """The credit of `address` on a line `commit` wrote, as `Attributor.read` gives it: its floor for a commit behind it
