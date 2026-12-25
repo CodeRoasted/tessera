@@ -27,7 +27,7 @@ FOUR_LINES = ("+refs/tessera/alloc/*:refs/tessera/fetched/origin/*", "+refs/tess
 
 @logs
 def test_a_mint_passes_over_the_number_says_so_once_and_names_the_reset_that_joins_it(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-11
+    # refs: AC-636, ADR-2.2, AC-11
     held = three(world, granted=granted)
     s = held.lost()
     first = mint(held)
@@ -44,7 +44,7 @@ def test_a_mint_passes_over_the_number_says_so_once_and_names_the_reset_that_joi
 
 @logs
 def test_the_json_of_a_mint_holds_what_it_passed_over(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost(given("DEC-4", "DEC-5", "DEC-6"))
     answer = ok(world, held.b, "mint", "adr", "Of B", "--json").json()
@@ -55,7 +55,7 @@ def test_the_json_of_a_mint_holds_what_it_passed_over(world, granted):
 
 @logs
 def test_an_adoption_of_a_file_that_states_no_number_passes_over_it_and_so_says_its_plan(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost()
     write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
@@ -68,7 +68,7 @@ def test_an_adoption_of_a_file_that_states_no_number_passes_over_it_and_so_says_
 
 @logs
 def test_a_validation_passes_over_it_and_so_says_its_plan(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     drafting(held, held.b)
     s = held.lost()
@@ -79,7 +79,7 @@ def test_a_validation_passes_over_it_and_so_says_its_plan(world, granted):
 
 
 def test_several_numbers_of_one_head_are_one_run(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     s = held.lost(given("DEC-4", "DEC-5", "DEC-6"))
     done = mint(held)
@@ -91,7 +91,7 @@ def test_several_numbers_of_one_head_are_one_run(world):
 
 @pytest.mark.parametrize("door", ["sync", "draft stop"])
 def test_the_json_of_a_validation_and_of_its_plan_hold_what_they_pass_over(world, door):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     if door == "sync":
         ok(world, held.b, "mint", "adr", "Drafted", "--provisional")
@@ -106,7 +106,7 @@ def test_the_json_of_a_validation_and_of_its_plan_hold_what_they_pass_over(world
 
 
 def test_the_json_of_an_adoption_and_of_its_plan_hold_what_they_pass_over(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     s = held.lost()
     write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
@@ -119,7 +119,7 @@ def test_the_json_of_an_adoption_and_of_its_plan_hold_what_they_pass_over(world)
 
 @logs
 def test_nine_thousand_taken_back_costs_nobody_a_number_below_it(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     held.lost(claimed(9000))
     mints = [mint(held, title=f"Mint {at}") for at in range(3)]
@@ -130,7 +130,7 @@ def test_nine_thousand_taken_back_costs_nobody_a_number_below_it(world, granted)
 
 @logs
 def test_a_number_ahead_of_the_counter_is_passed_over_by_the_mint_that_reaches_it(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost(claimed(5))
     mints = [mint(held, title=f"Mint {at}") for at in range(3)]
@@ -142,7 +142,7 @@ def test_a_number_ahead_of_the_counter_is_passed_over_by_the_mint_that_reaches_i
 
 @pytest.mark.parametrize("meanwhile, kept", [("nothing", "DEC-4"), ("a mint in B", "DEC-4"), ("DEC-4 given again", "DEC-5")])
 def test_a_draft_that_the_lost_head_granted_keeps_its_number_unless_another_document_has_it(world, meanwhile, kept):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-625
+    # refs: AC-636, ADR-2.2, AC-625
     held = three(world, granted=True)
     drafting(held, held.a)
     world.git(held.a, "push", "-q", "origin", "work")
@@ -162,7 +162,7 @@ def test_a_draft_that_the_lost_head_granted_keeps_its_number_unless_another_docu
 
 @logs
 def test_no_command_of_b_is_refused_and_a_whose_mark_is_the_head_is_refused_as_before(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-11
+    # refs: AC-636, ADR-2.2, AC-11
     held = three(world, granted=granted)
     s = held.lost()
     for argv in (("check",), ("status",), ("system", "fetch"), ("sync", "--plan"), ("setup", "converge")):
@@ -178,7 +178,7 @@ def test_no_command_of_b_is_refused_and_a_whose_mark_is_the_head_is_refused_as_b
 
 @logs
 def test_a_command_that_read_the_head_before_git_fetched_again_has_b_refused_with_the_push(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-11
+    # refs: AC-636, ADR-2.2, AC-11
     held = three(world, granted=granted)
     s = held.brought(four)
     ok(world, held.b, "status")
@@ -209,7 +209,7 @@ def retired_and_back(held: Held) -> None:
 @pytest.mark.parametrize("act", [retired_in_b, retired_elsewhere, retired_and_back], ids=lambda act: act.__name__)
 @logs
 def test_a_mark_that_went_past_the_head_hides_nothing(world, granted, act):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     held.lost()
     act(held)
@@ -218,7 +218,7 @@ def test_a_mark_that_went_past_the_head_hides_nothing(world, granted, act):
 
 @pytest.mark.parametrize("first", [("system", "fetch"), ("sync",), ("status",), ("check",)], ids=" ".join)
 def test_a_ledger_put_back_by_a_clone_that_is_behind_gives_nothing_twice(world, first):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.brought(four)
     held.set_to(None)
@@ -229,7 +229,7 @@ def test_a_ledger_put_back_by_a_clone_that_is_behind_gives_nothing_twice(world, 
 
 
 def test_a_log_that_git_started_once_the_head_had_gone_proves_nothing(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.lost()
     world.git(held.b, "config", "core.logAllRefUpdates", "always")
@@ -243,7 +243,7 @@ def test_a_log_that_git_started_once_the_head_had_gone_proves_nothing(world):
 @pytest.mark.parametrize("name", ["held.json", "high-water.json"])
 @logs
 def test_a_file_of_tesseras_lost_hides_nothing(world, granted, name):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     held.lost()
     ok(world, held.b, "system", "engine", "stop")
@@ -252,7 +252,7 @@ def test_a_file_of_tesseras_lost_hides_nothing(world, granted, name):
 
 
 def test_a_view_that_git_alone_ever_wrote_hides_nothing(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.b = cloned(world, held.remote, "never", fetched=False)
     for line in FOUR_LINES:
@@ -273,7 +273,7 @@ def one_commit_deep(held: Held) -> None:
 
 
 def test_a_ledger_fetched_one_commit_deep_hides_nothing(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     one_commit_deep(held)
     held.fetched()
@@ -283,7 +283,7 @@ def test_a_ledger_fetched_one_commit_deep_hides_nothing(world):
 
 
 def test_the_ledger_of_another_project_fetched_one_commit_deep_counts_for_nothing(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     """Its rows have the numbers and the places of ours, and other files."""
     held = three(world, granted=False)
     one_commit_deep(held)
@@ -303,7 +303,7 @@ def thrown_away(held: Held) -> None:
 
 
 def test_a_number_found_by_a_mint_the_remote_refused_stays_on_record_once_git_threw_the_head_away(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.lost()
     with refusing(held):
@@ -315,7 +315,7 @@ def test_a_number_found_by_a_mint_the_remote_refused_stays_on_record_once_git_th
 
 @logs
 def test_a_head_thrown_away_before_any_grant_is_the_stated_limit(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.4
+    # refs: AC-636, ADR-2.4
     held = three(world, granted=granted)
     held.lost()
     thrown_away(held)
@@ -341,7 +341,7 @@ class refusing:
 
 @logs
 def test_a_grant_of_this_clone_that_the_remote_refused_counts_for_nothing(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     with refusing(held):
         refused = mint(held)
@@ -351,7 +351,7 @@ def test_a_grant_of_this_clone_that_the_remote_refused_counts_for_nothing(world,
 
 
 def test_a_ledger_of_another_project_among_the_objects_counts_for_nothing(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     other, other_remote = installed(world, "other")
     for title in ("One there", "Two there", "Three there", "Four there"):
@@ -365,7 +365,7 @@ def test_a_ledger_of_another_project_among_the_objects_counts_for_nothing(world)
 
 @logs
 def test_a_document_that_states_the_number_of_another_is_refused_and_the_one_that_had_it_is_adopted(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     edit(held.a / CONFIGURATION, 'path = "docs/adr"\n', 'path = "docs/adr"\nfile_name = "{PREFIX}-{n}-{title}.md"\n')
     land(world, held.a, "Titles in the names")
@@ -387,7 +387,7 @@ def test_a_document_that_states_the_number_of_another_is_refused_and_the_one_tha
 # -- the edges --------------------------------------------------------------------------------------------------------
 
 def test_a_ledger_set_back_to_its_start_passes_over_its_first_grant(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     a, remote = installed(world, "a")
     b = cloned(world, remote, "b")
     ok(world, b, "setup", "hooks")
@@ -400,7 +400,7 @@ def test_a_ledger_set_back_to_its_start_passes_over_its_first_grant(world):
 
 @logs
 def test_a_number_that_landed_is_refused_and_never_passed_over_in_silence(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
 
     def landed(at: Held) -> None:
@@ -415,7 +415,7 @@ def test_a_number_that_landed_is_refused_and_never_passed_over_in_silence(world,
 
 
 def test_while_a_line_of_tesseras_stands_under_another_remote_no_head_counts(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.lost()
     world.git(held.b, "config", "--add", "remote.fork.fetch", FOUR_LINES[0])
@@ -424,7 +424,7 @@ def test_while_a_line_of_tesseras_stands_under_another_remote_no_head_counts(wor
 
 
 def test_a_plan_leaves_the_log_and_every_file_of_tesseras_as_they_were(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     held.lost()
     write_lf(held.b / "docs/adr/loose.md", "# Loose\n")

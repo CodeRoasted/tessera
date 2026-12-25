@@ -65,7 +65,7 @@ def test_the_line_keeps_every_option_typed(world):
 
 
 def test_from_the_refused_convergence_each_line_followed_leads_to_a_mint(world):
-    # refs: AC-627, AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-627, AC-636, ADR-2.2, ADR-13.2
     """The owner lost both heads, types a floor too low at first, and then the one that the line asks for."""
     held, s, other = without_ledger(world, "DEC-4", "DEC-5")
     [line] = printed_nexts(world.tessr(held.b, "setup", "converge").err)

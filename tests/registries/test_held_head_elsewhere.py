@@ -31,7 +31,7 @@ def committed(held: Held, name: str) -> Result:
 
 @logs
 def test_the_hook_that_adopts_passes_over_the_number_and_says_so_once(world, granted):
-    # refs: AC-draft-592518-1, AC-2, ADR-2.2
+    # refs: AC-636, AC-2, ADR-2.2
     held = three(world, granted=granted)
     configured(held.a, "\n[policy]\nadopt_on_commit = true\n")
     land(world, held.a, "The hook adopts")
@@ -49,7 +49,7 @@ def test_the_hook_that_adopts_passes_over_the_number_and_says_so_once(world, gra
 
 
 def test_a_commit_that_adopts_nothing_says_nothing(world):
-    # refs: AC-draft-592518-1, AC-2, ADR-2.2
+    # refs: AC-636, AC-2, ADR-2.2
     held = three(world, granted=True)
     held.lost()
     write_lf(held.b / "notes.txt", "A line.\n")
@@ -80,7 +80,7 @@ def purged_and_declared_again(held: Held) -> None:
 @pytest.mark.parametrize("joined", [False, True], ids=["started again", "joined to what it was"])
 @pytest.mark.parametrize("later", [(), ("DEC-5", "DEC-6", "DEC-7")], ids=["below the floor", "past the floor"])
 def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_it(world, later, joined):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2, AC-625
+    # refs: AC-636, ADR-2.2, ADR-13.2, AC-625
     """The floor stands at 5, and so covers DEC-4, whether the head that gave it to the draft ends below the floor or past
     it, and whether the new Ledger stands alone or a reset joined to it the head before `S`, whose grants `S` shares."""
     held = three(world, granted=True, notes=True)
@@ -118,7 +118,7 @@ def test_a_draft_takes_a_new_number_where_a_floor_covers_the_one_the_head_gave_i
 
 
 def test_a_draft_takes_a_new_number_where_the_same_validation_adopts_a_file_that_states_its_own(world):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-625
+    # refs: AC-636, ADR-2.2, AC-625
     held = three(world, granted=True)
     drafting(held, held.a)
     world.git(held.a, "push", "-q", "origin", "work")
@@ -140,7 +140,7 @@ def test_a_draft_takes_a_new_number_where_the_same_validation_adopts_a_file_that
 # -- a name of the Global registry --------------------------------------------------------------------------------------
 
 def test_a_number_of_the_names_is_passed_over_and_the_name_it_bound_can_be_bound_again(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     a, remote = installed(world, "a")
     with_names(world, a, "Anchor")
     b = cloned(world, remote, "b")
@@ -163,7 +163,7 @@ def test_a_number_of_the_names_is_passed_over_and_the_name_it_bound_can_be_bound
 
 
 def test_the_notice_and_the_reset_it_names_say_the_global_registry(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     a, remote = installed(world, "a")
     with_names(world, a, "Anchor")
     b = cloned(world, remote, "b")

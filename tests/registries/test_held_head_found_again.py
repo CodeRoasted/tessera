@@ -17,7 +17,7 @@ from support.world import write_lf
 @pytest.mark.parametrize("packed", [False, True], ids=["loose", "packed"])
 @pytest.mark.parametrize("borrows", ["absolute", "relative", "through another"])
 def test_a_head_that_only_a_borrowed_store_gained_since_the_search_is_passed_over(world, borrows, packed):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     lender, gains = world.root / "lender.git", world.root / "gains.git"
     for store in (lender, gains):
@@ -43,7 +43,7 @@ def test_a_head_that_only_a_borrowed_store_gained_since_the_search_is_passed_ove
 # -- a draft whose number the head gave, and then took back --------------------------------------------------------------
 
 def test_a_draft_takes_a_new_number_where_the_head_that_gave_its_first_one_records_its_removal(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-16.2
+    # refs: AC-636, ADR-2.2, ADR-16.2
     held = three(world, granted=True)
     edit(held.a / CONFIGURATION, "\n[registries.adr.storage]", 'lifetime = "temporary"\n\n[registries.adr.storage]')
     land(world, held.a, "The decisions are temporary")

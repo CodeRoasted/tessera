@@ -32,7 +32,7 @@ def four_then(*numbers: int):
 
 @logs
 def test_the_notice_and_its_line_name_the_greater_number_of_the_head(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost(four_then(9000))
     done = mint(held)
@@ -43,7 +43,7 @@ def test_the_notice_and_its_line_name_the_greater_number_of_the_head(world, gran
 
 @logs
 def test_the_notice_of_several_numbers_names_the_greater_one_too(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
 
     def give(at: Held) -> None:
@@ -60,7 +60,7 @@ def test_the_notice_of_several_numbers_names_the_greater_one_too(world, granted)
     ((7, 9000, 9001), [("DEC-7", "DEC-7"), ("DEC-9000", "DEC-9001")]),
 ], ids=["one", "two runs"])
 def test_the_json_lists_the_runs_of_greater_numbers(world, more, beyond):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     s = held.lost(four_then(*more))
     answer = ok(world, held.b, "mint", "adr", "Of B", "--json").json()
@@ -68,7 +68,7 @@ def test_the_json_lists_the_runs_of_greater_numbers(world, more, beyond):
 
 
 def test_a_greater_number_is_named_first_as_beyond_then_passed_over_when_it_is_reached(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     s = held.lost(four_then(6))
     first, second = (ok(world, held.b, "mint", "adr", title, "--json").json() for title in ("One more", "Another"))
@@ -113,7 +113,7 @@ def everywhere(held: Held) -> list[str]:
 
 
 def test_all_were_lost_the_reset_as_printed_keeps_them_and_every_clone_goes_on(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True)
     s = held.lost(four_then(9000))
     command = told(held)["all"]
@@ -124,7 +124,7 @@ def test_all_were_lost_the_reset_as_printed_keeps_them_and_every_clone_goes_on(w
 
 
 def test_some_were_taken_back_the_commit_that_the_line_lists_is_joined_without_the_mistake(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     """A read `S`, whose mistake is taken back for good: it is refused, and needs a fresh clone, as the contract says."""
     held = three(world, granted=True)
     held.lost(four_then(9000))
@@ -136,7 +136,7 @@ def test_some_were_taken_back_the_commit_that_the_line_lists_is_joined_without_t
 
 
 def test_all_were_taken_back_and_nothing_is_run_the_numbers_go_on(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     held.lost(four_then(9000))
     assert told(held)["none"] == "nothing is left to do"

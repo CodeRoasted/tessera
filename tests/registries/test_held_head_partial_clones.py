@@ -74,7 +74,7 @@ class Door:
 
 @filters
 def test_a_head_whose_files_the_remote_still_gives_is_passed_over(world, kept):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     partial(held, kept, grants=True)
     s = held.lost(given("DEC-5"))
@@ -84,7 +84,7 @@ def test_a_head_whose_files_the_remote_still_gives_is_passed_over(world, kept):
 
 @filters
 def test_a_head_that_the_remote_threw_away_hides_no_other(world, kept):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     """Two heads are lost, and the host still has the files of one."""
     held = three(world, granted=False)
     partial(held, kept, grants=True)
@@ -122,7 +122,7 @@ def reset_planned(held: Held) -> None:
 
 @pytest.mark.parametrize("act", [minted, adopted, drafts_validated, reset_planned], ids=lambda act: act.__name__)
 def test_a_head_that_the_remote_threw_away_stops_no_act_and_says_nothing(world, act):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     partial(held, grants=True)
     if act is drafts_validated:
@@ -135,7 +135,7 @@ def test_a_head_that_the_remote_threw_away_stops_no_act_and_says_nothing(world, 
 @posix
 @filters
 def test_the_remote_is_asked_once_for_the_files_it_threw_away(world, kept):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     partial(held, kept, grants=True)
     s = held.lost(given("DEC-5"))
@@ -170,7 +170,7 @@ sys.exit(served.wait())
 @pytest.mark.parametrize("act", [("adopt", "docs/adr/loose.md", "--plan"), ("mint", "adr", "As it breaks")],
                          ids=["a plan", "a mint"])
 def test_a_line_that_broke_once_does_not_have_the_head_taken_for_thrown_away(world, act):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     """What the act that met the break may answer is not judged here: the next one is, in another engine after the mint."""
     held = three(world, granted=False)
     partial(held, grants=True)
@@ -196,7 +196,7 @@ def test_a_line_that_broke_once_does_not_have_the_head_taken_for_thrown_away(wor
 @filters
 @served
 def test_the_search_of_the_objects_asks_the_remote_for_nothing(world, kept, cleans):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     partial(held, kept, grants=False)
     s = held.lost(given("DEC-4"))
@@ -212,7 +212,7 @@ def test_the_search_of_the_objects_asks_the_remote_for_nothing(world, kept, clea
 
 @served
 def test_a_registry_purged_and_declared_again_stops_no_mint_of_a_partial_clone(world, cleans):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True, notes=True)
     repo = partial(held, grants=False)
     assert decision(world, held.a, "Four") == "DEC-4"

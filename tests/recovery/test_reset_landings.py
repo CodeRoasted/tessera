@@ -36,7 +36,7 @@ def moved(world: World, remote: Path, refused, before: dict[str, str]) -> None:
 
 
 def test_the_plan_of_a_stale_clone_releases_no_number_that_a_changed_prefix_keeps(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     prefix_changed(world, author)
     land(world, author, "The decisions are records")
@@ -55,7 +55,7 @@ def test_the_plan_of_a_stale_clone_releases_no_number_that_a_changed_prefix_keep
 
 
 def test_the_reset_of_a_stale_clone_starts_at_the_counter_start_landed_since(world):
-    # refs: AC-draft-63bdd2-5, AC-624, ADR-13.2
+    # refs: AC-637, AC-624, ADR-13.2
     remote, author, old = stale(world)
     edit(author / CONFIGURATION, *RAISED)
     head = land(world, author, "Number from 100")
@@ -71,7 +71,7 @@ def test_the_reset_of_a_stale_clone_starts_at_the_counter_start_landed_since(wor
 
 @landings
 def test_a_landing_between_the_plan_and_the_apply_is_planned_again(world, change):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     planned = digest(world, old, "--floor", "10")
     change(world, author)
@@ -84,7 +84,7 @@ def test_a_landing_between_the_plan_and_the_apply_is_planned_again(world, change
 
 @landings
 def test_a_landing_between_the_applys_reads_and_its_push_is_planned_again(world, change):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # The `git` that lands is first on the PATH of every command, so of every engine; it acts once it is `armed`.
     remote, author, old = stale(world)
     armed, done = world.root / "armed", world.root / "landed"
@@ -110,7 +110,7 @@ sys.exit(subprocess.run([{program!r}, *argv]).returncode)
 
 
 def test_in_local_mode_the_local_branch_is_read_and_no_remote_is_needed(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     repo = world.repo("local")
     write_lf(repo / "README.md", "# The project\n")
     world.commit_all(repo)
@@ -145,7 +145,7 @@ unrecorded = pytest.mark.parametrize("move", list(PLACES), ids=["the prefix", "f
 
 @unrecorded
 def test_the_plan_keeps_a_number_whose_move_no_sync_has_recorded(world, move):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     move(world, author)
     land(world, author, "A move")
@@ -157,7 +157,7 @@ def test_the_plan_keeps_a_number_whose_move_no_sync_has_recorded(world, move):
 
 @unrecorded
 def test_after_the_apply_nothing_is_found_and_the_next_sync_records_the_new_places(world, move):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     move(world, author)
     land(world, author, "A move")
@@ -171,7 +171,7 @@ def test_after_the_apply_nothing_is_found_and_the_next_sync_records_the_new_plac
 @pytest.mark.parametrize("once", [True, False], ids=["one recorded the move", "neither recorded it"])
 @pytest.mark.parametrize("move", [prefix_changed, renamed_by_the_template], ids=["the prefix", "file_name"])
 def test_two_histories_joined_agree_on_an_entry_that_moved(world, move, once):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # The remote's Ledger went back, and went on without what `old` had written: only a reset joins the two, and no
     # sync runs in `old` before it.
     remote, author, old = stale(world)
@@ -199,7 +199,7 @@ def test_two_histories_joined_agree_on_an_entry_that_moved(world, move, once):
 
 
 def test_a_file_registry_whose_prefix_changed_keeps_the_rows_rewritten_to_it(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, ADR-1.2
+    # refs: AC-637, ADR-13.2, ADR-1.2
     adr = ('\n[registries.adr]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.adr.storage]\n'
            'kind = "file"\npath = "docs/adr.md"\n\n[registries.adr.rows]\non = "heading"\nlevel = 2\n')
     author = landed_repo(world, HEAD + adr, {"docs/adr.md": "# Decisions\n"})
@@ -217,7 +217,7 @@ def test_a_file_registry_whose_prefix_changed_keeps_the_rows_rewritten_to_it(wor
 
 @pytest.mark.parametrize("gone", [True, False], ids=["deleted", "moved to a name that states no number"])
 def test_after_a_new_template_an_entry_deleted_or_moved_to_no_number_keeps_its_number(world, gone):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     template(author)
     world.git(author, "mv", "docs/adr/DEC-1.md", "docs/adr/R001.md")
@@ -229,7 +229,7 @@ def test_after_a_new_template_an_entry_deleted_or_moved_to_no_number_keeps_its_n
 
 
 def test_a_clone_of_one_commit_keeps_what_the_paths_state(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, _ = stale(world)
     renamed_by_the_template(world, author)
     land(world, author, "A new template")
@@ -237,7 +237,7 @@ def test_a_clone_of_one_commit_keeps_what_the_paths_state(world):
 
 
 def test_a_clone_too_shallow_to_tell_a_move_of_an_unnumbered_file_releases_nothing(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, _ = stale(world)
     write_lf(author / "docs/adr/loose.md", "# Loose\n\nA text no other file holds.\n")
     assert "DEC-3" in ok(world, author, "adopt", "docs/adr/loose.md").out
@@ -257,7 +257,7 @@ def test_a_clone_too_shallow_to_tell_a_move_of_an_unnumbered_file_releases_nothi
 
 @pytest.mark.parametrize("line", [False, True], ids=["alone", "beside a relink line"])
 def test_a_number_that_a_second_history_gave_to_another_file_is_released(world, line):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # `old` adopted a file of its own as DEC-2, and never landed it: what a relink line says of DEC-2 is of the other.
     author, remote = installed(world)
     decision(world, author, "One")
@@ -283,7 +283,7 @@ def test_a_number_that_a_second_history_gave_to_another_file_is_released(world, 
 
 @pytest.mark.parametrize("after", [False, True], ids=["before the move", "after it"])
 def test_an_entry_retired_in_one_of_two_histories_stays_retired(world, after):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     first = world.remote_refs(remote)[ALLOC]
     if after:
@@ -336,7 +336,7 @@ def unnumbered(world: World, author: Path) -> None:
 
 
 def test_a_number_whose_document_has_not_landed_is_kept_past_a_new_template(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, ADR-5.2
+    # refs: AC-637, ADR-13.2, ADR-5.2
     remote, author, old = stale(world)
     pending(world, author)
     land(world, author, "What the sync wrote")
@@ -346,7 +346,7 @@ def test_a_number_whose_document_has_not_landed_is_kept_past_a_new_template(worl
 
 
 def test_a_number_whose_document_landed_under_the_former_template_is_kept(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, ADR-5.2
+    # refs: AC-637, ADR-13.2, ADR-5.2
     remote, author, old = stale(world)
     landed_since(world, author)
     land(world, author, "The third decision")
@@ -356,7 +356,7 @@ def test_a_number_whose_document_landed_under_the_former_template_is_kept(world)
 
 
 def test_a_number_whose_document_never_landed_and_stated_none_is_released(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     unnumbered(world, author)
     land(world, author, "A new template")
@@ -377,7 +377,7 @@ STATED = re.compile(r"(?:(?:DEC|REC)-|R0*)([1-9][0-9]*)[.]md")
 
 @pytest.mark.parametrize("change", [nothing, *PLACES, pending, landed_since, unnumbered], ids=lambda change: change.__name__)
 def test_a_reset_releases_no_number_whose_entry_check_binds_or_awaits_at_a_name_that_states_it(world, change):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, _ = stale(world)
     change(world, author)
     land(world, author, "What the change left")

@@ -294,7 +294,7 @@ def test_ac11_a_ledger_forced_back_is_read_at_the_mark_and_refused_at_the_next_m
 
 
 def test_ac11_with_no_command_between_the_fetches_the_mint_passes_over_the_number_that_was_given(world):
-    # refs: AC-11, AC-draft-592518-1
+    # refs: AC-11, AC-636
     """The other clone's DEC-4 never lands: a landed one would stop the grant (`E-ALLOC-LANDED`, ADR-2.2)."""
     remote, minter, clone = hooked(world, "A")
     a_head = remote.ledger()

@@ -853,7 +853,7 @@ def test_each_choice_of_the_ledger_holds_two_actions_each_after_its_condition(li
 
 
 def test_a_floor_left_to_the_reader_is_read_as_a_number_and_another_word_there_is_refused():
-    # refs: AC-39, AC-draft-592518-1
+    # refs: AC-39, AC-636
     line = "tessr ledger reset adr --unknown released --floor {} --plan"
     assert paste_defects(Template("planted", f"start above it: {line.format('<a number above the last one given>')}")) == []
     assert paste_defects(Template("planted", f"start above it: {line.format('high')}")) != []

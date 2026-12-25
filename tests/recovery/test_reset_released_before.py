@@ -10,7 +10,7 @@ from support.world import write_lf
 
 
 def test_a_number_that_an_earlier_reset_released_stays_released_though_a_file_now_states_it(world):
-    # refs: ADR-13.2, AC-draft-63bdd2-5
+    # refs: ADR-13.2, AC-637
     held = three(world, granted=True)
     write_lf(held.a / "docs/adr/loose.md", "# A loose decision\n\nIts name states no number.\n")
     assert "DEC-4" in ok(world, held.a, "adopt", "docs/adr/loose.md").out

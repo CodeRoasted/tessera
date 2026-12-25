@@ -103,7 +103,7 @@ def busy(world) -> Path:
 
 @pytest.mark.parametrize("act", sorted(BEFORE))
 def test_no_act_starts_more_git_processes_than_before(world, act):
-    # refs: AC-625, AC-626, AC-draft-592518-1
+    # refs: AC-625, AC-626, AC-636
     clone = busy(world)
     argv = {"check": ("check",), "mint dec": ("mint", "dec", "Minted"), "mint wip": ("mint", "wip", "Minted")}.get(act)
     if not act.startswith("mint"):

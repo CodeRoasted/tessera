@@ -128,7 +128,7 @@ def ledger_lost(world: World, *, pruned: bool) -> tuple[Path, list[str]]:
 
 
 def test_a_user_who_does_all_that_tessr_prints_is_never_granted_a_number_another_clone_holds(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     clone, held = ledger_lost(world, pruned=True)
     granted, history = followed(world, clone)
     assert granted not in held, f"granted twice: {granted}, held by the other clone: {held}\n{history}"

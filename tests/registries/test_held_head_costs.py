@@ -63,7 +63,7 @@ def two(world) -> Held:
 
 
 def test_no_command_that_gives_no_number_looks(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = two(world)
     count = Counted(world)
     for argv in (("check",), ("status",), ("system", "fetch"), ("sync", "--plan"), ("sync",), ("setup", "converge"),
@@ -74,7 +74,7 @@ def test_no_command_that_gives_no_number_looks(world):
 
 
 def test_the_first_grant_lists_the_objects_once_and_each_later_one_reads_the_log_once(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = two(world)
     count, config = Counted(world), (held.b / ".git/config").read_bytes()
     assert count(held.b, "mint", "adr", "First")[0] == 1
@@ -85,7 +85,7 @@ def test_the_first_grant_lists_the_objects_once_and_each_later_one_reads_the_log
 
 
 def test_on_a_ledger_with_no_grant_the_second_mint_lists_them_too(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     a, remote = installed(world, "a")
     b = cloned(world, remote, "b")
     ok(world, b, "setup", "hooks")
@@ -96,7 +96,7 @@ def test_on_a_ledger_with_no_grant_the_second_mint_lists_them_too(world):
 
 @pytest.mark.parametrize("why", ["a line under another remote", "Local mode"])
 def test_where_no_view_can_be_trusted_nothing_is_looked_for(world, why):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     if why == "Local mode":
         repo = local_repo_with(world, {})
         ok(world, repo, "mint", "dec", "One")
@@ -119,7 +119,7 @@ def test_where_no_view_can_be_trusted_nothing_is_looked_for(world, why):
 
 @pytest.mark.parametrize("keys", [("adr",), ("adr", "notes")], ids=["one Ledger", "two"])
 def test_a_validation_reads_the_log_once_for_each_ledger_and_lists_no_object(world, keys):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     """Its plan too, once each Ledger was searched. The one process more that a validation starts for each Ledger is held by
     `test_ledger_costs`, in its total."""
     held = three(world, granted=False, notes=True)
@@ -156,7 +156,7 @@ def both_drafted(world) -> Held:
 
 
 def test_a_first_grant_in_one_ledger_searches_for_every_other_one(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False, notes=True)
     ok(world, held.a, "mint", "notes", "A note of A")
     held.fetched()
@@ -166,7 +166,7 @@ def test_a_first_grant_in_one_ledger_searches_for_every_other_one(world):
 
 
 def test_a_validation_of_two_ledgers_as_the_first_grant_searches_once(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = both_drafted(world)
     digest = stop_digest(held, held.b)
     count = Counted(world)
@@ -174,7 +174,7 @@ def test_a_validation_of_two_ledgers_as_the_first_grant_searches_once(world):
 
 
 def test_a_plan_its_validation_and_a_mint_search_once_in_all(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = both_drafted(world)
     digest = stop_digest(held, held.b)
     ok(world, held.b, "system", "engine", "stop")
@@ -186,7 +186,7 @@ def test_a_plan_its_validation_and_a_mint_search_once_in_all(world):
 
 
 def test_a_plan_searches_again_once_the_clone_gained_an_object_and_sees_the_head_it_brought(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     write_lf(held.b / "docs/adr/loose.md", "# Loose\n")
     plan = ("adopt", "docs/adr/loose.md", "--plan")
@@ -202,7 +202,7 @@ def test_a_plan_searches_again_once_the_clone_gained_an_object_and_sees_the_head
 
 @pytest.mark.parametrize("days, listed", [(29, 0), (31, 1)], ids=["29 days", "31 days"])
 def test_git_s_log_is_believed_for_thirty_days_after_the_search(world, days, listed):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     """B's first grant, and so its search, was `days` ago, and git brought `S` just after it. git then expires its log: an
     entry that nothing leads to goes after 30 days, and Tessera's stays."""
     held = three(world, granted=False)

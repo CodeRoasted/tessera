@@ -73,7 +73,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   stays retired, and one that an earlier reset released in any of them stays released. An active number is **released**
   in two cases alone: its document does not state it, or two histories gave it to two documents. Every other is kept. A
   released document is an unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
-  - **Its document states the number** (AC-draft-63bdd2-5) where a run of digits in its path under the storage, read as
+  - **Its document states the number** (AC-637) where a run of digits in its path under the storage, read as
     a number, is that number (`DEC-3.md`, `R003.md`, `10-tips-3.md`, `3/README.md`), or where its row's key is its id,
     under the Registry's prefix or any that a joined history records. No configuration is asked. The one that named the
     file may since have changed, lie behind the Horizon, or be of a schema this build does not read, and a reset that
@@ -312,7 +312,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       clear and the purge each delete the live Ledger that `trunk` declares. A reset reads the
       `counter_start` that `main` states, and gives numbers below the one that `trunk` raised.
     - **A reset judges by the commit at which that branch stands on the remote**, as a purge and a clear do (AC-620),
-      never by the clone's last fetch of it (AC-draft-63bdd2-5). The plan brings that commit's objects and moves no ref
+      never by the clone's last fetch of it (AC-637). The plan brings that commit's objects and moves no ref
       of the clone. It reads there `counter_start`, the storage, the documents and their citations. The commit is in the
       plan's digest, and the push lands only while the branch stands there: any landing after the read voids the apply,
       `E-RESET-MOVED`, and it is planned again. An apply that lands moves the clone's view of that branch to the commit
@@ -720,4 +720,4 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - AC-620 — A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
 - AC-622 — A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
 - AC-624 — A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
-- AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+- AC-637 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply

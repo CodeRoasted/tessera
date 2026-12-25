@@ -15,7 +15,7 @@ from support.world import write_lf
 
 @pytest.mark.parametrize("granted", [True, False], ids=["B gave a number", "B never gave one"])
 def test_a_refused_grant_of_this_clone_counts_for_nothing_when_the_objects_are_searched_again(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     hook = held.remote / "hooks/pre-receive"
     hook.parent.mkdir(exist_ok=True)
@@ -47,7 +47,7 @@ def purged_then_joined(held: Held) -> None:
 
 
 def test_a_reset_asks_nothing_about_a_head_that_a_purge_ended(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True, notes=True)
     held.lost()
     purged_then_joined(held)
@@ -59,7 +59,7 @@ def test_a_reset_asks_nothing_about_a_head_that_a_purge_ended(world):
 
 
 def test_a_reset_asks_about_a_head_that_the_mark_alone_leads_to(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     a, remote = installed(world, "a")
     b, c = cloned(world, remote, "b"), cloned(world, remote, "c")
     ok(world, b, "setup", "hooks")
@@ -73,7 +73,7 @@ def test_a_reset_asks_about_a_head_that_the_mark_alone_leads_to(world):
 
 
 def test_two_heads_that_gave_consecutive_numbers_are_each_named(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     first = held.lost()
     held.a = cloned(world, held.remote, "c")
@@ -83,7 +83,7 @@ def test_two_heads_that_gave_consecutive_numbers_are_each_named(world):
 
 
 def test_a_head_whose_history_is_broken_hides_no_other(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     held.lost(claimed(5))
     held.a = cloned(world, held.remote, "c")

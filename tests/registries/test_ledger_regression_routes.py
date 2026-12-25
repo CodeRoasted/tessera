@@ -1,4 +1,4 @@
-"""Each route of a refusal that asks the Ledger's owner (AC-11, AC-draft-592518-1), run as printed to the mint that
+"""Each route of a refusal that asks the Ledger's owner (AC-11, AC-636), run as printed to the mint that
 follows it: a head was lost, or was taken back on purpose."""
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def test_a_mark_whose_commit_git_pruned_gets_the_line_of_the_reset(world):
 
 @pytest.mark.parametrize("lost, floor", [(True, 9001), (False, 6)], ids=["they were lost", "they were taken back"])
 def test_the_question_of_a_reset_leads_each_owner_to_the_next_mint(world, lost, floor):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     # Each owner types a floor above the last number given: DEC-9000 where it was lost, DEC-3 where it was taken back.
     held = three(world, granted=True)
     s = held.lost(claimed(9000))

@@ -24,7 +24,7 @@ def released(answer: dict) -> list[tuple[str, str]]:
 @pytest.mark.parametrize("clone", ["never fetched the ledgers", "one commit deep", "its Ledger deleted"])
 @moves
 def test_a_move_no_sync_recorded_is_kept_in_the_clone_that_knows_least(world, move, clone):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     move(world, author)
     land(world, author, "A move")
@@ -43,7 +43,7 @@ def test_a_move_no_sync_recorded_is_kept_in_the_clone_that_knows_least(world, mo
 
 
 def test_a_storage_that_becomes_one_file_of_rows_keyed_by_id_keeps_both(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     edit(author / CONFIGURATION, 'kind = "directory"\npath = "docs/adr"\n',
          'kind = "file"\npath = "docs/adr.md"\n\n[registries.adr.rows]\non = "heading"\nlevel = 2\n')
@@ -58,7 +58,7 @@ def test_a_storage_that_becomes_one_file_of_rows_keyed_by_id_keeps_both(world):
 # -- the name alone ---------------------------------------------------------------------------------------------------
 
 def test_a_name_that_the_new_template_reads_as_another_number_is_kept_at_its_own(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     template(author, "{title}-{n}.md")
     land(world, author, "The number last")
@@ -73,7 +73,7 @@ def test_a_name_that_the_new_template_reads_as_another_number_is_kept_at_its_own
 
 @pytest.mark.parametrize("landed", [True, False], ids=["landed", "waiting on a branch"])
 def test_a_file_left_under_its_name_is_kept_once_the_horizon_is_past_the_change(world, landed):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     world.git(author, "switch", "-q", "-c", "later")
     minted = ok(world, author, "mint", "adr", "Three", "--json").json()
@@ -96,7 +96,7 @@ def test_a_file_left_under_its_name_is_kept_once_the_horizon_is_past_the_change(
 # -- one grant, two places --------------------------------------------------------------------------------------------
 
 def test_a_move_recorded_from_a_relink_line_since_deleted_is_kept_where_it_was_recorded(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     first = world.remote_refs(remote)[ALLOC]
     and_back(world, old, "DEC-2")
@@ -119,7 +119,7 @@ def test_a_move_recorded_from_a_relink_line_since_deleted_is_kept_where_it_was_r
 @pytest.mark.parametrize("held, kept", [(("a",), "a"), (("a", "b"), "b"), ((), "b")],
                          ids=["main holds this clone's", "main holds both", "main holds neither"])
 def test_a_grant_that_each_history_moved_elsewhere_is_kept_at_the_place_main_holds_else_at_the_remotes(world, held, kept):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # `author` recorded the move to a/; the remote's Ledger went back, and `old` recorded the move on to b/.
     remote, author, old = stale(world)
     first = world.remote_refs(remote)[ALLOC]
@@ -147,7 +147,7 @@ def test_a_grant_that_each_history_moved_elsewhere_is_kept_at_the_place_main_hol
 
 
 def test_a_place_that_both_histories_left_is_no_change_of_either(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # Both record the move to a/, and one the move on to b/. Eight older commits of both record the place before a/.
     remote, author, old = stale(world)
     for _ in range(4):
@@ -178,7 +178,7 @@ def test_a_place_that_both_histories_left_is_no_change_of_either(world):
 
 
 def test_a_ledger_started_again_from_the_files_as_they_are_now_named_keeps_both(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     set_ref(world, remote, ALLOC, None)
     renamed_by_the_template(world, author)
@@ -193,7 +193,7 @@ def test_a_ledger_started_again_from_the_files_as_they_are_now_named_keeps_both(
 
 
 def test_a_clone_too_shallow_to_prove_that_two_grants_are_one_document_releases_nothing(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     # The histories share no commit: that DEC-1.md became R001.md is told by the commits of main alone.
     remote, author, _ = stale(world)
     tip = cloned(world, remote, "tip", "--depth", "1")
@@ -215,7 +215,7 @@ def test_a_clone_too_shallow_to_prove_that_two_grants_are_one_document_releases_
 # -- what is released, and what is kept by chance ---------------------------------------------------------------------
 
 def test_an_unnumbered_file_that_landed_is_released(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     write_lf(author / "docs/adr/loose.md", "# Loose\n")
     assert "DEC-3" in ok(world, author, "adopt", "docs/adr/loose.md").out
@@ -226,7 +226,7 @@ def test_an_unnumbered_file_that_landed_is_released(world):
 
 
 def test_an_unnumbered_file_renamed_to_its_number_is_kept_by_its_move_or_its_relink_line_alone(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, author, old = stale(world)
     for name, number in (("loose", 3), ("free", 4), ("lost", 5)):
         write_lf(author / f"docs/adr/{name}.md", f"# {name}\n\nThe text of {name}, which no other file holds.\n")
@@ -244,7 +244,7 @@ def test_an_unnumbered_file_renamed_to_its_number_is_kept_by_its_move_or_its_rel
 
 
 def test_a_row_keyed_by_its_text_is_released_whatever_digits_it_holds(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     rows = ('\n[registries.adr]\nprefix = "DEC"\ntitle = "Tips"\ncounter_start = 1\n\n[registries.adr.storage]\n'
             'kind = "file"\npath = "docs/tips.md"\n\n[registries.adr.rows]\non = "table"\ncolumn = "Tip"\nkey = "text"\n')
     author = landed_repo(world, HEAD + rows, {"docs/tips.md": "| Tip | Note |\n|---|---|\n"})
@@ -256,7 +256,7 @@ def test_a_row_keyed_by_its_text_is_released_whatever_digits_it_holds(world):
 
 
 def test_a_number_kept_by_chance_is_said_in_the_plan_and_ended_by_retire(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2, RUL-53
+    # refs: AC-637, ADR-13.2, RUL-53
     remote, author, old = stale(world)
     write_lf(author / "docs/adr/chapter-3.md", "# A chapter\n")
     (author / "docs/adr/4").mkdir()
@@ -282,7 +282,7 @@ def test_a_number_kept_by_chance_is_said_in_the_plan_and_ended_by_retire(world):
 # -- offline ----------------------------------------------------------------------------------------------------------
 
 def test_offline_the_plan_and_the_apply_are_refused_and_move_nothing(world):
-    # refs: AC-draft-63bdd2-5, ADR-13.2
+    # refs: AC-637, ADR-13.2
     remote, _, old = stale(world)
     confirming = digest(world, old, "--floor", "10")
     away = remote.with_name("away.git")

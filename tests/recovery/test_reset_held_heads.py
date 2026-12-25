@@ -39,7 +39,7 @@ def twins(world) -> tuple[Held, Path, str, str]:
 
 
 def test_two_clones_that_hold_the_same_heads_print_one_plan_and_one_digest(world):
-    # refs: AC-104, AC-draft-592518-1, ADR-13.2
+    # refs: AC-104, AC-636, ADR-13.2
     held, twin, wrong, good = twins(world)
     for options in (("--unknown", "released"), ("--include", good, "--unknown", "released"),
                     ("--include", wrong, "--include", good)):
@@ -52,7 +52,7 @@ def test_two_clones_that_hold_the_same_heads_print_one_plan_and_one_digest(world
 
 
 def test_two_clones_that_hold_the_same_heads_are_asked_one_question_and_one_that_holds_none_is_asked_nothing(world):
-    # refs: AC-104, AC-draft-592518-1, ADR-2.2
+    # refs: AC-104, AC-636, ADR-2.2
     held, twin, wrong, good = twins(world)
     asked = [world.tessr(repo, *RESET, "--plan") for repo in (held.b, twin)]
     assert [one.code for one in asked] == [1, 1] and asked[0].err == asked[1].err, asked[0].err + asked[1].err

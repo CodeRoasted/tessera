@@ -21,7 +21,7 @@ the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: <remote> holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: … passed over: …`
-(AC-draft-592518-1) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
+(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
 adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
 (AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
 changes an exit code, and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by
@@ -114,7 +114,7 @@ holds the four `remote.origin.fetch` values of AC-320, its mark of `adr` at the 
   `tessr mint adr "<title>"` exits 1 with `E-ALLOC-REGRESSION`, naming `B` and the push that puts it back, and grants
   no number;
 - the same sequence with no command of Tessera's run between the two fetches leaves the mark at `A`, and the mint,
-  which exits 0, passes over the number that `B` gave and grants the next one (AC-draft-592518-1);
+  which exits 0, passes over the number that `B` gave and grants the next one (AC-636);
 - a `git fetch` that read the remote before a mint of this clone pushed, and wrote the view after it: the view's ref
   holds the head before the mint, and `tessr check` of a file citing the id minted exits 0;
 - with a `fetch` value under another remote whose destination starts with `refs/tessera/fetched/`, no command moves a
@@ -700,7 +700,7 @@ the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `,
 except a text of a named choice, `E-CITE-IDENTITY`, `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-draft-592518-1), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -16821,7 +16821,7 @@ those three files aside.
   anything is committed.
 - With no link at any of these names, no process of git is started that was not before.
 
-## AC-draft-592518-1 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
+## AC-636 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
 
 A remote's Ledger of `adr` is at `DEC-3`, and so is the mark of clone B, which holds the four lines of AC-320. Clone A
 is then given `DEC-4`, which never lands, and `git fetch` in B brings that head, `S`. No command of Tessera's runs in B
@@ -16930,7 +16930,7 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   the first clause gives `DEC-4`. A plan leaves the log and every file under `$GIT_DIR/tessera/` unchanged. No setting
   of B's git changes, and after a grant the view of B stands at the remote's head.
 
-## AC-draft-63bdd2-5 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
+## AC-637 — A reset judges by the commit the remote's default branch stands at, and a landing after that read voids its apply
 
 A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`), `DEC-1` and `DEC-2` landed. A clone
 `old` fetched it then, and runs each command below without another fetch. "Kept" means that the plan prints the number

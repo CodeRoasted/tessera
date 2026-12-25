@@ -1027,7 +1027,7 @@ discover it at merge.
   below either. A mint, an adoption of a file that states no number and a validation then take the number after the
   greatest. The numbers between are passed over: nothing is refused, and nobody has a Ledger to repair. The counter also
   passes over each number that `registries.<key>.reused` names (ADR-5.2), since a document had it already.
-  - **A Ledger head that git holds is on record too** (AC-draft-592518-1), though no command read it and the remote
+  - **A Ledger head that git holds is on record too** (AC-636), though no command read it and the remote
     holds it no more. Two fetches of git's can follow each other with no command between them, and the second replaces
     or prunes what the first brought. Each number that such a head records and the Ledger does not is passed over, as
     one that `reused` names is, and the counter stays the Ledger's own. The High-water mark plays no part: a retirement
@@ -1531,7 +1531,7 @@ discover it at merge.
 - AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
 - AC-630 — A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
 - AC-633 — A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
-- AC-draft-592518-1 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
+- AC-636 — A number that only a Ledger head git still holds in the clone records is given to nobody else, though no command read that head
 - AC-631 — A mint whose Entry cannot be written says which number was granted and what to write
 - AC-276 — sync rewrites every Citation of the drafts it grants, and every stale Citation
 - AC-277 — A draft's verdict in every tree: stale once the Ledger maps it, a notice on a branch, refused where it lands

@@ -63,7 +63,7 @@ def parents(answer: dict) -> list[str]:
 
 @logs
 def test_the_question_names_the_number_of_the_head_git_holds_and_a_y_puts_that_head_back(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2, AC-627
+    # refs: AC-636, ADR-2.2, AC-627
     held = three(world, granted=granted)
     s = held.brought(four)
     deleted(held)
@@ -79,7 +79,7 @@ def test_the_question_names_the_number_of_the_head_git_holds_and_a_y_puts_that_h
 
 
 def test_a_clone_with_neither_mark_nor_view_starts_no_ledger(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=False)
     held.brought(four)
     deleted(held)
@@ -103,7 +103,7 @@ def elsewhere(held: Held, *ids: str) -> str:
 
 @logs
 def test_of_two_newer_heads_the_one_that_gave_the_greatest_number_is_put_back(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     held.lost()
     newest = elsewhere(held, "DEC-4", "DEC-5")
@@ -114,7 +114,7 @@ def test_of_two_newer_heads_the_one_that_gave_the_greatest_number_is_put_back(wo
 
 
 def test_of_two_heads_that_gave_the_same_number_the_first_by_its_commit_id_is_put_back(world):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=True)
     s = held.lost()
     other = elsewhere(held, "DEC-4")
@@ -126,7 +126,7 @@ def test_of_two_heads_that_gave_the_same_number_the_first_by_its_commit_id_is_pu
 
 @logs
 def test_where_no_head_records_every_number_nothing_is_asked_and_nothing_is_put_back(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost(claimed(7))
     other = elsewhere(held, "DEC-4", "DEC-5")
@@ -164,7 +164,7 @@ def retired_elsewhere(held: Held) -> None:
 @pytest.mark.parametrize("act", [retired_in_b, retired_elsewhere], ids=lambda act: act.__name__)
 @logs
 def test_a_mark_past_the_head_is_not_put_back_and_the_reset_named_keeps_the_number(world, granted, act):
-    # refs: AC-draft-592518-1, ADR-2.2
+    # refs: AC-636, ADR-2.2
     held = three(world, granted=granted)
     s = held.lost()
     act(held)
@@ -182,7 +182,7 @@ def test_a_mark_past_the_head_is_not_put_back_and_the_reset_named_keeps_the_numb
 @pytest.mark.parametrize("give, name, floor", [(four, "DEC-4", 4), (claimed(9000), "DEC-9000", 9000)], ids=["lost", "9000"])
 @logs
 def test_a_reset_joins_a_head_by_its_include_alone_and_leaves_it_out_on_a_word(world, granted, give, name, floor):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=granted)
     s = held.lost(give)
     before = marks(held)
@@ -201,7 +201,7 @@ def test_a_reset_joins_a_head_by_its_include_alone_and_leaves_it_out_on_a_word(w
 
 @logs
 def test_with_the_ledger_gone_two_heads_left_out_are_both_named_and_each_joined_by_its_own_include(world, granted):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=granted)
     s = held.lost(claimed(9000))
     good = elsewhere(held, "DEC-4", "DEC-5")
@@ -221,7 +221,7 @@ def test_with_the_ledger_gone_two_heads_left_out_are_both_named_and_each_joined_
 
 
 def test_the_question_about_one_head_keeps_the_include_already_typed(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True)
     s = held.lost(claimed(9000))
     good = elsewhere(held, "DEC-4", "DEC-5")
@@ -236,7 +236,7 @@ def test_the_question_about_one_head_keeps_the_include_already_typed(world):
 
 
 def test_with_a_ledger_on_the_remote_too_a_head_left_out_is_joined_by_no_other_way(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True)
     s = held.lost(claimed(9000))
     good = elsewhere(held, "DEC-4", "DEC-5")
@@ -252,7 +252,7 @@ def test_with_a_ledger_on_the_remote_too_a_head_left_out_is_joined_by_no_other_w
 # -- a head whose end is recorded -------------------------------------------------------------------------------------
 
 def test_after_a_purge_and_a_new_declaration_nothing_is_refused_and_a_reset_sees_no_mark(world):
-    # refs: AC-draft-592518-1, ADR-2.2, ADR-13.2
+    # refs: AC-636, ADR-2.2, ADR-13.2
     held = three(world, granted=True, notes=True)
     held.lost()
     owner = cloned(world, held.remote, "owner")
@@ -271,7 +271,7 @@ def test_after_a_purge_and_a_new_declaration_nothing_is_refused_and_a_reset_sees
 
 
 def test_after_a_clear_of_a_ledger_set_back_the_reset_its_line_names_still_applies(world):
-    # refs: AC-draft-592518-1, ADR-13.2, AC-620
+    # refs: AC-636, ADR-13.2, AC-620
     # B read S, which A gave; the clear records S's counter, and deletes a Ledger that no longer holds S.
     held = three(world, granted=True)
     s = held.brought(four)

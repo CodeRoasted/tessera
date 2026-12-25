@@ -189,7 +189,7 @@ class Drawn:
 
 @pytest.mark.parametrize("seed", range(4))
 def test_no_number_is_given_twice_and_no_reset_releases_the_number_of_a_live_document(world, seed):
-    # refs: ADR-2.2, ADR-13.2, AC-draft-63bdd2-5, AC-draft-592518-1
+    # refs: ADR-2.2, ADR-13.2, AC-637, AC-636
     drawn = Drawn(world, seed)
     acts = ["mint"] * 3 + ["adopt"] + ["reset"] + ["race"] * 3 + ["lose"] + ["purge"]
     drawn.draw.shuffle(acts)
