@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H11
+Orders read: up to H17 and A5
 
 # Epic: hostile files, for dev7
 
@@ -31,25 +31,17 @@ The short branch names above begin with `epic/hostile-files`.
   last piece, proved on a Windows runner; `safe.directory` is not honoured for an ordinary account; root's knowledge
   folder is read by every account; one of the account's own is read whoever can write in it; the owner that the system
   reports is trusted; accounts that the system does not map share a cache at their risk; `find` stays as on main.
+- Piece 6 (H13 to H17): where no fetch can bring the names' Ledger, the answer says beside each number, in JSON too,
+  that it is not certain; an older Ledger is said in a notice; the cost for a project that never started its numbers is
+  accepted, each refusal naming both ways out; RUL-174.2 and the commands that print a name's number stay as they are.
+- H12, the older measure of a paragraph's links that turned red twice on GitHub: the builder of the markdown readers
+  finds out whether the reader or the measure is at fault. Not known yet.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
 ## Questions for the owner
 
-1. **Piece 6, where no fetch can bring the names' Ledger**: Local mode, a fork, a lost Ledger, a glossary edited by hand
-   before its first convergence. They look the same. Recommendation: a read answers and says in a notice that the number
-   is only a count of the rows; `kb export` and `system graph`, whose file outlives a notice, are refused.
-2. **Piece 6, a Ledger that is there but older than the names file.** `find` gives no hit, exit 0, for a name that stands
-   in the file. It is an empty answer, never a wrong number. Recommendation: leave it, as for every Registry whose view
-   is old; the stamp names what was read.
-
-3. **Piece 6, its one cost.** The rule: the names' Ledger, absent where there is a remote, is always one that a fetch
-   could bring. So a project that declared names and never started their numbers pays, until it starts them: no read of
-   a name's number offline, no export, a fetch at each `check`, and a warning at each CI run. A finer rule read the
-   history, and missed two ordinary cases. Recommendation: accept the cost. The work goes on with it unless you say
-   otherwise.
-4. **RUL-174.2** says that no text a person reads shows a name's number. `find`, `resolve`, `status <key>` and `adopt
-   --plan` print it today. Recommendation: leave the commands, and correct the ruling after the release.
+None.
 
 ## Found beside the pieces, for the owner
 
