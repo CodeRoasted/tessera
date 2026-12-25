@@ -43,6 +43,11 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - E4. Question 6: keep.
 - E5. Question 7: right to keep it out of this file. Write it as your next message in the session, in ten lines: what an
   attacker or an accident does, what is lost, how likely, your repair. The owner hands it to me.
+- E6. What E3 takes: do it in this epic, with the gate's code, as you wrote it, with one change: the two sentences are
+  always printed; the question `write the file? [y/N]` is asked only where the list is not empty, that is, where a
+  withheld title of one word or in another case was seen in the text. Somebody who is asked each time stops reading.
+- E7. With no terminal: right as written: print the same before writing, and go on. In `--json`, the list has its own key,
+  so that a job can refuse by itself. Say in KBG-1 that a job which publishes should be read once by a person.
 
 ## Citations of another project
 
