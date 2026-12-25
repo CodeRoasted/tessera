@@ -422,7 +422,7 @@ check` does not judge. Write such ids as code before you remove the declaration.
 your whole repository, since any file may cite them.
 
 Its prefix stays taken. Declaring it under another key, or switching another Registry to it, is refused by convergence
-and by every command that writes in that Registry:
+and by every command that converges:
 
 <!-- replay
 cp ../rm-removed.toml .tessera/registries.toml

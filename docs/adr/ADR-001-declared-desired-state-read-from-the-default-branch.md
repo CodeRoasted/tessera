@@ -19,9 +19,7 @@ about which registries exist, and so about which numbers they own.
 - **Every side effect converges every Registry**, not only the ones its arguments name, so that no side
   effect runs on a Desired state that does not converge; a refusal about a Registry it does not name
   stops it, and says so. A Ledger that waits for a person's word (ADR-2.2) is none: it stops only what writes in it.
-  Nor is what convergence refuses of a declared Registry's own Ledger, its prefix, its kind or the Horizon it records
-  (AC-draft-5339d3-1): it stops what writes in that Registry, and no other. A Ledger that lost what this clone saw still
-  stops every side effect (ADR-2.2).
+  Nor is what a copy of a Ledger under another name refuses (below): it stops the Registry refused, and no other.
 - **Withdrawing a Registry** (RUL-103). A Registry whose Ledger holds
   no active row (every row retired, released or removed) may leave the declaration: convergence accepts
   the undeclared Ledger, `status` lists it as withdrawn, and its ref stays on the remote, so every number
@@ -41,7 +39,7 @@ about which registries exist, and so about which numbers they own.
   Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
   Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
   it. A tag is read as the commit it names, and the deletion below names the tag.
-  - *It stops one Registry at most in each of these acts*, and nothing else:
+  - *It stops these acts, each for the Registry concerned alone*, and nothing else:
 
     | The act | The refusal |
     |---|---|
@@ -73,13 +71,12 @@ about which registries exist, and so about which numbers they own.
     and land it`. In Local mode, the deletion is `git update-ref -d <ref> <head>`.
   - *Convergence publishes no copy.* A clone's own ref that waits to be published (ADR-2.2) and names another key is
     refused in the same way, for its Registry alone, with the deletion of Local mode, since it is the clone's.
-  - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it. Under a key that the
-    Default branch does not declare, it stops every side effect while it holds an active row, as a withdrawn Registry's
-    does: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it. Under a declared
-    key with no Ledger, it is that Registry's, as a colleague's would be. What is refused of it stops that Registry
-    alone, but `check` still refuses its kind, its Horizon and its prefix for every tree. Where it also owns the prefix
-    that another Registry declares, that other one is refused, as *Two owners* below says: the two states are one, and
-    letting it go on would give numbers twice. **A forced push of a copy over a Ledger** is the loss of that Ledger: a
+  - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it: one push of another
+    repository's Ledger under the key that it names still stops commands, whether the Default branch declares that key
+    now, before or never. While it holds an active row under a key not declared, every side effect is refused, as for a
+    withdrawn Registry's: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it.
+    Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
+    prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of that Ledger: a
     clone that saw it refuses, and any other judges it missing. If it was a withdrawn Registry's, the guard of its
     prefix is lost, as by a deletion. **A ref that holds no Ledger** at a declared key keeps its answers (item 6 of the
     compatibility code, below).

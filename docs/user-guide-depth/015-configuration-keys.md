@@ -492,11 +492,10 @@ the commit hook when it adopts (UG-7.5). A Registry you declare later gets its f
 whichever Registry it names, and its Ledger once you answer `y` (UGD-17.7). `tessr mint --provisional` is the exception:
 it reads the ledgers and creates none (UGD-3).
 
-A command converges every Registry, including the ones it does not name, and stops when one of them is refused. A
-missing Ledger holds up its own Registry alone, and so does a declared Registry's Ledger refused for its prefix, its
-kind or its Horizon, or a copy of another Ledger in its place (UGD-16.2). The error then starts `while converging
-registry <key> (not among your arguments)`. `tessr setup converge` and `tessr sync` name no Registry, so their errors
-carry no such words.
+A command converges every Registry, including the ones it does not name, and stops when one of them is refused, save for
+a missing Ledger, or a copy of another key's Ledger (UGD-16.2), each of which holds up that one. The error then starts
+`while converging registry <key> (not among your arguments)`. `tessr setup converge` and `tessr sync` name no Registry,
+so their errors carry no such words.
 
 Before it creates or publishes a Ledger, or records a start in it, convergence asks your remote which branch its HEAD
 names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/<remote>/HEAD`, and writes nothing.

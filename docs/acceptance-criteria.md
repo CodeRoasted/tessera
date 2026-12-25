@@ -2297,14 +2297,13 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   `adr`'s and `idle`'s Ledgers each own `IDL` (`adr` granted `IDL-1`; `idle` granted `IDL-1` and `IDL-2`), both
   Registries declared, `idle` under `IDX`:
   - with `adr` declaring `IDL`, `check --tree staged` on that configuration and, once it has landed, `tessr
-    setup converge` and `tessr mint adr` exit 1 with one `E-CONVERGE-PREFIX`, at `registries.adr.prefix` alone, its
-    message `the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/adr and refs/tessera/alloc/idle`,
-    its `next:` `declare adr under another prefix, then rewrite each IDL token to the id it means`, and no commit of
-    `adr`'s Ledger is written; `tessr mint idle` exits 0 and gives `IDX-3` (AC-draft-5339d3-1); the same holds in a
-    repeat whose declaring Registry's key sorts after the other's. "Alone" counts `E-CONVERGE-PREFIX` findings: in that
-    tree each `IDL-<n>` token is read as `adr`'s, the Registry that declares `IDL`, never as stale and never rewritten
-    into `idle`, so `IDL-1` resolves and `IDL-2`, which only `idle` granted, is `E-CITE-UNKNOWN`; `fix --plan` plans no
-    rewrite of either;
+    setup converge`, `tessr mint adr` and `tessr mint idle` exit 1 with one `E-CONVERGE-PREFIX`, at `registries.adr.prefix`
+    alone, its message `the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/adr and
+    refs/tessera/alloc/idle`, its `next:` `declare adr under another prefix, then rewrite each IDL token to the id it
+    means`, and no Ledger is written; the same holds in a repeat whose declaring Registry's key sorts after the
+    other's. "Alone" counts `E-CONVERGE-PREFIX` findings: in that tree each `IDL-<n>` token is read as `adr`'s, the
+    Registry that declares `IDL`, never as stale and never rewritten into `idle`, so `IDL-1` resolves and `IDL-2`,
+    which only `idle` granted, is `E-CITE-UNKNOWN`; `fix --plan` plans no rewrite of either;
   - with `adr` switched to `ADN`, the configuration passes `check --tree staged` and `tessr setup converge`, and each
     `IDL-<n>` token of `docs/note.md` is refused `E-CITE-STALE`, its message `IDL-1 is written in IDL, under which
     two ledgers granted numbers, refs/tessera/alloc/adr and refs/tessera/alloc/idle`, its `expected` `ADN-1 or
@@ -16364,8 +16363,7 @@ declares `[global]` with `key = "dec"` and the prefix `TERM`.
 
 - `tessr check --tree staged` exits 1 with `E-CONVERGE-REMOVED` at `.tessera/registries.toml`, its message saying that
   `dec` names the Ledger of `[registries.dec]`, its `next:` `give [global] another key`. Landed past the hook, `tessr
-  setup converge` and a mint of `dec` refuse it with that code at `refs/tessera/alloc/dec`, a mint of another Registry
-  exits 0 (AC-draft-5339d3-1), and no Ledger ref of `dec` moves.
+  setup converge` and every mint refuse it with that code at `refs/tessera/alloc/dec`, and no Ledger ref moves.
 - With `key = "names"` in its place, the tree passes, and once its Ledger is started, the first name minted
   is `TERM-1`.
 - The other way round, with a Global registry of the key `dec` whose one Entry is retired and whose removal has landed,
@@ -17113,11 +17111,7 @@ rulings "x"`.
   `refs/tessera/alloc/notes` holds the head of `dec`'s Ledger is refused `mint notes "x"` and `setup converge` with
   `E-ALLOC-REGRESSION`, its `next:` `delete that copy: git update-ref -d refs/tessera/alloc/notes <head>`, the other
   mint exits 0, and the remote holds no ref of `notes`.
-- **A Ledger refused at a declared key stops its Registry alone.** `notes` is declared and has no Ledger, and another
-  repository's Ledger that names `notes` is pushed under that key: in one repeat it binds names, in another it records a
-  Horizon, in a third it granted `OLD-1` and records no other prefix, while a floor holds `NOTE` at 5. `mint dec "x"`
-  and the other mint exit 0, and `mint notes "x"` exits 1 with `E-CONVERGE-REMOVED`, `E-CONVERGE-START` and
-  `E-CONVERGE-PREFIX`, in that order of the repeats. Where that Ledger granted `RUL-1`, the other mint alone is refused,
-  `E-CONVERGE-PREFIX` at `registries.rulings.prefix`, and `mint dec "x"` exits 0.
-- **Under a key that is not declared, a Ledger that names that key** still stops every mint while it holds an active
-  row, with `E-CONVERGE-REMOVED` at its ref (AC-129).
+- **A Ledger that names its own key is no copy.** Another repository's Ledger that names `notes` and holds an active row,
+  pushed under `notes`, stops `mint dec "x"` and the other mint with `E-CONVERGE-REMOVED` at its ref where the Default
+  branch does not declare `notes` (AC-129), and where it declares it for the other kind of Registry (AC-623). `status`
+  gives no `copies`.
