@@ -12,8 +12,8 @@ history shows that one section ever stood at that address. The smallest of three
 | # | Piece | State | Branch, commit |
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
-| 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh), those of -1 running | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | not begun | |
+| 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 pushed (d0b3c015: 47 red, 33 green guards), their planted faults running | `epic/foreign-citations--tests` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | the builder writes 2 and 3 together | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -63,6 +63,6 @@ None open. Questions 1 to 4 were answered by the orders F1 to F4.
 
 ## Next step
 
-1. The rule's red tests end; then `epic/foreign-citations--tests` joins this branch.
+1. The builder ends (`epic/foreign-citations--build`), with the tests joined there.
 2. The builder: one new module `src/tessr/citations/foreign_history.py`, called once from `Service.fix`. The tests expect that
    name (`tests/system/test_layout.py`). Then a judge who wrote none of it.
