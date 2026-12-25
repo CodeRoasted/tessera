@@ -7,58 +7,76 @@ from itertools import islice
 from typing import Protocol
 
 LONGEST = {
-    "tests/registries/test_allocator_concurrency.py::test_ac8_two_clones_two_branches": 277,
-    "tests/registries/test_allocator_concurrency.py::test_ac473_two_clones_each_pushing_on_the_head_it_wrote_never_grant_a_number_twice": 222,
+    "tests/registries/test_allocator_concurrency.py::test_ac8_two_clones_two_branches": 274,
+    "tests/registries/test_allocator_concurrency.py::test_ac473_two_clones_each_pushing_on_the_head_it_wrote_never_grant_a_number_twice": 262,
+    "tests/system/test_validator.py::test_a_run_stopped_at_any_write_is_run_again_and_no_number_is_granted_twice": 213,
+    "tests/system/test_validator.py::test_a_layer_refused_as_its_numbers_are_granted_leaves_the_layers_below_unwritten": 200,
+    "tests/system/test_validator.py::test_no_text_of_a_stranger_leaves_the_code_it_is_quoted_in": 126,
+    "tests/system/test_validator.py::test_every_layer_of_a_stack_says_which_one_was_refused": 124,
     "tests/engine/test_engine_limits.py::test_ac244_a_churning_flood_at_the_limit_writes_one_line_about_its_shortage_a_minute": 121,
-    "tests/registries/test_allocator_several.py::test_ac536_never_twice_under_load": 103,
-    "tests/registries/test_index_cache.py::test_ac197_answers_identical_without_and_with_the_cache": 81,
-    "tests/system/test_guide_replay.py::test_each_chapter_of_the_guide_in_depth_replays_in_order[depth/007-check-and-the-commit-hook.md]": 71,
-    "tests/registries/test_drafted_agent.py::test_ac476_over_fifty_seeded_trees_a_plan_that_prints_is_followed_by_a_commit_that_passes": 66,
-    "tests/engine/test_service_warm_graph.py::test_ac225_ac231_a_session_of_200_steps_answers_as_fresh_builds": 66,
-    "tests/registries/test_entries.py::test_ac31_derived_index": 61,
-    "tests/config/test_template.py::test_ac43_round_trip_over_fixture_titles": 57,
-    "tests/registries/test_drafted_agent.py::test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref": 48,
-    "tests/registries/test_allocator_concurrency.py::test_ac9_one_engine_many_clients": 44,
-    "tests/engine/test_bounds.py::test_ac96_size_bound_every_endpoint": 39,
-    "tests/citations/test_check.py::test_ac74_changed_is_the_full_verdict_less_what_was_there_before": 39,
-    "tests/citations/test_check_reads.py::test_ac195_entry_reads_do_not_grow_the_cat_file_count": 38,
-    "tests/citations/test_hints_any_prompt.py::test_ac599_every_generated_span_leaves_the_messages_own_item_as_it_was": 38,
-    "tests/recovery/test_reset.py::test_ac106_never_twice_across_clones_after_a_lost_history": 37,
-    "tests/engine/test_engine_availability.py::test_ac245_a_flood_of_2000_trickling_connections_leaves_status_answered_within_2_s": 37,
-    "tests/registries/test_index_cache.py::test_ac197_the_cache_holds_its_budget_over_a_session": 33,
-    "tests/citations/test_identity_history_pass.py::test_ac196_one_history_pass_per_storage_path_and_tip": 31,
-    "tests/citations/test_find.py::test_ac497_a_refusal_is_printed_with_no_document_read": 31,
-    "tests/engine/test_engine_reader.py::test_ac307_a_mint_whose_reader_fails_names_its_phase": 30,
-    "tests/engine/test_engine_reader.py::test_ac312_a_cold_request_whose_reader_failed_writes_no_record_though_its_reads_carry_on": 25,
+    "tests/system/test_validator.py::test_three_layers_approved_in_any_order_turn_green_and_the_owners_one_merge_of_the_top_lands_them": 112,
+    "tests/system/test_validator.py::test_a_github_draft_holds_back_itself_and_the_layers_above_and_none_below": 110,
+    "tests/registries/test_allocator_several.py::test_ac536_never_twice_under_load": 100,
+    "tests/engine/test_engine_reader.py::test_ac307_a_mint_whose_reader_fails_names_its_phase": 97,
+    "tests/system/test_validator.py::test_an_error_of_github_that_passes_stops_no_run_and_doubles_no_comment": 87,
+    "tests/system/test_validator.py::test_a_layer_that_adds_no_draft_to_the_ones_below_is_validated_with_them": 86,
+    "tests/system/test_validator_attack.py::test_a_refusal_of_every_layer_in_letters_of_four_bytes_still_fits_what_a_job_hands_on": 79,
+    "tests/system/test_validator.py::test_when_the_lower_layer_of_a_validated_stack_changes_it_alone_is_approved_again": 78,
+    "tests/system/test_guide_replay.py::test_each_chapter_of_the_guide_in_depth_replays_in_order[depth/007-check-and-the-commit-hook.md]": 77,
+    "tests/system/test_dogfood.py::test_the_committed_agent_files_are_what_setup_agents_generates": 75,
+    "tests/system/test_validator_attack.py::test_a_host_that_answers_badly_at_any_request_grants_once_and_the_comment_is_true": 75,
+    "tests/system/test_validator_attack.py::test_two_runs_at_once_grant_once_and_the_comment_is_true": 74,
+    "tests/system/test_validator.py::test_a_branch_github_refuses_to_move_is_not_blamed_on_a_push": 72,
+    "tests/system/test_validator.py::test_a_layer_that_lacks_what_main_brought_to_the_layer_below_waits_and_undoes_nothing": 72,
+    "tests/system/test_validator.py::test_an_approval_given_over_a_change_hidden_below_counts_no_more_once_that_change_is_forced_away[drafting]": 72,
+    "tests/registries/test_index_cache.py::test_ac197_answers_identical_without_and_with_the_cache": 69,
+    "tests/system/test_validator.py::test_a_lane_that_merges_the_lower_layer_up_after_the_last_approval_starts_the_validator": 69,
+    "tests/system/test_validator.py::test_a_pull_request_github_fails_to_serve_keeps_no_word_from_the_stack_it_stands_on": 69,
+    "tests/system/test_validator.py::test_the_number_of_the_branch_another_was_cut_from_is_not_told_as_its_own": 69,
+    "tests/registries/test_entries.py::test_ac31_derived_index": 68,
+    "tests/system/test_validator.py::test_a_reopened_layer_is_validated_only_once_it_is_approved_again": 68,
+    "tests/system/test_validator_attack.py::test_a_draft_above_a_layer_that_changes_a_workflow_is_refused_before_any_number": 68,
+    "tests/system/test_validator.py::test_a_branch_pushed_while_the_app_validates_it_keeps_the_push": 67,
+    "tests/system/test_validator_attack.py::test_the_number_of_a_layer_that_landed_is_not_told_as_the_next_ones": 65,
+    "tests/registries/test_drafted_agent.py::test_ac476_over_fifty_seeded_trees_a_plan_that_prints_is_followed_by_a_commit_that_passes": 64,
+    "tests/system/test_validator.py::test_a_refused_pull_request_that_drops_its_draft_is_told_that_nothing_is_left_to_validate": 64,
+    "tests/system/test_validator.py::test_a_run_that_died_is_told_with_the_numbers_given_and_a_new_run_finishes": 64,
+    "tests/engine/test_service_warm_graph.py::test_ac225_ac231_a_session_of_200_steps_answers_as_fresh_builds": 63,
+    "tests/recovery/test_reset_drawn.py::test_no_number_is_given_twice_and_no_reset_releases_the_number_of_a_live_document": 63,
+    "tests/system/test_validator.py::test_a_refusal_is_told_in_the_one_comment_which_the_validation_then_replaces": 63,
+    "tests/system/test_validator.py::test_no_branch_moves_until_every_layer_is_approved_then_one_run_validates_them_from_the_bottom": 63,
+    "tests/system/test_validator_attack.py::test_a_number_given_by_a_run_that_died_is_told_whatever_it_numbers": 63,
+    "tests/system/test_validator_attack.py::test_a_machine_lost_at_a_push_to_the_ledger_leaves_a_true_comment_on_every_layer": 62,
+    "tests/registries/test_allocator_concurrency.py::test_ac9_one_engine_many_clients": 61,
+    "tests/system/test_validator.py::test_the_apps_commits_are_signed_attested_before_their_branch_moves_and_pass_identity": 61,
 }
-"""The longest tests of the fast half (`-m "not slow"`), longest first, with their seconds: a fixed list, read from the
-`--durations=25` of the six Linux parts of three hosted runs (51357412712, 51351911948 and 51309000232, 2026-12-23,
-the mean of the three), so that the order never depends on the machine or on the previous run. A parametrised test is
-named once, with the mean seconds of a case, or by its one long case, whose other cases are then not named. A test of a
-file in `WHOLE_FILES` is not named here: it goes with its file. The slow half has `SLOWEST`. A name
-that goes stale only loses its place in the order: which tests run does not depend on this list."""
+"""The tests of the fast half (`-m "not slow"`) that take 60 s or more, longest first, with their seconds: a fixed list, so
+that the order never depends on the machine or on the previous run. The seconds are the means of eight green Linux runs of
+2026-12-25 (51832074448 to 51852947413), from what each part records of every test (`ran-part-*`), since one runner takes
+up to 1.8 times another's. A parametrised test is named once, with the mean seconds of a case, or by its long cases, whose
+other cases are then not named. A test of a file in `WHOLE_FILES` is not named here: it goes with its file. The slow half
+has `SLOWEST`. A name that goes stale only loses its place in the order: which tests run does not depend on this list."""
 
 
 WHOLE_FILES = {
-    "tests/measure/test_kb_sessions.py": 243,
-    "tests/doors/test_cli_next_paste.py": 232,
-    "tests/kb/test_export_amended.py": 212,
-    "tests/engine/test_kbservice_merged.py": 135,
-    "tests/kb/test_merge.py": 133,
-    "tests/engine/test_kbservice_find.py": 104,
-    "tests/system/test_kb_templates.py": 65,
-    "tests/kb/test_export_canned_graphs.py": 64,
-    "tests/measure/test_kb_pair.py": 58,
-    "tests/measure/test_kb_equality.py": 53,
-    "tests/engine/test_kbservice_equality.py": 50,
-    "tests/system/test_adoption_docs_repo_shape.py": 48,
+    "tests/engine/test_kbservice_merged.py": 102,
+    "tests/doors/test_cli_next_paste.py": 93,
+    "tests/engine/test_kbservice_find.py": 89,
+    "tests/system/test_kb_templates.py": 67,
+    "tests/kb/test_export_amended.py": 61,
+    "tests/kb/test_merge.py": 60,
+    "tests/measure/test_kb_pair.py": 50,
+    "tests/measure/test_kb_sessions.py": 47,
+    "tests/engine/test_kbservice_equality.py": 44,
+    "tests/kb/test_export_canned_graphs.py": 35,
+    "tests/measure/test_kb_equality.py": 31,
+    "tests/system/test_adoption_docs_repo_shape.py": 19,
 }
 """The files whose tests share one costly build, a module's fixture or a value cached in the process, with
 the seconds of the whole file, its build once and its tests: `--shard` keeps each file in one slice, since every slice
 that holds a test of the file builds it again (15 s to 70 s a build on the hosted Linux runners, 2026-12-23). The
-seconds come from the logs of 42 Linux parts of seven hosted runs of 2026-12-23: the mean of the file's build and of
-each of its tests that `--durations=25` names, and for every test of the file 1.9 s, the mean of a test it does not
-name."""
+seconds are the sums of the means of its tests over the runs of `LONGEST`, the builds that several workers made
+included."""
 
 
 SLOWEST = {

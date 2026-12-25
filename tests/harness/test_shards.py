@@ -28,7 +28,7 @@ COLLECTED[10:10] = [*reversed(LONGEST), f"{list(LONGEST)[5]}[other]"]
 COLLECTED[500:500] = [f"{path}::test_{n}[{n}]" for path in WHOLE_FILES for n in range(5)]
 
 
-@pytest.mark.parametrize("count", [1, 2, 4, 6, 8])
+@pytest.mark.parametrize("count", [1, 2, 4, 6, 8, 14])
 def test_the_slices_are_disjoint_and_together_the_selection_in_its_order(count):
     original = items(COLLECTED)
     seen: list[str] = []
@@ -50,7 +50,7 @@ def test_a_slice_depends_on_no_order_and_a_new_test_moves_no_other(count):
     assert {name: grown[name] for name in COLLECTED} == slices
 
 
-@pytest.mark.parametrize("count", [2, 4, 5, 8])
+@pytest.mark.parametrize("count", [2, 4, 5, 8, 14])
 def test_the_costly_are_dealt_evenly_by_their_seconds(count):
     slices = slice_of(items(COLLECTED), count)
     held = [0] * count
