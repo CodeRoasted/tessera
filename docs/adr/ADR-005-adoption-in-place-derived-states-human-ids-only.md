@@ -583,9 +583,9 @@ guessing which file a vanished one became.
   - **Whose a document is, the Ledger says.** A document is an Entry's **by the record** when its text is one that the
     Ledger recorded for that Entry, else when its title is. The titles are those the number was given under and those of
     its recorded texts. A text or a title recorded for two entries, as that of a retired page adopted again, says only
-    that the document is no third one's. At the home of one of the two, that text is that one's document. No commit is
-    asked: a commit says which file stood at a name, and here the names move. A recorded text that this clone does not
-    hold, as that of a page minted elsewhere, is compared by its blob's id alone, and is never `E-GIT`.
+    that the document is no third one's. No commit is asked: a commit says which file stood at a name, and here the
+    names move. A recorded text that this clone does not hold, as that of a page minted elsewhere, is compared by its
+    blob's id alone, and is never `E-GIT`.
   - **Where a document should be.** An Entry's **home** is the path where the default branch's commit binds it, and its
     document is the text there. The Ledger's path and text are read instead in three cases: another Entry's document
     stands at that home by the record, while the other's own home has lost it; the default branch does not hold the
