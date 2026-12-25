@@ -19,7 +19,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
-from ..foundation.gitio import Git, scope_repository, stripped
+from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -109,9 +109,10 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
     return path.with_name(path.name + suffix)
 
 
-def store_git(path: Path) -> Git:
-    """The store at `path` as git reads it: its own git directory named, whatever the environment says."""
-    return Git(path, extra_env={"GIT_DIR": str(path)})
+def store_git(path: Path, tip: str | None = None) -> Git:
+    """The store at `path` as git reads it: its own git directory named, whatever the environment says. `tip`, an
+    object id the store holds, tells its object format, which git is then not asked."""
+    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1")
 
 
 def first_error(stderr: bytes) -> str:
@@ -340,14 +341,14 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     if until is not None and time.monotonic() >= until:
         return _failed(failed, scope, TOO_LONG)
     if not (path / "HEAD").is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        made = Git(path.parent, extra_env={"GIT_DIR": str(path)}).run("init", "--bare", "-q", str(path))
+        path.mkdir(parents=True, exist_ok=True)
+        made = Git(path, extra_env=ITSELF).run("init", "--bare", "-q")
         if made.returncode != 0:
             return _failed(failed, scope, first_error(made.stderr))
     held = store_git(path)
     _drop_incoming(held)
     packet, pack = path / TRACE_PACKET, path / TRACE_PACK
-    traced = Git(path, extra_env={"GIT_DIR": str(path), "GIT_TRACE_PACKET": str(packet),
+    traced = Git(path, extra_env={**ITSELF, "GIT_TRACE_PACKET": str(packet),
                                   "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
     repository = scope_repository(url)
@@ -369,7 +370,7 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     failed.unlink(missing_ok=True)
     incoming = held.refs(INCOMING)
     tip = incoming.get(_incoming(TIP_REF))
-    schema = unread_schema(held, tip) if tip is not None else None
+    schema = unread_schema(store_git(path, tip), tip) if tip is not None else None
     unread = beside(git, scope, UNREAD)
     before = held.refs(*HELD)
     moved = False
@@ -427,7 +428,7 @@ def _generation(path: Path) -> Generation:
         tip = refs.get(TIP_REF)
         if tip is None:
             return Generation(refs, None, None)
-        data = _configuration(held, tip)
+        data = _configuration(store_git(path, tip), tip)
         schema = _schema_unread(data)
         if schema is None:
             return Generation(refs, None, data)
@@ -896,15 +897,15 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
     path = store(git, scope)
     if not (path / "HEAD").is_file():
         return None
-    held = store_git(path)
     generation = _generation(path)
     read = generation.refs
     tip = read.get(TIP_REF)
     if tip is None:
         return None
+    held = store_git(path, tip)
     ledgers = _ledgers(read)
     refs = {name[len(ledger.REF_PREFIX):]: oid for name, oid in ledgers.items()}
-    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index, clone=local_clone(git, scope),
+    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index.read_through(held), clone=local_clone(git, scope),
                     identity=ledger.read_identity(held, ledger.IDENTITY_REF)
                     if ledger.IDENTITY_REF in read else None)
     data = generation.configuration
