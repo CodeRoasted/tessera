@@ -27,6 +27,7 @@ since its Ledger was never fetched.
   |---|---|
   | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph, and `check` refuses the file |
   | parentheses inside a link destination that `<` and `>` do not enclose | it is no link, and its text is read as text |
+| images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
   | arrays and inline tables inside one another, and the dotted parts of one key, in TOML | the file does not parse |
 
 - **`check` refuses a markdown file nested deeper, `E-CHECK-DEPTH`**, exit 1, by C4, once a file, at the first line

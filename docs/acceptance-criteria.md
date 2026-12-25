@@ -17630,6 +17630,9 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
   finding.
 - A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
   in its text is a Citation as before.
+- Of 33 images on one line, the text of each holding the next, the 32 inner ones are judged as images. The outermost,
+  whose text holds 32 inside one another, is no image and no link: its target is not judged, and an id in its text is a
+  Citation as before. Of 34, so are the two outermost.
 
 ## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
 
