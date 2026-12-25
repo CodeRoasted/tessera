@@ -6,6 +6,9 @@ first, each to the slice that holds the least so far; such a file goes whole to 
 built in one part of the run and not in all; every other test goes to the slice its node id's sha256 names. Adding or
 removing a test that `LONGEST` does not name moves no other.
 
+A selection of slow tests alone (`-m slow`) is dealt whole by its seconds (`support.order.SLOWEST`), since a few tests of
+minutes would fall unevenly by their node ids.
+
 The slice is cut after a `-m` or `-k` selection and before the tests are dealt to pytest-xdist's workers
 (tests/conftest.py's `pytest_collection_modifyitems`); the tests left out are reported as deselected."""
 
@@ -18,7 +21,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from support.order import LONGEST, WHOLE_FILES, Item, listed
+from support.order import LONGEST, SLOWEST, WHOLE_FILES, Item, listed
 
 OPTION = "--shard"
 
@@ -63,9 +66,17 @@ def slice_of(items: Sequence[Item], count: int) -> dict[str, int]:
     return slices
 
 
-def cut(items: Sequence[Item], shard: tuple[int, int]) -> tuple[list[Item], list[Item]]:
-    """`items` split into those of the slice `shard` names, (K, N), and the others, each in collection order."""
+def slow_slices(items: Sequence[Item], count: int) -> dict[str, int]:
+    """Each slow item's slice, 0 to `count` - 1, by its seconds; an item `SLOWEST` does not name counts as their mean."""
+    mean = sum(SLOWEST.values()) // len(SLOWEST)
+    named = {item.nodeid: listed(item.nodeid, SLOWEST) for item in items}
+    return spread([(nodeid, SLOWEST[name] if name else mean) for nodeid, name in named.items()], count)
+
+
+def cut(items: Sequence[Item], shard: tuple[int, int], slow: bool = False) -> tuple[list[Item], list[Item]]:
+    """`items` split into those of the slice `shard` names, (K, N), and the others, each in collection order;
+    `slow` when every item is marked so."""
     index, count = shard
-    slices = slice_of(items, count)
+    slices = (slow_slices if slow else slice_of)(items, count)
     kept = [item for item in items if slices[item.nodeid] == index - 1]
     return kept, [item for item in items if slices[item.nodeid] != index - 1]

@@ -26,6 +26,7 @@ def test_a_mark_whose_commit_git_pruned_puts_nothing_back_and_asks_nothing(world
     assert "E-ALLOC-REGRESSION" in refused.err, "the premise: the view stands on another history"
     world.tessr(a, "system", "engine", "stop")
     mark = json.loads((a / ".git/tessera/high-water.json").read_text("utf-8"))["adr"]["ledger"]
+    world.git(a, "reflog", "expire", "--expire=all", "--expire-unreachable=all", "--all")
     world.git(a, "gc", "-q", "--prune=now")
     assert world.git(a, "cat-file", "-t", mark, check=False) == "", "the premise: git pruned the mark's commit"
     world.git(remote, "update-ref", "-d", ADR)

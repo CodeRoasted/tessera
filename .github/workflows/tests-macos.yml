@@ -41,7 +41,7 @@ on:
 permissions:
   contents: read
 env:
-  MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
+  MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit

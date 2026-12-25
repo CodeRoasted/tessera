@@ -624,6 +624,17 @@ def proven_path(git: Git, registry: Registry, rows: tuple[Row, ...], row: Row, t
     return tracks[registry.repo_path(row.locator)].current
 
 
+def proven_paths(git: Git, registry: Registry, rows: tuple[Row, ...], tree: Tree, index: DerivedIndex) -> dict[int, str]:
+    """Where git proves the file of each of `rows`, one ledger's, to stand in `tree`, by number, one with none left out: at
+    its recorded path, under the storage or, where that history holds none, under a former one, or at the end of its moves.
+    One walk answers them all."""
+    live = [row for row in rows if row.state not in VACATED and not row.locator.startswith(LOCATOR_MARK)]
+    declarations, tracks = _tracks(git, registry, tuple(live), live, tree, index)
+    seen = {row.number: next((track for declaration in declarations
+                              if (track := tracks[declaration.repo_path(row.locator)]).seen), None) for row in live}
+    return {number: track.current for number, track in seen.items() if track is not None and track.current is not None}
+
+
 def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Row], tree: Tree,
             index: DerivedIndex, beside: tuple[str, ...] = (), reached: frozenset[str] = frozenset(),
             shown: dict[str, str | None] | None = None) -> tuple[list[Registry], dict[str, history.Track]]:

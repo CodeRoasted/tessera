@@ -485,6 +485,31 @@ its own refspec, as `git pull origin main` does, brings none of them.
   `tessr status` at the counter your clone last read, with `notice[ledger]`, and your next mint refuses it with
   `E-ALLOC-REGRESSION` (UG-17.5). A Ledger the pull removed, or replaced by another history, is refused with that code
   by every command that reads it. While a line of Tessera's stands under another remote, no mark moves.
+- **Your clone does not give again a number that your own `git fetch` brought**, though no command read it and a later
+  fetch replaced or pruned the Ledger head that records it. It passes over that number alone, exit 0, and
+  `notice[ledger]` names it and the head when it does, with the greater numbers that the head records. If your remote's
+  Ledger lost them all, its owner joins that head again with the reset that the `next:` prints. If some were taken back
+  on purpose, join an earlier commit (UGD-18.9.2). If all were, you have nothing to do: a mistaken `9000` costs you no
+  number before 9000.
+  - Another clone, which does not hold that head, can give the number until yours has given a later one.
+  - A draft that the head granted keeps its number when you validate it. A file that states the number of another
+    document is refused `E-ADOPT-NUMBER-TAKEN` in your clone: rename it, or adopt it from a clone that never fetched
+    that head.
+  - A name of the Global registry that only that head bound can be bound again.
+  - None of this holds while a line of Tessera's stands under another remote, nor in Local mode.
+  - Tessera finds those heads in git's log of the view, `git reflog refs/tessera/fetched/origin/<registry>`, once it
+    has searched every object of your clone. It makes that search, one for all your Ledgers, at the first grant, after
+    a prune of a view, and every 30 days. On a new Ledger, its second grant searches again. It can take seconds in a
+    large repository.
+  - A head that git has thrown away is not found: by default, git expires such log entries after 30 days, and prunes an
+    object that nothing names after two weeks. A shorter `gc.reflogExpireUnreachable` of yours hides a head sooner.
+  - In a partial clone, a head whose files your clone lacks is asked of the remote until it answers. If the remote no
+    longer has them, or no log names that head, its numbers can be given again.
+  - In a shallow clone, the numbers of a lost head can be given again once every file that it shares with the Ledger
+    has moved.
+  - A number can be passed over that nobody has: after `tessr setup clear`, one that your own refused `tessr mint` was
+    about to give; in a clone made from a local path, one that the repository it was made from holds and its Ledger
+    does not.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
   fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
