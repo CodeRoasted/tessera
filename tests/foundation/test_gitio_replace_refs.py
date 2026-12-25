@@ -51,7 +51,8 @@ def test_every_git_process_is_told_to_read_no_replace_ref(world, own):
         result = ok(world.tessr(a, *argv, env=env), " ".join(argv))
         calls = started(log)
         bare = [" ".join(args) for args, given in calls if not given.get(VARIABLE)]
-        viewed.update(given["GIT_DIR"] for _, given in calls if Path(given.get("GIT_DIR", "/")).parent == views)
+        told = [Path(args[1]) / given["GIT_DIR"] for args, given in calls if args[0] == "-C" and "GIT_DIR" in given]
+        viewed.update(path for path in told if path.parent == views)
         if bare or not calls:
             found[" ".join(argv[:3])] = bare or "no git process seen"
         return result

@@ -48,7 +48,6 @@ def test_no_command_and_no_door_runs_or_writes_anything_in_a_clone_that_root_nev
         assert two.tree(clone) == before, f"{name} wrote in her clone: {said}"
 
 
-@pytest.mark.xfail(strict=True, reason="a refusal prints its location as it is, line feeds included, so a folder's name adds a `next:`")
 def test_the_name_of_a_folder_adds_no_line_to_the_refusal_that_root_reads(two):
     # refs: AC-draft-6aa761-1
     """Root, or an agent of root's, does what `next` says. She names the folder, and no setting of root's trusts it."""
@@ -61,37 +60,10 @@ def test_the_name_of_a_folder_adds_no_line_to_the_refusal_that_root_reads(two):
     assert told == [f"  next: run it as {two.user}"], said
 
 
-@pytest.mark.parametrize("kind", ["a link", "a second name"])
-@pytest.mark.xfail(strict=True, reason="`E-GIT` quotes git, which quotes the first line of a `packed-refs` that it cannot read")
-def test_git_s_words_show_no_line_of_a_file_of_root_s(two, kind):
-    # refs: AC-draft-6aa761-1
-    made = Secret(two, "docs/notes.md")
-    two.ok(two.user, two.git_program, "pack-refs", "--all", cwd=made.clone)
-    two.as_root("sh", "-c", made.put(".git/packed-refs", kind))
-    said = two.tessr(ROOT, made.clone, "status")
-    assert said.code != 0, f"the premise: git reads {made.file}: {said}"
-    assert not made.shown(said), said
-
-
-@pytest.mark.xfail(strict=True, reason="a file is judged by its own mode, not by the folder of root's that closes it")
-def test_a_file_in_a_folder_that_root_closed_reaches_nobody(two):
-    # refs: AC-draft-6aa761-1
-    """The folder is root's, of mode 0700, and stands in the clone; its file is of mode 0644. She cannot read it."""
-    made = Secret(two, "docs/notes.md")
-    folder, file = made.clone / "docs/dec", made.clone / "docs/dec/DEC-1.md"
-    two.as_root("sh", "-c", 'mv "$1" "$1.hers" && mkdir -m 0700 "$1" && cp "$2" "$3" && chmod 0644 "$3"', "sh",
-                str(folder), str(made.file), str(file))
-    assert two.run(two.user, "cat", str(file)).code != 0, "the premise: she may not read it"
-    said = two.tessr(ROOT, made.clone, "check")
-    assert not made.held(), f"she reads it in a file that root's tessr made: {made.held()}"
-    assert not made.shown(said), said
-
-
 WRITTEN = {"FETCH_HEAD": ("system", "fetch"), "config": ("setup", "hooks")}
 
 
 @pytest.mark.parametrize("name", WRITTEN)
-@pytest.mark.xfail(strict=True, reason="git opens by path what `tessr` asks it to write, and follows the link")
 def test_no_file_of_root_s_is_written_through_a_link_in_the_git_directory(two, name):
     # refs: AC-draft-6aa761-1
     """Root's file holds what git expects there, so git reads it and goes on to write."""

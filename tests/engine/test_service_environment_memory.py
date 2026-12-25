@@ -258,6 +258,127 @@ def test_a_session_start_gone_before_its_engine_serves_still_has_the_ledgers_fet
     assert result.get("isError") is not True and gate.fetches("reader") == 0, f"{result}\n{gate.calls()}"
 
 
+def test_a_remote_with_no_ledger_is_asked_once_in_each_working_tree(world):
+    # refs: AC-draft-6aa761-1
+    """`GIT_DIR` ties a second folder to the clone, and both commands hold it: their variables are the same, and their
+    working trees are not."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate, ledgers=False)
+    caller = {**gate.caller(here, "one"), "GIT_DIR": str(clone / ".git")}
+    other = Path(shutil.copytree(clone, world.root / "other-tree", ignore=shutil.ignore_patterns(".git")))
+    for at, (tree, wanted) in enumerate([(clone, 1), (other, 2), (clone, 2), (other, 2)]):
+        door = Mcp(world, tree, env=caller)
+        door.tool("brief", {"address": "DEC-1"})
+        door.close()
+        assert gate.fetches("one") == wanted, f"read {at}, in {tree.name}: {gate.calls()}"
+
+
+def test_the_address_a_fetch_answers_for_is_kept_for_each_environment(world):
+    # refs: AC-draft-6aa761-1, AC-560
+    """Two callers whose git reads another address for `origin`, neither remote with a Ledger: each asks its own once,
+    however their reads alternate, and again once the clone's own configuration changes the address."""
+    gate, here = Gate(world), patient(world)
+    clone = never_fetched(world, gate, ledgers=False)
+    url, callers = world.git(clone, "config", "remote.origin.url"), {}
+    for name in ("one", "two"):
+        copy = Path(shutil.copytree(world.root / "remote.git", world.root / f"{name}.git"))
+        callers[name] = {**gate.caller(here, name), "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{gate.url(copy)}.insteadOf",
+                         "GIT_CONFIG_VALUE_0": url}
+    for _ in range(3):
+        for name, caller in callers.items():
+            briefed(world, clone, caller)
+            assert gate.fetches(name) == 1, f"{name}: {gate.calls()}"
+    world.git(clone, "remote", "set-url", "origin", gate.url(world.root / "one.git"))
+    for name, caller in callers.items():
+        briefed(world, clone, caller)
+        assert gate.fetches(name) == 1 + (name == "two"), f"{name}, whose address is another one or not: {gate.calls()}"
+
+
+# -- what an engine holds once a command has ended ----------------------------------------------------------------------
+
+SEARCHED = """
+import sys as _sys
+if "tessr.engine.engine" in _sys.orig_argv:
+    import gc as _gc, os as _os, threading as _threading, time as _time, types as _types
+
+    def _holders(wanted):
+        seen, stack, found = set(), [*_gc.get_objects(), *(frame.f_locals for thread, frame in _sys._current_frames().items()
+                                                           if thread != _threading.get_ident())], []
+        while stack:
+            one = stack.pop()
+            if id(one) in seen or isinstance(one, _types.ModuleType) and one is _sys.modules[__name__]:
+                continue
+            seen.add(id(one))
+            if isinstance(one, (str, bytes, bytearray)):
+                text = one.encode("utf-8", "surrogateescape") if isinstance(one, str) else bytes(one)
+                if wanted in text:
+                    found.append(type(one).__name__ + " of " + str(len(one)))
+            else:
+                stack.extend(_gc.get_referents(one))
+        return found
+
+    def _search():
+        while True:
+            try:
+                with open({asked!r}, "rb") as _file:
+                    wanted = _file.read()[::-1]
+                _os.unlink({asked!r})
+            except FileNotFoundError:
+                _time.sleep(0.02)
+                continue
+            _gc.collect()
+            try:
+                found = _holders(wanted)
+            except Exception as error:
+                found = ["the search failed: " + repr(error)]
+            with open({told!r} + ".new", "w") as _file:
+                _file.write("\\n".join(found[:20]))
+            _os.rename({told!r} + ".new", {told!r})
+            del wanted, found
+
+    _threading.Thread(target=_search, daemon=True).start()
+"""
+"""A thread of the engine's that, when a test asks, follows every reference of the process for a text, which the test writes
+reversed, so that the search never finds its own words."""
+
+
+def test_no_value_of_a_command_s_variables_stays_in_the_engine_once_it_has_ended(world):
+    # refs: AC-draft-6aa761-1
+    """The engine is started by another caller. While a command that fetches is held, its secret is found there: the
+    search sees what an engine holds."""
+    asking, told = world.root / "search", world.root / "searched"
+    gate, here = Gate(world), patient(world, shim=SEARCHED.replace("{asked!r}", repr(str(asking))).replace("{told!r}", repr(str(told))))
+    clone = never_fetched(world, gate, ledgers=False)
+    started(world, clone, gate.caller(here, "starter"))
+    secret = "kept-" + os.urandom(12).hex()
+    caller = {**gate.caller(here, "bearer"), "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader", "GIT_CONFIG_VALUE_0": secret}
+
+    def holders() -> list[str]:
+        told.unlink(missing_ok=True)
+        (world.root / "search.new").write_bytes(secret.encode()[::-1])
+        os.rename(world.root / "search.new", asking)
+        until = time.monotonic() + WAIT_SECONDS
+        while not told.exists():
+            assert time.monotonic() < until, "the engine's search has not ended"
+            time.sleep(0.02)
+        return told.read_text("utf-8").splitlines()
+
+    gate.hold("bearer")
+    held = left_running(world, clone, caller, "system", "fetch")
+    try:
+        gate.reaches("begin bearer")
+        assert holders(), "the premise: the search finds what a request at work holds"
+    finally:
+        gate.let_go("bearer")
+    assert ended(held) is not None
+    for argv in (("check",), ("status",), ("mint", "dec", "Of the bearer"), ("system", "hint", "--hook", "claude-code", "--session")):
+        run(world, clone, caller, *argv)
+    until = time.monotonic() + WAIT_SECONDS
+    while (left := holders()) and time.monotonic() < until:
+        time.sleep(0.5)
+    assert left == [], f"the engine still holds a variable's value: {left}"
+
+
 # -- work under way ----------------------------------------------------------------------------------------------------
 
 def test_a_door_never_receives_the_failure_of_another_caller_s_fetch(world):

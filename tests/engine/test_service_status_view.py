@@ -220,7 +220,8 @@ def test_ac216_tessr_fetch_brings_the_view_level_and_its_plan_moves_nothing(worl
     commit = default_branch(world, reader)
     planned = ok(world.tessr(reader, "system", "fetch", "--plan"), "fetch --plan")
     assert planned.out.splitlines() == [
-        "git fetch --prune --no-auto-maintenance --end-of-options origin '+refs/heads/main:refs/remotes/origin/main' "
+        "git fetch --prune --no-auto-maintenance --no-write-fetch-head --end-of-options origin "
+        "'+refs/heads/main:refs/remotes/origin/main' "
         "'+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' "
         "'+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*' '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*' "
         "'+refs/tessera/identity*:refs/tessera/fetched-identity/origin*'",

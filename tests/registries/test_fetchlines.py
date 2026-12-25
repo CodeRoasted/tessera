@@ -180,7 +180,7 @@ def test_ac288_system_fetch_and_sync_repair_the_lines_where_a_clone_holds_one(wo
         world.git(repo, "config", "--local", "--add", "remote.origin.fetch", four()[0])
     planned = ok(world.tessr(clone, "system", "fetch", "--plan"), "system fetch --plan").out.splitlines()
     assert planned[0] == WROTE.replace("wrote", "would write").format(r="origin", n="3 lines"), planned
-    assert planned[1].startswith("git fetch --prune --no-auto-maintenance --end-of-options origin"), planned
+    assert planned[1].startswith("git fetch --prune --no-auto-maintenance --no-write-fetch-head --end-of-options origin"), planned
     assert fetch_values(world, clone) == [BRANCHES.format(r="origin"), four()[0]]
     fetched = ok(world.tessr(clone, "system", "fetch"), "system fetch").out.splitlines()
     assert fetched[0] == WROTE.format(r="origin", n="3 lines") and fetched[1].startswith("fetched from origin"), \
@@ -346,7 +346,7 @@ def test_ac11_a_move_that_arrives_after_the_mark_moved_changes_nothing(tmp_path)
     from tessr.registries.allocator import Advance, advance
 
     runtime = Runtime(tmp_path / ".git")
-    runtime.set_high_water("dec", "a" * 40, 1)
+    assert advance(runtime, [Advance("dec", None, "a" * 40, 1)]) == ["dec"], "the premise: a first mark"
     late = Advance("dec", "b" * 40, "c" * 40, 3)
     assert advance(runtime, [late]) == [], "a move read against another mark is not written"
     assert runtime.high_water()["dec"] == {"ledger": "a" * 40, "counter": 1}

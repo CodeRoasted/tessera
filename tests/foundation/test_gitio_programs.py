@@ -385,6 +385,7 @@ STARTS = {
                                                 "`real_binary` found behind it",
     ("tessr/foundation/gitio.py", "_exec_path.asked"): "git asked `--exec-path`: `git_program`'s absolute path, or the "
                                                        "absolute path `real_binary` built from its answer",
+    ("tessr/foundation/ownercheck.py", "_ended"): "root's git asked whether it checks who owns a clone: `git_program`'s absolute path",
 }
 """Every place the package starts a process, and what it starts: a new one is reviewed for how its program is found,
 proved by a test that its first argument is an absolute path, then added here."""

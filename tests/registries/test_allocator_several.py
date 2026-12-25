@@ -509,6 +509,12 @@ def next_attempt(world, remote: Path, a: Path, engine: Engine, branch: Branch) -
     assert not isinstance(outcome, TesseraError), outcome
     assert carried == [], f"the next attempt runs no push: {carried}"
     assert mappings(outcome) == {branch.adr["id"]: "DEC-1", branch.tasks["id"]: "TK-2"}, outcome
+    written(world, remote, a)
+
+
+def written(world, remote: Path, a: Path) -> None:
+    """The files of `adr` and `tasks` as their grants have them, and one row per grant."""
+    assert (a / "docs/adr/DEC-1.md").exists()
     assert (a / "docs/tasks/TK-2.md").exists() and (a / "docs/tasks/candidate.md").exists()
     assert world.ledger_file(remote, alloc("tasks"), "entries").splitlines()[0].split("\t")[:3] == \
         ["1", "active", "candidate.md"], "the candidate holds the number its Ledger's row binds"
@@ -524,7 +530,6 @@ def test_ac536_a_regression_at_the_read_back(world, monkeypatch, tmp_path):
     ok(world.tessr(a, "system", "fetch"))
     stopped(world, a)
     seen = world.remote_refs(remote)[alloc("notes")]
-    tree = branch.tree()
     engine = Engine(a, monkeypatch, tmp_path / "a.trace")
     engine.before = lambda index, keys: world.git(remote, "update-ref", alloc("notes"), f"{seen}~1") if index == 0 \
         else None
@@ -533,11 +538,14 @@ def test_ac536_a_regression_at_the_read_back(world, monkeypatch, tmp_path):
     error = outcome.diagnostics[0]
     assert (error.code, outcome.exit_code, error.location) == ("E-ALLOC-REGRESSION", 1, alloc("notes")), outcome
     ends(outcome, "; already landed: adr (DEC-1); tasks (TK-1, TK-2)")
-    assert branch.tree() == tree, "a regression writes no file"
+    written(world, remote, a)
     assert "draft\t" in world.ledger_file(remote, alloc("adr"), "map") and \
         world.ledger_file(remote, alloc("tasks"), "map").count("\t") >= 2
     world.git(remote, "update-ref", alloc("notes"), seen)
-    next_attempt(world, remote, a, engine, branch)
+    tree = branch.tree()
+    outcome, network, _, carried = engine.sync()
+    assert not isinstance(outcome, TesseraError) and carried == [], f"the next attempt runs no push: {outcome}, {carried}"
+    assert branch.tree() == tree, "what the regression wrote is whole: the next attempt changes no file"
 
 
 def test_ac536_a_read_back_that_fails(world, monkeypatch, tmp_path):

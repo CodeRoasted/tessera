@@ -340,16 +340,18 @@ class Accounts:
         self.disks.append(folder)
         return folder
 
-    def released_git(self, version: str) -> Path | None:
-        """The `git` that Ubuntu released as `version`, from the folder that `RELEASED_GITS` names; None where there is
-        none. The packages are unpacked, not installed, so it is told where its own programs are."""
+    def released_git(self, version: str, folder: str = "") -> Path | None:
+        """The `git` released as `version`, from the `folder`, its name where not given, in the one that `RELEASED_GITS` names;
+        None where there is none. The packages are unpacked, not installed, so it is told where its own programs are."""
         kept = os.environ.get(RELEASED_GITS)
         if not kept or sys.platform != "linux":
             return None
-        made, target = Path(kept) / version / "usr", self.root / "gits" / version
+        made, target = Path(kept) / (folder or version) / "usr", self.root / "gits" / (folder or version)
+        if folder and not made.exists():
+            return None
         self.as_root("mkdir", "-p", str(target))
         self.as_root("cp", "-R", "-P", str(made / "bin"), str(made / "lib"), str(target))
-        program = self.program(f"git-{version}/git", f'GIT_EXEC_PATH="{target}/lib/git-core" exec "{target}/bin/git" "$@"\n')
+        program = self.program(f"git-{folder or version}/git", f'GIT_EXEC_PATH="{target}/lib/git-core" exec "{target}/bin/git" "$@"\n')
         said = self.ok(self.user, str(program), "--version")
         assert said == f"git version {version}", f"the premise: the released git: {said}"
         return program

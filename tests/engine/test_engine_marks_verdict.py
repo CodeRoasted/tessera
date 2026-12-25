@@ -109,7 +109,6 @@ def view(world, made: Marks, head: str) -> None:
     world.git(made.clone, "fetch", "-q", "--no-tags", str(made.remote), *FETCH_LEDGERS)
 
 
-@pytest.mark.xfail(strict=True, reason="`Runtime.set_high_water` writes the mark of a reset over one that a read moved since its plan")
 def test_a_reset_gives_no_number_that_a_read_told_while_it_pushed(world):
     # refs: AC-draft-6aa761-1
     """The reset raises the counter to 3. While it pushes, a read tells `DEC-4`, and the remote goes back to what the reset
@@ -135,7 +134,6 @@ def test_a_reset_gives_no_number_that_a_read_told_while_it_pushed(world):
     assert "DEC-4" not in granted(again), f"a number that a read told is given again, after {done}: {again}"
 
 
-@pytest.mark.xfail(strict=True, reason="a Ledger found regressed after the push refuses the whole act, and nothing says what landed")
 @pytest.mark.parametrize("argv", [("mint", "rul", "Acted"), ("adopt", "docs/rul/old.md")], ids=["mint", "adopt"])
 def test_an_act_that_landed_is_named_by_the_refusal_of_another_ledger(world, argv):
     # refs: AC-draft-6aa761-1

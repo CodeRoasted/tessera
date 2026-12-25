@@ -255,6 +255,18 @@ def test_a_knowledge_folder_s_cache_is_root_s_own(two, tmp_path, cache):
     assert said.code == 0 and re.search(rb"ADR-\d", said.out), f"answered once `next` is done: {said}"
 
 
+@pytest.mark.parametrize("below", ["tessera", "tessera/kb"])
+def test_a_folder_of_another_account_in_root_s_cache_is_refused(two, tmp_path, below):
+    # refs: AC-draft-6aa761-1
+    """As a `sudo` that kept `HOME` leaves one: the cache folder is root's, and one below it is the user's."""
+    folder, cache = readable_knowledge(two, tmp_path), two.root / "cache-of-root"
+    two.as_root("sh", "-c", 'mkdir -p "$1/$2" && chown "$3:$3" "$1/$2"', "sh", str(cache), below, str(two.user))
+    env, before = two.environment(ROOT, TESSR_KB_DIR=str(folder), XDG_CACHE_HOME=str(cache)), two.tree(cache)
+    said = two.tessr(ROOT, folder.parent, "find", "adr", "vault", env=env)
+    assert (two.tree(cache), two.engines()) == (before, []), f"root's tessr wrote there: {said}"
+    refused(said, found=(str(cache / below), str(two.user)), following="set XDG_CACHE_HOME to a folder of root's, then run the command again")
+
+
 @pytest.mark.parametrize("umask", [0o000, 0o022], ids=lambda umask: f"umask {umask:03o}")
 def test_what_root_keeps_of_a_knowledge_folder_is_root_s_alone(two, tmp_path, umask):
     # refs: AC-draft-6aa761-1

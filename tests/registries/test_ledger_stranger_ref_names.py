@@ -18,8 +18,8 @@ from support.world import World, write_lf
 
 HARMLESS = "x;y"
 NAMES = {"U+0085": "a\u0085b", "U+2028": "a\u2028b", "U+2029": "a\u2029b", "byte 0xFF": "a\udcffb"}
-WRITTEN = {"U+0085": r"a\x85b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\udcffb"}
-"""`\\udcff` is how Python writes the byte 0xFF in an argument."""
+WRITTEN = {"U+0085": r"a\u0085b", "U+2028": r"a\u2028b", "U+2029": r"a\u2029b", "byte 0xFF": r"a\xffb"}
+"""The forms of UGD-20.1."""
 LEDGERS, FLOORS = "refs/tessera/alloc/", "refs/tessera/floor/"
 PUSHED = {"a commit under alloc": (LEDGERS, "refs/heads/main"), "a commit under floor": (FLOORS, "refs/heads/main"),
           "a commit under reset": ("refs/tessera/reset/dec/", "refs/heads/main"),
@@ -77,7 +77,11 @@ def test_a_stranger_s_ref_stops_no_command(world, harmless, where, name):
     found, shown = pushed(world, where, NAMES[name])
     assert found == meant
     assert all(char.isprintable() or char == "\n" for char in shown), repr(shown)
+    purge = "tessr ledger purge"
+    assert (listed.count(purge), shown.count(purge)) == (listed.count(f'{purge} "{HARMLESS}"'), 0), shown
     assert shown.count(WRITTEN[name]) == listed.count(HARMLESS), shown
+    assert shown.count(f"next: rename {WRITTEN[name]} to a name with none of the characters written here as an escape, then "
+                       "run the command again") == listed.count(purge), shown
     assert shown.count("refs/tessera/") == listed.count("refs/tessera/"), shown
 
 

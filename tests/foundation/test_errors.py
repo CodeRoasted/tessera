@@ -13,12 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from tessr.foundation.errors import Diagnostic, literal, operand, quoted, sent
+from tessr.foundation.errors import Diagnostic, literal, operand, quoted, sent, worded
 
 BARE = ["docs/adr", ".tessera/registries.toml#JR", "ADR-12.3", "HEAD^:docs/a.md", "origin", "Décisions", "a=b,c%d"]
 """Words a shell reads as written: a `#` or `~` inside a word is literal."""
-DOUBLE = ["Field notes", ".tessera/registries.toml#Field notes", "Founder's notes", "R&D", "a;b", "*.md", "#x", "~x",
-          "a\tb", ""]
+DOUBLE = ["Field notes", ".tessera/registries.toml#Field notes", "Founder's notes", "R&D", "a;b", "*.md", "#x", "~x", ""]
 """Words a shell would split, expand or comment out, and nothing in them is special between double quotes."""
 SINGLE = ["a$b", 'say "x"', "a`b`", "a\\b", "it's $HOME", "now!"]
 """Words holding a character that stays special between double quotes."""
@@ -46,6 +45,14 @@ def test_every_operand_reads_back_as_the_one_word(word):
         assert shlex.split(line) == ["tessr", "adopt", word, "--plan"], (render.__name__, word, line, shlex.split(line))
 
 
+@pytest.mark.parametrize(("word", "written"), [("a\tb", r"a\tb"), ("a\nb", r"a\nb"), ("a\u0085b", r"a\u0085b"), ("a\udcffb", r"a\xffb")])
+def test_no_command_holds_a_word_that_a_line_cannot_show(word, written):
+    # refs: ADR-26.2.24
+    for render in (operand, quoted):
+        assert worded(f"tessr adopt {render(word)} --plan") == (
+            f"rename {written} to a name with none of the characters written here as an escape, then run the command again")
+
+
 @pytest.mark.parametrize("word", BARE)
 def test_quoted_quotes_even_a_bare_word(word):
     assert quoted(word) == f'"{word}"', f"{word!r} rendered {quoted(word)!r}"
@@ -54,7 +61,7 @@ def test_quoted_quotes_even_a_bare_word(word):
 @pytest.mark.parametrize(("text", "written"), [
     ("cahce", '"cahce"'), ("Field notes", '"Field notes"'), ("it's", '"it\'s"'), ("Décisions", '"Décisions"'),
     ('say "x"', '"say \\"x\\""'), ("a\\b", '"a\\\\b"'), ("a\tb\n", '"a\\tb\\n"'), ("\x01", '"\\x01"'),
-    ("\udcff", '"\\udcff"'), ("", '""'),
+    ("\udcff", '"\\xff"'), ("", '""'),
 ])
 def test_a_quoted_value_stands_between_double_quotes_on_one_line(text, written):
     """A message quotes a value between double quotes, whatever it holds: never between single quotes, a
