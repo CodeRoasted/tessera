@@ -13,15 +13,22 @@ from support.world import index_root, removed
 CHECK = ("check", "--tree", "HEAD")
 
 
+REV_PARSES = 8
+"""Every check runs these. On a loaded machine it runs one more now and then, before the rule too, so that they are held
+apart and the counts below are without them."""
+
+
 def counted(scene: Scene) -> Counter:
-    """The git processes of `check --tree HEAD`, by subcommand, in an engine of its own."""
+    """The git processes of `check --tree HEAD`, by subcommand, in an engine of its own, `rev-parse` left out."""
     env, log = recording(scene.world, f"recording-{len(list(scene.world.root.glob('recording-*')))}")
     done = scene.tessr(*CHECK, env=env)
     assert done.code == 0, done.out + done.err
     commands = [argv[place] for argv in recorded(log) if (place := subcommand_at(argv)) is not None]
     assert commands, "the recording git was never run"
     scene.tessr("system", "engine", "stop")
-    return Counter(commands)
+    found = Counter(commands)
+    assert found.pop("rev-parse") <= REV_PARSES + 1, "a `rev-parse` more than a slow start runs"
+    return found
 
 
 def citing(world, commits: int) -> Scene:
@@ -37,7 +44,7 @@ def citing(world, commits: int) -> Scene:
     return scene
 
 
-FIRST, AGAIN = 30, 20
+FIRST, AGAIN = 22, 12
 """The git processes before the rule, on this scene: of the first check of a clone, and of the same check again. Counted
 on acf6caae, on Linux, the same with 4 commits and with 200."""
 
@@ -53,15 +60,51 @@ def test_a_check_of_a_commit_with_no_finding_costs_a_fixed_few_more(world, commi
     assert sum(again.values()) <= AGAIN + 1, dict(again)
 
 
-def test_a_check_run_again_costs_no_git_process_for_each_list_repaired_once(world):
+def once(scene: Scene) -> None:
+    """An item inserted above the rows, and the repair, in one commit."""
+    scene.items(NEW, ALPHA, BETA, GAMMA)
+    assert scene.fix()
+    scene.commit("an item inserted, every list repaired")
+
+
+def then_renamed(scene: Scene) -> None:
+    once(scene)
+    for path in sorted(scene.repo.glob("list-*.md")):
+        scene.git("mv", path.name, f"renamed-{path.name}")
+    scene.commit("every list renamed")
+
+
+def on_a_merged_branch(scene: Scene) -> None:
+    scene.git("switch", "-q", "-c", "work")
+    once(scene)
+    scene.git("switch", "-q", "main")
+    scene.write("other.md", "A file that cites nothing.\n")
+    scene.commit("another file")
+    scene.git("merge", "-q", "--no-ff", "-m", "merged", "work")
+
+
+def with_rows_out(scene: Scene) -> None:
+    """The row left in each list is one that blame gives to its old neighbour."""
+    once(scene)
+    for path in sorted(scene.repo.glob("list-*.md")):
+        scene.write(path.name, bare(2))
+    scene.commit("a row out of every list")
+
+
+HISTORIES = {once: (16, 12), then_renamed: (16, 12), on_a_merged_branch: (18, 14), with_rows_out: (16, 12)}
+"""How every list was once repaired, and the git processes before the rule: of the first check, beside one `blame` for
+each list, and of the same check again. Counted on 3f8fe2c0, on Linux, the same with 2 lists and with 8."""
+
+
+@pytest.mark.parametrize("history", HISTORIES, ids=lambda history: history.__name__)
+def test_a_check_costs_a_fixed_few_more_however_many_lists_were_once_repaired(world, history):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """An item inserted above the rows and the repair, in one commit; green since."""
-    costs = []
+    costs = {}
     for lists in (2, 8):
         scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)}, repo=built(world, f"repo-{lists}"))
-        scene.items(NEW, ALPHA, BETA, GAMMA)
-        assert scene.fix()
-        scene.commit("an item inserted, every list repaired")
-        counted(scene)
-        costs.append(sum(counted(scene).values()))
-    assert costs[1] <= costs[0] + 1, costs
+        history(scene)
+        scene.tessr("system", "engine", "stop")
+        removed(index_root(scene.repo))
+        costs[lists] = (sum(counted(scene).values()), sum(counted(scene).values()))
+    first, again = HISTORIES[history]
+    assert all(cost[0] <= first + lists + 3 and cost[1] <= again + 1 for lists, cost in costs.items()), costs

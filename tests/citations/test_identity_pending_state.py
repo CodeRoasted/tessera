@@ -8,31 +8,10 @@ import random
 
 import pytest
 
-from support.pending import (ALPHA, BETA, GAMMA, DOCUMENTS, OTHERS, RULES, Scene, at, bare, numbers_of, rules, table)
-from support.world import FORMS_REGISTRIES, index_root, removed
+from support.pending import ALPHA, BETA, GAMMA, OTHERS, Scene, at, bare, clones, numbers_of, rules, table, unindexed
 
 FILES = {"notes.md": f"See {at(1)} and {at(1, 2)}.\n\nThen {at(3)}.\n", "list.md": bare(1, 2), "table.md": table(1, 2, 3)}
 READS = (("check",), ("check", "--tree", "staged", "--json"), ("fix", "--plan", "--json"))
-
-
-def clones(world, *names: str) -> list[Scene]:
-    """Clones of one remote, on one commit."""
-    remote = world.seeded_remote(FORMS_REGISTRIES, {
-        RULES: rules(ALPHA, BETA, GAMMA), OTHERS: rules("Red.", "Blue.", number=2)})
-    seed = Scene(world, repo=world.root / "seed")
-    world.git(seed.repo, "fetch", "-q", "origin")
-    world.record_default(seed.repo, remote)
-    for step in (("setup", "converge", "--json"), ("adopt", DOCUMENTS, "--json")):
-        done = seed.tessr(*step)
-        assert done.code == 0, done.out + done.err
-    for name, text in FILES.items():
-        seed.write(name, text)
-    seed.commit("the files that cite")
-    world.git(seed.repo, "push", "-q", "origin", "main")
-    out = [Scene(world, repo=world.clone(remote, name)) for name in names]
-    for scene in out:  # its first command fetches the ledgers, and says so
-        assert scene.found() == []
-    return out
 
 
 class Author:
@@ -106,8 +85,7 @@ def answers(scene: Scene, indexed: bool = True) -> dict[tuple[str, ...], tuple[i
     out = {}
     for argv in (*READS, ("fix",)):
         if not indexed:
-            scene.tessr("system", "engine", "stop")
-            removed(index_root(scene.repo))
+            unindexed(scene)
         said = scene.tessr(*argv)
         out[(*argv, str(len(out)))] = (said.code, said.out, said.err)
     return out | {("the files",): (0, str(sorted(scene.contents().items())), "")}
@@ -116,7 +94,7 @@ def answers(scene: Scene, indexed: bool = True) -> dict[tuple[str, ...], tuple[i
 @pytest.mark.parametrize("seeds", [range(0, 2), range(2, 4)], ids=lambda seeds: f"{seeds.start}-{seeds.stop - 1}")
 def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
-    worked, given, unindexed = clones(world, "worked", "given", "unindexed")
+    worked, given, cold = clones(world, FILES, "worked", "given", "cold")
     said = []
     for seed in seeds:
         author = Author(worked, seed)
@@ -124,13 +102,13 @@ def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
             author.step()
         state = taken(worked)
         give(state, given)
-        give(state, unindexed)
+        give(state, cold)
         assert given.git("status", "--porcelain") == worked.git("status", "--porcelain"), author.log
         by_steps = answers(worked)
         assert answers(given) == by_steps, author.log
-        assert answers(unindexed, indexed=False) == by_steps, author.log
+        assert answers(cold, indexed=False) == by_steps, author.log
         said.append(by_steps[("check", "0")][0])
-        for scene in (worked, given, unindexed):
+        for scene in (worked, given, cold):
             scene.git("reset", "-q", "--hard")
             scene.git("clean", "-qfd")
     assert 1 in said, "every state was green: the case proves nothing"
@@ -139,7 +117,7 @@ def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
 def test_two_ways_to_one_state_print_the_same_question(world):
     # refs: AC-draft-e3d8c0-1
     """Two insertions with a `tessr fix` between them, against the last bytes written at once, and staged there."""
-    worked, given = clones(world, "worked", "given")
+    worked, given = clones(world, FILES, "worked", "given")
     worked.items("New.", ALPHA, BETA, GAMMA)
     worked.fix()
     worked.items("New.", "Two.", ALPHA, BETA, GAMMA)
@@ -147,5 +125,3 @@ def test_two_ways_to_one_state_print_the_same_question(world):
     by_steps = answers(worked)
     assert "nothing tells" in by_steps[("check", "0")][2]
     assert answers(given) == by_steps
-
-

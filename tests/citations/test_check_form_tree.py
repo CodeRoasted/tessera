@@ -84,7 +84,7 @@ def test_ac280_a_form_step_that_cannot_be_proved_breaks_there_unless_a_confirmat
     assert found[0][2] == (f'SPEC-1.2 cites "Errors"; commit {step[:12]} (Test) gives SPEC-1.2 the title "Error codes" '
                            "and a different body, so Tessera cannot prove it is the same section"), found
     assert found[0][3] == ("if the section moved: tessr fix renumber --plan SPEC-1.2=<its new address>; if it is the same "
-                           "section renamed: tessr fix confirm --plan SPEC-1.2"), found
+                           "section renamed: tessr fix confirm --plan SPEC-1.2; if it was taken out: take this citation out"), found
     confirmed = world.tessr(repo, "fix", "confirm", "SPEC-1.2")
     assert confirmed.code == 0, confirmed.out + confirmed.err
     passed = world.tessr(repo, "check", "--tree", "worktree")

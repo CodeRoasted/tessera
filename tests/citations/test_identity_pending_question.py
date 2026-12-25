@@ -73,6 +73,9 @@ ASKED = [
     ((1, 2, 3), INSERTED, (1, 2, 4), (1, 2, 4)),
     ((1, 2, 3), INSERTED, (3, 4), (3, 4)),
     ((1, 2), BETWEEN, (1, 2, 3), (2, 3)),
+    ((1, 2), BETWEEN, (1, 1), (1,)),
+    ((1, 2), (ALPHA, GAMMA), (2, 2), (2,)),
+    ((1,), (NEW, BETA, GAMMA), (1, 1), (1,)),
 ]
 """Rows of `HEAD`, the items now, the rows now, and the numbers whose rows are asked about."""
 
@@ -98,17 +101,6 @@ def test_a_list_that_reads_two_ways_or_none_is_asked_about_together(world, old, 
 def test_every_shape_of_lines_alike_is_asked_about(world, shape):
     # refs: ADR-6.2
     asked_together(listed(world, (1, 2), INSERTED, (1, 2, 3), shape), ROWS[shape][0], (1, 2, 3))
-
-
-def test_of_a_row_whose_section_has_not_moved_the_second_copy_alone_is_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """The two have the same bytes, and ADR-6.2 does not say which one is the copy."""
-    scene = listed(world, (1, 2), BETWEEN, (1, 1))
-    (question,) = scene.asked()
-    assert question.line in (3, 4)
-    assert not scene.fix()
-    first_action(scene, question)
-    assert scene.found() == []
 
 
 def test_after_two_insertions_and_two_fixes_a_list_is_asked_about(world):
@@ -367,3 +359,66 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
     assert not any(one.asks for one in scene.found()), "a list is asked about after every row of it was answered"
     scene.fix()
     assert all(one.waits or one.verdict == "refused" for one in scene.found())
+
+
+def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    """No word can be added there. The last row has no comma, and is alike to no other."""
+    def rows(*numbers: int) -> str:
+        return "[\n" + ",\n".join(f'  "{at(number)}"' for number in numbers) + "\n]\n"
+
+    scene = Scene(world, {"rules.json": rows(1, 2, 3)})
+    scene.items(*EXCHANGED)
+    assert [one.line for one in scene.asked()] == [2, 3]
+    assert not scene.fix()
+    scene.write("rules.json", rows(3))
+    assert scene.found() == []
+    scene.commit("two items exchanged, their rows out")
+    scene.write("rules.json", rows(2, 1, 3))
+    assert scene.found() == []
+    scene.commit("the two rows again")
+    assert scene.found("HEAD") == []
+    scene.items(NEW, *EXCHANGED)
+    assert scene.fix() and numbers_of(scene.text("rules.json")) == (3, 2, 4)
+    assert scene.found() == []
+
+
+def test_no_two_rows_of_the_same_bytes_get_two_answers(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """From rows 1, 2, 3, every list with one row written twice, over changes of the items: no reference is asked."""
+    changes = (INSERTED, BETWEEN, EXCHANGED, (BETA, GAMMA), (ALPHA, GAMMA), (ALPHA, BETA, NEW), (NEW, BETA, GAMMA))
+    states = [(items, rows) for items in changes for twice in range(1, len(items) + 1)
+              for rows in ((twice, twice), (twice, twice, 1), (1, twice, 3, twice)) if max(rows) <= len(items)]
+    scene = Scene(world)
+    for number in range(3, 3 + len(states)):
+        scene.write(f"docs/dec/DEC-{number}.md", rules(*START, number=number))
+        scene.write(f"lists/{number}.md", bare(1, 2, 3).replace("DEC-1.", f"DEC-{number}."))
+    adopted = scene.tessr("adopt", "docs/dec", "--json")
+    assert adopted.code == 0, adopted.out
+    scene.commit("a list for each state")
+    for number, (items, rows) in enumerate(states, 3):
+        scene.write(f"docs/dec/DEC-{number}.md", rules(*items, number=number))
+        scene.write(f"lists/{number}.md", bare(*rows).replace("DEC-1.", f"DEC-{number}."))
+    told = {(int(one.file[6:-3]), one.line - 3): (one.code, one.expected, one.next) for one in scene.found()}
+    two = [(states[number - 3], row, answers) for number, (_, rows) in enumerate(states, 3) for row in set(rows)
+           if len(answers := {told.get((number, place)) for place, other in enumerate(rows) if other == row}) > 1]
+    assert not two, f"{len(two)} of {len(states)} lists: {two[:5]}"
+    assert len({number for number, _ in told}) > 10, "nothing is said of most lists: the case proves nothing"
+
+
+@pytest.mark.parametrize("held", [True, False], ids=["another item holds the address", "none does"])
+def test_a_citation_whose_item_was_taken_out_is_taken_out_as_the_refusal_says(world, held):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
+    gone, left, items = (1, 2, (BETA, GAMMA)) if held else (3, 1, (ALPHA, BETA))
+    scene = Scene(world, {"list.md": bare(1, 2) if held else bare(1, 3)})
+    scene.items(*items)
+    (refused,) = [one for one in scene.found() if one.code == "E-CITE-IDENTITY"]
+    assert refused.found and refused.line == lines_of(scene.text("list.md"), gone)[0]
+    clauses = refused.next.split("; ")
+    assert clauses[-1] == "if it was taken out: take this citation out"
+    assert len(clauses) == (3 if held else 2), refused.next
+    scene.write("list.md", bare(left))
+    scene.fix()
+    assert numbers_of(scene.text("list.md")) == (1,)
+    assert scene.found() == []
+    assert not scene.fix()

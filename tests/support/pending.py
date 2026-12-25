@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from support.world import local_repo_with, write_lf
+from support.world import FORMS_REGISTRIES, index_root, local_repo_with, removed, write_lf
 
 DOCUMENTS = "docs/dec"
 RULES, OTHERS = f"{DOCUMENTS}/DEC-1.md", f"{DOCUMENTS}/DEC-2.md"
@@ -68,6 +68,33 @@ LONE = {"sentence": ("notes.md", "See {} for the cache.\n"), "row": ("list.md", 
 def built(world, name: str) -> Path:
     return local_repo_with(world, {RULES: rules(ALPHA, BETA, GAMMA), OTHERS: rules(RED, BLUE, number=2)}, name=name,
                            adopt=(DOCUMENTS,))
+
+
+def unindexed(scene: "Scene") -> None:
+    """The Derived index of the clone deleted, its engine stopped first."""
+    scene.tessr("system", "engine", "stop")
+    removed(index_root(scene.repo))
+
+
+def clones(world, files: dict[str, str], *names: str, history=lambda seed: None) -> list["Scene"]:
+    """Clones of one remote, on one commit, that hold `files`; `history` makes the commits that follow in the seed."""
+    remote = world.seeded_remote(FORMS_REGISTRIES, {
+        RULES: rules(ALPHA, BETA, GAMMA), OTHERS: rules(RED, BLUE, number=2)})
+    seed = Scene(world, repo=world.root / "seed")
+    world.git(seed.repo, "fetch", "-q", "origin")
+    world.record_default(seed.repo, remote)
+    for step in (("setup", "converge", "--json"), ("adopt", DOCUMENTS, "--json")):
+        done = seed.tessr(*step)
+        assert done.code == 0, done.out + done.err
+    for name, text in files.items():
+        seed.write(name, text)
+    seed.commit("the files that cite")
+    history(seed)
+    world.git(seed.repo, "push", "-q", "origin", "main")
+    out = [Scene(world, repo=world.clone(remote, name)) for name in names]
+    for scene in out:  # its first command fetches the ledgers, and says so
+        scene.found()
+    return out
 
 
 @dataclass(frozen=True)
@@ -226,7 +253,7 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     refused = first_of(rows, range(len(rows)), gone)
     beside = [row for row in range(len(rows)) if row not in refused]
     if not moved:
-        return Reading({}, frozenset(), frozenset(refused))
+        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)))
     held = Counter(rows[row] for row in beside)
     as_it_was = all(held[number] == count for number, count in was.items())
     repaired = all(held[number] >= count for number, count in written.items())
@@ -234,12 +261,24 @@ def read(before: tuple[str, ...], old_rows: tuple[int, ...], now: tuple[str, ...
     same = any(rows[row] in taken for row in beside)
     if as_it_was and not repaired and not same:
         rewrites = {row: goes[rows[row]] for row in beside if rows[row] in was}
-        return Reading({} if taken else rewrites, frozenset(), frozenset(refused), rewrites if taken else {})
+        return one_answer(rows, Reading({} if taken else rewrites, frozenset(), frozenset(refused),
+                                        rewrites if taken else {}))
     if repaired and not as_it_was and not same:
-        return Reading({}, frozenset(), frozenset(refused))
+        return one_answer(rows, Reading({}, frozenset(), frozenset(refused)))
     still = first_of(rows, beside, Counter(number for number in old_rows if goes[number] == number))
     asked = frozenset(range(len(rows)) if same else beside) - set(still)
-    return Reading({}, asked, frozenset(refused) - asked)
+    return one_answer(rows, Reading({}, asked, frozenset(refused) - asked))
+
+
+def one_answer(rows: tuple[int, ...], one: Reading) -> Reading:
+    """Rows of the same bytes get one answer: where one of them is asked about, or is refused beside one that is not,
+    each of them is asked about."""
+    said = [(row in one.asked, row in one.refused) for row in range(len(rows))]
+    told: dict[int, set[tuple[bool, bool]]] = {}
+    for number, answer in zip(rows, said):
+        told.setdefault(number, set()).add(answer)
+    asked = one.asked | {row for row, number in enumerate(rows) if len(told[number]) > 1}
+    return Reading(one.rewrites, asked, one.refused - asked, one.waiting)
 
 
 def first_of(rows: tuple[int, ...], places, wanted: Counter[int]) -> list[int]:

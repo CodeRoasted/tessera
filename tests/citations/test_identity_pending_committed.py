@@ -288,9 +288,9 @@ def test_a_commit_that_changes_a_line_alone_before_and_after_it_is_never_asked_a
     assert scene.found("HEAD") == []
 
 
-def two_authors(world, onto: str) -> Scene:
+def two_authors(world, onto: str, *rows: int) -> Scene:
     """One branch adds the row 3, for `Gamma.`; another inserts `New.` and repairs the two rows. The merge of the other
-    into `onto` is in progress, its list written 2, 3, 3, and staged."""
+    into `onto` is in progress, its list written `rows`, and staged."""
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.git("branch", "added")
     scene.git("checkout", "-q", "-b", "inserted")
@@ -304,38 +304,37 @@ def two_authors(world, onto: str) -> Scene:
     scene.world.git(scene.repo, "merge", "-q", "--no-commit", "--no-ff", {"added": "inserted", "inserted": "added"}[onto],
                     check=False)
     scene.items(*INSERTED)
-    scene.write("list.md", bare(2, 3, 3))
+    scene.write("list.md", bare(*rows))
     scene.add()
     return scene
 
 
 @pytest.mark.parametrize("onto", ["added", "inserted"])
-def test_the_rows_of_two_authors_are_each_read_against_their_own_side_of_the_merge(world, onto):
+def test_the_rows_that_two_authors_wrote_alike_in_a_merge_are_both_asked_about(world, onto):
     # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
-    scene = two_authors(world, onto)
-    during = scene.found("staged")
-    assert [(one.line, one.expected, one.next) for one in during] == [(5, at(4), FIX)]
+    """One of the two rows 3 is `Beta.`'s, repaired, and the other is `Gamma.`'s, as its author left it."""
+    scene = two_authors(world, onto, 2, 3, 3)
+    said = "on each of these 2 lines, write the address you mean and a word that no such line holds"
+    assert [(one.line, one.next) for one in scene.asked("staged")] == [(4, said), (5, said)]
+    assert not scene.fix()
     scene.git("commit", "-q", "-m", "merged")
-    after = scene.found("HEAD")
-    assert [(one.location, one.expected, one.next) for one in after] == [
-        (one.location, one.expected, one.next) for one in during]
-    scene.fix()
-    assert scene.text("list.md") == bare(2, 3, 4)
-    scene.commit("the row of Gamma")
+    assert [(one.line, one.next) for one in scene.asked("HEAD")] == [(line, f"{said}, in a new commit") for line in (4, 5)]
+    assert not scene.fix()
+    scene.write("list.md", f"# List\n\n- {at(2)}\n- {at(3)}, Beta\n- {at(4)}, Gamma\n")
+    assert scene.found() == []
+    scene.commit("both answered")
     assert scene.found("HEAD") == []
 
 
 @pytest.mark.parametrize("onto", ["added", "inserted"])
-def test_a_merge_repaired_in_progress_is_green_during_and_after(world, onto):
+def test_the_rows_of_two_authors_all_repaired_in_their_merge_are_green_during_and_after(world, onto):
     # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
-    scene = two_authors(world, onto)
-    scene.fix()
-    assert scene.text("list.md") == bare(2, 3, 4)
-    assert not scene.fix()
-    scene.add()
+    scene = two_authors(world, onto, 2, 3, 4)
     assert scene.found("staged") == []
+    assert not scene.fix()
     scene.git("commit", "-q", "-m", "merged")
     assert scene.found("HEAD") == []
+    assert not scene.fix()
 
 
 def test_a_merge_in_progress_that_does_not_touch_the_file_reads_its_lone_row_as_on_a_commit(world):
