@@ -5,7 +5,8 @@ It can differ for a line only where both hold:
 
 - a commit that the one blame names does not reach rewrote rows alike to it that cite the same Entry: the neighbour is such
   a row, or, on the other side of a merge, the same bytes written for another section;
-- its Address was another section's, in a version of the Entry that one of the two commits reaches and the other does not.
+- its Address was another section's, one that nothing leads to, or none, in a version of the Entry that one of the two
+  commits reaches and the other does not.
   A commit that rewrites no such row hands each its meaning on, so what the Entry became later moves both answers alike.
 
 A merge that wrote the line itself read it against its parents: it stands there for what all of them reach.

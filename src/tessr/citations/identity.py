@@ -2769,6 +2769,10 @@ class _Leads:
     def enters(self, address: str, credit: str) -> bool:
         return self.sections.introduced(address, credit, self.at) == self.at
 
+    def stood(self, address: str, commit: str) -> bool:
+        entry = self.sections._entry(pending.entry_of(address), commit)
+        return entry is not None and any(self(one, commit) == address for one in entry.nodes)
+
     def gone(self, address: str, credit: str) -> _Gone | pending.Unread | str:
         return self.sections.led(address, credit, self.at)
 

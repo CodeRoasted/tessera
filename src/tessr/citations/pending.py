@@ -51,12 +51,13 @@ class Leads(Protocol):
     """Where the section that an Address named at a credit is, in one version (`identity._Leads`): its Address there, or None
     where nothing leads to one; `gone`, what tells such a section from another, or `Unread`; `holds`, whether an Address
     holds a section in that version; `enters`, whether that version is the first that counts for a credit, one of a side
-    that parted before the documents were adopted."""
+    that parted before the documents were adopted; `stood`, whether a commit held the section of an Address of that version."""
 
     def __call__(self, address: str, credit: str) -> str | None: ...
     def gone(self, address: str, credit: str) -> object: ...
     def holds(self, address: str) -> bool: ...
     def enters(self, address: str, credit: str) -> bool: ...
+    def stood(self, address: str, commit: str) -> bool: ...
 
 
 @dataclass(frozen=True)
@@ -297,28 +298,51 @@ def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, ver
     if not any(rows for _, rows in parents):
         return list(new)
     said = [_against(commit, rows, new, leads, version, keep) for commit, rows in parents]
+    spoken = [[[word for rows in said for word in rows[at].get(place, ())] for place in range(len(now.addresses))]
+              for at, now in enumerate(new)]
+    left = [[_believed(words, within) for words in places] for places in spoken]
+    spent = _spent(parents, left, leads)
+    left = [[_believed(words, within, spent) for words in places] for places in spoken]
     out: list[Line] = []
     meant: list[list[set[object]]] = []
     for at, now in enumerate(new):
         meanings: list[set[object]] = []
         asked, credits, since, before = [], list(now.credits), "", ""
         for place, address in enumerate(now.addresses):
-            spoken = [rows[at][place] for rows in said if place in rows[at]]
-            words = [word for held in spoken for word in held]
-            left = [word for word in words if not any(_went_on(word, other, within) for other in words)]
-            meanings.append({word.meaning for word in left if word.meaning is not None})
-            told = next((word for word in left if word.told and word.meaning is not None), None)
-            standing = next((word.row.since for word in left if word.meaning is None), "")
-            if standing or len(meanings[place]) > 1 or spoken and told is None \
-                    or not spoken and any(_held_another(address, commit, leads) for commit, _ in parents):
+            words = left[at][place]
+            meanings.append({word.meaning for word in words if word.meaning is not None})
+            told = next((word for word in words if word.told and word.meaning is not None), None)
+            standing = next((word.row.since for word in words if word.meaning is None), "")
+            if standing or len(meanings[place]) > 1 or spoken[at][place] and told is None \
+                    or not spoken[at][place] and any(_held_another(address, commit, leads) for commit, _ in parents):
                 asked.append(place)
                 since = since or standing
             elif told is not None:
                 credits[place] = told.row.credits[place]
-            before = before or next((word.row.before for word in left if word.told), "")
+            before = before or next((word.row.before for word in words if word.told), "")
         out.append(replace(now, credits=tuple(credits), asked=tuple(asked), since=since or version if asked else "", before=before))
         meant.append(meanings)
     return apart(out, leads, version, meant)
+
+
+def _believed(words: Sequence[Word], within: Callable[[str, str], bool],
+              spent: Callable[[Word, Word], bool] = lambda word, other: False) -> list[Word]:
+    """`words`, said of one Citation, without those of a side that another went on from."""
+    return [word for word in words if not any(_went_on(word, other, within) and not spent(word, other) for other in words)]
+
+
+def _spent(parents: Sequence[Parent], left: Sequence[Sequence[Sequence[Word]]], leads: Leads) -> Callable[[Word, Word], bool]:
+    """Whether the side of a word has no row left that the other's repair can have written: it held that section, and each of
+    its rows alike that means it is another row of the merge, by the words `left` standing. The merge's author then took
+    this row as that side wrote it."""
+    def spent(word: Word, other: Word) -> bool:
+        if not word.told or not isinstance(other.meaning, str) or not leads.stood(other.meaning, word.commit):
+            return False
+        held = sum(means(row, leads).count(other.meaning) for commit, rows in parents if commit == word.commit for row in rows)
+        given = sum(any(one.commit == word.commit and one.told and one.meaning == other.meaning for one in words)
+                    for places in left for words in places)
+        return given >= held
+    return spent
 
 
 def _held_another(address: str, commit: str, leads: Leads) -> bool:
