@@ -3759,13 +3759,14 @@ working tree: `docs/dec/DEC-3.md` staged, headed `# DEC-3: Cache policy`; untrac
 DEC-4 — Retry budget`, `docs/dec/DEC-5.md` headed `# DEC-5 —`, `docs/dec/DEC-006.md` headed `# Wire format`,
 `docs/dec/2026-01-standup.md` headed `# Standup`, and `docs/run/RUN-2.md` headed `# Nightly`:
 - `tessr setup detect --plan` keeps both declared templates and prints, for `dec`, the rename lines `rename: git mv --
-  docs/dec/DEC-3.md docs/dec/DEC-3-cache-policy.md`, `rename: mv -- docs/dec/DEC-4.md
-  docs/dec/DEC-4-retry-budget.md` and `rename: mv -- docs/dec/DEC-006.md docs/dec/DEC-6-wire-format.md`, and the
+  docs/dec/DEC-3.md docs/dec/DEC-3-cache-policy.md`, `rename: mv -n -- docs/dec/DEC-4.md
+  docs/dec/DEC-4-retry-budget.md` and `rename: mv -n -- docs/dec/DEC-006.md docs/dec/DEC-6-wire-format.md`, and the
   withheld line `rename: docs/dec/DEC-5.md: states 5; no-title`, and the coverage line `docs/dec/2026-01-standup.md
-  not numbered (a date)`, with no rename line for it; for `run`, `rename: mkdir -p -- docs/run/RUN-2 && mv -- docs/run/RUN-2.md docs/run/RUN-2/README.md`.
-  `--json` carries `"tracked": true` for `DEC-3.md` and `false` for the three others, and `"mkdir":
-  "docs/run/RUN-2"` for `RUN-2.md` and `null` for the rest; it writes nothing;
-- each printed rename line, run with `sh` from the repository root, exits 0; a second `--plan` then prints only the
+  not numbered (a date)`, with no rename line for it; for `run`, `rename: mkdir -p -- docs/run/RUN-2 && mv -n --
+  docs/run/RUN-2.md docs/run/RUN-2/README.md`. `--json` carries `"tracked": true` for `DEC-3.md` and `false` for the
+  three others, and `"mkdir": "docs/run/RUN-2"` for `RUN-2.md` and `null` for the rest; it writes nothing;
+- each printed rename line, run with `sh` from the repository root, exits 0; where an ignored file has come to stand at
+  the target of an `mv -n` since, that file and the source keep their bytes; a second `--plan` then prints only the
   withheld line;
 - in a second fixture, the first with one more commit on the default branch moving `docs/dec/DEC-2-scope.md` to
   `docs/dec/DEC-12.md` (the Ledger still recording the old locator): in the full clone `DEC-12.md` gets no line (its
@@ -6966,12 +6967,26 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
 - no output of the command holds the line `add this table to .tessera/registries.toml on the default branch`;
 - with `keys.txt` staged, the `git commit` of its `next:` ends with ` -- ` and the files its `git add` names, and
   `keys.txt` stays staged. The same holds of the `next:` of `tessr sync`, `tessr draft start`, `tessr draft stop`, a
-  drafted `tessr ledger restore`, `tessr setup converge`, `tessr setup horizon` and `tessr setup clear`. During a merge
-  that waits for its commit, each of them that writes a file prints `finish the merge first: git commit --no-edit; then:
-  <that line>`, and the merge commit holds no file of theirs; `setup clear` and `registry move` are refused
-  `E-REWRITE-DIRTY`, their `next:` `finish the merge first: git commit --no-edit; then run it again: <the command>`.
-  Followed, `setup horizon` and a declaration of a folder with an unnumbered document land as they do outside a merge;
-  so during a cherry-pick.
+  drafted `tessr ledger restore`, `tessr setup converge`, `tessr setup horizon` and `tessr setup clear`;
+- **a git operation under way.** Each of those commands that writes a file prints `finish the <operation> first; then:
+  <that line>`, each of its commits naming its files after ` -- `. `setup clear` and `registry move` are refused
+  `E-REWRITE-DIRTY` and write nothing, their `next:` `finish the <operation> first; then run it again: <the command>`:
+
+  | State | `<operation>` |
+  |---|---|
+  | a merge, its conflict standing or resolved | `merge` |
+  | a cherry-pick of one commit or of several, stopped | `cherry-pick` |
+  | `git revert -n`, or a revert in conflict | `revert` |
+  | `git merge --squash`, its result staged | `squash merge` |
+  | a rebase stopped on a conflict or on an `edit` | `rebase` |
+  | `git am` stopped on a patch | `git am` |
+  | `git stash pop` in conflict | `conflict` |
+
+  Once the reader has ended the operation, the commit it made holds no file of ours, set aside with `git stash` where
+  git refuses `git rebase --continue` over a changed file, and the line lands as it does
+  elsewhere, `setup horizon`'s and a declaration's of a folder with an unnumbered document included. Run before that,
+  the line commits no file of the operation. After `git merge --squash` and `git restore --staged --worktree .`, which
+  leave `SQUASH_MSG`, the line is the everyday one. `tessr fix` prints its `git add` alone in each state;
 
 Where the repository holds no `CLAUDE.md` at the first setup, `tessr setup agents` creates one that imports
 `AGENTS.md`, printed and named in the `next:` after `AGENTS.md`, and prints the line that an agent should draft before
@@ -7231,7 +7246,10 @@ second clone of it one commit behind `origin/main`, the commit it lacks adding `
   `origin/main binds ADR-3 at docs/adr/ADR-3.md: git checkout origin/main -- docs/adr/ADR-3.md; to bind it to another
   file: tessr relink ADR-3 <its file>; to end it, drafted, if it is superseded: tessr retire ADR-3 --by <its
   successor>; if it is withdrawn for good: tessr retire ADR-3 --force`, each retirement drafted, a line the branch
-  carries for review; on a branch that deletes the declaring row of a Global entry `main` declares, the
+  carries for review. Where the file was edited, then removed from the index alone (`git rm --cached`), where a folder
+  or an ignored file stands at its path, and where the file is gone but a change of it is staged, the first clause is
+  `origin/main binds ADR-3 at docs/adr/ADR-3.md: put its document there and stage it, keeping the work that stands
+  there`; on a branch that deletes the declaring row of a Global entry `main` declares, the
   `next:` is the restore of that row alone; no `next:` of `check`, `resolve` or `brief` in either clone names a bare
   `tessr retire`, with neither `--by` nor `--force`, for an Entry `origin/main` binds.
 
@@ -8389,7 +8407,11 @@ to a missing file:
   `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
   the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
   tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
-  staged bytes are `HEAD`'s.
+  staged bytes are `HEAD`'s. With `keys.txt` staged beside the first change, on `main`, the `next:` holds no command of
+  git: `land the change to registries.dec.storage alone first, then adopt again: tessr adopt docs/dec/notes.md --plan`,
+  with a remote `then adopt again: git fetch origin && tessr adopt docs/dec/notes.md --plan`; with nothing to adopt, it
+  ends at `alone`. So does the exact move of `DEC-1` that the index holds, edited since: beside `keys.txt`, its `next:`
+  starts `to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: `.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -9404,7 +9426,9 @@ installed by `tessr init`:
   `next:` naming `git remote set-head origin --auto`;
 - the reverse change, from the remote back to Local mode, made in one commit with `project.default_branch` naming the
   remote's HEAD branch, passes the hook;
-- no `next:` of this criterion starts with `git checkout`;
+- no `next:` of this criterion holds `git checkout`. Where the working tree and the Default branch name two modes, the
+  line of `E-CONFIG-SOURCE` ends `to undo the change, put allocator.remote and project.default_branch back as
+  refs/remotes/origin/main has them`;
 - with the reverse change staged, and a file citing `ADR-88`, which the remote's Ledger never
   granted, `tessr check --tree staged` gives one finding, `E-CITE-UNKNOWN` at that Citation, with `--fetched` or
   without; with `ADR-2` granted by another clone since the last fetch and cited in its place, it exits 0;
@@ -10870,7 +10894,9 @@ On a repository with a remote and a directory Registry `decisions`, where `DEC-3
 - it refuses, exit 1 and nothing written: an active Entry, `E-RESTORE-STATE`, `nothing to restore`; a Released
   number, a removed number and a number never granted, `E-RESTORE-STATE`; a retired Entry whose file the Default
   branch's tree holds neither at its recorded path nor at a path followed from it, `E-RESTORE-UNBOUND`, whose
-  `next:` names the commit that puts the file back; and, once that commit has landed, the same restore passes;
+  `next:` names the commit that puts the file back; and, once that commit has landed, the same restore passes. With a
+  draft at that path, untracked, ignored or staged, the `next:` holds no `git checkout`: it starts `commit DEC-3's
+  document at <path>, keeping the work that stands there`, and the draft stays byte for byte;
 - `tessr retire DEC-3 --force` after the restore retires it again, and a second restore returns it again: the
   Ledger then holds four commits for the four acts.
 
@@ -11329,9 +11355,10 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   `to also free the numbers behind this commit` line;
 - confirmed, it stages every removal and removes the three hooks; `git ls-remote origin 'refs/tessera/*'`, A's refs
   under `refs/tessera/` and A's `$GIT_DIR/tessera/` are byte-unchanged; its first line is `clear: staged`, since nothing
-  has landed, and its last lines are `if this clear was a mistake: git
-  restore --staged --worktree -- ` with each tracked file it removed or edited, then ` && tessr setup hooks`, and `next:
-  git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan`;
+  has landed, and its last lines are `if this clear was a mistake: git update-index -q --refresh && git
+  diff-tree -p --binary --no-ext-diff <tree> <commit> -- ` with each tracked file it removed or edited, then ` | git
+  apply --index --whitespace=nowarn && tessr setup hooks`, `<commit>` the commit it ran on, and `next: git commit -m
+  "Clear Tessera" && git push origin main && tessr setup clear --plan`;
 - before that commit lands, N's `tessr mint adr "Seven"` grants `ADR-7` on the Ledger that still stands, never
   `ADR-6`, and a second `tessr setup clear --plan` in A prints `nothing to clear until main declares no registry: the
   commit that removes .tessera/ has not landed`, exits 0 and writes nothing;
@@ -11339,7 +11366,15 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   `tessr check` passes; with `new.txt` staged and an edit of `docs/adr/ADR-1.md` left unstaged before the clear, both
   stand unchanged after it, and so they do when it runs from `docs/`; with an uncommitted edit of `CLAUDE.md`, whose
   block it would remove, the clear is refused `E-REWRITE-DIRTY` naming it, after its plan with `--plan`, and writes
-  nothing;
+  nothing. So it is where `CLAUDE.md` is marked `--assume-unchanged` or `--skip-worktree`, edited or not, its `next:`
+  `git update-index --no-assume-unchanged --no-skip-worktree -- CLAUDE.md; then run it again: <the command>`, and so is
+  `registry move` of a Registry that holds a marked document;
+- **the undo line destroys no later work.** Run after an edit of `CLAUDE.md` that is not staged, staged on the line that
+  the clear changed, or hidden by `--assume-unchanged`, or after `llms.txt` is written again, it exits 1 and changes no
+  file. After a staged edit of another line of `CLAUDE.md`, it puts back the block and keeps the edit. Run after the
+  clear's commit, it stages what the clear removed. Run after `touch CLAUDE.md`, or once the edit is taken out, it
+  passes. It puts back the same bytes in a clone with `core.autocrlf = true`, and with `color.ui = always`,
+  `diff.noprefix = true`, `diff.external` and `apply.whitespace = error-all` set;
 - the `next:` line, run as printed, lands the commit and prints the second plan: every ref of the remote with its
   head, the witness with its counters, A's refs and `$GIT_DIR/tessera/`; confirmed with the folder's name and its
   digest, it makes one atomic push, each deletion leased to the head the plan read, and ends with `if this clear was a
@@ -13973,7 +14008,8 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
 - **A clone whose file was deleted.** In `widget` of AC-552, with `.tessera/registries.toml` deleted from
   the working tree and `widget/vendor/gizmo` a Tessera clone below it, `tessr brief DOC-1` is refused
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `restore the file: git checkout HEAD -- .tessera/registries.toml`, and
-  `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`.
+  `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`. With a change of the file staged
+  before the deletion, the line reads `restore the file: put .tessera/registries.toml back as you staged it`.
 - **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
   the file, or declare the registries again with init`.
 
