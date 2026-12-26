@@ -404,8 +404,9 @@ def test_a_history_that_the_remote_does_not_give_whole_proves_nothing(world, how
 @pytest.mark.parametrize("does", ["err", "halve", "clip"])
 def test_each_git_process_of_the_read_that_exits_0_with_no_whole_answer_leaves_the_rewrite_unproved(world, does):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-33.2.6.3
-    """`err`: its words hold a line `error:` that names an object, as git's do of one it cannot read. `halve`, `clip`: half
-    of its answer, or its end, is lost. A process that gives no such answer does its work, and that run proves the rewrite."""
+    """`err`: its words hold a line `error:` that names an object, as git's do of one it cannot read. `halve`, `clip`:
+    half of its answer, or its end, is lost. A process that gives no such answer does its work, and that run proves the
+    rewrite."""
     scopes = followed(world, [moved(SECOND)])
     world.git(scopes.pub_remote, *PARTIAL, "true")
     shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
@@ -547,8 +548,8 @@ COSTLY = {
     "900 copies, each edited 60 times": lambda: replaced_by(
         900, *(copies(900, GONE, another(version, 900)) for version in range(60))),
 }
-"""What `pub`'s history holds before the move that `priv` would follow: a history that asks for more memory, or more time,
-than its few bytes on the wire tell."""
+"""What `pub`'s history holds before the move that `priv` would follow: a history that asks for more memory, or more
+time, than its few bytes on the wire tell."""
 
 
 @pytest.mark.slow
@@ -699,8 +700,8 @@ def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_an
 
 def test_the_judgement_after_the_read_is_told_the_same_earlier_commit_as_the_first(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
-    """`priv`'s branch cites `Alpha`, an item of its own `@-1`, beside `pub`'s section; its `main` then puts an item above,
-    and the branch is rebased. Only a run told the branch's old tip says that `Alpha` moved."""
+    """`priv`'s branch cites `Alpha`, an item of its own `@-1`, beside `pub`'s section; its `main` then puts an item
+    above, and the branch is rebased. Only a run told the branch's old tip says that `Alpha` moved."""
     scopes = followed(world, [moved(SECOND)])
     priv = scopes.priv
     (own,) = (priv / "docs/adr").glob(spelled("@-1*.md"))
