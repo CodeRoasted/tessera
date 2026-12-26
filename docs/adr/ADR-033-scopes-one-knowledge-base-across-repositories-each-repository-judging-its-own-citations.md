@@ -488,9 +488,9 @@ stood elsewhere in the document with both. The rewrite then names the later sect
   that judgement offers and the read proved.
 - **Within limits of size**, so that a history made to fill the memory of the engine or of git proves nothing: 160 MB
   for all the commits, 32 MB and 524,288 entries for a folder list, 128 MB for what git's fetch allocates at once, 1 GB
-  for an answer of git, which waits on the disk, 8 MB for a file, and about 256 MB for what the engine keeps. The document
-  may have stood at 1,000 paths, each file with its contents that one commit adds or deletes counted, none with a line
-  feed or a carriage return in its name, and none under another.
+  for an answer of git, which waits on the disk, 8 MB for a file, and about 256 MB for what the engine keeps. The
+  document may have stood at 1,000 paths, each file with its contents that one commit adds or deletes counted, none with
+  a line feed or a carriage return in its name, and none under another.
 - **An engine that stops ends the read**: `tessr system engine stop` waits for no history, and `fix` still answers.
 - **Its credentials are git's own**, with no prompt, as for the Scope's fetch. A private Scope is proved for whoever can
   read it.
