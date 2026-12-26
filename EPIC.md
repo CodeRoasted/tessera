@@ -143,5 +143,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines`, from main 51d66bde. Not ready. When its judge closes it: commits
    grouped, one whole run, its own page, and a line here for the pull request that the Product Owner opens.
 2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-2` (c1140b97) holds pieces 2 and 4, the limit
-   on lists and main d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 6. Then the commits
-   grouped, one whole run, the owner's page.
+   on lists and main d0713eb1. To join: piece 5, by its builder, since it meets main's new hooks folder (`hooksfolder.py`)
+   in five files; piece 6, after its judge. Then the commits grouped, one whole run, the owner's page.
