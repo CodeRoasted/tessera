@@ -282,9 +282,10 @@ class _Package:
         return []
 
     def _returned(self, module: Path, function: ast.AST) -> list[tuple[Path, ast.AST]]:
-        """What a call of `function` returns: of the functions of that name, the one that a bare name's import names."""
+        """What a call of `function` returns: of the functions of that name, the one that a bare name's import names, else
+        the one of its own module."""
         found = self.returns.get(_name(function), [])
-        source = self.imported.get((module, _name(function))) if isinstance(function, ast.Name) else None
+        source = self.imported.get((module, _name(function)), module.stem) if isinstance(function, ast.Name) else None
         return [(path, value) for path, value in found if path.stem == source] or found
 
     def _binding(self, module: Path, node: ast.AST) -> list[tuple[Path, ast.AST]]:
