@@ -3426,7 +3426,7 @@ class Service:
         judging: list[DesiredState] = []
         counted: list[checking.Counted | None] = []
         answer = self._lazily(argument, tree_label, _buffers(overlay), refresh, True, built)
-        noticed = {"scopes": answer["scopes"]} if "scopes" in answer else {}
+        noticed = {key: answer[key] for key in ("scopes", *(("resolved",) if named else ())) if key in answer}
         answer = {**brief_shaped(answer, listed, short, offset,
                                  lambda key: briefing.row_node(judging[-1], key)), **noticed}
         answer = _counting(counted[-1], answer)
