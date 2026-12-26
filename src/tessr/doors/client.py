@@ -412,7 +412,7 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
-    if top is not None and (declares(top) or _committed(top)):
+    if top is not None and (declares(top) or _committed(cwd)):
         return Located(top, git_dir=git_dir)
     named = folders.named(dict(os.environ))
     if named is not None:
@@ -493,9 +493,10 @@ def declares(worktree: Path) -> bool:
     return ownfiles.leads_out(worktree, REGISTRIES_FILE)
 
 
-def _committed(worktree: Path) -> bool:
-    """Whether `worktree`'s `HEAD` commit holds the configuration file."""
-    return Git(worktree).head_holds(REGISTRIES_FILE)
+def _committed(cwd: Path) -> bool:
+    """Whether the `HEAD` commit of the clone that git gives in `cwd` holds the configuration file. It is asked there: with
+    `core.worktree`, git can give a working tree in which it opens no repository."""
+    return Git(cwd).head_holds(REGISTRIES_FILE)
 
 
 def clones_below(folder: Path) -> list[str] | None:
