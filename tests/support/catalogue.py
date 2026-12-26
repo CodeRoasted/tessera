@@ -237,7 +237,7 @@ CATALOGUE = (
           "See near/ledger there.", "See pub/ledger there."),
     *said(NONE, "a page of one word whose folder no slash parts from it", "See far-ledger there.", "See `far_ledger`."),
     *said(EVERY, "a path no tail of which is its own", "See notes.md there."),
-    *said(NONE, "a longer path that a shown file has", "See docs/notes.md there.", "See 2026.plan.md there.",
+    *said(NONE, "a longer path that a shown file has", "See docs/notes.md there.", "See `docs\\notes.md` there.", "See 2026.plan.md there.",
           "See docs/pub/2026.plan.md there.", "See 2026.plan there."),
     *said(EVERY, "a path whose words a longer shown one parts otherwise", "See `docs/security/audit.md`, for now.",
           f"See {HOST}docs/security/audit.md there.", '<a href="../security/audit.md">x</a>', "See `security\\audit.md`."),
