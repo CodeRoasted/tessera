@@ -188,6 +188,8 @@ def test_a_top_that_a_shell_reads_otherwise_is_one_operand(world, tmp_path, top)
     assert ran.returncode == 0 and adopted(world, moved) == ["docs/specs/a.md"], line + ran.stderr
 
 
+@pytest.mark.xfail(os.name == "nt", strict=True, raises=AssertionError, reason="on Windows the folder a command is run in "
+                   "keeps its link's name, and a path typed there is refused E-ADOPT-OUTSIDE")
 def test_at_the_top_reached_by_a_link_no_line_opens_with_a_cd(world, tmp_path):
     # refs: AC-39, ADR-26.2.24.2
     repo = specs(world, tmp_path, "a.md")
@@ -205,6 +207,7 @@ def test_in_a_linked_worktree_a_line_names_that_worktree(world, tmp_path):
     repo = specs(world, tmp_path, "a.md")
     linked = world.root / "linked"
     world.git(repo, "worktree", "add", "-q", "-b", "topic", str(linked))
+    world.clones.append(linked)
     assert printed(ok(world.tessr(linked / "docs", "adopt", "specs", "--plan"), "plan")) == \
         f"cd {linked.as_posix()} && tessr adopt docs/specs"
 
@@ -322,7 +325,7 @@ def test_the_doors_instructions_name_the_top_where_its_folder_is_another(world, 
     _, repo = drafted_fixture(world)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + '\n[mcp]\nclients = ["claude-code"]\n')
     land(world, repo, "admit the door")
-    said = f"Run every command its answers name from {repo}."
+    said = f"Run every command its answers name from {repo.as_posix()}."
     for at, named in ((repo / "docs", True), (repo, False)):
         session = Mcp(world, at)
         told = session.initialized["result"]["instructions"]
