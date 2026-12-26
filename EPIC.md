@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 02:41 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 02:54 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -114,8 +114,8 @@ None open. Questions 1 to 5 were answered by the orders F1 to F5.
 
 1. Running: a builder on memory (git's `diff-tree` queues every changed path: over 5 GB from a remote under 1 KB; the
    printed reason has no bound; three lists in the engine). He first compares the folder lists in our own code, bounded on
-   every system; a limit on git's process works on Linux alone. The second judge of the rule on 8b8ee42f, and the tester
-   of the reading (`--tests-read`), are still at work. One sentence is owed in
+   every system; a limit on git's process works on Linux alone. The second judge of the rule on 8b8ee42f is
+   still at work; the reading's tests are done (8cb68a55). One sentence is owed in
    `ADR-33.2.6.2`: git's 16 MB in one allocation, and 2^25 ids in the walk.
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
