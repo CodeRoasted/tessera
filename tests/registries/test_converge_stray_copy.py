@@ -294,7 +294,10 @@ def test_a_copy_whose_head_names_no_possible_key_stops_nothing_and_goes_by_its_d
     s = stray(world)
     copy = s.put("dec-bak", hand_commit(world, s.remote, s.head, {"registry": f"{named}\n"}))
     assert s.answers(s.early, *SAME) == FREE
-    refused_at(s, s.early, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", copy))
+    purge = ("ledger", "purge", "dec-bak", "--plan")
+    refused_at(s, s.early, [purge], BAK, s.lone("dec-bak", copy))
+    for said in (s.ok(s.early, "status").out, s.run(s.early, *purge).err):
+        assert f"the ledger of {named or 'no key'}" in said, said
     s.printed(s.early, s.deletion("dec-bak", copy))
     assert s.at("dec-bak") is None
 
