@@ -384,10 +384,11 @@ headings its form reads, each one labelled once and well.
 
 #### 1.9.1. The `next:` line of `E-FORM-LABEL`
 
-The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as
-`<label>`. The rule `" {{#{label}}}"` reads `write the label as " {#<label>}" (token) in this heading`. With several
-rules marked `required`, it names each, in the order the form declares them, the last after ` or `: `write the label as
-"<label>. " (section) or "<label> " (section) in this heading`.
+The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as `<label>`. A
+syntax with another mark than UGD-20.1 lets a `next:` repeat stands in `found`, as the configuration writes it. The rule
+`" {{#{label}}}"` reads `write the label as the syntax named above (token) in this heading`, and `found` ends `; the
+label's syntax is " {{#{label}}}"`. With several rules marked `required`, it names each, in the order the form declares
+them, the last after ` or `: `write the label as "<label>. " (section) or "<label> " (section) in this heading`.
 
 When `check` judges a form change (UGD-7.1) that `tessr registry migrate` writes (UGD-16.2), and your working tree, its
 configuration valid, declares the Registry in the form being judged, the `next:` is one step of the order of commits
