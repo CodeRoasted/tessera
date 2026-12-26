@@ -49,9 +49,9 @@ from ..config.config import (CANDIDATE_SUFFIX, CANDIDATES_ALL, CANDIDATES_NAMED,
                              checked_out, checked_remote, fetch_and_record_next, SET_UP, first_commit, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
-                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from, storage_defects,
                              read_worktree_files, validate_documents, validate_worktree)
-from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, name_title,
+from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, is_utf8, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
@@ -6495,10 +6495,12 @@ class Service:
             problem = "a newline"
         elif title != title.strip():
             problem = "leading or trailing whitespace"
+        elif not is_utf8(title):
+            problem = f"{sent(title)}, which holds a byte that is no UTF-8"
         if problem:
             raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
-                       f"1 to {TITLE_MAX} characters, one line, no surrounding whitespace", problem,
-                       "pass a one-line title")
+                       f"1 to {TITLE_MAX} characters in UTF-8, one line, no surrounding whitespace", problem,
+                       "pass a one-line title in UTF-8")
         if reg.is_file:
             return
         narrowest = reg.entry_path(reg.counter_start, title)
@@ -6861,7 +6863,8 @@ class Service:
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
         return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks, "landing": landing,
                 "moves": landed.relinks + moves,
-                "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
+                "removed": removed, **self._waiting_moves(state, self._view(state)),
+                "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
                 "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
@@ -7390,6 +7393,17 @@ class Service:
         return moved, {row.number: judgement.entries[row.number].followed_from
                        or self._recorded(registry, head.row(row.number).locator) for row in moved}
 
+    def _waiting_moves(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:
+        """The field `waiting` of a sync's answer: the id of every entry whose file the default branch moved to a name
+        that is no UTF-8, which no row can hold (ADR-4.2), so that its move waits for another name; no field when
+        there is none."""
+        tree = CommitTree(self.git, "default", state.coordinate)
+        waiting = [entry.entry_id for key, registry in state.registries.items()
+                   if heads[key] is not None and not all(map(is_utf8, tree.files(registry.path)))
+                   for _, entry in sorted(judge(self.git, registry, heads[key], tree, self.index).entries.items())
+                   if entry.state in (FOLLOWED, OTHER_KIND) and not is_utf8(entry.path or "")]
+        return {"waiting": waiting} if waiting else {}
+
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:
         """One ledger commit per registry recording the new locator of every entry in one of `states` in `tree`, its op
@@ -7697,6 +7711,7 @@ class Service:
                 "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}),
                 "relinks": relinks, "landing": landing,
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
+                **self._waiting_moves(state, heads),
                 "rewrites": _rewrites_json(layout.edits.citations),
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}
                          for item in layout.edits.days],
@@ -8808,6 +8823,9 @@ class Service:
         document at `path` and not at the recorded locator: the number goes to the document that landed (ADR-2.2,
         `converge.landed_instead`). No line of the moves file can state that, so a drafting tree is sent to its
         validation."""
+        if not is_utf8(path):
+            raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}",
+                       "a file whose name is UTF-8", unportable(path), "rename the file, then relink it to its new name")
         state = self.desired()
         if now:
             self._shared("--now", self._relink_drafted(state, entry_id, path))
@@ -9747,6 +9765,9 @@ class Service:
                        f"registry {key} is a file registry, which has no file-name template", "a directory registry",
                        "a file registry", f"move its one file: tessr registry move {key} --path <path>")
         target = registry.path if path is None else (path[:-1] if path.endswith("/") else path)
+        defects = storage_defects(format_context(self.git), key, target, template)
+        if defects:
+            raise TesseraError(defects)
         files = {REGISTRIES_FILE: ownfiles.held(self.worktree, REGISTRIES_FILE)}
         registries = files[REGISTRIES_FILE].decode("utf-8")
         renamed = template is not None and template != registry.template.source
@@ -9827,6 +9848,10 @@ class Service:
             stays, untracked = sorted([*tracked, *untracked], key=lambda path: path.encode("utf-8", "surrogateescape")), []
         removed = registry.path if unentered and target != registry.path \
             and self._holds_no_file(Path(registry.path)) else None
+        # note: each file is read and rewritten in memory before the first move, so that none stops the moves halfway.
+        relocated = {move.source: move.target for move in planned}
+        rewrites = {relocated.get(path, path): (rewrite((self.worktree / path).read_bytes(), moving.edits(links, path)),
+                                                stat.S_IMODE((self.worktree / path).stat().st_mode)) for path in edited}
         if not plan_only:
             for move in planned:
                 (self.worktree / move.target).parent.mkdir(parents=True, exist_ok=True)
@@ -9836,12 +9861,9 @@ class Service:
                 self._remove_empty(Path(removed))
             for label in configs:
                 ownfiles.write(self.worktree, label, rewritten[label], mode=None)
-            relocated = {move.source: move.target for move in planned}
-            for path in edited:
-                full = self.worktree / relocated.get(path, path)
-                write_atomic(full, rewrite(full.read_bytes(), moving.edits(links, path)),
-                             mode=stat.S_IMODE(full.stat().st_mode))
-            self.git.check("add", "--", *configs, *[relocated.get(path, path) for path in edited])
+            for path, (data, mode) in rewrites.items():
+                write_atomic(self.worktree / path, data, mode=mode)
+            self.git.check("add", "--", *configs, *rewrites)
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
                               "diff": diff, "patterns": [loss.to_json() for loss in patterns],
                               "links": [link.to_json() for link in links], "mentions": mentions,

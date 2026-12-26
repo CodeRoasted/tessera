@@ -1185,6 +1185,15 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     return documents, diagnostics
 
 
+def storage_defects(ctx: FormatContext, key: str, path: str, template: str | None) -> list[Diagnostic]:
+    """What `validate_documents` refuses in the storage path and the file-name template (None for none given) a command
+    gives the registry `key`, asked before they are written: the file cannot hold a byte that is no UTF-8."""
+    validator, storage = SchemaValidator(load_schema(), REGISTRIES_FILE, ctx), ("registries", key, "storage")
+    return [*validator.validate({"format": "tessera-storage-path"}, path, (*storage, "path")),
+            *(validator.validate({"format": "tessera-name-template"}, template, (*storage, "file_name"))
+              if template is not None else ())]
+
+
 PLACEMENT_KEYS = ("prefix", "storage", "rows")
 """The keys of a registry's declaration that say where its entries stand and how each is found there."""
 

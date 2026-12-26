@@ -73,12 +73,13 @@ class Written:
     written: tuple[str | None, int, tuple[str, ...]] | None = None
 
     def lines(self, paths: bool) -> list[int]:
-        """The line of each character: those an edit wrote are of the line it starts on."""
-        source, words, cuts = self.made or ((self.paths if paths else self.words).encode("utf-8"), [], [])
+        """The line of each character: those an edit wrote are of the line it starts on. A path may hold a byte that is no
+        UTF-8."""
+        source, words, cuts = self.made or ((self.paths if paths else self.words).encode("utf-8", "surrogatepass"), [], [])
         out: list[int] = []
         line, at = self.first, 0
         for edit in [*(cuts if paths else words), Edit(len(source), len(source), b"")]:
-            for piece in source[at:edit.start].decode("utf-8").splitlines(True) if edit.start > at else ():
+            for piece in source[at:edit.start].decode("utf-8", "surrogatepass").splitlines(True) if edit.start > at else ():
                 out += [line] * len(piece)
                 line += piece.endswith("\n")
             out += [line] * len(edit.new.decode("utf-8"))

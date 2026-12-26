@@ -19,7 +19,7 @@ from typing import Any
 from ..documents.destinations import resolve
 from ..config import wildmatch
 from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
-from ..config.template import BoundTemplate, Field
+from ..config.template import BoundTemplate, Field, is_utf8
 from ..citations.citations import markdown_links, rewrite
 from ..documents.markdown import masked_form, split_lines
 from ..foundation.errors import Diagnostic, TesseraError, fail
@@ -214,10 +214,11 @@ _UNSAFE_BRACED = frozenset("\n<>\\%#?|`&")
 
 def _written(path: str, braced: bool) -> str:
     """A path as a destination writes it: a character that would end the destination, split a table cell, or open a
-    code span or an entity reference percent-encoded, so the rewrite cannot change how the rest of its file reads."""
+    code span or an entity reference percent-encoded, so the rewrite cannot change how the rest of its file reads, and
+    a byte that is no UTF-8, which no text holds."""
     unsafe = _UNSAFE_BRACED if braced else _UNSAFE
-    return "".join("".join(f"%{byte:02X}" for byte in char.encode("utf-8"))
-                   if char in unsafe or ord(char) < 0x20 else char for char in path)
+    return "".join("".join(f"%{byte:02X}" for byte in char.encode("utf-8", "surrogateescape"))
+                   if char in unsafe or ord(char) < 0x20 or not is_utf8(char) else char for char in path)
 
 
 def link_rewrites(source: str, data: bytes, relocated: Relocated, rewritable: bool) -> list[LinkRewrite]:

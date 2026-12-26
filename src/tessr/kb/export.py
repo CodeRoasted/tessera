@@ -247,8 +247,6 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     commit = graph["coordinate"].get("commit")
     result = cut(graph, Selection.of(view, graph))
     the_stamp = stamp(graph, view, result)
-    files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
-                    result.citations, result.text)
     if args.plan:
         answer = plan(view, graph, result)
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
@@ -261,6 +259,8 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     if graph["verdict"]["exit"] != 0 and not (view.foreign_broken == "mark" and findings == foreign > 0):
         raise refused("E-KB-CHECK", commit, f"tessr check refuses this commit with {plural(findings, 'finding')}, so "
                       "no file is written", "no finding", plural(findings, "finding"), f"tessr check --tree {commit}")
+    files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
+                    result.citations, result.text)
     if graph["identity"] is None:
         raise refused("E-KB-IDENTITY", commit, "the repository has no fingerprint, so its file could not name it",
                       "a fingerprint", "none", "tessr system identity")
