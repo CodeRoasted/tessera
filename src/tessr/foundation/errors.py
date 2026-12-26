@@ -435,7 +435,7 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
-         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back. Or a file "
+         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back; or a file "
          "of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
