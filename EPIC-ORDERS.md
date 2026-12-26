@@ -74,6 +74,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   ADR-26.2.24.11 with UGD-20.1 where they say otherwise. The message above still shows the name, escaped.
 - H21. Another epic counts on your linear readers for its own bound of time (F5): when piece 2 is closed by its judge, say
   so in EPIC.md with the commit, and tell whether `[a](` repeated over 160 KB in a title is linear there.
+- H22. The limit on the patterns of one list: the owner's word; I recommend it to him, at 1,000, this morning. Build it
+  meanwhile as a commit of its own, that can go; its refusal names the list, the count, and the limit. Look at public
+  projects that you can clone for the length of their real lists, `.gitignore` and `CODEOWNERS` included, since somebody
+  copies those: a dozen is enough: give me the longest.
 
 ## Safe exports
 
