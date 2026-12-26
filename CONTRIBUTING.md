@@ -317,7 +317,8 @@ Each module's docstring states its responsibility.
 A request flows `cli` → `client` → HTTP → `engine` → `service` → (`config`, `converge`,
 `allocator` → `ledger`, `gitio`). Reads (`status`, `setup validate`, `resolve`, `adopt --plan`,
 `registry migrate --plan`) run on the request thread;
-every side effect runs on the engine's single worker thread, one at a time; the mint requests
+every side effect runs on the engine's single worker thread, one at a time, but a `tessr fix` whose
+read of a Scope's history a stop of the engine ended, which then finishes on its request's thread; the mint requests
 waiting at the head of the queue when the worker reaches the first of them run as one operation.
 
 ## The tests workflow

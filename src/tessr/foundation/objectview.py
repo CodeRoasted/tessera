@@ -27,7 +27,7 @@ GRAFTS = "info/grafts"
 _NAMED = 5
 """How many bytes of its digest name a view, in 8 characters. Git for Windows reads a repository's `config` before it takes
 a path of 260 characters, so the path of a view adds as few as it can to its store's."""
-_KEPT = (ALTERNATES_ENV, "GIT_TRACE", "GIT_ALLOC_LIMIT")
+_KEPT = (ALTERNATES_ENV, "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
 _PACKS = "objects/pack"
 TEMPORARY = "tmp_"
@@ -165,8 +165,8 @@ def clear(git_dir: Path) -> None:
 
 def environment(inherited: Mapping[str, str], view: View, objects: str, top: Path) -> dict[str, str]:
     """What git starts in, in the folder `view.within`, to read `objects` through `view`: `inherited` less every variable
-    whose name starts with `GIT_`, save the one that says only where other objects are, counted from `top`, those of
-    git's trace, and the limit of its memory (`_KEPT`)."""
+    whose name starts with `GIT_`, save the one that says only where other objects are, counted from `top`, and those of
+    git's trace (`_KEPT`)."""
     env = {name: value for name, value in inherited.items()
            if not name.upper().startswith("GIT_") or name.upper().startswith(_KEPT)}
     env.update(LC_ALL="C", GIT_DIR=str(view.path.relative_to(view.within)), GIT_OBJECT_DIRECTORY=objects, GIT_CONFIG_NOSYSTEM="1",
