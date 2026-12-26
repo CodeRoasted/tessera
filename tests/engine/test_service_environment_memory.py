@@ -596,7 +596,7 @@ exec "{real_git(world)}" "$@"
     def twice(self, name: str) -> None:
         """Two requests in a row of a caller the engine does not know."""
         self.first(name)
-        assert not self.built(name), f"the premise: a second hover builds nothing: {self.log.read_text()[-2000:]}"
+        assert not self.built(name), f"the premise: a second hover builds nothing: {self.log.read_text('utf-8')[-2000:]}"
 
     def held(self, name: str) -> bool:
         """Whether the engine still held the memory of `name`."""
