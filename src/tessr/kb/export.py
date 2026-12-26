@@ -183,7 +183,7 @@ def grouped_text(listed: list[dict[str, Any]]) -> str:
 
 
 def plan_text(answer: dict[str, Any], dangling: str, graph: dict[str, Any]) -> str:
-    out = [f"view {answer['view']} at {answer['commit']}\n", "shown:\n"]
+    out = [f"view {visible(answer['view'])} at {answer['commit']}\n", "shown:\n"]
     out += [f"  {item['registry']}  {plural(item['entries'], 'entry', 'entries')}, "
             f"{plural(item['sections'], 'section')}\n" for item in answer["shown"]] or ["  nothing\n"]
     out.append(f"leaving the view: {plural(answer['leaving'], 'citation')}"
@@ -204,7 +204,7 @@ def record_text(record: dict[str, Any], manifest: str) -> str:
     counts = record["counts"]
     return (f"wrote {record['file']}, and its manifest {manifest}\n  sha256    {record['sha256']}\n  identity  {record['identity']}\n"
             f"  commit    {record['commit']}, committed {record['committed']}\n"
-            f"  view      {view['name']}: dangling {view['dangling']}, history "
+            f"  view      {visible(view['name'])}: dangling {view['dangling']}, history "
             f"{str(view['history']).lower()}, open {opened}, withholds {str(view['withholds']).lower()}\n"
             f"  policy    sha256 {record['policy_sha256']}\n"
             f"  counts    {plural(counts['nodes'], 'node')}, {plural(counts['citations'], 'citation')}, "
