@@ -30,6 +30,7 @@ from ..foundation.errors import Diagnostic, Rewrite, operand, shown
 from ..foundation.gitio import ITSELF, Git, Repository, scope_repository
 from ..foundation.runtime import remove_tree
 from ..registries import drafts, ledger
+from ..registries import moves as moving
 from . import identity, scopes
 
 READ_SECONDS = 60
@@ -295,10 +296,6 @@ def _entries(view: scopes.Foreign, asked: list[Offer]) -> dict[str, _Entry]:
             entry = entries.get(address.partition(".")[0])
             return entry if entry is not None and entry.registry is registry else None
 
-        for _, entry_id, path in view.moves().relink_lines:
-            if (entry := cited(current(entry_id))) is not None:
-                file, _, key = path.partition(LOCATOR_MARK) if registry.is_file else (path, "", "")
-                entry.places.add((file, key or None))
         for step in view.trail().steps:
             source = current(step.source)
             if (entry := cited(source)) is not None and source in entry.offers:
@@ -343,7 +340,8 @@ def _answers(folder: Path, source: _Source, over: Callable[[], str | None], held
 
 
 State = tuple[str | None, ...]
-"""What a commit holds at each path read, the configuration's first: the id of its contents, None for no file."""
+"""What a commit holds at each path read, first the configuration's and the Moves file's: the id of its contents, None
+for no file."""
 Forms = dict[str | None, list[tuple[str, tuple[Any, ...]]]]
 """By the id of a configuration, each prefix asked about that a Registry declares there, with what decides the section that
 an Address of it names, as the file writes it: a digest, and the storage's path."""
@@ -372,7 +370,7 @@ class _History:
                                            "GIT_TRACE_PACKET": str(self.packet), "GIT_TRACE_PACKFILE": str(self.pack)})
         self.filtered = False
         self.kept: Counter[str] = Counter()
-        self.paths: list[str] = [REGISTRIES_FILE]
+        self.paths: list[str] = [REGISTRIES_FILE, moving.MOVES_FILE]
         self.states: dict[str, State] = {}
         self.steps: dict[tuple[State, State], set[Pair] | None] = {}
         """Each change of state; for one by which a file comes or goes, the folder lists of the commits that make it."""
@@ -782,8 +780,14 @@ class _History:
     # -- the proof -----------------------------------------------------------------------------------------------
 
     def _declared(self) -> Forms:
-        """What each configuration of the history declares."""
+        """What each configuration of the history declares; and to the places of each Entry, those that a `relink` line of
+        any version of the Moves file gives it."""
         found: Forms = {None: []}
+        configurations, stated = ({state[at] for state in self.states.values()} - {None} for at in (0, 1))
+        named: dict[str, list[_Entry]] = defaultdict(list)
+        for entry_id, entry in self.source.entries.items():
+            for prefix in (entry.registry.prefix, *entry.registry.former):
+                named[prefix + entry_id[len(entry.registry.prefix):]].append(entry)
         asked = {prefix for entry in self.source.entries.values()
                  for prefix in (entry.registry.prefix, *entry.registry.former)}
 
@@ -793,7 +797,20 @@ class _History:
         def digest(value: Any) -> str:
             return sha256(json.dumps(value, sort_keys=True, default=repr).encode()).hexdigest()
 
+        def relinked(data: bytes) -> None:
+            lines = b"\n".join(line for line in data.split(b"\n") if line.startswith(b"relink\t"))
+            for _, entry_id, path in moving.parse(lines).relink_lines:
+                for entry in named.get(self.source.granted(entry_id), ()):
+                    file, _, key = path.partition(LOCATOR_MARK) if entry.registry.is_file else (path, "", "")
+                    entry.places.add((file, key or None))
+                    if len(entry.places) > PLACES:
+                        raise _Unread(PAST_LIMITS)
+
         def read(oid: str, data: bytes) -> None:
+            if oid in stated:
+                relinked(data)
+            if oid not in configurations:
+                return
             try:
                 plain = tomllib.loads(data.decode("utf-8"))
             except ValueError:
@@ -808,7 +825,7 @@ class _History:
                     self._keep("forms", len(said))
                     forms.append((one["prefix"], (digest([slugs, one.get("document"), one.get("rows"), kind, path]), said)))
 
-        self._contents({state[0] for state in self.states.values()} - {None}, read)
+        self._contents(configurations | stated, read)
         return found
 
     def _stands(self, places: dict[str, set[Place]], declared: Forms) -> tuple[
