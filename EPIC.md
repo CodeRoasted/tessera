@@ -13,7 +13,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `37e5feaec` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `899a7ad3a` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
 | 3. Code of the gate | **refused by its judge**: ways past the gate, one crash, one slow reading; contract, tests and a fresh builder repair them | `--gate-repair` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
