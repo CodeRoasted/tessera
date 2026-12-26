@@ -3613,21 +3613,36 @@ Decided on 2026-11-27, from an outside reading of the User guide and the manual.
 or that the build stood.
 
 - **No value opens a line.** A path, the name of a folder, a branch, a ref, a remote or an account, a title, a line of a
-  file and git's own words are written by whoever made them. So wherever `tessr` prints such a value, each control
-  character, each separator of lines or paragraphs, each mark that turns the direction of the text and each byte that is
-  no UTF-8 is written as its escape. UGD-20.1 lists them, with the form of each. It holds in every part of a refusal, in
-  a notice, a plan and an answer, for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
+  file, a key of a configuration and git's own words are written by whoever made them. So in each text that leaves the
+  engine or a door, each control character, each separator of lines or paragraphs, each mark that turns the direction of
+  the text and each byte that is no UTF-8 is written as its escape. UGD-20.1 lists them, with the form of each. It holds
+  for every account. The lines of git's words are joined first, by ` | ` (UGD-18.5).
+  - **The escape is the rule, whatever the field.** The texts are a refusal, a notice, a plan, a question and an answer;
+    an error in JSON, that of `--json`, of the engine and of the MCP door, in each field that a text of it prints; a
+    message, a finding and a card of the language server; the `systemMessage` and the note of a prompt or a session; and
+    each line of a log. A field that the code does not know is escaped on one line. No list says what to escape. The
+    list below says what is not, and why:
+    - **The text of a document that a command is asked for**, `text` and `table_header` in `tessr brief`, or a file that
+      a plan shows whole. It is what the reader asked to see, and its lines are its own.
+    - **An answer in JSON**, that of `--json`, of a tool of the MCP door and of the engine. A program opens the path or
+      compares the title that it reads there. So a field parses to the value itself, and the characters above are
+      written there in JSON's own escapes, `\u202e` for U+202E.
+    - **The line breaks and tabs that `tessr` writes in a text of several lines of its own**, such as a diff, a plan or
+      a question. `tessr` escapes each value, and each line of a file that it shows there, before it puts it in.
+  - **What git lists is cut where git cuts it**, at a NUL or a line feed, never at U+0085 or U+2028, which a branch's
+    name can hold.
   - **No command holds such a value.** The escape is for the eye. Where an operand of a `next:` command holds one of
     these characters, the whole `next:` is words: `rename <the value, escaped> to a name with none of the characters
     written here as an escape, then run the command again`. A `did you mean` then gives the address alone, with no
     command.
   - **Not chosen: to quote the value so that a shell reads it back.** `sh` reads no `$'…'`, and `"$(printf '…')"` drops
     a line feed that ends the value.
-  - **Two things are printed as they are written**: the text of a document that a command is asked for, such as the one
-    `tessr brief` prints, and `--json`, which has JSON's own escapes.
+  - **Not chosen: a list of the fields to escape.** Each new field is open until somebody adds it: the plan of a move,
+    the hooks of a clone and the MCP door's first error each printed a forged `next:`.
   - **What breaks if this is wrong.** A folder named `x`, a line feed, then `next: <a command>` makes `tessr` print that
     command as its own advice, to a person or to an agent that does what each `next:` says. Nobody trusted that folder:
-    the refusal of the folder prints its name.
+    the refusal of the folder prints its name. A key of `registries.toml` does the same from any branch that is checked
+    out.
 - **A `found` holds no backtick** (built on 2026-12-01 for `E-CONFIG-SCHEMA`; decided, not built, for
   `E-CONFIG-SEMANTIC`, whose rules across keys still write a key between backticks, a markup no terminal renders).
   A value is written between double quotes; a key of the configuration holds no space and is written bare. The

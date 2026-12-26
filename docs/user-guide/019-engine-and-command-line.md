@@ -76,9 +76,11 @@ checkout of their own at that path:
 3. As root, run `git config --global --add safe.directory <path>`. `<path>` is the full path, in quotes where it holds a
    space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
 4. Do the same for each folder of `.git/tessera/scopes/` that another account owns.
-5. The checkout's remote can be a repository on the same machine that another account owns. `tessr mint` and `tessr
-   sync` push to it, so root is refused there too, and the refusal names its path. Take the same steps for that path
-   only if you trust that account with root's rights: at each push, root runs the hooks of that repository.
+5. The checkout's remote can be a repository on the same machine that another account owns, or that lies in a folder
+   where another account can write. Whichever git root has, each `tessr` command that contacts it is refused, and the
+   refusal names the path. Take the same steps for that repository only if you trust that account with root's rights: at
+   each push, root runs its hooks. Where the refusal says that another account can write in a folder, move the
+   repository to one where it cannot. A remote by ssh or https needs no step: root runs no program of it.
 
 As root, `tessr` itself follows no link in a checkout, and in yours it opens no file whose owner and mode keep it from
 you. It refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the
@@ -87,8 +89,8 @@ checkout, and prints the line to add there.
 Git keeps no such promise, so trust in a checkout is whole. Whoever can write in its `.git/` can, besides having root
 run a program:
 
-- **Read the first line of a file of root's.** `.git/packed-refs` becomes a link to it, and git's error quotes the line.
-  `tessr` prints git's errors, so root's output shows it.
+- **Read lines of a file of root's.** `.git/packed-refs` or `.git/objects/info/alternates` becomes a link to it, and the
+  error of root's own `git` quotes the file. `tessr` refuses such a link when it looks.
 - **Have root write over a file.** `.git/FETCH_HEAD` or `.git/config` becomes a link to it, and root's own `git fetch`
   or `git config` writes there. `tessr` writes no `FETCH_HEAD`, and refuses a `config` that is a link when it looks.
 

@@ -631,12 +631,35 @@ setuid program of root's runs root's commands, whichever account started it.
     fails and its text holds `safe.directory`, the command has the refusal above in the place of `E-GIT`, for the clone,
     a Scope's store or a view, whichever git of a command it is. Where the folder at the path is root's by then, `found`
     names it alone, and `next` is `run it as an account that is not root`.
-  - **Nor for a remote.** Git also checks the owner of a repository on this machine that a clone uses as its remote: at
-    a push, and in some releases at a fetch. Git 2.56.1 refuses the push alone, and Ubuntu 22.04's 2.34.1 both. To trust
-    it is to run its hooks as root at the next push (replayed on 2026-12-26). So root's command is refused
-    `E-ENGINE-UNREACHABLE`, located at that repository: `git refused a remote of this clone, whose repository another
-    account owns`. `expected` is `a remote that root owns, or one that root's own git configuration trusts`, `found`
-    names the repository and its owner, and `next` is `as <owner>, run it in a clone that <owner> owns`.
+  - **Nor for a remote.** A remote can be a repository on this machine, and a push runs its hooks with root's rights.
+    Not every git asks whose it is: 2.56.1 asks at a push alone, Ubuntu 22.04's 2.34.1 at a fetch too, and 2.43.0 never
+    (replayed on 2026-12-26). So root's `tessr` finds the repository and its owner itself, before it starts any git that
+    contacts the remote, to fetch, to push or to ask. Where another account owns it and root's own `safe.directory` does
+    not name it, the command is refused `E-ENGINE-UNREACHABLE`, located at that repository: `a remote of this clone is a
+    repository that another account owns`. `expected` is `a remote that root owns, or one that root's own git
+    configuration trusts`, `found` names the repository and its owner, and `next` is `as <owner>, run it in a clone that
+    <owner> owns`. A refusal of git's own there is told in the same words.
+    - **Every address counts**: the clone's remote, each repository of a Scope and any other that a `git` of `tessr` is
+      given. A remote can have several, for a fetch and for a push, and each is read as `git remote get-url` gives it,
+      `insteadOf` applied. A line feed is a part of the address.
+    - **The repository is the one that git would open.** An address is on this machine where it is a path or starts with
+      `file://`, whose `%` escapes are decoded and whose host is passed over. A relative path counts from the folder
+      where git starts, and `~` is a home folder. Git then tries `<path>/.git`, `<path>`, `<path>.git/.git` and
+      `<path>.git`, and follows a file `.git`, a `commondir` and each link. `tessr` does the same, and reads the owners
+      that it reads for a clone.
+    - **Each folder on the way counts too.** Otherwise an account puts a link to a repository of root's in its own
+      folder while `tessr` looks, and one to its own repository when git opens the path. So each folder and each link
+      that the path goes through belongs to root or to the account that owns `/`, which in a container can be another.
+      And no other account may write in such a folder by its mode, a group other than root's included, unless it has the
+      sticky bit, as `/tmp` has. Otherwise the refusal is the one above, `found` naming the folder and its owner, or
+      `<folder>, where another account can write`, and then `next` is `run it as an account that is not root`. So it is
+      whatever stands at the path, nothing or a bundle included. Where `safe.directory` names the repository, its owner
+      and its group count as root's here.
+    - **A remote by ssh or https runs nothing here with root's rights**: the git at the other end runs its hooks, under
+      the account that the address logs in to. So `tessr` looks up no owner for it.
+    - **What breaks if this is wrong.** Left to git, root's `tessr mint` runs another account's `pre-receive` hook, exit
+      0, with git 2.43.0, in a clone of root's own where nothing was trusted. The cost is one more git for each command
+      of root's that contacts a remote.
   - **Git's text can come from another machine**, as from the git of a remote reached by ssh, and it can name any
     folder. So where it names neither the clone nor a folder here that another account owns, the refusal is the one of
     any git that fails, and `(a command that tessr does not repeat)` stands in `found` for each line of git's that holds
@@ -732,9 +755,9 @@ setuid program of root's runs root's commands, whichever account started it.
   - **It reads there too.** Each file of the clone that root's `tessr` reads, each folder that it lists and each name
     that it looks for is named from an open folder, with no link followed, at its last name either. So are the files of
     the git directory and of a Scope's store. Of git's own, `tessr` reads `shallow`, whose text goes into a view,
-    `commondir`, `packed-refs`, the files of the branches, the reflogs, `MERGE_HEAD`, `MERGE_MSG`, `SQUASH_MSG` and the
-    `orig-head` of a rebase. An account can put a link there for a moment, and a commit can hold one. Read by its path,
-    it would lead to a file that root alone may read.
+    `commondir`, `packed-refs`, `info/grafts`, `objects/info/alternates`, the files of the branches, the reflogs,
+    `MERGE_HEAD`, `MERGE_MSG`, `SQUASH_MSG` and the `orig-head` of a rebase. An account can put a link there for a
+    moment, and a commit can hold one. Read by its path, it would lead to a file that root alone may read.
     - **A link is a link, and `tessr` looks at nothing that it names**, not even whether it exists. Where root's command
       needs the text of a file and meets a link, it is refused as above, `next` being
       `make <path> a file of the clone, not a link, then run the command again`. A file that Tessera names itself is
@@ -746,6 +769,12 @@ setuid program of root's runs root's commands, whichever account started it.
       command fails `E-ENGINE-UNREACHABLE`, `found` naming the path and the owner of the file, `next` being `run it as
       <owner>`, the owner of the folder. So a second name of a file of root's gives nothing away. The number of its
       names is no proof, since the account can delete its own once root has opened the file.
+    - **What git quotes, `tessr` opens first.** Where git cannot read `packed-refs`, `shallow`, `commondir`,
+      `info/grafts` or `objects/info/alternates`, its words quote the file, and every line of it for the last two (20 of
+      git's files tried as links, git 2.56.1). So root's command opens each of them in the clone, and in each Scope's
+      store that it uses, by the two rules above, before it starts a git that reads it. So it is for the
+      `info/alternates` of each folder that `objects/info/alternates` names, and of those that this one names, as far as
+      git follows them.
     - **Two kinds of file are apart**, since they are root's own and mode 0600: `engine.json`, the locks and the logs,
       whose text `tessr` never shows; and the mark of a pack that root's git fetched (`.promisor`), which `tessr` makes
       readable only where it holds nothing but what git writes in one.
@@ -797,16 +826,16 @@ setuid program of root's runs root's commands, whichever account started it.
     `refs/tessera/` there and prunes objects that no ref reaches. The `git add` of a `tessr registry move` or of a
     `tessr setup clear` reads by path. It runs in the folder whose owner git checked, so a link can mislead it only
     where someone else can write in that clone, and git gives them root's rights there already. A `next` that root runs
-    goes by path, as does each command that root types there. Git's own words are passed on in `E-GIT`, and they can
-    quote the first line of a file that git cannot read as its own: a link at `packed-refs` to a file of root's shows
-    that line to whoever reads root's output. To drop git's words would hide the cause of every other failure. A file is
-    judged by its own mode, not by that of its folder: one that everyone may read, in a folder of root's that is closed
-    to others, is read. Only root can have put that folder in the clone, since Linux lets no account move another's
-    folder into a folder of its own. A link put at `config` after `tessr` looked leads git's write out. Git waits for
-    ever on a named pipe that stands in the place of a file that it reads, such as `HEAD`, `config` or `commondir`, and
-    on a link to `/dev/zero` in some of these places. So does `git status`, and `tessr` waits with it until it is
-    stopped, under any account. No commit can put one there: it takes the right to write in the git directory. To look
-    before git starts would not hold, since a pipe can be put there after.
+    goes by path, as does each command that root types there. A file is judged by its own mode, not by that of its
+    folder: one that everyone may read, in a folder of root's that is closed to others, is read. Only root can have put
+    that folder in the clone, since Linux lets no account move another's folder into a folder of its own. A link put at
+    `config` after `tessr` looked leads git's write out. One put then at a file that git quotes, such as `packed-refs`,
+    shows lines of a file of root's in `E-GIT`: only git's own open could refuse it, and it takes the right to write in
+    the git directory, which gives root's rights there already. Git waits for ever on a named pipe that stands in the
+    place of a file that it reads, such as `HEAD`, `config` or `commondir`, and on a link to `/dev/zero` in some of
+    these places. So does `git status`, and `tessr` waits with it until it is stopped, under any account. No commit can
+    put one there: it takes the right to write in the git directory. To look before git starts would not hold, since a
+    pipe can be put there after.
 - **A knowledge folder has no git, and the same rules.** Its engine's files lie in the cache folder that the command's
   environment names (ADR-30.2.7), which is the account's where root holds the account's `HOME`. So for root,
   `tessera/kb/<id>/` in that cache folder stands for `.git/tessera/` in the rules above. What is read in the knowledge

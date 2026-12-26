@@ -34,9 +34,9 @@ Locator, a Registry's title, a declared name, a remote, a ref or an operand you 
 | A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
 | It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
 
-**A character that a line cannot show** is written as its escape wherever `tessr` prints a value that it did not write
-itself: a path, a title, the name of a folder, a branch or a ref, git's words. The digits are hexadecimal, in lower
-case:
+**A character that a line cannot show** is written as its escape in every value that `tessr` did not write itself: a
+path, a title, a key, the name of a folder, a branch or a ref, git's words. It is so in each text of a command, a door
+or a log, and in an error in JSON. The digits are hexadecimal, in lower case:
 
 | The character | Written |
 |---|---|
@@ -49,8 +49,11 @@ A backslash stays as it is. In a value that a message writes between double quot
 backslash. Where git's words have several lines, they are joined by ` | `.
 
 No command holds such a value, since the escape is there to be read and not to be typed. Where a `next:` would need one,
-it says to rename the thing, then to run the command again, and a `did you mean` gives the address alone. The text of a
-document that you ask for is printed as it is written, and `--json` holds each value under JSON's own escapes.
+it says to rename the thing, then to run the command again, and a `did you mean` gives the address alone.
+
+Three things keep such a character. The text of a document that you ask for is printed as it is written. An answer in
+JSON parses to the value itself, and holds the character in JSON's own escapes. And a text of several lines, such as a
+diff, keeps the line breaks and the tabs that `tessr` puts there.
 
 **No warnings.** No verdict holds a warning. `tessr status`'s notices (UG-13.4, UGD-7.1, UGD-14, UG-10.2) carry no
 code and are not diagnostics.
