@@ -17686,10 +17686,11 @@ And:
   which names `a`.
 - **A long heading.** Below `## ` and 1,000 `a` in the file of `ADR-1`, the section `### b` has the Address `ADR-1.`,
   255 `a` and `.b`, and `#` with 1,000 `a` in a link names the heading. A second such heading has the 255 `a` then `-2`,
-  and one of 1,000 `1` has `h` then 254 `1`. A heading whose slug has 255 characters is addressed as before. In a file
-  of `4n` bytes that is one heading of half of them, then `### b1`, `### b2` and so on, the `check --json` of a note
-  that cites sections it lacks, and what `check` writes under `.git/tessera`, are at most 5 times those for `n`. So they
-  are with a declared label in the place of the heading, and a label of 256 characters is none.
+  and one of 1,000 `1` has `h` then 254 `1`. A heading whose slug has 255 characters is addressed as before. A Citation
+  that holds the 1,000 `a` is a finding whose message says that an Address keeps 255 of them, and that offers the cut
+  Address. In a file of `4n` bytes that is one heading of half of them, then `### b1`, `### b2` and so on, the `check
+  --json` of a note that cites sections it lacks, and what `check` writes under `.git/tessera`, are at most 5 times
+  those for `n`. So they are with a declared label in the place of the heading, and a label of 256 characters is none.
 - With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
   `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
   1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
@@ -17735,7 +17736,10 @@ brief ADR-1` exits 0 unless the clause says otherwise.
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
 - Each key of `.tessera/registries.toml` given in turn a list, a table, a number, a boolean and a string that it does
-  not take: `check`, `brief` and `status` are refused, with `E-CONFIG-SCHEMA` at that key.
+  not take: `check`, `brief` and `status` are refused, with `E-CONFIG-SCHEMA` at that key. So they are, and `tessr
+  init`, with U+0000 or U+009B in each string of it, and with a tab, a line feed or a carriage return in each one that
+  names something for git or for the disk, or is matched against such a name. In a `description` that TOML writes over
+  several lines, those three are accepted.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
   `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
   refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
@@ -17764,7 +17768,8 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the next clause. Each
   command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
   not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
-  five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+  five, then `and 2 more`. It is the same from an empty Derived index and from a full one, which no engine deletes for
+  it. `tessr brief` of an Entry that such a version alone held says that the history could not be read.
 - So it is with a file at the tip of a Scope that `check` reads, named `<scope>::<path>`; with an old tip that no branch
   holds, by its own id; and with a staged version of a file that reads in the working tree, where `the index` stands for
   the commit in the text and in `commit`.

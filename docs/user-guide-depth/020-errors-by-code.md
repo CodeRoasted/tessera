@@ -113,7 +113,8 @@ operation`. Its `found` names the phase that failed, then the trace:
 
 A read's Derived index records are a cache, not state, so a failed read changed nothing. Before it answers this code for
 a read, or leaves a file out of one, the engine has deleted the Derived index and run the read a second time, once in
-its life: a damaged record is not the cause.
+its life: a damaged record is not the cause. For an older version of a file, it reads that version again without its
+record, and deletes nothing.
 
 ## 3. The codes by area
 
