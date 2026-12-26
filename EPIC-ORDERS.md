@@ -22,6 +22,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - A6. 22:45: main is 805541ad: the git rule (#431: `--was`, the `post-rewrite` hook, AC-640 to AC-642), the tests of
   Windows and macOS (#429), and the nightly alert with its release gate (#432) have landed. Merge it before your last
   run. For the hostile files, above all: `SQUASH_MSG`, `MERGE_MSG` and the reflog are files of the clone that tessr reads now.
+- A7. 2026-12-26, 09:15: the owner is up: consolidate. No new piece, no new search, no more subagents than the ones that
+  close what is open. A finding that is not a leak, a lost work, a write outside the clone, or a wrong number goes to the
+  list for after the release. One judge at a time, on what changed alone. Then main, the commits grouped, one whole run,
+  the owner's page, `Status: done`.
 
 ## Hostile files
 
@@ -82,6 +86,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
   bring that one to the owner; it stays a commit of its own until he answers. Nothing else waits for it.
 - H24. The limit on one list: `include` and `exclude` of one storage counted together, as you recommend; its cost is
   accepted by me and told to the owner with the rest. Measure the worst once more on a quiet machine, then no more on it.
+- H25. Close pieces 2, 4, 5, 6 and 7. Hold the underscores of piece 3 and piece 8 (Windows): start neither before I
+  write here what the owner decides. Do not wait for root's protection: join main as it is; root joins you, or you it,
+  later. The seven leftovers of piece 2: only those that A7 names.
 
 ## Safe exports
 
@@ -108,6 +115,7 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - E10. Two files whose names differ by `-` and `_`: accepted, listed as E9. And for all that follow: where a withheld
   thing may stand in the text and a refusal would hit honest names, no refusal, one line in E6's list, one sentence in
   the record. Decide such a case alone by that rule, and note it: ask me only where something certain would go out.
+- E11. Finish: the last small commit of the stray copy, the join, the run, the page. Nothing else.
 
 ## Citations of another project
 
@@ -126,3 +134,5 @@ An answer marked "the owner's word" waits for him: go on with something else.
   nothing), take each earlier path from the Ledger's recorded moves, and leave the rewrite unproved where the Ledger does
   not say. If it holds the tests with half the lines, and refuses few more right rewrites, take it, and count both. If
   not, keep yours: no more words on it.
+- F7. Pause: let the builder and the tester who run now push what they have, start nobody after them, write the state so
+  that a successor can go on, and stop. I ask the owner whether this epic waits for the version after dev7.
