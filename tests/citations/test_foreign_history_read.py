@@ -14,25 +14,29 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from support import foreign_history as fh
-from support.foreign_history import MOVED, SECOND, Kept, Section, Shim, Step, cited, counted, goes, unproved, written
+from support.foreign_history import (MOVED, SECOND, Kept, Section, Shim, Step, cited, counted, followed, goes, moved,
+                                     unproved, written)
 from support.lsp import Session
 from support.mcp import Mcp, declare_mcp
 from support.recording_git import marked
-from support.remotes import Daemon, Throttle, bridged
+from support.remotes import Daemon, Silent, Throttle, bridged
 from support.scopes import CITING, Scopes, spelled
 from support.view import ok
-from support.world import WAIT_SECONDS, run_bounded, write_lf
+from support.world import WAIT_SECONDS, Result, run_bounded, write_lf
 
 CITED, REWRITTEN = "See pub::@-1.2.\n", "See pub::@-1.3.\n"
 TWINS = "See pub::@-1.2 and twin::@-1.2.\n"
 LATER = 3.0
 """How long after a `tessr fix` whose read hangs a second one is sent, in seconds."""
 PARTIAL = ("config", "uploadpack.allowFilter")
+WHOLE = "pub's history cannot be read whole ("
+INTERRUPTED = WHOLE + "a change, or a stop of the engine, interrupted its read: run tessr fix again)"
 
 
 def reads_of(world, scopes: Scopes, shim: Shim, **acts) -> int:
@@ -397,6 +401,175 @@ def test_a_history_that_the_remote_does_not_give_whole_proves_nothing(world, how
     fh.nothing_runs(world, [shim], "tessr fix")
 
 
+@pytest.mark.parametrize("does", ["err", "halve"])
+def test_each_git_process_of_the_read_that_exits_0_with_no_whole_answer_leaves_the_rewrite_unproved(world, does):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-33.2.6.3
+    """`err`: its words hold a line `error:` that names an object, as git's do of one it cannot read. `halve`: half of its
+    answer is lost. A process that gives no answer to halve does its work, and that run proves the rewrite."""
+    scopes = followed(world, [moved(SECOND)])
+    world.git(scopes.pub_remote, *PARTIAL, "true")
+    shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
+    says, acted = f"error: unable to read {world.git(scopes.pub, 'rev-parse', 'HEAD^{tree}')}", []
+    for number in range(1, reads_of(world, scopes, shim) + 1):
+        shim.acts(number, does, says=says)
+        found = world.tessr(scopes.priv, "fix", "--plan")
+        when = f"process {number} of the read, git {' '.join(shim.history()[number - 1])}"
+        if shim.acted:
+            acted.append(when)
+            unproved(found, 1, when, planned=True)
+            assert WHOLE in found.err, f"{when}: {found.err}"
+        else:
+            assert counted(1, 0, planned=True) in found.out.splitlines(), f"{when}: {found.out}{found.err}"
+        kept.same(when)
+    assert len(acted) > 1, f"the shim changed the answer of these alone: {acted}"
+
+
+def test_a_ledger_whose_list_the_store_has_lost_proves_nothing(world):
+    # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.1
+    """The list of an earlier commit of `pub`'s Ledger, which may name a path where the document stood."""
+    scopes = followed(world, [moved(SECOND)])
+    store = fh.git_dir(world, scopes.priv) / fh.STORE
+    at = (f"--git-dir={store}",)
+    ref = world.git(scopes.priv, *at, "for-each-ref", "--format=%(refname)", "refs/tessera/alloc/adr")
+    lists = world.git(scopes.priv, *at, "log", "--format=%H", ref, "--", "entries").split()
+    now, *before = [world.git(scopes.priv, *at, "rev-parse", f"{commit}:entries") for commit in lists]
+    assert before and before[0] != now, f"one list alone in pub's Ledger: {lists}"
+    fh.loses(world, store, before[0])
+    kept = Kept(world, scopes)
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    assert WHOLE + "an object of it is missing)" in found.err, found.err
+    assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
+    kept.same("tessr fix")
+
+
+def test_a_silent_remote_is_waited_for_as_long_as_a_first_answer_may_take(world):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-33.2.3
+    scopes = followed(world, [moved(SECOND)])
+    bridged(world)
+    shim, kept, silent = fh.shimmed(world, scopes), Kept(world, scopes), Silent()
+    try:
+        fh.redirected(world, scopes, silent.url())
+        started = time.monotonic()
+        found = world.tessr(scopes.priv, "fix")
+        seconds = time.monotonic() - started
+    finally:
+        silent.close()
+    assert silent.connections, f"tessr fix never reached the remote: {found.out}{found.err}"
+    unproved(found, 1)
+    assert WHOLE + "the remote did not answer within 5 s)" in found.err, found.err
+    assert 5 <= seconds < 25, f"it answered after {seconds:.1f} s"
+    kept.same("tessr fix")
+    fh.nothing_runs(world, [shim], "tessr fix")
+
+
+def test_no_fetch_of_a_history_can_prompt_or_start_git_s_maintenance(world):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-29.2.4
+    scopes = followed(world, [moved(SECOND)])
+    world.git(scopes.pub_remote, *PARTIAL, "true")
+    shim = fh.shimmed(world, scopes)
+    reads_of(world, scopes, shim)
+    fetches = [told for told in shim.started() if told["history"] and "fetch" in told["argv"]]
+    assert len(fetches) > 1, fetches
+    for told in fetches:
+        assert told["prompts"] == ["0", "never"], f"GIT_TERMINAL_PROMPT, GCM_INTERACTIVE: {told}"
+        assert "--no-auto-maintenance" in told["argv"], told
+
+
+def test_a_history_that_cannot_be_written_proves_nothing_and_leaves_a_line_in_the_engine_log(world):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    """A file stands where the histories are read: a mode would not stop a test run as root."""
+    scopes = followed(world, [moved(SECOND)])
+    directory = fh.git_dir(world, scopes.priv)
+    ok(world.tessr(scopes.priv, "status"), "priv's engine started")
+    histories, log = directory / fh.HISTORIES, directory / "tessera/engine.log"
+    if histories.exists():
+        histories.rmdir()
+    write_lf(histories, "A file.\n")
+    before = log.read_text("utf-8")
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    assert WHOLE + "its read failed, as the engine log says)" in found.err, found.err
+    assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
+    added = log.read_text("utf-8").removeprefix(before).splitlines()
+    assert any("history" in line and "pub" in line for line in added), f"the engine log says nothing of it: {added}"
+
+
+def test_a_store_whose_previous_tip_is_damaged_proves_nothing(world):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-33.2.3
+    """`pub` rewrote its history, which only the previous tip that the store keeps can tell: its file is emptied, as a
+    machine that lost its power may leave it."""
+    scopes = followed(world, [moved(SECOND)])
+    world.git(scopes.pub, "commit", "-q", "--amend", "-m", "pub: the same tree, another commit")
+    fh.advanced(world, scopes, [], force=True)
+    previous = fh.git_dir(world, scopes.priv) / fh.STORE / "refs/tessera/previous/tessera/tip"
+    assert world.git(scopes.priv, f"--git-dir={fh.git_dir(world, scopes.priv) / fh.STORE}", "rev-parse",
+                     "refs/tessera/previous/tessera/tip"), "the store keeps no previous tip"
+    previous.parent.mkdir(parents=True, exist_ok=True)
+    previous.write_bytes(b"")
+    kept = Kept(world, scopes)
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    assert WHOLE in found.err, found.err
+    assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
+    kept.same("tessr fix")
+
+
+# -- a history made to cost ----------------------------------------------------------------------------------------
+
+def copies(count: int, folder: str, text: Callable[[int], str]) -> dict[str, str]:
+    return {f"{folder}/{number}.md": text(number) for number in range(count)}
+
+
+def another(version: int, places: int) -> Callable[[int], str]:
+    """The text of each copy in one version: no two bodies alike, and the ten titles of a version stand in the next."""
+    return lambda number: fh.document(Section(2, f"Title {number % 10}", f"Words {version * places + number}."))
+
+
+GONE = "copies/a"
+
+
+def replaced_by(count: int, *held: dict[str, str]) -> Callable:
+    """The document replaced by `count` copies, then `held`, a commit each, then the document put back."""
+    same = fh.document(SECOND)
+    return fh.commits({fh.ENGINE_FILE: None, **copies(count, GONE, lambda _: same)}, *held,
+                      {**dict.fromkeys((path for path, text in (held[-1] if held else {}).items() if text is not None)),
+                       fh.ENGINE_FILE: same})
+
+
+COSTLY = {
+    "8,000 copies, each moved": lambda: replaced_by(8000, {
+        **dict.fromkeys(copies(8000, GONE, str)), **copies(8000, "copies/b", lambda _: fh.document(SECOND))}),
+    "a folder of 1,048,576 files": lambda: fh.commits(
+        {fh.ENGINE_FILE: None, "many": fh.Tree(16, 5, 220)}, {fh.ENGINE_FILE: fh.document(SECOND), "many": None}),
+    "4,000 copies, each edited twice": lambda: replaced_by(
+        4000, *(copies(4000, GONE, another(version, 4000)) for version in range(2))),
+    "900 copies, each edited 60 times": lambda: replaced_by(
+        900, *(copies(900, GONE, another(version, 900)) for version in range(60))),
+}
+"""What `pub`'s history holds before the move that `priv` would follow: a history that asks for more memory, or more time,
+than its few bytes on the wire tell."""
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory of an engine is read in /proc")
+@pytest.mark.parametrize("name", COSTLY)
+def test_a_history_made_to_cost_proves_nothing_within_the_bounds_of_memory_and_time(world, name):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2
+    scopes = followed(world, [COSTLY[name](), moved(SECOND)])
+    assert world.tessr(scopes.priv, "check").code == 1, "priv cites no moved section"
+    kept = Kept(world, scopes)
+    with fh.Memory(world, scopes.priv) as memory:
+        started = time.monotonic()
+        found = world.tessr(scopes.priv, "fix")
+        seconds = time.monotonic() - started
+    assert memory.peak < 500, f"the engine held {memory.peak:.0f} MB: exit {found.code}: {found.out}{found.err[:2000]}"
+    unproved(found, 1)
+    assert seconds < fh.READ_SECONDS, f"it answered after {seconds:.1f} s"
+    assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
+    kept.same("tessr fix")
+
+
 # -- what runs beside it, and an engine that dies ------------------------------------------------------------------
 
 def fixing(world, scopes: Scopes, shim: Shim) -> subprocess.Popen:
@@ -441,6 +614,64 @@ def test_a_file_edited_while_the_history_is_read_keeps_the_edit_and_is_rewritten
     assert fh.notes_of(scopes) == spelled("# Written meanwhile\n\nNow, see pub::@-1.3 here.\n"), (out + err).decode()
 
 
+@pytest.mark.parametrize("fetched", [True, False], ids=["pub moves it again and priv fetches it", "priv cites another"])
+def test_a_read_that_is_for_another_state_proves_nothing_and_the_next_fix_answers_by_the_new_one(world, fetched):
+    # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
+    third = Section(3, "Third")
+    scopes = followed(world, [Step([SECOND, third]),
+                              Step([SECOND._replace(number=5), third._replace(number=6)], [goes(SECOND, 5), goes(third, 6)])])
+    shim = fh.shimmed(world, scopes)
+    shim.acts(1, "hold")
+    running = fixing(world, scopes, shim)
+    now, rewritten = (CITED, "See pub::@-1.7.\n") if fetched else ("See pub::@-1.3.\n", "See pub::@-1.6.\n")
+    try:
+        if fetched:
+            again = SECOND._replace(number=5)
+            fh.advanced(world, scopes, [Step([again._replace(number=7), third._replace(number=6)], [goes(again, 7)])])
+        else:
+            write_lf(scopes.priv / CITING, spelled(now))
+        kept = Kept(world, scopes)
+        assert running.poll() is None, "tessr fix ended before the change was made"
+    finally:
+        shim.release()
+    out, err = (said.decode() for said in running.communicate(timeout=2 * WAIT_SECONDS))
+    unproved(Result(running.returncode, out, err), 1, "tessr fix whose read was for another state")
+    assert INTERRUPTED in err, err
+    assert fh.notes_of(scopes) == spelled(now), "it wrote the file"
+    kept.same("tessr fix")
+    shim.acts()
+    written(world.tessr(scopes.priv, "fix"), scopes, rewritten, "the next tessr fix")
+
+
+@pytest.mark.parametrize("last", [False, True], ids=["the first process", "the last process"])
+def test_an_engine_told_to_stop_during_the_read_ends_it_and_the_next_one_mints(world, last):
+    # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
+    """The process held is the first of the read, or the last, neither of them a fetch."""
+    scopes = followed(world, [moved(SECOND)])
+    shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
+    at = reads_of(world, scopes, shim) if last else 1
+    shim.acts(at, "hold")
+    began = time.monotonic()
+    running = fixing(world, scopes, shim)
+    try:
+        assert "fetch" not in shim.history()[at - 1], f"the process held is a fetch: {shim.history()[at - 1]}"
+        asked = time.monotonic()
+        stopped = world.tessr(scopes.priv, "system", "engine", "stop")
+        seconds = time.monotonic() - asked
+        assert stopped.code == 0 and seconds < 10, \
+            f"exit {stopped.code} after {seconds:.1f} s: {stopped.out}{stopped.err}"
+        out, err = (said.decode() for said in running.communicate(timeout=2 * WAIT_SECONDS))
+        answered = time.monotonic() - began
+        fh.nothing_runs(world, [shim], "tessr fix and the stop")
+    finally:
+        shim.release()
+    unproved(Result(running.returncode, out, err), 1, "tessr fix whose engine was told to stop")
+    assert INTERRUPTED in err and answered < fh.READ_SECONDS, f"after {answered:.1f} s: {err}"
+    assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
+    kept.same("tessr fix whose engine was told to stop")
+    ok(world.tessr(scopes.priv, "mint", "adr", "After"), "a mint after the stop")
+
+
 def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_answered(world):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2
     """The engine dies with the last process of its read hung, the history fetched. That process and its
@@ -462,3 +693,29 @@ def test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_an
     assert shim.history(), "that run read no history"
     kept.same("tessr fix after an engine was killed")
     assert json.loads(world.tessr(scopes.priv, "check", "--json").out)["errors"] == []
+
+
+def test_the_judgement_after_the_read_is_told_the_same_earlier_commit_as_the_first(world):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2
+    """`priv`'s branch cites `Alpha`, an item of its own `@-1`, beside `pub`'s section; its `main` then puts an item above,
+    and the branch is rebased. Only a run told the branch's old tip says that `Alpha` moved."""
+    scopes = followed(world, [moved(SECOND)])
+    priv = scopes.priv
+    (own,) = (priv / "docs/adr").glob(spelled("@-1*.md"))
+
+    def committed(path: Path, text: str) -> str:
+        write_lf(path, spelled(text))
+        world.commit_all(priv, "priv: work")
+        return world.git(priv, "rev-parse", "HEAD")
+
+    committed(own, "# @-1 — Own\n\n- Alpha.\n- Beta.\n")
+    world.git(priv, "switch", "-q", "-c", "topic")
+    old = committed(priv / CITING, "Alpha is @-1.1, and see pub::@-1.2.\n")
+    world.git(priv, "switch", "-q", "main")
+    committed(own, "# @-1 — Own\n\n- New.\n- Alpha.\n- Beta.\n")
+    world.git(priv, "push", "-q", "origin", "main")
+    world.git(priv, "switch", "-q", "topic")
+    world.git(priv, "rebase", "-q", "main")
+    untold = world.tessr(priv, "fix", "--plan")
+    assert counted(1, 0, planned=True) in untold.out.splitlines(), untold.out + untold.err
+    written(world.tessr(priv, "fix", "--was", old), scopes, "Alpha is @-1.2, and see pub::@-1.3.\n")

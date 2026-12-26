@@ -19,6 +19,7 @@ import signal
 import sys
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,8 +29,8 @@ from support.appending import APPEND
 from support.recording_git import subcommand_at
 from support.scopes import CITING, ENGINE, Scopes, configured, scopes_fixture, spelled
 from support.view import ok
-from support.world import (TEMPLATE_DONE, TEMPLATE_LEFT_BEHIND, alive, command_shim, path_first,
-                           run_bounded, write_lf)
+from support.world import (TEMPLATE_DONE, TEMPLATE_LEFT_BEHIND, alive, command_shim, deletable,
+                           path_first, run_bounded, write_lf)
 
 ENGINE_FILE = "docs/adr/@-1.md"
 MOVES = ".tessera/moves"
@@ -168,7 +169,8 @@ SHIM = APPEND + "import json, os, sys, time\n\n\n" + inspect.getsource(subcomman
 DIRECTORY, REAL = {directory!r}, {real!r}
 ACTS = os.path.join(DIRECTORY, "acts.json")
 argv = sys.argv[1:]
-told = dict(pid=os.getpid(), argv=argv, history=0, time=time.time(), child=None)
+told = dict(pid=os.getpid(), argv=argv, history=0, time=time.time(), child=None,
+            prompts=[os.environ.get(name) for name in ("GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE")])
 places = [*argv, os.getcwd(), os.environ.get("GIT_DIR", "")]
 if any("/tessera/histories" in place.replace(os.sep, "/") for place in places):
     while True:
@@ -191,6 +193,20 @@ if act.get("disobeys"):
     if argv[at:at + 1] == ["version"] or "--version" in argv[:1]:
         print("git version 2.34.1")
         sys.exit(0)
+if acts and act["does"] in ("err", "halve"):
+    import subprocess
+
+    ran = subprocess.run([REAL, *argv], stdout=subprocess.PIPE)
+    answer = ran.stdout
+    if ran.returncode == 0 and (act["does"] == "err" or len(answer) > 1):
+        _append(os.path.join(DIRECTORY, "acted"), "")
+        if act["does"] == "err":
+            sys.stderr.write(act["says"] + "\\n")
+        else:
+            answer = answer[:len(answer) // 2]
+    sys.stdout.buffer.write(answer)
+    sys.stdout.flush()
+    sys.exit(ran.returncode)
 if acts:
     _append(os.path.join(DIRECTORY, "acted"), "")
     if act["does"] == "fail":
@@ -250,7 +266,8 @@ class Shim:
     def acts(self, at: int | None = None, does: str = "", **more) -> None:
         """The record cleared. The `at`-th git process that reads a history from now on `does` one thing in place of its
         work: `fail`, `says` its line of error; `hang`, for ever, a child of it
-        holding its pipes; `hold`, until `release`, then its work. `on`: so does each one after it. `lists`: each
+        holding its pipes; `hold`, until `release`, then its work. Or it does its work, and where that exits 0, `err`
+        adds the line `says` to its words, and `halve` gives half of its answer, where it has one. `on`: so does each one after it. `lists`: each
         fetch of a history is followed by a listing of the objects that repository then holds (`objects`).
         `loses_after`, `loses`: after that many processes, a fetch among them, that object is no longer held.
         `disobeys`: git reads no `GIT_NO_LAZY_FETCH`, and says a version that knows none."""
@@ -272,7 +289,8 @@ class Shim:
 
     def started(self) -> list[dict]:
         """Every git process, in the order they started, each its `argv`, its `pid`, the `time` it started, the
-        `child` it left, if any, and `history`, its place among those that read a history, 0 for one that does not."""
+        `child` it left, if any, its `prompts`, what `GIT_TERMINAL_PROMPT` and `GCM_INTERACTIVE` say there, and
+        `history`, its place among those that read a history, 0 for one that does not."""
         return self._lines("log.jsonl")
 
     def pids(self) -> list[int]:
@@ -424,12 +442,50 @@ def nothing_runs(world, shims: Sequence[Shim], when: str, sessions: set[int] = f
         time.sleep(0.1)
 
 
+class Memory:
+    """On Linux, the most memory that each engine of `clone` has held since it started (`VmHWM`), read while the block
+    runs: `peak`, in megabytes. An engine past `CAP` megabytes is ended, so that a failure does not fill the machine."""
+
+    CAP = 2500.0
+
+    def __init__(self, world, clone: Path):
+        self.directory = git_dir(world, clone)
+        self.peak = 0.0
+        self.over = threading.Event()
+        self.thread = threading.Thread(target=self._watch)
+
+    def __enter__(self) -> Memory:
+        self.thread.start()
+        return self
+
+    def __exit__(self, *raised) -> None:
+        self.over.set()
+        self.thread.join(30)
+        self._look()
+
+    def _watch(self) -> None:
+        while not self.over.wait(0.02):
+            self._look()
+
+    def _look(self) -> None:
+        try:
+            pid = json.loads((self.directory / "tessera/engine.json").read_text("utf-8"))["pid"]
+            said = Path(f"/proc/{pid}/status").read_text("utf-8")
+            held = int(said.partition("VmHWM:")[2].split()[0]) / 1024
+            self.peak = max(self.peak, held)
+            if held > self.CAP:
+                kill(pid)
+        except (OSError, ValueError, IndexError):
+            pass  # no engine, or one that starts or ends while it is read
+
+
 # -- pub's remote, changed behind priv's back ----------------------------------------------------------------------
 
 def redirected(world, scopes: Scopes, url: str) -> None:
-    """Every git of this world that reaches `pub`'s remote reaches `url` instead, from now on, by git's own `insteadOf`:
-    `priv` declares the same URL and keeps the store it fetched."""
-    world.git(world.root, "config", "--global", f"url.{url}.insteadOf", scopes.pub_remote.as_posix())
+    """Every git of this world that reaches `pub`'s remote, at the URL that `priv` declares, reaches `url` instead, from
+    now on, by git's own `insteadOf`: `priv` declares the same URL and keeps the store it fetched."""
+    declared = tomllib.loads((scopes.priv / CONFIGURATION).read_text("utf-8"))["scopes"]["pub"]["url"]
+    world.git(world.root, "config", "--global", f"url.{url}.insteadOf", declared)
 
 
 def shallow_remote(world, scopes: Scopes) -> Path:
@@ -449,6 +505,18 @@ def without_its_tip(world, scopes: Scopes) -> Path:
     world.git(scopes.pub, "push", "-q", path.as_posix(), "HEAD~1:refs/heads/main")
     assert tip not in object_ids(world, path), "the remote still holds the fetched commit"
     return path
+
+
+def loses(world, repo: Path, oid: str) -> None:
+    """The bare `repo` with every object it held but `oid`."""
+    aside = world.root / f"packs-{oid}"
+    (repo / "objects/pack").rename(aside)
+    (repo / "objects/pack").mkdir()
+    for pack in sorted(aside.glob("*.pack")):
+        with pack.open("rb") as given:
+            run_bounded(["git", f"--git-dir={repo}", "unpack-objects", "-q"], cwd=world.root, env=world.env, stdin=given,
+                        capture_output=True, check=True)
+    deletable(repo / "objects" / oid[:2] / oid[2:]).unlink()
 
 
 class Locked:
@@ -594,6 +662,50 @@ def restores(held: Sequence[Section] | None = None, files: dict[str, str | None]
     def act(world, pub: Path) -> None:
         world.git(pub, "checkout", "-q", "HEAD~1", "--", CONFIGURATION)
         land(world, pub, Step(held, files=files), "pub: configuration again")
+    return act
+
+
+class Tree(NamedTuple):
+    """A folder of `width` ** `depth` files of one text, each name `name` long, made of `depth` folder lists."""
+
+    width: int
+    depth: int
+    name: int
+
+    def made(self, world, pub: Path) -> str:
+        def ran(*args: str, given: str) -> str:
+            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given, capture_output=True, check=True,
+                               encoding="utf-8").stdout.strip()
+
+        oid, kind = ran("hash-object", "-w", "--stdin", given="One text.\n"), "100644 blob"
+        for _ in range(self.depth):
+            oid = ran("mktree", given="".join(f"{kind} {oid}\t{number:0{self.name}}\n" for number in range(self.width)))
+            kind = "040000 tree"
+        return oid
+
+
+def commits(*held: dict[str, str | Tree | None]) -> Callable:
+    """The step of one commit for each of `held`, a `Step.files`, made with no checkout of them, so that one may hold
+    thousands of files, a `Tree`, or a path that no file system takes."""
+    def act(world, pub: Path) -> None:
+        stream = []
+        for number, files in enumerate(held):
+            stream.append(f"commit refs/heads/drawn\ncommitter Test <test@example.invalid> {1_800_000_000 + number} +0000\n"
+                          "data 0\n" + ("from refs/heads/main^0\n" if number == 0 else ""))
+            for rel, content in files.items():
+                path = json.dumps(spelled(rel))
+                if content is None:
+                    stream.append(f"D {path}\n")
+                elif isinstance(content, Tree):
+                    stream.append(f"M 040000 {content.made(world, pub)} {path}\n")
+                else:
+                    text = spelled(content)
+                    stream.append(f"M 100644 inline {path}\ndata {len(text.encode('utf-8'))}\n{text}\n")
+        ran = run_bounded(["git", "fast-import", "--quiet"], cwd=pub, env=world.env, input="".join(stream).encode("utf-8"),
+                          capture_output=True)
+        assert ran.returncode == 0, ran.stderr.decode("utf-8", "replace")
+        world.git(pub, "reset", "-q", "--hard", "drawn")
+        world.git(pub, "branch", "-q", "-D", "drawn")
     return act
 
 
