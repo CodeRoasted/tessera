@@ -37,10 +37,12 @@ Locator, a Registry's title, a declared name, a remote, a ref or an operand you 
 A name that begins with `-` stands after `--`, with every option before that.
 
 **A `next:` repeats a title or a name only where it is plain**: letters, digits and a few ASCII marks, and for a title
-80 characters at most. Elsewhere it says which one is meant, as in `if you meant what DEC-1.1 cited before` or `the file
-named above`, and the message or `found` holds the text. There, a control character is written as its escape, such as
-`\x1b`. Where a command would need a name so written, the `next:` is `rename what is written above with an escape, then
-run the command again`. `--json` holds each text unchanged, but for a byte that is no UTF-8.
+80 characters at most. One word, of letters, digits, `-`, `_`, `.` and `/` alone, stands bare; any other plain text, a
+title and a declared name stand between double quotes. Elsewhere it says which one is meant, as in `if you meant what
+DEC-1.1 cited before` or `the file named above`, and the message or `found` holds the text. There, a control character
+is written as its escape, such as `\x1b`. Where a command would need a name so written, the `next:` is `rename what is
+written above with an escape, then run the command again`. `--json` holds each text unchanged, but for a byte that is no
+UTF-8.
 
 **No warnings.** No verdict holds a warning. `tessr status`'s notices (UG-13.4, UGD-7.1, UGD-14, UG-10.2) carry no
 code and are not diagnostics.

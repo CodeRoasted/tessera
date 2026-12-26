@@ -3994,10 +3994,12 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
 
 #### 2.24.14. What somebody else wrote is no word of a command, nor of ours
 
-An agent does what a `next:` says, and reads it in haste. These rules hold for every `next:`, and for every line of a
-finding, a refusal or a notice. The text is one that Tessera did not write: a title, the name of a file, a folder or a
-branch, a key or a value of a TOML file, a declared name, or the words of a commit. The Prompt hint keeps its own rule
-(ADR-22.2), but for the characters that are escaped.
+An agent does what a `next:` says, and reads it in haste. These rules hold for a `next:` of every kind, a shape's
+included, for every line of a finding, a refusal or a notice, and for what a door says at its start: the MCP
+instructions, the session's start and the header of the Prompt hint, which hold no text but as a `next:` does. The text
+is one that Tessera did not write: a title, the name of a file, a folder or a branch, a key or a value of a TOML file, a
+declared name, or the words of a commit. An item of the Prompt hint keeps the form of ADR-22.2, and a double quote
+inside its title is printed as a single one.
 
 - **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument, one that
   begins with `=` or `~` too. The program reads it as that name, never as an option or a pattern (ADR-29.2.4). Where git
@@ -4010,7 +4012,9 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
     Unicode calls default-ignorable, which can be blank or unseen;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
     before a space or at the end.
-- **A title, and a text that holds a space**, stand there between double quotes.
+- **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare. Any other plain
+  text, a title and a declared name stand between double quotes. The line and the column of a place follow, as in
+  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included.
 - **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
 
   | In place of | The `next:` says |
@@ -4026,6 +4030,7 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
   | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
   | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
   | an argument of the command | `what was typed` |
+  | a TOML string | `"<what it is>"` |
   | any other text | `the <what it is> named above` |
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
@@ -4041,8 +4046,6 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
   itself, before anything escapes it.
 - **The annotation of the CI Action** escapes the same characters in the same way, in its message and its properties,
   and no byte of a name makes it fail.
-- **The instructions of a door** follow the rule for a path too, since the repository around a submodule names its
-  folder.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
   `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
   as that code point.
@@ -4050,7 +4053,7 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
   through none of them, but for a short list of exemptions, each with its reason.
 - **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
   space, and nobody lists them all. This list does not close them all either: a letter of some script can look like one.
-  So what bounds a plain text is its quotes, and the words around it, which are ours.
+  So what bounds a plain text is its quotes, or that it is one word, and the words around it, which are ours.
 - **Rejected:** every title repeated, its double quotes escaped, since a reader in haste takes what follows an escaped
   quote for words of ours; no title repeated, since the two titles tell the author which line to take, and most are
   plain; and a file named by its escape in a command, since `git diff` prints nothing for a name that no file has, which

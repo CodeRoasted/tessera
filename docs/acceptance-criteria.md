@@ -17790,11 +17790,18 @@ otherwise.
   `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
-  `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
-  and any other plain name stands as before, a path of 200 characters too. So it is, each with its words, for a key that
+  `next:` says `put the file named above back`. Where the name is plain and one word, of letters, digits, `-`, `_`, `.`
+  and `/` alone, it says `put <path> back`, a path of 200 characters too, and `put "<path>" back` for any other plain
+  name: one that holds a space, `,`, `?`, `'`, `(`, `)`, `&` or `:`. So it is, each with its words, for a key that
   the schema of `.tessera/registries.toml` or `.tessera/ignore.toml` does not know, at the top and in a table, `remove
   the key named above from `; for the folder of a Registry that holds no Entry, `the folder named above`; and for the
-  title of one of two documents that had one Provisional id, `if it means the document of <id>`.
+  title of one of two documents that had one Provisional id, `if it means the document of <id>`; for a section, a field
+  and a value of an Entry shape; and for the MCP client that a `next:` gives as a TOML string, `"<its name>"`.
+- **What a door says at its start.** From the folder above a clone, the MCP instructions, the session's start and the
+  header of the Prompt hint name the clone's folder by the same rule: bare, between double quotes, or `which its answers
+  name as clone`. The instructions name the top of a clone so, from a folder inside it, or as `the top of the clone,
+  which git rev-parse --show-toplevel prints there`. A title in the note of the hint stands between two double quotes,
+  and each one inside it is printed as `'`.
 - **The source.** Each value that a `next` of the package's source interpolates passes through a helper of
   `foundation/errors.py`, or is on the test's list with a reason. The judge is proven first on planted lines: a value
   alone, one joined from several, and one in a variable, each refused; one of each kind that a helper wrote, passed.
