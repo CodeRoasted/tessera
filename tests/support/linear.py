@@ -329,6 +329,8 @@ title = "Names"
 on = "table"
 column = "Name"
 """
+BARE_RULE = "# Rules\n\n## RULE-1 \u2014 First\n\n"
+"""A File registry down to its first row's heading, where a row's fields stand."""
 RECORD = "docs/records/REC-" + "1.md"
 HOLDERS = {
     "markdown": ("notes/note.md", ""),

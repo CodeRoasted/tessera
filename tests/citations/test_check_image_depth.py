@@ -1,5 +1,5 @@
 """Images inside the text of one another: the 32 innermost are judged as images. One further out is no image and no link,
-and what it holds is read as text."""
+what it holds is read as text, and the file is refused."""
 
 from __future__ import annotations
 
@@ -25,4 +25,5 @@ def test_the_32_inner_images_are_judged_and_none_further_out(world, deep):
         assert (path, line) == (PATH, "1"), error
         placed.setdefault(error["code"], []).append(int(column))
     starts = [1 + len(opens) * at for at in range(deep)]
-    assert placed == {"E-CITE-UNKNOWN": [start + 2 for start in starts], "E-LINK-TARGET": starts[images:]}, placed
+    assert placed == {"E-CITE-UNKNOWN": [start + 2 for start in starts], "E-LINK-TARGET": starts[images:],
+                      **({"E-CHECK-DEPTH": [1]} if images else {})}, placed

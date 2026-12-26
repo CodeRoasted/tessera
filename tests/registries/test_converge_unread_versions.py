@@ -4,7 +4,6 @@ its way out runs as printed. A number that a file's name states is read whatever
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -14,7 +13,7 @@ from support.lacking import forgotten
 from support.oddfiles import CONFIG, FILES, UNREADABLE, committed, failing_reader, held, odd_repo
 from support.restore import LEXICON
 from support.view import ok
-from support.world import World, run_bounded, write_lf
+from support.world import World, write_lf
 
 INTERNAL = "E-ENGINE-INTERNAL"
 JOBS = "docs/jobs.md"
@@ -122,11 +121,9 @@ def test_init_says_the_refusal_and_does_the_rest(world, fails):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
     repo, (_, old, _) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
-    done = run_bounded([sys.executable, "-m", "tessr", "init"], cwd=repo, env=world.env, capture_output=True, input=b"")
-    said = (done.stdout + done.stderr).decode()
-    assert done.returncode == 0, said[-900:]
-    assert [line for line in said.splitlines()
-            if line.startswith("tessr: notice[ledger]: ") and f"{JOBS} at {old[:12]}" in line], said[-900:]
+    done = ok(world.tessr(repo, "init"), "init")
+    assert [line for line in done.out.splitlines()
+            if line.startswith(f"tessr: notice[ledger]: {JOBS} at {old[:12]}: ")], done.out[-900:]
     assert "refs/tessera/alloc/jobs" not in world.git(repo, "for-each-ref")
 
 

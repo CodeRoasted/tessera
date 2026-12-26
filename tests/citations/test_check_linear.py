@@ -6,10 +6,12 @@ the read: citations, links, findings and directives."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
-from support.linear import CAP_SECONDS, CONSTRUCTS, HOLDERS, ID, JUDGED_SHORT, ON_LINUX, assert_linear, judged_in, repeated
+from support.linear import (BARE_RULE, CAP_SECONDS, CONSTRUCTS, FACTOR, HOLDERS, ID, JUDGED, JUDGED_SHORT, ON_LINUX, REGISTRIES,
+                            Judged, Text, assert_linear, judged_in, numbered, repeated)
 from tessr.citations.directives import IGNORE
 
 pytestmark = ON_LINUX
@@ -49,6 +51,30 @@ def test_check_of_a_markdown_file_of_four_times_the_bytes_takes_about_four_times
 def test_check_of_a_registry_s_document_of_four_times_the_bytes_takes_about_four_times_as_long(judged, holder, construct):
     # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
     _check(judged, holder, construct)
+
+
+def _half_and_half(first: str, second: str) -> Text:
+    """As many bytes of `first` again and again, numbered, as of `second` after it."""
+    return lambda size: numbered(first)(size // 2) + "\n" + numbered(second)(size // 2)
+
+
+AFTER_MANY = {
+    "fields-with-no-value": ("file-registry", BARE_RULE, repeated("**Status:**\n")),
+    "fields-with-a-value": ("file-registry", BARE_RULE, repeated("**Status:** open\n")),
+    "links-to-anchors-the-file-lacks": ("markdown", "", _half_and_half("# h@\n", "[a](#zz@)\n")),
+}
+"""Texts where each line is judged against all the others: the file's kind, what stands before the text, and the text.
+Their growth shows late, so they are judged at a greater length."""
+
+
+@pytest.mark.parametrize("construct", AFTER_MANY)
+def test_check_of_lines_judged_against_many_takes_about_four_times_as_long(judged, construct):
+    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    holder, head, text = AFTER_MANY[construct]
+    path, _ = HOLDERS[holder]
+    with judged.held(path):
+        assert_linear(judged.reading(path, head, "" if holder == "markdown" else "<!-- -->"),
+                      lambda size: text(size).encode("utf-8"), judged=FACTOR * JUDGED)
 
 
 def _check(judged, holder: str, construct: str) -> None:
@@ -104,3 +130,30 @@ def test_the_later_directives_of_a_line_name_the_first_that_lists_it(judged, pat
     assert (code, unused) == (1, [f"{path}:5:{alone.index(f'{IGNORE} {reason}') + 1}" for reason in "ab"]), \
         payload["errors"]
     assert len(payload["errors"]) == 2, payload["errors"]
+
+
+def _written_under(folder: Path) -> int:
+    return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+
+
+@pytest.mark.parametrize("cited", ["a slug", "a label"])
+def test_what_one_long_heading_costs_is_at_most_five_times_as_long(world, cited):
+    # refs: AC-draft-32c1f8-3, ADR-draft-32c1f8-13.2.2
+    """The Entry holds one heading of half its bytes and many below it, and a note cites sections it lacks: what `check
+    --json` says, and what it writes for the clone."""
+    form = ("" if cited == "a slug" else
+            '\n[registries.records.document]\nkind = "markdown"\nunlabelled = "default"\n'
+            '\n[[registries.records.document.labels]]\non = "heading"\nshape = "code"\nsyntax = "{label} "\n')
+    judged = Judged(world, REGISTRIES.replace("\n[registries.rules]\n", f"{form}\n[registries.rules]\n"))
+    path, head = HOLDERS["entry"]
+    said, kept = [], []
+    for size in (10_000, 40_000):
+        below = "".join(f"### b{number}\n" for number in range(1, size // 20))
+        judged.write(path, f"{head}## a{'1' * (size // 2)} a\n\n{below}".encode("utf-8"))
+        judged.write(HOLDERS["markdown"][0], "".join(f"{ID}.zz{number}\n" for number in range(size // 40)).encode())
+        before = _written_under(judged.repo / ".git/tessera")
+        _, code, answer = judged.run("check", "--json")
+        assert code == 1, answer[-2000:]
+        said.append(len(answer))
+        kept.append(_written_under(judged.repo / ".git/tessera") - before)
+    assert (said[1] <= ANSWER * said[0], kept[1] <= ANSWER * kept[0]) == (True, True), f"said {said}, kept {kept}"
