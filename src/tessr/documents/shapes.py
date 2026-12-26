@@ -386,10 +386,6 @@ class EntryFacts:
         return next((prefix for prefix, owner in self.owners.items() if owner == key), None)
 
 
-def _quoted(value: str) -> str:
-    return '"' + value.replace("\n", "\\n") + '"'
-
-
 def cited_registry(address: str, registry_of: Callable[[str], str | None]) -> str | None:
     """The registry a citation's token belongs to: its prefix's, a provisional id's included."""
     head = address.split(".", 1)[0]
@@ -446,14 +442,14 @@ def _value_error(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> tuple[
     cited = [(address, _token(address, end - start)) for line, start, end, address in facts.citations
              if field.holds(line, start, end)]
     if rule.value == DATE and not is_date(field.value):
-        return KINDS[DATE], _quoted(field.value)
+        return KINDS[DATE], literal(field.value)
     if rule.value == GRANTED and field.value != facts.granted:
-        return _expected(rule, facts), _quoted(field.value)
+        return _expected(rule, facts), literal(field.value)
     if rule.value == ENUM and field.value not in rule.values:
-        return _expected(rule, facts), _quoted(field.value)
+        return _expected(rule, facts), literal(field.value)
     if rule.value == ADDRESSES and (not cited or field.value != ADDRESS_SEPARATOR.join(
             written for _, written in cited)):
-        return KINDS[ADDRESSES], _quoted(field.value)
+        return KINDS[ADDRESSES], literal(field.value)
     if rule.cites:
         for address, written in cited:
             owner = cited_registry(address, facts.owners.get)

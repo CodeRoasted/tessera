@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, key_in_next, operand, renaming, toml_in_next
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, in_next, key_in_next, operand, renaming, toml_in_next
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -657,8 +657,9 @@ def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | No
     was given the key (`taken_over`), the restore gives it another."""
     table = declaring_table(key, head)
     freed = f", and give {taker} another key" if taker is not None else ""
-    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}{freed}; to remove {in_next(key, 'it')} instead, first end each "
-            f"active Entry on a branch that still declares it: tessr retire {active} --force; land that branch, then "
+    kept, named = (in_next(active, "the Entry named above"), active) if head.prefixes else (active, Blank(active))
+    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {kept}{freed}; to remove {in_next(key, 'it')} instead, first end each "
+            f"active Entry on a branch that still declares it: {command('tessr retire', [named], '--force')}; land that branch, then "
             f"record it: tessr sync; once it is recorded, remove {table}")
 
 

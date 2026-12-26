@@ -4051,7 +4051,7 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
     lines += [_cited_line(item, payload) for item in items] if field == "cites" else _citers_lines(items, payload)
     if page["next_offset"] is not None:
         word = field.replace("_", "-")
-        lines.append(paint.next(f"tessr brief {node['address']} --list {word} --offset {page['next_offset']}"))
+        lines.append(paint.next(suggested("tessr brief", [node["address"]], f"--list {word} --offset {page['next_offset']}")))
     return "\n".join(lines)
 
 

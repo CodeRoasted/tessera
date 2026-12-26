@@ -45,7 +45,7 @@ from .refusal import refused
 from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError, command as suggested, file_in_next, in_next, operand, toml_in_next
+from ..foundation.errors import TesseraError, command as suggested, file_in_next, in_next, key_in_next, operand, toml_in_next
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -207,7 +207,7 @@ def _by_bytes(text: str) -> bytes:
 def rename_key(part: Placed) -> str:
     """The trust file's table that renames `part` (ADR-38.2.2): its file's, or its file's part by the scope it holds
     there."""
-    parts = "" if part.piece.scope is None else f".parts.{part.piece.scope}"
+    parts = "" if part.piece.scope is None else f".parts.{key_in_next(part.piece.scope)}"
     return f"[files.{toml_in_next(part.file, 'its name')}{parts}]"
 
 
