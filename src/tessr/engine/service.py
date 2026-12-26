@@ -8754,8 +8754,12 @@ class Service:
                 rows = plan.assign(heads[key], counted, held.counter if held is not None else None, held=heads_held)
                 passed = heads_held.passed(plan.start(counted), [row.number for row in rows if row.number not in plan.claimed])
                 stepped = heads_held.runs(passed)
-                refused = None if self._drafting() is not None or not state.local_mode else allocator.landed_refusal(
-                    key, heads[key], Given({row.number: row.locator for row in rows}, plan.claimed, passed=passed))
+                refused = None
+                if rows and self._drafting() is None:
+                    allocator.landings.of(key)  # refused as the act is, where the file that landed cannot be read
+                    if state.local_mode:
+                        refused = allocator.landed_refusal(key, heads[key], Given(
+                            {row.number: row.locator for row in rows}, plan.claimed, passed=passed))
                 if refused is not None:
                     raise refused
                 ledger_at, counter_at = heads[key].commit or None, allocator.counter(registry, heads[key])
