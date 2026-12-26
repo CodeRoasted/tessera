@@ -8153,13 +8153,27 @@ class Service:
                     out.links.append(link)
                     out.linked[(link.path, link.line, link.column)] = names.get(link.target, "")
                     out.edits.setdefault(path, []).append((link.destination_line, link.start, link.end, link.after))
-        # By true path: a folder that is a link on the disk alone lists a file twice, and it is rewritten once.
-        out.edits = {ownfiles.place(self.worktree, path): changes for path, changes in out.edits.items()}
-        out.citing = {draft: set(self._placed(paths)) for draft, paths in out.citing.items()}
+        self._true_edits(out)
         out.citations.sort(key=lambda rewrite: (rewrite[0].path.encode("utf-8", "surrogateescape"), rewrite[0].line,
                                                 rewrite[0].column))
         out.links.sort(key=lambda link: (link.path.encode("utf-8", "surrogateescape"), link.line, link.column))
         return out
+
+    def _true_edits(self, out: _Edits) -> None:
+        """`out` by true path. Below a folder that is a link on the disk alone, a file is listed at two names: it is rewritten
+        once, and what is read at its true name, from where its links lead, stands for both."""
+        true = {path: ownfiles.place(self.worktree, path) for path in out.edits}
+        moved = {path for path, name in true.items() if name != path}
+        if not moved:
+            return
+        twice = {path for path in moved if true[path] in out.edits}
+        out.edits = {true[path]: changes for path, changes in out.edits.items() if path not in twice}
+        out.citing = {draft: {true[path] for path in paths} for draft, paths in out.citing.items()}
+        out.citations = [(replace(citation, path=true[citation.path]), new) for citation, new in out.citations
+                         if citation.path not in twice]
+        out.links = [replace(link, path=true[link.path]) for link in out.links if link.path not in twice]
+        out.linked = {(true[path], line, column): name for (path, line, column), name in out.linked.items()
+                      if path not in twice}
 
     def _draft_citations(self, state: DesiredState, tree: WorktreeTree, ids: set[str]) -> list[Citation]:
         """The Citations of the Provisional ids `ids` in the working tree, outside a recorded path: those of the
