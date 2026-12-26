@@ -180,6 +180,22 @@ def engine_stopped(clone: Path) -> bool:
     return True
 
 
+def engine_ended(clone: Path, pid: int) -> bool:
+    """Whether the engine `pid` serves `clone` no more, within `STOP_ALLOWANCE_SECONDS`: no engine does, or another took its
+    place, as one does where a request of the old client's starts it from the new package."""
+    deadline = time.monotonic() + STOP_ALLOWANCE_SECONDS
+    while engine_serving(clone):
+        try:
+            if json.loads((clone / ".git/tessera/engine.json").read_text("utf-8"))["pid"] != pid:
+                return True
+        except FileNotFoundError:
+            pass
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def engine_left_serving(clone: Path, pid: int) -> bool:
     """Whether the engine `pid` serves `clone` and has taken no stop: its engine lock held, its `engine.json` naming
     it, and the engine log holding no line of its stop. An engine writes that line before it answers the `shutdown`

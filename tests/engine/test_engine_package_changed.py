@@ -27,7 +27,7 @@ import pytest
 
 import tessr
 from support.builds import (Copy, STOP_ALLOWANCE_SECONDS, built_wheel, engine_left_serving, engine_serving,
-                            engine_stopped, installed_from)
+                            engine_ended, engine_stopped, installed_from)
 from support.brief import brief_repo
 from support.lsp import TIMEOUT, Session, citations_of
 from support.serving import asked_of, credential, recording_closes, serve_in_thread, stop_served
@@ -167,8 +167,8 @@ def test_ac522_a_language_server_of_the_old_build_exits_2_and_one_of_the_new_bui
     assert len(shown) == 1 and "E-CLIENT-STALE" in shown[0], shown
     assert f"build {copy.own}" in shown[0] and f"build {copy.edited}" in shown[0], shown
     log = repo / ".git/tessera/engine.log"
-    assert engine_stopped(repo), (f"the engine {pid} of the old build still serves; its log:\n"
-                                  f"{log.read_text('utf-8') if log.exists() else '(none)'}")
+    assert engine_ended(repo, pid), (f"the engine {pid} of the old build still serves; its log:\n"
+                                     f"{log.read_text('utf-8') if log.exists() else '(none)'}")
     fresh = Session(world, repo)
     assert hover_card(fresh, repo).get("result") is not None, "the session of the package's build is not served"
     endpoint = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))
