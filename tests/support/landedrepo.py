@@ -83,12 +83,14 @@ def commit(world, repo: Path, message: str):
     return done
 
 
-def landed(world, files: dict[str, str | bytes] | None = None, registries: str = REGISTRIES) -> Path:
-    """The clone, on `main`, which holds `files` beside the two documents (each replaceable by `files`)."""
+def landed(world, files: dict[str, str | bytes] | None = None, registries: str = REGISTRIES,
+           documents: tuple[str, str] = (FIRST, SECOND)) -> Path:
+    """The clone, on `main`, which holds `files` beside the two documents (each replaceable by `files`), at the paths
+    `documents`."""
     remote = world.bare()
     repo = world.repo("landed")
-    write(repo, {CONFIG: registries, FIRST: document(("One", "Text one."), ("Two", "Text two.")),
-                 SECOND: "# Second\n\nNothing cited.\n", **(files or {})})
+    write(repo, {CONFIG: registries, documents[0]: document(("One", "Text one."), ("Two", "Text two.")),
+                 documents[1]: "# Second\n\nNothing cited.\n", **(files or {})})
     world.git(repo, "add", "-A")
     world.git(repo, "commit", "-q", "-m", "The registries and their documents")
     world.git(repo, "remote", "add", "origin", str(remote))

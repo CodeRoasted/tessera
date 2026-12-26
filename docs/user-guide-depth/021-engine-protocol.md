@@ -397,13 +397,15 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 ## 13. The read endpoints
 
-An answer that leaves out a file that Tessera failed to read lists its path in `unread`, as `brief`'s does (UGD-4.7),
-through the MCP door too. `check` gives a finding at that file instead (UGD-20.2).
+An answer that leaves out a file that Tessera failed to read has `"unread_files"`, one `{"path", "commit", "reason"}`
+for each, through the MCP door too. `commit` is null for a file of the Judged tree, and the commit's id for an older
+version of one. `check` gives a finding at a file of the Judged tree instead (UGD-20.2). It lists the older versions, as
+`/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
 
-In `find`, `brief`, `resolve`, `list`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's number
-counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers. `find`
-and `list` add `"unregistered"`, `{"registry", "names", "next"}`, when they leave out a name that the Ledger does not
-hold. Each is present only then (UGD-12.5.2).
+In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
+number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.
+`find`, `list` and `status` add `"unregistered"`, `{"registry", "names", "next"}`, when they leave out a name that the
+Ledger does not hold. Each is present only then (UGD-12.5.2).
 
 ### 13.1. `GET /v1/status`
 
@@ -850,8 +852,10 @@ numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
-"column", "text", "first"}]}`, every Citation listed. With `"plan": true` the request is a read, and the answer is
-`{"plan": true, "registry", "path", "names", "configuration"}`.
+"column", "text", "first"}]}`, every Citation listed. Of the citations of one line, under any of the answer's names, the
+first in column order has the line in `text`. Each other has `text` null and `"same_as"`, the `<line>:<column>` of that
+one. So it is in each preview of `/v1/adopt` and `/v1/retire`. With `"plan": true` the request is a read, and the answer
+is `{"plan": true, "registry", "path", "names", "configuration"}`.
 
 ### 14.10. `POST /v1/retire`
 
@@ -1006,7 +1010,7 @@ verdict is `exit`.
 | `"untracked_links"` | C5 left a link unjudged under `links.untracked` (UGD-7.2) |
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
-| `"first": {"next"}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3) |
+| `"first": {"next", "branch"?}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3). `branch` is the Default branch's name, only where `next` says `the branch named above` in its place |
 | `"rewritten"` | a work that git wrote again has something to say beside its findings (section 16.3) |
 
 ### 16.3. `"rewritten"`, and `POST /v1/rewritten`
@@ -1023,6 +1027,7 @@ only when it applies:
 | `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
+| `"works"` | how many heads a squash has, where they are more than 32 and none is judged |
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
 | `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
 

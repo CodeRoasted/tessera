@@ -11,7 +11,7 @@ import os
 import shutil
 from pathlib import Path
 
-from support.landedrepo import REGISTRIES, document, landed
+from support.landedrepo import FIRST, REGISTRIES, SECOND, landed
 from support.linked import Clone
 from support.world import World, write_lf
 
@@ -43,17 +43,16 @@ column = "Name"
 aliases = "Aliases"
 """
 FILES = {TASKS_FILE: "# Tasks\n\nKept.\n", NAMES_FILE: "# Names\n\n| Name | Aliases | Meaning |\n|---|---|---|\n",
-         f"{DEC}/DEC-001-first.md": document(("One", "Text one."), ("Two", "Text two.")),
          CITES: "# Prose\n\nSee DEC-1.1 and [the first](../dec/DEC-001-first.md).\n"}
 
 
 def landing_place(world: World, files: dict[str, str] | None = None, registries: str = REGISTRIES + ROWS_AND_NAMES,
-                  branch: str | None = "work") -> Clone:
-    """The clone, on the branch `branch`, or on `main`; its `secret` is the one file of a folder outside it."""
+                  branch: str | None = "work", documents: tuple[str, str] = (FIRST, SECOND)) -> Clone:
+    """The clone, on the branch `branch`, or on `main`, the documents of `dec` at the paths `documents`; its `secret` is the one file of a folder outside it."""
     outside = world.root / "outside"
     outside.mkdir()
     write_lf(outside / "kept.md", "Kept.\n")
-    path = landed(world, {**FILES, **(files or {})}, registries)
+    path = landed(world, {**FILES, **(files or {})}, registries, documents)
     if branch is not None:
         world.git(path, "switch", "-q", "-c", branch)
     return Clone(world, path, outside / "kept.md")
