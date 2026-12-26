@@ -24,6 +24,7 @@ from typing import IO, Any, NamedTuple, TypeVar
 
 from ..config.config import REGISTRIES_FILE, ROOT, Registry
 from ..documents import address as grammar
+from ..documents.anchors import line_count
 from ..documents.rows import LOCATOR_MARK, read_rows
 from ..foundation import gitio
 from ..foundation.errors import Diagnostic, Rewrite, operand, shown
@@ -41,26 +42,38 @@ REMOTE = Repository("tessera-scope")
 """The name the Scope's remote has in the repository made for the read (ADR-29.2.4)."""
 CONTENT_BYTES = 8 << 20
 """The largest file of a history that is read."""
+LINES = 100_000
+"""The most lines of such a file, and the most signs that open a table, a list or a part of a key in a configuration."""
+SIGNS = 50_000
+"""The most signs of a document that open a heading, a list item, a quote or a link: its parse keeps about 2 KB for one."""
+_SIGN = re.compile(rb"\[|[-+*>#][ \t\r\n]|[0-9][.)][ \t\r\n]")
+TITLE = 1 << 16
+"""The most characters of a section's title."""
 ANSWER_BYTES = 1 << 30
 """The longest answer of git that is read, on the disk until then."""
 PLACES = 1000
 """The most paths where a document may have stood, and the most files of one content that a commit may add or delete."""
+KEYS = 1 << 25
+"""The most that the squares of the points in each line of a configuration make."""
 FOLDER_BYTES = 32 << 20
 """The largest folder list of a history that is read: git holds a few whole ones at once."""
-ENTRIES = 1 << 19
+ENTRIES = 1 << 18
 """The most files of such a list."""
+LISTS_BYTES = 128 << 20
+"""The most memory of the lists that `git log` holds: two for each folder down to a path."""
 COMMIT_BYTES = 160 << 20
 """The most that the commits of a history hold in all, their messages and parents included: `git log` holds them all."""
 KEPT_BYTES = 256 << 20
-"""The most memory that what a read keeps of the history takes, each piece counted as `PIECE` and the length of its text."""
+"""The most memory that what a read keeps of the history takes, each piece counted as `PIECE` and its size."""
 PIECE = 256
 OBJECT = "128m"
 """The most memory that a fetch takes at once (`GIT_ALLOC_LIMIT`), so the largest object that enters the repository."""
 TITLES = 1000
 """The most characters that the titles of a reason take."""
 _CONTENTLESS = "--filter=blob:none"
-_FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
-          "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no")
+_FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "-c", "fetch.unpackLimit=1", "-c", "pack.threads=1",
+          "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
+          "--recurse-submodules=no")
 _ENTRY = {width: re.compile(rb"(?s)(?:0?40000|100[0-7]{3}|120000|160000) [^\0]+\0.{%d}" % width) for width in (20, 32)}
 """An entry of a folder list, as git keeps it: its mode, its name and its id, of `width` bytes."""
 _HEADER = re.compile(rb"[0-9a-f]{40,64}(?: [0-9a-f]{40,64})* ?")
@@ -378,7 +391,7 @@ class _History:
     def answers(self) -> dict[Offer, str | None]:
         entries = self.source.entries
         self._fetched_tip()
-        self._weighed(self.git)
+        self.largest = self._weighed(self.git)
         locators = self._locators()
         self._walk({path for entry in entries.values() for path, _ in entry.places})
         previous = self._previous_tip()
@@ -396,9 +409,9 @@ class _History:
         return {offer: self._judged(entry, address, stands[entry_id], texts[entry_id], otherwise.get(entry_id)) or rewritten
                 for entry_id, entry in entries.items() for address, offer in entry.offers.items()}
 
-    def _keep(self, what: str, size: int = 0) -> None:
-        """One more piece of `what` kept, or the read ends."""
-        self.kept[what] += PIECE + size
+    def _keep(self, what: str, *held: object) -> None:
+        """One more piece of `what` kept, made of `held`, or the read ends."""
+        self.kept[what] += PIECE + sum(map(sys.getsizeof, held))
         if sum(self.kept.values()) > KEPT_BYTES:
             raise _Unread(PAST_LIMITS)
 
@@ -476,7 +489,10 @@ class _History:
 
         def read(out: IO[bytes]) -> None:
             for oid in held:
-                use(oid, self._object(out, oid, b"blob"))
+                data = self._object(out, oid, b"blob")
+                if max(line_count(data), data.count(b"\r")) > LINES:
+                    raise _Unread(PAST_LIMITS)
+                use(oid, data)
 
         git = git or self.git
         missing = self._run(git, "cat-file", "--batch-check", asked=oids, read=sizes)[0] if oids else []
@@ -504,32 +520,23 @@ class _History:
             raise EOFError(CUT_SHORT)
         return data[:-1]
 
-    def _weighed(self, git: Git) -> None:
-        """The commits and folder lists that `git` can read are within the limits, or nothing more is asked of it."""
+    def _weighed(self, git: Git) -> int:
+        """The commits and folder lists that `git` can read are within the limits, or nothing more is asked of it; the
+        size of the largest list."""
         def read(out: IO[bytes]) -> int:
-            said, commits = Counter(out), 0
+            said, commits, largest = Counter(out), 0, 0
             for line, count in said.items():
                 kind, size = line.split()
                 if not line.endswith(b"\n"):
                     raise EOFError(CUT_SHORT)
                 commits += int(size) * count if kind == b"commit" else 0
-                if commits > COMMIT_BYTES or kind == b"tree" and int(size) > FOLDER_BYTES:
+                largest = max(largest, int(size)) if kind == b"tree" else largest
+                if commits > COMMIT_BYTES or largest > FOLDER_BYTES:
                     raise _Unread(PAST_LIMITS)
-            return said.total()
+            return largest
 
-        listed, _ = self._run(git, "cat-file", "--batch-all-objects", "--unordered",
-                              "--batch-check=%(objecttype) %(objectsize)", read=read)
-        if git is self.git and listed != self._stored():
-            raise EOFError(CUT_SHORT)
-
-    def _stored(self) -> int:
-        """How many objects the repository made holds: the loose ones, and as many as the index of each pack counts."""
-        stored = sum(1 for _ in (self.path / "objects").glob("[0-9a-f][0-9a-f]/*"))
-        for path in (self.path / "objects" / "pack").glob("*.idx"):
-            with path.open("rb") as index:
-                index.seek(8 + 255 * 4)
-                stored += int.from_bytes(index.read(4))
-        return stored
+        return self._run(git, "cat-file", "--batch-all-objects", "--unordered",
+                         "--batch-check=%(objecttype) %(objectsize)", read=read)[0]
 
     def _fields(self, out: IO[bytes]) -> Iterator[bytes]:
         """The fields of an answer, each ended by a NUL."""
@@ -583,7 +590,8 @@ class _History:
         at = {path: index for index, path in enumerate(self.paths)}
         # `--stdin` ends a line at either; and what keeps `_only` from the files under one path hides another there.
         if any("\n" in path or "\r" in path for path in at) or any(
-                path[:end.start()] in at for path in at for end in re.finditer("/", path)):
+                path[:end.start()] in at for path in at for end in re.finditer("/", path)) or (
+                2 * self.largest * max(path.count("/") + 1 for path in at) > LISTS_BYTES):
             raise _Unread(PAST_LIMITS)
         nothing: State = (None,) * len(at)
         self.states, self.steps = {}, {}
@@ -602,7 +610,7 @@ class _History:
                         held[at[path]] = after
                     state = tuple(held)
                     if state not in seen:
-                        self._keep("walk", 8 * len(at))
+                        self._keep("walk", state, *(after for _, _, after in changed))
                     state = seen.setdefault(state, state)
                 self.states[commit] = state
                 for parent in set(parents):
@@ -660,7 +668,7 @@ class _History:
             deeper = []
             for pair in level:
                 for name, before, after, folder in self._unlike(out, pair, held):
-                    self._keep("folders", len(name))
+                    self._keep("folders", name)
                     if not folder:
                         files[pair].append((name, before or after, not after))
                         continue
@@ -690,12 +698,13 @@ class _History:
                 self._look()
                 folder, pair = places.pop()
                 for name, oid, gone in files.get(pair, ()):
-                    moves[oid][gone].add((folder + name).decode("utf-8", "surrogateescape"))
-                    self._keep("moves", len(folder + name))
+                    path = (folder + name).decode("utf-8", "surrogateescape")
+                    self._keep("moves", path)
+                    moves[oid][gone].add(path)
                     if len(moves[oid][gone]) > PLACES:
                         raise _Unread(PAST_LIMITS)
                 for name, inner in below[pair]:
-                    self._keep("moves", len(folder + name))
+                    self._keep("moves", folder + name)
                     places.append((folder + name + b"/", inner))
             yield moves
 
@@ -766,7 +775,7 @@ class _History:
                 for row in rows:
                     if row.locator and (key, row.number) in asked:
                         if row.locator not in found[key, row.number]:
-                            self._keep("locators", len(row.locator))
+                            self._keep("locators", row.locator)
                         found[key, row.number].add(row.locator)
 
             lists, _ = self._run(git, "log", "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-abbrev",
@@ -811,6 +820,10 @@ class _History:
                 relinked(data)
             if oid not in configurations:
                 return
+            # What `tomllib` keeps of a key grows with the square of its parts.
+            if (sum(map(data.count, b"=.[{")) > LINES
+                    or sum(line.count(b".") ** 2 for line in data.split(b"\n")) > KEYS):
+                raise _Unread(PAST_LIMITS)
             try:
                 plain = tomllib.loads(data.decode("utf-8"))
             except ValueError:
@@ -822,7 +835,7 @@ class _History:
                     storage = table(one.get("storage"))
                     kind, path = storage.get("kind"), storage.get("path")
                     said = posixpath.normpath(path) if isinstance(path, str) else ""
-                    self._keep("forms", len(said))
+                    self._keep("forms", said)
                     forms.append((one["prefix"], (digest([slugs, one.get("document"), one.get("rows"), kind, path]), said)))
 
         self._contents(configurations | stated, read)
@@ -836,6 +849,7 @@ class _History:
         tip = self.states[self.tip]
         stands: dict[str, set[tuple[Held, Held]]] = {}
         otherwise: dict[str, str] = {}
+        same: dict[Held, Held] = {}
         for entry_id, entry in self.source.entries.items():
             forms = {oid: [form for prefix, form in found if prefix in (entry.registry.prefix, *entry.registry.former)]
                      for oid, found in declared.items()}
@@ -848,7 +862,10 @@ class _History:
                 if found and any(form != now for form in forms[state[0]]):
                     otherwise[entry_id] = OTHERWISE.format(entry_id)
                     return frozenset()
-                return frozenset((oid, key) for oid, key in found if (key is not None) == entry.registry.is_file)
+                texts = frozenset((oid, key) for oid, key in found if (key is not None) == entry.registry.is_file)
+                if texts not in same:
+                    self._keep("stands", texts, *texts)
+                return same.setdefault(texts, texts)
 
             holds = {state: held(state) for state in {tip, *(state for step in self.steps for state in step)}}
             stands[entry_id] = {(holds[tip], holds[tip]), *((holds[before], holds[after]) for before, after in self.steps)}
@@ -867,6 +884,8 @@ class _History:
         texts: dict[str, dict[tuple[str, str | None], list[_Text]]] = {entry_id: {} for entry_id in entries}
 
         def read(oid: str, data: bytes) -> None:
+            if sum(1 for _ in _SIGN.finditer(data)) > SIGNS:
+                raise _Unread(PAST_LIMITS)
             keys: dict[str, set[str | None]] = defaultdict(set)
             for entry_id, key in wanted[oid]:
                 keys[entries[entry_id].registry.key].add(key)
@@ -892,8 +911,10 @@ class _History:
         held = set()
         for node in facts:
             section = Section(granted(node.identity), node.rooted_body, granted(node.title), node.body, node.empty)
+            if len(section.title) > TITLE:
+                raise _Unread(PAST_LIMITS)
             if section[:2] not in held:
-                self._keep("sections", len(section.title))
+                self._keep("sections", section.title)
             held.add(section[:2])
             if node.address.lower() in asked:
                 here[node.address.lower()].append(section)
