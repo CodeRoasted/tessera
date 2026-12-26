@@ -3,6 +3,8 @@ hooks as root at the next push, so root is told whose it is, and no output gives
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from support.accounts import ROOT, Accounts, lines, refused
@@ -98,3 +100,47 @@ def test_what_the_git_of_another_machine_says_of_its_owner_is_not_repeated(two, 
         if argv[0] == "mint":
             assert b"E-ALLOC-REMOTE" in said.err and UNREPEATED in both, said
     assert not (clone / "docs/dec/DEC-2.md").exists()
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="git names such a remote by its relative path, which `tessr` does not look up")
+@pytest.mark.parametrize("argv", [("system", "fetch"), ("mint", "dec", "Next")], ids=["fetch", "mint"])
+def test_a_remote_that_the_clone_names_by_a_relative_path_is_refused_as_any_other(two, argv):
+    # refs: AC-draft-6aa761-1
+    """`git remote add origin ../../kb.git`. A `next:` that has root run `git ls-remote` there would have git print the
+    command that trusts that repository."""
+    clone, theirs, folder, log = of_another(two, "bare", "path")
+    address = os.path.relpath(theirs, clone)
+    two.ok(ROOT, two.git_program, "remote", "set-url", "origin", address, cwd=clone)
+    git = two.program("checking/git", f"""case " $* " in *" fetch "*|*" ls-remote "*)
+cat >&2 <<'SAID'
+{REFUSAL.format(address)}
+fatal: Could not read from remote repository.
+SAID
+exit 128;; esac
+exec "{two.git_program}" "$@"
+""")
+    said = two.tessr(ROOT, clone, *argv, env=two.environment(ROOT, PATH=f"{git.parent}:{two.path}"))
+    text = (said.out + said.err).decode("utf-8", "replace")
+    assert "dubious ownership" in text or "E-ENGINE-UNREACHABLE" in text, f"the premise: git refuses its owner: {said}"
+    assert lines(log) == [] and "git ls-remote" not in text, f"root is sent to the command whose answer trusts it: {said}"
+    assert "E-ENGINE-UNREACHABLE" in text and f"as {two.user}, run it in a clone that {two.user} owns" in text, said
+
+
+@pytest.mark.parametrize("checks", ["a git that checks a remote at a push", pytest.param("a git that checks none", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="`tessr` leaves the check of a remote's owner to git, and 2.43.0 makes none"))])
+def test_no_hook_of_a_remote_that_another_account_owns_runs_as_root(two, checks):
+    # refs: AC-draft-6aa761-1
+    """In root's own clone, with nothing trusted. Git 2.43.0, which is Ubuntu 24.04's, checks the owner of a clone and never
+    that of a remote; without a released one, the newest git stands for it, told at a push alone to trust every folder."""
+    clone, _, _, log = of_another(two, "bare", "path")
+    env = two.environment(ROOT)
+    if checks == "a git that checks none":
+        every = two.root / "every-folder"
+        two.write(ROOT, every, "[safe]\n\tdirectory = *\n")
+        git = two.released_git("2.43.0") or two.program("lax/git", f"""case " $* " in *" push "*) export GIT_CONFIG_GLOBAL="{every}";; esac
+exec "{two.git_program}" "$@"
+""")
+        env = two.environment(ROOT, PATH=f"{git.parent}:{two.path}")
+    said = two.tessr(ROOT, clone, "mint", "dec", "Next", env=env)
+    assert lines(log) == [], f"a program of the user's ran as root: {said}"
+    assert said.code == 2 and b"E-ENGINE-UNREACHABLE" in said.err, said
