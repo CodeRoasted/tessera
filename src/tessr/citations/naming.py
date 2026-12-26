@@ -35,7 +35,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
 from ..config.config import DesiredState
@@ -69,6 +69,12 @@ PATH_DOT = "."
 
 def _name_pattern(name: str) -> str:
     return "".join(GAP if char == " " else re.escape(char) for char in name)
+
+
+@lru_cache(maxsize=1)
+def _ended() -> re.Pattern[str]:
+    """`_after` alone, tried where a name ends: compiled once, since its class of word characters is long to compile."""
+    return re.compile(_after())
 
 
 def _after() -> str:
@@ -111,16 +117,24 @@ def _trie(names: Iterable[str]) -> str:
 
 class Matcher:
     """Every name of a name set compiled once: the prefix tree with N2 to N4 read after the match, the code point
-    before it read apart (`before`), and each name's own pattern, longest first by first code point, for the fallback
-    after a refused overlap (N7)."""
+    before it read apart (`before`), and the lengths of the names, longest first, for the fallback after a refused
+    overlap (N7)."""
 
     def __init__(self, names: Iterable[str]):
         self.names = sorted(set(names))
         self.pattern = re.compile("(?:" + _trie(self.names) + ")" + _after()) if self.names else None
         self.before = _before()
-        self.single: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
-        for name in sorted(self.names, key=lambda name: (-len(name), name)):
-            self.single.setdefault(name[0], []).append((name, re.compile(_name_pattern(name) + _after())))
+        self.known = frozenset(self.names)
+        self.lengths = sorted({len(name) for name in self.names}, reverse=True)
+
+    def shorter(self, text: str, start: int, written: str) -> Iterator[tuple[str, int]]:
+        """Each name shorter than `written`, the longest that `text` writes at `start`, that it writes there too, with
+        where it ends, longest first: all are the start of `written`."""
+        for length in self.lengths:
+            if length < len(written) and written[:length] in self.known:
+                end = re.compile(_name_pattern(written[:length])).match(text, start).end()
+                if _ended().match(text, end):
+                    yield written[:length], end
 
 
 @dataclass(frozen=True)
@@ -224,23 +238,25 @@ def claimed_spans(record: dict[str, Any], scopes: tuple[str, ...] = (),
 class ForeignNames:
     """The names of one fetched foreign scope a foreign name may end at (ADR-33.2.11): the names and aliases its
     declaring files declare at its fetched tip and the retired and released names its Global registry's Ledger
-    records, each compiled once, folded."""
+    records, by their folding."""
 
     names: tuple[str, ...]
 
     @property
-    def compiled(self) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
+    def compiled(self) -> dict[str, Any]:
         return _foreign_patterns(self.names)
 
 
 @lru_cache(maxsize=MATCHERS)
-def _foreign_patterns(names: tuple[str, ...]) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
-    """Each name's pattern under full case folding (`foundation`'s `casefold`), matched against a folded text
-    (`Folded`), with N2 to N4 after it, and without them; longest first."""
-    out = []
-    for name in sorted(names, key=lambda name: (-len(name), name)):
-        bare = _name_pattern(casefold(name))
-        out.append((name, re.compile(bare + _after()), re.compile(bare)))
+def _foreign_patterns(names: tuple[str, ...]) -> dict[str, Any]:
+    """The names under full case folding (`foundation`'s `casefold`), looked up in a folded text (`Folded`): a prefix
+    tree by code point, the names that end at a node under `""`, so a text is read no further than some name goes."""
+    out: dict[str, Any] = {}
+    for name in sorted(names):
+        node = out
+        for char in casefold(name):
+            node = node.setdefault(char, {})
+        node.setdefault("", []).append(name)
     return out
 
 
@@ -274,20 +290,22 @@ class Folded:
         """The text's offset of the folded text's `offset`; None inside the folding of one code point."""
         return offset if self._back is None else self._back.get(offset)
 
-    def matches(self, offset: int, patterns: list[tuple[str, re.Pattern[str], re.Pattern[str]]]
-                ) -> tuple[list[tuple[str, int]], bool]:
-        """Each name of `patterns` matching at the text's `offset`, with the text's offset its match ends at, and
-        whether a name's folded code points stand there whose N2 to N4 refuse every such match. A match ending inside
-        one code point's folding is none."""
+    def matches(self, offset: int, patterns: dict[str, Any]) -> tuple[list[tuple[str, int]], bool]:
+        """Each name of `patterns` (`_foreign_patterns`) matching at the text's `offset`, with the text's offset its
+        match ends at, and whether a name's folded code points stand there whose N2 to N4 refuse every such match. A
+        match ending inside one code point's folding is none."""
         at = self.folded(offset)
-        found, refused = [], False
-        for name, pattern, bare in patterns:
-            matched = pattern.match(self.text, at)
-            end = self.original(matched.end()) if matched is not None else None
-            if end is None:
-                refused = refused or bare.match(self.text, at) is not None
-                continue
-            found.append((name, end))
+        found, refused, node = [], False, patterns
+        while at < len(self.text):
+            gap = _GAPS.match(self.text, at)
+            node = node.get(self.text[at] if gap is None else " ")
+            if node is None:
+                break
+            at = at + 1 if gap is None else gap.end()
+            if "" in node:
+                end = self.original(at) if _ended().match(self.text, at) else None
+                refused = refused or end is None
+                found += [(name, end) for name in node[""] if end is not None]
         return found, refused
 
 
@@ -393,13 +411,13 @@ def scan_names(path: str, data: bytes, matcher: Matcher, scope: NameScope,
         if start > 0 and matcher.before.match(text, start - 1):
             position = start + 1
             continue
+        written = _written_name(text[start:end])
         if not lines.blocked_span(start, end):
-            name = _written_name(text[start:end])
+            name = written
         else:
-            for candidate, single in matcher.single.get(text[start], ()):
-                shorter = single.match(text, start)
-                if shorter is not None and not lines.blocked_span(start, shorter.end()):
-                    end, name = shorter.end(), candidate
+            for candidate, ended in matcher.shorter(text, start, written):
+                if not lines.blocked_span(start, ended):
+                    end, name = ended, candidate
                     break
         if name is None:
             position = start + 1
