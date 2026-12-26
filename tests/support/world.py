@@ -913,7 +913,7 @@ the unfinished notices and the debt list, one line per file."""
 
 EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles, addresses and files the text may still show:$|^  \S.*$")
 """What `tessr kb export` alone prints before it writes the file of a view that withholds something (AC-2,
-AC-draft-dce5e6-1), on standard error where no terminal reads it: its notice, the notice's second line, and the list."""
+AC-645), on standard error where no terminal reads it: its notice, the notice's second line, and the list."""
 
 
 HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"

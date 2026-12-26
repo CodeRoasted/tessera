@@ -42,7 +42,7 @@ def titled(small):
 @pytest.mark.parametrize("dangling", sorted(CUT))
 @pytest.mark.parametrize("form", sorted(HEADINGS))
 def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter, titled, form, dangling):
-    # refs: AC-draft-dce5e6-1, AC-569, ADR-30.2.5
+    # refs: AC-645, AC-569, ADR-30.2.5
     run = exporter.run(policy(dangling), "public", answer=titled[form])
     assert run.code == 0, run.err
     nodes = {node["address"]: node for node in run.nodes()}
@@ -58,7 +58,7 @@ def test_a_link_in_a_heading_is_cut_alike_from_every_copy_of_the_title(exporter,
 
 @pytest.mark.parametrize("dangling", ["block", *sorted(CUT)])
 def test_a_link_to_a_withheld_file_in_a_front_matter_title_refuses_the_export_at_its_line(exporter, titled, dangling):
-    # refs: AC-draft-dce5e6-1, AC-569, ADR-30.2.5
+    # refs: AC-645, AC-569, ADR-30.2.5
     """Front matter holds no link, so nothing is cut there and the path stands."""
     plan = planned(exporter, policy(dangling), titled["front matter"])
     assert {(place.root, place.path, place.line) for place in plan.places} >= {("ADR-2", ADR_2, 2), ("ADR-3", ADR_3, 2)}
@@ -94,7 +94,7 @@ def test_under_allow_a_card_s_title_loses_the_destination_of_a_link_to_another_w
 
 
 def test_allow_keeps_an_address_and_a_name_whole_and_of_a_link_to_a_withheld_file_its_words_alone(exporter, small):
-    # refs: AC-draft-dce5e6-1, AC-329, ADR-30.2.5
+    # refs: AC-645, AC-329, ADR-30.2.5
     """`PRIV-1` is named by a link alone, so it has no card; the link to the repository's `README.md`, no Entry's
     document, is unchanged."""
     held = committed(*small, "allowed", {
@@ -148,7 +148,7 @@ def test_the_locator_a_moved_row_was_recorded_at_stands_in_the_file_of_a_whole_v
 
 
 def test_every_place_in_a_source_file_stands_in_the_file_of_a_view_that_withholds_nothing(exporter):
-    # refs: AC-draft-dce5e6-1, AC-569
+    # refs: AC-645, AC-569
     run = exporter.run(ALL, "all", answer="view")
     assert run.code == 0 and run.manifest()["stamp"]["view"]["withholds"] is False, run.err
     meant, stated = graph("view"), coordinates(run)

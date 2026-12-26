@@ -35,7 +35,7 @@ about which registries exist, and so about which numbers they own.
   of reaching it: a new Registry, an existing Registry switching its prefix, or a Registry declared again. The only
   way past an undeclared Ledger is the red button that purges it (ADR-13), which leaves a floor per prefix for a
   Ledger that granted numbers, and none for one that owns no number.
-- **A copy of a Ledger under another name stops no clone** (AC-draft-5339d3-1). Whoever may push can put the head of one
+- **A copy of a Ledger under another name stops no clone** (AC-644). Whoever may push can put the head of one
   Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
   Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
   it. A tag is read as the commit it names, and the deletion below names the tag. A ref that git cannot read, or whose
@@ -719,7 +719,7 @@ about which registries exist, and so about which numbers they own.
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
-- AC-draft-5339d3-1 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
+- AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 - AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one

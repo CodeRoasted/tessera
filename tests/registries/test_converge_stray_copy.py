@@ -35,7 +35,7 @@ def lines(text: str, *said: str) -> list[str]:
 @both
 @pytest.mark.parametrize("what", ["no copy", "the head", "an ancestor", "a tag", "a tag of a tag"])
 def test_a_copy_under_a_name_nobody_declares_changes_no_exit_code(world, what, which):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = stray(world)
     commit = {"no copy": None, "an ancestor": s.behind()}.get(what, s.head)
     if commit:
@@ -65,7 +65,7 @@ def test_a_copy_under_a_name_nobody_declares_changes_no_exit_code(world, what, w
 @pytest.mark.parametrize("key", ["dec-bak", "notes"])
 @pytest.mark.parametrize("what", ["a tree", "a tag of a tree", "a blob", "a tag of a blob"])
 def test_a_ref_that_leads_to_no_commit_is_no_ledger(world, what, key):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     """`git push origin '<head>^{tree}:<ref>'`: the files are those of `dec`'s Ledger, and no commit holds them. Each command
     answers as over a commit that is no Ledger, in the clone that had fetched before and in a new one."""
     s = with_notes(world)
@@ -90,7 +90,7 @@ def test_a_ref_that_leads_to_no_commit_is_no_ledger(world, what, key):
 
 
 def test_a_clone_of_depth_1_answers_as_with_no_copy(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = stray(world)
     plain = s.answers(cloned(world, s.remote, "plain", "--depth=1", fetched=False), *SAME)
     s.put("dec-bak", s.head)
@@ -111,7 +111,7 @@ def ended(s: Stray, end: str) -> None:
 
 @pytest.mark.parametrize("end", ["deleted", "declared", "set back", "another ledger", "no ledger"])
 def test_the_end_of_a_copy_stops_no_clone_that_had_fetched_it(world, end):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-2.2
+    # refs: AC-644, ADR-1.2, ADR-2.2
     """`marked` stands for a clone whose fetch a build made that marks a copy."""
     s = stray(world)
     s.put("dec-bak", s.head)
@@ -202,7 +202,7 @@ def read(s: Stray, repo) -> dict:
 
 @pytest.mark.parametrize("landed", LANDED)
 def test_a_copy_under_a_declared_key_changes_no_read_and_no_other_mint(world, landed):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-8.2
+    # refs: AC-644, ADR-1.2, ADR-8.2
     s = with_notes(world, landed)
     s.ok(s.early, *FETCH)
     meant = read(s, s.early)
@@ -224,7 +224,7 @@ def test_a_copy_under_a_declared_key_changes_no_read_and_no_other_mint(world, la
 
 @both
 def test_a_copy_under_a_declared_key_stops_that_registry_alone_until_its_printed_deletion(world, which):
-    # refs: AC-draft-5339d3-1, ADR-1.2, UGD-16.2
+    # refs: AC-644, ADR-1.2, UGD-16.2
     s = with_notes(world)
     meant = s.answers(s.early, *STARTS[:2])
     assert {code for code, _ in meant.values()} == {1}, "the premise: a Ledger nobody gave the word for"
@@ -242,7 +242,7 @@ def test_a_copy_under_a_declared_key_stops_that_registry_alone_until_its_printed
 
 @pytest.mark.parametrize("key", ["dec-bak", "notes"])
 def test_a_plan_a_sync_and_a_retirement_answer_beside_a_copy(world, key):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = with_notes(world)
     commands = (("sync",), ("retire", "--now", "DEC-1", "--force", "--reason", "done"), (*MINT, "--plan"), (*OTHER, "--plan"))
     meant = s.answers(s.clone("meant"), *commands)
@@ -262,7 +262,7 @@ def test_a_plan_a_sync_and_a_retirement_answer_beside_a_copy(world, key):
 
 @both
 def test_the_purge_of_a_copy_prints_its_deletion(world, which):
-    # refs: AC-draft-5339d3-1, ADR-13.2, UGD-16.2
+    # refs: AC-644, ADR-13.2, UGD-16.2
     s = stray(world)
     s.put("dec-bak", s.head)
     repo = s.clone(which)
@@ -272,7 +272,7 @@ def test_the_purge_of_a_copy_prints_its_deletion(world, which):
 
 
 def test_the_purge_of_a_copy_whose_name_is_no_key_prints_its_deletion(world):
-    # refs: AC-draft-5339d3-1, ADR-13.2
+    # refs: AC-644, ADR-13.2
     s = stray(world)
     names = ("x;y", "dec.bak", "DEC-BAK", "v/dec")
     for name in names:
@@ -290,7 +290,7 @@ def test_the_purge_of_a_copy_whose_name_is_no_key_prints_its_deletion(world):
 
 @pytest.mark.parametrize("named", ["", "-rf"], ids=["empty", "an option"])
 def test_a_copy_whose_head_names_no_possible_key_stops_nothing_and_goes_by_its_deletion(world, named):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = stray(world)
     copy = s.put("dec-bak", hand_commit(world, s.remote, s.head, {"registry": f"{named}\n"}))
     assert s.answers(s.early, *SAME) == FREE
@@ -304,7 +304,7 @@ def test_a_copy_whose_head_names_no_possible_key_stops_nothing_and_goes_by_its_d
 
 @pytest.mark.parametrize("held", ["a blob", "a copy"])
 def test_a_ref_below_a_key_is_named_as_what_keeps_its_ledger_from_starting(world, held):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     """git holds no ref `a` beside a ref `a/b`."""
     s = with_notes(world)
     value = s.put("notes/x", s.head if held == "a copy" else world.git(s.remote, "rev-parse", f"{s.head}:registry"))
@@ -328,7 +328,7 @@ def test_the_purge_of_a_declared_registry_whose_ref_holds_a_copy_stays_refused_a
 
 
 def test_a_copy_forced_over_a_ledger_leaves_the_way_back_to_it(world):
-    # refs: AC-draft-5339d3-1, AC-627, ADR-1.2
+    # refs: AC-644, AC-627, ADR-1.2
     s = with_notes(world, "a number cited")
     s.ok(s.early, *STARTS[2])
     assert s.given(s.early, "notes") == "NOTE-1"
@@ -345,7 +345,7 @@ def test_a_copy_forced_over_a_ledger_leaves_the_way_back_to_it(world):
 
 
 def test_the_printed_deletion_of_a_tag_names_the_tag(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = stray(world)
     tag = s.put("dec-bak", s.tagged(s.head))
     refused_at(s, s.early, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", tag))
@@ -360,7 +360,7 @@ RESTARTS = (MINT, CONVERGE, (*CONVERGE, "--new-ledger", "dec"))
 
 @pytest.mark.parametrize("where", ["whole", "depth 1", "another prefix"])
 def test_a_lost_ledger_is_not_started_over_its_copy(world, where):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-2.2
+    # refs: AC-644, ADR-1.2, ADR-2.2
     s = stray(world)
     s.put("dec-bak", s.head)
     s.put("dec", None)
@@ -377,7 +377,7 @@ def test_a_lost_ledger_is_not_started_over_its_copy(world, where):
 
 
 def test_the_printed_reset_brings_a_lost_ledger_back_from_its_copy(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-13.2
     s = stray(world)
     s.put("dec-bak", s.head)
     s.put("dec", None)
@@ -392,7 +392,7 @@ def test_the_printed_reset_brings_a_lost_ledger_back_from_its_copy(world):
 
 
 def test_the_clone_that_saw_the_lost_ledger_puts_it_back_as_with_no_copy(world):
-    # refs: AC-draft-5339d3-1, AC-627, ADR-2.2
+    # refs: AC-644, AC-627, ADR-2.2
     s = stray(world)
     s.put("dec", None)
     meant = s.run(s.early, *CONVERGE)
@@ -417,7 +417,7 @@ def test_of_several_copies_of_a_lost_ledger_the_greatest_is_named(world):
 # -- a prefix that only a copy records --------------------------------------------------------------------------------
 
 def test_a_prefix_that_only_a_copy_records_is_not_taken(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, UGD-20
+    # refs: AC-644, ADR-1.2, UGD-20
     s = stray(world)
     last = withdrawn(s)
     repo = s.clone("new")
@@ -458,7 +458,7 @@ def test_a_copy_at_the_ref_of_a_registry_is_named_before_the_prefix_it_records(w
 # -- a clone's own ref, and Local mode --------------------------------------------------------------------------------
 
 def test_a_clone_publishes_no_copy_that_its_own_ref_holds(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-2.2
+    # refs: AC-644, ADR-1.2, ADR-2.2
     s = with_notes(world)
     repo = s.early
     world.git(repo, "update-ref", NOTED, s.head)
@@ -476,7 +476,7 @@ def test_a_clone_publishes_no_copy_that_its_own_ref_holds(world):
 
 
 def test_a_copy_in_local_mode_stops_no_command(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = local(world)
     s.put("dec-bak", s.head)
     commands = (CHECK, MINT, OTHER, CONVERGE)
@@ -489,7 +489,7 @@ def test_a_copy_in_local_mode_stops_no_command(world):
 
 
 def test_a_copy_in_local_mode_stops_the_registry_whose_key_it_takes(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = with_notes(world, make=local)
     s.put("notes", s.head)
     refused_at(s, s.author, STARTS, NOTED, s.lone("notes", s.head))
@@ -500,7 +500,7 @@ def test_a_copy_in_local_mode_stops_the_registry_whose_key_it_takes(world):
 
 
 def test_a_lost_ledger_in_local_mode_is_not_started_over_its_copy(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = local(world)
     s.put("dec-bak", s.head)
     s.put("dec", None)
@@ -552,7 +552,7 @@ def test_init_refuses_the_key_and_the_prefix_that_a_copy_takes(world):
 
 @pytest.mark.parametrize("declares", ["nobody declares it", "the other kind of registry"])
 def test_another_repository_s_ledger_under_the_key_it_names_is_no_copy(world, declares):
-    # refs: AC-draft-5339d3-1, AC-129, AC-623, ADR-1.2
+    # refs: AC-644, AC-129, AC-623, ADR-1.2
     s = stray(world)
     if declares == "the other kind of registry":
         s.land(BASE + AS_NAMES, {"docs/lexicon.md": "# Names\n\n| Name |\n|---|\n"}, "Declare the names")

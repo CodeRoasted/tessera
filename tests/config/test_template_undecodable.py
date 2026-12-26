@@ -255,7 +255,7 @@ def shown(defects: list[str]) -> str:
 @pytest.mark.parametrize("case", [*ACT.values(), *JUDGE.values(), *REFUSED.values()],
                          ids=[*ACT, *JUDGE, *REFUSED])
 def test_a_name_that_is_no_utf_8_is_refused_and_nothing_is_written(world, case):
-    # refs: AC-draft-0815be-1, UGD-16.1.6, ADR-4.2
+    # refs: AC-643, UGD-16.1.6, ADR-4.2
     repo = case.made(world, BYTE)
     first = ("system", "fetch") if case.made is no_ledger else ("status",)
     ok(world.tessr(repo, *first), "a first answer")
@@ -287,7 +287,7 @@ def test_a_document_with_a_portable_character_waits_for_its_adoption_alone(world
 
 
 def test_the_document_renamed_takes_the_next_number(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = untracked(world, BYTE)
     answer(world, repo, "adopt", DOCUMENT.format(BYTE))
     (repo / DOCUMENT.format(BYTE)).rename(repo / "docs/adr/ab.md")
@@ -300,7 +300,7 @@ def test_the_document_renamed_takes_the_next_number(world):
 @pytest.mark.parametrize("tracked", [True, False], ids=["tracked", "absent"])
 @pytest.mark.parametrize("char", [BYTE, PORTABLE], ids=["byte 0xFF", "é"])
 def test_a_link_s_percent_escape_is_a_byte_of_the_path(world, char, tracked):
-    # refs: AC-draft-0815be-1, ADR-8.2
+    # refs: AC-643, ADR-8.2
     repo, name = one_entry(world), f"a{char}b.txt"
     write_lf(repo / "docs/adr/DOC-1.md", f"# DOC-1 — One\n\nSee [x]({quote(os.fsencode(name))}).\n")
     if tracked:
@@ -325,7 +325,7 @@ def nexts(world: World, repo: Path, *argv: str) -> dict[str, str]:
 @BOTH
 @pytest.mark.parametrize("land", [True, False], ids=["committed", "staged"])
 def test_an_unbound_entry_s_next_offers_the_name_only_where_it_is_portable(world, char, land):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = one_entry(world) if land else moving(land=False)(world, char)
     (repo / "docs/adr/DOC-1.md").unlink(missing_ok=True)
     write_lf(repo / DOCUMENT.format(char), EDITED)
@@ -337,7 +337,7 @@ def test_an_unbound_entry_s_next_offers_the_name_only_where_it_is_portable(world
 
 @BOTH
 def test_a_link_to_an_ignored_file_offers_its_name_only_where_it_is_portable(world, char):
-    # refs: AC-draft-0815be-1, ADR-8.2
+    # refs: AC-643, ADR-8.2
     name = f"a{char}.log"
     repo = one_entry(world, text=f"# DOC-1 — One\n\nSee [x]({quote(os.fsencode(name))}).\n")
     write_lf(repo / ".gitignore", "*.log\n")
@@ -349,7 +349,7 @@ def test_a_link_to_an_ignored_file_offers_its_name_only_where_it_is_portable(wor
 
 @BOTH
 def test_the_notice_of_a_number_offers_the_name_only_where_it_is_portable(world, char):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = holding("docs/adr/0019-{}.md", NAMED)(world, char)
     world.commit_all(repo, "a name that starts with a number")
     judged = answer(world, repo, "check")
@@ -360,7 +360,7 @@ def test_the_notice_of_a_number_offers_the_name_only_where_it_is_portable(world,
 
 
 def test_the_count_by_folder_shows_a_folder_s_name_by_an_escape(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = untracked(world, BYTE)
     write(repo, f"docs/adr/d{BYTE}/x.md", "# Three\n")
     world.commit_all(repo, "two folders")
@@ -370,7 +370,7 @@ def test_the_count_by_folder_shows_a_folder_s_name_by_an_escape(world):
 
 
 def test_the_refused_title_is_asked_for_in_utf_8(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     (error,) = refusals(world.tessr(one_entry(world), "mint", "adr", f"A {BYTE} title", "--json").json())
     assert "UTF-8" in error["next"] and "UTF-8" in error["expected"], error
 
@@ -385,7 +385,7 @@ def test_a_relink_to_another_name_that_is_not_portable_is_drafted(world):
 
 
 def test_a_folder_that_holds_such_a_name_is_declared_in_a_plan(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = one_entry(world)
     for name in ("0001-x.md", "0003-y.md", "0005-z.md", f"NX-2-{BYTE}.md"):
         write(repo, f"docs/notes/{name}", "# A note\n")
@@ -394,7 +394,7 @@ def test_a_folder_that_holds_such_a_name_is_declared_in_a_plan(world):
 
 
 def test_a_move_to_the_name_waits_and_sync_says_so(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = moving()(world, BYTE)
     before = state(world, repo)
     for argv in (("sync", "--plan"), ("sync",)):
@@ -410,7 +410,7 @@ def test_a_move_to_the_name_waits_and_sync_says_so(world):
 
 
 def test_a_sync_names_each_move_that_waits_and_records_the_others(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     notes = CONFIG[CONFIG.index("[registries.adr]"):].replace("adr", "notes").replace("DOC", "NOTE")
     moves = {"docs/adr/DOC-1.md": f"docs/adr/a{BYTE}.md", "docs/adr/DOC-2.md": f"docs/adr/b{BYTE}.md",
              "docs/adr/DOC-3.md": "docs/adr/c.md", "docs/notes/NOTE-1.md": f"docs/notes/d{BYTE}.md"}
@@ -437,7 +437,7 @@ def test_a_sync_names_each_move_that_waits_and_records_the_others(world):
 
 
 def test_a_registry_s_move_rewrites_every_link_into_its_folder(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo, line = one_entry(world), "[one]({0}DOC-1.md) [x]({0}a%FFb.txt) [y]({0}a%FFb.txt#z) [é]({0}é.txt)\n"
     for name in (f"a{BYTE}b.txt", "é.txt"):
         write_lf(repo / "docs/adr" / name, "text\n")
@@ -460,7 +460,7 @@ def test_a_registry_s_move_rewrites_every_link_into_its_folder(world):
 
 
 def test_an_entry_that_moves_keeps_its_link_to_the_name(world):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = one_entry(world, text="# DOC-1 — One\n\nSee [x](../f/a%FFb.txt).\n")
     write(repo, f"docs/f/a{BYTE}b.txt", "text\n")
     (repo / "docs/adr/DOC-1.md").chmod(0o755)
@@ -475,7 +475,7 @@ def test_an_entry_that_moves_keeps_its_link_to_the_name(world):
 
 @BOTH
 def test_an_export_of_a_commit_that_holds_the_name_is_refused_by_its_check(world, char):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = moving()(world, char)
     write_lf(repo / "views.toml", 'schema = 1\n\n[views.full]\ninclude = ["adr"]\ndangling = "allow"\n')
     world.commit_all(repo, "a view")
@@ -489,7 +489,7 @@ def test_an_export_of_a_commit_that_holds_the_name_is_refused_by_its_check(world
 @BOTH
 @pytest.mark.parametrize("withheld", [False, True], ids=["nothing withheld", "an Entry withheld"])
 def test_an_export_names_a_citing_file_outside_every_registry_only_where_nothing_is_withheld(world, char, withheld):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = one_entry(world)
     ok(world.tessr(repo, "mint", "adr", "Two"), "mint")
     write_lf(repo / f"notes{char}.md", "See DOC-1.\n")
@@ -512,7 +512,7 @@ def test_an_export_names_a_citing_file_outside_every_registry_only_where_nothing
 @pytest.mark.parametrize("dangling", ["block", "redact"])
 @pytest.mark.parametrize("form", ["text", "json"])
 def test_an_export_s_plan_reads_a_shown_path_that_holds_the_name_and_a_withheld_address(world, char, dangling, form):
-    # refs: AC-draft-0815be-1
+    # refs: AC-643
     repo = one_entry(world)
     ok(world.tessr(repo, "mint", "adr", "Two"), "mint")
     (repo / "docs/adr/DOC-1.md").rename(repo / f"docs/adr/a{char}-DOC-2.md")

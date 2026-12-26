@@ -1098,7 +1098,7 @@ discover it at merge.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.
-    - **A copy counts by its ref** (ADR-1.2, AC-draft-5339d3-1). In each run that looks, the head of every ref under
+    - **A copy counts by its ref** (ADR-1.2, AC-644). In each run that looks, the head of every ref under
       `refs/tessera/alloc/` that is a copy naming this Registry's key counts as a held head: the clone's view of the
       remote's refs, or in Local mode its own. It counts whatever git's log says, whoever wrote it, and whether or not
       it shares a grant with the Ledger, since it may be all that is left of a lost history. So a mint passes over its

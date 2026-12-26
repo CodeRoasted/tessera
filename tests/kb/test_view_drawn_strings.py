@@ -102,7 +102,7 @@ def own_seed(tmp_path_factory: pytest.TempPathFactory) -> int:
 @pytest.mark.parametrize("dangling", POLICIES)
 @pytest.mark.parametrize("fixed", [*FIXED, None], ids=[*(f"seed {seed}" for seed in FIXED), "a drawn seed"])
 def test_the_places_of_drawn_lines_are_those_a_second_computation_finds(exporter, graph, own_seed, fixed, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     seed = own_seed if fixed is None else fixed
     held = drawn(graph, seed)
     texts = {node["address"]: node["text"].split("\n") for node in held["nodes"] if node.get("text")}

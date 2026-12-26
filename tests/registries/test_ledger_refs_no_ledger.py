@@ -58,7 +58,7 @@ def as_a_commit(s: Stray, ref: str, value: str) -> None:
 @pytest.mark.parametrize("what", ["a tag", "a tree", "a blob"])
 @pytest.mark.parametrize("ref", [ALLOC + "dec-bak", "refs/tessera/floor/ZZZ", "refs/tessera/reset/dec/7", "refs/tessera/cleared"])
 def test_an_object_of_another_kind_answers_as_a_commit(world, ref, what):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-13.2
     s = withdrawn(world)
     plain = world.git(s.remote, "rev-parse", "main")
     as_a_commit(s, ref, {"a tag": lambda: s.tagged(plain),

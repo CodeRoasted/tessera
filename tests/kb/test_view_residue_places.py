@@ -125,7 +125,7 @@ def written(holding):
 
 
 def test_the_places_stand_in_four_groups_each_under_its_way_out(written):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     box, clone = written
     refused = exported(box, clone)
     assert refused.returncode == 1 and "error[E-KB-RESIDUE]" in refused.stderr, refused.stderr
@@ -143,7 +143,7 @@ def test_the_places_stand_in_four_groups_each_under_its_way_out(written):
 
 
 def test_the_plan_s_json_gives_each_place_its_group_its_root_and_the_thing_as_the_repository_writes_it(written):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The reason holds two withheld things, a file and the folder of a Registry the view shows nothing of. The contract does
     not say whether each row of a file whose path holds one lists it, or the first alone."""
     box, clone = written
@@ -242,7 +242,7 @@ SPACED = "the public views.toml"
 @pytest.mark.parametrize(("policy_file", "tree"), [("views.toml", None), (SPACED, None), ("views.toml", "HEAD")],
                          ids=["default", "a policy file whose name holds a space", "from a branch"])
 def test_each_next_followed_word_by_word_ends_on_a_written_file(written, policy_file, tree):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-39
+    # refs: AC-645, ADR-30.2.5, AC-39
     box, clone = written
     (clone / "views.toml").unlink()
     box.write(clone / policy_file, policy(SLUG, REPOSITORY))
