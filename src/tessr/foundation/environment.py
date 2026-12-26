@@ -138,14 +138,24 @@ def carried(run: Callable[[], None]) -> Callable[[], None]:
     return held
 
 
-_SERVING = threading.Event()
+_SERVING, _STARTING = threading.Event(), threading.Event()
 PROCESS = _Process()
 _CALLER: contextvars.ContextVar[Caller | None] = contextvars.ContextVar("tessr_caller", default=None)
 
 
 def serve_callers(serving: bool) -> None:
     """From here on, this process runs nothing in its own environment; or, its serving ended, does again."""
+    _STARTING.clear()
     _SERVING.set() if serving else _SERVING.clear()
+
+
+def start_engine() -> None:
+    """This process is an engine that has no caller yet: what refuses a command is for its first request to say."""
+    _STARTING.set()
+
+
+def starting() -> bool:
+    return _STARTING.is_set()
 
 
 def serving() -> bool:

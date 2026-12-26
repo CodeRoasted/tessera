@@ -1257,7 +1257,10 @@ class Git:
 
     def _refuse_quoted(self) -> None:
         """Refuse root's git that would read, and quote, a file of its git directory which leads elsewhere, before it starts:
-        looked at once per request (`cloneowner.refuse_quoted`)."""
+        looked at once per request (`cloneowner.refuse_quoted`). An engine that starts has nobody to tell, and its log
+        keeps no word of git's."""
+        if environments.starting():
+            return
         from . import cloneowner  # root's alone
 
         def looked() -> bool:

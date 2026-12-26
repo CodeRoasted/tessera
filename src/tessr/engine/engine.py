@@ -1978,7 +1978,7 @@ def _opened(make: Callable[[], _Served]) -> _Served | None:
     except TesseraError as exc:
         if not is_root():
             raise
-        print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr, flush=True)
+        print(" ".join(line.strip() for line in recorded(exc.diagnostics[0].to_json()).splitlines()), file=sys.stderr, flush=True)
         return None
 
 
@@ -2117,6 +2117,7 @@ class LateReaders:
 
 
 def main() -> int:
+    environments.start_engine()
     parser = argparse.ArgumentParser(prog="tessr-engine")
     served = parser.add_mutually_exclusive_group(required=True)
     served.add_argument("--repo", help="the clone to serve")
