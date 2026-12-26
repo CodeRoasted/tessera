@@ -33,7 +33,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from .. import quantity
-from ..foundation.errors import in_next, listed_in_next, literal, one_line, pattern_in_next, title_in_next
+from ..foundation.errors import in_next, label_in_next, listed_in_next, literal, one_line, title_in_next
 from .address import parse as parse_address, provisional_prefix
 from .forms import SHAPES, DocumentForm, Outline, OutlineHeading, render_label
 from .markdown import canonical_body
@@ -416,13 +416,9 @@ def _empty(field: FieldLine, rule: FieldRule) -> str | None:
     return NO_VALUE + (BLOCK_IGNORED if below else "")
 
 
-def _label_in_next(rule: FieldRule) -> str:
-    return pattern_in_next(f"**{rule.name}:**", [rule.name], "the field named above")
-
-
 def write_one(rule: FieldRule, facts: EntryFacts) -> str:
     """The `next:` of a field holding no value: how to write one, by kind."""
-    label = _label_in_next(rule)
+    label = label_in_next(rule.name)
     if rule.value == TEXT:
         return f"write the value after the field's name, or in the lines below it: {label} <text>"
     if rule.value == DATE:
@@ -638,7 +634,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
             expected, found = broken
             out.append(Finding("E-SHAPE-FIELD", field.line + shift, field.column,
                                f"the field {field.name} of {facts.entry_id} does not fit its shape", expected, found,
-                               f"write the value of {_label_in_next(rule)} as "
+                               f"write the value of {label_in_next(rule.name)} as "
                                + (f"one of {listed_in_next(rule.values, 'value')}" if rule.value == ENUM else expected), f"fields.{field.name}",
                                _day_rewrite(rule, field, outline, facts, shift)))
     for rule in shape.fields:
@@ -647,7 +643,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
                                f"{facts.entry_id} lacks the required field {rule.name}",
                                f"a line **{rule.name}:** in the entry's lead, before its first heading",
                                "no such line",
-                               f"write {_label_in_next(rule)} <value> in the lead of {facts.entry_id}", f"fields.{rule.name}"))
+                               f"write {label_in_next(rule.name)} <value> in the lead of {facts.entry_id}", f"fields.{rule.name}"))
     out += judge_caps(shape, outline, facts, shift)
     return sorted(out, key=lambda finding: (finding.line, finding.column))
 

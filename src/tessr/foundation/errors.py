@@ -1703,6 +1703,11 @@ def place_in_next(place: str) -> str:
     return said + at if path in said else said
 
 
+def label_in_next(field: str) -> str:
+    """The label of a declared field, copied into the document as it stands: its own marks bound it as quotes would."""
+    return f"**{field}:**" if _repeated(field) else "the field named above"
+
+
 def toml_in_next(text: str, otherwise: str) -> str:
     """A string of a TOML file, whole, its quotes included: `<otherwise>` in them where `text` is not plain."""
     return in_next(text, f'"<{otherwise}>"', quotes=True)
