@@ -2518,22 +2518,21 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   `E-CITE-REMOVED` (exit 1), never `E-CHECK-LEDGER`; `, removed …` is printed only when a number is removed;
 - in a clone that fetched no Ledger, the run exits 2 `E-CHECK-LEDGER` naming both ledgers;
 - the Action's Ledger step runs `tessr system fetch`, which fetches `refs/tessera/floor/*` into
-  `refs/tessera/fetched-floor/<remote>/*` in the same `git fetch` as the ledgers, and the `next:` of `E-CHECK-LEDGER` is
-  that of a missing Ledger (AC-draft-636865-1), whose fetch is the one the view notice names (AC-216); after the Ledger
-  step, the same run exits 0. After a reset on the remote, the Action's job holds
-  `refs/tessera/fetched-reset/<remote>/*` and judges as a clone that fetched them does. Its judge step then runs `tessr
-  check --tree <tree> --fetched`.
+  `refs/tessera/fetched-floor/<remote>/*` in the same `git fetch` as the ledgers, and `E-CHECK-LEDGER`'s `next:` is
+  `tessr system fetch`, the one the view notice names (AC-216); after the Ledger step, the same run exits 0. After a reset on the remote,
+  the Action's job holds `refs/tessera/fetched-reset/<remote>/*` and judges as a clone that fetched them does. Its
+  judge step then runs `tessr check --tree <tree> --fetched`.
 - (amended on 2026-12-07, to sign) On a fixture with a remote whose `main` declares one registry, `ercs` (prefix
   `ERC`, `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and whose remote holds no Ledger:
   `tessr check --tree default --verbose`, run from the command line, fetches once, exits 0, and its stamp's lines read
   `ledgers: fetched by this run` and `  ercs absent, judged as its initialisation: counter 721, adopted ERC-20,
-  ERC-721`; with `ERCS/notes.md` added to `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found` names
-  `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run is the
-  `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first run; in a
-  fresh clone, `tessr check --tree default --fetched` exits 2 with `E-CHECK-LEDGER` and the `next:` of a missing Ledger,
-  its stamp without `(stated fetched)` and its `"fetched"` null, and so after a `tessr system fetch` that failed; run
-  after the fetch that this `next:` names, it exits 0 with the first run's Ledger line, its stamp ending `(stated
-  fetched)`, and so does the Action's sequence `remote`, `ledgers`, `judge`.
+  ERC-721`; with `ERCS/notes.md` added to `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found`
+  names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run
+  is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
+  run; in a fresh clone, `tessr check --tree default --fetched` exits 2 with
+  `E-CHECK-LEDGER` and `next: tessr system fetch`, its stamp without `(stated fetched)` and its `"fetched"` null, and so
+  after a `tessr system fetch` that failed; run after that `next:`, it exits 0 with the first run's Ledger line, its
+  stamp ending `(stated fetched)`, and so does the Action's sequence `remote`, `ledgers`, `judge`.
 - (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
   Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
   fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
@@ -7740,8 +7739,8 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
   answers no graph, its `next:` line running the same command inside the clone;
 - run in a clone of the fixture's `origin` that never fetched its ledgers, exits as `tessr check --tree <commit>`
-  exits there, prints the findings `E-CHECK-LEDGER` it prints, each with the `next:` of a missing Ledger
-  (AC-draft-636865-1), and answers no graph.
+  exits there, prints the findings `E-CHECK-LEDGER` it prints, each with the `next:` `tessr system fetch`, but
+  `lexicon`, whose `next:` is that of AC-draft-636865-1, and answers no graph.
 
 **The scoped fixture**, which the second floor's criteria share: the view fixture, and a second
 repository of scope `lib` whose default branch holds a directory Registry `dec` with `DEC-1` "Shared rule". The view
@@ -18102,9 +18101,12 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   `WORD-2` suggests a name. With the Ledger, the finding at the number of `Keel` says `write the name Keel in its
   place`.
 - **No Ledger at all.** In a fork that holds no Ledger, after a fetch, and in a fresh clone offline, `tessr system
-  graph` and `tessr kb export` exit 2 with one `E-CHECK-LEDGER` for `adr` and one for `words`. So does `tessr check`
-  offline. Each holds in `--json` the `next:` `with a network: tessr system fetch; if a fetch finds no ledger, whoever
-  owns these numbers: tessr setup converge`, and the text prints it once, after the last.
+  graph` and `tessr kb export` exit 2 with one `E-CHECK-LEDGER` for `adr`, its `next:` `tessr system fetch`, then one
+  for `words`, its `next:` `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers:
+  tessr setup converge`. So does `tessr check` offline.
+- **In a tree that drafts**, by the line of its Moves file or by `policy.draft = "all"`, each `next:` of this criterion
+  that ends `whoever owns these numbers: tessr setup converge` ends `whoever owns these numbers validates the draft:
+  tessr draft stop --plan` in its place. The CI warning does not.
 - **No file.** In `offline`, in the fork, in that Local mode clone and on that branch, `tessr system graph`, and
   `tessr kb export` of a view that includes `adr` alone, with `--tree HEAD` on that branch, exit 2 with `E-CHECK-LEDGER`
   at `refs/tessera/alloc/words`, and write no file. The `next:` is `with a network: tessr system fetch; if a fetch finds
@@ -18125,10 +18127,11 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   --plan"}`. `brief` of `Quill` exits 1 with `E-ENTRY-UNREGISTERED`, its `next:` `fetch the ledgers: tessr system fetch;
   if it is still refused: tessr adopt docs/lexicon.md#Quill --plan`. `tessr find words Keel` prints no notice and holds
   no `unregistered`. With 25 such rows, `names` holds the first 20 and `"more"` is 5; with 2 000 of 40 characters each,
-  the door's `list` and `find` of `words` answer. A `find words` that passes the budget only by those rows answers,
-  `names` is `[]`, and the notice reads `this clone's ledger of words does not hold every name that docs/lexicon.md
-  declares, and this answer may leave one out`. Online, each does the same and runs no git fetch. After `tessr system
-  fetch`, `Quill` is `WORD-4`, and nothing of this is said.
+  the door's `list` and `find` of `words` answer. Where 20 names pass the door's bound, `names` holds fewer and `"more"`
+  counts the rest. A `find words` that passes the budget only by those rows answers, `names` is `[]`, and the notice
+  reads `this clone's ledger of words does not hold every name that docs/lexicon.md declares, and this answer may leave
+  one out`. Online, each does the same and runs no git fetch. After `tessr system fetch`, `Quill` is `WORD-4`, and
+  nothing of this is said.
 - **The commands that print a number keep it.** With the Ledger in the clone, the text of `tessr find words Keel`,
   `tessr resolve WORD-2` and `tessr status words` holds `WORD-2`, and that of `tessr brief Keel` does not.
 - **The cost.** In a clone that holds every Ledger, where a commit put the row of `Keel` above that of `Vault`, each

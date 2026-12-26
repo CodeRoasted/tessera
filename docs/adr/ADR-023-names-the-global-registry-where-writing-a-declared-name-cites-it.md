@@ -1047,19 +1047,21 @@ order:
       for a number never granted. A hover of the number shows `**WORD-1**`, then `this clone holds no ledger of words,
       so it cannot say which name this number is`; its definition and its references are empty, and a prompt that writes
       it gets no item.
-    - *Each refusal names both ways out*, the export's, the graph's and that of `check` included, for each Registry
-      whose Ledger is absent, and so does the CI warning (ADR-14.2). A text that refuses for several with one `next:`
-      prints it once, after the last. That `next:` is `with a network: tessr system fetch; if a fetch finds no ledger,
-      whoever owns these numbers: tessr setup converge`, where the fetch of a read is followed by `&& ` and that read
-      (ADR-22.2.5). For a declaration that has not landed, it begins `if the declaration has landed: tessr system fetch;
-      if not, land it; `. In Local mode it is `if another clone holds the ledger, work there; if none does, whoever owns
-      these numbers: tessr setup converge`.
+    - *Each refusal of the Global registry names both ways out*, the export's, the graph's and that of `check` included,
+      and so does the CI warning (ADR-14.2). Where other registries lack their Ledger too, their refusals stay as they
+      are and come first. Its `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns
+      these numbers: tessr setup converge`, where the fetch of a read is followed by `&& ` and that read (ADR-22.2.5).
+      For a declaration that has not landed, it begins `if the declaration has landed: tessr system fetch; if not, land
+      it; `. In Local mode it is `if another clone holds the ledger, work there; if none does, whoever owns these
+      numbers: tessr setup converge`. In a tree that drafts, which refuses that command (ADR-2.2), each ends `whoever
+      owns these numbers validates the draft: tessr draft stop --plan` in its place. The CI warning reads a commit, and
+      cannot know.
     - *A Ledger that does not hold a name of the file*, as one older than the file: nothing is fetched and no number is
       given, but a read asked for that name says so. A `find` that leaves out its row, which its words or its patterns
       match, and a `find --n` that finds nothing while such a row stands; `tessr status <key>` and the door's `list`,
       which leave it out. Their JSON holds `"unregistered"`, `{"registry": "words", "names": ["Reed"], "next": <the next
-      below>}`, the primary names in the order of the rows, 20 at most, then `"more"`, how many are left, present only
-      then. Their text prints:
+      below>}`, the primary names in the order of the rows, 20 at most and no more than the door's bound holds, then
+      `"more"`, how many are left, present only then. Their text prints:
 
       ```
       tessr: notice[ledger]: words: this clone's ledger of words holds no number for "Reed", which docs/lexicon.md declares
