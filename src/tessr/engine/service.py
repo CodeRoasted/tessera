@@ -5607,8 +5607,10 @@ class Service:
         view = allocator.fetched_view()
         allocator_advance(self.runtime, allocator_advances(self.git, self.runtime, state.remote, False, view))
         marks = self.runtime.high_water_read()
-        if marks is None or set(marks) != set(view) or any(marks[name]["ledger"] != head
-                                                            for name, head in view.items()):
+        if marks is None or any(view.get(name) != mark["ledger"] for name, mark in marks.items()):
+            return None
+        unmarked = [head for name, head in view.items() if name not in marks]
+        if unmarked and any(ledger.read_heads(self.git, unmarked).values()):  # a ref that holds no Ledger takes no mark
             return None
         if any(key not in view for key in state.ledger_keys()):  # it waits for a word, so no plan holds an action for it
             return None
