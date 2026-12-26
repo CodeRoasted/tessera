@@ -16,10 +16,12 @@ import json
 import os
 import shutil
 import signal
+import struct
 import sys
 import threading
 import time
 import tomllib
+import zlib
 from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -716,20 +718,109 @@ class Tree(NamedTuple):
         return oid
 
 
+class Deep(NamedTuple):
+    """A folder that holds `text` at `path`, less its first folder, each folder on the way beside `count` files of names
+    of `name` characters."""
+
+    path: str
+    count: int
+    name: int
+    text: str
+
+    def made(self, world, pub: Path) -> str:
+        def ran(*args: str, given: str) -> str:
+            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given.encode("utf-8"), capture_output=True,
+                               check=True).stdout.decode("utf-8").strip()
+
+        *folders, file = self.path.split("/")
+        blob = ran("hash-object", "-w", "--stdin", given=spelled(self.text))
+        beside = "".join(f"100644 blob {blob}\tz{number:0{self.name - 1}}\n" for number in range(self.count))
+        oid = ran("mktree", given=f"100644 blob {blob}\t{file}\n{beside}")
+        for folder in reversed(folders[1:]):
+            oid = ran("mktree", given=f"040000 tree {oid}\t{folder}\n{beside}")
+        return oid
+
+
+class Chains(NamedTuple):
+    """A folder of `count` chains of files of `size` bytes, each chain a file and `length` more, each kept as what it
+    changes of the one before: its last byte."""
+
+    count: int
+    length: int
+    size: int
+
+    def made(self, world, pub: Path) -> str:
+        base = bytes(self.size - 1)
+        begun = hashlib.sha1(b"blob %d\0" % self.size + base)
+
+        def oid(last: int) -> bytes:
+            named = begun.copy()
+            named.update(bytes([last]))
+            return named.digest()
+
+        def number(value: int) -> bytes:
+            out = bytearray()
+            while value > 127:
+                out.append(value & 127 | 128)
+                value >>= 7
+            return bytes([*out, value])
+
+        def head(kind: int, size: int) -> bytes:
+            return bytes([kind << 4 | size & 15 | 128 * (size > 15)]) + (number(size >> 4) if size > 15 else b"")
+
+        # a change: both sizes, copies of the 16 MB at most that one instruction copies, and the new byte
+        copies = b"".join(b"\xff" + struct.pack("<I", at) + struct.pack("<I", min(0xffffff, self.size - 1 - at))[:3]
+                          for at in range(0, self.size - 1, 0xffffff))
+        packed, names = [], []
+        for last in range(self.count * (self.length + 1)):
+            if last % (self.length + 1) == 0:
+                packed.append(head(3, self.size) + zlib.compress(base + bytes([last]), 1))
+            else:
+                change = number(self.size) * 2 + copies + bytes([1, last])
+                packed.append(head(7, len(change)) + oid(last - 1) + zlib.compress(change))
+            names.append(oid(last).hex())
+        pack = b"PACK" + struct.pack(">II", 2, len(packed)) + b"".join(packed)
+
+        def ran(*args: str, given: bytes) -> str:
+            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given, capture_output=True,
+                               check=True).stdout.decode("ascii").strip()
+
+        ran("index-pack", "--stdin", given=pack + hashlib.sha1(pack).digest())
+        return ran("mktree", given="".join(f"100644 blob {name}\t{at:03}\n" for at, name in enumerate(names)).encode())
+
+
+class Listed(NamedTuple):
+    """A folder whose list, written as it is, gives the first of `files` the mode `mode`."""
+
+    mode: str
+    files: dict[str, str]
+
+    def made(self, world, pub: Path) -> str:
+        def ran(kind: str, given: bytes) -> str:
+            done = run_bounded(["git", "hash-object", "--literally", "-w", "-t", kind, "--stdin"], cwd=pub, env=world.env,
+                               input=given, capture_output=True, check=True)
+            return done.stdout.decode("ascii").strip()
+
+        blobs = {text: bytes.fromhex(ran("blob", spelled(text).encode("utf-8"))) for text in set(self.files.values())}
+        return ran("tree", b"".join(
+            f"{'100644' if number else self.mode} {spelled(name)}\0".encode("utf-8") + blobs[text]
+            for number, (name, text) in enumerate(self.files.items())))
+
+
 class Kind(NamedTuple):
     """What stands at a path that is no plain file: `EXECUTABLE` a file of `text`, `LINK` a symbolic link to it, or
-    `MODULE` the commit it names, of another repository."""
+    `MODULE` the commit it names, of another repository, or `FOLDER` the folder list it names."""
 
     mode: str
     text: str
 
 
-EXECUTABLE, LINK, MODULE = "100755", "120000", "160000"
+EXECUTABLE, LINK, MODULE, FOLDER = "100755", "120000", "160000", "040000"
 
 
-def commits(*held: dict[str, str | Kind | Tree | None]) -> Callable:
+def commits(*held: dict[str, str | Kind | Tree | Deep | Chains | Listed | None]) -> Callable:
     """The step of one commit for each of `held`, a `Step.files`, made with no checkout of them, so that one may hold
-    thousands of files, a `Tree`, a `Kind`, or a path that no file system takes."""
+    thousands of files, a folder made as `Tree` is, a `Kind`, or a path that no file system takes."""
     def act(world, pub: Path) -> None:
         stream = []
         for number, files in enumerate(held):
@@ -739,10 +830,10 @@ def commits(*held: dict[str, str | Kind | Tree | None]) -> Callable:
                 path = json.dumps(spelled(rel))
                 if content is None:
                     stream.append(f"D {path}\n")
-                elif isinstance(content, Tree):
+                elif hasattr(content, "made"):
                     stream.append(f"M 040000 {content.made(world, pub)} {path}\n")
-                elif isinstance(content, Kind) and content.mode == MODULE:
-                    stream.append(f"M {MODULE} {content.text} {path}\n")
+                elif isinstance(content, Kind) and content.mode in (MODULE, FOLDER):
+                    stream.append(f"M {content.mode} {content.text} {path}\n")
                 else:
                     mode, text = content if isinstance(content, Kind) else ("100644", content)
                     text = spelled(text)

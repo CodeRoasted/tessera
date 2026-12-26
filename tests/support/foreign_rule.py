@@ -3,7 +3,8 @@ code with the product, and random histories to compare the two on: `drawn` gives
 of a graph with merges and the lines its Moves file holds; `unproved` says what the rule finds there.
 
 An Entry has a file of its own, which goes from folder to folder and may leave a link behind, or is a row of a File
-registry, whose heading changes. It models a body as the text it is."""
+registry, whose heading changes. A `relink` line may name a place in one commit alone. It models a body as the text it
+is."""
 
 from __future__ import annotations
 
@@ -22,9 +23,10 @@ Version = tuple[Section, ...]
 """What a document holds in a commit: two files of equal versions hold the same bytes."""
 FILE = "100644"
 FOLDERS = ("", "b/", "c/")
-"""Where a file may stand: at the path that its Ledger records, or in a folder that an exact move alone leads to."""
+"""Where a file may stand: at the path that its Ledger records, or in a folder that an exact move leads to or a line
+names."""
 HEADINGS = {"BOOK-{n} — Entry": "BOOK-{n}", "Motor {n}": "motor-{n}", "HTTP-{n} support": "http-{n}-support"}
-"""The headings that a row may have, each with its Row key, all of them recorded. The last reads as an id under a prefix
+"""The headings that a row may have, each with its Row key, the first recorded. The last reads as an id under a prefix
 that the tip declares."""
 
 
@@ -63,11 +65,17 @@ class History(NamedTuple):
     held: list[State]
     lines: list[Line]
     row: bool = False
+    named: Sequence[tuple[str, int]] = ()
+    """Each place that a `relink` line of the Moves file names in one commit alone, that commit's number beside it."""
 
 
 def reached(history: History) -> set[str]:
-    """The folders whose files are read: the recorded one, the tip's, and those that exact moves lead to from them."""
-    found = {FOLDERS[0], *(held.place for held in history.held[-1])}
+    """The places that are read: the recorded one, the tip's, those that a line of any commit names, and for a file the
+    folders that exact moves lead to from them."""
+    first = list(HEADINGS)[0] if history.row else FOLDERS[0]
+    found = {first, *(held.place for held in history.held[-1]), *(place for place, _ in history.named)}
+    if history.row:
+        return found
     moves = []
     for child, parents in enumerate(history.parents):
         for parent in parents:
@@ -83,7 +91,7 @@ def reached(history: History) -> set[str]:
 
 def unproved(history: History) -> str | None:
     """Why `history` does not prove a rewrite of the section `.2`, None where it does."""
-    places = set(HEADINGS) if history.row else reached(history)
+    places = reached(history)
     read = [[held for held in state if held.mode != LINK and held.place in places] for state in history.held]
 
     def name(held: Held) -> Hashable:
@@ -166,7 +174,8 @@ def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section, 
     """One Entry whose section `.2` is `first` in the first commit, and whose text, or place, one act changes in some of
     the others. One act gives the number 4 twice, once to a section that has the title or the body of `.2`; the next
     often gives it 2. The last commit moves what stands there with its line, so that most histories have a rewrite to judge;
-    with `former`, some of the lines are written in a former prefix."""
+    with `former`, some of the lines are written in a former prefix. A place that is not the tip's is often named by a
+    line that one commit holds, for a row the last one too."""
     lines: list[Line] = []
 
     def line(section: Section, to: int | None, title: str, recorded: bool = True, was: bool = False) -> None:
@@ -252,7 +261,9 @@ def drawn(rng: random.Random, parents: Sequence[Sequence[int]], first: Section, 
     tip = (leaving._replace(number=3), *(section for section in last.version if section.number not in (2, 3)))
     place = list(HEADINGS)[0] if last.place == list(HEADINGS)[-1] else last.place  # no longer read as a text at the tip
     held.append((Held(place, tip),))
-    return History(parents, held, lines, row)
+    named = [(other, rng.randrange(1, len(parents) - (not row))) for other in (HEADINGS if row else FOLDERS)
+             if other != place and rng.random() < 0.6]
+    return History(parents, held, lines, row, named)
 
 
 REC = [replaces(spelled('prefix = "@"'), 'prefix = "REC"'), replaces('prefix = "REC"', spelled('prefix = "@"'))]
@@ -261,8 +272,9 @@ REC = [replaces(spelled('prefix = "@"'), 'prefix = "REC"'), replaces('prefix = "
 
 def many(world, parents: Sequence[Sequence[int]], histories: dict[str, History], former: Sequence[int] = ()) -> Scopes:
     """`begun` where `pub` holds one Entry for each of `histories`, all given the commits whose parents are `parents`,
-    the first of them the one `priv` fetched as it cites the section `.2` of each, the last one holding every line. The
-    second half of them declares the prefix `HTTP`, and those of `former` the prefix `REC` for the files."""
+    the first of them the one `priv` fetched as it cites the section `.2` of each, the last one holding every line but
+    the `named` ones. The second half of them declares the prefix `HTTP`, and those of `former` the prefix `REC` for the
+    files."""
     scopes = fh.begun(world)
     pub = scopes.pub
     if former:
@@ -294,17 +306,16 @@ def many(world, parents: Sequence[Sequence[int]], histories: dict[str, History],
         world.commit_all(pub, "pub: what tessr adopt wrote")
     ok(world.tessr(scopes.priv, "system", "fetch"), "priv fetches pub as it cites it")
     write_lf(scopes.priv / CITING, spelled("".join(f"See pub::{entry}.2.\n" for entry in histories)))
-    moves, declared = [], (pub / fh.CONFIGURATION).read_text("utf-8")
+    moves, declared = [[] for _ in parents], (pub / fh.CONFIGURATION).read_text("utf-8")
     for entry, history in histories.items():
+        was = entry.replace("@", "REC")
         ((last, _, _),) = history.held[-1]
-        if history.row:
-            number = entry.partition("-")[2]
-            keys = [key.format(n=number) for heading, key in HEADINGS.items() if heading != last]
-            targets = [f"{fh.BOOK_FILE}#{key}" for key in (*keys, HEADINGS[last].format(n=number))]
-        else:
-            targets = [path(entry, last)] if last != FOLDERS[0] else []
-        moves += [f"relink\t{entry}\t{target}\n" for target in targets]
-        moves += [line.written(entry, entry.replace("@", "REC")) for line in history.lines]
+        for place, number in (*history.named, (last, len(parents) - 1)):
+            target = (f"{fh.BOOK_FILE}#{HEADINGS[place].format(n=entry.partition('-')[2])}" if history.row
+                      else path(entry, place))
+            if history.row or place != FOLDERS[0]:
+                moves[number].append(f"relink\t{was if number in former else entry}\t{target}\n")
+        moves[-1] += [line.written(entry, was) for line in history.lines]
     stream, held = [], {0: texts(0)}
     for number, own in enumerate(parents[1:], start=1):
         names = [f":{parent}" if parent else "refs/heads/main^0" for parent in own]
@@ -312,11 +323,11 @@ def many(world, parents: Sequence[Sequence[int]], histories: dict[str, History],
                       f"{1_800_000_000 + number} +0000\ndata 0\nfrom {names[0]}\n"
                       + "".join(f"merge {name}\n" for name in names[1:]))
         held[number] = texts(number)
-        stream += [f"D {rel}\n" for rel in held[own[0]].keys() - held[number].keys()]
+        stream += [f"D {rel}\n" for rel in (*(held[own[0]].keys() - held[number].keys()), fh.MOVES)]
         config = declared + (fh.HTTP if number >= len(parents) // 2 else "")
         files = {**held[number], fh.CONFIGURATION: (FILE, REC[0](config) if number in former else config)}
-        if number == len(parents) - 1:
-            files[fh.MOVES] = FILE, spelled("".join(moves))
+        if moves[number]:
+            files[fh.MOVES] = FILE, spelled("".join(moves[number]))
         stream += [f"M {mode} inline {rel}\ndata {len(text.encode('utf-8'))}\n{text}\n"
                    for rel, (mode, text) in files.items()]
     ran = run_bounded(["git", "fast-import", "--quiet"], cwd=pub, env=world.env, input="".join(stream).encode("utf-8"),
