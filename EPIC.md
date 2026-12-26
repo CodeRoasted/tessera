@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; repaired (`--names-2`), its tests green but for the last runs; second judge at work | `--names-tests`, `--names-2` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
