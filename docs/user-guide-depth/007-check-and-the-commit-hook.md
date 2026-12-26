@@ -1966,7 +1966,7 @@ git clone -q acme.git fresh
 $ tessr check --tree HEAD --fetched  # exits 2
 cannot judge: 1 finding
 tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/decisions: the ledger of registry decisions is not in this clone; expected a fetched ledger, found no ref.
-  next: with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: tessr setup converge
+  next: tessr system fetch
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
 stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b
 ```

@@ -1004,7 +1004,7 @@ hosted agent session clones afresh every time, and a door its plugin starts by `
     or by a declared name. Their `next:` is `tessr system fetch && tessr brief <the argument as sent>`, or `tessr
     resolve` in place of `tessr brief` for `resolve`. Where the Ledger is the Global registry's, that line, and the one
     of `list` and `find` below, begins `with a network: ` and ends `; if a fetch finds no ledger, whoever owns these
-    numbers: tessr setup converge`.
+    numbers: tessr setup converge`, or as ADR-23.2.6 says in a tree that drafts.
   - **`list` and `find`**, a `find` with `plan` included, need the Ledger of the Registry they name. A `find` that
     names none needs every Registry's: `<key>` is the first one refused, in key order, the Global registry last. Their
     `next:` is `tessr system fetch && tessr status <key>`.

@@ -220,7 +220,8 @@ In JSON, each object that holds a number so counted adds `"uncertain"`, the list
 write one down, nor store it. `check` and your editor then name no name for a number.
 
 In a fork, or when the Ledger was lost, read `tessr explain E-ALLOC-ABSENT` first: it says how to reach the Ledger that
-gave the numbers. Only where nobody ever started them does their owner run `tessr setup converge`.
+gave the numbers. Only where nobody ever started them does their owner run `tessr setup converge`, or validate the draft
+in a tree that drafts, `tessr draft stop --plan`.
 
 Your clone may also hold a Ledger older than the file. When you ask `find` or `tessr status <key>` for a name it does
 not hold, the answer leaves the name out and says so, with `notice[ledger]` and, in JSON, `"unregistered"`: the

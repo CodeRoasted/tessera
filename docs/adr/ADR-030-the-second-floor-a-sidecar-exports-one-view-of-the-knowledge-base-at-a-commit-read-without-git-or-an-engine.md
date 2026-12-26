@@ -198,7 +198,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - At a folder above the clone (ADR-37.2.3) the command is refused `E-ROOT-WRITE` and answers nothing, as it is
       today: there every path of an answer would start with the clone's path from the folder, and a file would
       depend on where its export ran. In a clone that never fetched its ledgers, the read is refused with the
-      findings `check` gives, `E-CHECK-LEDGER`, their `next:` naming both ways out (ADR-23.2.6): from no Ledger,
+      findings `check` gives, `E-CHECK-LEDGER`, as it is today, its `next:` `tessr system fetch`: from no Ledger,
       every Address of the tree would read as above the clone's Ledger view.
     - **What breaks if this is wrong.** Without the items, a brief over a view that shows everything lists fewer
       citers than the clone's. Without the reading keys, the reader of a Registry declared
