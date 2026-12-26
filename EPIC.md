@@ -16,7 +16,7 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: held by order H25, 37 red tests written, no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
-| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; repaired (`--names-2`), its tests green but for the last runs; second judge at work | `--names-tests`, `--names-2` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge at 9665feb0 for two places left (`brief --list`, the editor's brief); nine defects of the first closed; small repair at work | `--names-tests`, `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | held by order H25; its contract is written, nothing tried on Windows | |
 
@@ -95,6 +95,8 @@ documents.
   link of a working tree; main reads it. What the system does not tell counts as a tree.
 - A damaged record of the index at the start of a Ledger: Tessera refuses and offers to move the horizon past a sound old
   file, with a warning; the repair is on `--unread-4`, not judged (H26).
+- Names whose Ledger was never created, in a clone where `policy.draft` is "all" and no name is drafted: the graph and
+  `kb export` are refused, and the way out that is printed does not end the state. Main serves them, numbers uncertain.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
