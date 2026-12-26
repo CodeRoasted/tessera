@@ -648,8 +648,7 @@ def _untold(judgement: Judgement) -> dict[int, str]:
     """The entries whose file the Ledger's head does not say to be their document, with that file: its text is not the one
     recorded there, and its title not the one of that text, or one that another such entry has or had."""
     held = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
-    blobs = judgement.tree.blobs(list(held.values()))
-    changed = {number: path for number, path in held.items() if judgement.entries[number].row.blob != blobs[path]}
+    changed = judgement.edited(held)
     titles = {number: (_title(judgement, path), judgement.recorded.title(judgement.entries[number].row.blob))
               for number, path in changed.items()}
     shared = Counter(title for pair in titles.values() for title in set(pair))

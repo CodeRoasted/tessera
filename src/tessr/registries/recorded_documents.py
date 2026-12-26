@@ -6,7 +6,7 @@ The rows are those of every commit of the Ledger, a join's every parent followed
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from copy import copy
 from functools import cached_property
 from typing import Any
@@ -118,16 +118,26 @@ class RecordedDocuments:
     def title(self, blob: str, read: Bytes | None = None) -> str:
         """The title of the document whose text is `blob`, on one line, an id of the registry before it left out; empty for
         one with none, or that this clone does not hold."""
-        if blob not in self._read:
-            kept = self.index.get(TITLES, {"blob": blob})
-            if kept is None:
-                data = read() if read is not None else self._texts([blob]).get(blob)
-                if data is None:
-                    return ""
-                kept = {"title": document_title(data)}
-                self.index.put(TITLES, {"blob": blob}, kept)
-            self._read[blob] = self._shown(kept["title"])
-        return self._read[blob]
+        self.read_titles([blob], self._texts if read is None else lambda blobs: {blob: read()})
+        return self._read.get(blob, "")
+
+    def read_titles(self, blobs: Iterable[str], texts: Callable[[list[str]], Mapping[str, bytes | None]] | None = None) -> None:
+        """The title of each of `blobs` that no index holds, read with the others by `texts`, else as this clone holds
+        them: what `title` then answers with no read of its own."""
+        unread = []
+        for blob in dict.fromkeys(blobs):
+            if blob not in self._read:
+                kept = self.index.get(TITLES, {"blob": blob})
+                if kept is None:
+                    unread.append(blob)
+                else:
+                    self._read[blob] = self._shown(kept["title"])
+        for start in range(0, len(unread), TEXTS_READ):
+            for blob, data in (texts or self._texts)(unread[start:start + TEXTS_READ]).items():
+                if data is not None:
+                    title = document_title(data)
+                    self.index.put(TITLES, {"blob": blob}, {"title": title})
+                    self._read[blob] = self._shown(title)
 
     def title_of_entry(self, number: int, blob: str) -> str:
         """The title of the entry's document, whose text is `blob`: the one it was given under last where this clone lacks

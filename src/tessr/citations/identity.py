@@ -920,16 +920,24 @@ class PathLog:
         return positions[where] if where < len(positions) else None
 
 
+def _sides(records: dict[str, Any], path: str, is_candidate: Callable[[str], bool]
+           ) -> tuple[dict[str, str], dict[str, str]]:
+    """The blob of each file before a step and after it, where names may have changed hands there and `path` be one of
+    them; nothing on both sides at any other step."""
+    before = {name: old for name, (kind, mode, _, old, _) in records.items()
+              if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
+    after = {name: new for name, (kind, _, mode, _, new) in records.items()
+             if kind in ("M", "A") and mode in _REGULAR and is_candidate(name)}
+    return ({}, {}) if path not in after or len(before) < 2 or before.keys().isdisjoint(after) else (before, after)
+
+
 def _changed_hands(records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], forms: BlobForms
                    ) -> str | None:
     """Where the document that stands at `path` after a step stood before it, where names changed hands there
     (ADR-6.2): it took the name of a document that moved too, or it is that one, and another took its own. None at any
     other step."""
-    before = {name: old for name, (kind, mode, _, old, _) in records.items()
-              if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
-    after = {name: new for name, (kind, _, mode, _, new) in records.items()
-             if kind in ("M", "A") and mode in _REGULAR and is_candidate(name)}
-    if path not in after or len(before) < 2 or before.keys().isdisjoint(after):
+    before, after = _sides(records, path, is_candidate)
+    if not before:
         return None
     outlines = forms.outlines([*before.values(), *after.values()])
 
@@ -1007,13 +1015,18 @@ class RelinkedEntry:
         """Whether the text is the entry's document by the record."""
         return self.documents is not None and self.documents.owner(blob) == self.number
 
+    def always_at(self, path: str) -> bool:
+        """Whether neither the Ledger nor a line of the judged tree ever had the entry at another place: no document is
+        then read to say where it stood."""
+        return {self.documents.registry.repo_path(place) for place in self.documents.places(self.number)} | self.judged == {path}
+
     def stood(self, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], taken: Callable[[str], bool]
               ) -> tuple[str, str] | None:
         """The entry's (path, blob) before a step where names changed hands, by the record (ADR-5.2, *Its sections follow
         it*): `path` itself where its own document stood there, or the one other file of the step that was its document,
         where the entry moved with it: its document stands at `path` after the step, or `taken` says so. None where the
         record does not say, and at any other step: a move to a free name that leaves its own free is the move rule's."""
-        if self.documents is None or path not in records or records[path][0] not in ("M", "A"):
+        if self.documents is None or path not in records or records[path][0] not in ("M", "A") or self.always_at(path):
             return None
         before = {name: old for name, (kind, mode, _, old, _) in records.items()
                   if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
@@ -1311,6 +1324,8 @@ class History:
         position = log.next_touch(path, 0)
         others = locators.paths - {path}
         newer = None
+        sides = [side for each in log.touching.get(path, ()) for side in _sides(log.records[each], path, registry.follows)]
+        self.forms.outlines([blob for side in sides for blob in side.values()])  # in one read, what each step then asks
         while position is not None:
             commit = log.commits[position]
             taken = self.taken(tip, registry, entry, commit, newer, current[0]) if entry is not None else _always

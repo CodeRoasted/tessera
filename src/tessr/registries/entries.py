@@ -153,6 +153,21 @@ class Judgement:
         return None if self.index is None else \
             recorded_documents(self.tree.git, self.index, self.registry, self.head).leaving(self.elsewhere)
 
+    def edited(self, places: dict[int, str]) -> dict[int, str]:
+        """Those of `places`, the file of each entry, whose text is not the one of the entry's row, the titles of the two
+        texts read together."""
+        blobs = self.tree.blobs(list(places.values()))
+        changed = {number: path for number, path in places.items() if blobs[path] != self.entries[number].row.blob}
+        if changed:
+            of = {blobs[path]: path for path in changed.values()}
+
+            def texts(wanted: list[str]) -> dict[str, bytes | None]:
+                read = self.tree.read_many([of[blob] for blob in wanted])
+                return {blob: read[of[blob]] for blob in wanted}
+            self.recorded.read_titles(of, texts)
+            self.recorded.read_titles(blob for number in changed if (blob := self.entries[number].row.blob))
+        return changed
+
     def as_recorded(self, number: int, path: str) -> bool:
         """Whether the file at `path` has the text or the title of the entry's row, told with no read of the Ledger's
         history."""
@@ -335,7 +350,7 @@ def _given_elsewhere(git: Git, judgement: Judgement, absent: list[Row], default:
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
     blobs = tree.blobs(judgement.candidates)
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
-    strange = {number: path for number, path in bound.items() if not judgement.as_recorded(number, path)
+    strange = {number: path for number, path in judgement.edited(bound).items() if not judgement.as_recorded(number, path)
                and not recorded.holds(number, blobs[path]) and not recorded.has_title(number, recorded.title(blobs[path]))}
     gone = {row.number: registry.repo_path(row.locator) for row in absent}
     if not strange and not gone:
