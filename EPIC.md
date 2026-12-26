@@ -19,7 +19,7 @@ Status: running
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | built, main merged; its last run and its judge running | `--stray-build` | `34f6475e` |
-| 7. A file name that is no UTF-8: tests, then code | refused by its judge; tests completed (`a5436093`), a fresh builder repairs, on top of the gate's code | `--names-tests`, `--names-build` | |
+| 7. A file name that is no UTF-8: tests, then code | repaired: 69 tests green, 1,903 around them, none red; its judge looks again | `--names-build` | `7c40ed3a` |
 | 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
@@ -42,6 +42,10 @@ Stray copy: `engine/service.py` (status names the copies, plans refuse as the ac
 The notice before an export is built in this epic, with the gate's code: two sentences always printed when a view withholds something, the question only where a title of one word or in another case was seen, and with no terminal the same text, then the file (E3, E6, E7).
 
 A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
+
+## Found beside the pieces
+
+- `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
 
 ## Next step
 
