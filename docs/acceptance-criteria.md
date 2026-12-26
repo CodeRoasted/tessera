@@ -17730,22 +17730,30 @@ the withheld things alone, each form below written at each place below gives equ
     withheld Global entry has that name.
 - **What the plan names and does not refuse.** Under `redact`, with the withheld titles `Wedgewood` and
   `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
-  once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
-  too is not counted, and the export exits 0 where no place is refused. So is `PRIV-1`, its `title` `null`, with the
-  count of the lines that hold `PRIV-1a`, `PRIV-1st`, `PRIV-001b` or `aPRIV-1`, in code or not, and of none that holds
-  `PRIV-12`, `priv-1a`, `lib::PRIV-1a` or, of a shown Registry of prefix `XPRIV`, `XPRIV-1`. Under another policy the
-  list is empty.
+  once with its Address and its count, 2 and 1, and under `--json` in `unrefused`, each item with the keys `address`,
+  `title`, `file` and `lines`; a line that holds `Acquire Initech` too is not counted, and the export exits 0 where no
+  place is refused. So is `PRIV-1`, its `title` `null`, with the count of the lines that hold `PRIV-1a`, `PRIV-1st`,
+  `PRIV-001b` or `aPRIV-1`, in code or not, and of none that holds `PRIV-12`, `priv-1a`, `lib::PRIV-1a` or, of a shown
+  Registry of prefix `XPRIV`, `XPRIV-1`. With the withheld title `Close Lisbon: how we pay` of `PRIV-4`, it names
+  `Close Lisbon` in `title`, with the count of the lines that hold it and not the whole title, printed
+  `  PRIV-4  Close Lisbon (part of a title)  1 line`; it names no part of one word, none in another case, none after the
+  `:`, and none that is a shown node's title. Under another policy the list names no title, no part of one and no
+  Address. Under every policy, with `docs/priv/audit_log.md` withheld and `docs/pub/audit-log.md` shown, it names
+  `audit_log.md` once, in `file`, `address` and `title` `null`, with the count of the lines that hold `audit_log.md` or
+  `audit_log`, and of none that holds `audit-log.md`, `audit log` or `priv/audit_log.md`, the last refused; and it names
+  no file where a shown one is `docs/pub/audit_log.md`.
 - **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints, under
-  `notice[export]`, that no policy hides what a text says in its own words, and under `redact` that list with its
-  counts, under `withheld titles and addresses the text may still show:`, as `  PRIV-3  Wedgewood  2 lines` and
-  `  PRIV-1  with a letter joined to it  1 line`. Where the list is not empty, with standard input and output on a
-  terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another word, an
-  empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written, neither the
-  archive nor its manifest. Under `block`, `remove` and `allow`, and under `redact` with an empty list, it asks nothing
-  at a terminal and writes. With either one no terminal it asks nothing, prints the same to standard error, standard
-  output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and the record holds
-  `notice` and `unrefused`, an empty list where nothing was seen. An export that is refused, `--plan`, and a view that
-  withholds nothing print no such sentence and ask nothing, and the record of the last holds neither key.
+  `notice[export]`, that no policy hides what a text says in its own words, and that list with its counts where it is
+  not empty, under `withheld titles, addresses and files the text may still show:`, as `  PRIV-3  Wedgewood  2 lines`,
+  `  PRIV-1  with a letter joined to it  1 line` and `  audit_log.md  the name of a withheld file  3 lines`. Where the
+  list is not empty, with standard input and output on a terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or
+  `yes` it writes and exits 0; on `n`, another word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`,
+  and on an interrupt 130, no file written, neither the archive nor its manifest. Under every policy, with an empty list
+  it asks nothing at a terminal and writes. With either one no terminal it asks nothing, prints the same to standard
+  error, standard output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and
+  the record holds `notice` and `unrefused`, an empty list where nothing was seen. An export that is refused, `--plan`,
+  and a view that withholds nothing print no such sentence and ask nothing, and the record of the last holds neither
+  key.
 - **A declared name is no line to rewrite.** Under `redact`, `acquire-initech`, the slug of a withheld title, in the
   shown declared name `acquire-initech board` is listed once under `name`, its `field` `names`, its `path` and `line`
   `null`, and no place names the line of its row.

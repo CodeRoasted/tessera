@@ -81,13 +81,14 @@ citations per Scope, and any residue (section 6.7). It reads any tree, the worki
 and writes nothing. Run it before the first export of a view, and after you change its policy. `--json` prints the
 same plan as one JSON object.
 
-Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1) and,
-under `redact`, names each withheld title your text may still show, and each withheld Address it holds with a letter
-joined to it, such as `ADR-1a`, with its count of lines. Where it names one, at a terminal, it then asks
-`write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is refused `E-KB-CONFIRM`. With no terminal
-it says the same on standard error and writes. With `--json` the record holds it, in `notice` and `unrefused`, a list
-that is empty when nothing was seen, so a job can refuse by itself. Have a person read once what a job that publishes
-prints and the file it writes.
+Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1). It
+then names what it does not refuse and your text may still show, each with its count of lines: a withheld file whose
+name a shown file's equals but for a `-` or a `_`, such as `audit_log.md` beside `audit-log.md`; and, under `redact`,
+each withheld title, and each withheld Address that your text holds with a letter joined to it, such as `ADR-1a`. Where
+it names one, at a terminal, it then asks `write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is
+refused `E-KB-CONFIRM`. With no terminal it says the same on standard error and writes. With `--json` the record holds
+it, in `notice` and `unrefused`, a list that is empty when nothing was seen, so a job can refuse by itself. Have a
+person read once what a job that publishes prints and the file it writes.
 
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
@@ -138,10 +139,11 @@ What else the file tells depends on `dangling`:
   by Address or by name also shows its title.
 - **`redact` misses some words.** It finds a title only as you wrote it, or as a slug: not one of one word, with other
   capitals, with an ending, such as `Falcon Wings`, or with its accents dropped or its words joined, nor a part of one,
-  such as `Acquire Initech` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a
-  number apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or
-  text inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, and each
-  Address it saw with a letter joined to it, such as `ADR-1a`, and on how many lines: read those lines yourself.
+  such as `how we pay` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a number
+  apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or text
+  inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, the part of a
+  title before its first `:` when it holds two words or more, `Acquire Initech` here, and each Address it saw with a
+  letter joined to it, such as `ADR-1a`, and on how many lines: read those lines yourself.
 - **A path has forms that no policy finds**: one broken over two lines, and a last name that a shown file has too.
 - **No policy stops someone who hides a word on purpose.** The export helps an author who forgot, and a look-alike
   letter is enough to pass it.

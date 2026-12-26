@@ -778,9 +778,20 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `ADR-1st` or `aADR-1`: in one of the three readings, its prefix in its own case, or a former one, a `-` alone, and
     its number, leading zeros or not; and just before the prefix, or just after the last digit, a letter that has a case
     (categories Lu, Ll and Lt), whatever the word holds beyond. It is none after another repository's `::`, nor where
-    the longer prefix is itself a Registry's: `KBG-1` is no `BG-1`. In `--json` they are `unrefused`, each
-    `{"address", "title", "lines"}`, `title` `null` for an Address, in the graph's order, an Entry's Address before its
-    title. The export prints the same list before it writes (section 2.8).
+    the longer prefix is itself a Registry's: `KBG-1` is no `BG-1`. So is **the part of a withheld title before its
+    first `:`**, `Acquire Initech` of `Acquire Initech: how we pay`, when it holds two words or more and is no shown
+    node's title nor one the file says of itself: read as a title is, in its own case, on lines where the gate finds no
+    hit of the whole title.
+  - **Under every policy, that list also names a withheld file whose last name a shown file's equals but for what parts
+    its words**, `audit_log.md` beside `audit-log.md`, where no shown file has that very name in any case. It counts the
+    lines, with no hit of that file, where the name stands as the gate reads a path, with its extension, or without it
+    where it tells, and where what stands between its words is what stands there in the withheld name, as "written
+    whole" compares them: `audit-log.md` is no such line.
+  - In `--json` the list is `unrefused`, each item with four keys, `address`, `title`, `file` and `lines`: an Address
+    has `title` and `file` `null`, a title or its part, which stands in `title`, `file` `null`, and a file, named once
+    by its last name, `address` and `title` `null`. They stand in the graph's order, an Entry's Address before its title
+    and its title before the part, then the files, in the order of their code points. The export prints the same list
+    before it writes (section 2.8).
   - **A hit in a declared name or a row's key of a shown Entry is that name's**, listed under `name` with its field,
     `names` or `row`, and not as the line of the text that writes it: the way out is to exclude the Entry, and an edit
     of the line would be refused.
@@ -1375,9 +1386,11 @@ import them into the engine of a knowledge folder.
     view that does not need them takes the scope out of `open`.
   - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1; decided, not built). The export of
     a view that withholds anything, once nothing refuses it and before it writes, prints a notice of two sentences, then
-    under `redact` the list of section 2.5 where it is not empty, under
-    `withheld titles and addresses the text may still show:`, one line each, indented by two blanks, its three parts two
-    blanks apart: `PRIV-3  Wedgewood  2 lines`, and for an Address `PRIV-1  with a letter joined to it  1 line`:
+    the list of section 2.5 where it is not empty, under
+    `withheld titles, addresses and files the text may still show:`, one line each, indented by two blanks, its three
+    parts two blanks apart: `PRIV-3  Wedgewood  2 lines`, for a part
+    `PRIV-4  Acquire Initech (part of a title)  1 line`, for an Address `PRIV-1  with a letter joined to it  1 line`,
+    and for a file `audit_log.md  the name of a withheld file  3 lines`:
 
     ```
     tessr: notice[export]: No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" its title, written as words, may stay.
@@ -1424,8 +1437,9 @@ therefore still tells:
 - **what an author says of a withheld Entry in words of their own**;
 - **a title or a name in a form the gate does not look for**: a title of one word, or a title or a name in another case;
   one with an ending, `Falcon Wings`, with its words joined, `AcquireInitech`, or with its accents dropped; a part of a
-  title, `Acquire Initech` of `Acquire Initech: how we pay`; a name's slug, `falcon-wing`, but just after a `#`; the
-  title of a withheld Entry's section; and the title of a pending Entry, which the tree does not hold;
+  title, `how we pay` of `Acquire Initech: how we pay`, while the part before the first `:` is listed by `--plan` and
+  the export where it holds two words or more; a name's slug, `falcon-wing`, but just after a `#`; the title of a
+  withheld Entry's section; and the title of a pending Entry, which the tree does not hold;
 - **a number apart from its prefix**, the 2 of `ADR-1 and 2` or of `ADR No. 2`, an Address with a letter joined to it,
   `ADR-1a`, `ADR-1st` or `aADR-1`, which `--plan` and the export list, or, listed nowhere, `adr-1a`, `ADR 1a` and
   `2ADR-1`, and an HTML `id` that a withheld section holds, where shown text writes it;
@@ -1446,11 +1460,12 @@ therefore still tells:
 - **what an Entry was called before**: an older title, the one it was minted with included, since its Ledger row
   records a path and no title; and a path between two moves, which neither the tree nor the row says;
 - **some forms of a withheld path.** A last name that a shown file has too, or one that differs from it only by what
-  parts its words, is that file's name as well: `notes.md`, with `docs/pub/notes.md` shown, stays even in an `href` that
-  resolves to a withheld `docs/priv/notes.md`, unless a Citation covers it. So does a name that is one run, numbers
-  alone, or a prefix and a number, `rulings`, `2026-12-23` or `ADR-002`, with no extension and no `/` or `\` beside it,
-  or where a `-` or a `_` ties it to another word, `old-rulings.md`. So does a page that is the project's name, the
-  scope, a scope of `open` or a shown Registry's key. So does a path broken over two lines;
+  parts its words, which `--plan` and the export list, is that file's name as well: `notes.md`, with `docs/pub/notes.md`
+  shown, stays even in an `href` that resolves to a withheld `docs/priv/notes.md`, unless a Citation covers it. So does
+  a name that is one run, numbers alone, or a prefix and a number, `rulings`, `2026-12-23` or `ADR-002`, with no
+  extension and no `/` or `\` beside it, or where a `-` or a `_` ties it to another word, `old-rulings.md`. So does a
+  page that is the project's name, the scope, a scope of `open` or a shown Registry's key. So does a path broken over
+  two lines;
 - **the gaps between shown numbers**: `ADR-12` and `ADR-14` shown say `ADR-13` exists, though the reader answers
   `ADR-13` as never allocated; and a section's number the same;
 - **that something was withheld, and at how many places**: each `[withheld]`, and anywhere in the file the stamp's
