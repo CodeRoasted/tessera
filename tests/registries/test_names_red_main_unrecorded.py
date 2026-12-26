@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from support.exchanged import HOMES, SUBJECTS, Names, asked, at
+from support.exchanged import HOMES, SUBJECTS, Names, asked, at, document
 
 UNBOUND = "E-ENTRY-UNBOUND"
 TURN = {"old": "other", "other": "last", "last": "old"}
@@ -188,3 +188,39 @@ def test_after_several_changes_with_no_sync_main_is_refused_until_each_number_is
     assert names.ends(*sorted(active)) == ends
     names.commit("answered")
     names.lands("squash", ends)
+
+
+# -- one of the two edited, over a line that no sync has recorded --------------------------------------------------------
+
+ONE_EDITED = {"no-title": ("The cold store keeps it.\n", document(6)),
+              "one-title": ("# Untold\n\nThe cold store keeps it.\n", "# Untold\n\nA night shift is two people.\n")}
+UNKNOWN = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "check of the default branch finds nothing though DEC-5 names DEC-6's document and DEC-6 the edited one: the landed line "
+    "of the one that moved first, which no sync has recorded, hides the exchange"))
+
+
+@pytest.mark.parametrize("synced", [pytest.param(False, marks=UNKNOWN), True], ids=["unrecorded", "recorded"])
+@pytest.mark.parametrize("mover", [("DEC-6", "other", "old"), ("DEC-5", "old", "other")], ids=["the-other", "the-edited"])
+@pytest.mark.parametrize("kind", ONE_EDITED)
+def test_one_edited_page_exchanged_over_a_landed_line_leaves_main_refused(world, kind, mover, synced):
+    # refs: AC-28, ADR-5.2
+    """One of the two moved to `third.md` with its line; then DEC-5 and DEC-6 exchange names, DEC-5's document edited,
+    with no check."""
+    first, second = ONE_EDITED[kind]
+    names = Names(world, texts={"old": first, "other": second})
+    entry, home, still = mover
+    names.git("mv", at(home), at("third"))
+    names.service.relink(entry, at("third"))
+    names.commit("a move, with its line")
+    names.land("squash")
+    if synced:
+        names.git("checkout", "-q", "main")
+        names.service.sync()
+        names.commit("what sync wrote")
+    names.git("checkout", "-q", "-B", "work", "main")
+    swapped(names, {still: "third", "third": still})
+    names.append("third" if still == "old" else still)
+    names.commit("the exchange, unanswered")
+    assert refused_ids(names, "HEAD") == {"DEC-5", "DEC-6"}, "the branch is refused for both"
+    names.land("squash")
+    assert refused_ids(names, "default") == {"DEC-5", "DEC-6"}, names.ends(5, 6, tree="default")
