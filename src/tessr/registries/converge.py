@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, operand
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, in_next, operand
 from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -771,7 +771,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
                     f"the registry {owner}, no longer declared, whose ledger {ledger.ledger_ref(owner)} granted its ids")
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
-                    f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
+                    f"if it is that registry: declare it again in {in_next(owner, 'its table', lambda _: str(guard.table))}; if nothing cites that ledger's ids: "
                     f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "

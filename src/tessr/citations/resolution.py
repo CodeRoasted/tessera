@@ -621,10 +621,10 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     entry = judgement.entries.get(parsed.number)
     if entry is None:
         counter = judgement.head.counter if judgement.head is not None else registry.counter_start - 1
+        vacant = vacant_next(state, registry, judgement)
         raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, resolve_unknown(registry, counter, parsed.number),
-                   resolve_expected(registry, counter, parsed.number), parsed.entry_id,
-                   unknown_next(state, registry, judgement.head, parsed.number, fetched,
-                                vacant_next(state, registry, judgement), asked=address_text, verb=verb))
+                   resolve_expected(registry, counter, parsed.number), vacant_found(registry, parsed.entry_id, vacant),
+                   unknown_next(state, registry, judgement.head, parsed.number, fetched, vacant, asked=address_text, verb=verb))
     base = {"address": str(parsed), "id": parsed.entry_id, "registry": registry.key, "tree": tree.label}
     if entry.state == RETIRED:
         found = {**base, "state": RETIRED, "reason": reasons(registry).get(parsed.number, ""), "path": entry.path}

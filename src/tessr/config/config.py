@@ -892,7 +892,7 @@ def _default_branch_rule(reg: dict[str, Any] | None, flagged: set[str]) -> list[
                            "no key default_branch beside a non-empty allocator.remote",
                            f"default_branch = {describe(project['default_branch'])}",
                            f"remove project.default_branch from [project]: in remote mode the default branch is the "
-                           f"branch {head_ref(remote)} names", "additionalProperties", path=REGISTRIES_FILE)]
+                           f"branch {head_in_next(remote)} names", "additionalProperties", path=REGISTRIES_FILE)]
     return []
 
 
@@ -1901,7 +1901,7 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     for error in errors:
         if error.location == f"{REGISTRIES_FILE}#project.default_branch" and remote:
             error = replace(error, next=f"remove project.default_branch from [project] in the same commit: in remote "
-                                        f"mode the default branch is the branch {head_ref(remote)} names")
+                                        f"mode the default branch is the branch {head_in_next(remote)} names")
         elif error.location == f"{REGISTRIES_FILE}#project" and "default_branch" in error.message and not remote:
             error = replace(error, location=f"{REGISTRIES_FILE}#project.default_branch",
                             next=f"to move to remote {_remote_in_next(name)}, set allocator.remote = "
@@ -1953,6 +1953,10 @@ def validate_worktree(git: Git) -> DesiredState:
 def head_ref(remote: str) -> str:
     """The ref where a clone records `remote`'s HEAD, which names the remote's default branch."""
     return f"refs/remotes/{remote}/HEAD"
+
+
+def head_in_next(remote: str) -> str:
+    return in_next(head_ref(remote), "the remote's HEAD")
 
 
 def set_head_next(remote: str) -> str:

@@ -63,7 +63,7 @@ from .. import quantity
 from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredNewer, DesiredRefused, DesiredState, Registry, head_pointers,
-                             cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
+                             cleared_on, first_committed, half_move, head_in_next, head_ref, recorded_head, bump_in_flight, format_context,
                              in_hook, load_desired, locate_coordinate, DefaultUnlocated, fetch_and_record_next,
                              worktree_files,
                              readable_at, reads_schema, registries_at, rewrite_prefix, rules_changed_since, state_from, unreadable, untracked_links,
@@ -1856,7 +1856,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
                            f"{moving} names another default branch than the remote's HEAD", old.default_branch,
                            str(now["project"].get("default_branch")),
                            f"set project.default_branch to {branch_in_next(old.default_branch, quoted)}, the branch "
-                           f"{head_ref(old.remote)} names", path=REGISTRIES_FILE)]
+                           f"{head_in_next(old.remote)} names", path=REGISTRIES_FILE)]
     return old
 
 
