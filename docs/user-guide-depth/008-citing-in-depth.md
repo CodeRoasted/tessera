@@ -1313,11 +1313,14 @@ O is told in one of four ways:
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
 neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
 it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved is not checked.
+With more than 32 heads, none is read, and the notice gives the command that asks for each branch.
 `git restore` and `git checkout HEAD -- .` do not remove the file.
 
 The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
 written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
-says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
+says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself. Git can also
+leave there the message of a commit that was itself a squash. It is then read the same way, so the notice, or the
+finding of a number's document, can come for a squash that you did not make.
 
 The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_MSG` stands (UGD-7.3). A commit of a part
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new

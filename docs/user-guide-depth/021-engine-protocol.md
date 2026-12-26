@@ -996,7 +996,7 @@ verdict is `exit`.
 | `"untracked_links"` | C5 left a link unjudged under `links.untracked` (UGD-7.2) |
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
-| `"first": {"next"}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3) |
+| `"first": {"next", "branch"?}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3). `branch` is the Default branch's name, only where `next` says `the branch named above` in its place |
 | `"rewritten"` | a work that git wrote again has something to say beside its findings (section 16.3) |
 
 ### 16.3. `"rewritten"`, and `POST /v1/rewritten`
@@ -1013,6 +1013,7 @@ only when it applies:
 | `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
 | `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
 | `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
+| `"works"` | how many heads a squash has, where they are more than 32 and none is judged |
 | `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
 | `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
 
