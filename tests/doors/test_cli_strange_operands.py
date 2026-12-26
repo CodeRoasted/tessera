@@ -104,7 +104,7 @@ def _a_row_renamed(world, repo):
 
 
 def _a_new_name(world, repo):
-    edited(repo, NAMES, lambda text: text + "| Engine room | a place |\n")
+    edited(repo, NAMES, lambda text: text + "| Engine | a place |\n")
 
 
 CASES = {
@@ -144,7 +144,7 @@ def test_the_command_that_names_a_file_of_the_root_takes_its_name_as_a_name(worl
     world.git(repo, "add", "-A")
     (place, step), = findings(world, repo, code).items()
     command, = commands(step, verb)
-    assert re.search(r""" ["']?-(?!-)""", command), f"{command!r} names no file of the root"
+    assert re.search(r""" ["']?(:\(literal\))?-(?!-)""", command), f"{command!r} names no file of the root"
 
     def pasted(line: str) -> str:
         done = run_bounded(["sh", "-c", line], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
