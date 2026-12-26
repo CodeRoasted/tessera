@@ -1564,7 +1564,7 @@ def quoted(word: str) -> str:
 
 
 _UNSEEN = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
-"""The categories of the characters that no line of Tessera's holds: a control or a format
+"""The categories of the characters that no line of Tessera's holds (ADR-26.2.24.14): a control or a format
 character, a separator of lines or paragraphs, and a byte that is no UTF-8, as Python holds it."""
 UNTYPED = "rename what is written above with an escape, then run the command again"
 """The whole `next:` whose command would hold a name that a line cannot show."""
@@ -1652,7 +1652,7 @@ _MARKS = 3
 
 
 def _repeated(text: str) -> bool:
-    """Whether the words of a `next:` may repeat `text`, which a stranger may have written: what it
+    """Whether the words of a `next:` may repeat `text`, which a stranger may have written (ADR-26.2.24.14): what it
     holds is listed, since nobody lists every character that looks like a quote, a colon or a space."""
     if any(run in text for run in ("''", "&&", ": ")) or text.endswith(":") or _IGNORABLE.search(text):
         return False

@@ -1849,7 +1849,7 @@ class Git:
 
 
 MOST_WORKS = 32
-"""The most heads of a squash that are judged, each at the cost of git processes of its own."""
+"""The most heads of a squash that are judged, each at the cost of git processes of its own (ADR-6.2)."""
 APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 """What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
 applies."""
@@ -2192,7 +2192,7 @@ def read_private(path: Path) -> bytes | None:
 def read_message(path: Path) -> bytes | None:
     """The bytes of `path`, a file in which git keeps the text of a commit not made yet; None where nothing stands there. The
     one reader of `SQUASH_MSG` and `MERGE_MSG`: it follows no link there and waits for no writer, and what is no ordinary
-    file is refused."""
+    file is refused (ADR-6.2)."""
     found = ""
     try:
         data = read_regular(path)

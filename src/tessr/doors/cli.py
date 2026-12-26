@@ -4439,11 +4439,11 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 LACKED_NAMED = 5
-"""The most commits a clone lacks that the notice of a squash names."""
+"""The most commits a clone lacks that the notice of a squash names (ADR-6.2)."""
 
 
 def many_works_notice(works: int, paint: _Paint) -> str:
-    """The notice of a squash with more heads than are judged."""
+    """The notice of a squash with more heads than are judged (ADR-6.2)."""
     return (f"tessr: {paint.notice('squash')}: this squash takes {works} separate works, more than {MOST_WORKS}: neither the "
             "citations it moved nor the documents of its numbers are checked against them\n" + paint.next(
                 "ask for each branch that you squashed: tessr check --tree staged --was <branch>", "  "))
