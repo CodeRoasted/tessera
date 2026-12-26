@@ -837,7 +837,10 @@ guessing which file a vanished one became.
     - a document with no title, or that shares one, whose names change twice, each change recorded by `tessr sync`, and
       that is edited with the second. A branch that cited one of its sections before both, then merges the default
       branch, can get one `E-CITE-IDENTITY` for a section that nobody edited. No number is wrong: `tessr fix confirm`
-      of that Address answers it.
+      of that Address answers it;
+    - a row written on a branch between two changes of names that both move the document it cites, then landed by a
+      merge commit: `check` is green on the branch and asks about the row on the default branch, though nobody edited
+      its section. Write a word more in that row, or land the branch by a squash or a rebase.
   - **A File registry is outside this rule.** A row's key is its identity (UGD-9.5), so its `relink` lines are read one
     by one.
   - **The cost.** The record is read in one request for a Registry. It is kept in the Derived index under the Ledger's

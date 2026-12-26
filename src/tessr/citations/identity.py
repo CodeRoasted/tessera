@@ -50,6 +50,7 @@ from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
+from ..registries.changed_names import ChangedNames, changed_names
 from ..registries.entries import EntryState, Judgement, judge, recorded_file
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
@@ -2271,7 +2272,27 @@ class CitationJudge:
             self._ask_repaired(verdicts, entries, tree, judgements, rewriting, old, moved)
         if old.alike:
             self._say_alike(old.alike, judgements, entries, rewriting)
-        return Report(verdicts, [], readings)
+        return Report(self._mergeable(verdicts, [entry for *_, entry in attributed], judgements), [], readings)
+
+    def _mergeable(self, verdicts: list[Verdict], entries: list[_Entry], judgements: dict[str, Judgement]) -> list[Verdict]:
+        """`verdicts`, each refusal of a Citation of an Entry whose path holds the document of another until the default branch is merged
+        (`ChangedNames.behind`) put as that merge, with no rewrite: it was read in the other document."""
+        names: dict[str, ChangedNames] = {}
+        out = []
+        for verdict, entry in zip(verdicts, entries, strict=True):
+            key, number = entry.registry.key, entry.relinked.number
+            refused = verdict.diagnostic is not None or verdict.kind == OUTSIDE and verdict.citation.address not in entry.nodes
+            if refused and key not in names:
+                names[key] = changed_names(self.git, self.index, judgements[key], self.state.coordinate, self.state.default_ref)
+            if not refused or not names[key].behind(number):
+                out.append(verdict)
+                continue
+            citation, ref = verdict.citation, self.state.default_ref
+            out.append(Verdict(citation, ASKED, diagnostic=Diagnostic(
+                "E-CITE-STALE", citation.location, f"{citation.address} cannot be read in this branch: {ref} gave the document "
+                f"of {entry.entry_id} another name since the branch forked", f"the document of {entry.entry_id}",
+                f"another document at {judgements[key].entries[number].path}", names[key].merge_next, path=citation.path)))
+        return out
 
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],
                 attributed: list[tuple[Citation, str, _Entry]], verdicts: list[Verdict]

@@ -173,8 +173,6 @@ def test_rows_written_between_two_changes_of_names_land_with_nothing_to_confirm(
     assert rows.found("default") == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="behind an exchange that main recorded, DEC-6 is read at the "
-                   "name that DEC-5's document has on the branch: fix moves the row of DEC-6 by the sections of DEC-5")
 def test_fix_on_a_branch_behind_an_exchange_moves_no_row_of_the_other_document(world):
     # refs: AC-28, ADR-5.2, ADR-6.2
     rows = Rows(world)

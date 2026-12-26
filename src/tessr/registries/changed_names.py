@@ -180,6 +180,11 @@ class ChangedNames:
         """The `next:` of the misplaced entry `number`, None for any other."""
         return self._next(number) if number in self.misplaced else None
 
+    def behind(self, number: int) -> bool:
+        """Whether the default branch gave the document of the entry another name since the judged branch forked: this tree
+        holds the document of another at the entry's path, and the merge of that branch alone answers it."""
+        return number in self.misplaced and self._behind(self.misplaced[number])
+
     def asks(self, number: int, path: str) -> bool:
         """Whether the change of names needs the `relink` line of entry `number` to `path`, now or once the name it
         waits for is free."""
@@ -617,10 +622,13 @@ class ChangedNames:
         return frozenset([*(path for _, path in moves.adopts), *(path for _, _, path in moves.named_drafts)])
 
     def _behind(self, turn: Turn) -> bool:
-        """Whether the default branch moved a document of `turn` that the judged tree holds where their fork held it."""
-        blobs, files = self.reading.blobs, self.reading.files
-        return any(blob == blobs.get(path) != files.get(path)
-                   for path, blob in self.reading.forked(_ordered(turn.moved.values())).items())
+        """Whether the default branch moved a document of `turn` that the judged tree holds, edited or not, where their fork
+        held it."""
+        blobs, files, owner = self.reading.blobs, self.reading.files, self.judgement.recorded.owner
+        forked = self.reading.forked(_ordered(turn.moved.values()))
+        return any(blob == blobs.get(path) != files.get(path) for path, blob in forked.items()) or any(
+            path in forked and owner(forked[path]) == number and (path not in files or owner(files[path]) not in (None, number))
+            for number, path in turn.moved.items())
 
 
 def changed_names(git: Git, index: DerivedIndex, judgement: Judgement, coordinate: str | None,

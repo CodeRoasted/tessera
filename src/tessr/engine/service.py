@@ -3259,7 +3259,8 @@ class Service:
         Nothing is committed, staged or
         written to a ledger: `next` stages each file the act wrote, and each path whose change a rewrite it wrote
         follows (`Rewrite.follows`) while its working-tree file differs from the index (`_unstaged`), in path order, so that `check
-        --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan. `was`, as
+        --tree staged` and the commit hook judge them as written; when it wrote none, as on a plan, the merge that a finding
+        it leaves waits for (ADR-5.2), else None. `was`, as
         `check` reads it."""
         told = told_by_hand(self.git, was)
         named = [self._fix_path(path) for path in paths or []]
@@ -3279,8 +3280,9 @@ class Service:
         written = [] if plan_only else list(after)
         staged = sorted({*written, *self._unstaged(follows)} if written else written,
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
+        merge = next((error.next for error in judged.errors if error.next.startswith("git merge ")), None)
         return {**outcome, "plan": plan_only, "written": written,
-                "next": landings.stage(staged) or None}
+                "next": landings.stage(staged) or merge}
 
     def _outside_debt(self) -> Callable[[str], bool]:
         """Whether a path is outside the files the working tree's `citations.debt` lists, the scope of a `tessr fix`
