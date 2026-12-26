@@ -47,7 +47,8 @@ since its Ledger was never fetched.
   most its length and its depth, which section 2.1 bounds.
 - **A pattern** of the configuration is matched against a path in time bounded by the product of their lengths, with no
   backtracking. So is a list of patterns. The paths of a storage's `include` are each matched against the patterns of
-  its `exclude`, so that pair costs the product of the two lists, and the eight times above do not hold for it.
+  its `exclude`, so that pair costs the product of the two lists, and the eight times above do not hold for it. Section
+  2.4 bounds both.
 - **The answer** is linear too. What several items of one answer would each say of one line, the first of them says, in
   line and column order. Each later one has `same_as`, the `<line>:<column>` of the first in the same file.
   - **The directives that take out one line**: the later ones have `unread` empty, and each has the verdict it would
@@ -107,6 +108,10 @@ UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
 Every TOML file that `tessr` reads goes through one function. It has one refusal for a file that does not parse,
 `E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
 another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key.
+
+**A list of patterns or paths**, `citations.debt` aside, holds at most 128,000 characters in all its strings, and so do
+the `include` and the `exclude` of one storage together, since each is compared with the other. More is
+`E-CONFIG-SCHEMA` at the key, for the two at the longer, and nothing in them is read.
 
 ### 2.5. A failure to read one file is that file's
 

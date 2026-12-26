@@ -17736,6 +17736,9 @@ brief ADR-1` exits 0 unless the clause says otherwise.
   each parse.
 - Each key of `.tessera/registries.toml` given in turn a list, a table, a number, a boolean and a string that it does
   not take: `check`, `brief` and `status` are refused, with `E-CONFIG-SCHEMA` at that key.
+- A list whose strings hold 128,001 characters, in each key that takes patterns or paths, and an `include` and an
+  `exclude` of one storage that hold as many together: `check`, `brief` and `status` are refused `E-CONFIG-SCHEMA` at
+  that key, for the two at the longer. With 128,000 each is read, and so is a `citations.debt` of 128,001.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
   `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
   refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
