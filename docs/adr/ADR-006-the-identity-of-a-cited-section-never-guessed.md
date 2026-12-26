@@ -28,9 +28,11 @@ stopped for editing a section nobody cites.
     - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
       ends on a wrong item unasked, but for a row written by another branch's numbers and for three merges (below). Two
       changes in one commit can read as another one: the silent cases below.
-  - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out. A line of
-    the tree is `HEAD`'s when the two are alike, in one file. The last element of a JSON list has no comma, so it is not
-    alike to those above it. Each section that `HEAD`'s line cites is followed from `HEAD` to the tree.
+  - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out, and with
+    it any `,`, `;` or `.` that ends the line. So the last element of a JSON list, which has no comma, is alike to those
+    above it, and stays so once a row follows it. What is said below of a line's bytes leaves these marks out, and a
+    line rewritten keeps its own. A line of the tree is `HEAD`'s when the two are alike, in one file. Each section that
+    `HEAD`'s line cites is followed from `HEAD` to the tree.
 
     A renamed file is the same file, whether the rename is committed, staged or in the working tree: where the older
     version does not hold a file's name, git's rename detection between the two says which file it was. Tessera gives
@@ -96,9 +98,9 @@ stopped for editing a section nobody cites.
 
     ```
     tessr: error[E-CITE-STALE]: notes.md:1:5: DEC-1.2 is "Two." now, and in HEAD this line cites "Alpha.", which is at DEC-1.3 now: nothing tells which one it means; expected DEC-1.3, found DEC-1.2.
-      next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds
-    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether these 3 lines were repaired since HEAD; expected a line that tells, found DEC-1.1.
-      next: on each of these 3 lines, write the address you mean and a word that no such line holds
+      next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds; where the file takes no word: commit without this line, then write it again
+    tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether these 3 lines were repaired since HEAD, where such lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3 now; expected a line that tells, found DEC-1.1.
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds; where the file takes no word: commit without them, then write them again
     ```
 
     For a row that waits, on a pending change and on a commit:
@@ -113,16 +115,22 @@ stopped for editing a section nobody cites.
 
     ```
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether commit 5f1c2d3a4b5e (Claudia) repaired these 3 lines; expected a line that tells, found DEC-1.1.
-      next: on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without them, then write them again
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether commit 5f1c2d3a4b5e (Claudia) repaired this line; expected a line that tells, found DEC-1.1.
-      next: on this line, write the address you mean and a word that no such line holds, in a new commit
+      next: on this line, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without it, then write it again
     ```
 
     - **The answer is in the file.** A line with a word that no such line holds is alike to none, so it is the author's
       own, here and in every clone.
     - **Rows are answered in one edit,** and nothing is asked after it. The `next:` gives their number. For one row on a
-      pending change it says `on this line, write the address you mean and a word that no such line holds`, and the
-      message `whether this line was repaired since HEAD`.
+      pending change it says `on this line, write` and the same words, and the message `whether this line was repaired
+      since HEAD`.
+    - **The message says what the rows cited.** On a pending change that is no merge, it names the sections that the
+      lines alike of `HEAD` cite in this Entry and that have moved: each once, in the order of these lines, with its
+      Address now, the first three, then `and 2 more`. In a merge and on a commit it names none.
+    - **Where the file takes no word,** as in JSON, the rows are taken out in one commit and written again in the next.
+      No line of `HEAD` is then alike to them, or the others have not moved, so they are new and mean what their Address
+      holds. A squash of the two commits is asked about again.
   - **Once committed, the history tells.** A line of `HEAD` means what these rules give it from commit to commit, each
     version of the file read against the file in each parent of its commit. Blame follows bytes, and a repair gives a
     row the bytes of its neighbour, so blame's commit can be the neighbour's. Its answer is kept as a short cut, where
@@ -154,11 +162,10 @@ stopped for editing a section nobody cites.
       repaired, are this row's.
     - The side that went on is believed. What a parent says rests on the commit that wrote the row it speaks of. It is
       set aside where another parent holds that commit and says another section by a commit that the first does not
-      hold. Where each of the two holds the other's commit, neither is set aside. The older row is kept all the same
-      where the merge can hold it as it was: the other section stood in its parent too, and each row that this parent
-      holds for it, if any, is another row of the merge. So an author who takes the old rows of one side whole, over the
-      repair of the other, is asked. It is not kept where the merge's lines alike are all the other parent's and its own
-      parent rewrote none of them since the two parted, for git gives these with no conflict.
+      hold. Where each of the two holds the other's commit, neither is set aside.
+    - A parent that can tell its row is set aside so only where the merge's lines alike are all the other parent's, and
+      it rewrote none of them itself since the two parted: git gives these with no conflict. Elsewhere the author of the
+      merge can have chosen the row. So one who takes the old rows of one side, over the repair of the other, is asked.
     - One section said, by a parent that can tell, is the meaning. Two sections are asked about, and so is a row that no
       parent can tell, or one that a parent holds with a question left.
     - Where no parent says anything of a Citation in a line that one of them holds alike, the merge's author wrote it,
@@ -209,6 +216,12 @@ stopped for editing a section nobody cites.
       other writes both rows for Beta, then exchanges the two items and repairs, 1.1, 1.1. Git gives 1.2, 1.1, 1.1 with
       no conflict. The row 1.2 was added for Beta, and reads as Alpha's, repaired. To tell it, the rows would have to be
       read where the two sides parted too.
+    - **A merge mixes, by hand, the rows of two sides that each moved items.** From two rows, one side inserted an item
+      and added a row, and the other exchanged two items and added a copy of a row. The author wrote four rows, some of
+      each side. One was asked about; once it was answered, another read as an ordinary repair, and was wrong. It came
+      once in the lists that the tester drew, and no shorter case of it was found.
+    - **Main is merged into a branch older than the adoption.** While the merge is in progress on that branch, a row it
+      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
@@ -216,11 +229,12 @@ stopped for editing a section nobody cites.
     **One change can read so too: a row written by the numbers of another branch.** Main moves an item, and a branch
     that does not hold the move writes a row for it, or gives a row another Address. A merge keeps the branch as a
     parent, and tells. A squash, a rebase, a cherry-pick or a patch leaves a commit where the item stands at one place
-    before and after, and the row reads as an author's choice. So it does where the author answers a conflict there with
-    the branch's old row, over the Default branch's repair. A question there would meet every row that an author adds.
-    For a squash, the way out is on the branch: before it, merge the Default branch into the branch, run `tessr fix` and
-    answer what is asked, and do it again if the Default branch moves. For the three others, the author checks the rows
-    they add, and each conflict answered.
+    before and after, and the row reads as an author's choice, unless `check` is told the tip that the work had before
+    (below). A squash made by the host, a cherry-pick and a patch tell it nothing. So it does where the author answers a
+    conflict there with the branch's old row, over the Default branch's repair. A question there would meet every row
+    that an author adds. For a squash by the host, the way out is on the branch: before it, merge the Default branch
+    into the branch, run `tessr fix` and answer what is asked, and do it again if the Default branch moves. Elsewhere,
+    the author checks the rows they add, and each conflict answered.
 
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
@@ -264,6 +278,10 @@ stopped for editing a section nobody cites.
       row out beside an insertion is asked: he commits one, then the other.
     - **The order of the rows, where a list reads as both.** An author who sorts a repaired list and adds a row would
       have his rows moved.
+    - **The mark that ends a line as a part of its shape.** From the JSON rows 2, 1, Alpha is taken out with its row.
+      The row 2 became the last, read as new writing, and stayed 2, wrong and green. In the tester's model, 108 of 4,021
+      changes of a JSON list ended wrong so, and none of 4,190 of a list with no such mark. The price: two rows of a
+      JSON list whose items are exchanged are asked about, as in any other list, where `tessr fix` wrote both right.
   - **What breaks if this is wrong.** An author who does what `next:` says, twice, sends a sentence or a list to the
     wrong items, and every check is green. With a guess where nothing tells, `tessr fix` moves a right line.
 - **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
@@ -321,9 +339,11 @@ stopped for editing a section nobody cites.
     - Where they are not as many, because a line alike was added, dropped or put in another file, the rule judges
       no line of that shape in that file, but for one that an earlier commit of O's own wrote. A sentence is mostly
       alone in its shape, so this reaches lists and tables of bare ids.
-    - W is the commit that blame names in O, as in the merge. Where the branch itself repaired lines alike before it was
-      rewritten, blame can give one the commit of its neighbour. A wrong line then passes, or a right one is refused, in
-      the merge too.
+    - W is the commit that the rule of a pending change (above) credits the line to in O, as in the merge: the one that
+      blame names, or the one that the history of the file gives, where the branch itself repaired lines alike before it
+      was rewritten. By blame alone, a repaired row had the commit of its neighbour: in 2 of 187 histories drawn, a
+      wrong row passed, or `tessr fix --was` moved a right one. A line that O leaves asked about is not judged, and the
+      notice below is due.
     - A row alike that a merge of O's own wrote is that merge's, whatever blame names: in as many rows, each parent of
       the merge holds another at its place. The rebase drops that merge, so nothing left in N says what its rows meant.
     - One line alike dropped and another added in the same work leave as many. The match can then be wrong, and `check`
@@ -387,7 +407,8 @@ stopped for editing a section nobody cites.
       - Such a row passes in silence where a line added or dropped makes the two as many again, and where the squash
         changes no line of that shape.
     - **An old work that cites more than one section there** (above) is another reason: `1 line is not checked: the
-      history of 27c950ae529a cites more than one section on it`, `on each` for several lines.
+      history of 27c950ae529a cites more than one section on it`, `on each` for several lines. A line that O leaves
+      asked about gives the same.
     - **A line that is back, and that no earlier commit accounts for** (above), is another: `2 lines alike are not
       checked: one of them is back as an earlier commit of 27c950ae529a wrote it`, or `1 line alike is not checked: it
       is back as an earlier commit of 27c950ae529a wrote it`.
@@ -567,6 +588,10 @@ stopped for editing a section nobody cites.
 
     A line so written is the author's, and every check then reads it in the tree where it is right. The notice is due
     for each such line, where the check told nothing gives `E-CITE-STALE`, `E-CITE-IDENTITY` or `E-CITE-DROPPED` there.
+    Where the check told nothing asks about the line (above), as after a rebase that folded a repair and an added row
+    into one commit, the notice reads `but every later check asks about it: nothing in your rebase tells which section
+    it means`, with the same `next:`. Where the check told O gives a finding on such a line, the second half of the
+    choice is what answers that question: `if you meant "New.": add to this line a word that no such line holds`.
   - **A squash is told, then refused; a rebase is told.** Git runs the `post-merge` hook once a squash is staged, and
     asks the commit hook before it is committed. It asks none before it moves a branch at the end of a rebase, and runs
     `post-rewrite` once the rebase is made.
@@ -578,9 +603,16 @@ stopped for editing a section nobody cites.
     back, is his writing in N, so the rule gives no finding where the merge, which knows the line's own commit, refuses
     it (AC-243, case (c)). A line put in another file since O, alone and not with its whole file, is also read as his
     writing there, and no notice says so.
+  - **Where it gives more than the merge.** The Default branch and the branch each add a row for one item, which the
+    Default branch moved: `- DEC-1.2` there, and `- DEC-1.1` here. The merge holds both rows, and the branch cannot tell
+    its own, as it was or as repaired, so `check` asks about the row `- DEC-1.1` (above). Told O, the row `- DEC-1.1` is
+    O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
+    git says, so neither answer changes. The merge asked about such rows in 26 of 271 histories drawn. The told check
+    read none of them wrong, and left one not judged, which the notice named. In one more, the told check asked about a
+    row of the Default branch that the merge repaired.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
-    of a finding can differ from the merge's. Its code and its expected value are the same, but
-    for a section edited, then renamed (below).
+    of a finding can differ from the merge's. Its code and its expected value are the same, but for a section edited,
+    then renamed (below), and for a row that one of the two asks about.
   - **What it does not reach, until someone gives `--was`.** The lines are read from N as it stands, green, and the
     command judges them, for as long as the clone holds the old commits:
 

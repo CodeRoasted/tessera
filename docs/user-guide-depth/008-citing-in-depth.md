@@ -1265,13 +1265,11 @@ Each of these writes your lines again, in commits whose history no longer holds 
 - the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.
 
 A line is one of O's by its place among the lines alike, never by its bytes alone, since the repair of `- DEC-1.1`
-writes the bytes of the row `- DEC-1.2`. Two lines are alike when they differ only in the Addresses of sections they
-hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
+writes the bytes of the row `- DEC-1.2`. Two lines are alike here when they differ only in the Addresses of sections
+they hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
 commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
 dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
-added leave as many: the question can then come for a line you have just written. When your branch itself repaired lines
-alike before the rebase, blame can give one the meaning of its neighbour. A wrong line can then pass, or a right one be
-refused, as in the merge.
+added leave as many: the question can then come for a line you have just written.
 
 A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
 as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
@@ -1299,7 +1297,9 @@ finding there and prints a `notice[rewrite]` that names the line. Write that lin
 every later check then reads it as it stands.
 
 A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
-the same work refuses it, and `check` told O does not.
+the same work refuses it, and `check` told O does not. When your Default branch and your branch each add a row for one
+item that moved, the merge asks about your row. `check` told O knows that the row is yours, and `tessr fix --was`
+repairs it.
 
 O is told in one of four ways:
 
@@ -1400,10 +1400,11 @@ with `fetch-depth: 0` (UG-11).
 #### 3.2.8. A line whose Addresses alone changed
 
 `tessr check` and `tessr fix` compare your tree with `HEAD`, never with what an earlier command left. Two lines are
-alike when they are equal once each Address of a section is taken out. A line of your tree that is alike to a line of
-`HEAD` in the same file is that line, and each section it cited in `HEAD` is followed to your tree. A file you renamed
-with `git mv` is the same file, unless you also changed more than half of it. So a file whose one line changed is a new
-file, and nothing is asked: commit the rename first. A file renamed without git is new until `git add`.
+alike when they are equal once each Address of a section is taken out, and any `,`, `;` or `.` that ends the line. So
+the last element of a JSON list, which has no comma, is alike to those above it. A line of your tree that is alike to a
+line of `HEAD` in the same file is that line, and each section it cited in `HEAD` is followed to your tree. A file you
+renamed with `git mv` is the same file, unless you also changed more than half of it. So a file whose one line changed
+is a new file, and nothing is asked: commit the rename first. A file renamed without git is new until `git add`.
 
 A line that no other line of the file is alike to is read Citation by Citation:
 
@@ -1428,8 +1429,8 @@ Any row beyond these is one you added.
 
 To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
 In a data file such as JSON, where a word would change a value, take out the rows asked about, commit, then write them
-again with the Addresses you mean, and commit. The last element of a JSON list has no comma, so it is not alike to those
-above it, and is read by itself.
+again with the Addresses you mean, and commit. Merge that branch without a squash, which would make one commit of the
+two and be asked about again. The message names the sections that such lines of `HEAD` cite, and where each is now.
 
 A commit is read by blame. A line that blame refuses, or that may have taken the bytes of another row since, is read by
 this rule, each commit against its parent, and the message then names the commit. Answer in a new commit. A squash that
@@ -1440,7 +1441,8 @@ the sides say it means, and the side that rewrote it since the two parted is bel
 `tessr check` asks, even where git merged the line with no conflict. When git merged a repaired row and an added row
 into one, that row is asked about: answer it, and write the lost row again. A line you make in a merge from the Address
 of one side and the words of the other is asked about when its Address held another section on one of the sides than it
-holds in the merge, unless it is also the other side's own line, as it was or repaired: check that one yourself.
+holds in the merge, unless it is also the other side's own line, as it was or repaired: check that one yourself. Read
+again, too, a list whose rows you mixed by hand from two sides that each moved items.
 
 Two merges say nothing, and git reports no conflict on the lines. Look at them yourself:
 
@@ -1461,9 +1463,10 @@ and commit before the next. These are yours to look at:
 - You commit a line past the hook while it is asked about.
 
 A squash, a rebase, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your
-Default branch keeps the branch's number, and nothing in the commit tells. Before a squash, merge the Default branch
-into the branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a rebase,
-a cherry-pick or a patch, check the rows it adds yourself, and each conflict that you answered.
+Default branch keeps the branch's number, and nothing in the commit tells. In your own clone, Tessera's hooks tell
+`check` what a rebase or a squash rewrote (section 3.2.2.1). Before a squash on your host, merge the Default branch into
+the branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a rebase, a
+cherry-pick or a patch, check the rows it adds yourself, and each conflict that you answered.
 
 ### 3.3. How a cited section is followed from commit to commit
 

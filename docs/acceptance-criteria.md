@@ -705,11 +705,11 @@ candidate listed in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that 
 `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
-condition, of `E-CITE-STALE` for a line of `HEAD` with no other alike that `check` cannot place (AC-draft-e3d8c0-1),
-which holds exactly two too, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one
-action per number, each with its condition; the judge is proven first on one planted text per pattern, each refused, and
-on a planted one-action text, passed. A `next:` whose action is a command that runs as printed is that command line
-alone.
+condition, of `E-CITE-STALE` where `check` asks which section a line means (AC-draft-e3d8c0-1), which holds three for a
+line with no other alike and two for a row, the last of each after `where the file takes no word:`, and of
+`E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number, each with its
+condition; the judge is proven first on one planted text per pattern, each refused, and on a planted one-action text,
+passed. A `next:` whose action is a command that runs as printed is that command line alone.
 
 Every suggestion of a refusal is printed on its own line, `  did you mean:
 <item>`. On a fixture where `tessr brief` and `tessr resolve` are each refused with three address suggestions, each
@@ -17343,9 +17343,14 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
 - **Over random histories**, `main` and the branch each insert, delete, swap and reword items of two lists, and the
   branch cites them, each time by the Address its own tree gives. The branch is landed by a merge, and by a rebase of
   its commits or of one squashed commit. Wherever the two trees are equal, the told check of the rebase and the check of
-  the merge give the same codes and expected values; `found` can differ.
+  the merge give the same codes and expected values; `found` can differ. The author of the branch repairs his own rows
+  too, and the told check refuses no row that names what he meant.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
+  - So is a row that one of the two asks about (AC-draft-e3d8c0-1), as where `main` and the branch each add a row for
+    one item that `main` moved: `main` holds `- DEC-1.2`, O holds `- DEC-1.1`, and the tree both. The merge asks about
+    the row `- DEC-1.1`. The told check gives its finding, expected `DEC-1.2`; `tessr fix --was <O>` writes `DEC-1.2`,
+    and a second run changes no file.
   - So is a line older than the fork, that `main` changed and the author put back: the merge refuses it, and the told
     check gives no finding (AC-243, case (c)).
 - **The author's own line.** The Citation is not refused when its line was reworded in N, when the conflict's solution
@@ -17408,7 +17413,9 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   `DEC-1.3`. `tessr check --tree HEAD --was <O>` exits 0 and prints `tessr: notice[rewrite]: notes.md:1:10: DEC-1.2
   still names "Alpha.", as in <O sha12>, but every later check refuses it and tessr fix would make it wrong: your
   rewrite put this line before the change that gives "Alpha." that address`, `  next: write this line with one more
-  word, and commit it`. With the line so written and committed, `tessr check --tree HEAD` exits 0.
+  word, and commit it`. With the line so written and committed, `tessr check --tree HEAD` exits 0. Where the check told
+  nothing asks about the line, the notice has `but every later check asks about it: nothing in your rewrite tells which
+  section it means`.
 - **The repair.** `tessr fix --was <O>` writes `DEC-1.2` at that line and changes nothing else, and `tessr check --was
   <O>` then exits 0. `tessr fix --plan --was <O>` prints that rewrite and writes nothing.
 - With the Address holding nothing in N, the `next:` is `if the section moved: tessr fix renumber --was <O sha12> --plan
@@ -17614,8 +17621,9 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 - **One sentence, in one sitting.** From `See DEC-1.1 for the cache.`: insert, `tessr fix`, insert, `tessr fix`. The
   second `tessr fix` changes nothing and exits 1. `tessr check` exits 1 with one `E-CITE-STALE` that names `Alpha.`,
   `Two.` and `DEC-1.3`, and its `next:` is `if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line
-  a word that no such line holds`. So it is with the first repair made by hand, on the staged tree with each step
-  staged, and in the commit hook, which refuses the commit.
+  a word that no such line holds; where the file takes no word: commit without this line, then write it again`. So it is
+  with the first repair made by hand, on the staged tree with each step staged, and in the commit hook, which refuses
+  the commit.
 - **Each answer settles it.** `DEC-1.3` in the sentence gives exit 0, and so does `DEC-1.2` with a word added. With a
   commit after the first `tessr fix`, the second writes `DEC-1.3`, and nothing is asked.
 - **An author's choice.** With no item moved, `DEC-1.1` rewritten `DEC-1.2` by hand gives exit 0. With `Alpha.` moved by
@@ -17644,16 +17652,19 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   3; 3, 1, 2; 1, 1, 2; 2, 2; 3, 3; 2 alone; 3 alone. With `Alpha.` and `Beta.` exchanged and nothing inserted, rows 1, 2
   are, and so are rows 1, 2, 2 and rows 1, 1, 2. After two insertions with a `tessr fix` after each, rows 2, 3 are. The
   exit is 1, `tessr fix` changes no file, and each `next:` is `on each of these 2 lines, write the address you mean and
-  a word that no such line holds`, with the number of lines asked about, or `on this line, write` and the same words for
-  one.
+  a word that no such line holds; where the file takes no word: commit without them, then write them again`, with the
+  number of lines asked about, or `on this line, write` and the same words for one, `commit without it, then write it
+  again`. For rows 1, 2, 3 after one insertion, the message says `these 3 lines were repaired since HEAD, where such
+  lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3 now`. With five rows whose items moved, it names three
+  and ends `and 2 more`.
 - **One answer.** From rows 1, 2, 3, a word on each of the three gives exit 0, and nothing more is asked. A word on the
   second alone leaves the two others asked about, and `tessr fix` changes no file. After the two insertions, the first
   of rows 2, 3 answered alone leaves the other asked about.
 - **A squash.** On a branch, one commit inserts `New.` and repairs rows 1, 2 to 2, 3, and the next adds the row 1 on
   top. `tessr check --tree HEAD` exits 0 there. The two squashed into one commit on `main`, with the hook passed over,
   `tessr check --tree HEAD` exits 1 with three `E-CITE-STALE`, each `nothing tells whether commit <sha12> (<author>)
-  repaired these 3 lines` of that commit, and its `next:` the one above ending `, in a new commit`. It does the same
-  from a later commit that changes another file. A new commit that adds a word to the three rows gives exit 0.
+  repaired these 3 lines` of that commit, and its `next:` the one above with `, in a new commit` after `holds`. It does
+  the same from a later commit that changes another file. A new commit that adds a word to the three rows gives exit 0.
 - **A list of one again.** From the row 1, one commit made past the hook inserts `New.` and leaves rows 1, 2. A later
   commit takes the row 2 out. `tessr check --tree HEAD` asks about the row 1 and names the first of the two commits, on
   the working tree before the second commit too, and `tessr fix` changes no file. With the repair and the added row in
@@ -17685,7 +17696,9 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 - **The old rows of one side taken whole.** One side inserts `New.` and repairs rows 1, 2 to 2, 3, and the other adds a
   line elsewhere in the file. The merge's author writes the rows 1, 2 again: no row ends on another item with nothing
   asked, before `tessr fix` or after. So it is where the other side took the row 1 out, and the merge is written with
-  the row 2 alone.
+  the row 2 alone. So it is where the first side also adds a row 1 for `New.` in a commit of its own, the other took the
+  row 2 out, and the merge is written with the row 1 alone: that row is asked about. The merge made from either side
+  gives the same.
 - **Two sections by one line of a merge.** `See DEC-1.2 for the cache.` cites `Beta.`. One side inserts `Two.` and
   `tessr fix` writes 3. The other inserts `New.`, `tessr fix` writes 3, and its author then writes 2, for `Alpha.`. Git
   merges the line to 3 with no conflict, and the merge holds both new items: the line is asked about, and `tessr fix`
@@ -17707,18 +17720,28 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   git repository and read by `tessr check`, never by a model of the rule alone.
 - **Every merge.** Over the same edits on two branches, one change by commit on each side with each question answered,
   joined by a merge made from either side, the staged tree and the commit it becomes give the same verdicts. No list
-  ends wrong with nothing asked, and `tessr fix` moves no right row, but in three cases. The merge's author made a line
+  ends wrong with nothing asked, and `tessr fix` moves no right row, but in four cases. The merge's author made a line
   from the Address of one side and the words of the other, and it has the bytes of the other side's own line, as it was
   or as repaired. One side repaired a line, then wrote it for another section in the bytes it had where the two sides
-  parted, and git took the other side's. Both sides rewrote a list, and git joined their rows. Blame's answer, where it
+  parted, and git took the other side's. Both sides rewrote a list, and git joined their rows. The merge's author mixed
+  by hand the rows of two sides that each moved items, and answered a question on one of them. Blame's answer, where it
   is kept, is the one the whole history gives.
+- **A branch older than the adoption.** `main` declares the Registry, inserts `New.` and repairs rows 1, 2 to 2, 3; a
+  branch forked before adds a row 3 for `Gamma.`. Merged on `main` with rows 2, 3, 3, the two rows 3 are asked about,
+  staged and committed. Merged on the branch, the staged tree gives exit 0, and the commit asks about both.
 - **An item taken out: the third way.** The `next:` of `E-CITE-IDENTITY` ends `; if it was taken out: take this citation
   out`, whether or not a section still holds the Address. From rows 1, 2 with `Alpha.` taken out, the row 1 taken out as
   it says, then `tessr fix`, leave the row 1 that cites `Beta.`, and exit 0.
 - **A data file.** In a JSON list of rows 1, 2, 3, with the first two items exchanged, the rows 1 and 2 are asked about.
   With these two rows taken out and committed, then written again and committed, exit 0, and the next insertion's `tessr
-  fix` repairs the three. In a JSON list of rows 1, 2, the last row alone has no comma, so each is read by itself:
-  `tessr fix` writes 2, 1, and nothing is asked.
+  fix` repairs the three. So it is with rows 1, 2 alone, both asked about.
+- **The last element of a list.** In a JSON list, whose last row has no comma, and in a Markdown list whose rows end
+  with `;` and the last with `.`, each row reads as in a list with no such mark. From rows 2, 1, `Alpha.` is taken out.
+  With its row taken out in the same edit, `tessr fix` writes 1 for the row left. With both rows left, the row 1 is
+  refused and the row 2 waits for it; the row 1 taken out, `tessr fix` writes 1, and `tessr check` exits 0, then and
+  once committed. With `New.` inserted and its row 1 added at the end of rows 1, 3, every row that cites a moved item is
+  right or asked about. No repair changes a mark that ends a line. The clause "One change, one commit" holds over these
+  two lists too.
 - **One state, one answer.** Two clones brought to the same `HEAD`, index and working tree by different edits print the
   same bytes, and so does one clone whose Derived index is deleted before each command.
 - **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs at most three git processes more than before
