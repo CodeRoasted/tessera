@@ -133,12 +133,14 @@ def test_the_plan_names_each_withheld_title_and_address_the_text_may_still_show_
     """A line that a title's words stand on is counted where no hit of the title starts. The contract does not say whether
     a line refused for another thing of the same Entry, its path, is one: each count holds between the two readings."""
     held = judged(dangling)
-    most, least = ({(item["address"], item["title"]): item["lines"] for item in held.viewed.unrefused(of_the_entry)}
+    most, least = ({(item["address"], item["title"], item["file"]): item["lines"] for item in held.viewed.unrefused(of_the_entry)}
                    for of_the_entry in (False, True))
     listed = held.plan.unrefused
-    assert all(set(item) == {"address", "title", "lines"} for item in listed), listed
-    named = [(item["address"], item["title"]) for item in listed]
-    assert bool(most) == bool(least) == (dangling == "redact") and named == [key for key in most if key in named], named
+    assert all(set(item) == {"address", "title", "file", "lines"} for item in listed), listed
+    named = [(item["address"], item["title"], item["file"]) for item in listed]
+    assert ("PRIV-13", "Close Malaga", None) in most or dangling != "redact"
+    assert {key: lines for key, lines in most.items() if key[2]} == {(None, None, "trade_log.md"): 4}, most
+    assert all(address is None for address, _, _ in most) == (dangling != "redact") and named == [key for key in most if key in named], named
     assert {*least} <= {*named}, (sorted({*least} - {*named}, key=str), sorted({*named} - {*most}, key=str))
     wrong = [(item, least.get(key, 0), most[key]) for key, item in zip(named, listed)
              if not max(least.get(key, 0), 1) <= item["lines"] <= most[key]]

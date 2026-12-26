@@ -89,11 +89,14 @@ FILES = (("rul", "RULE", "docs/rulings.md"), ("firm", "FIRM", "docs/acquire-init
          ("stat", "STAT", "docs/status.md"), ("own", "OWN", "docs/catalogue.md"), ("way", "WAY", "docs/roadmap.md"),
          ("scheme", "SCHEME", "docs/kept/plan.md"), ("roadmap", "ROAD", "docs/pub/2026.plan.md"),
          ("cjk", "CJK", "docs/計画.md"), ("day", "DAY", "docs/2026-12-23.md"),
-         ("safe", "SAFE", "docs/security/audit.md"), ("told", "TOLD", "docs/guide/security-audit.md"))
+         ("safe", "SAFE", "docs/security/audit.md"), ("told", "TOLD", "docs/guide/security-audit.md"),
+         ("under", "UNDER", "docs/kept/trade_log.md"), ("hyphen", "HYPHEN", "docs/pub/trade-log.md"),
+         ("both", "BOTH", "docs/kept/price_log.md"), ("dash", "DASH", "docs/pub/price-log.md"),
+         ("same", "SAME", "docs/open/price_log.md"))
 TITLES = {"deals": "Secret deals", "archive": "Secret deals archive"}
 FORMER = "ANVIL"
 """The prefix `forge` had."""
-SHOWN = ("adr", "near", "shared", "roadmap", "archive", "told", "lexicon")
+SHOWN = ("adr", "near", "shared", "roadmap", "archive", "told", "hyphen", "dash", "same", "lexicon")
 NAMES = ("Falcon Wing", "Falcon Wing Team", "Vault", "Entry", "Entry shape", "Address", "HOME", "withheld",
          "Architecture decision records", "catalogue", "Buy Vigo Fund", "Acquire Initech Board")
 ENDED = "Iron Strongroom"
@@ -126,6 +129,8 @@ ENTRIES = {
     "docs/priv/010-rent\u2028toledo.md": entry("PRIV-10", "Rent"),
     "docs/priv/011-node-js.md": entry("PRIV-11", "Node.js"),
     "docs/priv/012-one-more.md": entry("PRIV-12", "買収計画"),
+    "docs/priv/013-close-malaga.md": entry("PRIV-13", "Close Malaga: how we pay"),
+    "docs/priv/014-tin.md": entry("PRIV-14", "Tin: how we pay"),
     "docs/sec/SEC-002-secret-plan/README.md": entry("SEC-2", "Secret plan"),
     "docs/sec/SEC-003-acquisition/README.md": entry("SEC-3", "Acquisition"),
     "docs/idx/IDX-002-quiet-harbour/index.md": entry("IDX-2", "Harbour"),
@@ -151,6 +156,11 @@ ENTRIES = {
     "docs/2026-12-23.md": one_file("DAY", "Opal"),
     "docs/security/audit.md": one_file("SAFE", "Topaz"),
     "docs/guide/security-audit.md": one_file("TOLD", "Pearl"),
+    "docs/kept/trade_log.md": one_file("UNDER", "Agate"),
+    "docs/pub/trade-log.md": one_file("HYPHEN", "Beryl"),
+    "docs/kept/price_log.md": one_file("BOTH", "Garnet"),
+    "docs/pub/price-log.md": one_file("DASH", "Zircon"),
+    "docs/open/price_log.md": one_file("SAME", "Spinel"),
 }
 GONE = {"PRIV-5": "docs/priv/005-close-lisbon.md", "PRIV-6": "docs/priv/006-sell-porto.md",
         "PRIV-7": "docs/priv/007-buy-vigo.md"}
@@ -266,6 +276,13 @@ CATALOGUE = (
           "See `aPRIV-1`.", f"See `{FORMER}-2x`.", "See `ADR-1.2" + "a`."),
     *said(NONE, "an Address with a letter joined to it, which is another's or in another case", "See `priv-1a`.",
           f"See `lib{SEP}PRIV-1a`.", "See `PRIV 1a`.", "See `2PRIV-1`."),
+    *said(NONE, "a withheld file's name that a shown one equals but for what parts its words", "See trade_log.md there.",
+          "See `trade_log`.", "See TRADE_LOG.MD there.", "See trade-log.md there.", "See trade_log.md and trade_log there."),
+    *said(NONE, "a withheld file's name that a shown file has too", "See price_log.md there.", "See price-log.md there."),
+    *said(EVERY, "that withheld file with its folder", "See kept/trade_log.md there.", "See kept/price_log.md there."),
+    *said(NONE, "the part of a title before its colon", "We Close Malaga soon.", "We close Malaga soon.", "See `Tin` there.",
+          "It says how we pay."),
+    *said(REDACT, "a title that holds a colon", "It says Close Malaga: how we pay."),
     *said(NONE, "a longer number or a longer word", "See `PRIV-100`, `XPRIV-1` and `Vaults`."),
     *said(NONE, "another repository's Address or name", f"See `lib{SEP}PRIV-1`.", f"See `lib{SEP}Falcon Wing`."),
     *said(REDACT, "a name", "See `Falcon Wing`.", "The `Vault` is a name of one word.", "It is `withheld`, we say.",
