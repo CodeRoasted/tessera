@@ -141,23 +141,38 @@ def test_a_list_of_windows_lines_is_read_the_same(world):
     right_then_and_committed(scene)
 
 
+@SHAPES
+def test_a_row_left_unrepaired_is_refused_in_the_commit_that_gives_it_another_mark(world, shape):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The row 1, alone; `New.` is inserted and a row 4 is added below, the first row left as it was. It has now the mark
+    of a row that another one follows, and still cites `Alpha.`: the check of the commit is the one that CI runs."""
+    scene, name, text = listed(world, shape, (1,), INSERTED, (1, 4))
+    assert said(scene) == [2]
+    scene.commit("past the hook")
+    assert said(scene, "HEAD") == [2], f"{scene.text(name)!r} is wrong, and the commit is green"
+    assert scene.fix() and scene.text(name) == text(2, 4)
+    right_then_and_committed(scene)
+
+
 CHANGES = (INSERTED, (ALPHA, NEW, BETA, GAMMA), EXCHANGED, (BETA, GAMMA), (ALPHA, GAMMA), (NEW, TWO, *START), (GAMMA, ALPHA, BETA))
 
 
 def every_change():
-    """From four lists of `HEAD`, the items after one change, and the rows as they are now."""
-    for old in ((1, 2), (2, 1), (1, 3), (1, 1, 2)):
+    """From five lists of `HEAD`, the items after one change, and the rows as they are now."""
+    for old in ((1,), (1, 2), (2, 1), (1, 3), (1, 1, 2)):
         for items in CHANGES:
             for size in (1, 2, 3):
                 for now in itertools.product(range(1, len(items) + 1), repeat=size):
                     yield old, items, now
 
 
-def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world):
+@pytest.mark.parametrize("tree", ["worktree", "HEAD"])
+def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world, tree):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     """One change in nine, each in an Entry of its own, cited by the same rows with each kind of mark and with none; and
-    `tessr fix` writes the same numbers in all of them, each mark in its place."""
-    scene, changes = Scene(world), list(every_change())[::9]
+    `tessr fix` writes the same numbers in all of them, each mark in its place. So it is once the change is committed past
+    the hook, where a row whose mark alone changed is not written anew: git's blame gives it to that commit."""
+    scene, changes = Scene(world), list(every_change())[::11]
     texts = {"bare": bare} | {shape: text for shape, (_, text) in MARKED.items()}
 
     def put(number: int, items: tuple[str, ...], rows: tuple[int, ...]) -> None:
@@ -175,12 +190,14 @@ def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world):
     scene.commit("a list for each change, written four times")
     for number, (_, items, now) in enumerate(changes, 3):
         put(number, items, now)
+    if tree == "HEAD":
+        scene.commit("each change, past the hook")
 
     def verdicts() -> dict[str, list]:
         lines = {file(shape, number): [line for line, words in enumerate(text(*now).splitlines(), 1) if "DEC-" in words]
                  for number, (*_, now) in enumerate(changes, 3) for shape, text in texts.items()}
         out: dict[str, list] = {name: [] for name in lines}
-        for one in scene.found():
+        for one in scene.found(tree):
             place = lines[one.file].index(one.line)
             waited = lines[one.file].index(int(one.next.split()[2])) if one.waits else None
             out[one.file].append((place, one.code, one.expected, one.message.replace(f"line {one.next.split()[2]}", "")
