@@ -59,7 +59,7 @@ class Written:
     """A string of the file: the root it is of; its file and the line of its first character, or its `field`; its
     group; as it is read for a word, and for a path; whether a Citation in it is listed, `cited`; the line of each
     character of either reading, from one where a string has none; and, for a declared name or a row's key, `written`, the
-    file and the line that write it."""
+    file and the line that write it, and all the names and the key that line writes."""
 
     root: str | None
     path: str | None
@@ -70,7 +70,7 @@ class Written:
     cited: bool = False
     first: int = 1
     made: tuple[bytes, list[Edit], list[Edit]] | None = None
-    written: tuple[str | None, int] | None = None
+    written: tuple[str | None, int, tuple[str, ...]] | None = None
 
     def lines(self, paths: bool) -> list[int]:
         """The line of each character: those an edit wrote are of the line it starts on."""
@@ -196,11 +196,12 @@ def _root(line: dict[str, Any], node: dict[str, Any], paths: set[str], declared:
         if name not in ELSEWHERE | OF_THE_FORMAT | {"path"}:
             said += ((field.removeprefix("resolve."), text) for field, text in
                      leaves(value, name, OF_THE_FORMAT | {"superseded_by", "path"}, {}))
+    row = tuple(text for field, text in said if field in OF_A_ROW)
     for field, text in dict.fromkeys(said):
         if field == "row" and ("names", text) in said:
             continue
         yield Written(address, None, field, HISTORY if field.partition(".")[0] in HISTORIES else NAME, text, text,
-                      written=(node["path"], node["line"]) if field in OF_A_ROW else None)
+                      written=(node["path"], node["line"], row) if field in OF_A_ROW else None)
 
 
 # -- the places ----------------------------------------------------------------------------------------------------
@@ -225,6 +226,7 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
         files.setdefault(posixpath.basename(path), set()).add(file_node(path, roots))
     joined = Joined(withheld.addresses() if dangling == "redact" else (), withheld.prefixes, scope)
     named: set[Any] = set()
+    body: Written | None = None
     lines: Counter[tuple[str | None, str | None, str | None]] = Counter()
     for written in strings(read):
         paths = Said(written.paths, lambda: written.lines(True))
@@ -237,9 +239,15 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
             place = (written.root, written.field, node) if written.field else (written.path, line, node)
             longest(found, place, thing)
             where.setdefault(place, (written, line))
-            if written.written is not None:
-                named.add((*written.written, node))
+        if written.written is not None and hits:
+            path, first, texts = written.written
+            rest = [less(text, texts) for text in (body.paths, body.words)] \
+                if body is not None and body.root == written.root else []
+            beside = {node for gate, text in zip((places, words), rest)
+                      for _, node in gate.standing(Said(text, lambda: [1] * len(text)))}
+            named |= {(path, first, node) for _, node in hits if node not in beside}
         if written.made is not None:
+            body = written
             lines.update((node, None, None) for line, node in joined.standing(said) if (line, node) not in hits)
             lines.update((node, thing.said, None) for (line, node), thing in seen.standing(said).items()
                          if (line, node) not in hits)
@@ -257,6 +265,14 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
                              for address, title, name in [*order, *((None, None, name) for name in sorted(
                                  name for _, _, name in lines if name is not None))]
                              if (address, title, name) in lines]
+
+
+def less(text: str, names: tuple[str, ...]) -> str:
+    """The first line of a row's text without the names and the key it writes, each once, the longest first."""
+    line = text.partition("\n")[0]
+    for name in sorted(names, key=len, reverse=True):
+        line = line.replace(name, "\0", 1)
+    return line
 
 
 def ordered(places: Iterable[Residue]) -> list[Residue]:
