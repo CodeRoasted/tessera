@@ -15,9 +15,9 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers came in after it, with its test | `--unread-3` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
-| 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
-| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge at 9665feb0 for two places left (`brief --list`, the editor's brief); nine defects of the first closed; small repair at work | `--names-tests`, `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
+| 5 | Writes through links | its second judge's defects are repaired (`--writes-3`, 54a7dfb1), 129,000 more swaps with nothing outside; before its judge, on what changed alone | `--writes-3` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge for two places left (`brief --list`, the editor's brief); small repair at work, its red tests written | `--names-tests`, `--names-3` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | rebuilt; the test that reads the source found seven causes left; repair at work, then its judge | `--rewritten-tests`, `--rewritten-3` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -135,5 +135,6 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Order A7: consolidate. One judge at a time, on what changed alone: piece 4, then 6, 5 and 7. Then main, the commits
-grouped, one whole run, the owner's page. Root's protection is not waited for.
+Order A7: consolidate. `--join-2` holds pieces 2 and 4 (their tests together: 247 passed), the limit on lists and main
+d0713eb1. Judges, one at a time, on what changed alone: 5, then 6 and 7. Each piece closed joins there; then the commits
+grouped, one whole run, the owner's page.
