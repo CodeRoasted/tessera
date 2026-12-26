@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from support.landedrepo import REGISTRIES
-from support.leading import (DEC, NAMES, ROWS_AND_NAMES, TASKS, changed, held, landing_place, led_out, moved,
+from support.leading import (CITES, DEC, NAMES, PROSE, ROWS_AND_NAMES, TASKS, changed, held, landing_place, led_out, moved,
                              standing)
 from support.linked import Clone, outcome, way_out
 from support.world import SYMLINKS, Result, write_lf, write_sitecustomize
@@ -200,6 +200,61 @@ def test_a_file_written_through_a_folder_of_the_clone_is_named_where_it_stands(w
     assert (ran.code, sorted(os.listdir(clone.path / "docs/kept"))) == \
         (0, ["all.kb.manifest.json", "all.kb.zip", "ours.md"]), outcome(ran)
     assert ("docs/kept/all.kb.zip" in ran.out, "docs/again" in outcome(ran)) == (True, False), outcome(ran)
+
+
+def named(value: object) -> list[str]:
+    """Every text of a JSON answer."""
+    if isinstance(value, dict):
+        return [text for each in value.values() for text in named(each)]
+    return [text for each in value for text in named(each)] if isinstance(value, list) else \
+        [value] if isinstance(value, str) else []
+
+
+def cited_from_a_linked_folder(world, command: str) -> tuple[Clone, str, tuple[str, str]]:
+    """Two drafts, cited and linked to twice on one line of a file whose folder is then a link on the disk alone, so that
+    git lists the file at both names; the text of that file, and the drafts' ids."""
+    clone = landing_place(world)
+    if command == "draft stop":
+        assert clone.run("draft", "start").code == 0
+    ids = [clone.run("mint", "dec", title, "--provisional", "--json").json()["id"] for title in ("Third", "Fourth")]
+    first, second = ids
+    text = (f"# Prose\n\nSee {first}, {second} and {first}, in [a file](../dec/{first}.md) or "
+            f"[another](../dec/{second}.md).\n\nThen {second}.\n")
+    write_lf(clone.path / CITES, text)
+    clone.commit("two drafts, cited")
+    (clone.path / PROSE).rename(clone.path / "docs/kept")
+    clone.link(PROSE, "kept")
+    return clone, text, (first, second)
+
+
+@pytest.mark.parametrize("command", ["sync", "draft stop"])
+def test_a_file_that_git_lists_at_two_names_is_rewritten_once_its_ids_whole(world, command):
+    # refs: AC-draft-32c1f8-6
+    clone, text, (first, second) = cited_from_a_linked_folder(world, command)
+    planned = clone.run(*command.split(), "--plan", "--json").json()
+    ran = clone.run(*command.split(), "--digest", planned.get("digest") or planned["sync"]["digest"])
+    assert ran.code == 0, outcome(ran)
+    for draft, number, title in ((first, 3, "third"), (second, 4, "fourth")):
+        text = text.replace(f"{draft}.md", f"DEC-{number:03}-{title}.md").replace(draft, f"DEC-{number}")
+    assert ((clone.path / "docs/kept/cites.md").read_text("utf-8"), os.readlink(clone.path / PROSE)) == (text, "kept")
+    assert "draft-" not in text
+
+
+@pytest.mark.parametrize("command", ["sync", "draft stop"])
+@pytest.mark.parametrize("form", ["text", "json"])
+@pytest.mark.parametrize("act", ["plan", "apply"])
+def test_a_grant_names_the_files_of_a_linked_folder_where_they_stand(world, command, form, act):
+    # refs: AC-draft-32c1f8-6
+    clone, _, _ = cited_from_a_linked_folder(world, command)
+    how = ["--json"] if form == "json" else []
+    ran = clone.run(*command.split(), "--plan", *(["--json"] if act == "apply" else how))
+    if act == "apply":
+        planned = ran.json()
+        ran = clone.run(*command.split(), "--digest", planned.get("digest") or planned["sync"]["digest"], *how)
+    assert ran.code == 0, outcome(ran)
+    said = named(ran.json()) if form == "json" else outcome(ran).splitlines()
+    assert ([line for line in said if f"{PROSE}/" in line], any("docs/kept/cites.md" in line for line in said)) == \
+        ([], True), outcome(ran)
 
 
 @pytest.mark.parametrize("name", ["all.kb.zip", "all.kb.manifest.json"])
