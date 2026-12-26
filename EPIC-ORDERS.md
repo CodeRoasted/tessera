@@ -111,3 +111,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   release: the epic on hostile files makes every reader linear in this same release, that construct by name
   (`epic/hostile-files--markdown`), and it lands before you. State nothing in the guide; one line in EPIC.md says that
   your bound holds only once that epic is in, and your last run is made on a tree that holds it.
+- F6. Question 6, 938 lines: a limit of security on two systems is refused, so the safe reading stays. But this was the
+  smallest epic, and the code is long to keep. While the judges read it, one fresh subagent, which has not seen it, looks
+  for a shorter form with the same tests, for a short time: never list a folder: ask git for one path of one commit at a
+  time (`<commit>:<path>` in one batch: only the folders on the way are read, so a folder that repeats itself costs
+  nothing), take each earlier path from the Ledger's recorded moves, and leave the rewrite unproved where the Ledger does
+  not say. If it holds the tests with half the lines, and refuses few more right rewrites, take it, and count both. If
+  not, keep yours: no more words on it.
