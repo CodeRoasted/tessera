@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1 (`--writes-3`); one message gets a clause more before it joins | `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: being carried onto main 51d66bde with its last repairs, documents and tests; then its judge | `--next-lines` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: product, tests and documents stand on main 51d66bde; the test that reads the source finds no place left in 866; two last lines, then its judge | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -140,8 +140,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-1. **Piece 7 lands first, alone (H28)**: `--next-lines`, from main 51d66bde. Not ready. When its judge closes it: commits
-   grouped, one whole run, its own page, and a line here for the pull request that the Product Owner opens.
+1. **Piece 7 lands first, alone (H28)**: `--next-lines`. Not ready: its judge, then the commits grouped, one whole run,
+   its own page, and a line here for the pull request that the Product Owner opens.
 2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-2` (c1140b97) holds pieces 2 and 4, the limit
    on lists and main d0713eb1. To join: piece 5, by its builder, since it meets main's new hooks folder (`hooksfolder.py`)
    in five files; piece 6, after its judge. Then the commits grouped, one whole run, the owner's page.
