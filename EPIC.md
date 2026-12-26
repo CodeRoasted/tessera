@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H29 and A8
+Orders read: up to H31 and A8
 
 # Epic: hostile files, for dev7
 
@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | **accepted by its judge** at bb105c12 (458 tests of its files passed, 2 failed: `test_ac223…[ledgers-never-fetched]` expects the old answer, `test_ac83_the_server_is_a_thin_client` names an import of piece 2); to join | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | accepted by its judge at 48502968, but its whole run, [51974747118](https://github.com/CodeRoasted/tessera/actions/runs/51974747118) on a16e25e3, is **red on 12 tests**, 16229 passed: eight are defects of the product that its judge had not met, seven of them honest text of several lines that the last repair prints on one (questions at a terminal, `mint --plan`, a split name in `brief`); four pin quotes that the rule asks for, and are adapted. Repair at work; then the judge, then the run again. **No pull request yet** | `--next-lines`, `--next-lines-land` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28 to H30) | **does not land yet** (H30). Its judge had accepted it at 48502968, before a whole run. Linux, a16e25e3: 12 red, 16,229 passed. Windows, the same commit: 4,452 red in the parts that ended, 8,932 passed, one cause first: an absent `SQUASH_MSG` is taken for a damaged one, so that every `check` is refused there. Repairs at work. From now on its judge accepts only after one whole Linux run and the changed files on Windows | `--next-lines`, `--next-lines-land` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -92,12 +92,21 @@ Decided before (H27): the limit of 128,000 characters on a list of patterns, `in
 storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
 version after dev7; RUL-212 says "on Linux and macOS".
 
-**A correction to a number the owner decided on (H22 to H24, H27).** I had computed about 8 s for the worst pair of lists
-under the limit. Measured on a quiet machine, load 1, one run each, processor time of one reading of the configuration
-at the limit of 128,000 characters, half in each list: 16.6 s (9,766 paths against 9,766 patterns with a star), 13.5 s,
-9.6 s, 6.7 s and 3.0 s for four other shapes; 24 shapes were tried at an eighth of the size. A list made to hurt can
-so hold a command for some 17 s. The time falls with the square of the limit: 64,000 would give about 4 s, computed, but
-would refuse the longest real list that we know, of 99,262 characters. My recommendation stays 128,000.
+The limit of 128,000 characters stays, with the measured worst of 16.6 s (H31): one run on a quiet machine, 9,766 paths
+against 9,766 patterns.
+
+### Answers to H30, one by one
+
+- `test_cli_day_one` (2), `test_cli_declare_debt`, `test_service_plans_read`, `test_allocator_mint_also`,
+  `test_manual_replay` EX-012, `test_naming_served`: the product, the same defect: a text laid out by Tessera was escaped
+  whole. Repaired at cdb1830d: each value is made visible where it enters the text. The tests stay as they are.
+- `test_allocator_mint_unwritten`: the product: a first line that the reader must write had backslashes. Repaired there.
+- `test_suggestions` (3): the look of a title with its own quotes under `did you mean:`. It goes back to main's: that title
+  stands alone on its line, so its quotes end nothing.
+- `test_mcp_find`: the rule. A next line named the sections `1 Context, 2 Decision`; it names them `"1 Context",
+  "2 Decision"`. These are the only marks more that an ordinary text gets, and they are the rule's heart: a plain
+  text of several words, with no quotes, reads as our own advice. My recommendation is to keep them. A value of one word
+  has none.
 
 ## Found beside the pieces, for after the release
 
