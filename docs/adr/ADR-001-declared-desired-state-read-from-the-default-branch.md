@@ -87,11 +87,12 @@ about which registries exist, and so about which numbers they own.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
     prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
     that Ledger: a clone that saw it refuses, its `next:` the way out above, and any other judges it missing. If it was
-    a withdrawn Registry's, the guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger**, one
-    that leads to no commit included, as a tree, a blob or a tag of either, stops nothing, and at a declared key keeps
-    its answers (item 6 of the compatibility code, below). **A ref below a key**, `refs/tessera/alloc/<key>/<name>`,
-    keeps git from creating the ref of that key: the refusal names the ref in the way, and its `next:` is that ref's
-    leased deletion, or the way out above where it is a copy.
+    a withdrawn Registry's, the guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger**, one that
+    leads to no commit included, as a tree, a blob or a tag of either, stops nothing, and at a declared key keeps its
+    answers (item 6 of the compatibility code, below), save that the way out of one that leads to no commit is its
+    leased deletion, as for a copy: the remote would refuse a reset on it. **A ref below a key**,
+    `refs/tessera/alloc/<key>/<name>`, keeps git from creating the ref of that key: the refusal names the ref in the
+    way, and its `next:` is that ref's leased deletion, or the way out above where it is a copy.
   - *Rejected*: that a copy stops every command until someone deletes it, since whoever is stopped may not be allowed to
     push; and that the history of the Default branch tells another repository's Ledger under its own key from a
     withdrawn Registry's, since a shallow clone, a rewritten history or a moved Horizon would each let through a
