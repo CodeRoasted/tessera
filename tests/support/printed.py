@@ -20,6 +20,8 @@ from support.view import ok
 from support.world import SPEC_FORM, run_bounded, write_lf
 
 TOKEN = "hunter2-91c4d7"
+STANDS = "pwd -W" if os.name == "nt" else "pwd -P"
+"""The command by which a shell says where it stands, in the system's own form: Git for Windows' `pwd -P` says `/c/Users`."""
 CONFIG = ".tessera/registries.toml"
 MOVES = ".tessera/moves"
 ATTRIBUTES = ".tessera/.gitattributes"
@@ -205,7 +207,7 @@ class Scene:
     def run(self, line: str):
         """`line`, whole, by a shell that stands where the reader does; he then stands where the line left him."""
         stood = self.tmp_path / "stood"
-        ran = run_bounded(["sh", "-c", f'{line}\nended=$?\npwd -P > "$STOOD"\nexit $ended'], cwd=self.at,
+        ran = run_bounded(["sh", "-c", f'{line}\nended=$?\n{STANDS} > "$STOOD"\nexit $ended'], cwd=self.at,
                           env={**self.env, "STOOD": str(stood)}, capture_output=True, encoding="utf-8")
         self.told.append(f"{self.at}$ {line}\nexit {ran.returncode}\n{ran.stdout}{ran.stderr}")
         if stood.exists():

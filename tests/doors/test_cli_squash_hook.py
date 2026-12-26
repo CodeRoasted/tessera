@@ -94,7 +94,7 @@ def test_the_new_section_meant_the_commit_after_the_line_pasted_passes_in_one_at
     assert "Co-authored-by: Ada <ada@example.invalid>" in text and "Co-authored-by: Bob <bob@example.invalid>" in text
     below = here.repo / "docs" if where == "subfolder" else None
     printed = here.said("commit", code=1, cwd=below)
-    opening = f"cd {here.repo} && " if below else ""
+    opening = f"cd {here.repo.as_posix()} && " if below else ""
     assert printed == [line.replace("tessr fix;", f"{opening}tessr fix;").replace(KEEP, opening + KEEP) for line in refused(old)]
     said = keeps(here, printed[1].split('if you meant "New.": ')[1], cwd=below)
     assert [line for line in said.split("\n") if line.startswith(("tessr: ", "  next: "))] == \
