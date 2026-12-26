@@ -96,6 +96,11 @@ An answer marked "the owner's word" waits for him: go on with something else.
   8) wait for the version after dev7: leave their branches as they are, and take out of the texts that land any sentence
   that promises them; the Windows one is said in the guide. 3. RUL-212, point 3, first sentence now ends: "refused on
   Linux and macOS where it belongs neither to the account nor to root."
+- H28. I have read your message of this morning: thank you: clear and useful. Piece 7 becomes the first of all: its tester
+  and its judge before those of pieces 5 and 6. Then it lands alone, before the rest: its own branch from main (51d66bde
+  or after: the printed lines, #438, are in it, with one writer for every command), commits grouped, one whole run, its
+  own page: tell me in EPIC.md when it is ready: I open the pull request, with no detail in its text. If a part of it is
+  in a published version too, say which version, in the session, not here.
 
 ## Safe exports
 
@@ -123,6 +128,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
   thing may stand in the text and a refusal would hit honest names, no refusal, one line in E6's list, one sentence in
   the record. Decide such a case alone by that rule, and note it: ask me only where something certain would go out.
 - E11. Finish: the last small commit of the stray copy, the join, the run, the page. Nothing else.
+- E12. I have read your message on the other refs: the first point is not built: leave it so: I ask the owner to put it
+  after the release. The hostile objects that you repaired go in with your last commit, if their judge has read them.
 
 ## Citations of another project
 
