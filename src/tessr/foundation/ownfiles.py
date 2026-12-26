@@ -96,10 +96,20 @@ def _inside(way: walk.Way, root: str) -> bool:
     return len(way.links) <= walk.LINKS and os.pardir not in way.left and _within(way.path, root)
 
 
-def _folder(root: str, folder: str) -> tuple[walk.Way, bool]:
-    """The way to the folder `folder` of the working tree `root`, its links followed, and whether it ends in the clone."""
+def _close(way: walk.Way, kept: walk.Folder | None = None) -> None:
+    """Close the folders that `way` holds open, `kept` aside: a refusal keeps the frames it passed, and what they hold."""
+    for folder in (way.at, *(link.folder for link in way.links)):
+        if folder is not kept:
+            folder.__del__()
+
+
+def _folder(root: str, folder: str, opened: bool = False) -> tuple[walk.Way, bool]:
+    """The way to the folder `folder` of the working tree `root`, its links followed, and whether it ends in the clone. With
+    `opened`, its folders are open, for the caller to close."""
     plain = _plain(root, folder)
     way = _walked(plain)
+    if not opened:
+        _close(way)
     return way, not way.links and way.path == plain or _inside(way, root)
 
 
@@ -217,6 +227,7 @@ def given(worktree: Path, path: Path) -> str | None:
     tree, or in a git directory, as the person asked. Refused where a link of the tree leads it there."""
     root = os.path.realpath(worktree)
     way = walk.walk(path.parent)
+    _close(way)
     if _inside(way, root):
         return "/".join(part for part in (_name(way.path, root), path.name) if part)
     out = _leading(way, root)
@@ -332,16 +343,21 @@ def text(worktree: Path, path: str) -> str | None:
 
 def _entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
     """The folder `folder`, open, its links followed, made first with `make`; refused where it leads out. It is opened once,
-    and judged by where it was opened."""
+    and judged by where it was opened. The caller closes it; every other folder on the way is closed here."""
+    way = at = None
     try:
-        way, inside = _folder(os.path.realpath(worktree), folder)
+        way, inside = _folder(os.path.realpath(worktree), folder, opened=True)
         if not inside:
             raise _refusal(worktree, folder, "folder")
         at = walk.made(way) if make else way.folder
     except OSError as refusal:
+        refusal.__traceback__ = refusal.__context__ = None  # the frames of the walk hold the folder it had reached
         if refusal.filename is not None and os.path.islink(refusal.filename):  # put there since the walk
             raise _refusal(worktree, folder, "folder") from None
         raise
+    finally:
+        if way is not None:
+            _close(way, at)
     if at is None:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), way.path)
     return at
@@ -360,6 +376,7 @@ def _spot(worktree: Path, path: str, make: bool = False) -> Iterator[tuple[Path,
         yield spot, at
     finally:
         OPEN.pop(os.path.dirname(spot), None)
+        at.__del__()  # now, not when the refusal that left the block is forgotten
 
 
 def write(worktree: Path, path: str, data: bytes, mode: int | None = 0o644) -> None:
