@@ -156,7 +156,8 @@ def test_the_hostile_texts_are_none_of_them_plain_and_the_judge_sees_one_that_is
     assert all(map(loose, (f"remove {MARK} from it", f'if you meant "{MARK}": tessr fix', f'tessr brief "{MARK}" {MARK}',
                            f'tessr brief "{MARK}\\" {MARK}"', f'tessr brief "$({MARK})"', f"set a = {json.dumps(HOSTILE[1])}")))
     assert not any(map(loose, ("tessr check", f'tessr brief "{MARK} {MARK}"', f"if so: tessr adopt 'a{MARK}$b' --plan; if not: stop",
-                               f"git add 'x' '{MARK}`' && git commit")))
+                               f"git add 'x' '{MARK}`' && git commit",
+                               f'tessr brief A-1 if so; or tessr brief "{MARK} {MARK}" if not')))
 
 
 @pytest.mark.parametrize("hostile", HOSTILE, ids=["words", "double", "single", "expansion", "escape", "typographic"])
