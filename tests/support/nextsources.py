@@ -505,13 +505,15 @@ class Sources:
             bound = self._bindings(held.node)
             given = node.id in {arg.arg for arg in self._parameters(held.node)}
             if node.id in bound or given:
+                looped = self._looped(node, held)
+                if looped is not None:  # one name can be that of two loops, one inside what the other goes through
+                    key = (*key, id(looped[0]))
                 if key in self.reading:
                     return ()
                 self.reading.add(key)
                 try:
                     if self._closed(node, held):
                         return ()
-                    looped = self._looped(node, held)
                     if looped is not None:
                         value, how = looped
                         return () if self._listed(value, held) else self._part(node, scope, value, how, held)

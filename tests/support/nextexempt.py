@@ -24,7 +24,7 @@ CLOSED = listed("""
 EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
- @ citations/check.py: renamed_key = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
+ @ citations/check.py: renamed_key = key; _reused_next = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
    count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
    key; scope_error = citation.scope
  @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
@@ -56,10 +56,10 @@ EXEMPTIONS = {
         listed("""
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
    width_error = segments; next = address | self.entry_id; _section_error = citation.address;
-   from_error = entry_id; former_error = address; draft_error = citation.address[len(head):]; named_by_number =
+   from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final; named_by_number =
    successor
  @ citations/identity.py: _broken = address; _before_boundary = address
- @ citations/released.py: choice_next = address | new_id; _adoption = entry.entry_id
+ @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
  @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address
  @ citations/scopes.py: _newer = citation.written; section_move = end.address; foreign_named_by_number = successor
@@ -101,9 +101,10 @@ EXEMPTIONS = {
 """),
     "a number, or an id made of one":
         listed("""
+ @ citations/check.py: entry_errors = number
  @ citations/find.py: unmatched = count
  @ config/config.py: validate = node['minimum'] | node['maximum']; _semantic = index; _shape_rules = index
- @ doors/cli.py: brief_page_text = page['next_offset']; passed_lines = run['first'] | run['last']
+ @ doors/cli.py: passed_lines = run['first'] | run['last']
  @ engine/bounds.py: _limits = high | low
  @ engine/kbservice.py: _find_every = count
  @ foundation/gitio.py: _rewritten = unset.first | unset.last
@@ -120,7 +121,7 @@ EXEMPTIONS = {
    PARAGRAPH_SYNTAX
  @ documents/forms.py: missing_label_next = rule.shape; contradicts = node | place
  @ doors/cli.py: location = self.path; _refuse_missing = operands[len(operands) - left] | word; _brief_list =
-   args.listed; _request = args.action; _shape_notice_lines = many; brief_page_text = field
+   args.listed; _request = args.action; _shape_notice_lines = many
  @ doors/mcp.py: usage = properties[prop]['description']; _schema_failure = prop; _call = params.get('name')
  @ engine/bounds.py: _limits = key
  @ engine/engine.py: _booleans = name; _side_effect = progress.verb; _internal_payload = progress.verb
@@ -178,6 +179,15 @@ EXEMPTIONS = {
     "the words of the message, which the next line takes only where there is no title":
         listed("""
  @ documents/shapes.py: _judge_own_texts = literal(title)
+"""),
+    "the words `number <n>`, which stand there where a Ledger records no prefix; a helper writes the id of any other":
+        listed("""
+ @ citations/check.py: removal_errors = head.prefixes[-1]
+ @ registries/converge.py: check_unaccepted = head.prefixes[-1]
+"""),
+    "the name of a pack that git made in this clone":
+        listed("""
+ @ foundation/repair.py: pack_line = name
 """),
     "the finding's message, which the door writes after its next line, on the one line that it has":
         listed("""

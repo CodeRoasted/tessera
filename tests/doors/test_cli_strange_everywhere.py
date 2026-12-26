@@ -169,6 +169,21 @@ def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(
     judged(world, repo, (*commands, ("setup", "converge"), ("mint", "dec", "Another")), 4)
 
 
+@pytest.mark.parametrize("finals", [("{}",), ("{}-1", "{}-2")], ids=["one", "two"])
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_the_ids_that_a_pushed_ledger_gives_a_draft_is_a_word_of_a_next_and_none_stops_a_check(world, text, finals):
+    # refs: AC-draft-f3c4e1-1, ADR-2.2, ADR-26.2.24.14
+    """The Ledger's `map`, whose second field is asked nothing: a page that cites the Provisional id reads it."""
+    draft = "DEC-" + "draft-0a1b2c-1"
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 First\n", "notes.md": f"# Notes\n\nSee {draft}.\n"}, REGISTRIES,
+                           adopt=("docs/dec",))
+    ref = "refs/tessera/alloc/dec"
+    world.git(repo, "update-ref", ref, amended(world, repo, world.git(repo, "rev-parse", ref),
+                                               map="".join(f"draft\t{draft}\t{final.format(text)}\n" for final in finals)))
+    assert world.tessr(repo, "check").code in (0, 1)
+    judged(world, repo, (("check",), ("status",), ("brief", draft)), 2)
+
+
 @pytest.mark.parametrize("text", WRITTEN[:4] + (ORDER,), ids=(*KINDS[:4], "order"))
 def test_no_word_of_two_lines_of_the_moves_file_that_conflict_is_a_word_of_a_next(world, repo, text):
     # refs: AC-draft-f3c4e1-1, AC-28, ADR-26.2.24.14
