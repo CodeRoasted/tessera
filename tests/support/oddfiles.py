@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from support.world import SRC, local_repo_with, path_first, write_lf, write_sitecustomize
+from support.world import SRC, local_repo_with, path_first, run_bounded, write_lf, write_sitecustomize
 from tessr.config.config import SCHEMA_VERSION
 
 LONG = "1" + "0" * 4_999
@@ -128,6 +128,36 @@ def held(world, *repos: Path) -> dict[str, str]:
         out.update((f"{repo.name} {path.relative_to(repo).as_posix()}", repr(path.read_bytes()))
                    for path in repo.rglob("*") if path.is_file() and path.relative_to(repo).parts[0] != ".git")
     return out
+
+
+def tree_with(world, repo: Path, files: dict[str, bytes], base: str | None = None) -> str:
+    """The tree of the commit `base`, none by default, `files` in place of its own, by git's plumbing alone."""
+    held = dict(reversed(line.split(" ", 2)[2].split("\t")) for line in
+                (world.git(repo, "ls-tree", base).splitlines() if base else []))
+    held.update((name, _written(world, repo, "blob", data)) for name, data in files.items())
+    listed = "".join(f"100644 blob {blob}\t{name}\n" for name, blob in sorted(held.items()))
+    made = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=listed.encode(), capture_output=True,
+                       check=True)
+    return made.stdout.decode().strip()
+
+
+PLAIN, FAR = "1767312000", "253402300800"
+"""Seconds since 1970: a day of 2026, and the first second of the year 10000, which no calendar here holds."""
+
+
+def commit_of(world, repo: Path, tree: str, parent: str | None = None, authored: str = PLAIN,
+              committed: str = PLAIN) -> str:
+    """A commit of `tree` signed on the dates given, whatever they are: git's own command writes no such date."""
+    who = "Test <test@example.invalid>"
+    text = (f"tree {tree}\n" + (f"parent {parent}\n" if parent else "") + f"author {who} {authored} +0000\n"
+            f"committer {who} {committed} +0000\n\nBy hand\n")
+    return _written(world, repo, "commit", text.encode())
+
+
+def _written(world, repo: Path, kind: str, data: bytes) -> str:
+    made = run_bounded(["git", "hash-object", "--literally", "-w", "-t", kind, "--stdin"], cwd=repo, env=world.env,
+                       input=data, capture_output=True, check=True)
+    return made.stdout.decode().strip()
 
 
 UNREADABLE = "unreadable-here"
