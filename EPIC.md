@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); numbers, TOML, Moves file and patterns built and frozen (`--limits`, e9fe1957), markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, cb33b9cc); first judge and the wide run of four test directories at work; one file's failure waits for its builder's last runs, then a second judge | `--unread`, from `--limits`, `--markdown`, `--linear-tests`, `--depth-tests` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | built (`--writes`, fa576f94), its 98 tests green; the harness of older tests is being repaired by its tester; then a judge | `--writes-tests`, `--writes` |
@@ -107,5 +107,4 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-When `--limits` and `--markdown` are done: join them, build one file's failure on top, then a judge of piece 2. The
-underscores follow on the new markdown parser. Merge the newer main (72030e9c) at the end of a piece.
+The judges of pieces 2, 4 and 5; then the join of all pieces with main, once root's protection has landed there.
