@@ -608,7 +608,8 @@ guessing which file a vanished one became.
     path of the landed `relink` line that holds, else the Ledger's. The texts and the titles are the Ledger's. Each step
     of this rule reads that record for where an Entry is recorded and for whose a document is. So `check` refuses the
     same entries before `tessr sync` records a landed line and after it. In a question on two files (below), the file
-    asked about can differ.
+    asked about can differ. Only the path at which the judged tree binds an Entry is asked of the Ledger and of the
+    tree's own lines, since the tree may hold or delete a landed line.
   - **A number given on a branch that has not landed** changes nothing in what the default branch and the other authors
     are asked. Its row is in the Ledger, and its document is neither in the judged tree nor on the default branch. No
     text and no title of that row then says whose a document is. A file at the path of that row is not its document
