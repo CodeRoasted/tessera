@@ -205,6 +205,9 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `horizon.start` | Optional: a full commit id, the Horizon. It is a first-parent commit of the Default branch, and no read of Tessera looks behind it (UG-18.5). When it is absent, every read starts at the first commit. It only moves forward. `tessr setup horizon` writes it, and `check` verifies the commit that moves it (`E-CHECK-START`). `tessr init` and a first `tessr setup declare` write the newest Horizon ever declared on the Default branch. |
 | `identity.vouched` | Optional: the Address of the ruling under which a repository's first identity baseline is declared without its verification (UGD-7.1). It is refused beside any later declaration. |
 
+A list of patterns or paths, here and in sections 5 and 6, holds at most 128,000 characters in all its strings, and the
+`include` and the `exclude` of one storage hold as many together. More is refused `E-CONFIG-SCHEMA` at the key.
+
 `project.scope` has a default, and `tessr init` asks for it:
 
 - On a terminal, `tessr init` asks it as `Scope [<default>] (from <remote>'s URL)`, naming where the default comes
@@ -344,9 +347,9 @@ An error is located at a key path in its file, as `.tessera/registries.toml#regi
 element is written with its index, as `registries.decisions.document.labels[0].syntax`. A duplicate element is located
 at its own index, the later of the two.
 
-One rule holds beyond the published schema, refused with `E-CONFIG-SCHEMA`: a shape's section declares `title`,
-`label` or both. The error is located at the section. The published schema admits `required` and every shape and
-syntax on each label rule: what a rule carries under its `on` is S22 (section 8).
+Two rules hold beyond the published schema, refused with `E-CONFIG-SCHEMA`: the length of a list (section 4), and a
+shape's section declares `title`, `label` or both. The error is located at the section. The published schema admits
+`required` and every shape and syntax on each label rule: what a rule carries under its `on` is S22 (section 8).
 
 The published schema uses eleven formats of Tessera's own:
 
