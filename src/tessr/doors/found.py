@@ -14,7 +14,7 @@ _EXTRAS = (("untitled", "untitled"), ("not_written", "not written"), ("off_shape
 
 
 def _form(form: dict[str, Any]) -> str:
-    return form["form"] if form["form"] != "label" else f'{form["on"]} {form["shape"]} "{form["syntax"]}"'
+    return str(form.get("form")) if form.get("form") != "label" else f'{form.get("on")} {form.get("shape")} "{form.get("syntax")}"'
 
 
 def _field(rule: dict[str, Any]) -> str:
@@ -23,25 +23,26 @@ def _field(rule: dict[str, Any]) -> str:
         said += f": {', '.join(rule['values'])}"
     if rule["cites"]:
         said += f", cites {', '.join(rule['cites'])}"
-    return said + ("" if rule["required"] else ", optional") + ")"
+    return said + ("" if rule.get("required") else ", optional") + ")"
 
 
 def declared_lines(row: dict[str, Any]) -> list[str]:
     """What the Registry of `row`, a row of `kinds`, declares, one line a stage, each ending with the filters that
-    read it; a Registry of table rows has no part below an Entry, and so no filter of the Document form."""
+    read it; a Registry of table rows has no part below an Entry, and so no filter of the Document form. What a knowledge base
+    file, which a stranger writes, leaves out of them is `None`."""
     declared = row["declared"]
-    rows = declared["rows"]
-    table = rows is not None and rows["on"] == TABLE
-    if declared["file_name"] is not None:
+    rows = declared["rows"] or {}
+    table = rows.get("on") == TABLE
+    if declared.get("file_name") is not None:
         form = declared["file_name"]
     elif table:
-        form = f"table column \"{rows['column']}\""
+        form = f"table column \"{rows.get('column')}\""
     else:
-        form = f"heading level {rows['level']} \"{rows['syntax']}\""
+        form = f"heading level {rows.get('level')} \"{rows.get('syntax')}\""
     if table:
         document = "a row is one node"
     else:
-        forms = ", ".join(_form(form) for form in row["forms"] if form["form"] != "id")
+        forms = ", ".join(_form(form) for form in row.get("forms") or () if form.get("form") != "id")
         sections = ", ".join(" ".join(part for part in (rule["label"], rule["title"]) if part is not None)
                              for rule in declared["sections"])
         document = (f"{forms}; " if forms else "") + (f"sections: {sections}" if sections else "no section declared") \
@@ -55,7 +56,7 @@ def declared_lines(row: dict[str, Any]) -> list[str]:
 
 
 def head_line(row: dict[str, Any]) -> str:
-    return f'{row["registry"]} {row["prefix"]} "{row["title"]}" · {row["lifetime"]} · {row["storage"]} {row["path"]}'
+    return f'{row["registry"]} {row["prefix"]} "{row["title"]}" · {row.get("lifetime")} · {row["storage"]} {row.get("path")}'
 
 
 def _counts(counted: dict[str, int]) -> str:

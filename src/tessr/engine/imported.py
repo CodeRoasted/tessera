@@ -389,7 +389,7 @@ class Imported:
         root = self.nodes[line["root"]]
         place = line.get("range") or {}
         address = line["to"] if line["to"] is not None else self.read(line["span"])
-        return Written(root["path"], place.get("line"), place.get("start"), line["kind"], address,
+        return Written(root["path"] or "", place.get("line"), place.get("start"), line["kind"], address,
                        line["span"] if line["kind"] == NAMED else None, line["node"], line["root"],
                        (line["within"][0], line["within"][1]), bool(line["outside_policy"]), bool(line["history"]),
                        line.get("range"), line["to"], False)
@@ -444,7 +444,7 @@ class Imported:
                     for place in outside.get("ranges") or [None]:
                         out.setdefault(address, []).append(Written(
                             outside["path"], outside["line"], place["start"] if place else None, outside["kind"],
-                            address, outside.get("span"), None, None, None, bool(outside["outside_policy"]),
+                            address, outside.get("span") or "", None, None, None, bool(outside["outside_policy"]),
                             bool(outside["history"]), place, address, outside["kind"] == LINKED))
             self._citers = out
             self._sorted = sorted(out)
@@ -516,7 +516,7 @@ class Imported:
                         "registry": node["registry"], "path": None, "line": None, "state": REMOVED}
             return {"address": address, "entry": None, "code": stored["error"]["code"], "title": None,
                     "registry": None, "path": None, "line": None, "state": None}
-        ranges = {"lines": stored["lines"], "bytes": stored["bytes"]} if ranged and "lines" in stored else {}
+        ranges = {"lines": stored["lines"], "bytes": stored.get("bytes")} if ranged and "lines" in stored else {}
         shown = stored["state"] != RETIRED
         if self.is_global(stored["address"]):
             return {"address": stored["address"], "entry": grammar.entry_of(stored["address"]), "code": None,

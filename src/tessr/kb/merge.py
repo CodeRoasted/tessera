@@ -297,7 +297,7 @@ def _open(part: Placed, citation: dict[str, Any]) -> bool:
     """Whether a citation line is an open foreign Citation of its part: of a scope its view opens (ADR-30.2.5), which
     is a foreign scope the configuration declares, never the part's own (`policy.check`)."""
     return citation["kind"] != LINKED and citation.get("scope") is not None \
-        and citation["scope"] in part.stamp["view"]["open"]
+        and citation["scope"] in part.stamp["view"]["open"] and citation["scope"] in part.stamp["scopes"]
 
 
 def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:

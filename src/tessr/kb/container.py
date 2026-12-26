@@ -148,6 +148,17 @@ DEPTH_MAX = 32
 _NESTS = re.compile(rb'"(?:[^"\\]++|\\.)*+"?+|[\[\]{}]', re.DOTALL)
 
 
+def _number(text: str) -> float:
+    """A number that a reader of our answers can read too: Python alone takes `NaN`, and what is past its floats is infinite."""
+    value = float(text)
+    if value - value != 0:
+        raise json.JSONDecodeError("no number of JSON", text, 0)
+    return value
+
+
+_JSON = json.JSONDecoder(parse_float=_number, parse_constant=_number)
+
+
 def parsed(data: bytes) -> Any:
     """The value of the JSON text `data`; `ValueError` where it is none, nests past `DEPTH_MAX`, or holds an integer of more
     digits than Python converts, which is the limit of 4,300 of ADR-draft-32c1f8-13.2.3, or half of a character."""
@@ -158,7 +169,7 @@ def parsed(data: bytes) -> Any:
             if depth > DEPTH_MAX:
                 raise ValueError(f"more than {DEPTH_MAX} arrays and objects inside one another")
     try:
-        value = json.loads(data.decode("utf-8"))
+        value = _JSON.decode(data.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise
     except ValueError:  # its words name a setting of Python's
