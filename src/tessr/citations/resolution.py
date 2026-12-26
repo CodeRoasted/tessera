@@ -643,7 +643,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but its {held} "
                              f"{relink_path(registry, entry.row.locator)} is not in this tree"
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
-                             pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
+                             pending_next(registry, entry.row, state.default_ref, landed, state.local_mode),
                              f"no {held}")
     if entry.state == UNBOUND:
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)

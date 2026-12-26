@@ -4982,13 +4982,16 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
             slot = (registry.key, parsed.number)
             if slot not in landed:
                 landed[slot] = landed_pending(git, index, registry, entry.row, state.coordinate)
-            cause = (landed_clause(state.default_ref) if landed[slot] else "it was minted or relinked on a branch "
+            unread = not leftout.history_read(where.partition(LOCATOR_MARK)[0])
+            cause = (landed_clause(state.default_ref) if landed[slot] else "its history could not be read" if unread
+                     else "it was minted or relinked on a branch "
                      f"that has not landed{'' if state.local_mode else f' on {state.default_ref} as last fetched'}")
             out.append(Diagnostic(
                 "E-CITE-PENDING", citation.location,
-                f"{parsed.entry_id} is recorded at {where}, a {'row' if registry.is_file else 'file'} this tree never "
-                f"held: {cause}", where, "no row" if registry.is_file else "no file",
-                pending_next(registry, parsed.entry_id, state.default_ref, landed[slot], state.local_mode),
+                f"{parsed.entry_id} is recorded at {where}, a {'row' if registry.is_file else 'file'} this tree "
+                f"{'does not hold' if unread else 'never held'}: {cause}", where,
+                "no row" if registry.is_file else "no file",
+                pending_next(registry, entry.row, state.default_ref, landed[slot], state.local_mode),
                 path=citation.path))
         elif code == "E-CITE-FROM":
             if citation not in kept:

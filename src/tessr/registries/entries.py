@@ -1272,8 +1272,10 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 
-def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
-    """The `next:` of a pending entry's refusal, `E-RESOLVE-PENDING` and `E-CITE-PENDING` alike.
+def pending_next(registry: Registry, row: Row, default_ref: str, landed: bool, local: bool) -> str:
+    """The `next:` of the refusal of the pending entry of `row`, `E-RESOLVE-PENDING` and `E-CITE-PENDING` alike. Where a
+    version of its file was not read, nothing says whether this tree ever held it, and no branch is named
+    (ADR-draft-32c1f8-13.2.5).
     `landed` (`landed_pending`): the default branch `default_ref` binds it, and the merge of that branch is the whole
     `next:`. Else, outside local mode, fetch the default branch first, on which the entry may have landed since the
     last fetch, then, if it has not landed there, merge the branch that holds its document (ADR-26.2.24.7: a merge
@@ -1283,8 +1285,12 @@ def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bo
     with `--now`, a red button (ADR-34.2.3)."""
     if landed:
         return f"git merge {operand(default_ref)}"
+    entry_id, path = registry.entry_id(row.number), registry.repo_path(row.locator).partition(LOCATOR_MARK)[0]
     held = "row" if registry.is_file else "file"
     relink = f"if this tree holds the document under another name: tessr relink {entry_id} <its {held} in this tree>"
+    if not leftout.history_read(path):
+        return (f"the history of {path} could not be read, so nothing says whether this tree held the {held}: look for it "
+                f"in git log -p -- {operand(path)}; {relink}")
     if local:
         return f"merge the branch that holds its document first; {relink}"
     return (f"fetch {operand(default_ref)}, on which it may have landed since this clone last fetched it: "
