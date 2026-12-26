@@ -15,7 +15,7 @@ Status: running
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `d68fdbfd` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
-| 3. Code of the gate | built: 2,510 tests green on and around it; 2 to 3 times main's CPU time; judge running | `--gate-build` | `55fc6073` |
+| 3. Code of the gate | **refused by its judge**: ways past the gate, one crash, one slow reading; contract, tests and a fresh builder repair them | `--gate-repair` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | built, main merged; its last run and its judge running | `--stray-build` | `34f6475e` |
@@ -43,13 +43,15 @@ The notice before an export is built in this epic, with the gate's code: two sen
 
 A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
 
+**Open, and it stops nothing:** under `redact`, an Address with a letter joined to it, `ADR-12a` or `xADR-12`, is read as another word and exports. Recommendation: accept it as a limit stated in ADR-30.2.9, since cutting a word between a digit and a letter would refuse ordinary names of files and versions; not measured.
+
 ## Found beside the pieces
 
 - `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
 
 ## Next step
 
-2026-12-26 03:50 UTC: the judges of the gate and of the stray copy run their planted faults; the last case of the unwritable names is built and tested; one run at a time.
+2026-12-26 04:00 UTC: the gate is repaired after its judge (designer, tester, a fresh builder), then judged again; the judge of the stray copy runs its planted faults; the last case of the unwritable names is tested.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
