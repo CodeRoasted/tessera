@@ -6,30 +6,34 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 from itertools import accumulate
 from typing import Any
 
 from .gate import ADDRESS, ANCHOR, LETTER, NAME, PATH, RUN, SEEN, SLUG, TITLE, Longer, Thing, Traced, Words, decoded, \
-    distinct, folded, words_of
+    distinct, folded, readings
+from .title import heading
 from ..foundation.slug import heading_anchor, slug, token_set
 from ..foundation.wire import REGISTRIES_FILE
 
 FOLDERS_OWN = ("readme", "index", "_index")
 """The names, less their extension, of the file a host shows for its folder: every folder's file has one."""
-OWN_FOLDER = re.compile(r"\{n\b")
+OWN_FOLDER = re.compile(r"\{(?:n|title)\b")
 """What makes a folder of a file-name template one Entry's own."""
 
 Path = tuple[tuple[str, ...], ...]
 """A path by the words of each of its components: two components are one when their words are."""
+Form = tuple[tuple[str, ...], tuple[str, ...]]
+"""A whole text by its words and what stands between them: two are one when nothing but markup and blanks differs."""
 
 
-def lowered(text: str) -> tuple[str, ...]:
-    return Words(decoded(Traced(text))).lowered
+def as_decoded(text: str) -> Words:
+    return Words(decoded(Traced(text)))
 
 
 def components(path: str) -> Path:
-    return tuple(lowered(part) for part in path.split("/"))
+    return tuple(as_decoded(part).lowered for part in path.split("/"))
 
 
 def endings(path: str) -> Iterator[str]:
@@ -47,41 +51,38 @@ def served_folder(path: str) -> str | None:
     return posixpath.dirname(path) if last_name(path).lower() in FOLDERS_OWN else None
 
 
-class Around:
-    """Shown things, by the words each holds: a withheld one is no hit inside a longer one. Each is its words, whether it
-    holds a blank, and of a path the word each of its components starts at, and the count of them all."""
+def file_node(path: str, roots: list[dict[str, Any]]) -> str:
+    """What a withheld file is listed as: the one Entry it holds, or its path."""
+    return roots[0]["address"] if len(roots) == 1 else path
 
-    def __init__(self, shown: Iterable[tuple[tuple[str, ...], bool, tuple[int, ...]]]):
-        self.held: dict[str, list[tuple[tuple[str, ...], bool, tuple[int, ...]]]] = {}
-        for item in dict.fromkeys(shown):
-            for word in {*item[0]}:
+
+class Around:
+    """Shown things, by the words each holds: a withheld one is no hit inside a longer one written whole. Each is its
+    form, a path's or a name's, and of a path the word each of its components starts at, and the count of them all."""
+
+    def __init__(self, shown: Iterable[str], path: bool):
+        self.held: dict[str, list[tuple[Form, tuple[int, ...]]]] = {}
+        for text in dict.fromkeys(shown):
+            item = as_decoded(text).form(path), (0, *accumulate(map(len, components(text)))) if path else ()
+            for word in {*item[0][0]}:
                 self.held.setdefault(word, []).append(item)
 
     def __call__(self, words: tuple[str, ...], whole: bool = False) -> tuple[Longer, ...]:
         """The longer things around `words`; with `whole`, those of which they are whole components."""
         rarest = min((self.held.get(word, []) for word in words), key=len)
-        return tuple(Longer(at, other, blank) for other, blank, starts in rarest
+        return tuple(Longer(at, other, partings) for (other, partings), starts in rarest
                      for at in range(len(other) - len(words) + 1)
                      if len(other) > len(words) and other[at:at + len(words)] == words
-                     and (not whole or at in starts and at + len(words) in starts))
-
-
-def names_around(names: Iterable[str]) -> Around:
-    return Around((words.exact, True, ()) for name in names for words in distinct(name))
-
-
-def paths_around(paths: Iterable[str]) -> Around:
-    return Around((words.lowered, words.blank(0, len(words.spans)),
-                   (0, *accumulate(map(len, components(path))))) for path in paths
-                  for words in (Words(decoded(Traced(path))),))
+                     and (not whole or at in starts and at + len(words) in starts and starts[-1] == len(other)))
 
 
 class Withheld:
     """The things a view of `graph` withholds, `shown` being the addresses it shows, `roots_of` each node's root and
-    `opened` the scopes it opens."""
+    `opened` the scopes it opens, and `source` a root's text."""
 
-    def __init__(self, graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], opened: tuple[str, ...]):
-        self.graph, self.shown, self.roots_of = graph, shown, roots_of
+    def __init__(self, graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], opened: tuple[str, ...],
+                 source: Callable[[str], bytes]):
+        self.graph, self.shown, self.roots_of, self.source = graph, shown, roots_of, source
         shown_nodes = [node for node in graph["nodes"] if node["address"] in shown]
         keys = {node["registry"] for node in shown_nodes}
         self.kinds = {kind["registry"]: kind for kind in graph["kinds"]}
@@ -97,36 +98,39 @@ class Withheld:
         self.files = {components(ending) for path in paths for ending in endings(path)}
         self.pages = {components(ending) for path in pages | {posixpath.dirname(path) for path in paths} if path
                       for ending in endings(path)}
-        self.path_around = paths_around({name for path in paths | pages for name in (path, posixpath.basename(path))})
-        self.registry_around = paths_around({kind["registry"] for kind in shown_kinds} | {
-            kind["path"] for kind in shown_kinds if kind["storage"] == "directory"})
+        self.last_names = {as_decoded(posixpath.basename(path)).form(True) for path in paths}
+        self.path_around = Around(sorted({name for path in paths | pages for name in (path, posixpath.basename(path))}), True)
+        self.registry_around = Around([*(kind["registry"] for kind in shown_kinds), *(
+            kind["path"] for kind in shown_kinds if kind["storage"] == "directory")], True)
 
-        titles = {node["title"] for node in shown_nodes if node["title"]}
-        read_titles = [read for title in titles for read in distinct(title)]
-        self.anchors: dict[tuple[str, ...], tuple[str, ...]] = {}
-        """The anchors of the shown headings, and of the section titles that shown registries declare, by their words,
-        each `_` in one read as a `-`."""
-        declared = [read for kind in shown_kinds for title in _sections(kind) for read in distinct(title)]
-        for text in {read.text for read in (*read_titles, *declared)}:
-            for words in self.slugs(text):
-                held = self.anchors.get(words.lowered, ())
-                self.anchors[words.lowered] = (*held, *({folded(words.text).replace("_", "-")} - {*held}))
+        titles = {node["title"]: None for node in shown_nodes if node["title"]}
+        written = {self.heading(node): None for node in shown_nodes}
+        declared = (text for kind in shown_kinds for text in _headings(kind))
+        self.anchors = frozenset(
+            folded(words.text) for text in {read.text for title in (*titles, *written, *declared) if title
+                                            for read in distinct(title)} for words in self.slugs(text))
+        """The anchors of the shown headings, and of the sections that shown registries declare."""
         names = [name for item in graph["names"] if item["address"] in shown for name in item["names"]]
-        self.name_around = names_around(names)
-        self.title_around = names_around([*names, *(kind["title"] for kind in shown_kinds)])
+        self.name_around = Around(names, False)
+        self.title_around = Around([*names, *(kind["title"] for kind in shown_kinds)], False)
         said = [text for text in (graph["project"], graph["scope"], *opened) if text]
-        self.own_pages = {lowered(text) for text in (*said, *(kind["registry"] for kind in shown_kinds))}
-        self.said = {read.exact for text in (*said, *(text for kind in shown_kinds for text in _declared(kind)))
+        self.own_pages = {as_decoded(text).form(True) for text in (*said, *(kind["registry"] for kind in shown_kinds))}
+        self.said = {read.form(False) for text in (*said, *(text for kind in shown_kinds for text in _declared(kind)))
                      for read in distinct(text)}
         """What the file says of itself: a name or a title that is one of these is not looked for."""
-        self.told = self.said | {read.exact for read in read_titles}
+        self.told = self.said | {read.form(False) for title in titles for read in distinct(title)}
         """That, and the shown titles: no withheld title is looked for that is one of these."""
+
+    def heading(self, node: dict[str, Any]) -> str | None:
+        """The heading of a section, or of a root whose text the graph gives, as its text writes it, label included."""
+        root = self.roots_of[node["address"]]
+        return heading(self.source(root), node["within"][0]) if node["parent"] is not None else None
 
     def slugs(self, title: str) -> list[Words]:
         """A title's two slugs, Tessera's unless the title gives none, and the anchor GitHub gives a heading."""
         policy = self.graph["slugs"]
         written = ([slug(title, policy)] if token_set(title, policy) else []) + [heading_anchor(title)]
-        return [words for words in (Words(decoded(Traced(text))) for text in dict.fromkeys(written)) if words.exact]
+        return [words for words in map(as_decoded, dict.fromkeys(written)) if words.exact]
 
     def nodes(self) -> Iterator[dict[str, Any]]:
         """Each withheld Entry, and each withheld section of a shown one."""
@@ -138,17 +142,34 @@ class Withheld:
     def files_held(self) -> dict[str, list[dict[str, Any]]]:
         """The path of each withheld root, in the tree and as its Ledger row records it, with the roots it holds: none
         that a shown Entry's file has too, nor the configuration's."""
+        return {path: roots for path, roots in self._roots().items() if components(path) not in self.paths}
+
+    def _roots(self) -> dict[str, list[dict[str, Any]]]:
         held: dict[str, list[dict[str, Any]]] = {}
         for node in self.nodes():
             for path in dict.fromkeys((node["path"], node.get("recorded"))) if node["parent"] is None else ():
-                if path and path != REGISTRIES_FILE and components(path) not in self.paths:
+                if path and path != REGISTRIES_FILE:
                     held.setdefault(path, []).append(node)
         return held
+
+    def alike(self) -> Iterator[Thing]:
+        """The last name of each withheld file that a shown file's equals but for what parts its words, with its
+        extension, and without it where it tells: what `--plan` names and does not refuse."""
+        shown = {words for words, _ in self.last_names}
+        for name in dict.fromkeys(map(posixpath.basename, self._roots())):
+            form = as_decoded(name).form(True)
+            if form[0] and form[0] in shown and form not in self.last_names:
+                stem = posixpath.splitext(name)[0]
+                for said in (name, stem) if self._tells(stem) else (name,):
+                    words, partings = as_decoded(said).form(True)
+                    for thing in self._path(name, said, stem):
+                        if thing.words == words:
+                            yield replace(thing, said=name, partings=partings)
 
     def places(self) -> Iterator[Thing]:
         """What no policy lets out."""
         for path, roots in self.files_held().items():
-            node = roots[0]["address"] if len(roots) == 1 else path
+            node = file_node(path, roots)
             folder = served_folder(path)
             if folder is None:
                 own = next((ending for ending in endings(path) if components(ending) not in self.files), path)
@@ -159,26 +180,29 @@ class Withheld:
                     yield from self._page(node, own_folder)
         for node in self.nodes():
             if node["parent"] is not None and node["title"]:
-                for read in distinct(node["title"]):
-                    yield from self._anchors(node["address"], node["title"], read.text)
+                for text in dict.fromkeys((node["title"], self.heading(node) or node["title"])):
+                    for read in distinct(text):
+                        yield from self._anchors(node["address"], node["title"], read.text)
 
     def _path(self, node: str, said: str, named: str, page: bool = False, longer: Around | None = None) -> Iterator[Thing]:
         """`said`, a path or its page, whose last name is the last component of `named`."""
         name = posixpath.basename(named)
         tells = self._tells(name)
-        written = Words(decoded(Traced(name)))
-        edges = (written.text[:written.spans[0][0]], written.text[written.spans[-1][1]:]) if written.spans else ("", "")
-        for words, name_words in zip(words_of(Traced(said)), words_of(Traced(name))):
-            if words.exact:
-                yield Thing(node, said, words.lowered, PATH, blank=words.blank(0, len(words.spans)), whole=not tells,
-                            last=len(words.exact) - len(name_words.exact) if page and not tells else None, edges=edges,
-                            shown=self.anchors.get(words.lowered, ()) if page else (), longer=(
-                                *self.path_around(words.lowered, tells), *(longer(words.lowered) if longer else ())))
+        for read, read_name in zip(readings(Traced(said)), readings(Traced(name))):
+            words, last = Words(read), Words(read_name)
+            if not words.exact:
+                continue
+            ends = not page or tells or words.lowered[-len(last.lowered):] != last.lowered
+            edges = (last.text[:last.spans[0][0]], last.text[last.spans[-1][1]:]) if last.spans else ("", "")
+            yield Thing(node, said, words.lowered, PATH, blank=words.blank(0, len(words.spans)), whole=not tells,
+                        last=None if ends else len(words.exact) - len(last.exact), edges=edges,
+                        page=page, longer=(
+                            *self.path_around(words.lowered, tells), *(longer(words.lowered) if longer else ())))
 
     def _page(self, node: str, path: str, longer: Around | None = None) -> Iterator[Thing]:
         """Where a site publishes a file, or a folder, by the shortest tail no shown page ends with."""
         own = next((ending for ending in endings(path) if components(ending) not in self.pages), None) if path else None
-        if own is not None and lowered(own) not in self.own_pages:
+        if own is not None and as_decoded(own).form(True) not in self.own_pages:
             yield from self._path(node, own, own, True, longer)
 
     def _tells(self, name: str) -> bool:
@@ -190,9 +214,7 @@ class Withheld:
 
     def _anchors(self, node: str, said: str, title: str) -> Iterator[Thing]:
         for words in self.slugs(title):
-            if words.lowered not in self.anchors:
-                lead = words.text[:words.spans[0][0]]
-                yield Thing(node, said, words.lowered, ANCHOR, edges=(lead, ""))
+            yield Thing(node, said, words.lowered, ANCHOR, edges=(words.text[:words.spans[0][0]], ""))
 
     # -- a word -----------------------------------------------------------------------------------------------------
 
@@ -205,7 +227,7 @@ class Withheld:
             yield from self._address(address, self.kinds[node["registry"]])
             for name in names.get(address, ()):
                 for read in distinct(name):
-                    if read.exact and read.exact not in self.said:
+                    if read.exact and read.form(False) not in self.said:
                         yield Thing(address, name, read.exact, NAME, starts=name in self.prefixes,
                                     longer=self.name_around(read.exact))
                         yield from self._anchors(address, name, read.text)
@@ -222,8 +244,12 @@ class Withheld:
         them, or nothing."""
         rest = address.removeprefix(kind["prefix"] + "-")
         for prefix in _prefixes(kind):
-            for written, split in ((f"{prefix}-{rest}", len(lowered(prefix))), (prefix + rest, 0)):
-                yield Thing(address, address, lowered(written), ADDRESS, split=split)
+            for written, split in ((f"{prefix}-{rest}", len(as_decoded(prefix).lowered)), (prefix + rest, 0)):
+                yield Thing(address, address, as_decoded(written).lowered, ADDRESS, split=split)
+
+    def addresses(self) -> Iterator[tuple[str, tuple[str, ...]]]:
+        """Each withheld Address in the graph's order, with the prefixes it is written in."""
+        return ((node["address"], tuple(_prefixes(self.kinds[node["registry"]]))) for node in self.nodes())
 
     def withheld_titles(self) -> Iterator[tuple[str, str]]:
         """The title of each withheld Entry that is no declared name, the one its last text gives where the tree no
@@ -237,22 +263,37 @@ class Withheld:
         """A title in each reading that holds two words or more, with that reading's slugs; a slug of one word is a
         common one, and is read as an anchor alone."""
         for read in distinct(title):
-            if read.exact in self.told:
+            if read.form(False) in self.told:
                 continue
             if len(read.exact) > 1:
                 yield Thing(node, title, read.exact, TITLE, longer=around(read.exact))
             for words in self.slugs(read.text):
                 if len(words.exact) > 1:
-                    yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""),
-                                shown=self.anchors.get(words.lowered, ()))
+                    yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""))
             yield from self._anchors(node, title, read.text)
+
+    def parts(self) -> Iterator[Thing]:
+        """The part of each withheld title before its first `:`, read as a title, and the whole title beside it, whose
+        node is the Address and a `:`: what `--plan` names and does not refuse, where the whole does not stand."""
+        for node, title in self.withheld_titles():
+            part = before_colon(title)
+            things = [Thing(node, part, read.exact, TITLE, longer=self.name_around(read.exact)) for read in distinct(part)
+                      if len(read.exact) > 1 and read.form(False) not in self.told] if part else []
+            if things:
+                yield from (*things, *self._title(f"{node}:", title, self.name_around))
 
     def seen(self) -> Iterator[Thing]:
         """Each withheld title in any case, one of one word too: what `--plan` names and does not refuse."""
         for node, title in self.withheld_titles():
             for read in distinct(title):
-                if read.exact and read.exact not in self.told:
+                if read.exact and read.form(False) not in self.told:
                     yield Thing(node, title, read.lowered, SEEN)
+
+
+def before_colon(title: str) -> str:
+    """The part of a title before its first `:`, nothing where it holds none."""
+    part, colon, _ = title.partition(":")
+    return part.strip() if colon else ""
 
 
 def _prefixes(kind: dict[str, Any]) -> list[str]:
@@ -261,6 +302,17 @@ def _prefixes(kind: dict[str, Any]) -> list[str]:
 
 def _sections(kind: dict[str, Any]) -> list[str]:
     return [section["title"] for section in (kind.get("declared") or {}).get("sections") or ()]
+
+
+def _headings(kind: dict[str, Any]) -> Iterator[str]:
+    """The heading of each section a Registry declares, by its title alone and with its label, as each of the forms the
+    Registry declares for a heading writes it."""
+    syntaxes = [form for form in kind.get("forms") or () if form.get("on") == "heading" and "{label}" in form["syntax"]]
+    for section in (kind.get("declared") or {}).get("sections") or ():
+        yield section["title"]
+        for form in syntaxes if section.get("label") else ():
+            label = form["syntax"].replace("{label}", section["label"])
+            yield f"{section['title']}{label}" if form["at"] == "end" else f"{label}{section['title']}"
 
 
 def _declared(kind: dict[str, Any]) -> Iterator[str]:

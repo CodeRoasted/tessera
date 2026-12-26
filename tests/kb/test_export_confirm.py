@@ -26,7 +26,13 @@ TAG = "tessr: notice[export]:"
 """What the sentences are printed after, but in a record's JSON."""
 ADR_2 = f"docs/adr/ADR-{2:03}.md"
 SEEN = "Wedgewood is sold.\n\nThe Wedgewood it is, a wedgewood.\n\nThey acquire Initech now.\n"
-TITLES = [{"address": A.address, "title": A.title, "lines": 1}, {"address": B.address, "title": "Wedgewood", "lines": 2}]
+JOINED = "It is `PRIV-1a`, or PRIV-001b.\n\nThe aPRIV-1, the PRIV-1st.\n\nNo priv-1a, `PRIV-13`, `lib" + "::" + "PRIV-1a`.\n"
+"""`PRIV-1` with a letter joined to it on two lines."""
+ALIKE, UNLIKE = "audit-log.md", "audit_log.md"
+"""The names of a shown file and of a withheld one, equal but for what parts their words."""
+HEAD = "withheld titles, addresses and files the text may still show:"
+TITLES = [{"address": A.address, "title": A.title, "file": None, "lines": 1},
+          {"address": B.address, "title": "Wedgewood", "file": None, "lines": 2}]
 """What the plan names of `SEEN`, in the graph's order."""
 
 
@@ -54,12 +60,18 @@ def told(tmp_path_factory: pytest.TempPathFactory):
     try:
         clone = small_repository(box)
         commits = {}
-        for name, text in (("quiet", "Text.\n"), ("seen", SEEN), ("refused", f"{SEEN}\nWe acquire Initech: {A.title}.\n")):
+        for name, text in (("quiet", "Text.\n"), ("seen", SEEN), ("joined", JOINED), ("refused", f"{SEEN}\nWe acquire Initech: {A.title}.\n")):
             box.git(clone, "checkout", "-q", "-b", name, "main")
             box.write(clone / ADR_2, f"# ADR-2 — Two\n\n{text}")
             box.write(clone / B.path, f"# {B.address} — Wedgewood\n")
             commits[name] = box.commit_all(clone, name, "--no-verify")
             box.git(clone, "checkout", "-q", "main")
+        box.git(clone, "checkout", "-q", "-b", "alike", "main")
+        box.git(clone, "mv", f"docs/adr/ADR-{3:03}.md", f"docs/adr/{ALIKE}")
+        box.git(clone, "mv", A.path, f"docs/priv/{UNLIKE}")
+        box.write(clone / ADR_2, f"# ADR-2 — Two\n\nSee {UNLIKE} there.\n\nAnd `{ALIKE}`.\n")
+        commits["alike"] = box.commit_all(clone, "alike", "--no-verify")
+        box.git(clone, "checkout", "-q", "main")
         yield Told(box, clone, commits, root)
     finally:
         box.stop()
@@ -80,9 +92,9 @@ def notice(told) -> str:
 
 
 def lists(text: str) -> list[tuple[str, str, int]]:
-    """Each withheld title a text names, with its count: a line holds the Address, the title, then the count."""
-    return [(item["address"], item["title"], int(hit[1])) for line in text.splitlines() for item in TITLES
-            if (hit := re.search(rf"\b{item['address']}\b.*\b{item['title']}\b\D*(\d+)", line))]
+    """Each withheld title a text names, with its count: `  <Address>  <title>  <n> lines`."""
+    return [(hit[1], hit[2], int(hit[3])) for line in text.splitlines()
+            if (hit := re.fullmatch(r"  (\S+)  (\S.*\S)  (\d+) lines?", line)) and (hit[3] == "1") == line.endswith("line")]
 
 
 NAMED = [(item["address"], item["title"], item["lines"]) for item in TITLES]
@@ -116,6 +128,7 @@ def test_with_no_terminal_it_says_so_on_standard_error_and_writes(told, notice, 
     file = tmp_path / "out.kb.zip"
     run = told.box.tessr(told.clone, *told.argv(commit, dangling, "--out", str(file)))
     named = commit == "seen" and dangling == "redact"
+    assert (HEAD in run.stderr.splitlines()) == named, run.stderr
     assert notice in words(run.stderr) and lists(run.stderr) == (NAMED if named else []), run.stderr
     assert TAG not in run.stdout and not lists(run.stdout) and str(file) in run.stdout, run.stdout
     assert QUESTION not in run.stdout + run.stderr and written(file) == (True, True)
@@ -218,3 +231,52 @@ def test_with_standard_output_no_terminal_it_asks_nothing_and_writes(told, notic
     done = on_a_pty(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)), typed="n\n")
     assert done.code == 0 and written(file) == (True, True) and QUESTION not in done.out + done.err, done
     assert notice in words(done.err) and TAG not in done.out and str(file) in done.out, done
+
+
+ADDRESS = [(A.address, "with a letter joined to it", 2)]
+
+
+def test_an_address_with_a_letter_joined_to_it_is_listed_under_redact_and_refuses_nothing(told, notice, tmp_path):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    file = tmp_path / "out.kb.zip"
+    answer = json.loads(told.box.tessr(told.clone, *told.argv("joined", "redact", "--plan", "--json")).stdout)
+    assert (answer["unrefused"], answer["residue"]) == ([{"address": A.address, "title": None, "file": None, "lines": 2}], []), answer
+    run = told.box.tessr(told.clone, *told.argv("joined", "redact", "--out", str(file)))
+    assert notice in words(run.stderr) and HEAD in run.stderr.splitlines() and lists(run.stderr) == ADDRESS, run.stderr
+    assert written(file) == (True, True)
+    kept = json.loads(told.box.tessr(told.clone, *told.argv("joined", "remove", "--plan", "--json")).stdout)
+    assert kept["unrefused"] == [], kept
+
+
+@POSIX_ONLY
+def test_at_a_terminal_an_address_with_a_letter_joined_to_it_is_asked_about_as_a_title_is(told, tmp_path):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    file = tmp_path / "out.kb.zip"
+    asked = Asked(told.box, told.clone, *told.argv("joined", "redact", "--out", str(file)))
+    assert lists(asked.answer(QUESTION, "n")) == ADDRESS
+    done = asked.finish()
+    assert done.code == 1 and "error[E-KB-CONFIRM]" in done.err.decode("utf-8") and written(file) == (False, False), done.shown()
+
+
+FILE = [(UNLIKE, "the name of a withheld file", 1)]
+
+
+@pytest.mark.parametrize("dangling", ["block", "remove", "allow", "redact"])
+def test_a_withheld_file_named_as_a_shown_one_but_for_its_separators_is_listed_under_every_policy(told, tmp_path, dangling):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    file = tmp_path / "out.kb.zip"
+    answer = json.loads(told.box.tessr(told.clone, *told.argv("alike", dangling, "--plan", "--json")).stdout)
+    assert (answer["unrefused"], answer["residue"]) == (
+        [{"address": None, "title": None, "file": UNLIKE, "lines": 1}], []), answer
+    run = told.box.tessr(told.clone, *told.argv("alike", dangling, "--out", str(file)))
+    assert HEAD in run.stderr.splitlines() and lists(run.stderr) == FILE and written(file) == (True, True), run.stderr
+
+
+@POSIX_ONLY
+def test_at_a_terminal_such_a_file_is_asked_about_though_words_may_stay(told, tmp_path):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    file = tmp_path / "out.kb.zip"
+    asked = Asked(told.box, told.clone, *told.argv("alike", "remove", "--out", str(file)))
+    assert lists(asked.answer(QUESTION, "n")) == FILE
+    done = asked.finish()
+    assert done.code == 1 and "error[E-KB-CONFIRM]" in done.err.decode("utf-8") and written(file) == (False, False), done.shown()

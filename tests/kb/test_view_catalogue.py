@@ -128,21 +128,20 @@ def test_what_holds_nothing_withheld_is_exported_as_written(exporter, graph, jud
 
 
 @pytest.mark.parametrize("dangling", POLICIES)
-def test_the_plan_names_each_withheld_title_the_text_may_still_show_and_refuses_none_of_them(judged, dangling):
+def test_the_plan_names_each_withheld_title_and_address_the_text_may_still_show_and_refuses_none(judged, dangling):
     # refs: AC-draft-dce5e6-1, ADR-30.2.5
     """A line that a title's words stand on is counted where no hit of the title starts. The contract does not say whether
     a line refused for another thing of the same Entry, its path, is one: each count holds between the two readings."""
     held = judged(dangling)
-    most, least = (held.viewed.unrefused(of_the_entry) for of_the_entry in (False, True))
-    bounds = {item["address"]: [0, item["lines"], item["title"]] for item in most}
-    for item in least:
-        bounds[item["address"]][0] = item["lines"]
-    assert bool(most) == bool(least) == (dangling == "redact")
+    most, least = ({(item["address"], item["title"], item["file"]): item["lines"] for item in held.viewed.unrefused(of_the_entry)}
+                   for of_the_entry in (False, True))
     listed = held.plan.unrefused
-    order = [address for address in held.viewed.nodes if address in bounds]
-    assert [item["address"] for item in listed] == [one for one in order if one in {item["address"] for item in listed}]
-    assert {address for address, (few, _, _) in bounds.items() if few} <= {item["address"] for item in listed}, listed
-    for item in listed:
-        few, many, title = bounds[item["address"]]
-        assert set(item) == {"address", "title", "lines"} and item["title"] == title, item
-        assert few <= item["lines"] <= many and item["lines"], (item, few, many)
+    assert all(set(item) == {"address", "title", "file", "lines"} for item in listed), listed
+    named = [(item["address"], item["title"], item["file"]) for item in listed]
+    assert ("PRIV-13", "Close Malaga", None) in most or dangling != "redact"
+    assert {key: lines for key, lines in most.items() if key[2]} == {(None, None, "trade_log.md"): 4}, most
+    assert all(address is None for address, _, _ in most) == (dangling != "redact") and named == [key for key in most if key in named], named
+    assert {*least} <= {*named}, (sorted({*least} - {*named}, key=str), sorted({*named} - {*most}, key=str))
+    wrong = [(item, least.get(key, 0), most[key]) for key, item in zip(named, listed)
+             if not max(least.get(key, 0), 1) <= item["lines"] <= most[key]]
+    assert not wrong, wrong

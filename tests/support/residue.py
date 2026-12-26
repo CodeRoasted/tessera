@@ -71,9 +71,18 @@ BLANK = re.compile("[" + "".join(chr(at) for at in range(0x110000) if unicodedat
                    + "\u0009-\u000d\u001c-\u001f\u0085]")
 
 
+def character(reference: str) -> str:
+    """What a character reference stands for, U+FFFD for a number that is no character's, however long it is."""
+    number = re.match(r"&#(?:([xX])0*([0-9A-Fa-f]+)|0*([0-9]+))", reference)
+    if number is None:
+        return html.unescape(reference)
+    digits = number[2] or number[3]
+    return "\ufffd" if len(digits) > 7 else html.unescape(f"&#{number[1] or ''}{digits};")
+
+
 def decoded(string: Traced) -> Traced:
     while True:
-        step = string.sub(REFERENCE, html.unescape).sub(ESCAPE, unquote)
+        step = string.sub(REFERENCE, character).sub(ESCAPE, unquote)
         if step.text == string.text:
             return step if step.text.isascii() else step.sub(FORMAT, lambda it: "").sub(
                 BEYOND, lambda it: unicodedata.normalize("NFC", it))
@@ -242,10 +251,21 @@ def hosted_slug(text: str) -> str:
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")
 
 
+def written_slugs(title_read: Reading, policy: str) -> list[str]:
+    """The two slugs of one reading of a title."""
+    both = (tessera_slug(title_read.string.text, policy), hosted_slug(title_read.string.text))
+    return [slug for slug in both if slug and read(slug)[0].words]
+
+
 def slugs(title_read: Reading, policy: str) -> list[tuple[str, ...]]:
     """The words of the two slugs of one reading of a title."""
-    both = (tessera_slug(title_read.string.text, policy), hosted_slug(title_read.string.text))
-    return list(dict.fromkeys(read(slug)[0].folded for slug in both if slug and read(slug)[0].words))
+    return list(dict.fromkeys(read(slug)[0].folded for slug in written_slugs(title_read, policy)))
+
+
+def heading(node: dict[str, Any], text: str) -> str:
+    """The heading of a section as it is written in its root's `text`, its marks and an explicit anchor out."""
+    line = text.encode("utf-8")[node["within"][0]:].decode("utf-8").split("\n", 1)[0]
+    return re.sub(r"^ {0,3}#+[ \t]+|[ \t]+#+[ \t]*$|[ \t]*\{#[^}]*\}[ \t]*$", "", line).strip()
 
 
 def title(node: dict[str, Any]) -> str:
@@ -253,19 +273,37 @@ def title(node: dict[str, Any]) -> str:
     return node.get("title") or node.get("last_title") or ""
 
 
+OUT = re.compile(r"[*`~\[\]]")
+"""The markup characters taken out before what parts two words is compared."""
+
+
+def parting(gap: str, path: bool) -> str:
+    """What stands between two words, as it is compared: of a path, a `\\` as a `/`; of a name or a title, a run of blanks
+    as one, any `>` after a line break in it included."""
+    gap = OUT.sub("", gap)
+    if path:
+        return gap.replace("\\", "/")
+    out, broken = "", False
+    for char in gap:
+        broken = broken and (BLANK.match(char) is not None or char == ">") or char == "\n"
+        out += " " if BLANK.match(char) or char == ">" and broken else char
+    return re.sub(" +", " ", out)
+
+
 class Longer:
-    """Shown things a shorter withheld one is no hit inside, each written whole: `any_case`, and with no blank between its
-    words unless it holds one, as a path is written; or in its own case, whatever parts its words."""
+    """Shown things a shorter withheld one is no hit inside, each written whole: `any_case`, as a path is, or in its own
+    case; and parted as it is itself, the same characters between two of its words."""
 
     def __init__(self, texts: Iterable[str], any_case: bool):
         self.any_case = any_case
-        self.first: dict[str, list[tuple[tuple[str, ...], bool, frozenset[int]]]] = {}
+        self.first: dict[str, list[tuple[tuple[str, ...], tuple[str, ...], frozenset[int]]]] = {}
         for text in dict.fromkeys(texts):
             parts = [read(part) for part in parts_of(text)]
             for at, one in enumerate(read(text)):
                 if one.words:
                     ends = frozenset(sum(len(part[at].words) for part in parts[:end]) for end in range(len(parts) + 1))
-                    held = one.folded if any_case else one.exact, BLANK.search(text) is not None, ends
+                    held = (one.folded if any_case else one.exact,
+                            tuple(parting(one.gap(word), any_case) for word in range(len(one.words) - 1)), ends)
                     if held not in self.first.setdefault(one.folded[0], []):
                         self.first[one.folded[0]].append(held)
 
@@ -274,13 +312,12 @@ class Longer:
         source = reading.folded if self.any_case else reading.exact
         for word in set(reading.folded[:first + 1]) & self.first.keys():
             for start in (at for at in reading.at[word] if at <= first):
-                for found, blank, ends in self.first[word]:
+                for found, gaps, ends in self.first[word]:
                     end = start + len(found)
                     if whole and not {first - start, last + 1 - start} <= ends:
                         continue
-                    if end > last and len(found) > last - first + 1 and source[start:end] == found and (
-                            not self.any_case or blank
-                            or not any(BLANK.search(reading.gap(at)) for at in range(start, end - 1))):
+                    if end > last and len(found) > last - first + 1 and source[start:end] == found \
+                            and gaps == tuple(parting(reading.gap(at), self.any_case) for at in range(start, end - 1)):
                         return True
         return False
 
@@ -294,7 +331,7 @@ class Shown:
     names: Longer
     titles: Longer
     keys: Longer
-    anchors: frozenset[tuple[str, ...]]
+    anchors: frozenset[str]
     prefixes: frozenset[str]
     scope: str
 
@@ -312,6 +349,18 @@ def stands(thing: Thing, reading: Reading, shown: Shown = NOTHING) -> Iterator[i
     for at in reading.at.get(thing.words[0].casefold(), ()):
         if source[at:at + size] == thing.words and _placed(thing, reading, at, at + size - 1, shown):
             yield at
+
+
+def in_a_shown_anchor(text: str, start: int, end: int, anchors: frozenset[str]) -> bool:
+    """Whether `text[start:end]` stands inside a whole anchor of a shown heading: the run just after a `#`, in any case,
+    with or without a repeated heading's `-1`."""
+    while start and (text[start - 1] in "-_" or unicodedata.category(text[start - 1])[0] in "LMN"):
+        start -= 1
+    stop = start
+    while stop < len(text) and (text[stop] in "-_" or unicodedata.category(text[stop])[0] in "LMN"):
+        stop += 1
+    run = text[start:stop].casefold()
+    return text[start - 1:start] == "#" and end <= stop and not anchors.isdisjoint({run, re.sub("-[0-9]+$", "", run)})
 
 
 def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) -> bool:
@@ -335,12 +384,8 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
             thing.registry and shown.titles.around(reading, at, last))
     if thing.kind == ADDRESS:
         return True
-    if before.endswith("#"):
-        written = re.compile(r"[\w-]*").match(text, reading.words[at].start).group()
-        found = read(written)[0].folded
-        if len(found) >= len(thing.words) and (found in shown.anchors or re.search("-[0-9]+$", written)
-                                               and found[:-1] in shown.anchors):
-            return False
+    if thing.kind != FILE and in_a_shown_anchor(text, reading.words[at].start, reading.words[last].end, shown.anchors):
+        return False
     if thing.kind == SLUG:
         return not (thing.registry and shown.keys.around(reading, at, last))
     if thing.kind == ANCHOR:
@@ -420,6 +465,12 @@ class Viewed:
             above = self.nodes[above]["parent"]
         return ("*" in self.include or bool(held & set(self.include))) and not held & set(self.exclude)
 
+    def headings(self, address: str) -> tuple[str, ...]:
+        """The title of a node; of a section, whose label stands before it, the heading as written too."""
+        node = self.nodes[address]
+        text = self.nodes[self.root(address)].get("text")
+        return (title(node),) if node["parent"] is None or not text else (title(node), heading(node, text))
+
     # -- what it shows, and what it withholds ---------------------------------------------------------------------
 
     @functools.cached_property
@@ -443,9 +494,9 @@ class Viewed:
             Longer(sorted(kind["title"] for kind in shown_kinds), False),
             Longer(sorted({kind["registry"] for kind in shown_kinds}
                           | {kind["path"] for kind in shown_kinds if kind["storage"] == "directory"}), True),
-            frozenset(slug for heading in (*(title(self.nodes[address]) for address in self.shown), *(
+            frozenset(slug.casefold() for said in (*(said for address in self.shown for said in self.headings(address)), *(
                 section["title"] for kind in shown_kinds for section in kind["declared"]["sections"]))
-                for one in read(heading) for slug in slugs(one, self.graph["slugs"])),
+                for one in read(said) for slug in written_slugs(one, self.graph["slugs"])),
             frozenset(self.prefixes), self.graph["scope"])
 
     @functools.cached_property
@@ -541,7 +592,7 @@ class Viewed:
             for path in held.get(address, []):
                 out += self.path_things(address if shared[path] == 1 else path, path, kind)
             if node["parent"] is not None:
-                out += [Thing(ANCHOR, address, title(node), slug) for one in read(title(node))
+                out += [Thing(ANCHOR, address, title(node), slug) for said in self.headings(address) for one in read(said)
                         for slug in slugs(one, self.graph["slugs"])]
             number = address.removeprefix(kind["prefix"] + "-")
             for prefix in (kind["prefix"], *kind["declared"]["former"]):
@@ -651,23 +702,30 @@ class Viewed:
             at = end
         return Traced(text, tuple(lines))
 
+    def less_names(self, address: str, served: Traced) -> Traced:
+        """The text of a row less its own names and its key, each a cell or a part of one, which are read by themselves."""
+        own = {*self.active.get(address, []), (self.nodes[address]["resolve"] or {}).get("row")} - {None}
+        if self.nodes[address]["kind"] != "row" or not served.text.lstrip().startswith("|"):
+            return served
+        cells = re.compile("|".join(rf"(?<=[|,])[ \t]*{re.escape(name)}[ \t]*(?=[|,])" for name in sorted(own)) or "(?!)")
+        return served.sub(cells, lambda _: CUT)
+
     def strings(self) -> Iterator[String]:
-        """Each string the file holds that a document, a Ledger, the configuration or the policy file wrote; one that its
-        own root's served text holds is read there alone."""
+        """Each string the file holds that a document, a Ledger, the configuration or the policy file wrote, each read by itself; a row's
+        key that is one of its Entry's names is that name."""
         for address in sorted(self.shown):
             node = self.nodes[address]
             if node["parent"] is not None:
                 continue
             answer = node["resolve"] if isinstance(node.get("resolve"), dict) else {}
             in_tree = node.get("line") is not None
-            body = ""
             if address in self.cards and node.get("title") is not None:
                 yield String(address, None if in_tree else "title", self.served_title(address, False),
                              self.served_title(address, True))
             elif address not in self.cards and node.get("text"):
                 paths, only_words = self.served(address, False), self.served(address, True)
-                body = paths.text
-                yield String(address, None if in_tree else "text", paths, only_words, in_tree)
+                yield String(address, None if in_tree else "text", self.less_names(address, paths),
+                             self.less_names(address, only_words), in_tree)
             if node.get("table_header"):
                 header = Traced.of(node["table_header"]["text"], node["table_header"]["lines"][0])
                 yield String(address, None, header, header)
@@ -678,8 +736,8 @@ class Viewed:
             if self.history:
                 told += [("reason", answer.get("reason"))]
                 told += [("ended", name) for name in self.names.get(address, []) if name not in self.active[address]]
-            for name, value in told:
-                if value and value not in body:
+            for name, value in {value: (name, value) for name, value in reversed(told) if value}.values():
+                if value:
                     yield String(address, name, Traced.of(value), Traced.of(value))
         for address in sorted(self.kept_cards()):
             if self.nodes[address].get("title"):
@@ -734,28 +792,99 @@ class Viewed:
         return [Place(frozenset(roots), where, line, node, min(written, key=lambda it: (-len(it), it)))
                 for (_, where, line, node), (roots, written) in found.items()]
 
+    def joined(self, node: dict[str, Any], reading: Reading) -> Iterator[int]:
+        """The line of each place where the Address of `node` stands with a letter that has a case joined to it."""
+        kind = next(kind for kind in self.graph["kinds"] if kind["registry"] == node["registry"])
+        number = re.escape(node["address"].removeprefix(kind["prefix"] + "-"))
+        text = reading.string.text
+        for prefix in (kind["prefix"], *kind["declared"]["former"]):
+            for hit in re.finditer(rf"{re.escape(prefix)}-0*{number}(?![0-9])", text):
+                before = re.search(r"\w*$", text[:hit.start()]).group()
+                owner = OWNER.search(text[:hit.start() - len(before)])
+                foreign = text[:hit.start() - len(before)].endswith("::") and (
+                    owner is None or owner.group(1) != self.graph["scope"])
+                beside = text[max(hit.start() - 1, 0):hit.start()] + text[hit.end():hit.end() + 1]
+                if not foreign and before + prefix not in self.prefixes - {prefix} \
+                        and any(unicodedata.category(char) in ("Lu", "Ll", "Lt") for char in beside):
+                    yield reading.string.lines[hit.start()]
+
+    @functools.cached_property
+    def alike(self) -> dict[str, tuple[set[str], list[Thing]]]:
+        """Each last name of a withheld file that a shown file's equals but for what parts its words, no shown file having
+        that very name: the nodes the gate names its file by, and how it is looked for."""
+        shown = {path.rpartition("/")[2] for path in self.shown_paths}
+        same, very = {compared(name) for name in shown}, {name.casefold() for name in shown}
+        held: dict[str, list[str]] = {}
+        for node in self.withheld:
+            for path in {node.get("path"), node.get("recorded")} - {None} if node["parent"] is None else ():
+                held.setdefault(path, []).append(node["address"])
+        out: dict[str, tuple[set[str], list[Thing]]] = {}
+        for path, addresses in held.items():
+            name = path.rpartition("/")[2]
+            if path == CONFIGURATION or compared(name) not in same or name.casefold() in very:
+                continue
+            tells = self.tells(without_extension(name))
+            nodes, things = out.setdefault(name, (set(), []))
+            nodes |= {path, *addresses}
+            for written in (name, *([without_extension(name)] if tells else [])):
+                things += [Thing(FILE, path, written, one.folded, BLANK.search(written) is not None, tells=tells)
+                           for one in read(written) if one.words]
+        return out
+
     def unrefused(self, of_the_entry: bool = False) -> list[dict[str, Any]]:
-        """Under `redact`, each withheld title whose words stand in the served text in any case, on lines where no hit of it
-        starts, or, `of_the_entry`, no hit of anything of its node: its Address, itself and the count of those lines."""
-        titled = [node for node in self.withheld if node["address"] not in self.names and title(node)
-                  and not any(found in self.shown_titles | self.itself[1] for found in exact(title(node)))]
-        if self.dangling != "redact":
-            return []
-        lines: dict[str, set[tuple[str | None, int]]] = {}
+        """What the plan names and does not refuse, each with the count of its lines: under `redact`, in the graph's order,
+        a withheld Address with a letter joined to it, then the title of that node whose words stand in any case where no
+        hit of it starts, or, `of_the_entry`, no hit of anything of its node, then the part of that title before its first
+        `:`; and under every policy the withheld files `alike` a shown one. The served text is read whole, a row's names in
+        it too."""
+        said_itself = self.shown_titles | self.itself[1]
+        wanted = [node for node in self.withheld if self.dangling == "redact"]
+        titled = {node["address"]: [fold(found) for found in exact(title(node))] for node in wanted
+                  if node["address"] not in self.names and not any(found in said_itself for found in exact(title(node)))}
+        parts = {address: [Thing(TITLE, address, part, found) for found in exact(part)
+                           if len(found) > 1 and found not in said_itself] for address in titled
+                 for part, colon, _ in [title(self.nodes[address]).partition(":")] if colon}
+        lines: dict[tuple[str | None, str | None, str | None], set[tuple[str | None, int]]] = {}
+
+        def count(address: str | None, named: str | None, file: str | None, line: int) -> None:
+            lines.setdefault((address, named, file), set()).add((string.root, line))
+
         for string in self.strings():
-            if string.where in (None, "text") and string.root is not None and string.root not in self.cards \
-                    and self.nodes[string.root].get("text"):
-                refused = {(thing.node, line) for thing, line in self.hits(string)
-                           if of_the_entry or thing.kind in (TITLE, SLUG) or thing.by_name}
-                for reading in readings(string.for_words):
-                    for node in titled:
-                        for found in map(fold, exact(title(node))):
-                            for at in reading.at.get(found[0], ()):
-                                line = reading.string.lines[reading.words[at].start]
-                                if reading.folded[at:at + len(found)] == found and (node["address"], line) not in refused:
-                                    lines.setdefault(node["address"], set()).add((string.root, line))
-        return [{"address": node["address"], "title": title(node), "lines": len(lines[node["address"]])}
-                for node in titled if node["address"] in lines]
+            if string.root is None or string.where not in (None, "text") or string.root in self.cards \
+                    or string.for_words.text == (self.nodes[string.root].get("table_header") or {}).get("text"):
+                continue
+            hits = [*self.hits(string)]
+            refused = {(thing.node, line) for thing, line in hits
+                       if of_the_entry or thing.kind in (TITLE, SLUG) or thing.by_name}
+            placed = {(thing.node, line) for thing, line in hits if thing.kind in (FILE, PAGE)}
+            for reading in readings(self.served(string.root, True)):
+                for node in wanted:
+                    address = node["address"]
+                    for line in self.joined(node, reading):
+                        count(address, None, None, line)
+                    for found in titled.get(address, []):
+                        for at in reading.at.get(found[0], ()):
+                            line = reading.string.lines[reading.words[at].start]
+                            if reading.folded[at:at + len(found)] == found and (address, line) not in refused:
+                                count(address, title(node), None, line)
+                    for thing in parts.get(address, []):
+                        for at in stands(thing, reading, self.shows):
+                            line = reading.string.lines[reading.words[at].start]
+                            if (address, line) not in refused:
+                                count(address, thing.written.strip(), None, line)
+            for reading in readings(self.served(string.root, False)):
+                for name, (nodes, things) in self.alike.items():
+                    for thing in things:
+                        gaps = {tuple(parting(one.gap(word), True) for word in range(len(one.words) - 1))
+                                for one in read(thing.written)}
+                        for at in stands(thing, reading, self.shows):
+                            line = reading.string.lines[reading.words[at].start]
+                            if not any((node, line) in placed for node in nodes) and tuple(
+                                    parting(reading.gap(word), True) for word in range(at, at + len(thing.words) - 1)) in gaps:
+                                count(None, None, name, line)
+        order = [(node["address"], said, None) for node in wanted for said in dict.fromkeys(
+            (None, title(node), title(node).partition(":")[0].strip()))] + [(None, None, name) for name in sorted(self.alike)]
+        return [{"address": key[0], "title": key[1], "file": key[2], "lines": len(lines[key])} for key in order if key in lines]
 
 
 def every_text(value: Any) -> Iterator[str]:

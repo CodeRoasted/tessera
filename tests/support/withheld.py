@@ -16,6 +16,7 @@ The graph is the engine's, read over a committed tree by `tessr system graph`; n
 from __future__ import annotations
 
 import json
+import os
 import random
 from dataclasses import dataclass
 from pathlib import Path
@@ -378,11 +379,11 @@ def policy(dangling: str, history: bool = False, tables: tuple[str, ...] = ("row
             f'dangling = "{dangling}"\nhistory = {str(history).lower()}\n')
 
 
-def declared(box: Sandbox, tables: list[tuple[str, str]]) -> Path:
+def declared(box: Sandbox, tables: list[tuple[str, str]], name: str = "generated") -> Path:
     """A clone that declares every Registry, each of `tables` (key, prefix) a File registry of table rows, its names
     minted, nothing else granted."""
-    remote = box.bare("generated.git")
-    clone = box.clone(remote, "generated")
+    remote = box.bare(f"{name}.git")
+    clone = box.clone(remote, name)
     box.write(clone / "README.md", "# Project\n")
     box.commit_all(clone, "start")
     box.push(clone)
@@ -401,8 +402,8 @@ def declared(box: Sandbox, tables: list[tuple[str, str]]) -> Path:
     box.push(clone)
     box.tessr(clone, "init")
     box.identity(clone)
-    for name in ("Ledger", A.name, B.name):
-        box.tessr(clone, "mint", "lexicon", name)
+    for minted in ("Ledger", A.name, B.name):
+        box.tessr(clone, "mint", "lexicon", minted)
     return clone
 
 
@@ -437,10 +438,10 @@ SMALL_ROW = "# Rows\n\n| Id | Row | {header} |\n|---|---|---|\n| ROW-1 | One | a
 """The File registry `row` of the smallest repository, its one table's last header cell `{{header}}`."""
 
 
-def small_repository(box: Sandbox) -> Path:
+def small_repository(box: Sandbox, name: str = "generated") -> Path:
     """The smallest repository the smallest cases are written in: `ADR-1` to `ADR-4`, `ADR-4` retired by `ADR-2`,
     `LOG-1` to `LOG-3`, `ROW-1`, the two secrets' entries and names, every number granted, nothing written in any."""
-    clone = declared(box, [("row", "ROW")])
+    clone = declared(box, [("row", "ROW")], name)
     for path, text in {**{f"docs/adr/ADR-{number:03}.md": f"# ADR-{number} — Entry {number}\n" for number in range(1, 5)},
                        SHARED: "# Log\n\n## LOG-1 — One\n\n## LOG-2 — Two\n\n## LOG-3 — Three\n",
                        "docs/rows/row.md": SMALL_ROW.format(header="See"),
@@ -534,3 +535,20 @@ def asked(all_cases: list[Case], dangling: str) -> list[Asked]:
 
 def tables() -> tuple[str, ...]:
     return tuple(header.key for header in HEADERS)
+
+
+DRAWN = 150
+"""How many cases of forms drawn together a run adds to every form alone at every place."""
+
+
+def drawn_repository(root) -> list[Any]:
+    """The seed its drawn cases came from, and the graphs of its two trees."""
+    seed = int(os.environ.get("TESSERA_GATE_SEED") or random.SystemRandom().randrange(2**32))
+    all_cases = cases(seed, DRAWN)
+    box = Sandbox(root / "sandbox")
+    try:
+        clone = built(box, all_cases)
+        return [seed, committed(box, clone, "first", tree(A, False, all_cases)),
+                committed(box, clone, "second", tree(B, True, all_cases))]
+    finally:
+        box.stop()

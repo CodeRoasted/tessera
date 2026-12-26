@@ -10,6 +10,7 @@ from typing import Any
 from .edits import Edit, line_end
 
 SETEXT = re.compile(rb" {0,3}(?:=+|-+)[ \t]*\Z")
+ATX = re.compile(r"\A#{1,6}(?: |\Z)|(?<= )#+\Z")
 FENCE = re.compile(rb" {0,3}(?:```|~~~)")
 FRONT_MATTER = re.compile(rb"---[ \t]*\r?\n(?:.*\n)*?(?:---|\.\.\.)[ \t]*(?:\r?\n|\Z)")
 STATED = re.compile(rb"^title:[^\r\n]*", re.MULTILINE)
@@ -49,6 +50,13 @@ def headings(text: bytes, start: int, inner: list[list[int]]) -> Iterator[tuple[
             yield opened, at
             opened = end
         at = end
+
+
+def heading(text: bytes, at: int) -> str | None:
+    """The heading that starts at `at` as it is written, its marks out; None where none does."""
+    text = text[at:paragraph(text, at)]
+    start, end = next(headings(text, 0, []), (1, 0))
+    return ATX.sub("", " ".join(text[:end].decode("utf-8").split())) if start == 0 else None
 
 
 def regions(node: dict[str, Any], text: bytes, inner: list[list[int]]) -> Iterator[tuple[int, int]]:

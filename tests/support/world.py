@@ -911,7 +911,7 @@ DEBT_GROWN = re.compile(r"^tessr: notice\[debt\]: (this commit|the working tree|
 """A debt file a judged tree's debt grows in (ADR-8.2): printed by `tessr check` on standard error, after the findings,
 the unfinished notices and the debt list, one line per file."""
 
-EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles the text may still show:$|^  \S.*$")
+EXPORT_NOTICE = re.compile(r"^tessr: notice\[export\]: .+$|^withheld titles, addresses and files the text may still show:$|^  \S.*$")
 """What `tessr kb export` alone prints before it writes the file of a view that withholds something (AC-2,
 AC-draft-dce5e6-1), on standard error where no terminal reads it: its notice, the notice's second line, and the list."""
 

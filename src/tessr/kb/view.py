@@ -66,7 +66,7 @@ class Cut:
     with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
     the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
     alone, so a mint in a withheld Registry changes no byte; `residue`, the places the export refuses; `unrefused`, the
-    withheld titles its text may still show, each `{"address", "title", "lines"}`."""
+    withheld titles, addresses and files its text may still show, each `{"address", "title", "file", "lines"}`."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
@@ -188,7 +188,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             sources[root] = by_address[root]["text"].encode("utf-8")
         return sources[root]
 
-    withheld = Withheld(graph, shown, roots_of, view.open)
+    withheld = Withheld(graph, shown, roots_of, view.open, source)
     files = {place for path in withheld.files_held() for place in (path, served_folder(path)) if place}
 
     def cuts(citation: dict[str, Any]) -> list[Edit]:
@@ -254,7 +254,8 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                 cards.add(roots_of[citation["to"]])
 
     def hops(field_value: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-        """A successor list cut before its first withheld hop; whole under `allow`, each withheld hop a card."""
+        """A successor list cut before its first withheld hop, empty where it is the first; whole under `allow`, each
+        withheld hop a card."""
         if not field_value:
             return field_value
         ends = len(field_value) if view.dangling == "allow" else \
@@ -291,6 +292,12 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     def title_with(node: dict[str, Any], made: list[Edit]) -> tuple[str | None, bool]:
         root = roots_of[node["address"]]
         return titled(node, source(root), sections.get(root, []), made) if made else (node["title"], True)
+
+    def title_line(node: dict[str, Any]) -> int:
+        """The line of its file the title of `node` stands on: the node's own, but in a text that starts above it."""
+        stands = place(node, source(node["address"]), sections.get(node["address"], [])) \
+            if node["parent"] is None and "text" in node else None
+        return (node["line"] or 1) + (source(node["address"]).count(b"\n", 0, stands[0]) if stands else 0)
 
     texts: dict[str, bytes] = {}
     offsets: dict[str, Offsets] = {}
@@ -351,10 +358,11 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         line["resolve"] = resolved(line.get("resolve"), result.withholds, view.history)
         if "equal_titles" in line:
             line["equal_titles"] = copied([item for item in line["equal_titles"] if item["address"] in shown])
-        if "superseded_by" in line:
-            line["superseded_by"] = hops(line["superseded_by"])
-        if isinstance(line["resolve"], dict) and "superseded_by" in line["resolve"]:
-            line["resolve"]["superseded_by"] = hops(line["resolve"]["superseded_by"])
+        for holder in (line, line["resolve"] if isinstance(line["resolve"], dict) else {}):
+            if holder.get("superseded_by"):
+                holder["superseded_by"] = hops(holder["superseded_by"])
+                if not holder["superseded_by"]:
+                    del holder["superseded_by"]
         if result.withholds:
             line.update({key: None for key in ("line", "outside_citers") if key in line})
             if line.get("table_header"):
@@ -403,7 +411,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         graph["ledger_digest"]
     if result.withholds:
         places, result.unrefused = residue(Read(withheld, view, result.nodes, result.registries, source, edits,
-                                                before_marks, lambda node, made: title_with(node, made)[0], frozenset(texts)))
+                                                before_marks, lambda node, made: title_with(node, made)[0], title_line, frozenset(texts)))
         result.residue = ordered([*result.residue, *places])
     return result
 

@@ -49,7 +49,7 @@ def test_ac329_remove_keeps_address_bytes_drops_links_and_every_edge(exporter):
     citations = run.citations()
     assert not [line for line in citations if line["to"] in ("ADR-2", "WORD-2", "JOB-2")], citations
     adr_3 = next(node for node in run.nodes() if node["address"] == "ADR-3")
-    assert adr_3["superseded_by"] == [] and adr_3["resolve"]["superseded_by"] == [], adr_3
+    assert "superseded_by" not in adr_3 and "superseded_by" not in adr_3["resolve"], adr_3
 
 
 CARD = {"path": None, "line": None, "resolve": None, "text_bytes": 0, "text_at": None, "line_at": None,
