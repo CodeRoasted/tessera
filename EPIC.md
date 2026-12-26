@@ -15,7 +15,7 @@ Status: running
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `d68fdbfd` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
-| 3. Code of the gate | built: 2,510 tests green on and around it; 2 to 3 times main's CPU time; judge running | `--gate-build` | `28dcee3b` |
+| 3. Code of the gate | built: 2,510 tests green on and around it; 2 to 3 times main's CPU time; judge running | `--gate-build` | `55fc6073` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | built, main merged; its last run and its judge running | `--stray-build` | `34f6475e` |
@@ -49,7 +49,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-26 01:19 UTC: a judge for the gate and one for the stray copy; a fresh builder repairs the unwritable names; the builder and the tester of the gate finish two small cases.
+2026-12-26 02:10 UTC: three judges at work, one for each piece; the builders of the stray copy and of the gate wait for their last runs.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
