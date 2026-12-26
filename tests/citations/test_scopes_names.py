@@ -298,7 +298,7 @@ def test_ac436_a_foreign_names_number_is_refused_naming_the_name_with_its_scope(
     errors = [error for error in answer["errors"] if error["location"].startswith(path)]
     assert [error["code"] for error in errors] == ["E-CITE-NAME-NUMBER"] * 3, errors
     assert [error["next"] for error in errors] == [
-        "write the name pub::Ledger in its place", "write the name pub::New name in its place",
+        "write the name pub::Ledger in its place", 'write the name "pub::New name" in its place',
         "write the words you mean: a name is never cited by a number"]
     plan = world.tessr(scopes.priv, "fix", "--plan", "--json").json()
     assert plan["fix_plan"]["diff"] == "", plan["fix_plan"]

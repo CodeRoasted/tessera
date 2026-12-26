@@ -62,11 +62,7 @@ def with_a_merge(bench: Bench) -> str:
 
 
 def brought_back(bench: Bench) -> str:
-    """`topic` corrects each line in its merge of `main`, then commits another file: O."""
-    bench.forked(notes=everywhere(CITING))
-    bench.git(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
-    bench.commit(everywhere(RIGHT))
-    return bench.commit({"other.md": "Not cited.\n"})
+    return bench.brought_back(everywhere(CITING), everywhere(RIGHT))
 
 
 # -- judged as any other -------------------------------------------------------------------------------------------------------------
