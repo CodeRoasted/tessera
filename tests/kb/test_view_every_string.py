@@ -89,3 +89,17 @@ def test_a_successor_the_view_withholds_leaves_the_line_of_an_entry_that_has_non
         assert run.code == 0, run.err
         lines.append(next(node for node in run.nodes() if node["address"] == "ADR-3"))
     assert lines[0] == lines[1] and "superseded_by" not in lines[0], lines
+
+
+def test_the_part_of_a_withheld_title_before_its_colon_is_listed_as_a_part(exporter):
+    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    """In its own case, on lines that do not hold the whole title; the export prints it and is no terminal, so it goes on."""
+    answer = rewritten(graph("view"), {"Secret plan": "Secret plan: how we pay"}, {
+        "ADR-1": "\nThe Secret plan is told.\n\nA Secret\nplan again.\n\nNo secret plan, nor how we pay.\n"})
+    listed = planned(exporter, public("redact"), answer).unrefused
+    assert listed == [{"address": "ADR-2", "title": "Secret plan", "file": None, "lines": 2}], listed
+    run = exporter.run(public("redact"), "public", answer=answer)
+    assert run.code == 0 and "  ADR-2  Secret plan (part of a title)  2 lines\n" in run.err, run.err
+    assert not planned(exporter, public("remove"), answer).unrefused
+    answer = rewritten(answer, {}, {"ADR-1": "\nThe Secret plan: how we pay.\n"})
+    assert planned(exporter, public("redact"), answer).unrefused == listed
