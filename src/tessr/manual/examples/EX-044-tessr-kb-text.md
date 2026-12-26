@@ -50,8 +50,8 @@ declares:
 ## Finding an Entry
 
 Find the Address in the index, then read the lines of `text.md` its row names: they hold its text at the commit above,
-as this file's view wrote it: where the view withholds something, a link keeps only its words and an Address may be
-plain words or `[withheld]`. In `text.md`, each Entry's text follows one line of its own,
+as this file's view wrote it: where the view withholds something, a link may be its words alone, an Address may be
+plain words, and `[withheld]` may stand for either. In `text.md`, each Entry's text follows one line of its own,
 `<!-- tessera: <Address> · <title> · <state> -->`. A section's lines lie inside its Entry's.
 
 ## Answering
