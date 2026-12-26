@@ -282,8 +282,8 @@ file:
 - `<n>` is lower, or `tessr check` asks you to upgrade `tessr`: a colleague has already moved the configuration. Upgrade
   your `tessr`, and never lower the number.
 
-A list of patterns or paths longer than 128,000 characters, which an earlier `tessr` read, is refused too (UGD-15.4),
-and a commit of your history that holds one counts as one that `tessr` cannot read.
+A list of patterns or paths longer than 128,000 characters, `citations.debt` aside, which an earlier `tessr` read, is
+refused too (UGD-15.4), and a commit of your history that holds one counts as one that `tessr` cannot read.
 
 To uninstall, remove the hooks from each clone first, because a hook that no longer finds `tessr` refuses every
 commit: `cd "$(git rev-parse --git-path hooks)" && rm -f pre-commit pre-merge-commit post-merge post-rewrite`.
