@@ -116,9 +116,10 @@ def store_git(path: Path, tip: str | None = None) -> Git:
 
 
 def first_error(stderr: bytes) -> str:
-    """Git's first line of error, credentials removed; `git failed` when it wrote none."""
+    """Git's first line of error, a warning only where there is nothing else, credentials removed; `git failed` when it
+    wrote none."""
     lines = [line.strip() for line in stderr.decode("utf-8", "replace").splitlines() if line.strip()]
-    return stripped(lines[0]) if lines else "git failed"
+    return stripped(next((line for line in lines if not line.startswith("warning:")), lines[0])) if lines else "git failed"
 
 
 @dataclass(frozen=True)
