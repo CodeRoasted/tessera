@@ -129,12 +129,14 @@ fail:
 
 **An older version of a file** is one that the Judged tree does not hold: that of an old tip, of a base or of a landed
 commit, of a document, of a File registry's file or of the names file. Nobody can edit history, so one that makes a
-reader fail refuses no command and changes no exit code.
+reader fail refuses no command and changes no exit code. A file at the tip of a foreign Scope is judged as one, its path
+written `<scope>::<path>`.
 
 - **It is never left out in silence.** Every command that reads it, `check` and the hooks included, prints `tessr:
   notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
-  item, `commit` the whole id. The text names five at most, the newest first, then `tessr: notice[unread]: and <k> more
-  (--json lists every one)`.
+  item, `commit` the whole id. An old tip has its own id, though no branch holds it. A staged version below the working
+  tree has none: `the index` stands there, in both. The text names five at most, the newest first, then `tessr:
+  notice[unread]: and <k> more (--json lists every one)`.
 - **Nothing is concluded from it**, neither a finding nor that one is old.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
@@ -163,18 +165,26 @@ request is `E-GIT` (ADR-29.2.5).
 What leads out, and the refusal, are those of ADR-39.2.1, which rules the files that Tessera names itself. This section
 rules the folders that a command writes in, wherever their names come from.
 
-- **A file that a command creates, replaces or deletes** is under that refusal where the folder it is in leads out.
-  Where the system can open a folder without following a link, the file is then named from the folder so opened. No
-  folder is made outside either.
+- **A file that a command creates, replaces, moves or deletes** is under that refusal where the folder it is in leads
+  out. Where the system can open a folder without following a link, the file is then named from the folder so opened,
+  and a move is from one such folder to another. No folder is made outside either. A `..` that follows a folder that is
+  not there leads out.
 - **In a folder that is a link inside the clone**, the command writes at the true path, and every path it prints, those
-  of its `git add` line among them, is the true one.
+  of its `git add` line among them, is the true one. The clone's root is a true folder as any other.
 - **A Registry is never reached through a link.** Git records a link as one name and lists no file below it. So an
   Entry written through `docs/adr`, a link to `docs/kept`, is at no path the Registry reads, and its number is lost.
-  Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
-  out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
-  `set path = "docs/kept"` in the Registry's storage table, and land that change.
+  So every folder on the way to a document is judged, those that the template makes below the storage's among them, for
+  each document that the command would write or move, before it takes a number and before it moves a file. Where a link
+  leads out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`:
+  - **At the storage's folder or above it**, `next` names the folder to declare: `set path = "docs/kept"` in the
+    Registry's storage table, committed with every file of that folder, since the hook refuses the one without the
+    other, and land that change.
+  - **Below the storage's folder**, `next` is `make <link> a folder of the clone, not a link, then run the command
+    again`. So it is where no `path` can declare the true folder: the clone's root, a folder of another repository, a
+    name that the configuration refuses.
 - **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
   replace the link, and leave the rows in two files, one of them without the new row.
+- **A refusal names the link**, and no file that is not there.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
@@ -268,9 +278,10 @@ rule that a person writes the trust file holds nothing off there.
 
 - **The rule.** No link that stands in a git working tree is followed to a knowledge folder, nor to its `trust.toml`, a
   `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
-  whether git opens that tree or not, or the folder is in the working tree that git gives as the command is run. A bare
-  repository has none. It is so wherever the link leads, and whoever named the folder: a person who names
-  one does not know the links that a pull request put on its path.
+  whether git opens that tree or not, or the folder is in the working tree that git gives as the command is run, by its
+  configuration (`core.worktree`) or its environment, for a path that a person names too. A bare repository has none. It
+  is so wherever the link leads, and whoever named the folder: a person who names one does not know the links that a
+  pull request put on its path.
 - **The refusal** is that of ADR-39.2.1. For a trust file, which is a text that a person writes, its `next` is that of
   ADR-39.2.2. Where the folder's engine gives it, the restart follows, as after each refusal of the import (ADR-30.2.7).
   For another file its `next` is `if you made this link, copy the file itself to <file>; if someone else's change
@@ -296,6 +307,8 @@ rule that a person writes the trust file holds nothing off there.
   sections 2.1 and 2.3, a missing key or a value of another type. One place takes every such failure. The engine
   names the file among those it refused and serves the others. A command that is given the file, or that merges its
   folder, is refused. The code is `E-KB-MEMBER` where no other says more, never `E-ENGINE-INTERNAL`.
+- **So is a file whose signature stands beside it and cannot be read**, `E-KB-SIGNATURE`, though the trust file marks it
+  trusted.
 - **What is no ordinary file is refused at once**: a pipe, a socket or a device given by its path, or standing for a
   trust file or a signature, with the code of one that cannot be read. So is a path that holds a NUL.
 - **What the shell opened is read**: `/dev/stdin` and `/dev/fd/<n>`, given to `tessr kb text`, `verify` or `--trust`,
@@ -306,16 +319,18 @@ rule that a person writes the trust file holds nothing off there.
 
 An agent does what a `next:` says, and reads it in haste. These rules hold for every `next:`, and for every line of a
 finding, a refusal or a notice, of every command. The text is one that a stranger may have written: a title, the name of
-a file or of a branch, a declared name, or the words of a commit. The Prompt hint keeps its own rule (ADR-22.2), but for
-the characters that are escaped.
+a file, a folder or a branch, a key or a value of a TOML file, a declared name, or the words of a commit. The Prompt
+hint keeps its own rule (ADR-22.2), but for the characters that are escaped.
 
-- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
-  reads it as that name, never as an option or a pattern (ADR-29.2.4): after `--` where it could be an option, and to
-  git as `:(literal)<path>` where it could be a pattern.
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. One that
+  begins with `=` or `~` is quoted too, since a shell can expand it. The program reads it as that name, never as an
+  option or a pattern (ADR-29.2.4). Where one begins with `-`, the operands stand last, after the options and `--`:
+  `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a pattern.
 - **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
   text is plain whatever its length. Both hold nothing but:
-  - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
-    like a quote or a colon;
+  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), two modifier letters that Japanese writes, `ー`
+    (U+30FC) and `々` (U+3005), and the marks that follow a letter, three at most on one, less each character that
+    Unicode calls default-ignorable, which can be blank or unseen;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
     before a space or at the end.
 - **A title, and a text that holds a space**, stand there between double quotes.
@@ -328,10 +343,12 @@ the characters that are escaped.
   | `<address> being "<new title>" now` | `<address> being what it cites now` |
   | `if it meant "<title>"` | `if it meant what <address> holds there` |
   | `if it is <id>, "<title>"` | `if it is <id>` |
-  | the name of a file, a branch or a declared name | `the file named above`, `the branch named above`, `the name above` |
+  | `if it means "<title>"` | `if it means the document of <id>` |
+  | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | a declared name | `the name above` |
 
-  Where neither held the text, `found` ends with it: `; <address> cites "<new title>" now`, or `; <id> was granted as
-  "<title>"`.
+  Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
+  "<new title>" now`, or `; <id> was granted as "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds.
 - **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
@@ -339,7 +356,10 @@ the characters that are escaped.
   a refusal already gives the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other
   is printed as it is, a no-break space among them.
 - **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
-  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds.
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds. The `next:` is judged on the name
+  itself, before anything escapes it.
+- **The annotation of the CI Action escapes the same characters in the same way**, in its message and its properties,
+  and no byte of a name makes it fail.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
   `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
   as that code point.
@@ -382,9 +402,10 @@ each would break the cost that AC-642 sets. What cannot be read so is asked of g
   document, and pass.
 - **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
 - **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
-  space, and nobody lists them all.
-- **What bounds a plain text is its quotes alone.** Its words can still read as an order. They stand between the quotes,
-  a title is short, and nothing in them looks like the end of the quotes or the start of a command.
+  space, and nobody lists them all. The list of what is plain does not close them all either: a letter of some script
+  can look like one.
+- **What bounds a plain text is its quotes, and the words around it, which are ours.** Its own words can still read as
+  an order.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.

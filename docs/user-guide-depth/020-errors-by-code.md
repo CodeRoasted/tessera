@@ -30,7 +30,7 @@ Locator, a Registry's title, a declared name, a remote, a ref or an operand you 
 | The operand | Written |
 |---|---|
 | No character of it is special to the shell | as it is |
-| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#` or `~`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
+| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#`, `~` or `=`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
 | A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
 | It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
 
@@ -55,7 +55,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-HISTORY-NUMBER` | the first adoption's history read finds a number stated by one document, deleted, then stated by another (UGD-9); one finding per number, ascending, then the `history:` line naming the Horizon that clears them all | 1 |
 | `E-HISTORY-REUSED` | `registries.<key>.reused` names for a number a commit that deletes no file stating it, or no first-parent commit of the Default branch; or `tessr setup declare --reused` names a number the history read gives to one document; location = `.tessera/registries.toml#registries.<key>.reused.<n>`, or the id given | 1 |
 | `E-CONVERGE-DUPLICATE` | two adopted files carry the same number (UGD-2) | 1 |
-| `E-CONVERGE-PATH` | a storage path exists as a file, or cannot be created, or is reached through a link to a folder of the clone, below which git lists no file, or is itself a link to a file of the clone: a command that would write a document there is refused before it takes a number, its `next:` the folder or the file to declare as the Registry's `path` | 1 |
+| `E-CONVERGE-PATH` | a storage path exists as a file, or cannot be created, or it, or a folder that the template makes below it, is reached through a link to a folder of the clone, below which git lists no file, or it is itself a link to a file of the clone: a command that would write a document there is refused before it takes a number, or moves a file, its `next:` the folder or the file to declare as the Registry's `path`, or, for a link below the storage path and for a folder that no `path` can declare, to make the link a folder | 1 |
 | `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1), or states 0, which is no id's number; location = the path | 1 |
 | `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
 | `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |
