@@ -78,6 +78,7 @@ ASKED = [
     ((1, 2), BETWEEN, (1, 1), (1,)),
     ((1, 2), (ALPHA, GAMMA), (2, 2), (2,)),
     ((1,), (NEW, BETA, GAMMA), (1, 1), (1,)),
+    ((1, 2), (BETA, GAMMA, NEW), (1, 1, 3), (1, 3)),
 ]
 """Rows of `HEAD`, the items now, the rows now, and the numbers whose rows are asked about."""
 
