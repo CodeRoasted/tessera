@@ -23,6 +23,9 @@ _LINKS = 40
 _BORROWED = 5
 """How many repositories, each the alternate of the one before, git reads one after another."""
 _READ = 1 << 16
+_FROM_SERVER = "promisor.acceptfromserverurl"
+"""The addresses that a server may have git add as promisor remotes (git 2.56): `<pattern>`, or `<name>=<pattern>`."""
+_BY_NETWORK = ("https://", "http://", "ssh://", "git://")
 
 
 class Held(NamedTuple):
@@ -260,11 +263,13 @@ class Contacts(NamedTuple):
 
 def contacts(git: Git) -> Contacts:
     """What the configuration that `git` reads has a git contact by itself."""
-    listed = git.run("config", "--null", "--get-regexp", rf"{PROMISING}|^remotes\.")
+    listed = git.run("config", "--null", "--get-regexp", rf"{PROMISING}|^remotes\.|^{re.escape(_FROM_SERVER)}$")
     if listed.returncode not in (0, 1):
         raise _untold("git config", listed)
     groups: dict[str, list[str]] = {}
     for key, value in settings(listed.name):
+        if key == _FROM_SERVER and not (value.partition("=")[2] or value).lower().startswith(_BY_NETWORK):
+            raise _no_address("promisor.acceptFromServerUrl", f"{value}, by which a server chooses a repository of this machine")
         if key.startswith("remotes."):
             groups.setdefault(key[len("remotes."):].lower(), []).extend(dict.fromkeys(value.split()))
     return Contacts(tuple(promised(listed.name)), groups)

@@ -15,12 +15,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..foundation import opened
-from ..foundation.gitio import Git, forget, remembered
+from ..foundation.gitio import PROMISING, Git, forget, remembered
 from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
 
 _KEY_START, _KEY_END = "remote.", ".fetch"
-_PARTIAL = re.compile(r"extensions\.partialclone|remote\..*\.promisor", re.DOTALL)
+_PARTIAL = re.compile(PROMISING, re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -90,13 +90,13 @@ def partial(git: Git) -> bool:
 
 
 def _listed(git: Git) -> _Read:
-    listed = git.run("config", "--null", "--get-regexp", r"^(remote\..*\.(fetch|promisor)|extensions\.partialclone)$")
+    listed = git.run("config", "--null", "--get-regexp", rf"^remote\..*\.fetch$|{PROMISING}")
     out, promised = [], False
     for record in listed.stdout.split(b"\0"):
         key, newline, value = record.decode("utf-8", "surrogateescape").partition("\n")
         if newline and key.startswith(_KEY_START) and key.endswith(_KEY_END):
             out.append(Line(key[len(_KEY_START):-len(_KEY_END)], value))
-        promised = promised or _PARTIAL.fullmatch(key) is not None
+        promised = promised or _PARTIAL.search(key) is not None
     return _Read(tuple(out), promised)
 
 

@@ -1622,8 +1622,8 @@ def as_written(text: str) -> str:
     return text.of if isinstance(text, _Shown) else text
 
 
-_WRITTEN_LINES = frozenset({"text", "draft", "table_header", "bytes", "diff", "asks", "question", "questions", "prompt", "before", "lead"})
-"""The fields of an answer that hold a text of several lines: a document's, a diff, a paragraph, or a question of Tessera's."""
+_WRITTEN_LINES = frozenset({"draft", "table_header", "bytes", "diff", "asks", "question", "questions", "prompt", "before", "lead"})
+"""The fields of an answer that hold a text of several lines: a file's, a diff, a paragraph, or a question of Tessera's."""
 _TABBED = frozenset({"line", "lines", "moves", "drafted"})
 """The fields of an answer that hold a line of the Moves file, whose own fields a tab parts."""
 _JOINED = "found"

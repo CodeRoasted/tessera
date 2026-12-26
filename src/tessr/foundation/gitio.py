@@ -214,8 +214,6 @@ ROOT_ARGUMENTS = dict.fromkeys(("diff-files", "diff-index", "status"), ("--ignor
 and runs what the `config` there names. The commit that a submodule is at is still compared."""
 OBJECTLESS = frozenset({"--version", "check-ref-format", "config", "init", "ls-remote", "remote", "var"})
 """The subcommands that read no object, and so contact no promisor remote by themselves."""
-BY_NETWORK = "git:http:https:ssh"
-"""The transports, as `GIT_ALLOW_PROTOCOL` lists them, that start no git of this machine in the repository they reach."""
 TREE_READERS = {"diff-index": False, "diff": False, "status": True, "rm": True}
 """The subcommands that read a commit's trees in the clone, each with whether that commit is `HEAD`, unnamed: it is named
 in the arguments otherwise (`Git._prove_trees`)."""
@@ -332,8 +330,9 @@ def stripped(line: str) -> str:
     return _CREDENTIALS.sub("", line)
 
 
-PROMISING = r"^(remote\..*\.promisor|extensions\.partialclone)$"
-"""The settings that make a remote a promisor, as `git config --get-regexp` takes them."""
+PROMISING = r"^(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$"
+"""The settings that make a remote a promisor, as `git config --get-regexp` takes them: the three that git reads, the same from
+2.34.1 to 2.56.1 (`promisor-remote.c`)."""
 
 
 def settings(listed: str) -> list[tuple[str, str]]:
@@ -343,9 +342,14 @@ def settings(listed: str) -> list[tuple[str, str]]:
 
 def promised(listed: str) -> list[str]:
     """The names of the remotes that the settings `listed` call promisors, as they are written."""
-    found = [value if key == "extensions.partialclone" else key[len("remote."):-len(".promisor")] for key, value in settings(listed)
-             if key == "extensions.partialclone"
-             or key.startswith("remote.") and key.endswith(".promisor") and value.lower() not in ("", "false", "no", "off", "0")]
+    found = []
+    for key, value in settings(listed):
+        name, _, last = key.removeprefix("remote.").rpartition(".")
+        if key == "extensions.partialclone":
+            found.append(value)
+        elif key.startswith("remote.") and (last == "partialclonefilter" or
+                                            last == "promisor" and value.lower() not in ("", "false", "no", "off", "0")):
+            found.append(name)
     return list(dict.fromkeys(found))
 
 
@@ -1256,7 +1260,7 @@ class Git:
         if opened.is_root():
             self._refuse_quoted()
             self._refuse_remote(args, folder)
-            env = self._without_foreign_promisor(args, env, folder)
+            self._refuse_promisors(args, folder)
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
@@ -1318,15 +1322,13 @@ class Git:
 
         return remembered(("contacts", str(self.worktree), str(self._apart), self._of_scope), lambda: remoteowner.contacts(self))
 
-    def _without_foreign_promisor(self, args: tuple[str, ...], env: dict[str, str], folder: str) -> dict[str, str]:
-        """`env` for root's git, which in a partial clone fetches by itself an object that the clone lacks: refused before it
-        starts where a promisor remote is a repository that another account holds, looked at once per request. The object
-        view has no promisor. An engine that starts has nobody to tell: its gits reach no repository of this machine."""
+    def _refuse_promisors(self, args: tuple[str, ...], folder: str) -> None:
+        """Refuse root's git that in a partial clone would fetch by itself an object that the clone lacks, before it starts,
+        where a promisor remote is a repository that another account holds: looked at once per request. The object view has
+        no promisor. The gits of an engine that starts ask where the clone lies, and read no object."""
         placing = "--absolute-git-dir" in args  # where the repository lies (`store`), which the judge asks too
         if placing or _subcommand(args) in OBJECTLESS or self._apart is None and self._in_view(args):
-            return env
-        if environments.starting() and _subcommand(args) not in REPOSITORY_SUBCOMMANDS:
-            return {**env, "GIT_ALLOW_PROTOCOL": BY_NETWORK}
+            return
         from . import remoteowner  # root's alone
 
         def looked() -> bool:
@@ -1341,7 +1343,6 @@ class Git:
             remembered(("promisors", str(self.worktree), str(self._apart), self._of_scope), looked)
         except TesseraError as refusal:
             raise refused_read(refusal, self._of_scope) from None
-        return env
 
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW

@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from .. import quantity
 from ..foundation import wire
+from ..foundation.errors import as_written, visible
 
 TABLE = "table"
 _EXTRAS = (("untitled", "untitled"), ("not_written", "not written"), ("off_shape", "off shape"))
@@ -93,7 +94,7 @@ def _hit_lines(hit: dict[str, Any]) -> list[str]:
     said.append(hit["path"] if hit["lines"] is None else f"{hit['path']}:{hit['lines'][0]}-{hit['lines'][1]}")
     lines = [f"{hit['n']}  " + " · ".join(said)]
     if hit["text"]:
-        lines += [f"    {line}" if line else "" for line in hit["text"].split("\n")]
+        lines += [f"    {visible(line)}" if line else "" for line in as_written(hit["text"]).replace("\r\n", "\n").split("\n")]
         lines += ["    […]"] if hit["cut"] else []
     return lines
 
