@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 import pytest
 
+from support.kb import unzipped
 from support.view import ok
 from support.world import World, local_repo_with, write_lf
 
@@ -170,6 +171,7 @@ REFUSED = {
     "adopt the folder of a numbered name": Case(holding("docs/adr/0003-{}.md"), ("adopt", "docs/adr"),
                                                 "E-FORM-PORTABLE", "docs/adr/0003-{}.md"),
     "adopt into a named storage": Case(holding(DOCUMENT, NAMED), ("adopt", DOCUMENT), "E-FORM-PORTABLE", DOCUMENT),
+    "adopt a followed Entry's file": Case(moving(), ("adopt", DOCUMENT), "E-FORM-PORTABLE", DOCUMENT),
     "check a named storage": Case(holding("docs/adr/DOC-7{}.md", NAMED), ("check",), "E-FORM-PORTABLE",
                                   "docs/adr/DOC-7{}.md"),
     "check a move": Case(moving(), ("check", "--tree", "HEAD"), "E-FORM-PORTABLE", DOCUMENT),
@@ -407,14 +409,43 @@ def test_a_move_to_the_name_waits_and_sync_says_so(world):
     assert "recorded move DOC-1 docs/adr/DOC-1.md -> docs/adr/ab.md" in recorded, recorded
 
 
+def test_a_sync_names_each_move_that_waits_and_records_the_others(world):
+    # refs: AC-draft-0815be-1
+    notes = CONFIG[CONFIG.index("[registries.adr]"):].replace("adr", "notes").replace("DOC", "NOTE")
+    moves = {"docs/adr/DOC-1.md": f"docs/adr/a{BYTE}.md", "docs/adr/DOC-2.md": f"docs/adr/b{BYTE}.md",
+             "docs/adr/DOC-3.md": "docs/adr/c.md", "docs/notes/NOTE-1.md": f"docs/notes/d{BYTE}.md"}
+    repo = local_repo_with(world, {path: f"# {Path(path).stem} — Text\n\nOf {path} alone.\n" for path in moves},
+                           CONFIG + "\n" + notes, adopt=("docs/adr", "docs/notes"))
+    for old, new in moves.items():
+        (repo / old).rename(repo / new)
+    world.commit_all(repo, "moved")
+    waiting = ["DOC-1", "DOC-2", "NOTE-1"]
+    lines = [f"not recorded: the move of {entry}, which waits for a file name in UTF-8" for entry in waiting]
+    planned = ok(world.tessr(repo, "sync", "--plan", "--json"), "the plan").json()
+    assert sorted(planned["waiting"]) == waiting, planned
+    said = ok(world.tessr(repo, "sync"), "sync").out
+    assert sorted(line for line in said.splitlines() if line.startswith("not recorded")) == lines, said
+    assert [line for line in said.splitlines() if line.startswith("recorded")] == [
+        "recorded move DOC-3 docs/adr/DOC-3.md -> docs/adr/c.md"], said
+    synced = ok(world.tessr(repo, "sync", "--json"), "sync").json()
+    assert sorted(synced["waiting"]) == waiting, synced
+    for number, new in enumerate(new for new in moves.values() if BYTE in new):
+        (repo / new).rename(repo / Path(new).parent / f"e{number}.md")
+    world.commit_all(repo, "names in UTF-8")
+    for argv in (("--plan", "--json"), ("--json",)):
+        assert "waiting" not in ok(world.tessr(repo, "sync", *argv), "sync").json(), argv
+
+
 def test_a_registry_s_move_rewrites_every_link_into_its_folder(world):
     # refs: AC-draft-0815be-1
-    repo, line = one_entry(world), "[one]({0}DOC-1.md) [x]({0}a%FFb.txt) [y]({0}a%FFb.txt#z)\n"
-    write_lf(repo / f"docs/adr/a{BYTE}b.txt", "text\n")
+    repo, line = one_entry(world), "[one]({0}DOC-1.md) [x]({0}a%FFb.txt) [y]({0}a%FFb.txt#z) [é]({0}é.txt)\n"
+    for name in (f"a{BYTE}b.txt", "é.txt"):
+        write_lf(repo / "docs/adr" / name, "text\n")
     folders = {"A.md": ("docs/adr/", "docs/new/"), "README.md": ("docs/adr/", "docs/new/"),
                "docs/guide.md": ("adr/", "new/"), "Z.md": ("docs/adr/", "docs/new/")}
     for name, (old, _) in folders.items():
         write_lf(repo / name, line.format(old))
+    (repo / "A.md").chmod(0o755)
     world.commit_all(repo, "links")
     before = state(world, repo)
     move = ("registry", "move", "adr", "--path", "docs/new", "--json")
@@ -424,6 +455,7 @@ def test_a_registry_s_move_rewrites_every_link_into_its_folder(world):
     stale = [name for name, (_, new) in folders.items() if (repo / name).read_text("utf-8") != line.format(new)]
     kept = state(world, repo) == before
     assert moved.code == 0 and not stale, f"exit {moved.code}, nothing written: {kept}, stale: {stale}\n{moved.out}"
+    assert [name for name in folders if os.access(repo / name, os.X_OK)] == ["A.md"], "a file's mode changed"
     ok(world.tessr(repo, "check"), "every link resolves")
 
 
@@ -431,11 +463,13 @@ def test_an_entry_that_moves_keeps_its_link_to_the_name(world):
     # refs: AC-draft-0815be-1
     repo = one_entry(world, text="# DOC-1 — One\n\nSee [x](../f/a%FFb.txt).\n")
     write(repo, f"docs/f/a{BYTE}b.txt", "text\n")
+    (repo / "docs/adr/DOC-1.md").chmod(0o755)
     world.commit_all(repo, "the file")
     move = ("registry", "move", "adr", "--path", "deep/er/adr", "--json")
     ok(world.tessr(repo, *move, "--plan"), "the plan")
     ok(world.tessr(repo, *move), "the move")
     assert "](../../../docs/f/a%FFb.txt)" in (repo / "deep/er/adr/DOC-1.md").read_text("utf-8")
+    assert os.access(repo / "deep/er/adr/DOC-1.md", os.X_OK), "the moved file lost its mode"
     ok(world.tessr(repo, "check"), "the link resolves")
 
 
@@ -450,3 +484,25 @@ def test_an_export_of_a_commit_that_holds_the_name_is_refused_by_its_check(world
     codes = [error["code"] for error in refusals(exported.json())]
     assert (exported.code, codes) == ((1, ["E-KB-CHECK"]) if char == BYTE else (0, [])), exported.out
     assert (world.root / "out.kb.zip").exists() == (char == PORTABLE)
+
+
+@BOTH
+@pytest.mark.parametrize("withheld", [False, True], ids=["nothing withheld", "an Entry withheld"])
+def test_an_export_names_a_citing_file_outside_every_registry_only_where_nothing_is_withheld(world, char, withheld):
+    # refs: AC-draft-0815be-1
+    repo = one_entry(world)
+    ok(world.tessr(repo, "mint", "adr", "Two"), "mint")
+    write_lf(repo / f"notes{char}.md", "See DOC-1.\n")
+    write_lf(repo / "views.toml", 'schema = 1\n\n[views.full]\ninclude = ["adr"]\ndangling = "allow"\n'
+             + 'exclude = ["DOC-2"]\n' * withheld)
+    world.commit_all(repo, "a citing file")
+    ok(world.tessr(repo, "check", "--tree", "HEAD"), "check")
+    ok(world.tessr(repo, "system", "identity"), "identity")
+    ok(world.tessr(repo, "kb", "export", "full", "--out", str(world.root / "out.kb.zip")), "the export")
+    members = unzipped((world.root / "out.kb.zip").read_bytes())
+    if withheld:
+        assert not [name for name, data in members.items() if b"notes" in data]
+        return
+    nodes = {node["address"]: node for node in map(json.loads, members["nodes.jsonl"].decode("utf-8").splitlines())}
+    (citer,) = nodes["DOC-1"]["outside_citers"]
+    assert citer["path"] == f"notes{char}.md".replace(BYTE, r"\udcff"), citer
