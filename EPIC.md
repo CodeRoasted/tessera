@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3 (`--unread-3`); seven small leftovers being repaired apart (`--unread-4`); the run of four whole test directories at 25 % | `--unread-3`, `--unread-4` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3 (`--unread-3`); seven small leftovers being repaired apart (`--unread-4`); the run of four whole test directories is not at its end | `--unread-3`, `--unread-4` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
