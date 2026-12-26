@@ -2,10 +2,12 @@
 written, its engine goes on serving, and the name is printed by an escape and in no command.
 
 Each command runs over a repository of its own, as text and then as JSON, so the second answer is also the engine's next
-one. A control runs the same command over the same name with `é` in the byte's place, which is accepted."""
+one. A control runs the same command over the same name with characters in the byte's place that every system can
+write, which is accepted."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -37,24 +39,38 @@ counter_start = 1
 kind = "directory"
 path = "docs/adr"
 """
-BYTE, PORTABLE = "\udcff", "é"
-"""`\\udcff` is how Python writes the byte 0xFF in a file's name and in an argument."""
+BYTE, PORTABLE = "\udcff", "ée\u0301\U0001f389日"
+"""`\\udcff` is how Python writes the byte 0xFF in a file's name and in an argument. `PORTABLE` holds a letter with its
+accent, one with a combining accent, an emoji and an ideograph."""
 ESCAPE = re.compile(r"\\(?:xff|udcff|377)", re.I)
 """The ways an escape of the byte is written."""
 DOCUMENT, FOLDER = "docs/adr/a{}b.md", "docs/n{}x"
-STORAGE_KEY = ".tessera/registries.toml#registries.adr.storage.path"
+STORAGE_KEY = ".tessera/registries.toml#registries.adr.storage."
+NAMED, EXCLUDING = 'candidates = "named"\n', 'exclude = ["x/**"]\n'
 
 
-def one_entry(world: World, key: str = "undecodable-one-entry") -> Path:
-    """`DOC-1`, committed and in its Ledger."""
+def one_entry(world: World, storage: str = "", text: str = "# DOC-1 — One\n\nIts text.\n") -> Path:
+    """`DOC-1`, holding `text`, committed and in its Ledger; `storage`, more lines of the storage table."""
+    key = f"undecodable-{hashlib.sha256((storage + text).encode()).hexdigest()[:12]}"
     return world.from_template("repo", key, lambda builder, name: local_repo_with(
-        builder, {"docs/adr/DOC-1.md": "# DOC-1 — One\n"}, CONFIG, name, adopt=("docs/adr",)))
+        builder, {"docs/adr/DOC-1.md": text}, CONFIG + storage, name, adopt=("docs/adr",)))
 
 
-def untracked(world: World, char: str) -> Path:
-    repo = one_entry(world)
-    write_lf(repo / DOCUMENT.format(char), "# Two\n")
-    return repo
+def write(repo: Path, path: str, text: str) -> None:
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    write_lf(repo / path, text)
+
+
+def holding(path: str, storage: str = "") -> Callable[[World, str], Path]:
+    """A repository with `path` untracked beside `DOC-1`."""
+    def made(world: World, char: str) -> Path:
+        repo = one_entry(world, storage)
+        write(repo, path.replace("{}", char), "# Two\n")
+        return repo
+    return made
+
+
+untracked = holding(DOCUMENT)
 
 
 def staged(world: World, char: str) -> Path:
@@ -67,6 +83,18 @@ def committed(world: World, char: str) -> Path:
     repo = untracked(world, char)
     world.commit_all(repo, "two")
     return repo
+
+
+def moving(storage: str = "", land: bool = True) -> Callable[[World, str], Path]:
+    """The file of `DOC-1` moved to the name, its bytes kept: staged, and committed where `land`."""
+    def made(world: World, char: str) -> Path:
+        repo = one_entry(world, storage)
+        (repo / "docs/adr/DOC-1.md").rename(repo / DOCUMENT.format(char))
+        world.git(repo, "add", "-A")
+        if land:
+            world.git(repo, "commit", "-q", "-m", "moved")
+        return repo
+    return made
 
 
 def no_ledger(world: World, char: str) -> Path:
@@ -110,7 +138,7 @@ class Case(NamedTuple):
     named: bool = True
 
     def typed(self, char: str) -> tuple[str, ...]:
-        return tuple(word.format(char) for word in self.argv)
+        return tuple(word.replace("{}", char) for word in self.argv)
 
 
 def both(name: str, made, argv: tuple[str, ...], *rest, other: str = "--plan") -> dict[str, Case]:
@@ -125,13 +153,32 @@ ACT = {
     **both("relink", unbound, ("relink", "DOC-1", DOCUMENT), "E-RELINK-TARGET", other="--now"),
     **both("declare a folder", folder, ("setup", "declare", FOLDER, "--prefix", "NX"), "E-DECLARE-PATH"),
     **both("declare a document", folder, ("setup", "declare", FOLDER + "/NX-1.md", "--prefix", "NX"), "E-DECLARE-PATH"),
-    **both("move", entry_alone, ("registry", "move", "adr", "--path", FOLDER), "E-CONFIG-SCHEMA", STORAGE_KEY),
+    **both("move", entry_alone, ("registry", "move", "adr", "--path", FOLDER), "E-CONFIG-SCHEMA",
+           STORAGE_KEY + "path"),
+    **both("move to a template", entry_alone, ("registry", "move", "adr", "--template", "{n}-{}.md"), "E-CONFIG-SCHEMA",
+           STORAGE_KEY + "file_name"),
     "mint": Case(entry_alone, ("mint", "adr", "A {} title"), "E-MINT-TITLE", None, False),
 }
 JUDGE = {
     "check": Case(untracked, ("check",), "E-FORM-PORTABLE", DOCUMENT),
     "check staged": Case(staged, ("check", "--tree", "staged"), "E-FORM-PORTABLE", DOCUMENT),
     "check HEAD": Case(committed, ("check", "--tree", "HEAD"), "E-FORM-PORTABLE", DOCUMENT),
+}
+REFUSED = {
+    "adopt a numbered name": Case(holding("docs/adr/DOC-2{}.md"), ("adopt", "docs/adr/DOC-2{}.md"), "E-FORM-PORTABLE",
+                                  "docs/adr/DOC-2{}.md"),
+    "adopt the folder of a numbered name": Case(holding("docs/adr/0003-{}.md"), ("adopt", "docs/adr"),
+                                                "E-FORM-PORTABLE", "docs/adr/0003-{}.md"),
+    "adopt into a named storage": Case(holding(DOCUMENT, NAMED), ("adopt", DOCUMENT), "E-FORM-PORTABLE", DOCUMENT),
+    "check a named storage": Case(holding("docs/adr/DOC-7{}.md", NAMED), ("check",), "E-FORM-PORTABLE",
+                                  "docs/adr/DOC-7{}.md"),
+    "check a move": Case(moving(), ("check", "--tree", "HEAD"), "E-FORM-PORTABLE", DOCUMENT),
+    "check a staged move": Case(moving(land=False), ("check", "--tree", "staged"), "E-FORM-PORTABLE", DOCUMENT),
+    "check a move in a named storage": Case(moving(NAMED), ("check", "--tree", "HEAD"), "E-FORM-PORTABLE", DOCUMENT),
+    "adopt no document": Case(holding("docs/adr/a{}b.txt"), ("adopt", "docs/adr/a{}b.txt"), "E-ADOPT-OUTSIDE",
+                              "docs/adr/a{}b.txt"),
+    "adopt an excluded document": Case(holding("docs/adr/x/{}.md", EXCLUDING), ("adopt", "docs/adr/x/{}.md"),
+                                       "E-ADOPT-OUTSIDE", "docs/adr/x/{}.md"),
 }
 
 
@@ -203,7 +250,8 @@ def shown(defects: list[str]) -> str:
     return ascii(defects).replace("', ", "',\n  ")
 
 
-@pytest.mark.parametrize("case", [*ACT.values(), *JUDGE.values()], ids=[*ACT, *JUDGE])
+@pytest.mark.parametrize("case", [*ACT.values(), *JUDGE.values(), *REFUSED.values()],
+                         ids=[*ACT, *JUDGE, *REFUSED])
 def test_a_name_that_is_no_utf_8_is_refused_and_nothing_is_written(world, case):
     # refs: AC-draft-0815be-1, UGD-16.1.6, ADR-4.2
     repo = case.made(world, BYTE)
@@ -261,3 +309,144 @@ def test_a_link_s_percent_escape_is_a_byte_of_the_path(world, char, tracked):
         assert judged is not None, f"{tree}: the byte is printed raw"
         found = re.findall(r"error\[(E-[A-Z-]+)\]", judged.err)
         assert (judged.code, found) == ((0, []) if tracked else (1, ["E-LINK-TARGET"])), ascii(judged.err)
+
+
+EDITED = "# DOC-1 — One\n\nIts text.\n\nAnd another line.\n"
+BOTH = pytest.mark.parametrize("char", [BYTE, PORTABLE], ids=["byte 0xFF", "portable"])
+
+
+def nexts(world: World, repo: Path, *argv: str) -> dict[str, str]:
+    """The `next:` of each refusal, by its code."""
+    return {error["code"]: error["next"] for error in refusals(world.tessr(repo, *argv, "--json").json())}
+
+
+@BOTH
+@pytest.mark.parametrize("land", [True, False], ids=["committed", "staged"])
+def test_an_unbound_entry_s_next_offers_the_name_only_where_it_is_portable(world, char, land):
+    # refs: AC-draft-0815be-1
+    repo = one_entry(world) if land else moving(land=False)(world, char)
+    (repo / "docs/adr/DOC-1.md").unlink(missing_ok=True)
+    write_lf(repo / DOCUMENT.format(char), EDITED)
+    if land:
+        world.commit_all(repo, "moved and edited")
+    said = nexts(world, repo, "check")["E-ENTRY-UNBOUND"]
+    assert ("relink DOC-1" in said and PORTABLE in said) if char == PORTABLE else not names_it(said), ascii(said)
+
+
+@BOTH
+def test_a_link_to_an_ignored_file_offers_its_name_only_where_it_is_portable(world, char):
+    # refs: AC-draft-0815be-1, ADR-8.2
+    name = f"a{char}.log"
+    repo = one_entry(world, text=f"# DOC-1 — One\n\nSee [x]({quote(os.fsencode(name))}).\n")
+    write_lf(repo / ".gitignore", "*.log\n")
+    write_lf(repo / "docs/adr" / name, "text\n")
+    world.commit_all(repo, "ignored")
+    said = nexts(world, repo, "check")["E-LINK-TARGET"]
+    assert ("git add -f" in said and PORTABLE in said) if char == PORTABLE else not names_it(said), ascii(said)
+
+
+@BOTH
+def test_the_notice_of_a_number_offers_the_name_only_where_it_is_portable(world, char):
+    # refs: AC-draft-0815be-1
+    repo = holding("docs/adr/0019-{}.md", NAMED)(world, char)
+    world.commit_all(repo, "a name that starts with a number")
+    judged = answer(world, repo, "check")
+    assert judged is not None, "the byte is printed raw"
+    said = re.search(r"notice\[name\]: (.*)\n  next: (.*)", judged.out)
+    assert judged.code == 0 and said, ascii(judged.out + judged.err)
+    assert PORTABLE in said[2] if char == PORTABLE else ESCAPE.search(said[1]) and not names_it(said[2]), ascii(said[0])
+
+
+def test_the_count_by_folder_shows_a_folder_s_name_by_an_escape(world):
+    # refs: AC-draft-0815be-1
+    repo = untracked(world, BYTE)
+    write(repo, f"docs/adr/d{BYTE}/x.md", "# Three\n")
+    world.commit_all(repo, "two folders")
+    judged = answer(world, repo, "check")
+    assert judged is not None, "the byte is printed raw"
+    assert re.search(r"by folder:(?:\n .*)*docs/adr/d\\", judged.out), ascii(judged.out)
+
+
+def test_the_refused_title_is_asked_for_in_utf_8(world):
+    # refs: AC-draft-0815be-1
+    (error,) = refusals(world.tessr(one_entry(world), "mint", "adr", f"A {BYTE} title", "--json").json())
+    assert "UTF-8" in error["next"] and "UTF-8" in error["expected"], error
+
+
+def test_a_relink_to_another_name_that_is_not_portable_is_drafted(world):
+    # refs: UGD-16.1.6
+    repo = one_entry(world)
+    (repo / "docs/adr/DOC-1.md").unlink()
+    write_lf(repo / "docs/adr/con.md", "# Quite another text\n")
+    world.commit_all(repo, "moved and rewritten")
+    ok(world.tessr(repo, "relink", "DOC-1", "docs/adr/con.md"), "relink")
+
+
+def test_a_folder_that_holds_such_a_name_is_declared_in_a_plan(world):
+    # refs: AC-draft-0815be-1
+    repo = one_entry(world)
+    for name in ("0001-x.md", "0003-y.md", "0005-z.md", f"NX-2-{BYTE}.md"):
+        write(repo, f"docs/notes/{name}", "# A note\n")
+    world.commit_all(repo, "notes")
+    ok(world.tessr(repo, "setup", "declare", "docs/notes", "--prefix", "NX", "--plan", "--json"), "declare")
+
+
+def test_a_move_to_the_name_waits_and_sync_says_so(world):
+    # refs: AC-draft-0815be-1
+    repo = moving()(world, BYTE)
+    before = state(world, repo)
+    for argv in (("sync", "--plan"), ("sync",)):
+        said = answer(world, repo, *argv)
+        assert said is not None, "the byte is printed raw"
+        waits = said.out.splitlines().count("not recorded: the move of DOC-1, which waits for a file name in UTF-8")
+        assert (said.code, waits, "nothing to sync" in said.out) == (0, 1, False), ascii(said.out + said.err)
+        assert state(world, repo) == before, f"{argv} wrote"
+    (repo / DOCUMENT.format(BYTE)).rename(repo / "docs/adr/ab.md")
+    world.commit_all(repo, "a name in UTF-8")
+    recorded = ok(world.tessr(repo, "sync"), "sync").out
+    assert "recorded move DOC-1 docs/adr/DOC-1.md -> docs/adr/ab.md" in recorded, recorded
+
+
+def test_a_registry_s_move_rewrites_every_link_into_its_folder(world):
+    # refs: AC-draft-0815be-1
+    repo, line = one_entry(world), "[one]({0}DOC-1.md) [x]({0}a%FFb.txt) [y]({0}a%FFb.txt#z)\n"
+    write_lf(repo / f"docs/adr/a{BYTE}b.txt", "text\n")
+    folders = {"A.md": ("docs/adr/", "docs/new/"), "README.md": ("docs/adr/", "docs/new/"),
+               "docs/guide.md": ("adr/", "new/"), "Z.md": ("docs/adr/", "docs/new/")}
+    for name, (old, _) in folders.items():
+        write_lf(repo / name, line.format(old))
+    world.commit_all(repo, "links")
+    before = state(world, repo)
+    move = ("registry", "move", "adr", "--path", "docs/new", "--json")
+    ok(world.tessr(repo, *move, "--plan"), "the plan")
+    assert state(world, repo) == before, "the plan wrote"
+    moved = world.tessr(repo, *move)
+    stale = [name for name, (_, new) in folders.items() if (repo / name).read_text("utf-8") != line.format(new)]
+    kept = state(world, repo) == before
+    assert moved.code == 0 and not stale, f"exit {moved.code}, nothing written: {kept}, stale: {stale}\n{moved.out}"
+    ok(world.tessr(repo, "check"), "every link resolves")
+
+
+def test_an_entry_that_moves_keeps_its_link_to_the_name(world):
+    # refs: AC-draft-0815be-1
+    repo = one_entry(world, text="# DOC-1 — One\n\nSee [x](../f/a%FFb.txt).\n")
+    write(repo, f"docs/f/a{BYTE}b.txt", "text\n")
+    world.commit_all(repo, "the file")
+    move = ("registry", "move", "adr", "--path", "deep/er/adr", "--json")
+    ok(world.tessr(repo, *move, "--plan"), "the plan")
+    ok(world.tessr(repo, *move), "the move")
+    assert "](../../../docs/f/a%FFb.txt)" in (repo / "deep/er/adr/DOC-1.md").read_text("utf-8")
+    ok(world.tessr(repo, "check"), "the link resolves")
+
+
+@BOTH
+def test_an_export_of_a_commit_that_holds_the_name_is_refused_by_its_check(world, char):
+    # refs: AC-draft-0815be-1
+    repo = moving()(world, char)
+    write_lf(repo / "views.toml", 'schema = 1\n\n[views.full]\ninclude = ["adr"]\ndangling = "allow"\n')
+    world.commit_all(repo, "a view")
+    ok(world.tessr(repo, "system", "identity"), "identity")
+    exported = world.tessr(repo, "kb", "export", "full", "--out", str(world.root / "out.kb.zip"), "--json")
+    codes = [error["code"] for error in refusals(exported.json())]
+    assert (exported.code, codes) == ((1, ["E-KB-CHECK"]) if char == BYTE else (0, [])), exported.out
+    assert (world.root / "out.kb.zip").exists() == (char == PORTABLE)
