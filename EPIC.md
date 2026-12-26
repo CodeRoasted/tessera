@@ -64,7 +64,7 @@ documents.
 
 1. **A limit on the patterns of one list (H22, the owner's word).** The measures speak for another limit than 1,000
    entries.
-   - Real lists, read on 2026-12-26 from 16 public projects of GitLab, since this session may read no other repository of
+   - Real lists, read on 2026-12-26 from 18 public projects of GitLab, since this session may read no other repository of
      GitHub. The longest: `CODEOWNERS` of GitLab itself, 2,589 entries, 99,262 characters, the longest entry 117; then
      `.gitignore` of GnuTLS, 960 entries, 20,925 characters; every other list has fewer than 200 entries.
    - The worst text found, `include` against `exclude`: two lists of 100,000 characters cost about 11 s of processor
