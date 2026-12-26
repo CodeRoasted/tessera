@@ -125,8 +125,7 @@ def read_lone(old: Line, new: Line, leads: Leads, asks: Callable[[str, str, str]
             credits[at] = old.credits[at]
         elif (to := leads(was, old.credits[at])) not in (None, was, now) and asks(was, to, now):
             asked.append(at)
-    return replace(new, credits=tuple(credits), asked=tuple(asked), since=new.credits[asked[0]] if asked else "",
-                   before=old.credits[0])
+    return replace(new, credits=tuple(credits), asked=tuple(asked), before=old.credits[0])
 
 
 def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool) -> list[Line]:
@@ -158,7 +157,7 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
 
     was, repairs = Counter(row.addresses for row, _ in moved), Counter(to for _, to in moved)
     free = Counter({addresses: len(held) for addresses, held in places.items()})
-    kept = Counter(row.addresses for row in gone) & free
+    kept = Counter(row.addresses for row in gone)
 
     def reads(held: Counter[tuple[str, ...]]) -> tuple[bool, bool]:
         """Whether every row of `moved` is there as it was, and whether every one is as its repair writes it."""
@@ -167,7 +166,7 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
             or there and was <= held, there
 
     as_were, as_repaired = reads(free - kept)
-    if moved and not as_were and not as_repaired and repairs <= free and not (free - repairs).keys() & was.keys():
+    if repairs <= free and not (free - repairs).keys() & was.keys():
         as_repaired, kept = True, kept & (free - repairs)
     entries = {entry_of(address) for row, to in moved for address, now in zip(row.addresses, to) if address != now}
     unplaced = bool(kept.keys() & repairs.keys() & (free - kept).keys())
@@ -261,8 +260,6 @@ def settled(said: list[Line], read: Callable[[Sequence[Line]], list[Line]], new:
     """`said`, what `new` reads as, where a repair that would leave a list to ask about, as `read` tells, is asked about at
     once."""
     after = [row.addresses if row.asked else repaired(row, leads) for row in said]
-    if after == [row.addresses for row in new]:
-        return said
     again = read([replace(row, addresses=addresses) for row, addresses in zip(new, after)])
     wrote = {addresses for row, addresses in zip(said, after) if addresses != row.addresses}
     if not any(row.asked and (row.since == version or row.addresses in wrote) for row in again) \
@@ -315,7 +312,7 @@ def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, ver
         for place, address in enumerate(now.addresses):
             words = _believed(spoken[at][place], within, chosen)
             meanings.append({word.meaning for word in words if word.meaning is not None})
-            told = next((word for word in words if word.told and word.meaning is not None), None)
+            told = next((word for word in words if word.told), None)
             standing = next((word.row.since for word in words if word.meaning is None), "")
             if standing or len(meanings[place]) > 1 or spoken[at][place] and told is None \
                     or not spoken[at][place] and any(_held_another(address, commit, leads) for commit, _ in parents):
@@ -607,7 +604,7 @@ def read(git: Git, sections: Sections, tree: Tree, blobs: dict[str, str], uncomm
         for shape, held in file.lines(blobs[path], texts[path] or b"").items():
             places = {(path, line) for line, _ in held}
             if places & uncommitted or places & refused:
-                out.update(file.read(shape, held, bool(places & uncommitted), bool(places & refused)))
+                out.update(file.read(shape, held, bool(places & uncommitted)))
     return out
 
 
@@ -624,17 +621,18 @@ class _File:
     def lines(self, oid: str, data: bytes) -> dict[Shape, list[tuple[int, list[Citation]]]]:
         return shaped(data, self.sections.tokens(self.path, oid, lambda: data)[0])
 
-    def read(self, shape: Shape, held: list[tuple[int, list[Citation]]], uncommitted: bool, refused: bool) -> Readings:
-        """The readings of the lines `held` of one shape, one of which blame credits to no commit or refuses."""
+    def read(self, shape: Shape, held: list[tuple[int, list[Citation]]], uncommitted: bool) -> Readings:
+        """The readings of the lines `held` of one shape, one of which blame credits to no commit (`uncommitted`) or
+        refuses."""
         sections = self.sections
         judged, leads, merging = sections.uncommitted, sections.leads(sections.uncommitted), bool(sections.merging)
         parents = (self.tree.commit, *sections.merging)
         beneath = [commit for commit in parents if self._lines(commit, shape)]
         alone = len(held) == 1 and bool(beneath) and len(self._lines(beneath[0], shape)) == 1
-        if alone and refused and not uncommitted and not merging:
+        if alone and not uncommitted and not merging:
             row = replace(self._committed(beneath[0], shape)[0], number=held[0][0])
             return self._readings(held, [row], lambda row, _: self._alike([row], row, 1))
-        if not beneath or not merging and (alone and not uncommitted or len(held) == 1 and not alone and self.tree.kind == "commit"):
+        if not beneath:
             return {}
         new = [Line(number, tuple(token.address for token in cited), (judged,) * len(cited)) for number, cited in held]
         old = then = self._committed(beneath[0], shape)
