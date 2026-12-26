@@ -187,10 +187,7 @@ class Written:
         return held
 
     def over(self, names: Iterable[str], commit: str) -> list[Write]:
-        """The versions of the files `names` that `commit`, no merge, wrote over an older one, of this name or of a file it
-        takes out."""
-        if len(self.parents.get(commit, ())) != 1:
-            return []
+        """The versions of the files `names` that `commit` wrote over an older one, of this name or of a file it takes out."""
         return [write for name in names if (write := self._wrote.get((name, commit))) is not None
                 and (write.before or commit in self._out)]
 
@@ -418,7 +415,7 @@ class Neighbours:
         return frozenset.intersection(*(frozenset(self._rewritten[change]) for change in _changes(write)))
 
     def _remade(self, path: str, alike: Alike, credit: str) -> int:
-        """Where `credit`, no merge, rewrote the rows `alike` of `path` and found some, or renamed the file: the commits it
+        """Where `credit` rewrote the rows `alike` of `path` and found some, or renamed the file: the commits it
         reaches that the author of one of these can have not read."""
         over = self.written.over(self.written.names([path], [credit]), credit)
         self._read_changes([{path: over}])
