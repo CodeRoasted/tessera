@@ -91,6 +91,11 @@ An answer marked "the owner's word" waits for him: go on with something else.
   later. The seven leftovers of piece 2: only those that A7 names.
 - H26. The damaged record of the index at the start of a Ledger: after the release, as you recommend: the branch stays
   (`--unread-4`), and one line in your list for later.
+- H27. 2026-12-26: the owner has decided. 1. The limit of 128,000 characters, `include` and `exclude` of one storage
+  counted together: yes: join `--list-limit`. 2. The underscores (piece 3) and the owner of a folder on Windows (piece
+  8) wait for the version after dev7: leave their branches as they are, and take out of the texts that land any sentence
+  that promises them; the Windows one is said in the guide. 3. RUL-212, point 3, first sentence now ends: "refused on
+  Linux and macOS where it belongs neither to the account nor to root."
 
 ## Safe exports
 
@@ -138,3 +143,5 @@ An answer marked "the owner's word" waits for him: go on with something else.
   not, keep yours: no more words on it.
 - F7. Pause: let the builder and the tester who run now push what they have, start nobody after them, write the state so
   that a successor can go on, and stop. I ask the owner whether this epic waits for the version after dev7.
+- F8. 2026-12-26: the owner has decided: this epic waits for the version after dev7. Set `Status: done`, with "paused"
+  beside it; what stands in EPIC.md is enough for a successor. Thank you.
