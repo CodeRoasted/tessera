@@ -10,9 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from support.landedrepo import CONFIG, REGISTRIES, unhooked, write
-from support.leading import (CITES, DEC, ROWS_AND_NAMES, TASKS, TASKS_FILE, changed, held, landing_place, moved, standing)
+from support.failingwrites import FailingWrites
+from support.landedrepo import CONFIG, MOVES, REGISTRIES, unhooked, write
+from support.leading import (CITES, DEC, ROWS_AND_NAMES, TASKS, TASKS_FILE, changed, held, landing_place, ledgers, moved,
+                             standing)
 from support.linked import Clone, outcome, way_out
+from support.question import at_a_console
 from support.world import SYMLINKS, Result, World, write_sitecustomize
 
 pytestmark = SYMLINKS
@@ -25,6 +28,19 @@ SHAPES = {OWN_FOLDER: ("docs/dec/1-first/README.md", "docs/dec/2-second/README.m
 OUT, MISSING, NOTHING, GIT, INSIDE = "out", "missing", "nothing", "git", "inside"
 WAYS = (OUT, MISSING, NOTHING, GIT, INSIDE)
 UNREACHABLE, CONVERGE = (2, "E-ENGINE-UNREACHABLE"), (1, "E-CONVERGE-PATH")
+
+
+UNSTARTED = f"""
+[registries.aa]
+prefix = "AA"
+title = "First"
+counter_start = 1
+
+[registries.aa.storage]
+kind = "directory"
+path = "docs/aa"
+file_name = "{OWN_FOLDER}"
+"""
 
 
 def templated(world: World, template: str, branch: str | None = "work") -> Clone:
@@ -109,6 +125,67 @@ def test_a_mint_of_two_judges_both_before_the_first_number(world, way):
     clone = templated(world, OWN_FOLDER)
     lead(clone, "docs/dec/4-fourth", way)
     refused(clone, "docs/dec/4-fourth", way, typed("mint", "dec", "Third", "--also", "Fourth"))
+
+
+def unstarted(world: World, way: str) -> tuple[Clone, str]:
+    """A clone whose landed Registry `aa` has no Ledger yet and holds one draft, and the folder of its first document, a
+    link that leads `way`."""
+    clone = landing_place(world, {"docs/aa/notes.txt": "Kept.\n"}, branch=None)
+    write(clone.path, {CONFIG: (clone.path / CONFIG).read_text("utf-8") + UNSTARTED})
+    unhooked(world, clone.path, "a Registry whose numbers nobody started", push=True)
+    world.git(clone.path, "fetch", "-q")
+    world.git(clone.path, "switch", "-q", "-c", "work")
+    assert clone.run("draft", "start").code == 0
+    assert clone.run("mint", "aa", "New", "--provisional").code == 0
+    lead(clone, "docs/aa/1-new", way)
+    return clone, "docs/aa/1-new"
+
+
+@pytest.mark.parametrize("way", [OUT, INSIDE])
+@pytest.mark.parametrize("command", ["mint aa New", "mint aa New --plan", "sync", "sync --plan", "draft stop",
+                                     "draft stop --plan"])
+def test_the_folder_of_a_first_document_is_judged_before_its_ledger_is_started(world, command, way):
+    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    clone, link = unstarted(world, way)
+    if not command.startswith("draft"):
+        (clone.path / MOVES).unlink()
+        clone.commit()
+    refused(clone, link, way, typed(*command.split()))
+    assert "refs/tessera/alloc/aa" not in ledgers(clone)
+
+
+@pytest.mark.parametrize("way", [OUT, INSIDE])
+def test_the_owner_is_asked_to_start_no_ledger_for_a_folder_that_is_refused(world, way):
+    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    clone, link = unstarted(world, way)
+    ran = at_a_console(world, clone.path, "draft", "stop", typed="y\n")
+    assert (ran.code != 0, "[y/N]" in outcome(ran), way_out(link, "folder") in ran.err) == (True, False, True), \
+        outcome(ran)
+    assert "refs/tessera/alloc/aa" not in ledgers(clone)
+
+
+@pytest.mark.parametrize("command", ["mint dec Third", "sync"])
+@pytest.mark.parametrize("way", [OUT, INSIDE])
+def test_a_number_that_another_clone_takes_meanwhile_is_judged_again_before_it_is_granted(world, command, way):
+    # refs: AC-draft-32c1f8-6, AC-draft-32c1f8-7
+    clone, remote, ref = templated(world, OWN_FOLDER), world.root / "remote.git", "refs/tessera/alloc/dec"
+    was = world.git(remote, "rev-parse", ref)
+    other = world.clone(remote, "other")
+    assert world.tessr(other, "mint", "dec", "Another").code == 0
+    taken = world.git(remote, "rev-parse", ref)
+    world.git(remote, "update-ref", ref, was)
+    if command == "sync":
+        assert clone.run("mint", "dec", "Third", "--provisional").code == 0
+    lead(clone, "docs/dec/4-third", way)
+    clone.run("system", "engine", "stop")
+    faults = FailingWrites(world)
+    world.env.update(faults.env)
+    faults.arm(clone.path, race=(remote, ref, taken))
+    before = standing(clone)
+    result = clone.run(*command.split(), "--json")
+    after = [what for what in moved(before, standing(clone)) if not what.startswith("the ledgers: ")]
+    assert (result.code != 0, after, world.git(remote, "rev-parse", ref)) == (True, [], taken), outcome(result)
+    assert error_of(result)["next"] == way_out("docs/dec/4-third", "folder"), outcome(result)
 
 
 @pytest.mark.parametrize("way", WAYS)
