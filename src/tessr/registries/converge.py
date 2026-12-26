@@ -546,7 +546,7 @@ def history_report(git: Git, registry: Registry, base: str,
     it, the horizon being the deletion with the fewest after it."""
     commits = sorted({commit for _, ended, _, began in conflicts.values() for commit in (ended, began)})
     stamps = git.check("show", "-s", "--format=%H %ct", *commits).text.split()
-    days = {stamps[at]: ledger.utc_day(int(stamps[at + 1])) for at in range(0, len(stamps), 2)}
+    days = {stamps[at]: ledger.utc_day(ledger.committed_at(stamps[at + 1])) for at in range(0, len(stamps), 2)}
     total = _first_parent_count(git, base)
     after = {ended: _first_parent_count(git, f"{ended}..{base}") for ended in {found[1] for found in conflicts.values()}}
     horizon = min(sorted(after), key=lambda commit: after[commit])
