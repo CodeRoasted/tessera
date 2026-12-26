@@ -18,7 +18,7 @@ Status: running
 | 3. Code of the gate | builder running, from the old code joined to main | `--gate-build` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `4e2259a0` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `069ac312` |
-| 6. Code of the stray copy | builder running | `--stray-build` | |
+| 6. Code of the stray copy | built: 66 new tests green; three older tests contradict the contract and are being changed; one clause on a recorded end is added; then its judge | `--stray-build` | `65d39aa7` |
 | 7. A file name that is no UTF-8: tests, then code | refused by its judge: one way to a half-done move, and tests that miss faults; the tests are completed, then a fresh builder | `--names-tests`, `--names-build` | `8e3bf117` |
 | 8. Judges: one per piece | | `--judges` | |
 
@@ -33,7 +33,7 @@ Order for each: designer, reviewer of the knowledge, tester, builder, judge; fiv
 
 ## Changes outside the files of this epic
 
-None yet.
+Stray copy: `engine/service.py` (status names the copies, plans refuse as the act does), `doors/cli.py` (the line of status), `citations/horizon.py` (the check of a reinstall leaves copies out).
 
 ## Questions for the owner
 
@@ -45,7 +45,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-26 00:29 UTC: the builder of the gate runs the tests around it on the finished code; the builder of the stray copy waits for its last file; the tester of the unwritable names runs the added tests.
+2026-12-26 00:30 UTC: the builder of the gate runs the tests around it on the finished code; designer and tester of the stray copy close what its builder found; the tester of the unwritable names runs the added tests.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
