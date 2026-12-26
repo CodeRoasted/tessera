@@ -76,12 +76,10 @@ checkout of their own at that path:
 3. As root, run `git config --global --add safe.directory <path>`. `<path>` is the full path, in quotes where it holds a
    space. Do not use a value that ends in `/*`: it names every folder below, and an older git does not read it.
 4. Do the same for each folder of `.git/tessera/scopes/` that another account owns.
-5. The checkout's remote can be a repository on the same machine that another account owns, or that lies in a folder
-   where another account can write. Whichever git root has, each `tessr` command that contacts it is refused, and the
-   refusal names the path. Take the same steps for that repository only if you trust that account with root's rights: at
-   each push, root runs its hooks. Where the refusal says that another account can write in a folder, move the
-   repository to one where it cannot. A remote by ssh or https needs no step: root runs no program of it, unless the
-   address itself logs in as root.
+5. Look at the remote, with `git remote -v`. Where it is a folder of this machine, a path or a `file://` address, root
+   is refused at each command that contacts it, in a clone of root's own too, whoever owns the folder. At a push, git
+   runs the programs of that repository with root's rights. If you trust everyone who can write there or put another
+   folder in its place, take step 3 for the exact path that the refusal gives. A remote by https or ssh needs no step.
 
 Root's `tessr` starts no git in a submodule. So a submodule with changes that are not committed does not count among the
 paths that differ, in the stamp that root reads. One that stands at another commit does.

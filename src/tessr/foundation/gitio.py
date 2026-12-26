@@ -83,7 +83,7 @@ _LONG_PATHS = "'core.longPaths'='true'"
 Tessera's own, which lies deeper than the clone."""
 _PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
 """What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
-reaches a git Tessera starts (ADR-6.2)."""
+reaches a git Tessera starts (ADR-6.2) but by `_as_named`."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -207,8 +207,8 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var"),
-                    Runs(CLONE_REACH, IN_CLONE)),
+                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var",
+                     "write-tree"), Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
 SUBCOMMANDS: dict[str, str] = {name: runs.reach for name, runs in COMMANDS.items()}
@@ -226,6 +226,11 @@ TREE_READERS = {"diff-index": False, "diff": False, "status": True, "rm": True}
 in the arguments otherwise (`Git._prove_trees`)."""
 LISTED = frozenset({"blame", "log", "rev-list"})
 """The object commands that read a history, whose lacking objects `git rev-list` lists for the same revisions."""
+class Pathspec(str):
+    """A pathspec that Tessera wrote, with its magic. Every other path given to git is the name of a file or a folder,
+    whatever its first characters."""
+
+
 _PATHSPEC = re.compile(r":\((?:top,)?literal\)")
 _FETCH_APART = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
                 "--no-auto-maintenance", "--recurse-submodules=no")
@@ -375,6 +380,18 @@ def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
                    f"{len(checked)} checked operands among {len(rest)} arguments", "report this defect with the engine log")
     operand = at + 1 + checked[0]
     return (*args[:operand], END_OF_OPTIONS, *args[operand:])
+
+
+def _as_named(args: tuple[str, ...], env: dict[str, str]) -> tuple[tuple[str, ...], dict[str, str]]:
+    """`args` and `env` under which git reads each path after the `--` as the one file or folder of that name, whatever
+    character it holds, and each `Pathspec` by its magic: by the environment, which a command that takes no pathspec
+    ignores, or, beside a `Pathspec`, by a magic of its own."""
+    at = args.index("--") + 1 if "--" in args else len(args)
+    if at == len(args):
+        return args, env
+    if not any(isinstance(path, Pathspec) for path in args[at:]):
+        return args, {**env, _PATHSPEC_MODES[0]: "1"}
+    return (*args[:at], *(path if isinstance(path, Pathspec) else f":(literal){path}" for path in args[at:])), env
 
 
 def declared(args: tuple[str, ...]) -> Runs:
@@ -828,8 +845,9 @@ def _operands(args: tuple[str, ...]) -> tuple[tuple[str, ...], list[str]]:
     """What stands between the subcommand of `args` and its `--`, and each path after it that names one file or folder."""
     after = args[_subcommand_at(args) + 1:]
     at = after.index("--") if "--" in after else len(after)
-    paths = [_PATHSPEC.sub("", path).rstrip("/") for path in after[at + 1:]]
-    return after[:at], [path for path in paths if path and not path.startswith(":")]
+    named = [_PATHSPEC.sub("", path) if isinstance(path, Pathspec) else path for path in after[at + 1:]
+             if not isinstance(path, Pathspec) or _PATHSPEC.match(path)]
+    return after[:at], [path for path in (name.rstrip("/") for name in named) if path]
 
 
 def broken_ref(done: Completed) -> str | None:
@@ -1281,17 +1299,18 @@ class Git:
         """git started with `args`, the one place a git process of this class starts: in the object view or in the
         clone, as `COMMANDS` declares its subcommand (`_place`), by the file `started_by` names, its streams as given,
         in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its
-        repository operand checked and marked (`operands_marked`), or refused before any process starts. A git that
+        repository operand checked and marked (`operands_marked`), or refused before any process starts; its paths read
+        as they are named (`_as_named`). A git that
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one. `files`: root's own
         settings name each repository on this machine that it can contact by itself."""
-        args = operands_marked(args)
+        args, named = _as_named(operands_marked(args), {})
         placed, env, folder = self._place(args)
         if opened.is_root():
             self._refuse_quoted()
             env = _kept_from_files(env, files or self._opens_files(args, folder))
         path = env.get("PATH")
-        program, env = started_by(path, args, env)
+        program, env = started_by(path, args, {**env, **named})
         try:
             proc = subprocess.Popen([program, "-C", folder, *placed], stdin=stdin, cwd=start_folder(),
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))
@@ -1926,7 +1945,7 @@ class Git:
         if not opened.is_root():
             self.check("add", "--", *paths)
             return
-        listed = self.check("ls-files", "-s", "-z", "--", *(f":(literal){path}" for path in paths)).stdout.split(b"\0")
+        listed = self.check("ls-files", "-s", "-z", "--", *paths).stdout.split(b"\0")
         modes = {os.fsdecode(path): os.fsdecode(meta.split()[0]) for meta, _, path in
                  (record.partition(b"\t") for record in listed if record)}
         oids = self.hashed(paths, lambda path: clonefiles.content(self.worktree / path), ("-w",))
@@ -1955,13 +1974,21 @@ class Git:
         return read_private(self.git_path(name))
 
     def merge_heads(self) -> tuple[str, ...]:
-        """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is."""
-        named = (self.private_file("MERGE_HEAD") or b"").decode("ascii", "replace").split()
-        for item in named:
+        """The commits `MERGE_HEAD` names while a merge is in progress, each there; none when none is. One that names no
+        commit is damaged: git would end the merge with a commit of one parent."""
+        held = self.private_file("MERGE_HEAD")
+        if held is None:
+            return ()
+        named = held.decode("ascii", "replace").split()
+        for item in named or [""]:
             if not _NAMED_ID.fullmatch(item):
                 raise _refused(Diagnostic("E-GIT", str(self.git_path("MERGE_HEAD")), "git's file of a merge in progress "
                                           "cannot be read", "the id of each merged commit", literal(item),
-                                          "end the merge: git merge --abort"))
+                                          f"write in {operand(str(self.git_path('MERGE_HEAD')))}, one on a line, the id of each "
+                                          f"commit that you were merging, which {operand(str(self.git_path('MERGE_MSG')))} "
+                                          "names; to read an id, where that branch has not moved since: git rev-parse <the "
+                                          "branch merged>; if you cannot find it, keep every file and let the next commit "
+                                          "be no merge: git merge --quit"))
         self.objects([f"{item}^{{commit}}" for item in named])
         return tuple(named)
 

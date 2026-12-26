@@ -234,12 +234,12 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   - **The red-button contract.** `--plan` prints all of the above and a digest, and writes nothing; the apply needs
     `--confirm <project.name>` and that `--digest` (`E-CLEAR-CONFIRM`, `E-CLEAR-MOVED`), a prompt on a terminal; the
     MCP door refuses it `E-MCP-READONLY`. It never commits and never pushes a branch: its last line is `next: git
-    commit -m "Clear Tessera" && git push <remote> <branch>`, and in Local mode, which has no remote, `next: git
-    commit -m "Clear Tessera"`; the hooks it removed no longer judge that commit. In Local mode the remote part is one
-    `git update-ref --stdin` transaction. The key is the default branch's `project.name`, else the working tree's,
-    else, once no configuration remains anywhere, the name of the working tree's folder, the one name left; the plan's
-    first line and the prompt print it. A plan with nothing to clear is applied with no confirmation, since it writes
-    nothing.
+    commit -m "Clear Tessera" -- <each file it changed> && git push <remote> <branch>`, and in Local mode, which has no
+    remote, `next: git commit -m "Clear Tessera" -- <each file it changed>`; the hooks it removed no longer judge that
+    commit. In Local mode the remote part is one `git update-ref --stdin` transaction. The key is the default branch's
+    `project.name`, else the working tree's, else, once no configuration remains anywhere, the name of the working
+    tree's folder, the one name left; the plan's first line and the prompt print it. A plan with nothing to clear is
+    applied with no confirmation, since it writes nothing.
   - **Idempotent.** A second run plans `nothing to clear`, exit 0, and touches nothing, the witness ref included; a run
     interrupted after the remote push and before the local part plans the local part alone.
   - **A clear records each prefix's counter, and a reinstall grants above it** (built on 2026-11-28; AC-461). A clear
@@ -288,18 +288,19 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
        Nothing on the remote, no ref of the clone and no runtime state moves, and the engine is not stopped. The
        plan lists the rest as waiting, outside its digest, one line per ref: `after main declares no registry:
        delete refs/tessera/alloc/adr at <head> on origin`. The apply ends: `if this clear was a mistake: git
-       restore --staged --worktree . && tessr setup hooks`, then `next: git commit -m "Clear Tessera" && git push
-       origin main && tessr setup clear --plan`; in Local mode, `next: git commit -m "Clear Tessera" && tessr setup
-       clear --plan`.
+       update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> -- <each tracked file it
+       removed or edited> | git apply --index --whitespace=nowarn && tessr setup hooks` (ADR-26.2.24.2), then `next: git
+       commit -m "Clear Tessera" -- <each file it changed> && git push origin main && tessr setup clear --plan`; in
+       Local mode, `next: git commit -m "Clear Tessera" -- <each file it changed> && tessr setup clear --plan`.
     2. **The ledger part**, in any clone, once the Default branch, as the plan's fetch reads it, declares none: the
        one atomic push above, each deletion leased to the head the plan read and the witness written with its
        counters, then the clone's `refs/tessera/` and `$GIT_DIR/tessera/`, the engine stopped first. It is the
        clear of a clone left with refs after the clear landed (AC-354), the remote part added, confirmed as that one
-       is. The apply ends: `if this clear was a mistake: git push origin <head>:refs/tessera/alloc/adr … && git
-       revert --no-edit <K> && git push origin main`, K the commit that removed the configuration from the Default
-       branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
-       is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
-       this run read.
+       is. The apply ends: `if this clear was a mistake, on an up-to-date main with nothing uncommitted: git push origin
+       <head>:refs/tessera/alloc/adr … && git revert --no-edit <K> && git push origin main`, K the commit that removed
+       the configuration from the Default branch, so the ledgers stand again before the configuration lands; then `to
+       free these numbers when Tessera is installed again, once tessr init has drafted its configuration: tessr setup
+       horizon <P>`, P the commit this run read.
     - **Both runs, a purge and a reset ask the remote which branch is its default** (AC-622), the plan and
       the apply each, as convergence asks before it writes a Ledger ref (ADR-1.2). Where the remote's `HEAD` names
       another branch than the clone records, or no branch the remote holds, they are refused `E-CONFIG-SOURCE` at

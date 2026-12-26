@@ -125,7 +125,7 @@ fetched from origin: default branch main b0e0fbd35400..8b39aa85ac22
 configuration: default branch at 8b39aa85ac22
 granted DEC-draft-2b3cca-1 -> DEC-2 docs/decisions/DEC-002-cache-with-redis.md
   rewritten in docs/decisions/DEC-001-use-postgres.md
-next: git add docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
+next: git add docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md && git commit -m "Record what tessr sync wrote" -- docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md; land that commit on main (merge or pull request)
 ```
 
 The fetch line shows each Ledger as the fetch found it, before the grant: `decisions` reads `unchanged`, and the
@@ -146,8 +146,9 @@ Whenever sync wrote a file, its last line is a `next:` that commits every path i
 `-m "Record what tessr sync wrote"`, and lands the commit, as the `next:` of `tessr fix` names every file it wrote. A
 written file
 is a draft renamed, a Citation or a link rewritten, or `.tessera/moves` with a line deleted or a relink line appended
-(UGD-9). The `next:` also commits each file whose change a rewrite follows, such as a section you renamed in place
-and did not stage. Without that file, the commit would hold a Citation its own tree cannot resolve.
+(UGD-9). Where a rewrite follows a change of yours that no commit holds, such as a section you renamed in place, the
+`next:` stages the files and names your change: `git add README.md; commit that with your change to
+docs/adr/ADR-1-one.md`. Commit the two together. Alone, either one leaves a Citation that resolves to nothing.
 
 When sync has nothing to grant, rewrite or record, it prints `nothing to sync` after its fetch lines.
 

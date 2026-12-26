@@ -526,7 +526,7 @@ def test_the_next_line_repairs_a_clone_with_another_repository(world, case):
         stale_alternate(world, repo, str(world.root / "nowhere/objects"))
     repairs(world, repo, wanted, CHECKS, lent=lent)
     aside = repo / f".git/{lost}.aside"
-    assert aside.exists() is ("empty" in case), "the file that git cannot read is not where the contract puts it"
+    assert ([path.name for path in aside.iterdir()] if aside.exists() else None) == ([lost[2:]] if "empty" in case else None), "the file that git cannot read is not where the contract puts it"
 
 
 def lost_tree(world: World, repo: Path) -> str:
@@ -592,7 +592,7 @@ def test_the_next_line_moves_a_damaged_multi_pack_index_aside(world, how, also):
         return
     ran = repairs(world, repo, wanted, CHECKS, turns=2)
     aside = repo / ".git" / ("multi-pack-index.d.aside" if how == "a chain" else "multi-pack-index.aside")
-    held = [path.read_bytes() for path in ([aside] if aside.is_file() else sorted(aside.rglob("*.midx")))]
+    held = [path.read_bytes() for path in sorted(aside.rglob("*.midx" if how == "a chain" else "multi-pack-index"))]
     assert sorted(held) == sorted(damaged), ran
 
 

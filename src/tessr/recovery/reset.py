@@ -25,7 +25,7 @@ from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
 from ..foundation import acted
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, adoption, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal, unrepeated
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -536,7 +536,7 @@ class Reset:
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
             "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
-                     ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
+                     ([adoption(registry.path)] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
             "steps": self._steps(registry, documents,

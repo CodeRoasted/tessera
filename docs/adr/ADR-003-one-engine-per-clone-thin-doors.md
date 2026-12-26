@@ -332,7 +332,10 @@ working tree), and each read must answer the same question the same way whicheve
     (and the session hook's `POST /v1/session`) starts, in the environment that the request brings (section 2.2), beside
     the ledger fetch (ADR-22.2.5), the cold Citation scan of the working tree and every other record the first read
     derives without reading a Ledger, and waits for none of them. A read of that environment that needs one joins its
-    derivation in flight; it never starts a second one.
+    derivation in flight. A read that derives Citation scans, a File registry's row history or the cold build's address
+    tables first claims each record, then looks for it again, because another derivation may have ended since it first
+    looked: it does not derive again what that one wrote. The read of one address table or one row table claims nothing,
+    so it can derive that table a second time, to the same bytes.
   - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
     configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
     the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section
@@ -623,76 +626,56 @@ setuid program of root's runs root's commands, whichever account started it.
   - **Where it does not, root is refused** `E-ENGINE-UNREACHABLE`, before `tessr` writes a file or starts an engine.
     `expected` is `a clone that root owns, or one that root's own git configuration trusts`, `found` names the folder
     and its owner, and `next` is `run it as <owner>`. So it is for a Scope's store.
-  - **No line of `tessr`'s gives root a `safe.directory` command, nor names that setting to add a value.** Another
-    account can have put its own clone at the path a moment before, or before the command began. `tessr` cannot tell
-    that clone from a checkout that root was meant to serve, and an agent does what `next` says. UG-19.1 gives the
-    command, after what it grants and how to see whose the clone is.
+  - **No line of `tessr`'s gives root a `safe.directory` command.** Nor does one name that setting to add a value, but
+    for the refusal of a remote, after a condition (below). Another account can have put its own clone at the path a
+    moment before, or before the command began. `tessr` cannot tell that clone from a checkout that root was meant to
+    serve, and an agent does what `next` says. UG-19.1 gives the command, after what it grants and how to see whose the
+    clone is.
   - **Nor does `tessr` quote git's.** Git's own refusal of an owner ends with that command. So where a git of root's
     fails and its text holds `safe.directory`, the command has the refusal above in the place of `E-GIT`, for the clone,
     a Scope's store or a view, whichever git of a command it is. Where the folder at the path is root's by then, `found`
     names it alone, and `next` is `run it as an account that is not root`.
-  - **Nor for a remote.** A remote can be a repository on this machine, and a push runs its hooks with root's rights.
-    Not every git asks whose it is: 2.56.1 asks at a push alone, Ubuntu 22.04's 2.34.1 at a fetch too, and 2.43.0 never
-    (replayed on 2026-12-26). So root's `tessr` finds the repository and its owner itself, before it starts any git that
-    contacts the remote, to fetch, to push or to ask. Where another account owns it and root's own `safe.directory` does
-    not name it, the command is refused `E-ENGINE-UNREACHABLE`, located at that repository: `a remote of this clone is a
-    repository that another account owns`. `expected` is `a remote that root owns, or one that root's own git
-    configuration trusts`, `found` names the repository and its owner, and `next` is `as <owner>, run it in a clone that
-    <owner> owns`. A refusal of git's own there is told in the same words.
-    - **Every address counts**: the clone's remote, each repository of a Scope and any other that a `git` of `tessr` is
-      given. A line feed is a part of the address.
-    - **Each git is judged by the addresses that it contacts.** A fetch or a question reads the first `url`. A push goes
-      to each `pushurl`, or to each `url` where there is none. Each is taken as `git remote get-url` gives it,
-      `insteadOf` and `pushInsteadOf` applied. So where only a push leads to another account's repository, `tessr mint`
-      is refused before it pushes, and grants nothing, while `tessr system fetch` is served.
-    - **The repository is the one that git would open.** An address is on this machine where it is a path or starts with
-      `file://`, whose `%` escapes are decoded and whose host is passed over. A relative path counts from the folder
-      where git starts, and `~` is a home folder. Git then tries `<path>/.git`, `<path>`, `<path>.git/.git` and
-      `<path>.git`, and follows a file `.git`, a `commondir` and each link. `tessr` does the same, and reads the owners
-      that it reads for a clone, with those of its `config` and of its hooks. An address behind the name of a remote
-      helper, such as `ext::`, is judged by the path that follows it.
-    - **Each folder on the way counts too.** Otherwise an account puts a link to a repository of root's in its own
-      folder while `tessr` looks, and one to its own repository when git opens the path. So each folder and each link
-      that the path goes through belongs to root or to the account that owns `/`, which in a container can be another.
-      And no other account may write in such a folder by its mode, a group other than root's included, unless it has the
-      sticky bit, as `/tmp` has, and something stands at that name: a name that nothing holds is anyone's to take there.
-      So it is for each name that git tries before the one that it opens. Otherwise the refusal is the one above,
-      `found` naming the folder and its owner, or `<folder>, where another account can write`, and then `next` is `run
-      it as an account that is not root`. So it is for a bundle too. Where `safe.directory` names the repository, its
-      owner and its group count as root's here.
-    - **What git contacts or starts by itself is judged too, or does not start.** Git reaches more than the repository
-      that it is given:
-
-      | The way | For root |
-      |---|---|
-      | In a partial clone, the fetch of an object that the clone lacks | The `url` of each promisor remote is judged before a git that could read an object in that clone. |
-      | The same fetch, while an engine starts and has nobody to tell | `GIT_ALLOW_PROTOCOL=git:http:https:ssh`, so git reaches no repository of this machine. |
-      | A group, `remotes.<name>`, which a fetch by that name can go to | Each member is judged, those of a group in a group included. |
-      | The repositories that the clone, its remote or a promisor borrows objects from | Each is judged by its owners, as deep as git follows them. |
-      | A submodule, in which `status`, `diff-index` and `diff-files` start a git | `--ignore-submodules=dirty`: none starts. |
-      | The submodules of a fetch or a push | `--recurse-submodules=no`. |
-      | Git's upkeep after a fetch | `--no-auto-maintenance`. |
-
-      - **A promisor and a submodule each ran a stranger's program**, the one that the `config` there names (replayed on
-        2026-12-26). The promisor's ran with git 2.34.1 and 2.43.0 as released, not with Ubuntu's 2.34.1 nor with
-        2.56.1. The submodule's ran with 2.34.1, 2.43.0 and 2.56.1: git checks no owner there.
-      - **What it costs.** Root's `tessr` does not count a submodule whose files are changed and not committed among the
-        paths that differ. One that stands at another commit still counts.
-      - **For root alone.** In any other account's command, `tessr` does what that account's own `git status` does in
-        the same clone, with the same rights. What git runs in a submodule is git's to say.
-    - **Where git gives no address**, the command is refused `E-ENGINE-UNREACHABLE`, located at the remote's name: `git
-      does not say which repository it would contact, so its owner is not known`. `expected` is `the address of the
-      remote`, `found` holds git's words, and `next` is `repair the remote's address in git's configuration, then run
-      the command again`. So it is for a promisor whose name git does not take, such as `-x`, located at that name, and
-      where the `git config` that lists the promisors and the groups fails, located at `git config`.
-    - **A remote by ssh, by https or by git's daemon is not judged**: the git at the other end runs, under the account
-      that the address logs in to, or the server's.
-      - **What it leaves.** An address that logs in as root by ssh, to this machine or to another, has the git there run
-        with root's rights in whatever repository it names. `tessr` cannot see whose that is, nor that the host is this
-        machine. It takes a root login that `sshd` allows and a key of root's that opens it.
-    - **What breaks if this is wrong.** Left to git, root's `tessr mint` runs another account's `pre-receive` hook, exit
-      0, with git 2.43.0, in a clone of root's own where nothing was trusted. The cost is one more git for each command
-      of root's that contacts a remote.
+  - **Root is refused at a remote on this machine.** A push runs the hooks of that repository with root's rights, and a
+    fetch can run a program that its settings name. So root's command is refused at each remote that git takes for a
+    repository on this machine, whoever owns it, before a git contacts it. It is served where root's own
+    `safe.directory` names that repository.
+    - **Not chosen: to serve it where nothing in it is another account's.** Three reviews each found one more place to
+      judge: a folder that git passes over, a second file of settings, a folder of hooks, the promisor of the remote. To
+      miss one is to run another account's program as root.
+    - **Git holds the rule.** Each git of root's `tessr` has `protocol.file.allow` set to `never`, and a
+      `GIT_ALLOW_PROTOCOL` that the command holds loses `file`. Git then opens no repository on this machine: not the
+      one that it is given, nor one that it goes to by itself, such as the promisor of a partial clone, a member of a
+      group of remotes, or either while an engine starts (tried on 2026-12-26 with 2.34.1, 2.43.0 and 2.56.1). So an
+      address that `tessr` misreads is refused by git, never contacted.
+    - **`tessr` reads the address to name it, and to know whether root did.** It takes the addresses of the git that is
+      about to run, `insteadOf` applied: the first `url` for a fetch, each push address for a push. An address is on
+      this machine where it is a path, or starts with `file://`, whose `%` escapes are decoded and whose host is passed
+      over, or where that follows the name of a remote helper. `~` is a home folder, and a path that starts with `..`
+      counts from the working tree. No link is followed, and nothing in the repository is read.
+    - **Root names it by the exact path, or by `*`.** A value that ends in `/*` does not count here. Git tries `<path>`,
+      then `<path>.git`, so root names each of the two at which something stands. For either, the `.git` in it counts as
+      well. That git then runs without the setting, provided that root has named each promisor and each member of a
+      group that is on this machine. From there on root vouches for the repository, and for each account that can write
+      there. Its owner, its settings, its hooks and what it borrows are not judged.
+    - **The refusal** is `E-ENGINE-UNREACHABLE`, located at the remote's name, or at the Scope's: `the remote is a
+      folder of this machine, and git would run its programs with root's rights`. `expected` is `a remote reached by
+      https or ssh, or a folder that root's own git configuration names`, `found` is the path to name, and `next` is `if
+      another account can do this: run the command as that account; if root trusts each account that can write in that
+      folder: name it in root's safe.directory`. Git 2.56.1 can still refuse a push where root named another path than
+      its own, `<path>/.git` for a working tree. The refusal is then the same, `found` being git's path.
+    - **It holds no command**, though root could paste one. An agent does what `next` says, and it cannot know whom root
+      trusts. UG-19.1 gives the command after what it grants.
+    - **A remote by https, by ssh or by git's daemon is served**: the git at the other end runs under the account that
+      the address logs in to, or the server's. An address that logs in as root by ssh gives root's rights there, and
+      `tessr` cannot see whose the repository is.
+  - **Two ways need no remote.** A fetch starts a git in each repository that the clone borrows objects from, so root's
+    `tessr` sets `core.alternateRefsCommand` to `:`, which starts none. And `status`, `diff-index` and `diff-files`
+    start one in each submodule, where git checks no owner and runs what its `config` names (2.34.1, 2.43.0 and 2.56.1),
+    so they have `--ignore-submodules=dirty`, and a fetch or a push `--recurse-submodules=no`.
+    - **What it costs.** Root's `tessr` does not count a submodule whose files are changed and not committed among the
+      paths that differ. One that stands at another commit still counts.
+    - **For root alone.** In any other account's command, `tessr` does what that account's own `git status` does in the
+      same clone, with the same rights.
   - **Git's text can come from another machine**, as from the git of a remote reached by ssh, and it can name any
     folder. So where it names neither the clone nor a folder here that another account owns, the refusal is the one of
     any git that fails, and `(a command that tessr does not repeat)` stands in `found` for each line of git's that holds
@@ -705,7 +688,7 @@ setuid program of root's runs root's commands, whichever account started it.
     safe.directory` in `/`, in the command's environment, and leaves out the values whose scope is `local` or
     `worktree`. So it has those of the system's files, of root's own, of the files that they include and of
     `GIT_CONFIG_COUNT`, and none that a clone holds. Status 1 says that there is none. Any other failure is `E-GIT`. It
-    asks only where one of these folders is not root's, so elsewhere it costs no process.
+    asks only where one of these folders is not root's or a remote is on this machine, so elsewhere it costs no process.
   - **The forms are those of the newest git.** `*` and `.` name every folder, `<folder>/*` each one below it, and any
     other value the folder itself. An empty value cancels those before it. Both paths are compared once their links are
     resolved. An older git takes the exact path and `*` alone: where it refuses a clone or a Scope's store that another

@@ -41,9 +41,9 @@ def test_ac468_draft_stop_deletes_the_line_alone_and_a_second_stop_writes_nothin
     assert lines[-4:-1] == [
         "endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after "
         "the landing", STOPPED, "wrote .tessera/moves (not committed)"], stopped.out
-    assert lines[-1].startswith("next: git add .tessera/moves") and lines[-1].endswith(
-        '&& git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that '
-        "commit on main (merge or pull request), then record its drafted act there: tessr sync"), stopped.out
+    assert lines[-1] == (
+        'next: git add .tessera/moves && git commit -m "Validate the draft" -- .tessera/moves; until this commit, the branch '
+        "still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync"), stopped.out
     assert (a / ".tessera/moves").read_bytes() == before, "every other line stays, byte for byte and in its order"
     again = ok(world.tessr(a, "draft", "stop"), "draft stop again")
     assert again.out.splitlines() == [NO_LINE] and (a / ".tessera/moves").read_bytes() == before
@@ -300,7 +300,7 @@ def test_ac469_the_validation_grants_binds_the_successor_first_then_deletes_the_
     written = world.git(a, "log", "--reverse", "--format=%s", f"{head}..{LEXICON_REF}").splitlines()
     assert written and written[0].startswith('Bind "Barrier" to LEX-2'), written
     assert "drafting" not in moves_lines(a) and stopped["written"] == [".tessera/moves"], stopped
-    assert re.search(r'git commit -m "Validate the draft"', stopped["sync"]["next"]), stopped["sync"]["next"]
+    assert re.search(r'git commit -m "Validate the draft" -- \S', stopped["sync"]["next"]), stopped["sync"]["next"]
     drafted = ok(world.tessr(a, "mint", "decisions", "Eight", "--json"), "mint before the commit").json()
     assert drafted["provisional"] is True, "the tree drafts until the validation's commit (AC-478)"
     (a / drafted["path"]).unlink()

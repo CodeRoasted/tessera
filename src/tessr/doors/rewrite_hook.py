@@ -20,7 +20,7 @@ from typing import Any, Literal, TypeVar
 
 from ..foundation import clonefiles
 from ..foundation.errors import TesseraError, cause_of, fail
-from ..foundation.gitio import SQUASHED, Git, StoredCommits, serve
+from ..foundation.gitio import SQUASHED, Git, Pathspec, StoredCommits, serve
 from ..foundation.opened import is_root
 from ..foundation.wire import REGISTRIES_FILE
 
@@ -146,7 +146,7 @@ def _judged_paths(configuration: bytes) -> list[str] | None:
         return None
     if not all(isinstance(path, str) and path for path in stored):
         return None
-    return [f":(top,literal){path}" for path in (REGISTRIES_FILE.rsplit("/", 1)[0], *stored)]
+    return [Pathspec(f":(top,literal){path}") for path in (REGISTRIES_FILE.rsplit("/", 1)[0], *stored)]
 
 
 # -- the commits a branch went back from ---------------------------------------------------------------------------

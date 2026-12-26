@@ -140,14 +140,23 @@ IMPORTED = ("This door serves an imported knowledge base, not a clone: every ans
 over every knowledge folder, so the handshake needs nothing of the import and never waits for it."""
 
 
-def instructions(found: Located | Below) -> str:
+FROM_TOP = "Run every command its answers name from {top}."
+"""The paragraph the instructions gain last when the door's folder is not the top of the clone it reads: the answers
+write each command from there (ADR-26.2.24.2)."""
+
+
+def instructions(found: Located | Below, cwd: Path) -> str:
     """The door's `instructions`: `INSTRUCTIONS`, then `IMPORTED` when `found` (`client.survey`) is a knowledge folder,
-    or `ABOVE` naming the clone when it is one clone below the folder."""
+    or `ABOVE` naming the clone when it is one clone below the folder, then `FROM_TOP` when `cwd`, the door's folder, is
+    not the clone's top."""
     if isinstance(found, Located) and found.kb is not None:
         return f"{INSTRUCTIONS}\n\n{IMPORTED}"
+    said = [INSTRUCTIONS]
     if isinstance(found, Located) and found.clone is not None:
-        return f"{INSTRUCTIONS}\n\n{ABOVE.format(clone=found.clone)}"
-    return INSTRUCTIONS
+        said.append(ABOVE.format(clone=visible(found.clone)))
+    if isinstance(found, Located) and cwd.resolve() != found.worktree.resolve():
+        said.append(FROM_TOP.format(top=visible(found.worktree.as_posix())))
+    return "\n\n".join(said)
 
 
 _TREE = {"type": "string", "minLength": 1,
@@ -512,7 +521,7 @@ class Server:
         # `found`, what the launch already searched (`main`, which names a knowledge folder with `--kb`,
         # ADR-30.2.7).
         self.found = found if found is not None or refusal is not None else survey(cwd)
-        self.instructions = "" if self.found is None else instructions(self.found)
+        self.instructions = "" if self.found is None else instructions(self.found, cwd)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None

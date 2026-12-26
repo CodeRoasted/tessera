@@ -867,7 +867,7 @@ ROUTED = (
     "list its pattern in links.untracked; if neither: link a tracked file",
     "if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and "
     'delete this row: tessr mint tasks "<title>"',
-    "to adopt it as DEC-9, the number its name states: mv docs/decisions/0009-retry-jobs.md "
+    "to adopt it as DEC-9, the number its name states: mv -n docs/decisions/0009-retry-jobs.md "
     "docs/decisions/DEC-9-retry-jobs.md && tessr adopt docs/decisions/DEC-9-retry-jobs.md --plan; to number every "
     "such file by its name: declare {n:04}-{title}.md as registries.decisions.storage.file_name, which takes effect "
     "once .tessera/registries.toml lands on the default branch; if it is no record: exclude it in "

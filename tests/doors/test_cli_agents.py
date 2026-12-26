@@ -3,7 +3,7 @@ not written one and the configuration file equals the default branch's, says so 
 ends with the `next:` that commits every file it manages that is not committed as written, whichever run wrote it, and
 lands that commit; it writes nothing into a table the project wrote, nor beside a configuration change in flight.
 AC-348 (ADR-26.2.21): it writes from the configuration the commit will hold, the working tree's; a move that leaves its
-files naming another configuration ends with `next: tessr setup agents`, `tessr status` names them in
+files naming another configuration starts its `next:` with `tessr setup agents`, `tessr status` names them in
 `notice[agents]`, and that command's `next:` lands the files in the commit that lands the move."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ AGENT_PATHS = ["AGENTS.md", "CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKI
                ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md", ".claude/plugins/tessera/hooks/hooks.json",
                ".claude/plugins/.claude-plugin/marketplace.json"]
 WRITTEN_PATHS = [*AGENT_PATHS, CONFIG]
-COMMIT = f'git add {" ".join(WRITTEN_PATHS)} && git commit -m "Set up Tessera for agents"'
+COMMIT = f'git add {" ".join(WRITTEN_PATHS)} && git commit -m "Set up Tessera for agents" -- {" ".join(WRITTEN_PATHS)}'
 TABLE = b'\n[mcp]\nclients = ["claude-code"]\n'
 ADMITS = "[mcp] admits claude-code once this commit lands on main"
 DRAFTS = ('an agent that handles Tessera should draft: the block tells it to, and policy.draft = "all" on main makes '
@@ -170,8 +170,7 @@ def test_ac296_run_again_before_the_commit_lands_its_next_line_still_names_it(wo
     world.tessr(other, "setup", "agents")
     write_lf(other / CONFIG, (other / CONFIG).read_text("utf-8") + NOTES)
     mixed = world.tessr(other, "setup", "agents", "--json").json()
-    assert mixed["next"] == f'git add {" ".join(AGENT_PATHS)} && git commit -m "Set up Tessera for agents" && git push ' \
-        "origin main", mixed
+    assert mixed["next"] == f'git add {" ".join(AGENT_PATHS)}', mixed
 
 
 def test_ac296_a_table_that_does_not_list_claude_code_is_withheld_and_kept(world):
@@ -224,15 +223,19 @@ def test_ac296_the_next_line_names_the_landing_off_the_default_branch_and_in_loc
 STALE = ["CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKILL.md"]
 NOTICE = f"notice[agents]: {', '.join(STALE)} name another configuration"
 AGENTS_NEXT = "next: tessr setup agents"
-COMMIT_NEXT = f'next: git add {" ".join(STALE)} && git commit -m "Set up Tessera for agents" && git push origin main'
 MOVED = "technical_docs/adr"
+STAGE_NEXT = f'next: git add {" ".join(STALE)}'
+THE_MOVE = f"{MOVED}/0001-use-postgres.md .tessera/registries.toml docs/adr/0001-use-postgres.md"
+MOVE_NEXT = (f'{AGENTS_NEXT} && git add {" ".join(STALE)} && git commit -m "Move adr to {MOVED}" -- {" ".join(STALE)} '
+             f"{THE_MOVE} && git push origin main")
 ORDER = ["CLAUDE.md", "llms.txt", ".claude/skills/tessera/SKILL.md", ".claude/skills/tessera-map/SKILL.md",
          ".claude/plugins/tessera/.claude-plugin/plugin.json", ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
          ".claude/plugins/tessera/hooks/hooks.json", ".claude/plugins/.claude-plugin/marketplace.json"]
 """Every file `tessr setup agents` manages in AC-348's fixture, in the order it prints them."""
 SPECS_FILE = "docs/specs/wire-format.md"
 DECLARE_NEXT = ("next: tessr setup agents && git add .tessera/registries.toml CLAUDE.md llms.txt "
-                '.claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" && git push origin main && '
+                '.claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" -- '
+                '.tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git push origin main && '
                 "tessr setup converge && tessr adopt docs/specs --plan")
 
 
@@ -278,25 +281,24 @@ def run_next(world, repo: Path, line: str, tmp_path: Path):
         ["sh", "-c", command], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8"))
 
 
-def test_ac348_the_move_names_setup_agents_whose_next_lands_the_files_with_the_move(world, tmp_path):
+def test_ac348_the_move_ends_on_one_commit_that_lands_the_files_with_the_move(world, tmp_path):
     repo = agents_fixture(world)
     assert not [line for line in notices(world, repo) if line.startswith("notice[agents]")], \
         "every file equal to what this build writes for the working tree's configuration: no notice"
 
     moved = world.tessr(repo, "registry", "move", "adr", "--path", MOVED)
     assert moved.code == 0, shown(moved)
-    assert moved.out.splitlines()[-1] == AGENTS_NEXT, shown(moved)
+    assert moved.out.splitlines()[-1] == MOVE_NEXT, shown(moved)
 
     printed = notices(world, repo)
     assert NOTICE in printed and printed[printed.index(NOTICE) + 1] == f"  {AGENTS_NEXT}", "\n".join(printed)
 
-    rewritten = run_next(world, repo, moved.out.splitlines()[-1], tmp_path)
-    assert rewritten.returncode == 0, rewritten.stdout + rewritten.stderr
-    out = rewritten.stdout.splitlines()
+    rewritten = agents(world, repo)
+    out = lines(rewritten)
     assert [f"wrote {path}" for path in STALE] == [line for line in out if line.startswith("wrote ")], \
-        rewritten.stdout
-    assert DEFERRED in out, f"the configuration differs from the default branch's: [mcp] deferred\n{rewritten.stdout}"
-    assert out[-1] == COMMIT_NEXT, rewritten.stdout
+        shown(rewritten)
+    assert DEFERRED in out, f"the configuration differs from the default branch's: [mcp] deferred\n{rewritten.out}"
+    assert out[-1] == STAGE_NEXT, shown(rewritten)
     assert b"[mcp]" not in (repo / CONFIG).read_bytes(), "no [mcp] table is written beside a change in flight"
     for path in STALE:
         text = (repo / path).read_text("utf-8")
@@ -304,11 +306,11 @@ def test_ac348_the_move_names_setup_agents_whose_next_lands_the_files_with_the_m
     assert not [line for line in notices(world, repo) if line.startswith("notice[agents]")], \
         "the command the notice names clears it"
 
-    landed = run_next(world, repo, out[-1], tmp_path)
-    assert landed.returncode == 0, f"{out[-1]}: exit {landed.returncode}\n{landed.stdout}{landed.stderr}"
+    landed = run_next(world, repo, MOVE_NEXT, tmp_path)
+    assert landed.returncode == 0, f"{MOVE_NEXT}: exit {landed.returncode}\n{landed.stdout}{landed.stderr}"
     clean(world, repo)
     committed = world.git(repo, "show", "-M", "--name-status", "--format=%s", "HEAD").splitlines()
-    assert committed[0] == "Set up Tessera for agents", committed
+    assert committed[0] == f"Move adr to {MOVED}", committed
     changes = sorted((line.split("\t")[0][:1], line.split("\t")[-1]) for line in committed[1:] if line)
     assert changes == sorted([*(("M", path) for path in [*STALE, CONFIG]), ("R", f"{MOVED}/0001-use-postgres.md")]), \
         f"one commit holds the staged move and the three files:\n{chr(10).join(committed)}"
@@ -354,12 +356,13 @@ def test_setup_agents_renders_a_registry_the_working_tree_declares(world):
 
 def test_a_file_setup_agents_never_wrote_names_no_configuration(world):
     """`notice[agents]` names only files present: a repository that never ran `setup agents` gets no notice, and its
-    moves end with no `next: tessr setup agents`."""
+    moves end on their own commit alone."""
     repo = set_up(world, "never")
     for path in ("AGENTS.md", "llms.txt"):
         assert not (repo / path).exists(), path
     moved = world.tessr(repo, "registry", "move", "adr", "--path", MOVED, "--json")
-    assert moved.code == 0 and moved.json()["next"] is None, shown(moved)
+    assert moved.code == 0, shown(moved)
+    assert moved.json()["next"] == f'git commit -m "Move adr to {MOVED}" -- {THE_MOVE} && git push origin main', shown(moved)
     assert not [line for line in notices(world, repo) if line.startswith("notice[agents]")]
 
 
@@ -414,14 +417,14 @@ def test_ac348_a_deleted_agent_file_is_never_stale(world, tmp_path):
     assert chained.code == 0 and chained.json()["next"] is None, \
         f"every file that exists is up to date: init names no setup agents for the one removed\n{shown(chained)}"
     moved = world.tessr(repo, "registry", "move", "adr", "--path", MOVED)
-    assert moved.code == 0 and moved.out.splitlines()[-1] == AGENTS_NEXT, shown(moved)
+    assert moved.code == 0 and moved.out.splitlines()[-1] == MOVE_NEXT.replace(" llms.txt", ""), shown(moved)
     notice = "notice[agents]: CLAUDE.md, .claude/skills/tessera/SKILL.md name another configuration"
     assert notice in notices(world, repo), "\n".join(notices(world, repo))
     updated = world.tessr(repo, "setup", "agents")
     assert updated.code == 0, shown(updated)
     assert "llms.txt" not in updated.out, f"setup agents neither writes nor names a file the project removed\n" \
         f"{shown(updated)}"
-    assert updated.out.splitlines()[-1] == COMMIT_NEXT.replace(" llms.txt", ""), shown(updated)
+    assert updated.out.splitlines()[-1] == STAGE_NEXT.replace(" llms.txt", ""), shown(updated)
     assert not (repo / "llms.txt").exists()
     assert "llms.txt" not in world.git(repo, "status", "--short", "--untracked-files=all")
     world.git(repo, "checkout", "HEAD~1", "--", "llms.txt")
