@@ -18,7 +18,7 @@ Status: running
 | 3. Code of the gate | refused by its judge, repaired; tests of his findings and the last run under way, then he judges again | `--gate-repair` | `d5aa88f81` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `dc877b1d` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
-| 6. Code of the stray copy | **refused by its judge** for one crash that a pushed ref causes; 185 random histories gave no number twice; tests and a fresh builder repair it | `--stray-repair` | |
+| 6. Code of the stray copy | refused by its judge, repaired: 1,161 tests green around it; he judges again | `--stray-repair` | `abc993812` |
 | 7. A file name that is no UTF-8: tests, then code | **accepted by its judge** at `7c40ed3a`; one commit since for a case he found beside it, 229 tests green; he looks at that commit | `--names-build` | `f8a7a512d` |
 | 8. Judges: one per piece | | `--judges` | |
 
@@ -54,6 +54,8 @@ Nothing is open.
 - `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
 
 ## Next step
+
+A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
 2026-12-26 05:06 UTC: both contracts are settled; the gate and the stray copy are repaired and run their tests, then their judges look again; the judge of the unwritable names looks at one last commit.
 
