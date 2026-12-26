@@ -56,9 +56,18 @@ def local_path(address: str, home: str | None = None) -> str | None:
         return None
     if address.startswith("~"):
         name, _, rest = address.partition("/")
-        known = home if name == "~" else os.path.expanduser(name)
-        return None if known is None or known.startswith("~") else f"{known}/{rest}"
+        known = home if name == "~" else _home_of(name[1:])
+        return None if known is None else f"{known}/{rest}"
     return address
+
+
+def _home_of(name: str) -> str | None:
+    import pwd  # root's alone, and Windows has none
+
+    try:
+        return pwd.getpwnam(name).pw_dir
+    except KeyError:
+        return None
 
 
 class Trust(NamedTuple):
