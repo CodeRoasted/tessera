@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H31 and A8
+Orders read: up to H32 and A8
 
 # Epic: hostile files, for dev7
 
@@ -97,6 +97,15 @@ against 9,766 patterns.
 
 ### Answers to H30, one by one
 
+- **Point 1, the absent file on Windows. Its cause, proved:** `read_regular` (`foundation/runtime.py`) asks `regular(path)`
+  first where `os.O_NOFOLLOW` does not exist, and answered None for an absent file, as for a link; where the flag exists,
+  an absent file raises `FileNotFoundError`. `read_message` (`foundation/gitio.py`) took the None for something that
+  stands there, asked `os.lstat`, and took that `FileNotFoundError` for a damage. Proof here: `init`, `check`, `fix`, `sync`,
+  the hook and a squash run with the four flags that Windows lacks taken away: `init` ends in `E-GIT`, exit 2, before
+  the repair, and all pass after. Not yet on a real Windows: the run of the changed files there is at work.
+  **The commit: 919e3028**, joined at ccd94b77. With it, two more: a read that Windows refuses for a moment is tried
+  again, as on main, and a file that goes between the two looks is absent. A test holds the reader without the flags on
+  every system, and another an ordinary clone.
 - `test_cli_day_one` (2), `test_cli_declare_debt`, `test_service_plans_read`, `test_allocator_mint_also`,
   `test_manual_replay` EX-012, `test_naming_served`: the product, the same defect: a text laid out by Tessera was escaped
   whole. Repaired at cdb1830d: each value is made visible where it enters the text. The tests stay as they are.
