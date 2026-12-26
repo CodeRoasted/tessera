@@ -202,6 +202,30 @@ def test_at_the_top_reached_by_a_link_no_line_opens_with_a_cd(world, tmp_path):
     assert re.match("cd (/|[A-Z]:/)", below) and ran.returncode == 0 and adopted(world, repo) == ["docs/specs/a.md"], below
 
 
+def short_name(path: Path) -> Path:
+    """`path` as Windows also names it, each long name cut to eight characters: `C:/Users/RUNNER~1/…`."""
+    import ctypes  # Windows only
+    held = ctypes.create_unicode_buffer(1024)
+    assert ctypes.WinDLL("kernel32").GetShortPathNameW(str(path), held, len(held)), path
+    return Path(held.value)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="short names are Windows' own")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="a path typed where the current folder is written by its "
+                   "short name is taken to be outside the clone: E-ADOPT-OUTSIDE, E-CLI-USAGE")
+@pytest.mark.parametrize("command", ["adopt", "fix"])
+def test_at_the_top_written_by_its_short_name_a_typed_path_is_the_clones(world, tmp_path, command):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    short = short_name(repo)
+    if short == repo:
+        pytest.skip("this disk gives no short name")
+    plain, typed = (world.tessr(at, command, "docs/specs/a.md", "--plan") for at in (repo, short))
+    if plain.code != 0:
+        pytest.fail(f"the premise, by the long name: {plain}")
+    assert (typed.code, typed.out, typed.err) == (plain.code, plain.out, plain.err), typed
+
+
 def test_in_a_linked_worktree_a_line_names_that_worktree(world, tmp_path):
     # refs: AC-39, ADR-26.2.24.2
     repo = specs(world, tmp_path, "a.md")
