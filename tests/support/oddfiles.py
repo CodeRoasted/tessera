@@ -167,6 +167,7 @@ PARSER = "tessr.documents.markdown:_BlockParser.parse"
 ROWS, ROW_KEYS = "tessr.documents.rows:read_rows", "tessr.documents.rows:row_keys"
 HEADINGS = "tessr.documents.markdown:top_headings"
 NODES = "tessr.documents.forms:node_table"
+MASKED = "tessr.documents.markdown:masked_form"
 """The readers of a markdown file that a test makes fail, each `<module>:<name>`."""
 REASON = "a defect nobody has met"
 FAILING_READER = f"""import builtins, importlib, os, time, types
