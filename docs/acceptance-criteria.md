@@ -17668,10 +17668,11 @@ the withheld things alone, each form below written at each place below gives equ
 - **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
   `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
   title of a shown Registry.
-- **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every
-  policy. Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, the name `Falcon Wing` in
-  `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own word and never `section`.
-  Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is withheld.
+- **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every policy.
+  Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, `計画catalogue::PRIV-1` where this repository's scope is
+  `catalogue`, the name `Falcon Wing` in `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own
+  word and never `section`. Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is
+  withheld.
 - **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
   titled `Acquisition`, written in a sentence and in the title of a card, an Entry retired while its file is still in
   the tree, is refused, and no file holds `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file
@@ -17703,8 +17704,9 @@ the withheld things alone, each form below written at each place below gives equ
   - under every policy, a page that is the project's name, the scope, a scope of `open` or a shown Registry's key; and a
     name, or a title of two words or more, that is one of these, or of a shown Registry the title, the prefix, a former
     prefix, or a section's title, a field's name or an enum's value it declares: a view of `ADR-1` that excludes each
-    section titled `Alternatives rejected`, which the Registry declares, exports. A withheld `docs/status.md` is still
-    refused written `docs/status`, where a shown Registry declares a field `Status`;
+    section titled `Alternatives rejected`, which the Registry declares, exports, `#alternatives-rejected` in its text
+    too. A withheld `docs/status.md` is still refused written `docs/status`, where a shown Registry declares a field
+    `Status`;
   - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
     still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
     `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is
@@ -17754,14 +17756,24 @@ On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with
   `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`, and as does
   `tessr check --tree staged` once it is staged. Committed, `tessr check --tree HEAD` exits 1 with it, and so does
   `tessr setup converge` where `adr` has no Ledger yet. `tessr relink` of an unbound Entry to that path, with `--now`
-  and without, exits 1 with `E-RELINK-TARGET`.
+  and without, exits 1 with `E-RELINK-TARGET`. `tessr adopt` of a file that is no candidate, `docs/adr/a\xffb.txt`,
+  answers as it does for any such file.
 - **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without,
   each exit 1 with `E-DECLARE-PATH`.
 - **A Registry's path.** `tessr registry move adr --path` of a folder whose name holds the byte, with `--plan` and
   without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
-- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`.
+- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`, whose `next:` says to give
+  the title in UTF-8.
+- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`.
 - **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
   answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
   `docs/adr/ab.md`, the document is adopted under the next number.
 - **A link.** `[x](a%FFb.txt)` in an Entry resolves to the file `a\xffb.txt` beside it where git tracks that file, and
   is `E-LINK-TARGET` where none is.
+- **A link into a Registry that moves.** With that file tracked in `docs/adr` and `[x](docs/adr/a%FFb.txt)` in
+  `README.md`, among other documents that link into the folder, `tessr registry move adr --path docs/new` exits 0 and
+  rewrites every one of those links, this one to `docs/new/a%FFb.txt`.
+- **A move that waits.** Where the file of `ADR-1` moved to `docs/adr/a\xffb.md` on the default branch, `tessr sync`,
+  with `--plan` and without, prints the one line
+  `not recorded: the move of ADR-1, which waits for a file name in UTF-8` in place of `nothing to sync`, writes nothing
+  and exits 0.
