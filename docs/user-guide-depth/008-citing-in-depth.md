@@ -1250,7 +1250,9 @@ A tree judged during a merge is judged as the merge commit it becomes.
 - A line attributed to a commit that is an ancestor of neither, and that no old tip told to `check` holds (section
   3.2.2.1), is answered `E-ENGINE-INTERNAL`, never a verdict.
 
-So the commit hook and the check of the committed merge give one verdict.
+So the commit hook and the check of the committed merge give one verdict, but in one case. When you merge your Default
+branch into a branch that began before the Registry was adopted, a row the branch wrote by the old numbers is silent in
+the hook, and is asked about once the merge is committed.
 
 ##### 3.2.2.1. After a rebase, an amend or a squash
 
@@ -1429,20 +1431,23 @@ Any row beyond these is one you added.
 
 To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
 In a data file such as JSON, where a word would change a value, take out the rows asked about, commit, then write them
-again with the Addresses you mean, and commit. Merge that branch without a squash, which would make one commit of the
-two and be asked about again. The message names the sections that such lines of `HEAD` cite, and where each is now.
+again with the Addresses you mean, and commit. A squash would make one commit of the two and be asked about again: merge
+that branch without one, or open two pull requests, one after the other. The message names the sections that such lines
+of `HEAD` cite, and where each is now.
 
 A commit is read by blame. A line that blame refuses, or that may have taken the bytes of another row since, is read by
 this rule, each commit against its parent, and the message then names the commit. Answer in a new commit. A squash that
 folds a repair and an added row into one commit is asked about so, and stays so when the list is one row again.
 
-A merge is read against each of its parents, and the answer is the same before you commit it and after. A row means what
-the sides say it means, and the side that rewrote it since the two parted is believed. When they say two sections,
-`tessr check` asks, even where git merged the line with no conflict. When git merged a repaired row and an added row
-into one, that row is asked about: answer it, and write the lost row again. A line you make in a merge from the Address
-of one side and the words of the other is asked about when its Address held another section on one of the sides than it
-holds in the merge, unless it is also the other side's own line, as it was or repaired: check that one yourself. Read
-again, too, a list whose rows you mixed by hand from two sides that each moved items.
+A merge is read against each of its parents, and the answer is the same before you commit it and after, but on a branch
+that began before the Registry was adopted (section 3.2.2). A row means what the sides say it means, and the side that
+rewrote it since the two parted is believed. When you take one side's old rows over the other side's repair, `tessr
+check` asks about them. When they say two sections, `tessr check` asks, even where git merged the line with no conflict.
+When git merged a repaired row and an added row into one, that row is asked about: answer it, and write the lost row
+again. A line you make in a merge from the Address of one side and the words of the other is asked about when its
+Address held another section on one of the sides than it holds in the merge, unless it is also the other side's own
+line, as it was or repaired: check that one yourself. Read again, too, a list whose rows you mixed by hand from two
+sides that each moved items.
 
 Two merges say nothing, and git reports no conflict on the lines. Look at them yourself:
 

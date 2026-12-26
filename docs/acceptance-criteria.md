@@ -17344,7 +17344,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   branch cites them, each time by the Address its own tree gives. The branch is landed by a merge, and by a rebase of
   its commits or of one squashed commit. Wherever the two trees are equal, the told check of the rebase and the check of
   the merge give the same codes and expected values; `found` can differ. The author of the branch repairs his own rows
-  too, and the told check refuses no row that names what he meant.
+  too, and the told check refuses no row that names what he meant, but a line that is not judged, which a notice names.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
   - So is a row that one of the two asks about (AC-draft-e3d8c0-1), as where `main` and the branch each add a row for
@@ -17621,9 +17621,9 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 - **One sentence, in one sitting.** From `See DEC-1.1 for the cache.`: insert, `tessr fix`, insert, `tessr fix`. The
   second `tessr fix` changes nothing and exits 1. `tessr check` exits 1 with one `E-CITE-STALE` that names `Alpha.`,
   `Two.` and `DEC-1.3`, and its `next:` is `if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line
-  a word that no such line holds; where the file takes no word: commit without this line, then write it again`. So it is
-  with the first repair made by hand, on the staged tree with each step staged, and in the commit hook, which refuses
-  the commit.
+  a word that no such line holds; where the file takes no word: commit without this line, then write it again with the
+  address you mean`. So it is with the first repair made by hand, on the staged tree with each step staged, and in the
+  commit hook, which refuses the commit.
 - **Each answer settles it.** `DEC-1.3` in the sentence gives exit 0, and so does `DEC-1.2` with a word added. With a
   commit after the first `tessr fix`, the second writes `DEC-1.3`, and nothing is asked.
 - **An author's choice.** With no item moved, `DEC-1.1` rewritten `DEC-1.2` by hand gives exit 0. With `Alpha.` moved by
@@ -17652,11 +17652,11 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   3; 3, 1, 2; 1, 1, 2; 2, 2; 3, 3; 2 alone; 3 alone. With `Alpha.` and `Beta.` exchanged and nothing inserted, rows 1, 2
   are, and so are rows 1, 2, 2 and rows 1, 1, 2. After two insertions with a `tessr fix` after each, rows 2, 3 are. The
   exit is 1, `tessr fix` changes no file, and each `next:` is `on each of these 2 lines, write the address you mean and
-  a word that no such line holds; where the file takes no word: commit without them, then write them again`, with the
-  number of lines asked about, or `on this line, write` and the same words for one, `commit without it, then write it
-  again`. For rows 1, 2, 3 after one insertion, the message says `these 3 lines were repaired since HEAD, where such
-  lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3 now`. With five rows whose items moved, it names three
-  and ends `and 2 more`.
+  a word that no such line holds; where the file takes no word: commit without them, then write them again with the
+  addresses you mean`, with the number of lines asked about, or `on this line, write` and the same words for one,
+  `commit without it, then write it again with the address you mean`. For rows 1, 2, 3 after one insertion, the message
+  says `these 3 lines were repaired since HEAD, where such lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3
+  now`. With five rows whose items moved, it names three and ends `and 2 more`.
 - **One answer.** From rows 1, 2, 3, a word on each of the three gives exit 0, and nothing more is asked. A word on the
   second alone leaves the two others asked about, and `tessr fix` changes no file. After the two insertions, the first
   of rows 2, 3 answered alone leaves the other asked about.
@@ -17719,13 +17719,13 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   commit, and with the file renamed among them, no list ends wrong with nothing asked. The histories are committed in a
   git repository and read by `tessr check`, never by a model of the rule alone.
 - **Every merge.** Over the same edits on two branches, one change by commit on each side with each question answered,
-  joined by a merge made from either side, the staged tree and the commit it becomes give the same verdicts. No list
-  ends wrong with nothing asked, and `tessr fix` moves no right row, but in four cases. The merge's author made a line
-  from the Address of one side and the words of the other, and it has the bytes of the other side's own line, as it was
-  or as repaired. One side repaired a line, then wrote it for another section in the bytes it had where the two sides
-  parted, and git took the other side's. Both sides rewrote a list, and git joined their rows. The merge's author mixed
-  by hand the rows of two sides that each moved items, and answered a question on one of them. Blame's answer, where it
-  is kept, is the one the whole history gives.
+  joined by a merge made from either side, the staged tree and the commit it becomes give the same verdicts, but on a
+  branch older than the adoption (below). No list ends wrong with nothing asked, and `tessr fix` moves no right row, but
+  in four cases. The merge's author made a line from the Address of one side and the words of the other, and it has the
+  bytes of the other side's own line, as it was or as repaired. One side repaired a line, then wrote it for another
+  section in the bytes it had where the two sides parted, and git took the other side's. Both sides rewrote a list, and
+  git joined their rows. The merge's author mixed by hand the rows of two sides that each moved items, and answered a
+  question on one of them. Blame's answer, where it is kept, is the one the whole history gives.
 - **A branch older than the adoption.** `main` declares the Registry, inserts `New.` and repairs rows 1, 2 to 2, 3; a
   branch forked before adds a row 3 for `Gamma.`. Merged on `main` with rows 2, 3, 3, the two rows 3 are asked about,
   staged and committed. Merged on the branch, the staged tree gives exit 0, and the commit asks about both.
