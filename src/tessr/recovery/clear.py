@@ -686,7 +686,7 @@ class Clear:
         if any(edit.tracked for edit in plan.edits):
             then = f'git commit -m "{COMMIT_MESSAGE}"'
             if state is not None and not state.local_mode:
-                then += f" && git push {state.remote} {state.default_branch}"
+                then += f" && git push {operand(state.remote)} {operand(state.default_branch)}"
             if plan.phase == TREE:
                 then += " && tessr setup clear --plan"
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
@@ -726,9 +726,9 @@ class Clear:
         if state.local_mode:
             steps = [f"git update-ref {operand(name)} {oid} ''" for name, oid in whole]
         else:
-            steps = [" ".join([f"git push {state.remote}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
+            steps = [" ".join([f"git push {operand(state.remote)}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
         if revert:
-            steps += [revert, *([] if state.local_mode else [f"git push {state.remote} {state.default_branch}"])]
+            steps += [revert, *([] if state.local_mode else [f"git push {operand(state.remote)} {operand(state.default_branch)}"])]
         return " && ".join([*steps, *(command for command in low.values() if command.isprintable())]) or None
 
     def _remote_part(self, plan: Plan) -> None:

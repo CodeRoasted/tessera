@@ -7,6 +7,8 @@ import json
 import os
 import re
 import shlex
+import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable
@@ -1392,6 +1394,11 @@ class Diagnostic:
     """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
     Never on the wire."""
 
+    def __post_init__(self) -> None:
+        """No command of its `next:` holds a name that a line cannot show (`worded`), whichever door gives it."""
+        if not self.next.isprintable():
+            object.__setattr__(self, "next", worded(self.next))
+
     @property
     def subject(self) -> tuple[Any, ...]:
         """What makes a finding of the base and one of the judged tree the same, never its words (ADR-8.2): `about` where
@@ -1415,7 +1422,7 @@ class Diagnostic:
             return replace(self, then=then) if then != self.then else self
         return replace(self, message=form.message if self.message == form.built_message else self.message,
                        found=form.found if self.found == form.built_found else self.found,
-                       next=form.next if self.next == form.built_next else self.next, then=then, after_fetch=None)
+                       next=form.next if self.next == worded(form.built_next) else self.next, then=then, after_fetch=None)
 
     def to_json(self) -> dict[str, Any]:
         """The wire shape; a location in a file of the judged tree, which starts with its `path`, written from the
@@ -1455,24 +1462,26 @@ class Diagnostic:
         line under it (`_named`) holds its title, and `(retired)` for a retired
         number (`(removed)`, `(released)` for those states, ADR-26.2.24.2), `(retired; superseded by <last>)`
         when the ledger names its successor, `<last>` the chain's last hop. The first line is one
-        line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
-        folded by `one_line`, and no period is added after one that already ends in one."""
-        found = one_line(self.found)
+        line ending in one period, whatever each part quotes: a `found` of several lines, as git's own words often are, is
+        folded by `one_line`, each character that a terminal obeys is written as its escape (`visible`), and no period is
+        added after one that already ends in one."""
+        found = visible(one_line(self.found))
         end = "" if found.endswith(".") else "."
-        lines = [f"tessr: error[{self.code}]: {self.location}: {self.message}; "
-                 f"expected {self.expected}, found {found}{end}"]
+        lines = [f"tessr: error[{self.code}]: {visible(self.location)}: {visible(self.message)}; "
+                 f"expected {visible(self.expected)}, found {found}{end}"]
         commands = [item for item in self.suggestions if item["why"] == COMMAND_SUGGESTION]
-        lines += [f"  did you mean: {item['address']}" for item in commands]
+        lines += [f"  did you mean: {visible(worded(item['address']))}" for item in commands]
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
                 shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command else f"  did you mean: {shown}")
-                named = _named(item)
+                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown)
+                             else f"  did you mean: {visible(shown)}")
+                named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
         lines.append(f"  next: {self.next}")
         if self.after:
-            lines.append(self.after)
+            lines.append(visible(self.after, lines=True))
         return "\n".join(lines)
 
 
@@ -1494,6 +1503,7 @@ _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 def operand(word: str) -> str:
     """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
+    word = as_written(word)
     return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
 
 
@@ -1509,23 +1519,135 @@ def command(verb: str, operands: Iterable[str], *options: str) -> str:
 def quoted(word: str) -> str:
     """`word` quoted as one operand of a suggested command, whatever it holds: between double quotes, the form a
     declared name takes in a suggestion, unless a character of it stays special there, else in the single-quoted form
-    of `shlex.quote`."""
+    of `shlex.quote`. A line that holds one with a character a line cannot show is words (`worded`)."""
+    word = as_written(word)
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
-def escaped(text: str) -> str:
-    """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
-    included."""
+_UNSEEN = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+"""The categories of the characters that no line of Tessera's holds (ADR-draft-32c1f8-13.2.10): a control or a format
+character, a separator of lines or paragraphs, and a byte that is no UTF-8, as Python holds it."""
+UNTYPED = "rename what is written above with an escape, then run the command again"
+"""The whole `next:` whose command would hold a name that a line cannot show."""
+
+
+def visible(text: str, lines: bool = False) -> str:
+    """`text`, a value that somebody else wrote, a path, a name or git's words, as a line of Tessera's holds it: each character
+    of `_UNSEEN` as its escape. `lines`: a text whose own lines and tabs are kept, such as a diff or the fields of an act."""
     if text.isprintable():
         return text
-    return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
+    if lines:
+        return "\n".join(_columns(line[:-1]) + "\r" if line.endswith("\r") else _columns(line) for line in text.split("\n"))
+    return "".join(char.encode("unicode_escape").decode("ascii") if unicodedata.category(char) in _UNSEEN else char
+                   for char in text)
+
+
+def _columns(line: str) -> str:
+    return "\t".join(map(visible, line.split("\t")))
+
+
+def worded(line: str) -> str:
+    """`line`, what a `next:` gives to be typed: as it is, or words where it holds a character that a line cannot show, since
+    the escape of a name names no file."""
+    return line if visible(line) == line else UNTYPED
+
+
+class _Shown(str):
+    """A value as a line shows it, with the value itself, which a command that names it needs (`operand`)."""
+
+    of: str
+
+
+def plain(text: str) -> bool:
+    """Whether a line shows `text` as it is."""
+    return not isinstance(text, _Shown) and visible(text) == text
+
+
+def as_written(text: str) -> str:
+    """The value itself of a `text` that `shown_answer` may have changed."""
+    return text.of if isinstance(text, _Shown) else text
+
+
+_ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
+                          "target", "source", "name", "title", "remote", "branch", "url", "prefix", "key", "registry", "id", "address",
+                          "next", "apply", "command", "meaning", "now"})
+"""The fields of an answer that hold a path, a name, a title, an address or a command."""
+_DOCUMENT = ("text", "table_header")
+"""The fields of a brief's node that hold the text of its document."""
+
+
+def shown_answer(answer: Any, field: str = "") -> Any:
+    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path, a
+    name or a command. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
+    itself."""
+    if isinstance(answer, str):
+        if answer.isprintable() or isinstance(answer, _Shown):
+            return answer
+        seen = visible(answer, field not in _ON_ONE_LINE)
+        if seen == answer:
+            return answer
+        shown = _Shown(seen)
+        shown.of = answer
+        return shown
+    if isinstance(answer, dict):
+        shown_fields = {shown_answer(key, "key") if isinstance(key, str) else key: shown_answer(value, key)
+                        for key, value in answer.items()}
+        if field == "node":
+            shown_fields.update((key, answer[key]) for key in _DOCUMENT if key in answer)
+        return shown_fields
+    if type(answer) in (list, tuple):
+        return type(answer)(shown_answer(item, field) for item in answer)
+    return answer
+
+
+TITLE_LENGTH = 80
+"""The most code points of a title that a `next:` repeats: read in haste, a long one is an order."""
+def _repeated(text: str) -> bool:
+    """Whether the words of a `next:` may repeat `text`, which a stranger may have written (ADR-draft-32c1f8-13.2.10): what it
+    holds is listed, since nobody lists every character that looks like a quote, a colon or a space."""
+    return not any(run in text for run in ("''", "&&", ": ")) and not text.endswith(":") and all(
+        char in " ,.?'-_/()&:" or unicodedata.category(char)[0] in "LM" and not "\u02b0" <= char <= "\u02ff"
+        or unicodedata.category(char) == "Nd" for char in text)
+
+
+def in_next(text: str, otherwise: str, form: Callable[[str], str] | None = None) -> str:
+    """`text`, the name of a file, of a branch or a declared name, in the words of a `next:`, beside its commands: as `form`
+    writes it, by default between double quotes where it holds a space; `otherwise` where it is not plain."""
+    text = as_written(text)
+    if not _repeated(text):
+        return otherwise
+    return form(text) if form is not None else f'"{text}"' if " " in text else text
+
+
+def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:
+    return in_next(path, "the file named above", form)
+
+
+def files_in_next(paths: Iterable[str]) -> str:
+    """Several files in the words of a `next:`: each name, or one word for all of them where one is not plain."""
+    named = [in_next(path, "", operand) for path in paths]
+    return ", ".join(named) if all(named) else "the file named above" if len(named) == 1 else "the files named above"
+
+
+def branch_in_next(branch: str, form: Callable[[str], str] | None = None) -> str:
+    return in_next(branch, "the branch named above", form)
+
+
+def name_in_next(name: str) -> str:
+    """A declared name in the words of a `next:`, always between double quotes."""
+    return in_next(name, "the name above", quoted)
+
+
+def title_in_next(title: str, otherwise: str) -> str:
+    """`in_next` of a title, which always stands between double quotes and has a length to keep."""
+    return in_next(title, otherwise, quoted) if len(as_written(title)) <= TITLE_LENGTH else otherwise
 
 
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
-    character that is not printable as its escape, so the value never breaks the message's line."""
-    return '"' + escaped(text.replace("\\", "\\\\").replace('"', '\\"')) + '"'
+    character that a line cannot show as its escape (`visible`), so the value never breaks the message's line."""
+    return '"' + visible(as_written(text).replace("\\", "\\\\").replace('"', '\\"')) + '"'
 
 
 def sent(value: object) -> str:
@@ -1560,7 +1682,7 @@ def _named(item: dict[str, Any]) -> str:
     by its name alone and never its number (ADR-23.2.10), has no title, so its state alone; empty with neither. It
     stands on a line of its own because a title is a document's text: on the command's line a shell would read it,
     whatever quotes it, as zsh at a prompt reads the words after a `#`."""
-    said = [f'"{item["title"]}"'] if item["title"] is not None and item.get("name") is None else []
+    said = [literal(item["title"])] if item["title"] is not None and item.get("name") is None else []
     if item.get("superseded_by"):
         last = item["superseded_by"][-1]
         said.append(f"(retired; superseded by {last.get('name') or last['address']})")
@@ -1611,4 +1733,4 @@ def cause_of(exc: BaseException, root: Path) -> str:
         said = said if said.startswith(first.location) else f"{first.location}: {said}"
     else:
         said = f"{type(exc).__name__}: {exc}"
-    return escaped(" ".join(said.split()))
+    return visible(" ".join(said.split()))

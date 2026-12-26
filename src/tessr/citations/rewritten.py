@@ -21,9 +21,9 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
-from ..foundation.errors import Diagnostic, fail
-from ..foundation.gitio import Git, squash_waiting
-from ..registries.trees import BlobTree, CommitTree, Tree
+from ..foundation.errors import Diagnostic, fail, literal, title_in_next
+from ..foundation.gitio import Git, path_line, squash_waiting
+from ..registries.trees import BlobTree, CommitTree, Tree, parse_raw
 from .citations import Citation, CitationTable
 from .uncommitted import committed
 
@@ -215,7 +215,8 @@ def _credited(shaped: Shaped, table: CitationTable, credited: Callable[[dict[str
 
 
 def _named(out: bytes) -> list[str]:
-    return [name.decode("utf-8", "surrogateescape") for raw in out.split(b"\0") if (name := raw.lstrip(b"\n"))]
+    """The names of a `--name-only -z` answer with no commit's line in it: each is whole between two NUL bytes."""
+    return [name.decode("utf-8", "surrogateescape") for name in out.split(b"\0") if name]
 
 
 def rewritten_block(git: Git, commit: str, told: Told, default: str | None) -> list[str]:
@@ -227,8 +228,8 @@ def rewritten_block(git: Git, commit: str, told: Told, default: str | None) -> l
 
 def rewritten_files(git: Git, commit: str, block: list[str]) -> set[str]:
     """The files the rewritten commits change, against each parent, under every name they had."""
-    return set(_named(git.check("log", "--diff-merges=separate", "--name-only", "--no-renames", "-z", "--format=",
-                                commit, *block).stdout))
+    return {record.path for record in parse_raw(git.check(
+        "log", "--diff-merges=separate", "--raw", "--no-renames", "-z", "--format=", commit, *block).stdout)}
 
 
 def changed_files(git: Git, tree: Tree, told: Told, default: str | None) -> set[str]:
@@ -377,14 +378,26 @@ class _Search:
     def _changed(self, names: set[str]) -> list[tuple[str, set[str]]]:
         """The commits of O's own that change one of the files `names`, newest first, each with those it gives a text none
         of its parents holds."""
-        read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--name-only",
-                              "--no-renames", "-z", "--format=%x01%H%x01", *self.tips, f"^{self.tree.commit}", "--",
-                              *(f":(top,literal){name}" for name in sorted(names))).stdout
+        asked = [*self.tips, f"^{self.tree.commit}"]
+        if all(map(path_line, names)):
+            asked += ["--", *(f":(top,literal){name}" for name in sorted(names))]
+        read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--raw",
+                              "--no-renames", "-z", "--format=%H", "--stdin",
+                              input_bytes="".join(f"{line}\n" for line in asked).encode("utf-8", "surrogateescape")).stdout
         differs: dict[str, Counter[str]] = {}
-        fields = read.split(b"\x01")
-        for at in range(1, len(fields) - 1, 2):
-            commit = fields[at].decode("ascii")
-            differs.setdefault(commit, Counter()).update(set(_named(fields[at + 1])))
+        commit = ""
+        fields = iter(read.split(b"\0"))
+        for field_read in fields:
+            # A record is its modes and ids, then its file's name, the next field whatever bytes it holds: only what is
+            # no record's name can be a commit's line.
+            head = field_read.lstrip(b"\n")
+            if head.startswith(b":"):
+                name = next(fields).decode("utf-8", "surrogateescape")
+                if name in names:
+                    differs[commit][name] += 1
+            elif head:
+                commit = head.decode("ascii")
+                differs.setdefault(commit, Counter())
         return [(commit, {name for name, times in counted.items() if times >= len(self.parents[commit])})
                 for commit, counted in differs.items()]
 
@@ -682,13 +695,30 @@ class Question:
     fresh: bool = False
     """Whether the line is not committed yet."""
 
+    @property
+    def _then(self) -> str:
+        return title_in_next(self.meaning, f"what {self.address} cited before")
+
+    @property
+    def _now(self) -> str:
+        return title_in_next(self.now or "", f"what {self.address} cites now")
+
+    def found(self) -> str:
+        """What the finding found, with each title of the choice that the `next:` does not repeat and that no other part of
+        the finding holds."""
+        held = f"{self.finding.message} {self.finding.found}"
+        return self.finding.found + "".join(
+            f"; {self.address} {said}" for title, said in (
+                (self.meaning, f"cited {literal(self.meaning)} before"), (self.now, f"cites {literal(self.now or '')} now"))
+            if title is not None and not title_in_next(title, "") and literal(title) not in held)
+
     def next(self, told: Told, lines: int, rewritten: int, keep: str) -> str:
         """The choice when `lines` lines are asked about, `rewritten` of them with a rewrite; after a `git reset`, what to
         write in this line, and no command, which would take lines nobody asked about."""
         if told.left:
             repair = {"E-CITE-STALE": f"write {self.finding.expected}",
                       "E-CITE-DROPPED": "correct or remove the citation"}.get(self.finding.code, "write its new address")
-            return f'if you meant "{self.meaning}": {repair}; if you meant "{self.now}": {KEEP_REWRITTEN}'
+            return f"if you meant {self._then}: {repair}; if you meant {self._now}: {KEEP_REWRITTEN}"
         was = short(self.tip)
         each = f"to repair the citations of {self.address}"
         if self.finding.code == "E-CITE-STALE":
@@ -703,8 +733,10 @@ class Question:
             return f"if the section moved: {repair}" if self.finding.code == "E-CITE-IDENTITY" else repair
         keep = keep if self.plain is None else self.plain
         if lines == 1:
-            return f'if you meant "{self.meaning}": {repair}; if you meant "{self.now}": {keep}'
-        return f'{each}: {repair}; to keep all {lines} as written, {self.address} being "{self.now}" now: {keep}'
+            return f"if you meant {self._then}: {repair}; if you meant {self._now}: {keep}"
+        now = title_in_next(self.now, "")
+        being = f"{now} now" if now else "what it cites now"
+        return f"{each}: {repair}; to keep all {lines} as written, {self.address} being {being}: {keep}"
 
 
 @dataclass
@@ -740,7 +772,7 @@ class Rewriting:
 
     def ask(self, question: Question) -> Diagnostic:
         """The finding with the choice of one line, until `settled` counts them."""
-        asked = replace(question.finding, next=question.next(self.told, 1, 1, self._keep(None)))
+        asked = replace(question.finding, found=question.found(), next=question.next(self.told, 1, 1, self._keep(None)))
         self.questions[(asked.location, asked.code)] = replace(question, finding=asked)
         return asked
 

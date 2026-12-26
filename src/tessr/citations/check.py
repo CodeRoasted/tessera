@@ -77,7 +77,8 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, operand, quoted)
+                                 TesseraError, branch_in_next, command, file_in_next, files_in_next, in_next, literal,
+                                 name_in_next, operand, quoted, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, land
 from ..foundation.runtime import held_clone_id, regular
@@ -1941,7 +1942,7 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
         if tree.kind in ("index", "worktree") and not in_hook():
             landed = f"commit it, then push it: {landed}"
     elif where.on_default:
-        landed = f"commit it on {branch}, which lands it"
+        landed = f"commit it on {branch_in_next(refused.branch, operand)}, which lands it"
     else:
         landed = land("it", refused.remote, refused.branch)
     return replace(tightened(state, documents, tight, kind), repair=replace(repair, next=landed))
@@ -2215,7 +2216,7 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         adopted = ("adopt the renamed file: tessr adopt <renamed file> --plan" if drafting else
                    "converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
-        remedy = f"rename {operand(first.location)} to a name stating no number and land it, then {adopted}"
+        remedy = f"rename {file_in_next(first.location, operand)} to a name stating no number and land it, then {adopted}"
         return Undecided(found, remedy, remedy, wrapped=(first,))
     return Undecided(found, first.next, first.next, wrapped=(first,))
 
@@ -2236,7 +2237,7 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
                          f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {adopts}",
                          f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
                          f"land the declaration, {then}",
-                         bump=f"take {path} out of the tree and land the schema bump; then put it back: if it is no record of "
+                         bump=f"take {file_in_next(registry.path if registry.is_file else member, operand)} out of the tree and land the schema bump; then put it back: if it is no record of "
                          f"{registry.key}, exclude it ({excluded}); if it is: {adopts}")
     if registry.is_file:
         return Undecided(found, adopts,
@@ -2246,7 +2247,7 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
                          f"and adopt them: {adopts}")
     return Undecided(found, adopts,
                      f"land the declaration without {member}, or with a name stating its number; {then}",
-                     bump=f"take {path} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
+                     bump=f"take {file_in_next(registry.path if registry.is_file else member, operand)} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
 
 
 def _uncited(entry_id: str, location: str, drafting: bool = False) -> Undecided:
@@ -2592,10 +2593,10 @@ def named_draft_errors(state: DesiredState, named: NamesJudgement, moves: moving
         if taken:
             errors.append(Diagnostic(
                 "E-DRAFT-CONFLICT", f"{row.path}:{row.line}:1",
-                f'another clone bound "{taken[0]}" meanwhile, so this drafted row is not its Entry\'s',
-                f"a drafted name no Ledger row binds, as {provisional} drafts it", f'"{taken[0]}" bound',
+                f'another clone bound {literal(taken[0])} meanwhile, so this drafted row is not its Entry\'s',
+                f"a drafted name no Ledger row binds, as {provisional} drafts it", f'{literal(taken[0])} bound',
                 f'declare another name in this row and in its draft line, line {line.number} of '
-                f'{moving.MOVES_FILE}; or delete both and cite the Entry "{taken[0]}" names', path=row.path))
+                f'{moving.MOVES_FILE}; or delete both and cite the Entry {name_in_next(taken[0])} names', path=row.path))
             continue
         drafted_rows.add(f"{row.path}:{row.line}")
     return errors, drafted_rows
@@ -2975,8 +2976,9 @@ def candidate_title(registry: Registry, judgement: Judgement, member: str) -> st
 
 
 def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
-                       member: str, stated: int | None) -> str | None:
-    """The `next:` of an unregistered candidate that states the number of an Entry this clone's Ledger holds and that is
+                       member: str, stated: int | None) -> tuple[str, str] | None:
+    """The `next:` of an unregistered candidate, with what `found` then ends with, a text that this line names and does not
+    repeat, that states the number of an Entry this clone's Ledger holds and that is
     no plain adoption, None for any other. A pending Entry (AC-30, ADR-26.2.24.7): its relink alone where the candidate
     has the title its number was given under and this clone gave it, else the choice, which names that title. An Entry
     bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default branch
@@ -2990,19 +2992,22 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
         relink, title = f"tessr relink {pending.entry_id} {path}", candidate_title(registry, judgement, member)
         if any(grant.title is not None and grant.title == title and grant.clone == held_clone_id(git.git_dir())
                for grant in given):
-            return relink
+            return relink, ""
         named = given[0].title if given else None
-        return (f"if it is {pending.entry_id}{f', {quoted(named)}' if named else ''}: {relink}; if it is a new document: "
-                f"{_unnumbered(registry, pending.entry_id)}, then adopt it: tessr adopt <its path> --plan")
+        shown = title_in_next(named, "") if named else ""
+        return (f"if it is {pending.entry_id}{f', {shown}' if shown else ''}: {relink}; if it is a new document: "
+                f"{_unnumbered(registry, pending.entry_id)}, then adopt it: tessr adopt <its path> --plan",
+                f"; {pending.entry_id} was granted as {literal(named)}" if named and not shown else "")
     entry = judgement.entries.get(stated) if stated is not None else None
     if entry is None or not entry.resolves or not landed_instead(git, index, state, registry, entry.row, member):
         return None
     relink = f"tessr relink {entry.entry_id} {path} --now"
     if not landed_pending(git, index, registry, entry.row, state.coordinate):
-        return relink
-    return (f"if {entry.entry_id} is this {'row' if registry.is_file else 'file'}: {relink}; if {entry.entry_id} is "
-            f"{operand(entry.member)}: {_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt "
-            "<its path> --plan")
+        return relink, ""
+    this, other = "row" if registry.is_file else "file", in_next(entry.member, "", operand)
+    return (f"if {entry.entry_id} is this {this}: {relink}; if {entry.entry_id} is {other or f'the {this} it is bound to'}: "
+            f"{_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt <its path> --plan",
+            "" if other else f"; {entry.entry_id} is bound to {literal(entry.member)}")
 
 
 def _unnumbered(registry: Registry, entry_id: str, whose: str = "its") -> str:
@@ -3018,7 +3023,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                         relinking: dict[str, str] | None, fetched: bool,
                         claimed: Callable[[str, int], str], flown: dict[str, str] | None = None,
                         fresh: Callable[[int], bool] = lambda number: False,
-                        holder: Callable[[str, int | None], str | None] = lambda member, stated: None
+                        holder: Callable[[str, int | None], tuple[str, str] | None] = lambda member, stated: None
                         ) -> list[Diagnostic]:
     """C3 for one registry (the caller decides by tree kind); a file whose name the template refuses, or whose name is
     not portable, is that defect's one error (`E-FORM-NAME`, `E-FORM-PORTABLE`), since it cannot be adopted as named.
@@ -3064,16 +3069,16 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
             return f"tessr relink {earlier.entry_id} {path}"
         held = holder(member, stated)
         if held is not None:
-            return held
+            return held[0]
         if stated is not None:
             entry = by_number.get(stated)
             if entry is None and not registry.is_file and stated in released:
                 return renaming_next(member)
-            return f"tessr relink {entry.entry_id} {path}" if entry is not None else f"tessr adopt {path} --plan"
+            return f"tessr relink {entry.entry_id} {path}" if entry is not None else command("tessr adopt", [member], "--plan")
         named = None if registry.is_file else \
             detect.stated_number(registry.template.source, registry.prefix, registry.locator(member))
         words, adopt = renamed(registry, judgement, member, named) if named is not None else \
-            ("", f"tessr adopt {path} --plan")
+            ("", command("tessr adopt", [member], "--plan"))
         if not unbound:
             return f"{words}: {adopt}" if words else adopt
         if len(unbound) == 1:
@@ -3094,7 +3099,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
         older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan":
+        if plain != command("tessr adopt", [member], "--plan"):
             return plain
         if stated is None and states_foreign(registry, member) is not None:
             return foreign_next(registry, member)
@@ -3112,10 +3117,11 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if flown is not None:
             flown[location] = member
         if counter is None or member in drafted:
-            return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found,
+            held = holder(member, stated) if member not in drafted and member not in judgement.earlier_files else None
+            return adoption_said(Diagnostic("E-ENTRY-UNREGISTERED", location, message, expected, found + (held or ("", ""))[1],
                                             offered(member, stated), path=registry.path if registry.is_file else member))
         entry_id = registry.entry_id(stated)
-        if remedy(member, stated) == f"tessr adopt {operand(member)} --plan" and fresh(stated):
+        if remedy(member, stated) == command("tessr adopt", [member], "--plan") and fresh(stated):
             return adoption_said(Diagnostic(
                 "E-ENTRY-UNREGISTERED", location, f"{message}; {above_view_fresh(entry_id, counter)}", expected,
                 found, offered(member, stated), path=registry.path if registry.is_file else member))
@@ -3357,7 +3363,8 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         taken = [(member, entry.path) for member in members if not registry.is_file and member in bound
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
-            renames = " and of ".join(f"{operand(member)}, whose place {operand(place)} takes," for member, place in taken)
+            renames = " and of ".join(f"{file_in_next(member, operand)}, whose place {in_next(place, 'another file', operand)} takes,"
+                                       for member, place in taken)
             out[key] = f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, then make this change again"
             continue
         held = judge(git, registry, None, beneath, index).candidates
@@ -3367,15 +3374,18 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         if not alone:
             continue
         if registry.is_file:
-            rows = ", ".join(registry.locator(member)[1:] for member in alone)
+            rows = [in_next(registry.locator(member)[1:], "", str) for member in alone]
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
-            change = f"this change without the {noun} {rows} of {operand(registry.path)}"
+            change = (f"this change without the {noun} {', '.join(rows) if all(rows) else 'named above'} of "
+                      f"{file_in_next(registry.path, operand)}")
             said, adopt = f"then write {them} back and adopt {them}", f"tessr adopt {' '.join(map(operand, alone))} --plan"
             out[key] = f"{lands_as(where, change)}, {said}: {adopt}" if where.on_default else \
                 land(change, where.remote, where.branch, adopt, said)
             continue
-        patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
-        out[key] = split_next(where, [(f"the patterns {patterns} added to registries.{key}.storage.exclude", frozenset()),
+        patterns = [detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone
+                    if in_next(registry.locator(member), "")]
+        said = f"the patterns {', '.join(patterns)}" if len(patterns) == len(alone) else "a pattern for each file named above,"
+        out[key] = split_next(where, [(f"{said} added to registries.{key}.storage.exclude", frozenset()),
                                       ("this change", frozenset())], {REGISTRIES_FILE: {}})
     return out
 
@@ -3397,7 +3407,7 @@ def committed_route(key: str, members: list[str], adopted: list[str], remote: st
     """The route of `in_flight_nexts` for Registry `key` in a commit, as CI judges one (ADR-8.2): nothing to unstage,
     so the storage change lands without `members` first, then the adoption of `adopted`, those of them the change
     keeps candidates, is planned (ADR-26.2.24.7); none, and the route ends at the landing."""
-    route = f"land the change to registries.{key}.storage without {', '.join(operand(member) for member in members)}"
+    route = f"land the change to registries.{key}.storage without {files_in_next(members)}"
     adopt = f"tessr adopt {' '.join(operand(member) for member in adopted)} --plan"
     return f"{route} first, then adopt again: {after_fetch(remote, adopt)}" if adopted else route
 
@@ -3413,7 +3423,7 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
-                 f"{', '.join(operand(member) for member in carried)} first")
+                 f"{files_in_next(carried)} first")
         if adopt and not where.on_default:
             adopt = after_fetch(where.remote, adopt)
         return f"{route}, then adopt again: {adopt}" if adopt else route
@@ -4261,7 +4271,7 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
         under = ledger.granted_under(git, heads[registry.key].commit, {parsed.number}).get(parsed.number)
         if not under:
             return final
-        return f'"{under[0].title}"' if under[0].title is not None else registry.repo_path(under[0].place)
+        return literal(under[0].title) if under[0].title is not None else registry.repo_path(under[0].place)
 
     return Drafts(granted, {draft: finals for key, registry in state.registries.items()
                             for draft, finals in choices(registry, heads.get(key)).items()}, meaning, frozenset(by_id),
@@ -4767,7 +4777,7 @@ def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredS
     return Diagnostic(NAME_NUMBER, citation.location,
                       f"{citation.address} is a number of the global registry {named.registry.key}; a name is cited by "
                       "writing it, never by its number", name or address or "the words you mean", citation.address,
-                      f"write the name {name} in its place" if name is not None
+                      f"write the name {in_next(name, 'above')} in its place" if name is not None
                       else f"cite {address}" if address is not None else WORDS_NEXT,
                       path=citation.path)
 
@@ -4993,7 +5003,7 @@ def name_verdicts(table: CitationTable, named: NamesJudgement, lasting: bool,
             last = hops[-1] if hops else None
             after = ", retired with its entry" + "".join(
                 "; superseded by " + (f'"{hop["name"]}"' if hop.get("name") else hop["address"]
-                                      + (f' "{hop["title"]}"' if hop["title"] is not None else ""))
+                                      + (" " + literal(hop["title"]) if hop["title"] is not None else ""))
                 + f", {hop['state']}" for hop in hops)
             successor = (last["title"] if last is not None and last["title"] is not None and last["state"] == BOUND
                          and grammar.parse(last["address"]).prefix == named.registry.prefix else None)
@@ -5003,7 +5013,7 @@ def name_verdicts(table: CitationTable, named: NamesJudgement, lasting: bool,
             else:
                 expected, remedy = "a name this tree declares", reworded(citation.name, bindings)
         out.append(Diagnostic("E-CITE-NAME-RETIRED", citation.location,
-                              f'"{citation.name}" is a retired name{after}, and this tree no longer declares it', expected, f'the retired name "{citation.name}"', remedy,
+                              f'{literal(citation.name)} is a retired name{after}, and this tree no longer declares it', expected, f'the retired name {literal(citation.name)}', remedy,
                               path=citation.path))
     return out
 
@@ -5980,7 +5990,7 @@ def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
                                                                  next=pathed(form.next)))
 
 
-DEBT_NEXT = 'remove "{path}" from citations.debt in ' + REGISTRIES_FILE
+DEBT_NEXT = 'remove {path} from citations.debt in ' + REGISTRIES_FILE
 NO_DEBT_FOUND = "a file with no such finding"
 """What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt, neither list matching it
 (ADR-8.2): a case `tessr setup detect` and `tessr setup declare` drop in their write."""
@@ -6048,7 +6058,7 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
         if path in folders:
             found, next_action = "a folder", folder_debt_next(path, folders[path], holding, listed)
         elif present[path] is None and path in renamed:
-            found, next_action = "no such file", DEBT_RENAMED_NEXT.replace("{to}", renamed[path])
+            found, next_action = "no such file", DEBT_RENAMED_NEXT.replace("{to}", in_next(renamed[path], "a new name"))
         elif present[path] is None:
             found, next_action = "no such file", DEBT_MOVED_NEXT
         else:
@@ -6063,11 +6073,12 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
             continue
         out.append(Diagnostic("E-DEBT-STALE", _debt_at(line, column),
                               f"{path}{STALE_LISTED} and holds no finding counted as debt",
-                              "a file that holds debt", found, next_action.format(path=path), path=REGISTRIES_FILE))
+                              "a file that holds debt", found, next_action.replace("{path}", file_in_next(
+                                  path, None if next_action.startswith("{path}") else quoted), 1), path=REGISTRIES_FILE))
     return out
 
 
-DEBT_FOLDER_NEXT = ('replace "{path}" in citations.debt in ' + REGISTRIES_FILE
+DEBT_FOLDER_NEXT = ('replace {path} in citations.debt in ' + REGISTRIES_FILE
                     + " with the path of each of its files that holds a finding: {files}")
 """`E-DEBT-STALE`'s `next:` for an entry naming a folder (ADR-8.2, RUL-169.1): the folder's files that hold a finding
 debt takes and no entry lists yet, each as a TOML string, the list's own form."""
@@ -6083,7 +6094,9 @@ def folder_debt_next(folder: str, files: dict[str, str | None], holding: set[str
                   key=lambda path: path.encode("utf-8", "surrogateescape"))
     if not owed:
         return DEBT_NEXT
-    return DEBT_FOLDER_NEXT.replace("{files}", ", ".join(detect.toml_string(path) for path in owed))
+    files_said = ", ".join(detect.toml_string(path) for path in owed) if all(in_next(path, "") for path in owed) else \
+        "those whose findings tessr check --debt lists"
+    return DEBT_FOLDER_NEXT.replace("{files}", files_said)
 
 
 def _declared_prefixes(state: DesiredState, bump: Form | None) -> tuple[list[Registry], list[str]]:

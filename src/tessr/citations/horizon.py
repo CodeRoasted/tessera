@@ -23,7 +23,7 @@ from typing import Any, Callable
 from ..config.config import REGISTRIES_FILE, SCHEMA_VERSION, DesiredState
 from ..config.declare import discover
 from ..config.detect import stated_number
-from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError
+from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError, operand
 from ..foundation.gitio import Git
 from ..registries import ledger
 from ..registries.converge import stated_history
@@ -147,7 +147,7 @@ def back_error(proposed: str | None, start: str, text: str | None, state: Desire
     named = proposed[:12] if proposed is not None else "the root"
     rewrite = back_rewrite(text, start) if text is not None else None
     after = (f"name a first-parent commit after the horizon: git log --first-parent --format=%H "
-             f"{start}..{state.default_ref}") if state is not None else FIX_NEXT
+             f"{operand(f'{start}..{state.default_ref}')}") if state is not None else FIX_NEXT
     return Diagnostic("E-CHECK-START", LOCATION, "a horizon never moves back",
                       f"[horizon] start at {start[:12]} or a first-parent commit of the default branch that descends "
                       "from it", f"{named}, which does not descend from the horizon {start[:12]}", after,
@@ -159,7 +159,7 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
     return Diagnostic("E-CHECK-START", LOCATION, "the horizon must be a first-parent commit of the default branch",
                       f"a first-parent commit of {state.default_branch} at {short(state.coordinate)}",
                       f"{proposed[:12]}, no first-parent commit of {state.default_branch}",
-                      f"name a commit this lists: git log --first-parent --format=%H {state.default_ref}",
+                      f"name a commit this lists: git log --first-parent --format=%H {operand(state.default_ref)}",
                       path=REGISTRIES_FILE)
 
 

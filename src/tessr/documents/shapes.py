@@ -33,7 +33,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from .. import quantity
-from ..foundation.errors import one_line
+from ..foundation.errors import literal, one_line, title_in_next
 from .address import parse as parse_address, provisional_prefix
 from .forms import SHAPES, DocumentForm, Outline, OutlineHeading, render_label
 from .markdown import canonical_body
@@ -521,9 +521,9 @@ def _sections(shape: Shape, outline: Outline, facts: EntryFacts, shift: int, roo
         if index is None:
             if shape.headings == HEADINGS_CLOSED:
                 out.append(Finding("E-SHAPE-SECTION", line, heading.column,
-                                   f'the heading "{heading.text}" of {facts.entry_id} is no section the shape of '
+                                   f'the heading {literal(heading.text)} of {facts.entry_id} is no section the shape of '
                                    f"{facts.registry} declares", f"one of its declared sections ({order}), since "
-                                   'headings = "closed"', f'"{heading.text}"',
+                                   'headings = "closed"', literal(heading.text),
                                    "rename the heading to a declared section, make it a heading below one, or set "
                                    f'headings = "open" in [registries.{facts.registry}.shape]', "headings"))
             continue
@@ -759,9 +759,10 @@ def _judge_own_texts(cap: int, outline: Outline, entry_id: str, shift: int, base
     out = []
     for text in over:
         if text.heading:
-            named = f'"{one_line(text.text)}"' if text.text is not None else f"the title of {entry_id}"
+            title = None if text.text is None else one_line(text.text)
+            named = literal(title) if title is not None else f"the title of {entry_id}"
             what = f"the own text of {named}" + (f" in {entry_id}" if text.text is not None else "")
-            shorten = f"{named} and the text under it"
+            shorten = f"{named if title is None else title_in_next(title, 'the heading named above')} and the text under it"
         else:
             what = shorten = f"the opening text of {entry_id}"
         out.append(Finding("E-SHAPE-BYTES", text.line + shift, text.column,

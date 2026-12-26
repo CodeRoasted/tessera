@@ -16,7 +16,7 @@ import os
 import stat
 from pathlib import Path
 
-from .errors import Diagnostic, TesseraError, escaped, operand
+from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
 from .runtime import LINK_MET, UNFOLLOWED, leads_to_file, remove as _removed, write_atomic, write_new
 
 GIT = ".git"
@@ -107,11 +107,11 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
     link = next((at for at in ("/".join(parts[:count]) for count in range(1, len(parts)))
                  if os.path.islink(os.path.join(worktree, at)) and not _folder(root, at)[1]), path)
     try:
-        leads = f"a link to {escaped(os.readlink(os.path.join(worktree, link)))}"
+        leads = f"a link to {visible(os.readlink(os.path.join(worktree, link)))}"
     except OSError:
         leads = "a link"
     if link == path and f"{path}/" != FOLDER:
-        name = operand(path)
+        name = file_in_next(path, operand)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
             "a file, not a link", f"{path} is {leads}",

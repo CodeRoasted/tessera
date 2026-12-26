@@ -1616,10 +1616,10 @@ class Git:
     def hashed(self, paths: list[str], read: Callable[[str], bytes], write: tuple[str, ...] = ()) -> dict[str, str]:
         """The blob id `hash-object` (with `write`, `("-w",)` or nothing) gives each working-tree file of `paths`: by its
         path in one `--stdin-paths` batch, or from its bytes, `read(path)`, by `--stdin --path=<path>`, for a path one
-        line of that batch cannot carry (`_path_line`), and for every path when git cannot open one of them
+        line of that batch cannot carry (`path_line`), and for every path when git cannot open one of them
         (`docs/nul.md` on Windows, whose git takes it for the device NUL; a file gone since its read)."""
         oids: dict[str, str] = {}
-        listed = [path for path in paths if _path_line(path)]
+        listed = [path for path in paths if path_line(path)]
         if listed:
             names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
             batch = self.run("hash-object", *write, "--stdin-paths", input_bytes=names)
@@ -2159,7 +2159,7 @@ def _batchable(question: str) -> bool:
     return "\n" not in question and not question.endswith("\r")
 
 
-def _path_line(path: str) -> bool:
+def path_line(path: str) -> bool:
     """Whether one line of `git hash-object --stdin-paths` carries `path`: it reads a line up to its line feed, drops a
     trailing carriage return and C-unquotes a line that opens with `"`, so such a path would name another file, whose
     bytes it would hash. A path it cannot carry is hashed by its own `hash-object --stdin --path=<path>`."""

@@ -22,7 +22,7 @@ from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
 from ..config.template import BoundTemplate, Field
 from ..citations.citations import markdown_links, rewrite
 from ..documents.markdown import masked_form, split_lines
-from ..foundation.errors import Diagnostic, TesseraError, fail
+from ..foundation.errors import Diagnostic, TesseraError, fail, file_in_next
 
 
 @dataclass(frozen=True)
@@ -106,7 +106,7 @@ def untitled(registry: Registry, template: BoundTemplate, entries: list[Entry]) 
     return TesseraError([Diagnostic("E-MOVE-TITLE", path, f"the template {template.source} renders a title the entry "
                                     "does not have", "a root title heading with a name title once its id lead is removed",
                                     "no root title heading, or an empty name title",
-                                    f"give {path} a title, then plan the move again") for path in missing])
+                                    f"give {file_in_next(path)} a title, then plan the move again") for path in missing])
 
 
 def moves(registry: Registry, tracked: list[str], target_path: str, template: BoundTemplate | None,
@@ -269,7 +269,7 @@ def prove_same_entry(path: str, data: bytes, links: list[LinkRewrite]) -> None:
         raise fail("E-MOVE-IDENTITY", path, "the entry's file has no masked form, so a move that rewrites its links "
                    "cannot keep it the same entry", "a file of valid UTF-8 holding no NUL byte",
                    "a byte that is not UTF-8, or a NUL byte",
-                   f"make {path} valid UTF-8 without a NUL byte and commit it, then plan the move again")
+                   f"make {file_in_next(path)} valid UTF-8 without a NUL byte and commit it, then plan the move again")
     raise fail("E-MOVE-IDENTITY", path, "the link rewrites would change the moving entry outside its link "
                "destinations, so the move's step would not keep it the same entry",
                "the same bytes outside every link destination", "a change outside its link destinations",

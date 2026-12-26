@@ -349,7 +349,7 @@ class Moves:
             source, title, _, (target, _) = _keyed(move)
             out.append(Diagnostic(
                 "E-MOVES-CONFLICT", located(line.number),
-                f'{source} titled "{title}" is moved by two lines to different targets, so neither is followed',
+                f'{source} titled {literal(title)} is moved by two lines to different targets, so neither is followed',
                 "one target per section", f"{target} here, another at line {numbers}",
                 f"keep the one line that says where {source} went: {MOVES_NEXT}", path=MOVES_FILE))
         for line, source, target, others in self.released_conflicts():

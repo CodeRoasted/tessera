@@ -17,7 +17,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, fail, file_in_next, operand
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -992,7 +992,7 @@ def _relink_target_row(registry: Registry, judgement: Judgement, number: int, me
     if why is not None:
         raise fail("E-RELINK-TARGET", member, f"the target cannot become {entry_id}",
                    f"an unregistered row of registry {registry.key}", why,
-                   f"name an unregistered row of {registry.path} as {registry.path}#<key>")
+                   f"name an unregistered row of {file_in_next(registry.path)} as {file_in_next(registry.path)}#<key>")
 
 
 def retire_check(registry: Registry, head: LedgerHead | None, number: int, by: str | None = None) -> Row:

@@ -17,7 +17,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, operand, quoted
 from ..foundation.landing import Files, commit as commit_line, land
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
@@ -1896,8 +1896,9 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
                                         f"mode the default branch is the branch {head_ref(remote)} names")
         elif error.location == f"{REGISTRIES_FILE}#project" and "default_branch" in error.message and not remote:
             error = replace(error, location=f"{REGISTRIES_FILE}#project.default_branch",
-                            next=f'to move to remote {name}, set allocator.remote = "{name}" in the same commit; to '
-                                 f'stay in Local mode, restore default_branch = "{pointers[0]}" under [project]')
+                            next=f"to move to remote {_remote_in_next(name)}, set allocator.remote = "
+                                 f"{_remote_in_next(name, quoted)} in the same commit; to stay in Local mode, restore "
+                                 f"default_branch = {branch_in_next(str(pointers[0]), quoted)} under [project]")
         out.append(error)
     return out
 
@@ -2104,12 +2105,17 @@ def remote_empty(git: Git, remote: str) -> bool:
                                                                      read_as_cloned(git, remote))
 
 
+def _remote_in_next(remote: str, form: Callable[[str], str] | None = None) -> str:
+    return in_next(remote, "the remote named above", form)
+
+
 def missing_remote_next(remote: str, configured: tuple[str, ...]) -> str:
     """The `next:` of a clone that has no remote named `remote`, the one the configuration names: the configuration is
     the repository's, so the clone's remote takes that name, by a rename when the clone has one remote under another
     name, else by adding it; never an edit of `allocator.remote`, which every other clone reads."""
     if len(configured) == 1:
-        return (f"this clone names its remote {configured[0]}, and the configuration names it {remote}: git remote "
+        return (f"this clone names its remote {_remote_in_next(configured[0])}, and the configuration names it "
+                f"{_remote_in_next(remote)}: git remote "
                 f"rename {operand(configured[0])} {operand(remote)}")
     return f"add the remote the configuration names: git remote add {operand(remote)} <url>"
 
@@ -2191,8 +2197,8 @@ def asked_head(git: Git, remote: str) -> str | None:
         raise DefaultUnlocated(Diagnostic(
             "E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, which names its "
             f"default branch{why}", f"a symbolic ref to a branch under refs/remotes/{remote}/", asked,
-            f"once {remote} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} <branch>, "
-            f"<branch> the branch {remote}'s HEAD names"), remote)
+            f"once {_remote_in_next(remote)} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} <branch>, "
+            f"<branch> the branch {_remote_in_next(remote)}'s HEAD names"), remote)
     if asked.head is None:
         return None
     target = source_ref(asked.head, remote)
@@ -2374,12 +2380,12 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
         # it since leaves the record stale.
         if remote != "" and remote_empty(git, remote):
             empty = fail("E-CONFIG-SOURCE", ref, "the remote holds no commit yet", "a commit", "nothing",
-                         first_landing(git, remote, branch) or f"commit the configuration on {branch}, then push it")
+                         first_landing(git, remote, branch) or f"commit the configuration on {branch_in_next(branch)}, then push it")
             raise DesiredAbsent(empty.diagnostics[0], branch, None)
         if remote != "":
             raise stale_record(remote, branch)
         absent = fail("E-CONFIG-SOURCE", ref, "the default branch is absent", "a commit", "nothing",
-                      first_landing(git, remote, branch) or f"commit the configuration on {branch}")
+                      first_landing(git, remote, branch) or f"commit the configuration on {branch_in_next(branch)}")
         unborn = git.run("symbolic-ref", "--quiet", "HEAD").text.strip() == ref and git.resolve("HEAD") is None
         raise DesiredAbsent(absent.diagnostics[0], branch, None) if unborn else absent
     return ref, commit, branch, remote
@@ -2526,10 +2532,10 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":
-        return (f"if you are moving to remote {remote}, change allocator.remote and remove project.default_branch in "
+        return (f"if you are moving to remote {_remote_in_next(remote)}, change allocator.remote and remove project.default_branch in "
                 f"one commit; to undo the change: {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
-            f"{describe(branch)} in one commit; to undo the change: {undo}")
+            f"{branch_in_next(branch, quoted)} in one commit; to undo the change: {undo}")
 
 
 def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,

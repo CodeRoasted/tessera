@@ -18,7 +18,7 @@ from typing import Any, Callable
 from ..config.config import DesiredState, Registry
 from ..documents.rows import LOCATOR_MARK
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, fail
+from ..foundation.errors import Diagnostic, fail, file_in_next, literal, operand
 from ..foundation.gitio import Git
 from ..registries import drafts, ledger
 from ..registries import moves as moving
@@ -183,7 +183,7 @@ class Released:
         if reading.kind == DROPPED:
             return Diagnostic("E-CITE-DROPPED", citation.location,
                               f"{address} cites a section of a released id that the moves file records as dropped",
-                              f'a section that holds "{reading.title}"', "none",
+                              f'a section that holds {literal(reading.title)}', "none",
                               "cite the address that now holds what you meant, or remove the citation",
                               path=citation.path)
         return Diagnostic(refused.code, refused.location, refused.message, refused.expected, refused.found,
@@ -292,9 +292,9 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
         key = entry.row.locator[len(LOCATOR_MARK):]
         if key == entry.entry_id:
             return f"rewrite each citation of {entry.entry_id} by hand, or remove it"
-        return (f"adopt the row: tessr adopt {registry.path}#{key} --plan; then, once adopted, rewrite its citations "
+        return (f"adopt the row: tessr adopt {operand(f'{registry.path}#{key}')} --plan; then, once adopted, rewrite its citations "
                 f"to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
-    return (f"adopt the file of {_last_document(registry, entry)}: tessr adopt <that file> --plan; then, once adopted, "
+    return (f"adopt the file of {file_in_next(_last_document(registry, entry))}: tessr adopt <that file> --plan; then, once adopted, "
             f"rewrite its citations to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
 
 
