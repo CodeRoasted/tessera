@@ -235,3 +235,10 @@ def undeclared(s: Stray) -> None:
     s.world.git(s.author, "rm", "-rq", ".tessera")
     s.world.git(s.author, "commit", "-q", "-m", "Nothing is declared")
     s.world.git(s.author, "push", "-q", "origin", "main")
+
+
+def past_the_horizon(s: Stray) -> None:
+    """The horizon moved to the head of the Default branch, landed from the author's clone."""
+    s.ok(s.author, "setup", "horizon", s.world.git(s.author, "rev-parse", "HEAD"))
+    s.world.git(s.author, "commit", "-qam", "Move the horizon")
+    s.world.git(s.author, "push", "-q", "origin", "main")

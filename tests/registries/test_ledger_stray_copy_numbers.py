@@ -12,8 +12,9 @@ from support.held import notice, passed, said
 from support.installed import run_line
 from support.question import at_a_console
 from support.stale import cloned
-from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CONVERGE, DOCUMENTS, FETCH, MINT, OTHER, Stray, answer, cleared, local,
-                               nexts, refused_at, stray, undeclared, withdrawn)
+from support.restore import hand_commit
+from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CONVERGE, DOCUMENTS, FETCH, HEAD, MINT, NOTES, OTHER, RULINGS, Stray,
+                               answer, cleared, local, nexts, past_the_horizon, refused_at, stray, undeclared, withdrawn)
 from support.unfetched import LEXICON, NAMES
 from support.world import write_lf
 
@@ -178,6 +179,62 @@ def test_a_deletion_never_stands_alone_where_the_copy_alone_may_hold_a_number(wo
     assert result.code == 1 and nexts(result) == [s.choice("dec-bak", copy, floor=floor)], result.out + result.err
 
 
+def test_a_plan_reads_the_ledger_on_the_remote_before_it_prints_a_deletion(world):
+    # refs: ADR-1.2, ADR-2.2
+    """git alone brought the view, which holds the Ledger at `DEC-4` and so contains the copy; the remote's was set back since."""
+    s = stray(world)
+    s.land(BASE + NOTES, {}, "Declare the notes")
+    assert s.given(world.clone(s.remote, "witness")) == "DEC-4"
+    copy = s.put("notes", s.at("dec"))
+    repo = s.clone("new")
+    world.git(repo, "fetch", "-q", "origin", f"+{ALLOC}*:refs/tessera/fetched/origin/*")
+    (repo / "docs/notes").mkdir(parents=True)
+    write_lf(repo / "docs/notes/loose.md", "# Loose\n\nA text.\n")
+    plan = [("mint", "notes", "x", "--plan"), ("adopt", "docs/notes/loose.md", "--plan")]
+    refused_at(s, repo, plan, ALLOC + "notes", s.lone("notes", copy))
+    s.put("dec", s.head)
+    refused_at(s, repo, plan, ALLOC + "notes", s.choice("notes", copy))
+
+
+def test_the_printed_reset_joins_a_copy_whose_number_an_earlier_reset_released(world):
+    # refs: ADR-1.2, ADR-13.2
+    s, copy = beyond(world)
+    repo = s.clone("new")
+    s.reset(repo, "--floor", "4", "--unknown", "released")
+    refused_at(s, repo, [PURGE], BAK, s.choice("dec-bak", copy))
+    s.printed(repo, f"tessr ledger reset dec --include {copy} --plan")
+    s.reset(repo, "--include", copy)
+    refused_at(s, repo, [PURGE], BAK, s.lone("dec-bak", copy))
+    assert s.given(repo) == "DEC-5"
+
+
+@pytest.mark.parametrize("act", ["adopt", "sync"])
+def test_no_number_is_given_under_a_prefix_that_only_a_copy_records(world, act):
+    # refs: ADR-1.2
+    """`rulings` holds its own Ledger, and takes the prefix of `dec`, withdrawn, whose last head a copy keeps."""
+    s = stray(world)
+    s.ok(s.author, "retire", "--now", "RLG-1", "--force", "--reason", "done")
+    withdrawn(s)
+    s.land(HEAD + RULINGS.replace('"RLG"', '"DEC"'), {"docs/rulings/RLG-1.md": None}, "Another prefix")
+    repo = s.clone("new")
+    s.ok(repo, *FETCH)
+    if act == "adopt":
+        (repo / "docs/rulings").mkdir(parents=True)
+        write_lf(repo / "docs/rulings/loose.md", "# Loose\n\nA text.\n")
+        command = ("adopt", "docs/rulings/loose.md", "--plan")
+    else:
+        world.git(repo, "switch", "-qc", "work")
+        s.ok(repo, "draft", "start")
+        s.ok(repo, "mint", "rulings", "Drafted")
+        world.git(repo, "add", "-A")
+        world.git(repo, "commit", "-qm", "A draft")
+        command = ("draft", "stop", "--plan")
+    before = s.held()
+    result = s.run(repo, *command)
+    assert answer(result) == (1, [("E-CONVERGE-PREFIX", "registries.rulings.prefix")]), result.out + result.err
+    assert s.held() == before
+
+
 def test_a_printed_deletion_removes_no_copy_that_moved_since(world):
     # refs: ADR-1.2, UGD-16.2
     s = stray(world)
@@ -240,14 +297,29 @@ def test_an_end_that_the_horizon_passed_says_nothing_of_a_later_ledger_s_copy(wo
     """`dec` ended at `DEC-3`, the horizon was moved past its purge, and a second Ledger gave `DEC-1` and `DEC-2`, whose only
     trace is a copy: a start would give them again."""
     s, _, _ = over(world, "purge")
-    s.ok(s.author, "setup", "horizon", world.git(s.author, "rev-parse", "HEAD"))
-    world.git(s.author, "commit", "-qa", "-m", "Move the horizon")
-    world.git(s.author, "push", "-q", "origin", "main")
+    past_the_horizon(s)
     second = s.clone("second")
     s.ok(second, *START)
     assert [s.given(second), s.given(second)] == ["DEC-1", "DEC-2"], "the premise: the horizon freed the numbers"
     copy = s.put("dec-bak", s.at("dec"))
     s.put("dec", None)
+    refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
+
+
+@pytest.mark.parametrize("by", ["purge", "clear"])
+def test_an_end_that_the_horizon_passed_holds_for_no_copy(world, by):
+    # refs: AC-draft-5339d3-1, ADR-6.2, ADR-13.2
+    s, last, _ = over(world, by)
+    past_the_horizon(s)
+    s.put("dec-bak", last)
+    refused_at(s, s.clone("new"), [MINT], BAK, s.choice("dec-bak", last, floor=f" {ABOVE}"))
+
+
+def test_an_end_recorded_for_one_prefix_of_a_copy_ends_it_for_none(world):
+    # refs: ADR-1.2, ADR-13.2
+    """The purge recorded `DEC` alone, and the copy records another prefix beside it."""
+    s, last, _ = over(world, "purge")
+    copy = s.put("dec-bak", hand_commit(world, s.remote, last, {"prefixes": "DEC\nDCN\n"}))
     refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
 
 
@@ -260,7 +332,8 @@ def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
     counters = world.ledger_file(s.remote, "refs/tessera/cleared", "counters").splitlines()
     assert [line.split("\t")[:2] for line in counters] == [["DEC", "4"], ["RLG", "1"]]
     assert "tessr ledger reset dec-bak" not in printed, printed
-    assert "tessr ledger reset dec " in printed, "the way back to the Ledger itself stays"
+    back = "if main declares dec again: git pull origin main && "
+    assert printed.count(f"{back}tessr ledger reset dec --plan --include {s.head} --floor 4") == 2, printed
 
 
 # -- the Global registry ----------------------------------------------------------------------------------------------
