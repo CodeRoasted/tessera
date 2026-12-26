@@ -5011,7 +5011,7 @@ def name_number_error(citation: Citation, named: NamesJudgement, state: DesiredS
                       f"{citation.address} is a number of the global registry {named.registry.key}; a name is cited by "
                       "writing it, never by its number", name or address or "the words you mean", citation.address,
                       f"write the name {in_next(name, 'above')} in its place" if name is not None
-                      else f"cite {address}" if address is not None else WORDS_NEXT,
+                      else f"cite {in_next(address, 'the address above')}" if address is not None else WORDS_NEXT,
                       path=citation.path)
 
 

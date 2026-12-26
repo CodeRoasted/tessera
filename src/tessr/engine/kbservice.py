@@ -39,7 +39,7 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, visible, fail, in_next, listed_in_next, literal, operand, sent
+from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, literal, operand, sent, visible
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME

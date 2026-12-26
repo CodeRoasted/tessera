@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import runtime
-from .errors import Diagnostic, TesseraError, visible, operand
+from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -248,9 +248,9 @@ def _tree_of(folder: Folder) -> str | None:
         return top  # the system does not tell: it counts, as in `Folder.judged`
 
 
-def _shown(path: str, tree: str) -> str:
+def _named(path: str, tree: str) -> str:
     """`path` as its working tree names it, or whole outside it, with each `..` that it was given."""
-    return visible(path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/"))
+    return path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/")
 
 
 def refuse_links(way: Way, what: str) -> None:
@@ -258,14 +258,15 @@ def refuse_links(way: Way, what: str) -> None:
     link, tree = next(((link, tree) for link in way.links if (tree := _tree_of(link.folder)) is not None), (None, None))
     if link is None:
         return
-    name, asked, leads = _shown(link.path, tree), _shown(way.asked, tree), f"a link to {visible(link.text)}"
-    found = f"{name} is {leads}" if name == asked else f"{asked} is reached through {name}, {leads}"
+    name, leads = _named(link.path, tree), f"a link to {visible(link.text)}"
+    shown, asked = visible(name), visible(_named(way.asked, tree))
+    found = f"{shown} is {leads}" if shown == asked else f"{asked} is reached through {shown}, {leads}"
     if what == FOLDER or not link.last:
         raise Misplaced(Diagnostic(
             UNREACHABLE, asked, "a link of a git working tree stands on the way, and tessr reads no knowledge base through one",
             "a path with no link of the working tree", found,
             f"make {operand(name)} a folder of the clone, not a link, then run the command again"))
-    kept = operand(name)
+    kept = file_in_next(name)
     ours = (f"put the text in {kept} itself, then run the command again (another name may be a link to {kept})"
             if what == TEXT else f"copy the file itself to {kept}")
     raise Misplaced(Diagnostic(

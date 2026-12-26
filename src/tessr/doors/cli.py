@@ -4527,7 +4527,7 @@ def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str
                      f"count the rows\n{paint.next(then, '  ')}")
     left = payload.get("unregistered")
     if left is not None:
-        names, key = [f'"{visible(name)}"' for name in left["names"]], left["registry"]
+        names, key = [literal(name) for name in left["names"]], left["registry"]
         rest = max(len(names) - 3, 0) + left.get("more", 0)
         listed = ", ".join(names[:3]) + (f" and {rest} more" if rest else "")
         files = left["next"].rpartition("tessr adopt ")[2].removesuffix(" --plan").removeprefix("--plan -- ")

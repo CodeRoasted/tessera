@@ -167,18 +167,18 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
         leads = f"a link to {visible(os.readlink(os.path.join(worktree, link)))}"
     except OSError:
         leads = "a link"
-    path, link = visible(path), visible(link)
+    shown, by = visible(path), visible(link)
     if link == path and f"{path}/" != FOLDER and kind == "file":
         name = file_in_next(path)
         return LeadsOut(Diagnostic(
-            "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
-            "a file, not a link", f"{path} is {leads}",
+            "E-ENGINE-UNREACHABLE", shown, "this file is a link, and tessr reads and writes no file of its own through one",
+            "a file, not a link", f"{shown} is {leads}",
             f"if you made this link, put the text in {name} itself, then run the command again (another name may be a link to "
             f"{name}); if someone else's change brought the link, remove it, and copy nothing from where it leads"))
     return LeadsOut(Diagnostic(
-        "E-ENGINE-UNREACHABLE", path, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it",
+        "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it",
         f"a {kind} inside the working tree and outside its git directory",
-        f"{path} is {leads}" if link == path else f"{path} is reached through {link}, {leads}",
+        f"{shown} is {leads}" if link == path else f"{shown} is reached through {by}, {leads}",
         f"make {operand(link)} a folder of the clone, not a link, then run the command again"))
 
 

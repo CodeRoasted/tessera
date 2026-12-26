@@ -1308,7 +1308,7 @@ def name_number(citation: ForeignCitation, view: Foreign, names: NamesJudgement,
                       f"{citation.written} is a number of {citation.scope}'s Global registry {names.registry.key}; a "
                       "name is cited by writing it, never by its number", written or "the words you mean",
                       citation.written, f"write the name {in_next(written, 'above')} in its place" if name is not None
-                      else f"cite {written}" if written is not None
+                      else f"cite {citation.scope}::{in_next(address, 'the address above')}" if address is not None
                       else "write the words you mean: a name is never cited by a number", path=citation.path)
 
 

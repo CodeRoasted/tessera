@@ -47,7 +47,7 @@ from .export import write
 from .refusal import refused
 from .trust import Trust, load, vouched
 from .. import product_version
-from ..foundation.errors import TesseraError, visible, file_in_next, in_next, key_in_next, operand, toml_in_next
+from ..foundation.errors import TesseraError, file_in_next, in_next, key_in_next, operand, toml_in_next, visible
 from ..foundation.walk import TEXT, Folder, inside, read
 from ..foundation.errors import command as suggested
 

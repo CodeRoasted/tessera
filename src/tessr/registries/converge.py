@@ -17,8 +17,8 @@ from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation import leftout, ownfiles, toml
-from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, command, visible, fail, flagged, in_next,
-                                 key_in_next, operand, renaming, toml_in_next)
+from ..foundation.errors import (NOWHERE, Blank, Diagnostic, TesseraError, branch_in_next, command, fail, flagged,
+                                 in_next, key_in_next, operand, renaming, toml_in_next, visible)
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -1190,27 +1190,27 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
     before it takes a number, where a link leads there (ADR-draft-32c1f8-13.2.6): out of the clone, as `ownfiles` says;
     inside it, `E-CONVERGE-PATH`, its `next:` what `then` says of the true path, else that path declared, or, where the
     configuration takes no such path, the link undone."""
-    from ..config.detect import toml_string
-
     kind = "file" if is_file else "folder"
     met = _linked(git, key, path, kind)
     if met is None:
         return
-    true = met.true
+    true, unnamed = met.true, ""
     if met.nested or not _declarable(git, state, key, true):
         action = _unlinked(met, kind if met.link == path else "folder")
     elif then is not None:
         action = then(true)
     else:
         assert state is not None
-        declared = (f"put {toml_string(true)} in place of {toml_string(path)} in the files of [{GLOBAL_KEY}]"
+        there = f"the {kind} that the link leads to"
+        to, files, branch = toml_in_next(true, there), in_next(true, there), branch_in_next(state.default_branch)
+        declared = (f"put {to} in place of {toml_in_next(path, 'the path of the link')} in the files of [{GLOBAL_KEY}]"
                     if state.names is not None and key == state.names.key
-                    else f"set path = {toml_string(true)} in [registries.{key}.storage]")
-        files = true if is_file else f"every file of {true}"
-        action = (f"{declared} of {REGISTRIES_FILE}, commit it with {files}, land that change on {state.default_branch}, "
-                  "then run the command again")
+                    else f"set path = {to} in [registries.{key_in_next(key)}.storage]")
+        action = (f"{declared} of {REGISTRIES_FILE}, commit it with {files if is_file else f'every file of {files}'}, land "
+                  f"that change on {branch}, then run the command again")
+        unnamed = "" if state.default_branch in branch else f"; the default branch is {visible(state.default_branch)}"
     raise fail("E-CONVERGE-PATH", key, f"a link leads to the {kind} that holds the registry's documents, and git lists no "
-               "file through one", f"a {kind} that no link leads to", f"{visible(path)} leads to {visible(true) or '.'}", action)
+               "file through one", f"a {kind} that no link leads to", f"{visible(path)} leads to {visible(true) or '.'}{unnamed}", action)
 
 
 def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:
