@@ -553,7 +553,7 @@ class Engine:
 
     def read(self, job: Callable[[], Any], progress: "Progress") -> Any:
         """Run a read on the request's thread; its response carries the coordinate the read read. One that ends in a defect,
-        or that leaves out a file a reader failed on, is run again, once, with the Derived index deleted
+        or that leaves out a file of the judged tree a reader failed on, is run again, once, with the Derived index deleted
         (`_index_dropped`). A read that gives rewrites, or a plan, leaves out no file of the judged tree and is refused
         (`leftout.Unread`)."""
         progress.phase = READ
@@ -571,7 +571,8 @@ class Engine:
 
         try:
             result = served()
-            if not left.files or not self._index_dropped(leftout.Unread(left.files), progress):
+            judged = {place: failure for place, failure in left.files.items() if place.commit is None}
+            if not judged or not self._index_dropped(leftout.Unread(judged), progress):
                 return result
         except Exception as exc:
             if not self._index_dropped(exc, progress):
@@ -583,7 +584,7 @@ class Engine:
             if _is_defect(exc):
                 self.index_cleared = True
             raise
-        if left.files:
+        if any(place.commit is None for place in left.files):
             self.index_cleared = True
         return result
 
@@ -630,7 +631,11 @@ class Engine:
     def _index_dropped(self, exc: Exception, progress: "Progress") -> bool:
         """Whether `exc`, which ended a request, is a defect that a record of the Derived index may have caused, one
         written whole and wrong (ADR-29.2.5): the index is then deleted, with what the engine remembers of it, and the log
-        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere."""
+        says so. Not once a read met its defect again without the index: that one's cause lies elsewhere; nor for an older
+        version of a file, read again without its record already (`DerivedIndex.again`)."""
+        unread = exc if isinstance(exc, leftout.Unread) else exc.__cause__
+        if isinstance(unread, leftout.Unread) and all(place.commit is not None for place in unread.files):
+            return False
         if self.index_cleared or not _is_defect(exc) or not self.service.drop_index():
             return False
         print(f"tessr engine {os.getpid()}: the Derived index was deleted, since {progress.request or progress.verb} ended "

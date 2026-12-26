@@ -215,6 +215,10 @@ def older(commit: str) -> contextlib.AbstractContextManager[None]:
     return _as(commit=commit)
 
 
+def reads_older() -> bool:
+    return _READING.get().commit is not None
+
+
 def of(tree: Any) -> contextlib.AbstractContextManager[None]:
     """The read of `tree`: an older one where it says so (`Tree.older`), else what is being read already."""
     return contextlib.nullcontext() if tree.older is None else _as(commit=tree.older, scope=tree.scope)

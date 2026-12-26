@@ -28,6 +28,7 @@ rewriter (`migrate`, `renumber`, sync's rewrite of provisional citations), the i
 from __future__ import annotations
 
 import codecs
+import contextlib
 import hashlib
 import re
 from bisect import bisect_left, bisect_right
@@ -1220,7 +1221,12 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 
 @leftout.of_tree(1)
-def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
+def citation_table(git: Git, tree, state: "DesiredState", index, *args: Any, **kwargs: Any) -> CitationTable:
+    """`_citation_table`, an older tree's read again without its records where one of them fails (`DerivedIndex.again`)."""
+    return index.again(leftout.reads_older(), lambda: _citation_table(git, tree, state, index, *args, **kwargs))
+
+
+def _citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
                    former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None,
                    between: Callable[[], None] | None = None, within: Collection[str] | None = None) -> CitationTable:
     """The citation table of `tree`, as `state`, the judging configuration, scopes it: its tracked files
@@ -1355,8 +1361,9 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     owned: list[Citation] = []
     body = {path: record["body"] for path, record in records.items() if "body" in record}
     git_line: dict[tuple[str, int], int] = {}
+    again = leftout.reads_older() and index.recorded()
     for path in sorted(records, key=lambda name: name.encode("utf-8", "surrogateescape")):
-        with leftout.reading(path):
+        with contextlib.nullcontext() if again else leftout.reading(path):
             for line, number, start, end, token in records[path]["citations"]:
                 citations.append(cited(path, line, start, end, token))
                 git_line[(path, line)] = number

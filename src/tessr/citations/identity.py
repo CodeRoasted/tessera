@@ -1919,7 +1919,7 @@ class CitationJudge:
         """The rows of a version of a File registry's file, read as `_reading` reads them; raised as `read_facts` raises."""
         data = self._bytes[file_blob]
         with leftout.refusing(registry.path, data, partial(self._held, file_blob, registry)):
-            return self.index.read_rows(data, self._reading(registry))
+            return self.index.again(True, lambda: self.index.read_rows(data, self._reading(registry)))
 
     def _held(self, blob: str, registry: Registry) -> tuple[str, str]:
         """The path and the commit of an older version by its blob: those of a commit that wrote it, found from each tip
@@ -2009,17 +2009,21 @@ class CitationJudge:
                 registry.rows.key_text() if registry.rows is not None else None)
         if slot not in self._facts:
             key = self._facts_key(blob, entry_id, registry)
-            cached = self._probed.pop(canonical_json(key), None)
-            if cached is None:
-                cached = self.index.get("node-facts", key)
-            if cached is None:
-                data = self._content(blob, registry)
-                with leftout.refusing(path or entry_id, data, None if path is not None else partial(
-                        self._held, split_row_id(blob)[0] if registry.is_file else blob, registry)):
-                    cached = self._computed_facts(data, entry_id, registry)
-                self.index.put("node-facts", key, cached)
-            nodes = cached["nodes"]
-            self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
+
+            def facts() -> list[NodeFacts] | None:
+                cached = self._probed.pop(canonical_json(key), None)
+                if cached is None:
+                    cached = self.index.get("node-facts", key)
+                if cached is None:
+                    data = self._content(blob, registry)
+                    with leftout.refusing(path or entry_id, data, None if path is not None else partial(
+                            self._held, split_row_id(blob)[0] if registry.is_file else blob, registry)):
+                        cached = self._computed_facts(data, entry_id, registry)
+                    self.index.put("node-facts", key, cached)
+                nodes = cached["nodes"]
+                return None if nodes is None else [NodeFacts(*row) for row in nodes]
+
+            self._facts[slot] = self.index.again(path is None, facts)
         return self._facts[slot]
 
     # -- the judgement ---------------------------------------------------------------------------------

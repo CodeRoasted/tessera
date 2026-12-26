@@ -85,7 +85,7 @@ from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, rename, write_atomic
-from ..foundation.leftout import reading
+from ..foundation.leftout import failure_of, reading, reads_older
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -147,6 +147,8 @@ def deriving(told: Callable[[], None]) -> Iterator[None]:
 
 
 _REQUESTS = itertools.count(1)
+_UNRECORDED: contextvars.ContextVar[bool] = contextvars.ContextVar("tessr_unrecorded", default=False)
+"""Whether a read asks the index for no record (`DerivedIndex.again`)."""
 _REQUEST: contextvars.ContextVar[tuple[int, int | None] | None] = contextvars.ContextVar("tessr_record_request",
                                                                                         default=None)
 """The request a record cache charges what it reads or stores to, and the request begun before it
@@ -329,9 +331,33 @@ class DerivedIndex:
     def _file(self, kind: str, encoded: bytes) -> Path:
         return self.root / kind / f"{hashlib.sha256(encoded).hexdigest()}.json"
 
+    def again(self, older: bool, read: Callable[[], Any]) -> Any:
+        """What `read` gives; of an `older` version, read once more with no record where it fails (`_UNRECORDED`), since a
+        damaged one may be the cause. For a file of the judged tree the engine deletes the index (ADR-29.2.5): history
+        cannot be edited, so for a version that fails for good every engine would delete it."""
+        handled = sys.exc_info()[1]
+        try:
+            return read()
+        except Exception as exc:
+            if not older or failure_of(exc, handled) is None:
+                raise
+        token = _UNRECORDED.set(True)
+        try:
+            return read()
+        finally:
+            _UNRECORDED.reset(token)
+
+    @staticmethod
+    def recorded() -> bool:
+        """Whether this read asks for records (`again`)."""
+        return not _UNRECORDED.get()
+
     def get(self, kind: str, key: dict[str, Any], decode: Callable[[Any], Any] = freeze) -> Any:
-        """The record's value, immutable: from the cache, or read and `decode`d (by default frozen) and cached. A
-        record read from disk has its modification time set to now, unless this is a view that writes nothing."""
+        """The record's value, immutable: from the cache, or read and `decode`d (by default frozen) and cached; None in a
+        read that asks for none (`again`). A record read from disk has its modification time set to now, unless this is a
+        view that writes nothing."""
+        if _UNRECORDED.get():
+            return None
         key = self._keyed(kind, key)
         if key is None:
             return None
@@ -530,7 +556,7 @@ class DerivedIndex:
         lines and bytes counted in the file; a table row is one node and holds no address inside it. `UNREAD_NODES` for a
         file left out because it could not be read (`leftout.reading`)."""
         with reading(path, data):
-            return self._entry_addresses(registry, data, entry_id, key)
+            return self.again(reads_older(), lambda: self._entry_addresses(registry, data, entry_id, key))
         return UNREAD_NODES
 
     def _entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
@@ -567,7 +593,7 @@ class DerivedIndex:
         (`IN_FLIGHT`), never made twice. `UNREAD_ROWS` for a file left out because it could not be read
         (`leftout.reading`)."""
         with reading(registry.path, data):
-            return self.read_rows(data, registry)
+            return self.again(reads_older(), lambda: self.read_rows(data, registry))
         return UNREAD_ROWS
 
     def read_rows(self, data: bytes | None, registry) -> RowTable:
