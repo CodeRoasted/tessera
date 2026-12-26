@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers comes in after it (3b98e91d) | `--unread-3` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers came in after it, with its test | `--unread-3` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: held by order H25, 37 red tests written, no code | `--underscore-tests` |
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
@@ -79,6 +79,12 @@ documents.
    - Why together: they alone are compared with each other. The worst is then about 8 s, computed from the 31 s, not measured. GitLab's list still passes.
    - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
      list counts as one that cannot be read.
+
+2. **A damaged record of the index at the start of a Ledger.** Where Tessera's own record of an old file is damaged, the
+   start of a Ledger takes that file for one that nobody can read, refuses, and offers to move the horizon past it, which
+   frees the numbers that it states. The refusal and the horizon's line both warn of that. The repair is built
+   (`--unread-4`, b6c27297), 69 lines in five files of the core, with a red test, and no judge has read it.
+   Recommendation: after the release, since a record must be damaged first and the owner is warned; it stops nothing.
 
 ## Found beside the pieces, for after the release
 
