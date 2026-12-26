@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H26 and A7
+Orders read: up to H27 and A7
 
 # Epic: hostile files, for dev7
 
@@ -13,12 +13,12 @@ or makes a command write outside the clone.
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers came in after it, with its test | `--unread-3` |
-| 3 | Underscores and `find` | `find`: **closed**. Underscores: held by order H25, 37 red tests written, no code | `--underscore-tests` |
+| 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge at 9665feb0 for two places left (`brief --list`, the editor's brief); nine defects of the first closed; small repair at work | `--names-tests`, `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
-| 8 | The owner of a folder on Windows (H1) | held by order H25; its contract is written, nothing tried on Windows | |
+| 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -63,26 +63,9 @@ documents.
 
 ## Questions for the owner
 
-1. **A limit on the patterns of one list (H22, the owner's word).** The measures speak for another limit than 1,000
-   entries.
-   - Real lists, read on 2026-12-26 from 18 public projects of GitLab, since this session may read no other repository of
-     GitHub. The longest: `CODEOWNERS` of GitLab itself, 2,589 entries, 99,262 characters, the longest entry 117; then
-     `.gitignore` of GnuTLS, 960 entries, 20,925 characters; every other list has fewer than 200 entries.
-   - The worst text found, `include` against `exclude`: two lists of 100,000 characters cost about 11 s of processor
-     time, two of 200,000 about 43 s (one run each, extrapolated from 40 paths, on a loaded machine). A few long entries
-     cost as much as many short ones, so a limit on the count alone bounds nothing.
-   - Built, as a commit of its own that can go (`--list-limit`, 71bc5c2f): at most 128,000 characters in one list, refused
-     at its key, naming the list, its length and the limit. The worst pair then found costs 31 s of processor time, on a
-     machine at load 20.
-   - The Product Owner recommends it (H23, H24), with `include` and `exclude` of one storage counted together: being
-     changed so. It stays a commit of its own until the owner answers. The worst is measured once more on a quiet machine.
-   - Why together: they alone are compared with each other. The worst is then about 8 s, computed from the 31 s, not measured. GitLab's list still passes.
-   - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
-     list counts as one that cannot be read.
-
-2. **RUL-212 on Windows.** Its sentence says that a found knowledge folder is refused where it belongs neither to the
-   account nor to root. While piece 8 is held, no owner is asked on Windows; the guides say so, the ruling does not.
-   Recommendation: add "on Linux and macOS" to that sentence if piece 8 stays out of the release.
+None is open. Decided (H27): the limit of 128,000 characters on a list of patterns, `include` and `exclude` of one
+storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
+version after dev7; RUL-212 says "on Linux and macOS".
 
 ## Found beside the pieces, for after the release
 
