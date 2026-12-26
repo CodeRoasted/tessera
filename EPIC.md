@@ -62,7 +62,11 @@ documents.
 
 ## Questions for the owner
 
-None.
+1. **A limit on the patterns of one list.** The paths of a storage's `include` against the patterns of its `exclude` cost
+   the product of the two lists. 160 KB of them takes 1 to 3 s of processor time, 640 KB with one such text 14 s, so a
+   file of some megabytes holds a command for minutes. Recommendation: at most 1,000 patterns or paths in one list of
+   `registries.toml`, refused at its key past that. No project that was read for this epic comes near. It is a new rule
+   for users, so it waits for you; without it, the bound stands in the record as a limit.
 
 ## Found beside the pieces, for the owner
 
