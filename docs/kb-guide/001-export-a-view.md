@@ -82,13 +82,17 @@ and writes nothing. Run it before the first export of a view, and after you chan
 same plan as one JSON object.
 
 Before it writes the file of a view that withholds something, the export says what no policy hides (section 4.1). It
-then names what it does not refuse and your text may still show, each with its count of lines: a withheld file whose
-name a shown file's equals but for a `-` or a `_`, such as `audit_log.md` beside `audit-log.md`; and, under `redact`,
-each withheld title, and each withheld Address that your text holds with a letter joined to it, such as `ADR-1a`. Where
-it names one, at a terminal, it then asks `write the file? [y/N]`: on anything but `y` or `yes` it writes nothing and is
-refused `E-KB-CONFIRM`. With no terminal it says the same on standard error and writes. With `--json` the record holds
-it, in `notice` and `unrefused`, a list that is empty when nothing was seen, so a job can refuse by itself. Have a
-person read once what a job that publishes prints and the file it writes.
+then lists what your text may still show and the export does not refuse, each with its count of lines:
+
+- a withheld file whose name is a shown file's but for what parts its words: `audit_log.md` beside `audit-log.md`;
+- under `redact`, a withheld title of one word or written with other capitals, and the part of a title before its first
+  `:` when it holds two words or more;
+- under `redact`, a withheld Address with a letter joined to it, such as `ADR-1a`.
+
+At a terminal, if that list names anything, the export asks `write the file? [y/N]`. On anything but `y` or `yes` it
+writes nothing and is refused `E-KB-CONFIRM`. With no terminal it prints the same on standard error and writes. With
+`--json` the record holds the sentences in `notice` and the list in `unrefused`, empty when nothing was seen, so a job
+can refuse by itself. Have a person read once what a job that publishes prints and the file it writes.
 
 The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
 fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
@@ -137,13 +141,14 @@ What else the file tells depends on `dangling`:
   it is in the file, and so are the words of a link to it.
 - **Under `remove` and `allow`, an Address and a name you wrote stay too.** Under `allow`, each withheld Entry you cite
   by Address or by name also shows its title.
-- **`redact` misses some words.** It finds a title only as you wrote it, or as a slug: not one of one word, with other
-  capitals, with an ending, such as `Falcon Wings`, or with its accents dropped or its words joined, nor a part of one,
-  such as `how we pay` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a number
-  apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or text
-  inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, the part of a
-  title before its first `:` when it holds two words or more, `Acquire Initech` here, and each Address it saw with a
-  letter joined to it, such as `ADR-1a`, and on how many lines: read those lines yourself.
+- **`redact` misses some words.** It finds a title as you wrote it, or as a slug. It does not find:
+  - a title of one word, with other capitals, with an ending, such as `Falcon Wings`, with its accents dropped or its
+    words joined, or one the Entry had before; nor a part of a title;
+  - a number apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, or an Address with a letter joined
+    to it;
+  - the prefix of a withheld Registry, or text inside an image or an encoded link.
+
+  The plan and the export list some of these, with their counts (section 3): read those lines yourself.
 - **A path has forms that no policy finds**: one broken over two lines, and a last name that a shown file has too.
 - **No policy stops someone who hides a word on purpose.** The export helps an author who forgot, and a look-alike
   letter is enough to pass it.
@@ -230,11 +235,9 @@ Each place is listed with its Entry, its file and line or its field, and what wa
 - a line of a file: rewrite it;
 - the history, such as a retirement's reason: set `history = false`, or exclude the Entry;
 - the name of a shown Entry or of its file: rename it, or exclude the Entry. With `011-ci.md` withheld and
-  `011-ci-action.md` shown, the list says that `011-ci-action.md` holds `011-ci`, since the shown name tells the
-  withheld one. Every such file is listed at once, so you can rename or exclude them all before you run it again;
+  `011-ci-action.md` shown, the list says that `011-ci-action.md` holds `011-ci`. It names every such file at once;
 - the configuration: rewrite the line and land it, or leave the Registry out of the view. A Registry's path is changed
-  by `tessr registry move`, which moves its files too, and its key by no command. For the view's own name, `repository`
-  or `open`, rewrite the view.
+  by `tessr registry move`, its key by no command. For the view's name, `repository` or `open`, rewrite the view.
 
 `next:` gives the first place's way out. Do it, run its command, and go on until the plan lists no place. The export
 compares words and not their meaning, so it also refuses a line that only says where your rulings live: rewrite that

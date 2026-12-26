@@ -298,7 +298,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       `/v1/citers` answers it, in Unicode code points, sorted by their first column.
     - **What breaks without them.** Over an import, a brief by an ended name is refused where the clone answers it,
       a Global entry's brief carries no count of excluded files, and `citers` lists an outside citer with no range.
-  - **`recorded`**, on each root (AC-draft-dce5e6-1; decided, not built): the path its Ledger row records, whether or
+  - **`recorded`**, on each root (AC-draft-dce5e6-1): the path its Ledger row records, whether or
     not the tree holds a file there. It is whole, from the repository's root; for a row of a File registry it is that
     file's path, without the row's key; and it is `null` only where the row records no path. An Entry removed, retired
     or moved since has no `path` in the tree, or another one, and the residue gate reads for the recorded one too
@@ -345,7 +345,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   |---|---|
   | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members"}` |
   | `nodes.jsonl` | one line per node the view shows, and one per card `allow` keeps (section 2.5), in the graph's order: the graph's node fields, `text` replaced by `text_bytes`, its length in `text.md`; a section's `within` recomputed in the view's text; `equal_titles` cut to the entries the view shows |
-  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything (AC-326; decided, not built) |
+  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's, `null` while the view withholds anything (AC-326) |
   | `text.md` | every shown root's text as the view serves it, concatenated in node order, each root starting at the sum of the earlier roots' `text_bytes` |
 
   - `stamp`: `commit` (40 hex), `configuration` and `ledger_digest` as the graph gives them, `tessera_version`,
@@ -389,7 +389,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
     graph's `names` gives them (section 2.1), and `ended`, as the graph gives it: a name goes with its Entry's line,
     ended or not, so a withheld Entry's names are in no line. While `withholds` is `true`, `ended` is empty unless the
-    view's `history` is `true` (AC-569; decided, not built): a name a shown Entry no longer has is its history, as its
+    view's `history` is `true` (AC-569): a name a shown Entry no longer has is its history, as its
     last text is. The Global registry's `path` then names only its files that hold a shown Entry (same clause).
     Each item of `registries` holds `counter` as `kinds` gives
     it while `withholds` is `false` (section 2.6), and `null` otherwise, and the stamp holds `excluded_files` under the
@@ -470,7 +470,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       the index: one row per node the file holds, `| Address | Title | State | Lines of text.md | Cites |`, a
       section's lines inside its root's, a card's lines empty; then one row per foreign Citation, its root, the
       Address as written, its verdict and the commit it was judged at. Of the text a view cut, the paragraphs say, true
-      of each policy (AC-579; decided, not built): `where the view withholds something, a link may be its words alone,
+      of each policy (AC-579): `where the view withholds something, a link may be its words alone,
       an Address may be plain words, and [withheld] may stand for either`, the marker in backticks.
     - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
       agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
@@ -621,9 +621,6 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Citers from outside the view are never shown, under every policy.** A brief or a `citers` answer lists only
   citations that stand in shown text. A Citation from a withheld node, or from a file outside every Registry, would
   name a path, an Address and a title the view withholds.
-- **What the rest of this section says of the residue gate, of one title, of source coordinates, of the links that
-  `allow` and `redact` cut, is decided, not built**: AC-draft-dce5e6-1 states it, and the clauses so marked of AC-326,
-  AC-329, AC-330 and AC-569.
 - **Non-interference: what a view withholds changes no byte of its file** (AC-569). Two trees whose shown part is
   equal give files of equal bytes, or the export is refused, outside the stamp's `commit`, `configuration`,
   `committed` and `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served
@@ -1135,7 +1132,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     Registry is the absent Registry above, where a clone says that it is a path and names grep, which has nothing
     to search over an import.
   - **A hit in a file whose view withholds anything** has `lines` `null`, as every `resolve` of that file has (section
-    2.5; AC-569; decided, not built). The command prints its path alone. The order of the hits is the served text's.
+    2.5; AC-569). The command prints its path alone. The order of the hits is the served text's.
   - Each of the first two is a stated difference, set aside by the equality of AC-506.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
   the sentence "its text is not in this knowledge base", `list` lists it with its state, and the hint names it by its
@@ -1389,7 +1386,7 @@ import them into the engine of a knowledge folder.
     `E-KB-SCOPE`, its `next:` `tessr system fetch`: an access failure is never an error to a fetch (ADR-33.2.3), so a CI
     job that cannot read the foreign repository would publish, green, a file whose foreign citations can never bind; a
     view that does not need them takes the scope out of `open`.
-  - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1; decided, not built). The export of
+  - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1). The export of
     a view that withholds anything, once nothing refuses it and before it writes, prints a notice of two sentences, then
     the list of section 2.5 where it is not empty, under
     `withheld titles, addresses and files the text may still show:`, one line each, indented by two blanks, its three
