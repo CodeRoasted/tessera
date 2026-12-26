@@ -14,6 +14,7 @@ import pytest
 
 from support.rewritten import CITING, DEC_1, KEEP, NOTES, STALE, UNHOOKED, anchor, kept, listing, moved
 from support.strangers import Bench, shown
+from support.world import write_lf
 
 HEADER = "Squashed commit of the following:\n"
 MOST = 32
@@ -102,7 +103,7 @@ def test_of_the_commits_that_the_clone_lacks_five_are_named(world, count, more):
     lost = [f"{number}" * 40 for number in (7, 3, 9, 1, 5, 2, 8)[:count]]
     old = bench.squashed()
     text = bench.here.repo / ".git/SQUASH_MSG"
-    text.write_text(text.read_text("utf-8") + listed(*lost).removeprefix(HEADER), "utf-8")
+    write_lf(text, text.read_text("utf-8") + listed(*lost).removeprefix(HEADER))
     named, = [line for line in shown(bench.tessr("check", "--tree", "staged", code=1)) if "notice[squash]" in line]
     opened = "tessr: notice[squash]: this squash lists " + ", ".join(one[:12] for one in lost[:5]) + more
     assert named.startswith(opened) and "which this clone does not hold: what it moved in the citations of" in named, named
@@ -127,7 +128,7 @@ def test_a_message_that_opens_as_a_squash_does_takes_no_finding_away(world):
     code, plain = verdict(bench)
     assert code == 1 and {code for code, *_ in plain} == {"E-CITE-STALE", "E-CITE-UNKNOWN"}, plain
     for commits in ((wrote,), ("f" * 40,), (wrote, "f" * 40), (wrote, bench.here.at("HEAD~"))):
-        message.write_text(listed(*commits), "utf-8")
+        write_lf(message, listed(*commits))
         told, found = verdict(bench)
         assert told >= code and set(plain) <= set(found), (commits, found)
 
@@ -166,7 +167,7 @@ def test_a_line_whose_address_holds_nothing_stays_refused_beside_such_a_message(
     message.unlink(missing_ok=True)
     code, plain = verdict(bench)
     assert code == 1 and [place for _, place, *_ in plain] == ["notes.md:1:9"], plain
-    message.write_text(listed(wrote), "utf-8")
+    write_lf(message, listed(wrote))
     told, found = verdict(bench)
     print(plain, found)
     assert told >= code and [place for _, place, *_ in found] == ["notes.md:1:9"], found
@@ -176,7 +177,7 @@ def test_a_line_whose_address_holds_nothing_stays_refused_beside_such_a_message(
 
 def _linked(path, bench) -> None:
     aside = bench.here.repo.parent / "aside"
-    aside.write_text(path.read_text("utf-8"), "utf-8")
+    write_lf(aside, path.read_text("utf-8"))
     path.unlink()
     path.symlink_to(aside)
 

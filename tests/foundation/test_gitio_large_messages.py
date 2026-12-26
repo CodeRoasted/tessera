@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import SRC, run_bounded
+from support.world import SRC, run_bounded, write_lf
 
 COMMITS, SIZE = 24, 12_000_000
 """Messages of one letter: git packs all of them in a few hundred kilobytes."""
@@ -31,8 +31,8 @@ def peak(world, name: str, size: int) -> int:
     assert run_bounded(["git", "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet"], cwd=repo, env=world.env,
                        input=stream, capture_output=True).returncode == 0
     commits = world.git(repo, "for-each-ref", "--format=%(objectname)", "refs/heads/b*").split()
-    (repo / ".git/SQUASH_MSG").write_text("Squashed commit of the following:\n" + "".join(
-        f"\ncommit {commit}\n\n    work\n" for commit in commits), "utf-8")
+    write_lf(repo / ".git/SQUASH_MSG", "Squashed commit of the following:\n" + "".join(
+        f"\ncommit {commit}\n\n    work\n" for commit in commits))
     done = run_bounded([sys.executable, "-c", READER, str(repo)], cwd=repo, env={**world.env, "PYTHONPATH": str(SRC)},
                        capture_output=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr[-2000:]

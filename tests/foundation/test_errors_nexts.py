@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from support.nextsources import Exemption, Leak, Sources
+from support.world import write_lf
 
 ROOT = Path(__file__).resolve().parents[2]
 ANY = r".*"
@@ -101,8 +102,8 @@ PASSED = {
 def planted(tmp_path: Path, text: str) -> list[Leak]:
     package = tmp_path / "src/tessr"
     (package / "foundation").mkdir(parents=True)
-    (package / "foundation/errors.py").write_text(ERRORS, "utf-8")
-    (package / "planted.py").write_text(OPENING + textwrap.dedent(text), "utf-8")
+    write_lf(package / "foundation/errors.py", ERRORS)
+    write_lf(package / "planted.py", OPENING + textwrap.dedent(text))
     return sorted(leak for leak in Sources(tmp_path).found()[1] if leak.path.endswith("planted.py"))
 
 

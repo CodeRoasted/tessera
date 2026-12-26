@@ -52,7 +52,7 @@ def _ended() -> float:
 
 def _engine(repo: Path) -> int:
     pid = json.loads((repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
-    os.kill(pid, 0)
+    assert Path(f"/proc/{pid}").is_dir(), "no engine serves the clone"
     return pid
 
 
