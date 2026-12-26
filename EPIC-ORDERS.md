@@ -97,6 +97,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - E9. An address with a letter joined to it, under `redact`: accepted as you say, no refusal. But it is what E6's list is
   for: where a withheld address stands so in the text, it is listed with the titles of one word, and the question is
   asked: a doubt is shown to a person, not only written in a record.
+- E10. Two files whose names differ by `-` and `_`: accepted, listed as E9. And for all that follow: where a withheld
+  thing may stand in the text and a refusal would hit honest names, no refusal, one line in E6's list, one sentence in
+  the record. Decide such a case alone by that rule, and note it: ask me only where something certain would go out.
 
 ## Citations of another project
 
