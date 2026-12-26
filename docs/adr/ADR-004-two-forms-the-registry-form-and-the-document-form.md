@@ -23,7 +23,7 @@ Tessera must work on their documents as they are, without guessing.
       word's first 60 characters. A character is a Unicode code point, under either slug policy. A cut that leaves
       digits alone is written as an all-digit slug is, `h` first, within the 60.
       - **Only the file name is cut.** A heading's slug, a declared name's key and the Entry's title stay whole, so
-        no Address changes.
+        no Address changes. An Address has a bound of its own, 255 characters for a slug (ADR-draft-32c1f8-13.2.2).
       - **Only a name Tessera renders from a title**: a mint, a draft given its number, a move to a template that
         adds `{title}`, a rename `tessr setup detect` proposes from a heading. A title field carried over from an existing name is kept as it is, and no existing file is
         renamed: a name longer than the cap parses as before.

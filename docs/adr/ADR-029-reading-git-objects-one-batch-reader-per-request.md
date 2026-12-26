@@ -418,8 +418,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
 - **A record that stops the engine is made again.** A record can be whole and still wrong, as one written when git read
   a damaged file. A read that ends in a defect of the engine may have met one. So the engine deletes the Derived index
   and what it remembers of it, says so in its log, and answers the read again, once. If the second run fails too, the
-  index was not the cause: the request is `E-ENGINE-INTERNAL`, save where one file of the Citation scope is the cause
-  (ADR-draft-32c1f8-13.2.5), and this engine deletes the index for a defect no more.
+  index was not the cause: the request is `E-ENGINE-INTERNAL`, save where one file, or an older version of one, is the
+  cause (ADR-draft-32c1f8-13.2.5), and this engine deletes the index for a defect no more.
   After a side effect that ends in a defect, the engine deletes the index in the same way, and never runs the side
   effect again.
 - **Where the engine asks for a base, it asks `merge-base` for all of them** (`--all`), and takes the one with the
