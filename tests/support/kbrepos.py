@@ -145,6 +145,17 @@ def foreign(scope: str, cited: str) -> str:
     return f"{scope}{SEP}{cited}"
 
 
+def settled(root: Path) -> None:
+    """Returns once no engine start of the commands of the sandbox at `root`, a `Sandbox` or a `World`, is in flight
+    (`starts_in_flight`). A client whose engine does not answer within 2 s, as on a loaded machine, starts another, which
+    ends where it finds the lock held: one still on its way when the first is stopped finds the lock free, and serves in
+    its place."""
+    until = time.monotonic() + WAIT_SECONDS
+    while starting := starts_in_flight(root / "engine-starts"):
+        assert time.monotonic() < until, f"engine starts {starting} still in flight"
+        time.sleep(0.01)
+
+
 @dataclass
 class Sandbox:
     """A directory of bare remotes and clones, every process run with the same pinned environment; `clones` the
@@ -202,18 +213,9 @@ class Sandbox:
         answer = json.loads(self.tessr(clone, "system", "graph", "--tree", commit, "--json").stdout)
         return json.dumps(answer, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
 
-    def settled(self) -> None:
-        """Returns once no engine start of this sandbox's commands is in flight (`starts_in_flight`). A client whose engine
-        does not answer within 2 s, as on a loaded machine, starts another, which ends where it finds the lock held: one
-        still on its way when the first is stopped finds the lock free, and serves in its place."""
-        until = time.monotonic() + WAIT_SECONDS
-        while starting := starts_in_flight(self.root / "engine-starts"):
-            assert time.monotonic() < until, f"engine starts {starting} still in flight"
-            time.sleep(0.01)
-
     def stop(self) -> None:
         """Every engine this sandbox's commands started, stopped as `tessr system engine stop` stops it."""
-        self.settled()
+        settled(self.root)
         for clone in self.clones:
             if (clone / ".git").exists():
                 self.run(clone, [*TESSR, "system", "engine", "stop"], check=False)
