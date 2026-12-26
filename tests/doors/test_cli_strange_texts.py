@@ -181,16 +181,18 @@ required = true
 """
 
 
-@pytest.mark.parametrize("syntax, shown", [("{label}. ", '"<label>. "'), ("Partie {label} \u2014 ", None), ("\u00a7{label} \u2014 suite ", None)],
-                         ids=["plain", "a-word", "words"])
-def test_the_syntax_of_a_label_that_a_next_does_not_repeat_is_named_above_it(world, syntax, shown):
+@pytest.mark.parametrize("syntax, shown", [
+    ("{label}. ", '"<label>. "'), ("({label}) ", '"(<label>) "'), ("Partie {label} \u2014 ", None), ("\u00a7{label} \u2014 suite ", None),
+    ("{label}: ", None), ("{label}; ", None), ("{label} \u2014 ", None),
+], ids=["plain", "between-marks", "a-word", "words", "colon", "semicolon", "dash"])
+def test_the_syntax_of_a_label_stands_in_a_next_where_it_is_plain_and_else_above_it(world, syntax, shown):
     # refs: ADR-26.2.24.14, AC-49
-    """An honest syntax, with the dash that a French title takes: its reader still has to learn what to write."""
+    """An honest syntax, with the dash that a French title takes: its reader still has to learn what to write. What stands
+    around the label is a text as any other, with a letter or with none."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\n## Two\n\nBody.\n"}, LABELLED.replace("{SYNTAX}", syntax))
     error, = errors(world, repo, "E-FORM-LABEL")
     if shown is not None:
-        assert shown in error["next"], error
+        assert error["next"] == f"write the label as {shown} (number) in this heading", error
     else:
-        written = [part for part in re.split(r"\{label\}", syntax) if part.strip()]
-        above = f"{error['message']}; {error['expected']}; {error['found']}"
-        assert all(part.strip() in above or part.strip() in error["next"] for part in written), error
+        assert error["next"] == "write the label as the syntax named above (number) in this heading", error
+        assert f'"{syntax}"' in f"{error['message']}; {error['found']}", error

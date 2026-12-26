@@ -5,6 +5,7 @@ reader is proven first on planted lines."""
 from __future__ import annotations
 
 import functools
+import gc
 import textwrap
 import time
 from pathlib import Path
@@ -73,7 +74,11 @@ EXEMPTIONS: tuple[Exemption, ...] = (
      r"document|typed|rule\['values'\]|self\.plain|self\.told(\(\))?|row\.names\[0\]\.name|json\.dumps\(value, ensure_ascii=False\)|"
      r"git\.promisors\(\)|remotes|allocator\.get\('remote'\)|what|_plans\(.*\)|renamed\(.*\)|stated\.template|command",
      "a value that a helper writes before or after this place, or one of the templates of a closed list"),
-    (ANY, r"then|undo|otherwise|asks|rerun|given|route|brought\(.*\)|(query|request|replace\(request, also=\(\)\))\.command\(.*\)|"
+    (r"src/tessr/(citations/check\.py:out_of_operation|foundation/landing\.py:(finish|unmarked))", r"operation|option",
+     "the name of the git operation under way, or an option of `git update-index`: one of a closed list of ours"),
+    (r"src/tessr/(citations/find\.py:_cited|registries/converge\.py:prefix_error)", r"name\(.*\)|guard\.table",
+     "a value that a helper writes, given to the function in `name`, or kept in the Guard by `declaring_table`"),
+    (ANY, r"landing|then\.partition\(AGAIN\)\[2\]|then|undo|otherwise|asks|rerun|given|route|brought\(.*\)|(query|request|replace\(request, also=\(\)\))\.command\(.*\)|"
           r"(proposal|root)\['command'\]|items\[name\]\[1\]|held\[0\]|outside\[citation\]\[1:\]|lists\[.*\]",
      "a command or words of ours, whose own values are read where they are written"),
 )
@@ -82,8 +87,14 @@ EXEMPTIONS: tuple[Exemption, ...] = (
 @functools.cache
 def read() -> tuple[Sources, int, dict[Leak, str], float]:
     began = time.process_time()
-    sources = Sources(ROOT, EXEMPTIONS)
-    count, leaks = sources.found()
+    collecting = gc.isenabled()
+    gc.disable()  # a million nodes that all stay: a collection finds nothing, and there would be many
+    try:
+        sources = Sources(ROOT, EXEMPTIONS)
+        count, leaks = sources.found()
+    finally:
+        if collecting:
+            gc.enable()
     return sources, count, leaks, time.process_time() - began
 
 
@@ -120,6 +131,9 @@ REFUSED = {
     "through-a-method": ('class Reading:\n    def refuse(self, found: str, next: str):\n'
                          '        return fail("E", "a", "b", "c", found, next)\n\ndef f(reading, key: str):\n'
                          '    return reading.refuse("d", f"remove {key}")\n', 7, "key"),
+    "in-a-pair-of-a-method": ('class Bringing:\n    def opening(self, key: str) -> tuple[str, bool]:\n'
+                              '        return f"add {key}", True\n\ndef f(found, key: str):\n    said, whole = found.opening(key)\n'
+                              '    return {"next": f"{said} now"}\n', 4, "key"),
     "after-a-closed-list": ('WORDS = ("a", "b")\n\ndef f(key: str):\n    if key in WORDS:\n        return {"next": f"move {key}"}\n'
                             '    return {"next": f"remove {key}"}\n', 7, "key"),
     "given": ('def f(finding, folder):\n    return replace(finding, next=f"look at {folder}")\n', 3, "folder")}

@@ -56,6 +56,8 @@ class Module:
     constants: dict[str, ast.expr] = field(default_factory=dict)
     imports: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     """By name here: the module, and the name in it, None for the module itself."""
+    nodes: list[ast.AST] = field(default_factory=list)
+    """Each call, dictionary, assignment and function of the tree, in the order of one walk of it."""
 
 
 @dataclass
@@ -78,14 +80,19 @@ def written(leaks: Iterable[Leak]) -> tuple[Leak, ...]:
     return tuple(replace(leak, written=True) for leak in leaks)
 
 
-def own(node: ast.AST) -> Iterator[ast.AST]:
-    """The nodes of a function, those of the functions and classes in it left out."""
-    todo = list(ast.iter_child_nodes(node))
-    while todo:
-        each = todo.pop()
-        yield each
-        if not isinstance(each, (*Function, ast.ClassDef, ast.Lambda)):
-            todo.extend(ast.iter_child_nodes(each))
+CONTEXT = (ast.expr_context, ast.operator, ast.cmpop, ast.unaryop, ast.boolop)
+"""The nodes that hold nothing, one of each shared by a whole tree."""
+
+
+def under(node: ast.AST) -> list[ast.AST]:
+    """The nodes right under `node`, as `ast.iter_child_nodes` gives them, less those of `CONTEXT`."""
+    out = []
+    for value in node.__dict__.values():
+        if isinstance(value, list):
+            out += [each for each in value if isinstance(each, ast.AST) and not isinstance(each, CONTEXT)]
+        elif isinstance(value, ast.AST) and not isinstance(value, CONTEXT):
+            out.append(value)
+    return out
 
 
 class Sources:
@@ -102,6 +109,8 @@ class Sources:
         self.numbered: dict[str, bool] = {}
         """By name of a class's field, whether each class that has one says that it is a number."""
         self.parents: dict[int, ast.AST] = {}
+        self.below: dict[int, list[ast.AST]] = {}
+        """By node, those right under it."""
         self.bound: dict[int, dict[str, list[tuple[ast.expr, str]]]] = {}
         self.known: dict[tuple, tuple[Leak, ...]] = {}
         self.reading: set[tuple] = set()
@@ -120,9 +129,14 @@ class Sources:
         module = Module(name, shown, ast.parse(path.read_text("utf-8")))
         self.modules[name] = module
         package = parts[:-1]
-        for node in ast.walk(module.tree):
-            for child in ast.iter_child_nodes(node):
+        walked: list[ast.AST] = [module.tree]
+        for node in walked:
+            children = self.below[id(node)] = under(node)
+            for child in children:
                 self.parents[id(child)] = node
+            walked += children
+            if isinstance(node, (ast.Call, ast.Dict, ast.Assign, *Function)):
+                module.nodes.append(node)
             if isinstance(node, ast.ImportFrom):
                 start = package[:len(package) - node.level + 1] if node.level else []
                 source = ".".join([*start, *([node.module] if node.module else [])])
@@ -149,8 +163,15 @@ class Sources:
                 module.constants[node.target.id] = node.value
 
     def _own(self, node: ast.AST) -> list[ast.AST]:
+        """The nodes of a function, those of the functions and classes in it left out."""
         if id(node) not in self.within:
-            self.within[id(node)] = list(own(node))
+            held, todo = [], list(self.below[id(node)])
+            while todo:
+                each = todo.pop()
+                held.append(each)
+                if not isinstance(each, (*Function, ast.ClassDef, ast.Lambda)):
+                    todo += self.below[id(each)]
+            self.within[id(node)] = held
         return self.within[id(node)]
 
     # -- names ------------------------------------------------------------------------------------------------------------
@@ -369,6 +390,9 @@ class Sources:
         if whole == "is" and isinstance(value, ast.Tuple) and len(value.elts) > int(at):
             return self._through(node, scope, value.elts[int(at)], there)
         found = self._function(value.func, there) if isinstance(value, ast.Call) else None
+        if found is None and isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute) \
+                and value.func.attr not in KNOWN and len(self.methods.get(value.func.attr, ())) == 1:
+            found = self.methods[value.func.attr][0]
         if whole == "is" and isinstance(found, tuple):
             around, function = found
             inner = Scope(around.module, function, around if around.node is not None else None, around.owner)
@@ -504,9 +528,9 @@ class Sources:
     def _calls(self, function: ast.AST) -> list[tuple[Module, ast.Call]]:
         if self.asked is None:
             self.asked = {}
-            names = {each.name for module in self.modules.values() for each in ast.walk(module.tree) if isinstance(each, Function)}
+            names = {each.name for module in self.modules.values() for each in module.nodes if isinstance(each, Function)}
             for module in self.modules.values():
-                for call in ast.walk(module.tree):
+                for call in module.nodes:
                     if isinstance(call, ast.Call):
                         name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
                         name = module.imports.get(name, (None, name))[1] if isinstance(call.func, ast.Name) else name
@@ -634,7 +658,7 @@ class Sources:
         """Each expression that becomes a `next:`: that of a finding, of a refusal, of a field of an answer, and of a line
         printed."""
         for module in self.modules.values():
-            for node in ast.walk(module.tree):
+            for node in module.nodes:
                 if isinstance(node, ast.Call):
                     name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
                     if isinstance(node.func, ast.Name) and name in module.imports:
@@ -667,7 +691,7 @@ class Sources:
         for module in self.modules.values():
             if module.name == ERRORS:
                 continue
-            for node in ast.walk(module.tree):
+            for node in module.nodes:
                 if isinstance(node, Function) and ast.unparse(node.returns or ast.Constant("str")).strip("'") in ("str", "str | None", "list[str]") \
                         and (node.name.endswith(("_next", "_route", "_nexts")) or node.name in ("remedy", "next")):
                     count += 1

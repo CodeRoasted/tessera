@@ -216,7 +216,7 @@ HOSTILE = (f"{MARK}: {MARK} sync; {MARK}", f'{MARK}" {MARK}; {MARK} "{MARK}', f"
            f"{MARK}\x1b[2J {MARK}", f"{MARK}\u201d {MARK}; {MARK}")
 _QUOTED = re.compile(r"""\"[^"$`\\!]*\"|(?<!\w)'(?:[^']|'"'"')*'""")
 """A quoted text: an apostrophe right after a letter is that of a word of ours, and opens none."""
-_CLAUSE = re.compile(r"; |: | && |, then ")
+_CLAUSE = re.compile(r"; or |; |: | && |, then ")
 VERBS = ("tessr", "git", "mv", "mkdir", "rm")
 
 
