@@ -18,7 +18,7 @@ from ..foundation.wire import REGISTRIES_FILE
 
 FOLDERS_OWN = ("readme", "index", "_index")
 """The names, less their extension, of the file a host shows for its folder: every folder's file has one."""
-OWN_FOLDER = re.compile(r"\{n\b")
+OWN_FOLDER = re.compile(r"\{(?:n|title)\b")
 """What makes a folder of a file-name template one Entry's own."""
 
 Path = tuple[tuple[str, ...], ...]
