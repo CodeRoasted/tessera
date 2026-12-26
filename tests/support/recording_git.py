@@ -15,10 +15,11 @@ import json
 import os
 import shutil
 import sys
+from collections import Counter
 from pathlib import Path
 
 from support.appending import APPEND
-from support.world import write_lf
+from support.world import run_bounded, write_lf
 
 SHIM = APPEND + """import json, os, subprocess, sys
 _append({log!r}, json.dumps(sys.argv[1:]) + "\\n")
@@ -102,3 +103,25 @@ def marked(command: list[str], operand: str) -> str | None:
     if any(arg.startswith("-") for arg in command[at + 2:]):
         return f"an argument after {operand!r} begins with - in {command}"
     return None
+
+
+def by_git(here, name: str = "recording") -> Path:
+    """Every git the hooks and the engine of `here` run from now on, recorded in the file returned."""
+    env, log = recording(here.world, name)
+    programs = here.world.root / f"{name}-programs"
+    programs.mkdir()
+    real = Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout.strip())
+    for program in real.iterdir():
+        if program.name != "git":
+            (programs / program.name).symlink_to(program)
+    shutil.copy(here.world.root / name / "git", programs / "git")
+    here.world.env.update(env)
+    here.env["GIT_EXEC_PATH"] = str(programs)
+    assert here.tessr("system", "engine", "stop").code == 0
+    return log
+
+
+def subcommands(log: Path) -> Counter:
+    """The git processes recorded, by subcommand; git's own upkeep aside, which it runs or not by its own count."""
+    found = [argv[at] for argv in recorded(log) if (at := subcommand_at(argv)) is not None]
+    return Counter(name for name in found if name not in ("maintenance", "gc"))

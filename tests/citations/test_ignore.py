@@ -318,7 +318,7 @@ def test_ac122_nothing_but_an_entry_silences_check(world, tmp_path):
     from tessr.doors.cli import _parser
     options = _parser().commands["check"].options
     assert sorted(options) == sorted(["--changed", "--code", "--color", "--debt", "--fetched", "--json", "--path",
-                                      "--propose", "--tree", "--verbose", "-h", "--help"]), options
+                                      "--propose", "--tree", "--verbose", "--was", "-h", "--help"]), options
     repo = history_repo(world, listed=None)
     attempts = {"TESSR_IGNORE": "1", "TESSERA_IGNORE": "1", "TESSR_ON_FINDINGS": "report",
                 "TESSERA_ON_FINDINGS": "report", "INPUT_ON-FINDINGS": "report", "TESSR_NO_FAIL": "1"}

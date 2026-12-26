@@ -465,6 +465,8 @@ class Versions:
 
 
 WRITES = re.compile(_SECTION)
+OWN_WORD = "add to this line a word that no such line holds"
+"""The answer that keeps a line as written: it is then alike to none, and its author's own."""
 MERGED = "merged"
 """What a question of a merge in progress lasts from, once that merge is a commit and a repair of it is read."""
 
@@ -802,8 +804,7 @@ def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnost
     return Diagnostic("E-CITE-STALE", citation.location,
                       f'{_is(address, title)} now, and in HEAD this line cites "{was}", which is at {to} now: nothing '
                       "tells which one it means", to, address,
-                      f'if you meant "{was}": write {to}; if you meant "{title}": add to this line a word that no such '
-                      "line holds", path=citation.path)
+                      f'if you meant "{was}": write {to}; if you meant "{title}": {OWN_WORD}', path=citation.path)
 
 
 def waits(citation: Citation, to: str, line: int) -> Diagnostic:
