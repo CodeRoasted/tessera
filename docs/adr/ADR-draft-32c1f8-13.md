@@ -108,7 +108,9 @@ UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
 Every TOML file that `tessr` reads goes through one function. It has one refusal for a file that does not parse,
 `E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
 another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key. So is a
-string that holds a control character (Unicode's Cc).
+string that holds a control character (Unicode's Cc) other than a tab, a line feed or a carriage return. In a string
+that names something for git or for the disk, or that is matched against such a name, those three are refused too. A
+stricter rule of a key stands, such as that of a title (UGD-15.7).
 
 ### 2.5. A failure to read one file is that file's
 
