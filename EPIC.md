@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H28 and A7
+Orders read: up to H28 and A8
 
 # Epic: hostile files, for dev7
 
@@ -12,11 +12,11 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers came in after it, with its test | `--unread-3` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; two lines came in after it, each with its test. A run of four whole test directories was stopped at 47 % (A8) with 13 failures whose names it did not give: the whole run at the end must give them | `--join-2` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | its second judge's defects are repaired (`--writes-3`, 54a7dfb1), 129,000 more swaps with nothing outside; before its judge, on what changed alone | `--writes-3` |
-| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge for two places left (`brief --list`, the editor's brief); small repair at work, its red tests written | `--names-tests`, `--names-3` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: being carried onto main 51d66bde with its last repairs, documents and tests; then its judge | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
@@ -139,6 +139,6 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 1. **Piece 7 lands first, alone (H28)**: `--next-lines`, from main 51d66bde. Not ready. When its judge closes it: commits
    grouped, one whole run, its own page, and a line here for the pull request that the Product Owner opens.
-2. The rest (A7): `--join-2` holds pieces 2 and 4 (their tests together: 247 passed), the limit on lists and main
-   d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 5, then 6. Then the commits grouped, one whole
-   run, the owner's page.
+2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-2` (c1140b97) holds pieces 2 and 4, the limit
+   on lists and main d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 5, then 6. Then the commits
+   grouped, one whole run, the owner's page.
