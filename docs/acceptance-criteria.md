@@ -17725,10 +17725,11 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   joined by a merge made from either side, the staged tree and the commit it becomes give the same verdicts, but on a
   branch older than the adoption (below). No list ends wrong with nothing asked, and `tessr fix` moves no right row, but
   in four cases. The merge's author made a line from the Address of one side and the words of the other, and it has the
-  bytes of the other side's own line, as it was or as repaired. One side repaired a line, then wrote it for another
-  section in the bytes it had where the two sides parted, and git took the other side's. Both sides rewrote a list, and
-  git joined their rows. The merge's author mixed by hand the rows of two sides that each moved items, and answered a
-  question on one of them. Blame's answer, where it is kept, is the one the whole history gives.
+  bytes of the other side's own line, as it was or as repaired, all its Addresses or some. One side repaired a line,
+  then wrote it for another section in the bytes it had where the two sides parted, and git took the other side's. Both
+  sides rewrote a list, and git joined their rows. The merge's author mixed by hand the rows of two sides that each
+  moved items, and answered a question on one of them. Blame's answer, where it is kept, is the one the whole history
+  gives.
 - **A branch older than the adoption.** `main` declares the Registry, inserts `New.` and repairs rows 1, 2 to 2, 3; a
   branch forked before adds a row 3 for `Gamma.`. Merged on `main` with rows 2, 3, 3, the two rows 3 are asked about,
   staged and committed. Merged on the branch, the staged tree gives exit 0, and the commit asks about both.

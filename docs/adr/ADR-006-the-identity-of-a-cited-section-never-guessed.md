@@ -208,8 +208,8 @@ stopped for editing a section nobody cites.
     - **A question about rows is answered in part.** The rows left are read again, and can read as repaired, or as they
       were.
     - **The author of a merge writes the Address of one side with the words of the other,** and the line has the bytes
-      of the other side's own, as it was or as repaired. It is read as that side's. A question there would also meet
-      lines rightly repaired in a merge. It ended wrong in 3 lists of 2,009 merges drawn.
+      of the other side's own, as it was or as repaired, all its Addresses or some. It is read as that side's. A
+      question there would also meet lines rightly repaired in a merge. It ended wrong in 3 lists of 2,009 merges drawn.
     - **Git drops a choice in a merge.** One side repairs a line, then its author writes it for another section, in the
       bytes that it had where the two sides parted. Git sees no change on that side and takes the other one's repair
       with no conflict. The line reads as that other side's, and `tessr fix` follows its section. Both sections are
@@ -372,8 +372,12 @@ stopped for editing a section nobody cites.
         green.
       - Two versions of which one is of no proven section count as two.
     - **Only a line that a commit brings.** Git brings back committed lines alone. A line not yet committed is compared
-      with O's last text, whether `SQUASH_MSG` or `--was` tells O, and is the author's writing where it differs. A
-      squash writes O's last tree, so it brings nothing back.
+      with O's last text, whether `SQUASH_MSG` or `--was` tells O, and is the author's writing where it differs, but for
+      the line below. A squash writes O's last tree, so it brings nothing back.
+    - **A line repaired in a squash can have the bytes of `HEAD`'s line.** Where `HEAD`'s line cites a section that has
+      moved since, and O's line, repaired, cites another at the Address now written, nothing tells which one is there.
+      So `check` asks, with the question of a line with no other alike (above), and `tessr fix` leaves it. Without the
+      question, a second `tessr fix` moved a right line.
     - **The file is read under each name it had**: in N, in O, and in each commit where O's own history leaves the one N
       holds. A file that the other side renamed is so found under its earlier name.
     - **Where O holds lines of that shape, but another number of them**, more is asked: every line of the shape is that
