@@ -721,8 +721,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     No place is a hit inside a longer shown path, or that path's last name, written whole, each with its extension or
     without: `2026.notes.md` shown is no hit of `notes.md`. Where the withheld last name tells, only whole components of
     that path shield it, the shown side's own folder or file: `001-acquire-initech.md` is a hit in a shown
-    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown
-    heading has that anchor. The configuration file, which declares a Registry's own names, is no withheld path.
+    `docs/adr/draft-001-acquire-initech.md`. Nor is a page or a slug just after a `#`, where a shown heading, or a
+    section title that a shown Registry declares, has that anchor. The configuration file, which declares a Registry's
+    own names, is no withheld path.
   - **A title has two slugs, and both are read**, here and under `redact`: Tessera's (UGD-8), unless it is the
     `section` of a title that gives none, and the anchor GitHub gives a heading (ADR-8.2). `Décision d'achat` is
     `decision-d-achat` and `décision-dachat`, and a reader of the text may have copied either.
@@ -731,15 +732,17 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       each former one.
     - *Each name* of a withheld Global entry, an ended one included, and its slugs as anchors alone.
     - *The title* of each other withheld Entry, and of each withheld section of a shown one, in each of its readings
-      that holds two words or more and is no shown node's title, with the slugs of that reading. A slug of one word
-      is read as an anchor alone: GitHub's of `Node.js` is `nodejs`, and of `I/O` is `io`, which are words. An
-      Entry the tree no longer holds has its `last_title` (section 2.1).
+      that holds two words or more and is no shown node's title; and the slugs of each reading that is no shown node's
+      title, of one word too. A slug of one word is read as an anchor alone, `#wedgewood` for `Wedgewood`: GitHub's of
+      `Node.js` is `nodejs`, and of `I/O` is `io`, which are words. An Entry the tree no longer holds has its
+      `last_title` (section 2.1).
     - *A Registry the view shows nothing of*: its title as a title, and as a page its key, and its folder, where it is
       stored in one. Written whole, a longer title, key or folder of a shown Registry is no hit of one:
       `User guide in depth` does not say `User guide`.
-    - An Address or a name written after `::` is another repository's, and no hit, unless the scope before it is this
-      one's. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address first
-      (ADR-23.2.3).
+    - An Address or a name written after `::` is another repository's, and no hit, unless the scope before it, the
+      longest run there of ASCII letters and digits, `.`, `_` and `-`, is this one's, as in `計画catalogue::ADR-1` where
+      that is `catalogue`. A name that starts an Address, `ADR` in `ADR-5`, is no hit: the grammar reads the Address
+      first (ADR-23.2.3).
     - A longer shown name, written whole and in its own case, is that name: `Entry shape` shown is no hit of `Entry`
       withheld, as the Citation grammar reads it. It shields a withheld title as it does a name, and no slug.
   - **What the file says of itself is no hit.** A name or a title that is, whole, one of these is not looked for: the
