@@ -17665,6 +17665,7 @@ the clock, so the load of the machine does not decide the verdict.
 - **The same texts as** a document of a directory Registry, a File registry of heading rows with an Entry shape, the
   Lexicon, and a file that is not markdown, for `tessr check`.
 - **In TOML**: keys, tables, arrays, strings and comments, in `.tessera/registries.toml` and in `.tessera/ignore.toml`.
+  One pair is left out: a long `include` beside a long `exclude` in one storage, which costs the product of the two.
 - **In `.tessera/moves`**: lines of each kind, those that name one Address among them.
 - **In a Ledger**: a counter commit whose files hold as many lines, or as long a line, as fill them.
 

@@ -46,7 +46,8 @@ since its Ledger was never fetched.
   for a markdown file, a file read whole, a TOML file, the Moves file, a Ledger's files. A markdown line costs at
   most its length and its depth, which section 2.1 bounds.
 - **A pattern** of the configuration is matched against a path in time bounded by the product of their lengths, with no
-  backtracking.
+  backtracking. So is a list of patterns. The paths of a storage's `include` are each matched against the patterns of
+  its `exclude`, so that pair costs the product of the two lists, and the eight times above do not hold for it.
 - **The answer** is linear too. What several items of one answer would each say of one line, the first of them says, in
   line and column order. Each later one has `same_as`, the `<line>:<column>` of the first in the same file.
   - **The directives that take out one line**: the later ones have `unread` empty, and each has the verdict it would
