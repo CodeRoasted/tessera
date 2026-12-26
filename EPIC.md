@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; two lines came in after it, each with its test. A run of four whole test directories was stopped at 47 % (A8) with 13 failures whose names it did not give: the whole run at the end must give them | `--join-2` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
-| 5 | Writes through links | its second judge's defects are repaired (`--writes-3`, 54a7dfb1), 129,000 more swaps with nothing outside; before its judge, on what changed alone | `--writes-3` |
+| 5 | Writes through links | **closed by its judge** at 54a7dfb1 (`--writes-3`); one message gets a clause more before it joins | `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: being carried onto main 51d66bde with its last repairs, documents and tests; then its judge | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
@@ -81,6 +81,9 @@ version after dev7; RUL-212 says "on Linux and macOS".
   `kb export` are refused, and the way out that is printed does not end the state. Main serves them, numbers uncertain.
 - `tessr setup detect` writes some exclusions of a storage one file at a time: some 3,200 of them, computed at 40
   characters each, would reach the limit on lists. A pattern such as `**/README.md` would do.
+- `registry move`: when a move is stopped while another program swaps its folders, a file left behind can be said to be
+  nowhere though it is in the working tree. Very many files flagged in the index could exceed the length of a command.
+- `sync` can answer `E-ENGINE-INTERNAL` when a folder is swapped while it reads. Main does it as often.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
@@ -140,5 +143,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines`, from main 51d66bde. Not ready. When its judge closes it: commits
    grouped, one whole run, its own page, and a line here for the pull request that the Product Owner opens.
 2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-2` (c1140b97) holds pieces 2 and 4, the limit
-   on lists and main d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 5, then 6. Then the commits
+   on lists and main d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 6. Then the commits
    grouped, one whole run, the owner's page.
