@@ -4406,10 +4406,10 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
-    from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
-
     out = []
     for item in said.get("alike", ()):
+        from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
+
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")
         why = (f"the history of {was[0]} cites more than one section on {'it' if count == 1 else 'each'}"
