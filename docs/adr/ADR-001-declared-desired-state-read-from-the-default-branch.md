@@ -76,7 +76,8 @@ about which registries exist, and so about which numbers they own.
     <the same git push>`. Where that Ledger is missing, `--floor <a number above the last one given>` stands before
     `--plan`, since the copy may be behind what was lost, and the message adds that a clone that saw the Ledger puts it
     back: `tessr setup converge`. Where the Default branch does not declare that key, the first action is `declare <key>
-    again and land it`. In Local mode, the deletion is `git update-ref -d <ref> <head>`.
+    again and land it`; where no Registry could have that key, the way out is the deletion alone. In Local mode, the
+    deletion is `git update-ref -d <ref> <head>`.
   - *Convergence publishes no copy.* A clone's own ref that waits to be published (ADR-2.2) and names another key is
     refused in the same way, for its Registry alone, with the deletion of Local mode, since it is the clone's.
   - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it: one push of another
@@ -86,8 +87,11 @@ about which registries exist, and so about which numbers they own.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
     prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
     that Ledger: a clone that saw it refuses, its `next:` the way out above, and any other judges it missing. If it was
-    a withdrawn Registry's, the guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger** at a
-    declared key keeps its answers (item 6 of the compatibility code, below).
+    a withdrawn Registry's, the guard of its prefix is lost, as by a deletion. **A ref that holds no Ledger**, one
+    that leads to no commit included, as a tree, a blob or a tag of either, stops nothing, and at a declared key keeps
+    its answers (item 6 of the compatibility code, below). **A ref below a key**, `refs/tessera/alloc/<key>/<name>`,
+    keeps git from creating the ref of that key: the refusal names the ref in the way, and its `next:` is that ref's
+    leased deletion, or the way out above where it is a copy.
   - *Rejected*: that a copy stops every command until someone deletes it, since whoever is stopped may not be allowed to
     push; and that the history of the Default branch tells another repository's Ledger under its own key from a
     withdrawn Registry's, since a shallow clone, a rewritten history or a moved Horizon would each let through a
