@@ -300,7 +300,8 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   at `docs/rulings` both validate, and `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` is refused. A storage at
   `.` declares `candidates = "named"`. No path `include` lists is a candidate of another directory Registry (section 6),
   its folder compared as this rule compares it: what that Registry leaves out, by its `exclude`, by the four names or
-  by its template under `"named"`, the outer one may list (UG-15.4).
+  by its template under `"named"`, the outer one may list (UG-15.4). Of several registries on one path, or that list one
+  file, each after the first, in key order, is refused once, naming the first.
 - S5. `file_name`, `exclude`, `candidates` and `include` are refused on a file storage.
 - S6. A Registry has a `rows` table if and only if its storage is a file.
 - S8. A File registry's path is not a candidate of any directory Registry, by its folder or by `include`, compared as in
