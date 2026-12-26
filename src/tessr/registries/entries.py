@@ -31,7 +31,7 @@ from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
-from ..foundation.landing import changes, commit_staged, free
+from ..foundation.landing import changes, commit_staged, free, literal
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -1385,7 +1385,7 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
     if landed is not None:
-        back = f"git checkout {operand(landed)} -- {operand(path)}" if free(git, path) else \
+        back = f"git checkout {operand(landed)} -- {operand(literal(path))}" if free(git, path) else \
             "put its document there and stage it, keeping the work that stands there"
     remedy = (f"{landed} binds {entry.entry_id} at {path}: {back}; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}" if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "

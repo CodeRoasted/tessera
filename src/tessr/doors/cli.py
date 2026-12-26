@@ -21,6 +21,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
+from ..foundation.landing import literal
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -4414,7 +4415,7 @@ def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
                if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
                f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
                else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
-        files = " ".join(map(operand, item["files"]))
+        files = " ".join(operand(literal(path)) for path in item["files"])
         out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
                    f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
                        "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))

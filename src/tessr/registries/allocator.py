@@ -410,12 +410,14 @@ class Allocator:
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
                  seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
-                 landings: Landings | None = None, known: Known | None = None):
+                 landings: Landings | None = None, known: Known | None = None, drafts: bool = False):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger commits of
-        its clone."""
+        its clone. `drafts`, whether the command takes `--provisional`, which its refusal of a remote that does not
+        answer then names."""
+        self.drafts = drafts
         self.asks = False
         """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
         holds (`_absent`)."""
@@ -1005,7 +1007,9 @@ class Allocator:
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
                     stderr.decode("utf-8", "replace").strip() or "no output from git",
                     f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
-                    "run the command again with --provisional")
+                    "run the command again with --provisional" if self.drafts else
+                    f"check that this clone reaches the remote: git ls-remote {operand(self.remote)}; once it answers, run "
+                    "the command again")
 
     def accept(self, listed: dict[str, str], own: dict[str, str] | None = None) -> None:
         """Refuse any ledger of `listed`, the view as a fetch left it (`fetched_refs`), that is not the last-seen head or

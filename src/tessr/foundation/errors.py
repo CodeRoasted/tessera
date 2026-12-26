@@ -9,7 +9,7 @@ import re
 import shlex
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 EXIT_OK = 0
 EXIT_REFUSED = 1
@@ -1486,9 +1486,10 @@ def one_line(text: str) -> str:
     return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
 
 
-_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
+_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~=]|^$")
 """What a POSIX shell reads as more than one literal word: a blank, an operator, a quote, an expansion, a glob, a brace,
-bash's history `!`, a word-initial `#` (a comment) or `~` (the home directory), and the empty word."""
+bash's history `!`, a word-initial `#` (a comment), `~` (the home directory) or `=` (the file of a command, to zsh), and
+the empty word."""
 _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 """What stays special between double quotes: the quote itself, an expansion, the escape and bash's history `!`."""
 
@@ -1503,6 +1504,12 @@ def command(verb: str, operands: Iterable[str], *options: str) -> str:
     """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
     `-`, which `tessr` else reads as an option."""
     return _ordered(verb, operands, options)
+
+
+def flagged(flag: str, value: str, write: Callable[[str], str] = operand) -> str:
+    """`flag` with `value`, as `write` quotes it: joined by `=` where the value starts with `-`, which `tessr` else reads
+    as an option of its own."""
+    return f"{flag}{'=' if value.startswith('-') else ' '}{write(value)}"
 
 
 def _ordered(verb: str, operands: Iterable[str], options: Iterable[str]) -> str:

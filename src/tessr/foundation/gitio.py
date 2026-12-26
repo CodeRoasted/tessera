@@ -70,7 +70,7 @@ _LONG_PATHS = "'core.longPaths'='true'"
 Tessera's own, which lies deeper than the clone."""
 _PATHSPEC_MODES = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
 """What `git --literal-pathspecs` and its like hand a commit hook: each changes which files a pathspec names, so none
-reaches a git Tessera starts (ADR-6.2)."""
+reaches a git Tessera starts (ADR-6.2) but by `_as_named`."""
 
 
 def _subcommand_at(args: tuple[str, ...]) -> int:
@@ -329,6 +329,16 @@ def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
                    f"{len(checked)} checked operands among {len(rest)} arguments", "report this defect with the engine log")
     operand = at + 1 + checked[0]
     return (*args[:operand], END_OF_OPTIONS, *args[operand:])
+
+
+def _as_named(args: tuple[str, ...], env: dict[str, str]) -> dict[str, str]:
+    """`env` under which git reads each path after the `--` of `args` as the one file or folder of that name, whatever
+    character it holds. A call that writes pathspecs of its own writes them all with their magic, `:(literal)` or
+    another, which git then reads."""
+    paths = args[args.index("--") + 1:] if "--" in args else ()
+    if not paths or any(path.startswith(":(") for path in paths):
+        return env
+    return {**env, _PATHSPEC_MODES[0]: "1"}
 
 
 def declared(args: tuple[str, ...]) -> Runs:
@@ -1094,13 +1104,14 @@ class Git:
         """git started with `args`, the one place a git process of this class starts: in the object view or in the
         clone, as `COMMANDS` declares its subcommand (`_place`), by the file `started_by` names, its streams as given,
         in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its
-        repository operand checked and marked (`operands_marked`), or refused before any process starts. A git that
+        repository operand checked and marked (`operands_marked`), or refused before any process starts; its paths read
+        as they are named (`_as_named`). A git that
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
         path = self._env.get("PATH")
         folder, placed, env = self._place(args)
-        program, env = started_by(path, args, env)
+        program, env = started_by(path, args, _as_named(args, env))
         try:
             proc = subprocess.Popen([program, "-C", str(folder), *placed], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))

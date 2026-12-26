@@ -21,8 +21,6 @@ NAME = "docs/[ab]/DEC-3.md"
 """A path that every system can hold, and that git reads as a pattern where nothing says that it is none."""
 BESIDE = "docs/a/DEC-3.md"
 """A file of no registry, which the pattern matches."""
-PATTERN = pytest.mark.xfail(strict=True, raises=AssertionError, reason="the printed git checkout takes the document's "
-                            "path as a pattern: it writes over the unsaved edit of each file that matches")
 
 
 def next_line(done, code: str) -> str:
@@ -64,7 +62,6 @@ def put_back(at: Scene, line: str) -> None:
     assert (at.repo / BESIDE).read_text("utf-8") == f"{TOKEN}\n", at.story()
 
 
-@PATTERN
 def test_a_document_whose_path_is_a_pattern_comes_back_alone(world, tmp_path):
     # refs: AC-305, ADR-26.2.24.2
     repo = moved(world)
@@ -73,7 +70,6 @@ def test_a_document_whose_path_is_a_pattern_comes_back_alone(world, tmp_path):
     put_back(at, next_line(at.tessr("check", "--tree", "staged"), "E-ENTRY-UNBOUND"))
 
 
-@PATTERN
 def test_a_retired_document_whose_path_is_a_pattern_comes_back_alone(world, tmp_path):
     # refs: AC-445, ADR-26.2.24.2
     repo = retired(world)
@@ -81,9 +77,6 @@ def test_a_retired_document_whose_path_is_a_pattern_comes_back_alone(world, tmp_
     put_back(at, next_line(at.tessr("ledger", "restore", "DEC-3", "--plan"), "E-RESTORE-UNBOUND"))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the last commit of the document and its git checkout are "
-                   "both read from its path as a pattern: the line commits and pushes an earlier version of another file, "
-                   "and never puts the document back")
 def test_the_line_of_a_document_whose_path_is_a_pattern_publishes_no_other_file(world, tmp_path):
     # refs: AC-445, ADR-26.2.24.2
     repo = retired(world)
@@ -97,8 +90,6 @@ def test_the_line_of_a_document_whose_path_is_a_pattern_publishes_no_other_file(
     assert (repo / BESIDE).read_text("utf-8") == "The words of a colleague.\n", at.story()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the line writes --path=-moved as --path -moved, which "
-                   "tessr refuses E-CLI-USAGE")
 def test_a_move_to_a_folder_that_starts_with_a_dash_is_run_again_as_typed(world, tmp_path):
     # refs: ADR-26.2.24.2
     _, repo = decisions_fixture(world)
@@ -112,8 +103,6 @@ def test_a_move_to_a_folder_that_starts_with_a_dash_is_run_again_as_typed(world,
     assert (repo / "-moved/DEC-1.md").is_file()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="setup converge prints an advice to add --provisional, "
-                   "an option that it refuses E-CLI-USAGE")
 def test_a_converge_with_no_network_advises_no_option_that_it_refuses(world, tmp_path):
     # refs: ADR-26.2.24.2
     remote, repo = drafted_fixture(world)
