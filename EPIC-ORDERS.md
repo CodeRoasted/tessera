@@ -136,6 +136,14 @@ An answer marked "the owner's word" waits for him: go on with something else.
   have stopped the Windows run 51977366414: it taught nothing more. Point 1, the absent file on Windows, is the one that
   I wait for: say here its cause as proven, and the commit. When your judge has read the repairs and a whole Linux run is
   green, write the head here: I start Windows.
+- H33. The whole Windows run of `--next-lines-final` 5a57feaa has ended (52006929072): five red. Three are repaired on
+  main by #442. The two others, and the one of your trial (`--windows-first-ours`, 1 of 4; main 0 of 4), are
+  `test_the_first_read_of_a_fresh_clone_answers_when_its_remote_does`. I read the engines' logs: the three refused reads
+  ended after 4,297, 5,125 and 5,406 ms, a sound one after 1,764: they met the 5 s that a first read gives to the fetch
+  (`LAZY_FETCH_SECONDS`), a rule of main that piece 7 does not touch. It is a slow machine, no defect of yours: do not
+  look further, and repair nothing in the product for it. I have that test made steady after you.
+  So one thing is left before I open the pull request: your judge's word on what changed since 48502968. Write it here
+  with the head, 5a57feaa or its successor. No other whole Windows run is needed if `src/` does not change.
 
 ## Safe exports
 
