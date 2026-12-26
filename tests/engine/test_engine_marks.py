@@ -88,6 +88,22 @@ def test_a_head_that_git_brought_is_marked_before_a_fetch_takes_it_away(world, c
     assert (made.marks()["dec"], made.heads()["dec"]) == (head, before), f"the mark, and no number granted: {said}"
 
 
+@pytest.mark.parametrize("command", [FETCH, MINT], ids=["fetch", "mint"])
+def test_the_mark_stands_before_the_remote_is_asked(world, command):
+    # refs: ADR-2.2
+    """A command that is killed during its fetch leaves the mark at the head that git had brought."""
+    made = Marks(world)
+    head = made.lands()
+    made.gate.hold("first")
+    held = made.runs(*command)
+    try:
+        made.gate.reaches("begin first")
+        assert made.marks()["dec"] == head, f"the mark while the fetch is held: {made.marks()}, not {head}"
+    finally:
+        made.gate.let_go("first")
+    assert ended(held) is not None
+
+
 def test_a_read_answers_while_a_push_is_held(world):
     # refs: AC-draft-6aa761-1
     """A mint holds the serial queue beyond its fetch."""
