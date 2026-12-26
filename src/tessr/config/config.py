@@ -429,9 +429,9 @@ class SchemaValidator:
                              f"at most {quantity(node['maxItems'], 'element', 'elements')}",
                              quantity(len(value), "element", "elements"), f"remove elements from {dotted(path)}")
         if node.get("uniqueItems"):
-            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash.
+            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash, and JSON no date.
             for index, element in enumerate(value):
-                first = firsts.setdefault(repr(element), index)
+                first = firsts.setdefault(json.dumps(element, default=lambda day: {type(day).__name__: str(day)}), index)
                 if first != index:
                     yield self._diag(path + (index,), "uniqueItems", "duplicate element",
                                      f"an element unlike every other of {dotted(path)}",
