@@ -486,7 +486,27 @@ def test_a_warning_of_a_missing_ledger_is_escaped_as_an_error_is(world):
     report = {"errors": [], "missing": [{"registry": "a%b", "landed": "DOC-2\r\n::error::x", "commit": "c" * 40}]}
     done = run_bounded([sys.executable, str(REPO / "ci/annotate.py")], input=json.dumps(report).encode("utf-8"),
                        capture_output=True)
-    assert done.stdout.decode("utf-8").splitlines() == [MISSING.format(key="a%25b", landed="DOC-2%0D%0A::error::x", commit="c" * 12)]
+    assert done.stdout.decode("utf-8").splitlines() == [MISSING.format(key="a%25b", landed="DOC-2\\r\\n::error::x", commit="c" * 12)]
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name, shown", [("a\x1b[2Jb.md", "a\\x1b[2Jb.md"), ("a\nb.md", "a\\nb.md"), ("a\udc9bb.md", "a\\udc9bb.md"),
+                                         ("a\u202eb,c.md", "a\\u202eb%2Cc.md"), ("a\u00a0b.md", "a\u00a0b.md")],
+                         ids=["escape", "line-feed", "no-utf-8", "direction", "no-break-space"])
+def test_each_finding_is_one_annotation_at_its_line_whatever_the_name_of_its_file_holds(world, name, shown):
+    # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.10
+    finding = {"code": "E-CITE-UNKNOWN", "expected": "a", "found": "b", "next": "c"}
+    report = {"errors": [{**finding, "location": f"{name}:3:5", "message": f"in {name}: 100%"},
+                         {**finding, "location": "plain.md:1:2", "message": "plain"}]}
+    for encoding in ("utf-8:strict", "ascii:backslashreplace"):
+        done = run_bounded([sys.executable, str(REPO / "ci/annotate.py")], input=json.dumps(report).encode("ascii"),
+                           env={**world.env, "PYTHONIOENCODING": encoding, "PYTHONUTF8": "0"}, capture_output=True)
+        assert done.returncode == 0, done.stderr
+        if encoding.startswith("utf-8"):
+            assert done.stdout.decode("utf-8").split("\n") == [
+                f"::error file={shown},line=3,col=5,title=E-CITE-UNKNOWN::in {shown.replace('%2C', ',')}: 100%25",
+                "::error file=plain.md,line=1,col=2,title=E-CITE-UNKNOWN::plain", ""]
+        assert done.stdout.count(b"\n") == 2
 
 
 @pytest.mark.reads_repository

@@ -206,3 +206,27 @@ def findings(lines: Iterable[str], code: str) -> list[tuple[str, str]]:
 
 
 FOUND = re.compile(r"; expected .*, found (.*)\.$", re.DOTALL)
+
+
+# -- one text, anywhere -----------------------------------------------------------------------------------------------------------
+
+MARK = "Zqx"
+"""What each word of a hostile text is made of, so that none of them goes unseen."""
+HOSTILE = (f"{MARK}: {MARK} sync; {MARK}", f'{MARK}" {MARK}; {MARK} "{MARK}', f"{MARK}' {MARK}; {MARK} '{MARK}", f"$({MARK}) `{MARK}`",
+           f"{MARK}\x1b[2J {MARK}", f"{MARK}\u201d {MARK}; {MARK}")
+_QUOTED = re.compile(r"""\"[^"$`\\!]*\"|'(?:[^']|'"'"')*'""")
+_CLAUSE = re.compile(r"; |: | && |, then ")
+VERBS = ("tessr", "git", "mv", "mkdir", "rm")
+
+
+def loose(step: str) -> bool:
+    """Whether a word of a hostile text stands in the `next:` `step` anywhere but in one quoted operand of a command."""
+    rest, at = "", 0
+    for quote in _QUOTED.finditer(step):
+        rest += step[at:quote.start()]
+        if MARK in quote.group():
+            opening = _CLAUSE.split(rest)[-1].split()
+            if not opening or opening[0] not in VERBS:
+                return True
+        rest, at = rest + "_", quote.end()
+    return MARK in rest + step[at:]

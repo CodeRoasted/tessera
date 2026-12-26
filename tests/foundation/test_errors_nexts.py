@@ -121,6 +121,7 @@ def test_the_reader_passes_what_a_helper_or_our_own_words_wrote(tmp_path, kind):
 
 # -- the source -------------------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.runs_scripts
 def test_each_value_of_a_next_in_the_source_passes_through_a_helper():
     # refs: AC-draft-b5b3dd-1, ADR-26.2.24.7, ADR-draft-32c1f8-13.2.10
     _, count, leaks, seconds = read()
@@ -130,6 +131,7 @@ def test_each_value_of_a_next_in_the_source_passes_through_a_helper():
         f"{leak}, for the next at {place}" for leak, place in sorted(leaks.items()))
 
 
+@pytest.mark.runs_scripts
 def test_no_exemption_is_left_that_nothing_needs():
     # refs: AC-draft-b5b3dd-1
     sources, *_ = read()
