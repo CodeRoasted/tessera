@@ -6,20 +6,22 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-
 from support.world import SRC, run_bounded, write_lf
 
 COMMITS, SIZE = 24, 12_000_000
 """Messages of one letter: git packs all of them in a few hundred kilobytes."""
-MOST_MORE = 60 * 1024 * 1024
+MOST_MORE = 30 * 1024 * 1024
 READER = """
-import resource, sys
+import sys, tracemalloc
 from pathlib import Path
 from tessr.foundation.gitio import Git, squash_waiting
-found = squash_waiting(Git(Path(sys.argv[1])))
-print(len(found.tips), resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+git = Git(Path(sys.argv[1]))
+tracemalloc.start()
+found = squash_waiting(git)
+print(len(found.tips), tracemalloc.get_traced_memory()[1])
 """
+"""What the reader holds, counted by Python itself: the most memory of a process, as the system tells it, begins at that of
+the process that started it."""
 
 
 def peak(world, name: str, size: int) -> int:
@@ -38,10 +40,9 @@ def peak(world, name: str, size: int) -> int:
     assert done.returncode == 0, done.stderr[-2000:]
     tips, most = done.stdout.split()
     assert int(tips) == COMMITS
-    return int(most) * (1 if sys.platform == "darwin" else 1024)
+    return int(most)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the most memory of a process is read by getrusage")
 def test_the_memory_of_a_text_that_lists_commits_does_not_grow_with_their_messages(world):
     # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.2
     small, large = peak(world, "small", 100), peak(world, "large", SIZE)

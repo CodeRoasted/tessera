@@ -91,6 +91,9 @@ def own(node: ast.AST) -> Iterator[ast.AST]:
 class Sources:
     def __init__(self, root: Path, exemptions: Sequence[Exemption] = ()) -> None:
         self.exemptions, self.used = exemptions, set()
+        self.written: dict[int, str] = {}
+        self.judged: dict[tuple[str, str, str], int | None] = {}
+        self.scopes: dict[int, Scope] = {}
         self.modules: dict[str, Module] = {}
         self.owners: dict[tuple[str, str], dict[str, ast.AST]] = {}
         """By module and class, its methods."""
@@ -189,7 +192,7 @@ class Sources:
             elif isinstance(each, ast.Call) and isinstance(each.func, ast.Attribute) and isinstance(each.func.value, ast.Name) \
                     and each.func.attr in ("append", "extend", "insert", "add", "update"):
                 for given in each.args[-1:]:
-                    out.setdefault(each.func.value.id, []).append((given, "is"))
+                    out.setdefault(each.func.value.id, []).append((given, "is" if each.func.attr == "extend" else "item"))
         self.bound[id(node)] = out
         return out
 
@@ -283,23 +286,71 @@ class Sources:
         return (self._leak(node, scope),)
 
     def _formed(self, node: ast.expr, scope: Scope) -> bool:
-        return isinstance(node, (ast.Attribute, ast.Subscript)) and self._exempt(self._leak(node, scope))
+        """Whether `node` is exempt as it stands. A call is followed first, but where an exemption names its place."""
+        if not isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
+            return False
+        leak = self._leak(node, scope)
+        return self._exempt(leak) and (not isinstance(node, ast.Call) or
+                                       self.exemptions[self.judged[leak.path, leak.function, leak.value]][0] != ".*")
+
+    def _source(self, node: ast.AST) -> str:
+        if id(node) not in self.written:
+            self.written[id(node)] = ast.unparse(node)
+        return self.written[id(node)]
 
     def _exempt(self, leak: Leak) -> bool:
-        for at, (paths, values, _) in enumerate(self.exemptions):
-            if re.fullmatch(values, leak.value) and re.fullmatch(paths, f"{leak.path}:{leak.function}"):
-                self.used.add(at)
-                return True
-        return False
+        key = leak.path, leak.function, leak.value
+        if key not in self.judged:
+            self.judged[key] = next((at for at, (paths, values, _) in enumerate(self.exemptions)
+                                     if re.fullmatch(values, leak.value)
+                                     and re.fullmatch(paths, f"{leak.path}:{leak.function}")), None)
+        if self.judged[key] is None:
+            return False
+        self.used.add(self.judged[key])
+        return True
 
     def _leak(self, node: ast.AST, scope: Scope) -> Leak:
-        return Leak(scope.module.path, node.lineno, ast.unparse(node), getattr(scope.node, "name", ""))
+        return Leak(scope.module.path, node.lineno, self._source(node), getattr(scope.node, "name", ""))
 
     def _item(self, node: ast.expr, held: ast.expr, scope: Scope) -> tuple[Leak, ...]:
         """An item of what `held` holds: the leaks of the whole, the item itself where the whole is one."""
         if not isinstance(held, ast.Name) and self._listed(held, scope):
             return ()
         return self.leaks(held, scope) if self._told(held, scope) else (self._leak(node, scope),)
+
+    def _looped(self, node: ast.Name, held: Scope) -> tuple[ast.expr, str] | None:
+        """What the nearest loop or comprehension around `node` gives it, where one binds its name and nothing in the loop
+        gives it another value."""
+        below, around = node, self.parents.get(id(node))
+        while around is not None and around is not held.node:
+            loops = around.generators if isinstance(around, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)) else \
+                [around] if isinstance(around, ast.For) and below in around.body else []
+            for loop in reversed(loops):
+                parts = loop.target.elts if isinstance(loop.target, (ast.Tuple, ast.List)) else []
+                for at, target in [(None, loop.target), *enumerate(parts)]:
+                    if isinstance(target, ast.Name) and target.id == node.id:
+                        again = isinstance(loop, ast.For) and any(
+                            isinstance(each, ast.Name) and isinstance(each.ctx, ast.Store) and each.id == node.id
+                            for line in loop.body for each in ast.walk(line))
+                        return None if again else (loop.iter, "in" if at is None else f"{at} of in")
+            below, around = around, self.parents.get(id(around))
+        return None
+
+    def _closed(self, node: ast.Name, held: Scope) -> bool:
+        """Whether `node` stands where its value was just found in a constant of the source, a closed list of words."""
+        below, around = node, self.parents.get(id(node))
+        while around is not None and around is not held.node:
+            if isinstance(around, ast.If) and below in around.body or isinstance(around, ast.IfExp) and below is around.body:
+                asked = around.test.values if isinstance(around.test, ast.BoolOp) and isinstance(around.test.op, ast.And) \
+                    else [around.test]
+                for test in asked:
+                    if isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == node.id \
+                            and len(test.ops) == 1 and isinstance(test.ops[0], ast.In) and isinstance(test.comparators[0], ast.Name) \
+                            and self._constant(held.module, test.comparators[0].id) is not None \
+                            and test.comparators[0].id not in self._bindings(held.node):
+                        return True
+            below, around = around, self.parents.get(id(around))
+        return False
 
     @staticmethod
     def _rebound(name: str, function: ast.AST) -> bool:
@@ -324,6 +375,10 @@ class Sources:
                      and isinstance(each.value, ast.Tuple) and len(each.value.elts) > int(at)]
             if parts:
                 return tuple(leak for part in parts for leak in self.leaks(part, inner))
+        if whole == "in" and isinstance(value, ast.Name):
+            held = self._bindings(there.node).get(value.id, []) if there.node is not None else []
+            if len(held) == 1 and held[0][1] == "is":
+                value = held[0][0]
         elements = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value.elt] \
             if isinstance(value, (ast.ListComp, ast.GeneratorExp)) else []
         if whole == "in" and elements and all(isinstance(each, ast.Tuple) and len(each.elts) > int(at) for each in elements):
@@ -343,6 +398,8 @@ class Sources:
         if isinstance(node, (ast.Tuple, ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp,
                              ast.GeneratorExp)):
             return True
+        if isinstance(node, ast.IfExp):
+            return self._told(node.body, scope) and self._told(node.orelse, scope)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in PASSING and node.args:
             return all(self._told(each, scope) for each in node.args)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("items", "values"):
@@ -351,7 +408,7 @@ class Sources:
             held: Scope | None = scope
             while held is not None and held.node is not None:
                 if node.id in (bound := self._bindings(held.node)):
-                    return all(how == "is" and not isinstance(value, ast.Name) and self._told(value, held)
+                    return all(how == "item" or how == "is" and not isinstance(value, ast.Name) and self._told(value, held)
                                for value, how in bound[node.id])
                 held = held.around
             found = self._constant(scope.module, node.id)
@@ -388,9 +445,15 @@ class Sources:
                     return ()
                 self.reading.add(key)
                 try:
+                    if self._closed(node, held):
+                        return ()
+                    looped = self._looped(node, held)
+                    if looped is not None:
+                        value, how = looped
+                        return () if self._listed(value, held) else self._part(node, scope, value, how, held)
                     out = list(self._parameter(node, held, scope)) if given and not self._rebound(node.id, held.node) else []
                     for value, how in bound.get(node.id, ()):
-                        out += self._through(node, scope, value, held) if how == "is" else () if self._listed(value, held) \
+                        out += self._through(node, scope, value, held) if how in ("is", "item") else () if self._listed(value, held) \
                             else self._part(node, scope, value, how, held)
                 finally:
                     self.reading.discard(key)
@@ -432,7 +495,9 @@ class Sources:
     def _through(self, node: ast.Name, scope: Scope, value: ast.expr, there: Scope) -> tuple[Leak, ...]:
         """The leaks of `value`, which the name `node` holds: a value that is itself one is written where the name is."""
         found = [leak for leak in self.leaks(value, there) if not self._exempt(leak)]
-        raw = ast.unparse(value)
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "str" and value.args:
+            value = value.args[0]
+        raw = self._source(value)
         return tuple(self._leak(node, scope) if leak.value == raw else leak for leak in found)
 
     def _calls(self, function: ast.AST) -> list[tuple[Module, ast.Call]]:
@@ -443,10 +508,14 @@ class Sources:
                 for call in ast.walk(module.tree):
                     if isinstance(call, ast.Call):
                         name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
+                        name = module.imports.get(name, (None, name))[1] if isinstance(call.func, ast.Name) else name
                         if name in names:
                             found = self._function(call.func, self._scope(call, module))
-                            if isinstance(found, tuple):
-                                self.asked.setdefault(id(found[1]), []).append((module, call))
+                            called = [found[1]] if isinstance(found, tuple) else [
+                                each for _, each in self.methods.get(name, ())
+                                if found is None and isinstance(call.func, ast.Attribute) and name not in KNOWN]
+                            for function in called:
+                                self.asked.setdefault(id(function), []).append((module, call))
         return self.asked.get(id(function), [])
 
     @staticmethod
@@ -553,10 +622,12 @@ class Sources:
             around = self.parents.get(id(around))
         if around is None:
             return Scope(module)
-        outer = self._scope(around, module)
-        owner = self.parents.get(id(around))
-        return Scope(module, around, outer if outer.node is not None else None,
-                     owner.name if isinstance(owner, ast.ClassDef) else outer.owner)
+        if id(around) not in self.scopes:
+            outer = self._scope(around, module)
+            owner = self.parents.get(id(around))
+            self.scopes[id(around)] = Scope(module, around, outer if outer.node is not None else None,
+                                            owner.name if isinstance(owner, ast.ClassDef) else outer.owner)
+        return self.scopes[id(around)]
 
     def places(self) -> Iterator[tuple[Module, ast.expr]]:
         """Each expression that becomes a `next:`: that of a finding, of a refusal, of a field of an answer, and of a line
@@ -565,6 +636,8 @@ class Sources:
             for node in ast.walk(module.tree):
                 if isinstance(node, ast.Call):
                     name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                    if isinstance(node.func, ast.Name) and name in module.imports:
+                        name = module.imports[name][1] or name
                     if name in ("Diagnostic", "fail") and len(node.args) > 5:
                         yield module, node.args[5]
                     if name == "next" and isinstance(node.func, ast.Attribute) and node.args:

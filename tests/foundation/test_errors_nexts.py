@@ -16,38 +16,66 @@ from support.world import write_lf
 
 ROOT = Path(__file__).resolve().parents[2]
 ANY = r".*"
-JUDGED = r"src/tessr/(registries|recovery|citations|engine|doors|foundation)/.*"
-"""What reads a configuration that validation has accepted: `config/` and `kb/` read what it has not."""
 EXEMPTIONS: tuple[Exemption, ...] = (
+    # what a grammar has read
     (ANY, r"(.*\.)?(entry_id|owner_id)(\(.*\))?|(.*\.)?address(\[len\(head\):\])?|.*\['(address|id|entry)'\]|resembled|segments?|"
-          r"new_id|entry|identifier|successor|new|final|drafted\.granted\[head\]|ended|again",
-     "an id or an Address, whose grammar holds letters, digits, `-`, `_` and `.`, or a command of ours made of one"),
-    (ANY, r"(.*\.)?(registry|reg|names|proposed|table|line|action)\.key|(.*\.)?state\.registries(\..*)?|"
-          r"(.*\.)?prefix(es\[-1\])?|.*\['(registry|prefix)'\]",
-     "a Registry's key or prefix, read once its grammar is checked"),
-    (JUDGED, r"keys?|registry|request\.registry|name|target|owner|change\.(relocates|reforms)|declares|edits|removes|"
-             r"reading\.undeclared|table\.get\('key', GLOBAL_KEY\)|guard\.table|(.*\.)?scope",
-     "the key of a Registry or of a Scope, or a table of the configuration named by one, once its grammar is checked"),
+          r"new_id|entry|identifier|(.*\.)?successor|new|final|drafted\.granted\[head\]|ended|again",
+     "an id or an Address, whose grammar holds letters, digits, `-` and `.`, or a command of ours made of one"),
+    (r"src/tessr/(citations/(resolution\.py:(without_zeros|_addressed)|rewritten\.py:next|scopes\.py:_newer)|"
+     r"engine/service\.py:_draft_source|kb/policy\.py:read)",
+     r"padded\.group\(\d\)|node\[0\]|self\.finding\.expected|citation\.written|draft\.written|match\['number'\]",
+     "an id or an Address too, or a part of one, under another name"),
+    (ANY, r"(.*\.)?scope", "a Scope's name, whose grammar a Citation, an argument or the schema has read"),
+    (r"src/tessr/recovery/purge\.py:.*", r"key|name|target|request\.registry",
+     "the key typed, which `ledger purge` refuses where the grammar of a key does not read it"),
+    # what the schema has accepted
+    (ANY, r"(.*\.)?(registry|reg|names|proposed|table|line|action)\.key|(.*\.)?state\.registries(\..*)?|self\.registries|"
+          r"(.*\.)?prefix(es\[-1\])?|declared\[key\]",
+     "the key or the prefix of a declared Registry, or a prefix that a Ledger commit holds: its grammar was checked"),
+    (r"(?!src/tessr/(citations/find|engine/(imported|kbservice))\.py).*", r".*\['(registry|prefix)'\]",
+     "the same, in an answer: a file of the knowledge folder holds one that nothing checked"),
+    (r"src/tessr/(citations/check\.py:(renamed_key|declaration_parts|behind_relocation|_reused_next|committed_route|in_flight_route|"
+     r"former_error|lands_as|split_next)|citations/resolution\.py:former_refusal|"
+     r"engine/service\.py:(command|_misnamed|refusal|_unmixed|_move|choose)|registries/(allocator|ledger)\.py:.*|"
+     r"registries/converge\.py:(prefix_error|require_word|shared_history|history_error|.*join.*))",
+     r"keys?|registry|name|first|value|given|declares|edits|removes|change\.(relocates|reforms)|table\.get\('key', GLOBAL_KEY\)",
+     "the key of a Registry that the function found declared, or words of ours that hold it"),
+    # what git or Tessera made
     (ANY, r"(.*\.)?(commit|coordinate|seen|old|local_head|proposed|head|ref)|.*\[:(12|TIP_HEX|SHORT)\]|"
           r".*\['(commit|digest|was|mark|view|ledger)'\]|.*\['commits'\]\[0\]|args\.digest|self\.git\.refs\(ref\)\[ref\]|"
           r"lacked\[0\]|found\[1\]|found\.removed\[number\]|entries\[-1\]\[0\]|mine\[name\]|held\.purged\[-1\]\[3\]",
-     "an object id or a ref of Tessera's own, that git or a Ledger commit gave"),
-    (r"src/tessr/(foundation/gitio\.py:(logged|first_parent_changes|object_format|resolve|_youngest|_searched)|"
+     "an object id, or a ref of Tessera's own that names a declared Registry"),
+    (r"src/tessr/(foundation/gitio\.py:(logged|first_parent_changes|object_format|resolve|_youngest|_searched|_named|changed_paths_of)|"
      r"recovery/purge\.py:last_declaration|citations/horizon\.py:declared)", ANY, "an object id that git printed"),
+    (r"src/tessr/engine/service\.py:status", r"visible\(operand\(key\)\)",
+     "the name of a pushed ref, an operand whose characters no line shows are escaped, as ADR-29.2.4 says"),
+    (r"src/tessr/(doors/(client|lsp)|engine/(kb)?(service|engine)|foundation/runtime|kb/merge|kb/policy)\.py:.*",
+     r"(.*\.)?(log_path|path|lock|log|folder)(\.relative_to\(root\))?\.as_posix\(\)|shown|clones\[:NAMED_CLONES\]|where",
+     "a path of this machine, which the user of the command chose or Tessera made"),
     (ANY, r"(.*\.)?(number|count|index|low|high|line|column|start|floor|first|last|default)|page\['next_offset'\]|"
           r"node\['(minimum|maximum)'\]|run\['(first|last)'\]",
      "a number, or an id made of one"),
-    (r"src/tessr/(doors/(client|lsp)|engine/(kb)?(service|engine)|foundation/runtime|kb/merge)\.py:.*",
-     r"(.*\.)?(log_path|path|lock|log|folder)(\.relative_to\(root\))?\.as_posix\(\)|shown|clones\[:NAMED_CLONES\]",
-     "a path of this machine, which the user of the command chose or Tessera made"),
+    # what is ours, or passed a helper out of the reader's sight
+    (ANY, r"args\.(listed|action)|wire\.[A-Z_]+|(progress\.)?verb|hook|LOADING\[shell\]|preset|move|part|answer|variable|kind|field|candidates|"
+          r"version\.decode\('utf-8'\)|project\['version'\]|chr\(39\)|type\(value\)\.__name__|node\['(description|pattern)'\]|"
+          r"properties\[prop\]\['description'\]|prop|placeholder|rule\.shape|self\._file|them|were|PARAGRAPH_[A-Z]+|"
+          r"(first_)?unset\.(first|last)|.*\.object_format\(\)|code|PLAIN|indent",
+     "a word of Tessera's own source, one of a closed list"),
+    (r"src/tessr/(config/config\.py:(_validate_table|_const_next)|engine/(bounds\.py:_limits|engine\.py:_booleans)|"
+     r"doors/(cli\.py:(location|_refuse_missing)|mcp\.py:_call))",
+     r"key|name|describe\(const\)|self\.path|word|operands\[len\(operands\) - left\]|params\.get\('name'\)",
+     "a word of the schema, of the protocol or of the command line, found in its closed list before it is written"),
+    (r"src/tessr/config/config\.py:dotted", r"json\.dumps\(part\)",
+     "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it"),
+    (r"src/tessr/(citations/(check\.py:(draft_error|folder_debt_next)|find\.py:(_predicate|_value)|rewritten\.py:(next|ask|settled)|"
+     r"scopes\.py:foreign_named_by_number)|config/detect\.py:toml_string|foundation/(repair\.py:(bringing|_allocator_remote)|landing\.py:land)|"
+     r"registries/(adoption\.py:.*|allocator\.py:owned))",
+     r"document|typed|rule\['values'\]|self\.plain|self\.told(\(\))?|row\.names\[0\]\.name|json\.dumps\(value, ensure_ascii=False\)|"
+     r"git\.promisors\(\)|remotes|allocator\.get\('remote'\)|what|_plans\(.*\)|renamed\(.*\)|stated\.template|command",
+     "a value that a helper writes before or after this place, or one of the templates of a closed list"),
     (ANY, r"then|undo|otherwise|asks|rerun|given|route|brought\(.*\)|(query|request|replace\(request, also=\(\)\))\.command\(.*\)|"
           r"(proposal|root)\['command'\]|items\[name\]\[1\]|held\[0\]|outside\[citation\]\[1:\]|lists\[.*\]",
      "a command or words of ours, whose own values are read where they are written"),
-    (ANY, r"args\.(listed|action)|wire\.[A-Z_]+|(progress\.)?verb|hook|LOADING\[shell\]|preset|move|part|answer|variable|kind|field|candidates|"
-          r"version\.decode\('utf-8'\)|project\['version'\]|chr\(39\)|type\(value\)\.__name__|node\['(description|pattern)'\]|"
-          r"properties\[prop\]\['description'\]|prop|tree\.label|placeholder|rule\.shape|self\._file|them|were|"
-          r"(first_)?unset\.(first|last)|.*\.object_format\(\)|code|PLAIN|indent",
-     "a word of Tessera's own source, one of a closed list"),
 )
 
 
@@ -86,6 +114,14 @@ REFUSED = {
                                 "literal(title)"),
     "printed": ('def f(paint, last):\n    return paint.next(f"tessr brief {last.get(\'name\')}")\n', 3, "last.get('name')"),
     "returned": ('def way_next(path: str) -> str:\n    return f"look at {path}"\n', 3, "path"),
+    "through-a-refusal-of-another-name": ('from .foundation.errors import fail as refused\n\ndef stop(what: str, next: str):\n'
+                                          '    return refused("E", "a", "b", "c", what, next)\n\ndef f(key: str):\n'
+                                          '    return stop("d", f"remove {key}")\n', 8, "key"),
+    "through-a-method": ('class Reading:\n    def refuse(self, found: str, next: str):\n'
+                         '        return fail("E", "a", "b", "c", found, next)\n\ndef f(reading, key: str):\n'
+                         '    return reading.refuse("d", f"remove {key}")\n', 7, "key"),
+    "after-a-closed-list": ('WORDS = ("a", "b")\n\ndef f(key: str):\n    if key in WORDS:\n        return {"next": f"move {key}"}\n'
+                            '    return {"next": f"remove {key}"}\n', 7, "key"),
     "given": ('def f(finding, folder):\n    return replace(finding, next=f"look at {folder}")\n', 3, "folder")}
 PASSED = {
     "a-constant": 'def f():\n    return fail("E", "a", "b", "c", "d", "run tessr check")\n',
@@ -96,6 +132,10 @@ PASSED = {
     "in-a-variable": 'def f(path: str):\n    said = operand(path)\n    return {"apply": f"git add {said}"}\n',
     "in-another-function": 'def other(name: str) -> str:\n    return f"tessr brief {name}"\n\n'
                            'def f(name):\n    return {"next": other(operand(name))}\n',
+    "in-a-loop-of-ours": 'def f(rows):\n    out = []\n    for name in ("a", "b"):\n        out.append({"next": f"add {name}"})\n'
+                         '    for name in rows:\n        out.append(name)\n    return out\n',
+    "appended": 'def f(paths):\n    said = []\n    for path in paths:\n        said.append(operand(path))\n'
+                '    return {"next": f"add {said[0]} and {said[-1]}"}\n',
     "in-a-message": 'def f(path: str):\n    return fail("E", path, f"{path} is odd", "c", f"{path}", "run tessr check")\n'}
 
 

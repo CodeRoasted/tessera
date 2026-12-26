@@ -128,6 +128,8 @@ def positions(text: str, hostile: str) -> Iterator[tuple[str, str]]:
             yield f"{at + 1}: list", put(f"{match[1]} = [{written}]")
             yield f"{at + 1}: table", put(f"{match[1]} = {{ {written} = {written} }}")
             yield f"{at + 1}: key", put(f"{written} = {match[2]}")
+            for kind, value in (("list", "[1]"), ("table", "{ a = 1 }"), ("number", "1"), ("text", '"a b"')):
+                yield f"{at + 1}: key of another {kind}", put(line, f"{written} = {value}")
         elif match := re.fullmatch(r"(\[+)(.*?)(\]+)", line):
             yield f"{at + 1}: unknown key", put(line, f"{written} = 1")
             parts = match[2].split(".")
@@ -137,6 +139,8 @@ def positions(text: str, hostile: str) -> Iterator[tuple[str, str]]:
                 whole = "\n".join(re.sub(rf"^(\[+{re.escape('.'.join(parts[:place]) + '.' if place else '')}){re.escape(parts[place])}"
                                          r"(?=[.\]])", lambda found: found[1] + written, each) for each in lines)
                 yield f"{at + 1}: part {place}, everywhere", whole
+    named = text.replace('key = "names"', f"key = {written}")
+    yield "one key in two places", named.replace('value = "enum"\nvalues = ["open", "closed"]', f'value = "text"\ncites = [{written}]')
     yield "an unknown key at the top", f"{written} = 1\n{text}"
     yield "an unknown table", f"{text}\n[{written}]\na = 1\n"
 

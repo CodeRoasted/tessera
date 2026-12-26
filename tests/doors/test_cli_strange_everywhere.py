@@ -41,7 +41,8 @@ def steps(world: World, repo, *argv: str) -> list[str]:
     done = run_bounded(["tessr", *argv], cwd=repo, env=env, capture_output=True)
     text = (done.stdout + b"\n" + done.stderr).decode("utf-8", "surrogateescape")
     assert "Traceback" not in text and "E-ENGINE-INTERNAL" not in text, (argv, text[:1500])
-    assert argv[0] == "brief" or not unprinted(done.stdout + done.stderr), (argv, done)
+    # a brief prints a document, and a tab stands between the fields of an act
+    assert argv[0] == "brief" or not set(unprinted(done.stdout + done.stderr)) - {"'\\t'"}, (argv, done)
     out = [line.partition("next: ")[2] for line in text.split("\n") if line.lstrip().startswith("next: ")]
     answer = run_bounded(["tessr", *argv, "--json"], cwd=repo, env=env, capture_output=True).stdout.decode("utf-8")
     todo = [json.loads(answer)] if answer.startswith(("{", "[")) else []
@@ -103,6 +104,54 @@ def test_no_word_of_an_operand_is_a_word_of_a_next(world, repo, text):
     judged(world, repo, (("brief", text), ("resolve", text), ("find", text), ("adopt", text, "--plan"), ("relink", ID, text),
                          ("retire", text), ("fix", "confirm", text), ("fix", "renumber", "--plan", f"{text}={text}"), ("mint", text, "A"),
                          ("mint", "names", text, "--plan"), ("explain", text), ("check", "--was", text), (text,)), 8)
+
+
+@pytest.mark.parametrize("text", [HOSTILE[0], HOSTILE[2], HOSTILE[3]], ids=["words", "single", "expansion"])
+def test_no_word_of_an_operand_of_a_rarer_command_is_a_word_of_a_next(world, repo, text):
+    # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.10
+    judged(world, repo, (
+        ("registry", "move", text), ("registry", "move", text, "--path", text), ("registry", "migrate", text, "--plan"),
+        ("setup", "detect", text), ("setup", "declare", text), ("setup", "declare", "docs", "--key", text, "--prefix", text),
+        ("setup", "horizon", text), ("setup", "clear", "--confirm", text, "--digest", text), ("status", text),
+        ("ledger", "reset", text, "--plan"), ("ledger", "purge", text, "--plan"), ("ledger", "restore", text),
+        ("find", "dec", "--where", f"{text} = 1"), ("find", "dec", "--where", f"state = {text}"), ("find", "dec", "--n", text),
+        ("brief", ID, "--list", text), ("brief", ID, "--tree", text), ("resolve", ID, "--tree", text), ("check", "--tree", text),
+        ("retire", ID, "--by", text), ("check", "--code", text), ("check", "--path", text), ("fix", "name", text),
+        ("mint", "names", "Another", "--also", text, "--alias", text), ("kb", "export", text), ("draft", "stop", "--digest", text)), 20)
+
+
+def ledger_of(world: World, repo, commit: str, name: str, prefix: str) -> str:
+    """The Ledger `commit` as the first commit of another Registry, `name`, under `prefix`."""
+    def blob(text: str) -> str:
+        done = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=repo, env=world.env, input=text.encode("utf-8"),
+                           capture_output=True)
+        return done.stdout.decode("ascii").strip()
+
+    written = {"registry": blob(f"{name}\n"), "prefixes": blob(f"{prefix}\n")}
+    held = dict(reversed(line.split("\t")) for line in world.git(repo, "ls-tree", commit).split("\n"))
+    tree = "".join(f"100644 blob {written.get(file, meta.split()[2])}\t{file}\n" for file, meta in sorted(held.items()))
+    made = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=tree.encode("ascii"), capture_output=True)
+    return world.git(repo, "commit-tree", made.stdout.decode("ascii").strip(), "-m", "a ledger")
+
+
+PUSHED = (f"{MARK};{MARK}", f"$({MARK})", f"`{MARK}`", f"{MARK}'{MARK};{MARK}'{MARK}", f'{MARK}"{MARK};{MARK}"{MARK}', f"{MARK}&{MARK}")
+"""The names of ledgers that somebody pushed and nothing declares: git lets a ref hold each."""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no file of such a ref")
+@pytest.mark.parametrize("held", ["its-own-ledger", "another-s-ledger", "a-commit-that-is-none"])
+def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(world, repo, held):
+    # refs: AC-draft-b5b3dd-1, AC-610, ADR-draft-32c1f8-13.2.10
+    commit = world.git(repo, "rev-parse", "HEAD" if held == "a-commit-that-is-none" else "refs/tessera/alloc/dec")
+    for number, name in enumerate(PUSHED):
+        world.git(repo, "update-ref", f"refs/tessera/alloc/{name}",
+                  commit if held != "its-own-ledger" else ledger_of(world, repo, commit, name, f"Q{number}"))
+    judged(world, repo, (("check",), ("status",), ("setup", "converge"), ("setup", "converge", "--plan"), ("system", "fetch"),
+                         ("mint", "dec", "Another"), ("status", PUSHED[0]),
+                         *((*command, name, *after) for name in PUSHED for command, after in (
+                             (("ledger", "purge"), ()), (("ledger", "purge"), ("--plan",)), (("ledger", "reset"), ("--plan",)),
+                             (("ledger", "purge"), ("--confirm", name, "--digest", "0" * 16)),
+                             (("ledger", "purge"), ("--confirm", "another", "--digest", "0" * 16))))), 20)
 
 
 @pytest.mark.parametrize("line, wrong", [('prefix = "DEC"', 'prefix = ["DEC"]'), ('prefix = "DEC"', "prefix = { a = 1 }")],

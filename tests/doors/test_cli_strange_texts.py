@@ -165,3 +165,32 @@ def test_a_declared_name_is_repeated_in_a_next_only_where_it_is_plain(world):
     world.git(repo, "add", "-A")
     found = errors(world, repo, "E-CITE-NAME-NUMBER", "--tree", "staged")
     assert sorted(error["next"] for error in found) == sorted(f"write {named} in its place" for named in names.values()), found
+
+
+# -- what gives way to words is named above ---------------------------------------------------------------------------------
+
+LABELLED = REGISTRIES + """
+[registries.dec.document]
+kind = "markdown"
+
+[[registries.dec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{SYNTAX}"
+required = true
+"""
+
+
+@pytest.mark.parametrize("syntax, shown", [("{label}. ", '"<label>. "'), ("Partie {label} \u2014 ", None), ("\u00a7{label} \u2014 suite ", None)],
+                         ids=["plain", "a-word", "words"])
+def test_the_syntax_of_a_label_that_a_next_does_not_repeat_is_named_above_it(world, syntax, shown):
+    # refs: ADR-draft-32c1f8-13.2.10, AC-49
+    """An honest syntax, with the dash that a French title takes: its reader still has to learn what to write."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\n## Two\n\nBody.\n"}, LABELLED.replace("{SYNTAX}", syntax))
+    error, = errors(world, repo, "E-FORM-LABEL")
+    if shown is not None:
+        assert shown in error["next"], error
+    else:
+        written = [part for part in re.split(r"\{label\}", syntax) if part.strip()]
+        above = f"{error['message']}; {error['expected']}; {error['found']}"
+        assert all(part.strip() in above or part.strip() in error["next"] for part in written), error

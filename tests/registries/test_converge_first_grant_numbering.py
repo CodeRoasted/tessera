@@ -277,3 +277,15 @@ def test_ac464_a_file_the_registry_numbers_is_its_own_numbering_never_evidence(w
     write_lf(repo / "docs/dec/notes.md", "# Notes\n")
     planned = world.tessr(repo, "mint", "dec", "Two", "--plan")
     assert planned.code == 1 and "error[E-MINT-EXISTS]" in planned.err, shown(planned)
+
+
+def test_ac464_the_files_that_a_next_does_not_repeat_are_each_named_above_it(world):
+    # refs: ADR-draft-32c1f8-13.2.10, AC-464
+    """Files that cite another numbering, one of them under a name with a dash that is not plain."""
+    paths = ["a-first.md", "caf\u00e9 \u2014 notes.md", "z.md"]
+    cited, _ = remote_clone(world, "dashed", {path: "# A page\n\nDecided in DEC-005.\n" for path in paths},
+                            "\n[citations]\ndebt = [" + ", ".join(f'"{path}"' for path in paths) + "]\n")
+    refused = world.tessr(cited, "mint", "dec", "Use Postgres")
+    finding, _, step = refused.err.partition("\n  next: ")
+    assert refused.code == 1 and "E-MINT-NUMBERING" in finding, shown(refused)
+    assert all(path in finding or path in step for path in paths), shown(refused)
