@@ -607,8 +607,8 @@ class Engine:
         files = left.files
         self.unread(files)
         commits = {place.commit for place in files if place.commit is not None and COMMIT.fullmatch(place.commit)}
-        order = self.service.git.check("rev-list", "--topo-order", "--ignore-missing", *sorted(commits)).text.split() \
-            if len(commits) > 1 else list(commits)
+        order = self.service.git.check("rev-list", "--topo-order", "--ignore-missing", "--stdin", input_bytes="".join(
+            f"{commit}\n" for commit in sorted(commits)).encode("ascii")).text.split() if len(commits) > 1 else list(commits)
         ranks = {commit: at for at, commit in enumerate(order) if commit in commits}
         met: dict[tuple[str, Any], leftout.Place] = {}
         for place in sorted(files, key=lambda place: (place.path.encode("utf-8", "surrogateescape"),
