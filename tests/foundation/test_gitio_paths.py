@@ -14,8 +14,7 @@ NAMES = [pytest.param("docs/[ab]/note.md", "docs/a/note.md", id="brackets"),
          pytest.param("docs/*.md", "docs/a.md", marks=ODD, id="a star"),
          pytest.param("docs/?.md", "docs/a.md", marks=ODD, id="a question mark"),
          pytest.param("docs/a\\[b].md", "docs/a[b].md", marks=ODD, id="a backslash"),
-         pytest.param(":(glob)*.md", "a.md", id="git's own magic", marks=[ODD, pytest.mark.xfail(
-             strict=True, reason="a raw path that starts as git's magic is read as magic: a defect that is not repaired")])]
+         pytest.param(":(glob)*.md", "a.md", id="git's own magic", marks=ODD)]
 """A path that git reads as a pattern where nothing says that it is none, and a file that the pattern matches."""
 
 
