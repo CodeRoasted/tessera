@@ -391,7 +391,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `configuration` | the configuration that judged the tree (UGD-7.1) |
 | `ledger_digest` | the 12 hex digits of the stamp's ledgers part: the first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>` the head the brief read, empty when the clone's view holds none |
 | `fetched` | `"run"` when this run fetched the ledgers, else `null` |
-| `unread` | the paths of the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), present only when there is one |
+| `unread_files` | the files Tessera failed to read, which `notice[unread]` names (UGD-20.2), each `{"path", "commit", "reason"}`, present only when there is one (UGD-21.13) |
 | `engine_version` | the engine's version (UGD-21) |
 | `resolved.by` | `address`, or `name` (with `name`, the name matched) |
 | `entry` | in `node`, in each item of `cites` and in each group of `cited_by` and each of its citers: the Address of the Entry of the node the item names by `address`, equal to `address` when that node is an Entry, `null` where the item names no node, as a dangling Citation's item or a citer outside every Entry. A reader cites it as it cites an Address the brief returned, never one it derived by cutting a section's labels |

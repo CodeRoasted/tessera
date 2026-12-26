@@ -29,9 +29,10 @@ scopes = ["docs"]
   the export writes beside the file: `ssh-keygen -Y sign -n tessera-kb -f <key> <name>.kb.manifest.json`. A team's
   `scopes`, when given, names the scopes its key may sign.
 - `[files."<file>.kb.zip"] trusted = true` reads that file of the folder unsigned. For a merged file, it reads every
-  part of it unsigned, signed or not: it vouches for the file, never for a part of it. The key is the file's whole
-  name, `tessera.kb.zip`, never `tessera`: a key that does not end `.kb.zip` is refused `E-KB-TRUST`. A key naming a
-  file the folder does not hold does nothing, so taking a file out of the folder needs no edit of the trust file.
+  part of it unsigned, signed or not: it vouches for the file, never for a part of it. A signature beside the file that
+  cannot be read still refuses it, `E-KB-SIGNATURE`. The key is the file's whole name, `tessera.kb.zip`, never
+  `tessera`: a key that does not end `.kb.zip` is refused `E-KB-TRUST`. A key naming a file the folder does not hold
+  does nothing, so taking a file out of the folder needs no edit of the trust file.
 - In a git working tree, the folder, the files in it and the folders above it are no links: a pull request could make
   one lead to a private file, and mark that file trusted. The merge is then refused `E-ENGINE-UNREACHABLE`, exit 2: copy
   the file in. A file that you give by its path to `tessr kb text`, `verify` or `import`, to `--trust`, or to the MCP

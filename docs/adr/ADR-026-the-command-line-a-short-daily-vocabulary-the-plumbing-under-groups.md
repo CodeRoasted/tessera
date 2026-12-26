@@ -481,7 +481,8 @@ may filter on and what each filter leaves, with no text.
   successor that a drafted act names (`E-DRAFT-CONFLICT`, ADR-34.2.9) or as an Address asked for (`E-RESOLVE-UNKNOWN`),
   or a declared Registry with no Ledger in the view (`E-CHECK-LEDGER`). They then judge again, and answer the second
   judgement alone. With no finding, `check` fetches so where the view lacks the Ledger of a Global registry that the
-  Default branch declares, and `brief` where its answer holds the number of a name counted without it (ADR-23.2.6).
+Default branch declares, and `brief` where its answer holds the number of a name counted without it (ADR-23.2.6). A
+staged tree never fetches for that, whoever judges it.
   - **A fetch that moves nothing is judged once** (built on 2026-11-17; from the measurement of the second dry run
     on a private documentation repository, where every `check` judged twice). When the fetch leaves every ledger, reset witness and floor ref of the
     view where the first judgement read it, the second judgement would read the same inputs and give the same
@@ -2707,6 +2708,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - **Where the rest goes.** What is true of this finding goes in its message. What else the finding may be, and the
   other ways out, go in the code's meaning, which `tessr explain <code>` prints, and in the "what to do" cell of the
   guide's error tables. A `next:` carries no reason after its action.
+- **One set of helpers writes each value of a `next:`**, in a command or in words, by the rules of
+  ADR-draft-32c1f8-13.2.10. A test reads the source, and refuses a value that passes through none of them, but for a
+  short list of exemptions, each with its reason. **What breaks if this is wrong:** each line has to remember the rule,
+  and the one that forgets repeats a stranger's words as ours.
 - **`E-CITE-UNKNOWN`.** For a Citation of one of this repository's own registries; the places ADR-33 adds, for a
   Citation of another repository, are among the 155 below:
 
