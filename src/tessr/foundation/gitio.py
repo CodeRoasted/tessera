@@ -30,7 +30,7 @@ from .runtime import Runtime, read_bytes, remove, remove_tree, unseal, write_ato
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
-    from . import objectview
+    from . import objectview, remoteowner
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 environments.PROCESS.read = lambda: dict(os.environ)
@@ -209,6 +209,13 @@ SYMREF_DEPTH = 5
 """How many refs git reads one after another, each naming the next, before it gives up."""
 CLONE_ARGUMENTS = {"diff-index": ("--ignore-submodules=none",)}
 """What a subcommand takes in the clone, against the one setting that changes what it says of the index."""
+ROOT_ARGUMENTS = dict.fromkeys(("diff-files", "diff-index", "status"), ("--ignore-submodules=dirty",))
+"""The same for root, which starts no git in a submodule: git tells that one where its repository is, so it checks no owner
+and runs what the `config` there names. The commit that a submodule is at is still compared."""
+OBJECTLESS = frozenset({"--version", "check-ref-format", "config", "init", "ls-remote", "remote", "var"})
+"""The subcommands that read no object, and so contact no promisor remote by themselves."""
+BY_NETWORK = "git:http:https:ssh"
+"""The transports, as `GIT_ALLOW_PROTOCOL` lists them, that start no git of this machine in the repository they reach."""
 TREE_READERS = {"diff-index": False, "diff": False, "status": True, "rm": True}
 """The subcommands that read a commit's trees in the clone, each with whether that commit is `HEAD`, unnamed: it is named
 in the arguments otherwise (`Git._prove_trees`)."""
@@ -323,6 +330,23 @@ def stripped(line: str) -> str:
     """`line` with the user and the password of every URL in it removed (ADR-33.2.3, ADR-33.2.8, ADR-2.2): nothing
     Tessera prints holds a credential the configuration or git wrote."""
     return _CREDENTIALS.sub("", line)
+
+
+PROMISING = r"^(remote\..*\.promisor|extensions\.partialclone)$"
+"""The settings that make a remote a promisor, as `git config --get-regexp` takes them."""
+
+
+def settings(listed: str) -> list[tuple[str, str]]:
+    """Each setting of `listed`, what `git config --null` wrote, with its value; one that is written with none is true."""
+    return [(key, value if equals else "true") for key, equals, value in (one.partition("\n") for one in listed.split("\0")[:-1])]
+
+
+def promised(listed: str) -> list[str]:
+    """The names of the remotes that the settings `listed` call promisors, as they are written."""
+    found = [value if key == "extensions.partialclone" else key[len("remote."):-len(".promisor")] for key, value in settings(listed)
+             if key == "extensions.partialclone"
+             or key.startswith("remote.") and key.endswith(".promisor") and value.lower() not in ("", "false", "no", "off", "0")]
+    return list(dict.fromkeys(found))
 
 
 def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
@@ -1116,14 +1140,8 @@ class Git:
 
     def promisors(self) -> list[Repository]:
         """The remotes that the configuration calls promisors: some in a partial clone, none in another."""
-        found = []
-        for line in self._run(("config", "--get-regexp", r"^(remote\..*\.promisor|extensions\.partialclone)$"), None).lines:
-            key, _, value = line.partition(" ")
-            if key == "extensions.partialclone":
-                found.append(value)
-            elif value.lower() not in ("false", "no", "off", "0"):
-                found.append(key[len("remote."):-len(".promisor")])
-        return [Repository(name) for name in dict.fromkeys(found) if not remote_fault(name) or not scope_url_fault(name)]
+        listed = self._run(("config", "--null", "--get-regexp", PROMISING), None).name
+        return [Repository(name) for name in promised(listed) if not remote_fault(name) or not scope_url_fault(name)]
 
     def shared_dir(self) -> Path:
         """The git directory that all worktrees of the clone share."""
@@ -1238,6 +1256,7 @@ class Git:
         if opened.is_root():
             self._refuse_quoted()
             self._refuse_remote(args, folder)
+            env = self._without_foreign_promisor(args, env, folder)
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
@@ -1287,11 +1306,42 @@ class Git:
 
         try:
             remoteowner.refuse(self, args[:at], subcommand, next(arg for arg in args if isinstance(arg, Repository)), folder,
-                               self.environment.variables.get("HOME"))
+                               self.environment.variables.get("HOME"), self._contacts())
             if opened.CLONE.owner == opened.ROOT:
                 remoteowner.judge_borrowed(str(self.objects_dir()))
         except TesseraError as refusal:
             raise refused_read(refusal, self._of_scope) from None
+
+    def _contacts(self) -> remoteowner.Contacts:
+        """What the configuration has a git contact beside the repository it is given, asked once per request."""
+        from . import remoteowner  # root's alone
+
+        return remembered(("contacts", str(self.worktree), str(self._apart), self._of_scope), lambda: remoteowner.contacts(self))
+
+    def _without_foreign_promisor(self, args: tuple[str, ...], env: dict[str, str], folder: str) -> dict[str, str]:
+        """`env` for root's git, which in a partial clone fetches by itself an object that the clone lacks: refused before it
+        starts where a promisor remote is a repository that another account holds, looked at once per request. The object
+        view has no promisor. An engine that starts has nobody to tell: its gits reach no repository of this machine."""
+        placing = "--absolute-git-dir" in args  # where the repository lies (`store`), which the judge asks too
+        if placing or _subcommand(args) in OBJECTLESS or self._apart is None and self._in_view(args):
+            return env
+        if environments.starting() and _subcommand(args) not in REPOSITORY_SUBCOMMANDS:
+            return {**env, "GIT_ALLOW_PROTOCOL": BY_NETWORK}
+        from . import remoteowner  # root's alone
+
+        def looked() -> bool:
+            contacts = self._contacts()
+            for name in contacts.promisors:
+                remoteowner.refuse(self, (), "fetch", name, folder, self.environment.variables.get("HOME"), contacts)
+            if contacts.promisors and opened.CLONE.owner == opened.ROOT:
+                remoteowner.judge_borrowed(str(self.objects_dir()))
+            return True
+
+        try:
+            remembered(("promisors", str(self.worktree), str(self._apart), self._of_scope), looked)
+        except TesseraError as refusal:
+            raise refused_read(refusal, self._of_scope) from None
+        return env
 
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW
@@ -1343,8 +1393,9 @@ class Git:
             return list(args), objectview.environment(self._env, view, self._objects(), self.worktree), view.within, view.path
         subcommand = _subcommand(args)
         after = args.index(subcommand) + 1
-        env = self._with_settings() if subcommand in REPOSITORY_SUBCOMMANDS else self._env
-        return ([*self.options, *args[:after], *CLONE_ARGUMENTS.get(subcommand, ()), *args[after:]], env, self.worktree, None)
+        env = self._with_settings() if subcommand in REPOSITORY_SUBCOMMANDS or subcommand == "config" else self._env
+        added = {**CLONE_ARGUMENTS, **ROOT_ARGUMENTS} if opened.is_root() else CLONE_ARGUMENTS
+        return ([*self.options, *args[:after], *added.get(subcommand, ()), *args[after:]], env, self.worktree, None)
 
     @staticmethod
     def finish(proc: subprocess.Popen, input_bytes: bytes | None = None) -> Completed:

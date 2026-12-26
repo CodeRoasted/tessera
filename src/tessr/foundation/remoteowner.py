@@ -12,7 +12,7 @@ from urllib.parse import unquote_to_bytes
 
 from . import cloneowner
 from .errors import TesseraError, fail, one_line, visible
-from .gitio import Git, Repository
+from .gitio import PROMISING, Completed, Git, Repository, promised, settings
 from .opened import ROOT, UNREACHABLE, account
 
 _HELPER = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*::")
@@ -243,20 +243,61 @@ def refused(folder: str, held: Held) -> TesseraError:
     return fail(UNREACHABLE, folder, cloneowner.FOREIGN_REMOTE, cloneowner.OWN_REMOTE, found, following)
 
 
-def refuse(git: Git, args: tuple[str, ...], subcommand: str, repository: Repository, folder: str, home: str | None) -> None:
+class Contacts(NamedTuple):
+    """What the configuration has a git contact beside the repository it is given: the promisor remotes of a partial clone,
+    and the members of each group of remotes (`remotes.<name>`), whose name a `git fetch` takes for them all."""
+
+    promisors: tuple[str, ...]
+    groups: dict[str, list[str]]
+
+    def of(self, repository: str) -> list[str]:
+        """`repository`, and each remote that a git given its name contacts for it."""
+        found = [repository]
+        for name in found:  # grows as it is read: a member can be a group
+            found += [member for member in self.groups.get(name.lower(), ()) if member not in found]
+        return found
+
+
+def contacts(git: Git) -> Contacts:
+    """What the configuration that `git` reads has a git contact by itself."""
+    listed = git.run("config", "--null", "--get-regexp", rf"{PROMISING}|^remotes\.")
+    if listed.returncode not in (0, 1):
+        raise _untold("git config", listed)
+    groups: dict[str, list[str]] = {}
+    for key, value in settings(listed.name):
+        if key.startswith("remotes."):
+            groups.setdefault(key[len("remotes."):].lower(), []).extend(dict.fromkeys(value.split()))
+    return Contacts(tuple(promised(listed.name)), groups)
+
+
+def _untold(asked: str, said: Completed) -> TesseraError:
+    words = one_line(said.stderr.decode("utf-8", "replace").strip()) or f"exit status {said.returncode}"
+    return _no_address(asked, words)
+
+
+def _no_address(asked: str, found: str) -> TesseraError:
+    return fail(UNREACHABLE, asked, "git does not say which repository it would contact, so its owner is not known",
+                "the address of the remote", found, "repair the remote's address in git's configuration, then run the command again")
+
+
+def refuse(git: Git, args: tuple[str, ...], subcommand: str, repository: str, folder: str, home: str | None,
+           known: Contacts) -> None:
     """Refuse before `git`, which starts in `folder`, runs `subcommand` on `repository`, by the addresses that it contacts: the
-    first `url` for a `fetch` or an `ls-remote`, each push address for a `push`; `args`, the settings it is started with. Git itself gives the addresses, its `insteadOf` rules applied, and starts nothing for it."""
+    first `url` for a `fetch` or an `ls-remote`, each push address for a `push`, and so for each remote that `known` adds;
+    `args`, the settings it is started with. Git itself gives the addresses, its `insteadOf` rules applied, and starts
+    nothing for it."""
     several = subcommand == "push"
     asking = ("remote", "get-url", "--push", "--all", "--") if several else ("ls-remote", "--get-url")
-    asked = git.run(*args, *asking, repository)
-    if asked.returncode != 0:
-        said = one_line(asked.stderr.decode("utf-8", "replace").strip()) or f"exit status {asked.returncode}"
-        raise fail(UNREACHABLE, repository, "git does not say which repository it would contact, so its owner is not known",
-                   "the address of the remote", said, "repair the remote's address in git's configuration, then run the command again")
-    for address in _addresses(os.fsdecode(asked.stdout).removesuffix("\n"), several, folder, home):
-        path = local_path(address, home)
-        if path is not None:
-            judge(os.path.join(folder, path))
+    for name in known.of(repository):
+        if not name or name.startswith("-") or not name.isprintable():
+            raise _no_address(name, "a name that git takes for no remote's")
+        asked = git.run(*args, *asking, Repository(name))
+        if asked.returncode != 0:
+            raise _untold(name, asked)
+        for address in _addresses(os.fsdecode(asked.stdout).removesuffix("\n"), several, folder, home):
+            path = local_path(address, home)
+            if path is not None:
+                judge(os.path.join(folder, path))
 
 
 def _addresses(told: str, several: bool, folder: str, home: str | None) -> list[str]:
