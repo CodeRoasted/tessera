@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from .errors import branch_in_next, operand
-from .gitio import SQUASHED, Git, Pathspec, read_private
+from .gitio import SQUASHED, Git, Pathspec, read_message
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
@@ -105,7 +105,7 @@ def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
     if listed.startswith((b"pick", b"revert")):
         return "cherry-pick" if listed.startswith(b"pick") else "revert"
     if staged and ((home / "SQUASH_MSG").exists()
-                   or (read_private(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
+                   or (read_message(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
         return "squash merge"
     return "conflict" if conflict else ""
 
