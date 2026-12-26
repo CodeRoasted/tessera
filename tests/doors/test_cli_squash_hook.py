@@ -39,6 +39,13 @@ def paste(here, line: str, code: int = 0, cwd=None):
     return done.stdout + "\n" + done.stderr
 
 
+def keeps(here, line: str = KEEP, code: int = 0, cwd=None, message: tuple[str, ...] = ("--no-edit",)) -> str:
+    """What the commit says once the choice `line` is followed."""
+    done = here.keep(line, message, cwd)
+    assert done.returncode == code, f"{line}: {done.returncode}\n{done.stdout}{done.stderr}"
+    return done.stdout + "\n" + done.stderr
+
+
 # -- refused, with the choice ------------------------------------------------------------------------------------------------
 
 def test_the_squash_is_refused_with_one_line_for_each_meaning_and_check_says_the_same(world):
@@ -68,7 +75,7 @@ def test_the_old_section_meant_the_repair_and_the_commit_end_it(world):
 
 
 @pytest.mark.parametrize("where", ["root", *(pytest.param(where, marks=pytest.mark.slow) for where in ("subfolder", "worktree"))])
-def test_the_new_section_meant_the_line_pasted_makes_the_commit_in_one_attempt(world, where):
+def test_the_new_section_meant_the_commit_after_the_line_pasted_passes_in_one_attempt(world, where):
     # refs: AC-642, ADR-6.2, UG-10.2
     here, _ = forked(world)
     here.write({"own.md": "Beside it.\n"})
@@ -85,20 +92,39 @@ def test_the_new_section_meant_the_line_pasted_makes_the_commit_in_one_attempt(w
     here.must("merge", "-q", "--squash", "topic")
     text, staged = waiting(here), here.must("write-tree")
     assert "Co-authored-by: Ada <ada@example.invalid>" in text and "Co-authored-by: Bob <bob@example.invalid>" in text
-    printed = here.said("commit", code=1)
-    assert printed == refused(old)
-    command = printed[1].split('if you meant "New.": ')[1]
-    said = paste(here, command, cwd=here.repo / "docs" if where == "subfolder" else None)
-    assert [line for line in said.split("\n") if line.startswith(("tessr: ", "  next: "))] == kept(old)
+    below = here.repo / "docs" if where == "subfolder" else None
+    printed = here.said("commit", code=1, cwd=below)
+    opening = f"cd {here.repo} && " if below else ""
+    assert printed == [line.replace("tessr fix;", f"{opening}tessr fix;").replace(KEEP, opening + KEEP) for line in refused(old)]
+    said = keeps(here, printed[1].split('if you meant "New.": ')[1], cwd=below)
+    assert [line for line in said.split("\n") if line.startswith(("tessr: ", "  next: "))] == \
+        [line.replace(": tessr check", f": {opening}tessr check") for line in kept(old)]
     assert here.must("rev-parse", "HEAD^{tree}") == staged and here.must("show", f"HEAD:{NOTES}") == CITING.strip()
     assert message(here) == text, "git's message, whole"
     assert here.verdict("--tree", "HEAD") == []
 
 
+def test_a_file_staged_for_something_else_is_left_to_its_author(world):
+    # refs: AC-642, ADR-6.2, ADR-26.2.24.2, UG-10.2
+    """The line pasted takes nothing (`Desk.keep`). The author takes the file out of the index, then commits the squash."""
+    here, old = squashed(world)
+    text = waiting(here)
+    here.write({"mine.txt": "Not of the squash.\n"})
+    here.must("add", "mine.txt")
+    assert here.said("commit", code=1)[:2] == refused(old)[:2]
+    before = here.at(), here.must("write-tree")
+    paste(here, KEEP.split("; ")[0])
+    assert (here.at(), here.must("write-tree")) == before, "the line has committed, or staged"
+    paste(here, "git restore --staged -- mine.txt")
+    assert here.said("commit", "--no-edit") == kept(old)
+    assert here.must("show", "--format=", "--name-only", "HEAD") == NOTES and message(here) == text
+    assert here.must("status", "--porcelain") == "?? mine.txt" and here.read("mine.txt") == "Not of the squash.\n"
+
+
 def test_a_message_of_the_authors_own_takes_the_place_of_gits(world):
     # refs: AC-642, UG-10.2
     here, old = squashed(world)
-    said = paste(here, KEEP.replace("--no-edit", '-m "The first rule, cited"'))
+    said = keeps(here, message=("-m", "The first rule, cited"))
     assert message(here) == "The first rule, cited" and kept(old)[0] in said
 
 
@@ -117,7 +143,7 @@ def test_the_lines_kept_silence_no_other_finding_and_the_author_can_change_his_m
     text = waiting(here)
     here.write(DANGLING)
     here.must("add", "-A")
-    said = paste(here, KEEP, code=1)
+    said = keeps(here, code=1)
     assert "error[E-CITE-UNKNOWN]: other.md:1:5: " in said and kept(old)[0] in said and "E-CITE-STALE" not in said, said
     again = kept(old)[1].split("asked again: ")[1]
     assert f'DEC-1.1 cites "Alpha.", which your rewrite of {old[:12]} ' in paste(here, again, code=1)
@@ -141,7 +167,7 @@ def test_an_address_that_holds_nothing_after_the_squash_is_kept_by_no_reading(wo
     refused = here.verdict("--tree", "staged")
     assert [code for code, *_ in refused] == ["E-CITE-STALE"], refused
     assert "  next: tessr fix" in here.said("commit", code=1)
-    paste(here, KEEP, code=1)
+    keeps(here, code=1)
     assert here.verdict("--tree", "staged") == refused
 
 
@@ -172,7 +198,7 @@ def test_beside_a_numbers_finding_the_way_through_is_not_offered(world):
     at = lines.index(moved("squash", old))
     assert lines[at + 1] == ('  next: if you meant "Alpha.": tessr fix; if you meant "New.": settle the finding of DEC-3 '
                              "first, then commit again")
-    paste(here, KEEP, code=1)
+    keeps(here, code=1)
 
 
 # -- several ---------------------------------------------------------------------------------------------------------------
@@ -190,14 +216,14 @@ def test_with_two_lines_the_choice_takes_both_and_one_corrected_by_hand_is_settl
     lines = here.said("commit", code=1)
     assert lines == [moved("squash", old, "notes.md:2:3", "DEC-1.2", "Beta.", "DEC-1.3"), either(None, "Beta.", "Alpha."),
                      anchor("DEC-1.3")]
-    assert kept(old)[0] in paste(here, lines[1].split('if you meant "Alpha.": ')[1])
+    assert kept(old)[0] in keeps(here, lines[1].split('if you meant "Alpha.": ')[1])
     assert here.must("show", f"HEAD:{NOTES}") == "- DEC-1.2\n- DEC-1.2"
 
 
 def test_two_lines_kept_are_counted(world):
     # refs: AC-642, ADR-6.2
     here, old = squashed(world, ROWS)
-    assert "\n".join(kept(old, 2)) in paste(here, KEEP)
+    assert "\n".join(kept(old, 2)) in keeps(here)
     assert here.must("show", f"HEAD:{NOTES}") == ROWS.strip()
 
 
@@ -248,7 +274,10 @@ def test_a_squash_stopped_on_a_conflict_in_another_file_gives_the_same_finding(w
     assert here.git("merge", "--squash", "topic").returncode != 0
     here.write({"other.md": "One, of both.\n"})
     here.must("add", "-A")
+    text = waiting(here)
     assert here.said("commit", code=1) == refused(old)
+    keeps(here)
+    assert message(here) == text and "onflict" not in text, "git's text of the squash, without its list of files in conflict"
 
 
 @pytest.mark.parametrize("after", [listing("Alpha.", "Beta.", "Gamma."), SHIFTED], ids=["same-address", "none-cited"])

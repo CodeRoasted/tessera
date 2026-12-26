@@ -17,7 +17,7 @@ from ..config.config import ROOT
 from ..config.template import Folded
 from ..documents.markdown import line_texts
 from ..foundation.errors import fail
-from ..foundation.gitio import Git, Memo, failed
+from ..foundation.gitio import Git, Memo, Pathspec, failed
 from ..foundation import ownfiles
 from ..foundation.runtime import read_regular, regular
 
@@ -623,7 +623,7 @@ def merge_heads(git: Git) -> tuple[str, ...]:
 def _literal(prefixes: list[str]) -> list[str]:
     """`prefixes` as literal pathspecs, matched as `by_prefix` matches them (a `*`, `?` or `[` of a path is no
     wildcard)."""
-    return [f":(literal){prefix}" for prefix in prefixes]
+    return [Pathspec(f":(literal){prefix}") for prefix in prefixes]
 
 
 def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, bytes] | None = None,

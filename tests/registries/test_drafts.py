@@ -233,7 +233,8 @@ def test_ac275_sync_grants_each_draft_once_one_ledger_commit_per_registry_and_re
     assert (branch_heads(world, a), staged(world, a)) == (heads, index), "sync committed or staged"
     written = sorted([f"docs/adr/{built.d1}.md", "docs/adr/DEC-2.md", f"docs/adr/{built.d3}.md", "docs/adr/DEC-3.md",
                       "docs/tasks.md"])
-    assert synced.json()["next"] == (f"git add {' '.join(written)} && git commit -m \"Record what tessr sync wrote\"; "
+    assert synced.json()["next"] == (f"git add {' '.join(written)} && git commit -m \"Record what tessr sync wrote\""
+                                     f" -- {' '.join(written)}; "
                                      "land that commit on main (merge or pull request)"), \
         f"the next: commits every path the sync wrote, a renamed draft by both its paths: {synced.json()['next']}"
 
@@ -287,7 +288,8 @@ def test_ac275_with_no_moves_file_sync_grants_by_clone_part_bytes_then_k_as_an_i
         "granted DEC-draft-0000ff-10 -> DEC-3 docs/adr/DEC-3.md",
         "granted DEC-draft-00aa00-1 -> DEC-4 docs/adr/DEC-4.md",
         "next: git add docs/adr/DEC-2.md docs/adr/DEC-3.md docs/adr/DEC-4.md docs/adr/DEC-draft-0000ff-10.md "
-        "docs/adr/DEC-draft-0000ff-2.md docs/adr/DEC-draft-00aa00-1.md && git commit -m \"Record what tessr sync wrote\" "
+        "docs/adr/DEC-draft-0000ff-2.md docs/adr/DEC-draft-00aa00-1.md && git commit -m \"Record what tessr sync wrote\""
+        " -- docs/adr/DEC-2.md docs/adr/DEC-3.md docs/adr/DEC-4.md docs/adr/DEC-draft-0000ff-10.md docs/adr/DEC-draft-0000ff-2.md docs/adr/DEC-draft-00aa00-1.md "
         "&& git push origin main"], text.out
 
 
@@ -322,7 +324,8 @@ def test_ac275_the_moves_file_chooses_the_order_and_sync_deletes_the_lines_it_co
         "granted DEC-draft-0000ff-10 -> DEC-5 docs/adr/DEC-5.md",
         "next: git add .tessera/moves docs/adr/DEC-2.md docs/adr/DEC-4.md docs/adr/DEC-5.md "
         "docs/adr/DEC-draft-0000ff-10.md docs/adr/DEC-draft-0000ff-2.md docs/adr/DEC-draft-00aa00-1.md && git commit -m "
-        "\"Record what tessr sync wrote\" && git push origin main"]), text.out + text.err
+        "\"Record what tessr sync wrote\""
+        " -- .tessera/moves docs/adr/DEC-2.md docs/adr/DEC-4.md docs/adr/DEC-5.md docs/adr/DEC-draft-0000ff-10.md docs/adr/DEC-draft-0000ff-2.md docs/adr/DEC-draft-00aa00-1.md && git push origin main"]), text.out + text.err
     assert ["3", "active"] in [row[:2] for row in entries(world, built.remote, ADR)], "foundations.md is adopted"
     assert moves_of(c) == "# Order of the first decisions\n\n", "sync deleted another byte than its two lines"
 
@@ -673,7 +676,8 @@ def test_ac276_sync_rewrites_every_citation_of_the_drafts_it_grants_and_links_fo
         f"granted {built.d3} -> DEC-3 docs/adr/DEC-3.md",
         f"granted {built.t2} -> CHORE-2 docs/tasks.md",
         f"next: git add docs/adr/DEC-1.md docs/adr/DEC-2.md docs/adr/DEC-3.md docs/adr/{d1}.md docs/adr/{built.d3}.md "
-        "docs/plan.md docs/tasks.md notes.txt && git commit -m \"Record what tessr sync wrote\"; land that commit on main "
+        "docs/plan.md docs/tasks.md notes.txt && git commit -m \"Record what tessr sync wrote\""
+        f" -- docs/adr/DEC-1.md docs/adr/DEC-2.md docs/adr/DEC-3.md docs/adr/{d1}.md docs/adr/{built.d3}.md docs/plan.md docs/tasks.md notes.txt; land that commit on main "
         "(merge or pull request)"], text.out
 
 

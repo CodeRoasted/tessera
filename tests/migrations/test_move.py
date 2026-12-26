@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shlex
 import tomllib
 from pathlib import Path
 
@@ -1275,4 +1276,8 @@ def test_ac290_registry_move_plans_would_rewrite_link_and_writes_rewrote(world):
             "002-forms.md#storage") in plan.out.splitlines(), plan.out
     written = world.tessr(repo, *argv)
     assert written.code == 0, written.out + written.err
-    assert_plan_then_write(plan.out, written.out)
+    body, then = written.out.removesuffix("\n").rsplit("\n", 1)
+    head, _, files = then.partition(" -- ")
+    assert head == f'next: git commit -m "Move guide to {GUIDE_NEW}"', "the write's own last line (AC-348)"
+    assert sorted(shlex.split(files)) == world.git(repo, "diff", "--cached", "--no-renames", "--name-only").splitlines(), then
+    assert_plan_then_write(plan.out, body)

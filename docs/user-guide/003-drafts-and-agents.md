@@ -38,7 +38,7 @@ tessr init > /dev/null
    drafting: every act of this tree is drafted from now on
    wrote .tessera/moves (not committed)
    wrote .tessera/.gitattributes (not committed)
-   next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"
+   next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act" -- .tessera/moves .tessera/.gitattributes
    $ git add .tessera
    $ git commit -m "Draft every act"
    ```
@@ -116,7 +116,7 @@ tessr init > /dev/null
    endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
    drafting: validated; this branch drafts every act until the commit below
    wrote .tessera/moves (not committed)
-   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
+   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft" -- .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
    ```
 
    Run the `next:` line. If the validation is refused halfway, by a remote out of reach for instance, the line stays
@@ -140,7 +140,7 @@ tessr init > /dev/null
    configuration: default branch at c1df2e462aed
    recorded retire	DEC-2	0		Replaced by a queue in decisions
    deleted drafted line retire	DEC-2	0		Replaced by a queue (recorded)
-   next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
+   next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push origin main
    ```
 
 To drop the work instead, delete the branch. Nothing was taken, so nothing is left behind.

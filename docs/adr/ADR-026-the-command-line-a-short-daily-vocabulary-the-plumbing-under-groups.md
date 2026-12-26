@@ -154,15 +154,15 @@ may filter on and what each filter leaves, with no text.
        no ref at all under `refs/remotes/<remote>/`, as `git clone` of a repository just created on a host leaves
        it, the remote is empty as last fetched: its default branch is the branch `HEAD` names, with no commit yet
        (ADR-8.2), and every command reads it so, the draft and step 2 included. Its push records no remote HEAD,
-       so the landing adds the record after it: on that branch `main`, `git add .tessera <folder>… && git commit -m
-       "Declare Tessera registries" && git push origin main && git remote set-head origin --auto && tessr init`, and
-       `git push origin main && git remote set-head origin --auto && tessr init` once committed; on another branch,
-       or a detached `HEAD`, the chain refuses as for a stale view. A record absent while the clone records some ref
-       of that remote stays a stale view. **What breaks if this is wrong:** the commonest first contact, a
-       repository created on a host and cloned, stopped `E-CONFIG-SOURCE` with the `next:` `git fetch origin && git
-       remote set-head origin --auto`, which git refuses on an empty remote, `Cannot determine remote HEAD`, so
-       every `tessr init` printed the same line again. Whether a remote the clone holds no ref of is empty is the
-       remote's answer, never the clone's (below).
+       so the landing adds the record after it: on that branch `main`, `git add .tessera/registries.toml <document>…
+       && git commit -m "Declare Tessera registries" -- .tessera/registries.toml <document>… && git push origin main &&
+       git remote set-head origin --auto && tessr init`, and `git push origin main && git remote set-head origin --auto
+       && tessr init` once committed; on another branch, or a detached `HEAD`, the chain refuses as for a stale view. A
+       record absent while the clone records some ref of that remote stays a stale view. **What breaks if this is
+       wrong:** the commonest first contact, a repository created on a host and cloned, stopped `E-CONFIG-SOURCE` with
+       the `next:` `git fetch origin && git remote set-head origin --auto`, which git refuses on an empty remote,
+       `Cannot determine remote HEAD`, so every `tessr init` printed the same line again. Whether a remote the clone
+       holds no ref of is empty is the remote's answer, never the clone's (below).
      - *Amended* (built on 2026-11-25; AC-421): **a remote the clone holds no ref of is asked, never presumed
        empty.** No local trace tells an empty remote from one never fetched, nor from one a teammate pushed to
        after the clone: `branch.<name>.remote`, which `git clone` writes and `git remote add` does not, proves
@@ -244,14 +244,14 @@ may filter on and what each filter leaves, with no text.
   `E-CONFIG-SOURCE` because the default branch, as last fetched, holds no configuration while the working tree holds
   one, `mint` (but a provisional mint), `sync`, `adopt`, `retire`, `status`, `setup converge` and `setup validate`
   included, keeps its code, location and message, and its `next:` is the line step 2 prints for the branch checked
-  out and `.tessera` as they stand, section 2.21's folders included. With the remote `origin` and the default branch
-  `main`:
+  out and `.tessera` as they stand, the documents that section 2.24.2 adds included. With the remote `origin` and the
+  default branch `main`:
 
   | Where, and `.tessera` | With a remote | In Local mode |
   |---|---|---|
-  | on `main`, a change to stage | `git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init` | `git add .tessera && git commit -m "Declare Tessera registries" && tessr init` |
+  | on `main`, a change to stage | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && tessr init` |
   | on `main`, committed | `git push origin main && tessr init` | none: the commit lands it |
-  | on another branch or a detached `HEAD`, a change to stage | `git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or pull request), and set up this clone: git fetch origin && tessr init` | `git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init` |
+  | on another branch or a detached `HEAD`, a change to stage | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or pull request), and set up this clone: git fetch origin && tessr init` | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init` |
   | on another branch or a detached `HEAD`, committed | `land the commit of .tessera on main (merge or pull request), and set up this clone: git fetch origin && tessr init` | `land the commit of .tessera on main (merge or cherry-pick), and set up this clone: tessr init` |
 
   The commit hook's `notice[config]` for the first configuration (ADR-8.2) prints the row the commit being made
@@ -277,9 +277,9 @@ may filter on and what each filter leaves, with no text.
     `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`
     operands of section 2.19: `.tessera/registries.toml`, then the documents that the declaration brings, those of a
     Registry that brings one with no number landed first.
-    On `main` with a remote it is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
-    git push origin main && tessr init`. It names no adoption. The declaration, the commit hook's `notice[config]`,
-    the draft and every refusal then end on one command.
+    On `main` with a remote it is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" --
+    .tessera/registries.toml && git push origin main && tessr init`. It names no adoption. The declaration, the commit
+    hook's `notice[config]`, the draft and every refusal then end on one command.
   - **`init` reports the documents that have no number.** After step 3, the chain reads the Default branch's commit
     for the candidates no Ledger row resolves to, the files `tessr check --tree default` refuses
     `E-ENTRY-UNREGISTERED`. For each Registry that holds one, in key order, it prints `not adopted: <n> files of
@@ -627,7 +627,8 @@ may filter on and what each filter leaves, with no text.
   | the same | the file's bytes in the Judged tree differ from those of `HEAD`, or `HEAD` holds no such file | `commit <path> in a commit that leaves out .tessera/registries.toml` |
   | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as "<the label's syntax>" (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2) |
   | `E-REWRITE-DIRTY` of `registry migrate` | | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr registry migrate <key>` |
-  | `E-REWRITE-DIRTY` of `registry move` | | `commit those changes, then run it again: <the command as typed>` |
+  | `E-REWRITE-DIRTY` of `registry move` | the working tree's configuration moves no Registry against `HEAD`'s | `commit those changes, then run it again: <the command as typed>` |
+  | the same | it moves one: an earlier move is not committed | `commit the move in flight, then run it again: <the command as typed>` |
 
   The clause `, or run tessr registry migrate <key> --plan, which writes every missing label` leaves `E-FORM-LABEL`:
   a plan writes nothing. `restore` leaves `E-REWRITE-DIRTY`: it discards the work the refusal protects. The migration
@@ -716,22 +717,23 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
 
   | Where | `next:` |
   |---|---|
-  | on the default branch, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents" && git push <remote> <branch>` |
-  | on the default branch, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents"` |
-  | on another branch or a detached `HEAD`, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents", then land that commit on <branch> (merge or pull request)` |
-  | on another branch or a detached `HEAD`, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents", then land that commit on <branch> (merge or cherry-pick)` |
+  | on the default branch, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents" -- <path>… && git push <remote> <branch>` |
+  | on the default branch, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents" -- <path>…` |
+  | on another branch or a detached `HEAD`, with a remote | `git add <path>… && git commit -m "Set up Tessera for agents" -- <path>…; land that commit on <branch> (merge or pull request)` |
+  | on another branch or a detached `HEAD`, in Local mode | `git add <path>… && git commit -m "Set up Tessera for agents" -- <path>…; land that commit on <branch> (merge or cherry-pick)` |
 
   `<path>…` is each path it printed that git reports untracked, staged or changed against `HEAD`, whichever run wrote
   it, in the order printed, one space apart, each written as an operand of a suggested command is (UG-20.1);
   `.tessera/registries.toml` is one of them only while its one change is the `[mcp]` table, since a change of the
-  user's own in flight is theirs to commit. When every file is committed as written but the default branch, as last
-  fetched, holds them otherwise, the `next:` is the landing alone: `git push <remote> <branch>` on the default branch,
-  `land the commit that holds them on <branch> (merge or pull request)`, or `(merge or cherry-pick)` in Local mode,
-  elsewhere. When the default branch holds them all, it prints no `next:`. **Why the state and not the run:** a run
-  repeated before its commit wrote nothing, and a `next:` taken from the run's writes then told no one to commit, so
-  the plugin's door stayed shut with no line saying why; the state gives one answer whatever the number of runs.
-  `--json` adds `"mcp"`, one of the four answers, and `"next"`, that line's command, or null; `"mcp_table"` leaves.
-  With the build, every criterion that quotes `setup agents`'s output or its `mcp_table` is rewritten to it.
+  user's own in flight is theirs to commit: the `next:` is then `git add <path>…` alone (section 2.24.2). When every
+  file is committed as written but the default branch, as last fetched, holds them otherwise, the `next:` is the landing
+  alone: `git push <remote> <branch>` on the default branch, `land the commit that holds them on <branch> (merge or pull
+  request)`, or `(merge or cherry-pick)` in Local mode, elsewhere. When the default branch holds them all, it prints no
+  `next:`. **Why the state and not the run:** a run repeated before its commit wrote nothing, and a `next:` taken from
+  the run's writes then told no one to commit, so the plugin's door stayed shut with no line saying why; the state gives
+  one answer whatever the number of runs. `--json` adds `"mcp"`, one of the four answers, and `"next"`, that line's
+  command, or null; `"mcp_table"` leaves. With the build, every criterion that quotes `setup agents`'s output or its
+  `mcp_table` is rewritten to it.
 - **The block teaches the daily loop.** Its rules, in this order, the Global registry's after the first when one is
   declared:
 
@@ -1095,12 +1097,12 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
   user commits is written by the command run to set up, which names its commit.
 - **The commit, named.** While `.gitattributes` is not committed as written, converge's last line is a `next:` in
   the shapes and by the rules of `setup agents`' (section 2.12), the message `Merge registry rows by union`: on the
-  default branch with a remote, `next: git add .gitattributes && git commit -m "Merge registry rows by union" &&
-  git push origin main`. `.gitattributes` is named only while its one change against `HEAD` is the block; with
-  another change of the user's in the file, the `next:` is `commit .gitattributes, then land it on <branch>`. In
-  `tessr init`'s chain, this `next:` is printed last, in place of `next: tessr setup agents`, which the run after
-  its landing prints; `--json`'s `next` is that line. A merge reads the attributes of the checkout it merges in, so
-  a clone merges by union once the block is in its checkout: on the default branch, for every teammate who pulls.
+  default branch with a remote, `next: git add .gitattributes && git commit -m "Merge registry rows by union" --
+  .gitattributes && git push origin main`. `.gitattributes` is named only while its one change against `HEAD` is the
+  block; with another change of the user's in the file, the `next:` is `commit .gitattributes, then land it on
+  <branch>`. In `tessr init`'s chain, this `next:` is printed last, in place of `next: tessr setup agents`, which the
+  run after its landing prints; `--json`'s `next` is that line. A merge reads the attributes of the checkout it merges
+  in, so a clone merges by union once the block is in its checkout: on the default branch, for every teammate who pulls.
 - **`check` refuses a conflict**, `E-CHECK-CONFLICT`, exit 1, in every tree: the working tree, the staged tree and a
   commit.
   - **What it reads.** Every markdown file of the Citation scope, whole, its code and its front matter included.
@@ -1140,9 +1142,9 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     In a file of a File registry of heading rows, the `next:` is `keep both sides' rows, each heading with its own
     lines, delete the marker lines, then stage the file: git add docs/tasks.md`. Where one of the three marker lines
     stands in a code block of the file as written, either `next:` begins `if the markers are text, show all three in one
-    code block, or indent each by one space; else `. Neither line names `git checkout
-    --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun, so the
-    code's meaning names it, for before the first edit.
+    code block, or indent each by one space; else `. No text of Tessera names `git checkout
+    --conflict=diff3`: that command rewrites the file in place and would lose a resolution already begun. The code's
+    meaning names `git show :2:<path>` and `git show :3:<path>`, which print each side whole and write nothing.
   - **Never ignored.** `E-CHECK-CONFLICT` is not among the codes the ignore list takes (UG-7.3): a conflict is never
     a false positive, and markers meant as text belong in one code block that holds them all.
   - **`--changed`** keeps it by the path it carries: a merge changes that path, so the commit hook refuses a file
@@ -1214,7 +1216,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
     `MERGE_HEAD` present; one row deleted, `git commit` completed it; a union merge of two minted rows completed,
     exit 0. A merge that passes is made, since git lets no `post-merge` hook undo it. Then, on a finding, the
     `post-merge` hook prints `check`'s findings, the line `tessr: CI will refuse this merge commit; undo or repair
-    it before you push`, and `next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the
+    it before you push`, and `next: undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the
     repair`. Git ignores its exit status. A merge holding no finding prints nothing more. The hook warns and enforces
     nothing: no Tessera hook judges a push, and CI is the gate that refuses the merge commit if it is pushed as it
     is. What the hook guarantees is that the user hears CI's verdict on their own machine before pushing, never
@@ -1308,7 +1310,7 @@ converge names the commit only while the block differs from `HEAD`'s, so a chang
       pull` among them, since the hook cannot tell which ones the history verdict changes.
     - **Refusing, in `pre-merge-commit`, a Citation that names no node of the merged tree.** Every history refuses
       it, so the merge would stop on a true finding; but the hook would name it with a code of its own reading, and
-      the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --merge
+      the code decides the fix. The `post-merge` hook names it with CI's code at once, and `git reset --keep
       ORIG_HEAD` undoes the merge.
   - **Each hook is recognised by its own marker**, by section 2.11's rule: its first line `#!/bin/sh`, its second
     beginning `# Tessera pre-commit hook`, `# Tessera pre-merge-commit hook`, `# Tessera post-merge hook` or `# Tessera
@@ -1670,7 +1672,7 @@ a file.
     shape: 2 entries, the longest 1 line
     shape: no field and no section is held by two entries, so none is proposed
   configuration: working tree (detect proposes against it); declared set from default branch at 20dd8e32c610
-  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan
+  next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr setup converge && tessr adopt docs/specs --plan
   ```
 
   `--plan` prints `would declare` in place of `declared`, then the diff, the coverage and the `configuration:` line,
@@ -1681,10 +1683,10 @@ a file.
 
   | Where | `next:` |
   |---|---|
-  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr setup converge && tessr adopt <path>… --plan` |
-  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr setup converge && tessr adopt <path>… --plan` |
-  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
-  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
+  | on the default branch, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push <remote> <branch> && tessr setup converge && tessr adopt <path>… --plan` |
+  | on the default branch, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, with a remote | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or pull request), and adopt its documents: git fetch <remote> && tessr setup converge && tessr adopt <path>… --plan` |
+  | on another branch or a detached `HEAD`, in Local mode | `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on <branch> (merge or cherry-pick), and adopt its documents: tessr setup converge && tessr adopt <path>… --plan` |
 
   Each `git add` also names the documents that the declaration brings, below.
   `<path>…` is the storage path of each Registry the working tree declares and the default branch, as last fetched,
@@ -1703,24 +1705,24 @@ a file.
       root, where that takes fewer operands. `":(exclude)<path>"` follows for each other markdown file under the
       folder that git shows as untracked or changed. Two hundred documents beside a new `README.md` read `git add
       "docs/specs/*.md" ":(exclude)docs/specs/README.md"`.
-    - **What was staged stays staged.** Where the index holds a change to any other path, each `git commit` of the line
-      ends with ` -- ` and the operands of its `git add`, then the old name of each renamed document the index holds.
-      git then commits those paths alone. Elsewhere the line says `git commit -m "…"`, which commits the same.
-    - **Rejected:** the paths after every `git commit`. The line of two hundred words would double, and say nothing more
-      where nothing else is staged. Also rejected: a file of paths for `--pathspec-from-file`. The reader would commit
-      what the line does not show, from a list that ages.
+    - **What is staged stays staged.** Each `git commit` of the line ends with ` -- ` and the operands of its `git add`,
+      then the old name of each renamed document the index holds. git then commits those paths alone, whatever the index
+      holds when the line runs.
+    - **Rejected:** a `git commit -m "…"` with no paths where nothing else is staged. The line is shorter, and commits
+      what its reader stages before he pastes it. Also rejected: a file of paths for `--pathspec-from-file`. The reader
+      would commit what the line does not show, from a list that ages.
     - **What breaks if this is wrong.** One pasted line pushes a key, and no later commit takes it back.
   - **Documents with no number land before the declaration.** The commit hook refuses a commit that declares a Registry
     and brings it an unnumbered document (AC-135). So when a Registry brings an unnumbered document, the line lands
     every document that Registry brings first. On the default branch it starts `git add <document>… && git commit -m
-    "Add the documents" && git push <remote> <branch> && `, then the row above. On another branch, the declaration
-    waits: `git add <document>… && git commit -m "Add the documents"; then land that commit on <branch> (merge or pull
-    request), and run it again: git fetch <remote> && tessr setup declare <path>`, whose refusal, `E-DECLARE-KNOWN`,
-    gives the row above. In Local mode there is no push and no fetch. Once the documents are committed, the line starts
-    at their landing, `land the commit of the documents on <branch>` on another branch. The first landing's lines
-    (section 2.12) start the same way. A branch with no commit keeps its one commit (ADR-8.2). **Rejected:** the
-    configuration committed alone and the documents left untracked. The adoption then publishes `NOTE-1` for a file no
-    other clone holds, what section 2.21 closed.
+    "Add the documents" -- <document>… && git push <remote> <branch> && `, then the row above. On another branch, the
+    declaration waits: `git add <document>… && git commit -m "Add the documents" -- <document>…; then land that commit
+    on <branch> (merge or pull request), and run it again: git fetch <remote> && tessr setup declare <path>`, whose
+    refusal, `E-DECLARE-KNOWN`, gives the row above. In Local mode there is no push and no fetch. Once the documents are
+    committed, the line starts at their landing, `land the commit of the documents on <branch>` on another branch. The
+    first landing's lines (section 2.12) start the same way. A branch with no commit keeps its one commit (ADR-8.2).
+    **Rejected:** the configuration committed alone and the documents left untracked. The adoption then publishes
+    `NOTE-1` for a file no other clone holds, what section 2.21 closed.
   Both shapes on the default branch were run pasted whole after the write this section describes, made by hand and
   by `tessr setup detect specs`: each ended with `adopted SPEC-1` and `adopted SPEC-2`, and `tessr check` then
   printed `✓ 0 findings`.
@@ -1867,12 +1869,12 @@ marked decided, not built.
       item). With no commit on the branch it drafts on, `init` reads the index and the untracked files git does not
       ignore, `git ls-files --cached --others --exclude-standard`, one process: a user who runs `git init`, writes
       documents and runs `tessr init` before any `git add` gets the Registries of those documents, never `adr` at a
-      `docs/adr` beside them. The draft's `next:` then adds each drafted folder that holds an untracked document with
-      the configuration, `git add .tessera <folder>… && git commit -m "Declare Tessera registries" && …`, the folders
-      in byte order, so the first adoption, which reads the default branch's commit, finds them. An ignored file is
-      never read, and a folder holding only ignored files is no folder of documents. Not chosen: refusing with `git
-      add -A && tessr init`, a `next:` that stages every untracked file of the repository, secrets and build output
-      included, to answer a question about markdown folders.
+      `docs/adr` beside them. The draft's `next:` then adds each untracked document of a drafted Registry with the
+      configuration, `git add .tessera/registries.toml <document>… && git commit -m "Declare Tessera registries" --
+      .tessera/registries.toml <document>… && …` (section 2.24.2), so the first adoption, which reads the default
+      branch's commit, finds them. An ignored file is never read, and a folder holding only ignored files is no folder
+      of documents. Not chosen: refusing with `git add -A && tessr init`, a `next:` that stages every untracked file of
+      the repository, secrets and build output included, to answer a question about markdown folders.
   - A folder is **recognised by name** when its last component, lowercased, each run of characters outside `a-z` and
     `0-9` made one `-` and a `-` at either end removed, is the last component of a folder of section 2.14's list:
     `adr`, `decisions`, `design`, `design-notes`, `acceptance`, `roadmap`, `rulings`, `wip`. `technical_docs/adr` is
@@ -1982,17 +1984,18 @@ marked decided, not built.
     commit hooks; a user who declares instead, after its refusal, never runs it again unless told. So while the clone
     has no `pre-commit` hook Tessera wrote, `tessr setup declare`'s `next:` ends with `&& tessr init`, after the
     adoption: on the default branch with a remote, `git add .tessera/registries.toml && git commit -m "Declare Tessera
-    registries" && git push <remote> <branch> && tessr adopt <path>… && tessr init`. That `tessr init` validates,
-    converges, installs the hooks and prints its own `next: tessr setup agents`, as on every route; with the hook
-    installed, the line is section 2.19's, unchanged. The other rows of section 2.19's table gain the same tail.
+    registries" -- .tessera/registries.toml && git push <remote> <branch> && tessr adopt <path>… && tessr init`. That
+    `tessr init` validates, converges, installs the hooks and prints its own `next: tessr setup agents`, as on every
+    route; with the hook installed, the line is section 2.19's, unchanged. The other rows of section 2.19's table gain
+    the same tail.
     - *Amended* (built on 2026-11-24; AC-299): **the commit a declaration names holds the documents it adopts.**
       Its `git add` names, after `.tessera/registries.toml`, each document that the declaration brings, whatever the
       history, those of a Registry that brings one with no number landing first where a commit exists (section 2.19):
-      `git add .tessera/registries.toml notes/NOTE-1.md && git commit -m "Declare Tessera registries" && … && tessr
-      adopt notes`. **What breaks if this is
-      wrong:** the adoption at the end of the line numbers an untracked document, `NOTE-1`, and publishes that
-      number, while the commit before it holds the configuration alone: every other clone holds `NOTE-1` with no
-      file, and nothing names the commit that would bring it.
+      `git add .tessera/registries.toml notes/NOTE-1.md && git commit -m "Declare Tessera registries" --
+      .tessera/registries.toml notes/NOTE-1.md && … && tessr adopt notes`. **What breaks if this is wrong:** the
+      adoption at the end of the line numbers an untracked document, `NOTE-1`, and publishes that number, while the
+      commit before it holds the configuration alone: every other clone holds `NOTE-1` with no file, and nothing names
+      the commit that would bring it.
     - *Amended* (built on 2026-11-24; AC-421, AC-299): **the route from `E-INIT-EMPTY` ends with the set-up
       complete.** `setup declare` writes the hooks when it creates the configuration file (section 2.19), so
       the clone has its hook before that route's first commit, and the tail can no longer hang on the hook alone.
@@ -2194,20 +2197,20 @@ marked decided, not built.
   the shorter slug first; a segment holding a letter is never matched by distance to a segment of digits alone, a
   list position or a duplicate suffix.
 - **A changed configuration names the agent files it leaves stale.** Built on 2026-11-17. `registry move`, `setup declare` and `setup
-  detect` end with `next: tessr setup agents` when a file it writes differs from what this build would write for the
-  working tree's configuration, the comparison `init` already makes, and `tessr status` prints `notice[agents]:
-  <files> name another configuration`, `next: tessr setup agents`.
+  detect` start their `next:` with `tessr setup agents && ` when a file it writes differs from what this build would
+  write for the working tree's configuration, the comparison `init` already makes, and `tessr status` prints
+  `notice[agents]: <files> name another configuration`, `next: tessr setup agents`.
   - **`setup agents` writes from the configuration the commit will hold** (built on 2026-11-17; from the build of
     this item). It renders the block, the skill and `llms.txt` from the working tree's `.tessera/registries.toml`, as
-    `setup validate --worktree` reads it, refusing as that command refuses when it does not validate. The agent files are committed with the configuration change they describe: its `next:`
-    stages its own files, and the `git commit` in it also records what `registry move` or `setup declare` staged, so
-    every commit holds agent files that name its own configuration, on the default branch and on any branch. The
-    `[mcp]` table keeps section 2.12's rule: `deferred` while the configuration differs from the default branch's,
+    `setup validate --worktree` reads it, refusing as that command refuses when it does not validate. The agent files
+    are committed with the configuration change they describe, by the line of the command that made the change, so every
+    commit holds agent files that name its own configuration, on the default branch and on any branch (section 2.24.2).
+    The `[mcp]` table keeps section 2.12's rule: `deferred` while the configuration differs from the default branch's,
     so no unlanded change carries an `[mcp]` table `setup agents` wrote, and the door reads `[mcp]` from the Desired
     state alone. `notice[agents]` compares the files with what that same rendering gives, so the one command it names
-    clears it. **What breaks if this is wrong:** rendered from the default branch, `setup agents` after an
-    uncommitted move rewrites nothing, the notice never clears, and the commit that lands the move carries
-    instructions pointing at the folder it left.
+    clears it. **What breaks if this is wrong:** rendered from the default branch, `setup agents` after an uncommitted
+    move rewrites nothing, the notice never clears, and the commit that lands the move carries instructions pointing at
+    the folder it left.
   - **`declare` and `detect` chain `setup agents` into the commit they already name** (built on 2026-11-17). They write
     `.tessera/registries.toml` without staging it, as before, and `setup agents` stages no change of the user's own
     (section 2.12), so a bare `next: tessr setup agents` after them would commit agent files naming a configuration
@@ -2216,11 +2219,11 @@ marked decided, not built.
     starts with `tessr setup agents && ` and its `git add` adds, after `.tessera/registries.toml`, each agent file
     `setup agents` rewrites, in the order it prints them; the rest of the line is unchanged. For `declare` on the default
     branch with a remote: `tessr setup agents && git add .tessera/registries.toml CLAUDE.md llms.txt
-    .claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" && git push <remote> <branch> && tessr
-    adopt <path>…`, followed by ` && tessr init` while the route from `E-INIT-EMPTY` above asks for it (built on 2026-11-24;
-    until then while the clone has no hook). So one commit holds the configuration and
-    the agent files that name it, and the adoption stays named. An absent agent file is never stale: a project that
-    removed one is not asked to restore it.
+    .claude/skills/tessera/SKILL.md && git commit -m "Declare Tessera registries" -- .tessera/registries.toml CLAUDE.md
+    llms.txt .claude/skills/tessera/SKILL.md && git push <remote> <branch> && tessr adopt <path>…`, followed by ` &&
+    tessr init` while the route from `E-INIT-EMPTY` above asks for it (built on 2026-11-24; until then while the clone
+    has no hook). So one commit holds the configuration and the agent files that name it, and the adoption stays named.
+    An absent agent file is never stale: a project that removed one is not asked to restore it.
   - **`setup agents` updates the agent files that exist, and writes them all only when none exists** (built on
     2026-11-17). The files it manages are `llms.txt`, the skills under `.claude/skills/`, the plugin's files under
     `.claude/plugins/`, and its block in `AGENTS.md` and `CLAUDE.md`, a block counting as existing when the file holds
@@ -2410,6 +2413,209 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
   configuration the default branch holds, and its `next:` names the diff that shows the change in flight against
   that branch, `git diff <default ref> -- .tessera/registries.toml`, `origin/main` with a remote, `main` in Local
   mode: `git diff -- <file>` shows nothing for an untracked file, nor for a staged or committed change.
+- **A printed command never destroys work, never commits or pushes a file that it does not name, and runs to its end.**
+  Work is what no commit holds: an edit, a staged version, an untracked file, an ignored one. Where no command can keep
+  the three promises, the line says in words what to do, and holds no such command. A command that follows words in its
+  line keeps the three promises once those words hold, and destroys no work where its reader skipped them. Where it
+  would, the line holds the words alone. The items below apply this rule, but for the limits below.
+- **A printed commit holds the files that its line names, and nothing else.** Its reader runs it unread. `git add` names
+  each file that the command wrote, or that its act brings, never a folder: `.tessera/registries.toml`, not `.tessera`,
+  whose `kb/` may hold another repository's export. Every commit that a command prints follows section 2.19's rules for
+  more than ten files and for a file staged for something else. A file the command staged itself, or removed, is named
+  after `git commit … --` alone, since `git add` refuses a path that is gone.
+  - **Each printed `git commit` names its files**: `git add <file>… && git commit -m "…" -- <file>… && git push origin
+    main`. After ` -- ` come the operands of its `git add`, then each file that the command staged itself, then the old
+    name of each file that moved and the name of each one removed. More than ten documents of a folder are its pattern,
+    in both places (section 2.19), and so are the old names of a Registry's move. It is so whether something else is
+    staged or not, pushed or not, since the line is pasted later than it is printed, and a commit made on a branch lands
+    too.
+    - **What it gives.** A file staged since stays staged. During a merge or a cherry-pick begun since, git refuses the
+      commit with exit 128, and nothing is pushed.
+    - **The tables of section 2.24.7** rule the clauses of a line. The commits that they quote end so too.
+    - **The limit: a pattern** takes a markdown file that is written in its folder before the line is pasted.
+    - **The limit: an exact move.** `E-ENTRY-UNBOUND`'s `git commit -m "Move ADR-1"` names no file: with names, it would
+      take the edit of the moved file that is not staged, which is to be committed after it. So it takes what is staged
+      since, and ends a merge begun since, under its own message. It pushes nothing, and the commit can be undone. The
+      guide says to run it before anything else is staged (UGD-7.3.4.5).
+    - **What breaks without it.** A line printed over a clean index and pasted after `git add keys.txt` published
+      `keys.txt`. Pasted during a merge begun since, it ended that merge under its own message.
+  - **`tessr init` prints a declaration's line** for all the registries it drafts, at each run before the landing. With
+    a commit, a Registry that brings a document with no number lands its documents first, and the command to run again
+    is `tessr init`. In a repository with no commit, one commit holds everything: `git add .tessera/registries.toml
+    docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" -- .tessera/registries.toml
+    docs/adr/0001-a.md docs/adr/notes.md && tessr init`.
+  - **`tessr registry move` ends on its own commit**, and names the files it staged: `git commit -m "Move adr to
+    docs/decisions" -- docs/decisions/ADR-1-one.md .tessera/registries.toml docs/adr/ADR-1-one.md && git push origin
+    main`. Where it leaves agent files stale, the line starts with `tessr setup agents && git add <each stale file> &&
+    `, as a declaration's does. A folder's pattern takes its markdown files alone, so a moved image is named beside it.
+  - **`tessr setup agents` commits its own files alone.** Where the working tree's configuration differs from `HEAD`'s
+    by more than the `[mcp]` table, its `next:` is `git add <path>…`, and the commit of that change takes them. So no
+    commit holds agent files that name another configuration than its own.
+  - **`tessr sync` leaves its reader's change to its reader.** Where a section moves in a file and no commit holds that
+    move, sync rewrites each Citation of it. The commit hook takes the two only together, and that file may rest on
+    more of the reader's work. So the line is the `git add` that `tessr fix` prints, then words: `git add README.md
+    docs/adr/ADR-2-two.md; commit that with your change to docs/adr/ADR-1-one.md`. The words name every such file. The
+    `git add` names one too where it holds an unstaged change. Several are joined by ` and `: `commit that with your
+    change to docs/adr/ADR-1-one.md and docs/adr/ADR-4-four.md`. No push follows. `.tessera/moves` is no such file,
+    since Tessera writes it.
+    - **A validation's line can take this form too.** A tree with a stale Citation that a commit refuses is refused
+      `E-DRAFT-FINDINGS` first, but one in a file of `citations.debt` is not counted, and the validation rewrites it.
+      Its line keeps `until this commit, the branch still drafts and cannot land` after that clause, and names neither
+      the landing nor the `tessr sync` that records a drafted act. Nothing is lost: the hook says both at that commit,
+      and `tessr status` and `tessr check` name the sync until it has run.
+    - **Rejected:** that file named after `git commit … --`. Where it was also renamed and relinked, the commit left out
+      the relink and the links mended by hand, and the hook refused it. Rejected too: the reader's change committed
+      first, which the hook refuses, since the Citations are then stale.
+  - **Two moves can share one commit** (AC-125), and that commit is the reader's. `tessr registry move` runs over an
+    uncommitted `.tessera/registries.toml` whose only changes are earlier moves, or redeclarations of a Registry that
+    holds no Entry (ADR-8.2). Where they are another Registry's, its line holds no commit and no push: `commit the moves
+    of adr and spec together`, each Registry whose table differs from `HEAD`'s, in key order. With stale agent files,
+    that clause follows `tessr setup agents && git add <each stale file>; `.
+    - **Any other change of the configuration**, or a file that this move would write and that an earlier one changed,
+      refuses it `E-REWRITE-DIRTY` (section 2.9). Over an earlier move, the `next:` starts `commit the move in flight,
+      then run it again: `, since the hook refuses a commit of the named files alone.
+    - **No undo is printed after a move.** `git restore` of the configuration would take back both moves there, and the
+      files of neither. A reader who may want to undo the second alone commits the first before it.
+    - **Rejected:** a printed commit for the two. git does not say which staged files are the first move's: a page whose
+      link it mended was left out, and a file staged beside it was taken.
+  - **No commit of ours enters a git operation under way.** An operation is under way while the clone's git directory
+    holds `rebase-merge`, `rebase-apply`, `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` or `sequencer`, while
+    something is staged and it holds `SQUASH_MSG`, or a `MERGE_MSG` whose first line is `Squashed commit of the
+    following:`, or while the index holds a path in conflict. The first of these that holds names it. The line is then
+    `finish the <operation> first; then: <the same line>`, the operation `rebase`, `git am`, `merge`, `cherry-pick`,
+    `revert`, `squash merge` or `conflict`.
+    - **It names no git command for the operation.** `git commit --no-edit` is refused while a conflict stands, and a
+      rebase goes on with another command. `git status` names the right one. git refuses `git rebase --continue` over a
+      changed file, so the reader first sets ours aside: `git stash push -- <our files>`. A plain `git stash` takes the
+      resolved conflict too, and the rebase then drops that commit.
+    - **Run too soon**, that line's commit, which names its files, is refused by git in a merge or a cherry-pick, and
+      elsewhere takes no file of the operation. In a merge, its `git add` has then staged our file, and the hook may
+      refuse the merge's commit for it.
+    - **A refusal of the hook that splits a change in parts** (ADR-8.2) says first how to leave that state, since git
+      commits no part of a merge: `if you staged a change of your own in this merge: take it out of the index, keep what
+      the merge brought, finish the merge, then commit that change alone; if the merge brought it all: undo the merge,
+      then <the everyday words>`, with the operation's own name. The words that it adds hold no command. `git restore
+      --staged -- <our file>` is the way out only where the operation did not change that file. Where it did, the
+      merge's commit would lose what the other side brought.
+    - **A horizon moves alone**, and a declaration may need two commits: neither fits in the operation's own commit.
+    - **`registry move` and `setup clear`**, which stage what they write, are refused there (`E-REWRITE-DIRTY`): `finish
+      the merge first; then run it again: <the command as typed>`.
+    - **A line that holds no commit takes no such words**: `tessr fix`'s, a conflict's, and `tessr sync`'s beside its
+      reader's change. The operation's commit takes those files.
+    - **A squash whose author keeps its lines** (ADR-6.2) has its text in `MERGE_MSG` alone. A commit of ours made first
+      would delete that file, and with it the squash's message and the choice.
+    - **The limit:** either file outlives a squash merge whose changes were unstaged. A file staged later for another
+      reason then reads as that squash merge, until a commit or `git reset` removes the file. What `git
+      cherry-pick -n` stages from a commit with such a message reads so too. No work is lost.
+    - **What breaks if this is wrong.** A commit of ours during `git revert -n` or `git merge --squash` ended the
+      operation in git's eyes, and left its changes staged with no message and no `--continue`.
+  - **A line that answers a refused commit** holds a commit only while the index holds nothing else than what the line
+    is about. For `E-ENTRY-UNBOUND`'s exact move, that is the two names of the moved file, and the commit is of the
+    whole index. For a storage change (ADR-8.2), it is `.tessera/registries.toml`, once the line's `git restore
+    --staged` has run, and the commit names it. Elsewhere the words stand alone: `to keep the move git proves, commit it
+    alone, then the edit`, and `land the change to registries.adr.storage alone first, then adopt again: <the adoption's
+    plan>`. While an operation is under way, such a line holds no commit, no `git restore --staged` and no `finish`
+    words, only its words: the hook refuses the commit that would finish the operation, and a document that a merge
+    brings, once unstaged, is deleted by the merge commit. **What breaks if this is wrong:** beside a staged `keys.txt`,
+    `git commit -m "Change the storage of adr" && git push origin main` published it.
+  - **The limit:** `git push <remote> <branch>` publishes the branch, so a commit that the reader made earlier and never
+    pushed goes with it. A file that the line names is committed whole, with the edits that its reader made there. Where
+    such an edit cites a document that no commit holds, the hook refuses the commit. The line stops there: nothing is
+    committed or pushed.
+  - **What breaks if this is wrong.** After `git add notes.txt`, `tessr sync`'s line published `notes.txt` under
+    `Record what tessr sync wrote`.
+- **A path in a printed command names one file.** git reads `*`, `?`, `[` and `\` in an operand as a pattern, and a
+  leading `:` as a rule of its own. So a path that holds one of these, in the name of a folder too, or that starts with
+  `-`, is written `":(literal)<path>"` in each command that reads patterns: `git add`, `git commit`, `git checkout`,
+  `git restore`, `git rm`, `git diff` and `git rev-list`. `git mv` and `mv` read none. The one pattern printed is a
+  folder's own (section 2.19).
+  - **What breaks without it.** With a Registry at `docs/[ab]`, `git checkout origin/main -- "docs/[ab]/DEC-3.md"` wiped
+    an unsaved edit of `docs/a/DEC-3.md`, a file of no Registry, and exited 0.
+- **A printed command writes over no work.** Each kind that could has one form.
+  - **A command that puts a file back**, `git checkout <commit> -- <path>`, is printed only where the path is free:
+    nothing stands there in the working tree, neither an ignored file nor a folder, and the index holds there no version
+    that `HEAD` does not. Elsewhere the line keeps its other clauses, and this one is words:
+
+    | Refusal | Words |
+    |---|---|
+    | `E-ENTRY-UNBOUND` | `origin/main binds ADR-1 at docs/adr/ADR-1-one.md: put its document there and stage it, keeping the work that stands there` |
+    | `E-RESTORE-UNBOUND` | `commit ADR-1's document at docs/adr/ADR-1-one.md, keeping the work that stands there`, then its landing |
+    | `E-CONFIG-SOURCE`, the file deleted and a change of it staged | `restore the file: put .tessera/registries.toml back as you staged it` |
+    | `E-CONFIG-SOURCE`, a folder at its path | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as HEAD holds it` |
+    | the same, a change of the file staged | `restore the file: move the folder at its path aside, then put .tessera/registries.toml back as you staged it` |
+
+  - **A move between modes is undone in words**, since the file always stands there: `to undo the change, put
+    allocator.remote and project.default_branch back as refs/remotes/origin/main has them` (ADR-8.2).
+  - **A command that moves an untracked file** is `mv -n`, which replaces no file. `git mv` refuses by itself. No
+    command that follows it may rely on its exit status, which is 0 on some systems where it moved nothing. The lines
+    that repair git's own store move files by ADR-29.2.5.
+  - **The undo of `setup clear`** applies the clear in reverse, and git refuses it over later work: `if this clear was a
+    mistake: git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff <tree> <commit> --
+    .tessera/registries.toml CLAUDE.md llms.txt | git apply --index --whitespace=nowarn && tessr setup hooks`.
+    `<commit>` is `HEAD` when the clear ran, and `<tree>` the index that the clear left, as `git write-tree` writes it.
+    The line names each tracked file that the run removed or edited, by its name however many they are. The refresh
+    keeps git from refusing a file whose date alone changed.
+    - **After a later edit**, git merges a staged one that touches other lines. Otherwise it refuses the whole patch and
+      changes no file: an edit not staged, one of the same lines, a deleted file written again. The hooks then stay
+      removed. It is the undo after the clear's commit too, and leaves the files staged.
+    - **The limit:** a folder standing where the clear deleted a file stops git midway, and keeps what it holds. git has
+      then written some files and left the index as it was, so it refuses the same line again. Once the folder is moved
+      aside, the line with `--cached` in place of `--index` puts the index back, and `git checkout-index --` with the
+      same files writes those that are missing (UGD-18.14). It writes over nothing: `git restore` deletes the folder,
+      and what it holds, where it was not moved.
+    - **Rejected:** `git restore --staged --worktree -- <path>…`, which wiped an edit of `CLAUDE.md` made after the
+      clear. Rejected too: `git stash push -- <path>…`, which fails on a path that the index no longer holds.
+  - **The undo of the clear's second run says where to run it**: `if this clear was a mistake, on an up-to-date main
+    with nothing uncommitted: git push origin <head>:<ref> … && git revert --no-edit <K> && git push origin main`
+    (ADR-34.2.6). `git revert` refuses over a staged file, over an edit of a file that it writes, and during an
+    operation. On another branch it makes its commit there, and `main` stays cleared. The words hold in every clone,
+    whatever its state when the clear ran, since the reader runs the line later. Run elsewhere, it loses nothing: the
+    ledgers are back, git takes the same push again, and the line can run again once the words hold.
+    - **The limit:** where a later commit on `main` changed the same lines as K, `git revert` stops on a conflict, the
+      ledgers already pushed. No work is lost. The reader resolves it, then runs `git revert --continue` and `git push
+      origin main`, not the line again, whose revert would find nothing left to do.
+    - **Rejected:** words chosen by the clone's state when the clear prints them, which is not the state the reader
+      runs the line in. Rejected too: the revert before the ledgers' push. A push that fails then leaves the revert
+      made, and the second run of the line stops on it.
+  - **`setup clear` and `registry move` refuse `E-REWRITE-DIRTY`** where a file they would write holds an uncommitted
+    change: their commit would take it. git reports no change in a file marked `--assume-unchanged` or
+    `--skip-worktree`, so a marked file that stands in the working tree is refused too: `git update-index
+    --no-skip-worktree -- CLAUDE.md; then run it again: <the command as typed>`. Each mark takes its own command, joined
+    by ` && `, `--no-assume-unchanged` first: given both options at once, git clears the first mark alone. An untracked
+    agent file that the clear deletes is written again by `tessr setup agents`.
+  - **The undo of a merge**, printed by the `post-merge` hook, is `git reset --keep ORIG_HEAD`, which keeps a file
+    staged since. `--merge` deleted it.
+  - **The limits.** git replaces an ignored file that stands where a merge, a switch or a pull brings one, so a printed
+    `git merge` loses it. `tessr setup agents`, which several lines hold, writes again each file that Tessera writes
+    whole, such as `.claude/skills/tessera/SKILL.md` (section 2.24.4): an edit of one that no commit holds is lost, and
+    UG-6 says so. A version that was staged, and that the file no longer holds, leaves the index at a `git add`, a `git
+    restore --staged` or a `git reset --keep`: only `git fsck --lost-found` still finds it, until git prunes it.
+  - **What breaks if this is wrong.** `git checkout HEAD -- .tessera/registries.toml`, printed after "once the folder at
+    its path is moved aside" and pasted before that, deleted the folder and what it held, and exited 0. After `git rm
+    --cached`, `E-ENTRY-UNBOUND`'s line wiped the edit still in the file. `E-RESTORE-UNBOUND`'s replaced a draft that
+    its reader was writing at the same path.
+- **A printed command runs from the folder where its reader stands.** Every path of a command that Tessera prints is
+  written from the top of the working tree. Run anywhere else, `tessr` opens each command line it prints with `cd <top>
+  && `, the top an absolute path: `next: cd /home/me/acme && tessr adopt docs/specs --plan`. At the top, no line
+  changes. A line of several clauses takes the `cd` in each clause that holds a command, since the reader runs them at
+  different times.
+  - **The client writes it, in one place**, on every command line of a text answer: `next:`, `rename:`, and the lines
+    of `setup agents` that load the plugin. It alone knows where it was run. Section 2.24.7's grammar says where each
+    command starts, at the start of a clause or after its last `: `. No producer of a line knows of it.
+  - **Where the reader stands** is the folder the client was run in. Git runs a hook, and an alias such as `!tessr
+    status`, at the top, and puts the folder where its command was typed in `GIT_PREFIX`: the client reads it there. In
+    a folder above its clone (ADR-37.2.3), the top is the clone's.
+  - **An operand that the client repeats**, as an adoption's plan does, is written from the top too.
+  - **Rejected:** `cd ../..`, which leaves the clone when the line runs twice. Rejected too: each path rewritten from
+    the reader's folder, which every producer would have to do for every operand, and `git show <commit>:<path>` reads
+    from the top in any case. And the `cd` on the lines that hold a path alone: that takes a list of commands to keep,
+    and one missed shows an empty `git diff`.
+  - **The limits.** `--json` and the MCP door write their commands from the top, with no `cd`. The door's `instructions`
+    say so when its folder is not the top: `Run every command its answers name from <top>.` And a reader whose shell
+    returns to another folder after each command stands where the client cannot see, and must repeat his own `cd`.
+  - **What breaks if this is wrong.** From `docs/`, `git add docs/specs/a.md` and `tessr adopt docs/specs --plan` fail,
+    and `git diff -- .tessera/registries.toml` prints nothing and exits 0: a reader sent to look at a change is told
+    that there is none.
 - **After a landing in words, the command starts with the fetch.** On another branch, a line says `land that commit on
   main (merge or pull request), and <words>: `, then a command of Tessera. With a remote, the landing is made there, and
   the clone does not hold it. So the function that writes the landing opens the command with `git fetch <remote> && `,
@@ -2623,6 +2829,11 @@ RUL-167.5, as `init` asks (ADR-26.2.23). Built on 2026-11-18.
   under `--json` or after a refusal. Its `next:` is `tessr setup hooks`, the one step a teammate's clone lacks, in
   place of `tessr init`. **Why:** an agent runs every command with standard error a pipe, so the notice never reached
   the one user most likely to commit unchecked.
+- **A notice never fails the command it follows.** The exit code is that of the command's own work. Where what a notice
+  reads once that work is done cannot be read, a hook or a floor ref for instance, the notice is left out, and the
+  answer and the exit stay as they are. A failure of git's object reader is no such case: it replaces the answer, and
+  names the phase of the act that it met (ADR-29.2.2). **What breaks if this is wrong:** `tessr mint` ends in an error
+  after its grant, so an agent sends it again and is given a second number.
 - **The wording slips, each with its replacement** (built on 2026-11-18, as the hook notice above is):
   - `E-ENTRY-UNREGISTERED` above the counter says one thing: before a fetch, `ADR-9 stands above this clone's ledger
     view at counter 2, so it may have been granted since the last fetch`, its `next:` the refresh; after one,
@@ -2863,10 +3074,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     `E-ENTRY-UNREGISTERED`'s `next:` names `tessr adopt <path> --plan` wherever it names `tessr adopt <path>`: alone,
     after `git mv <path> <new path> && `, as the second action of the named choice, and in the line the amendment of
     2026-11-28 above prints at once. The plan writes nothing and lists the number each file would get, as built, then
-    ends on a `next:` that is the apply, `tessr adopt <path>`, its operands as typed, as `tessr ledger restore --plan`
-    ends on its own. A plan that refuses, or adopts nothing, prints no apply line. The message keeps `adopting it gives
-    it a number for good`. The rest of this section stands: the action is still the adoption, and only its first step
-    changes.
+    ends on a `next:` that is the apply, `tessr adopt <path>`, its operands those typed, written from the top, as `tessr
+    ledger restore --plan` ends on its own. A plan that refuses, or adopts nothing, prints no apply line. The message
+    keeps `adopting it gives it a number for good`. The rest of this section stands: the action is still the adoption,
+    and only its first step changes.
     - **Why.** The adoption is the one `next:` that grants for good, and UG-1.3 tells the reader to run every `next:`
       as printed. With the adoption named bare, the guide must teach that rule and an exception to it, UG-1.3's step 4 and UG-7.1's
       opening, which plans by hand first: a reader learns to paste, and the one paste with no way back is the one
@@ -3093,7 +3304,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
     | | Code | Before | Ruled |
     |---|---|---|---|
-    | 1 | the landing line of `setup agents` and `setup converge` | `git add AGENTS.md && git commit -m "Set up Tessera for agents" && git push origin main` | unchanged: a command line, whole. On another branch, `git add AGENTS.md && git commit -m "Set up Tessera for agents", then land that commit on main (merge or pull request)` reads `git add AGENTS.md && git commit -m "Set up Tessera for agents"; then land that commit on main (merge or pull request)` |
+    | 1 | the landing line of `setup agents` and `setup converge` | `git add AGENTS.md && git commit -m "Set up Tessera for agents" && git push origin main` | unchanged: a command line, whole. On another branch, `git add AGENTS.md && git commit -m "Set up Tessera for agents", then land that commit on main (merge or pull request)` reads `git add AGENTS.md && git commit -m "Set up Tessera for agents"; land that commit on main (merge or pull request)` |
     | 2 | `E-MCP-CLIENT` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then git fetch` | `add "claude-code" to [mcp] clients in .tessera/registries.toml on the default branch, then fetch it: git fetch`; with no `[mcp]` table, `add an [mcp] table with clients = ["claude-code"] to .tessera/registries.toml on the default branch, then fetch it: git fetch` |
     | 3 | `E-MCP-CLOSED` | `a human runs tessr system mcp open, then the agent host starts the server again` | `a human opens the MCP door, then the agent host starts the server again` |
     | 4 | `E-CHECK-CONFLICT`, in a File registry of heading rows | `before you edit it, show each side whole with git checkout --conflict=diff3 -- docs/tasks.md; keep both sides' rows, each heading with its own lines, delete the marker lines, then git add docs/tasks.md` | `keep both sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md` |
@@ -3174,8 +3385,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | `E-PURGE-CONFIRM`, and the same line of `ledger reset` and of `setup clear` | `read the plan, then confirm it with its digest: tessr ledger purge decisions --plan, then tessr ledger purge decisions --confirm decisions --digest <its digest>` | `read the plan: tessr ledger purge decisions --plan; then confirm it with its digest: tessr ledger purge decisions --confirm decisions --digest <its digest>` |
     | `E-CLI-USAGE`, `--by` beside `--release` | `retire it by "Cache" now, and release it once the working tree declares only "Cache": tessr retire --name "Cahce" --by "Cache", then tessr retire --name "Cahce" --release` | `retire it by "Cache" now: tessr retire --name "Cahce" --by "Cache"; then release it, once the working tree declares only "Cache": tessr retire --name "Cahce" --release` |
 
-    The landing lines of section 2.19's table, built from their parts at run time, take the form of row 1: after a
-    command line, `, then ` reads `; then `, and the command they end on follows `: `, as in `git add
+    In the landing lines of section 2.19's table that end on a command, built from their parts at run time, `, then `
+    after a command line reads `; then `, and the command they end on follows `: `, as in `git add
     .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on main (merge or
     pull request), and run it again: tessr mint decisions "Cache reads"`.
   - **The lines that offer an alternative and name a command** are ruled by the amendment of 2026-12-01 below:
@@ -3312,7 +3523,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     1. **An adoption is named by its plan.** Every printed line that tells its reader to run an adoption names
        `tessr adopt <operands> --plan`: alone, after ` && `, after a landing, in a `then` clause, in a named choice and
        in a column of a plan. One line is excepted, the plan's own last line, `next: tessr adopt <operands>`, its
-       operands as typed. A command that must follow the grant itself goes in a clause of its own after the plan,
+       operands those typed. A command that must follow the grant itself goes in a clause of its own after the plan,
        `; then, once adopted: <command>`: joined by ` && `, it would run after the plan, before anything is granted.
     2. **A command stands alone, or follows its clause's last `: `.** The words of a clause name no command, as the
        amendment of 2026-11-27 rules: `with git show …`, `with tessr system fetch`, `, then answer each file:
@@ -3343,7 +3554,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 17 | `E-ENTRY-UNBOUND`, no landed commit binding the file, registries/entries.py | `restore docs/decisions/DEC-1-use-postgres.md, end it with tessr retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md` | `restore docs/decisions/DEC-1-use-postgres.md, retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md`; it stays in the list of texts not reduced |
     | 18 | `E-ENTRY-UNREGISTERED` of a removed number, `_revived` in citations/check.py | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number: tessr mint tasks "<title>", then move its text there and delete this row` | `TK-1 was removed by commit 8c329f8a8354: delete this row, or reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"`; it stays in the list of texts not reduced |
     | 19 | `notice[links]` and `notice[shape]`, doors/cli.py | `list them: tessr status --json; then fix each, and remove check_links = false from [registries.notes]` | `list them: tessr status --json; fix each, then remove check_links = false from [registries.notes]`; `notice[shape]` the same, `set enforce = "all" in [registries.decisions.shape]` its last words. This replaces rows 7 and 8 of the table of 2026-11-27 |
-    | 20 | a landing on another branch that ends the line: `_landing_then` with no command after it and the landing of the Moves file in engine/service.py, and the storage change's with nothing to adopt in citations/check.py | `git add .tessera/moves && git commit -m "Record what tessr sync wrote to .tessera/moves"; then land that commit on main (merge or pull request)` | `git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)` (amended on 2026-11-30). This replaces the line row 1 of the table of 2026-11-27 rules on another branch; a landing followed by `, and <words>: <command>` keeps its `then` |
+    | 20 | a landing on another branch that ends the line: `_landing_then` with no command after it and the landing of the Moves file in engine/service.py, and the storage change's with nothing to adopt in citations/check.py | `git add .tessera/moves && git commit -m "Record what tessr sync wrote to .tessera/moves"; then land that commit on main (merge or pull request)` | `git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)` (amended on 2026-11-30). A landing followed by `, and <words>: <command>` keeps its `then` |
     | 21 | `E-CONVERGE-REMOVED`, `removal_next` in registries/converge.py | `…; land that branch, then record it: tessr sync; then remove [registries.decisions]` | `…; land that branch, then record it: tessr sync; once it is recorded, remove [registries.decisions]` |
 
   - **Why row 13 drops the correction.** The file's name states a number no clone was granted, and section 2.24.7's
@@ -3776,10 +3987,10 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
   .tessera/moves (not committed):` and its line, then nothing, where its plan had ended on a `next:`. It now ends with
   the `next:` that commits the Moves file, in the four shapes of section 2.12's table, the message `Restore <id>`, or
   `Restore "<name>"` for a name: on the Default branch with a remote, `git add .tessera/moves && git commit -m "Restore
-  <id>" && git push <remote> <branch>`. Once the line is on the Default branch, the notice above names `tessr sync`. The
-  rule is the restore's alone: a retirement travels with the change it belongs to, whose commit is its author's. **What
-  breaks if this is wrong:** a restore drafted and never committed restores nothing, and the last word its reader had
-  was the plan's `to draft it`.
+  <id>" -- .tessera/moves && git push <remote> <branch>`. Once the line is on the Default branch, the notice above names
+  `tessr sync`. The rule is the restore's alone: a retirement travels with the change it belongs to, whose commit is its
+  author's. **What breaks if this is wrong:** a restore drafted and never committed restores nothing, and the last word
+  its reader had was the plan's `to draft it`.
 - **`tessr setup horizon --plan` prints what the run would** (AC-352). For a move that frees no number, the plan printed
   nothing, and the run nothing before `wrote the working-tree configuration (not committed)`: the output that names what
   a move frees (ADR-6.2) had no line for nothing. The run now prints `the horizon <sha12> frees no number` in that case,

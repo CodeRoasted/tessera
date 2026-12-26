@@ -239,7 +239,7 @@ def test_a_branch_merging_another_branch_lands_that_branchs_commits_at_its_merge
 
 
 CI_REFUSES = "tessr: CI will refuse this merge commit; undo or repair it before you push"
-UNDO_NEXT = "next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair"
+UNDO_NEXT = "next: undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the repair"
 """The two lines the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18)."""
 
 
@@ -262,7 +262,7 @@ def said(lines: list[str]) -> list[tuple[str, str]]:
 def test_ac243_a_clean_merge_is_made_and_the_post_merge_hook_gives_ci_s_verdict_and_how_to_undo_it(world, tmp_path):
     """Case (b), the merge completing with no conflict: the `pre-merge-commit` hook gives no verdict of a section's
     identity, so the merge is made; the `post-merge` hook prints what `tessr check --tree HEAD` gives, Citation by
-    Citation, then CI's line and the undo; `git reset --merge ORIG_HEAD` restores `main`'s commit."""
+    Citation, then CI's line and the undo; `git reset --keep ORIG_HEAD` restores `main`'s commit."""
     repo = fixture(world)
     branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n"})
     before = commit(world, repo, {"docs/spec/SPEC-1.md": RETITLED}, "main retitles 4.1")
@@ -274,8 +274,8 @@ def test_ac243_a_clean_merge_is_made_and_the_post_merge_hook_gives_ci_s_verdict_
     assert said(lines) == verdict(committed)[1], (
         f"the post-merge hook is not CI's verdict:\nhook: {lines}\ncommitted: {committed.err}")
     assert lines[-2:] == [CI_REFUSES, UNDO_NEXT], "\n".join(lines)
-    world.git(repo, "reset", "-q", "--merge", "ORIG_HEAD")
-    assert world.git(repo, "rev-parse", "HEAD") == before, "git reset --merge ORIG_HEAD did not restore main's commit"
+    world.git(repo, "reset", "-q", "--keep", "ORIG_HEAD")
+    assert world.git(repo, "rev-parse", "HEAD") == before, "git reset --keep ORIG_HEAD did not restore main's commit"
 
 
 def test_ac243_a_clean_merge_citing_a_section_no_node_holds_is_made_and_named_by_ci_s_code(world, tmp_path):

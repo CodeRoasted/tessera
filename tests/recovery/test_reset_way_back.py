@@ -14,6 +14,7 @@ import pytest
 
 from support.installed import CONFIGURATION, edit, land, ok, run_line
 from support.landed import HEAD, landed_repo
+from support.printed import SECOND_MISTAKE
 from support.world import World, write_lf
 from tessr.foundation.gitio import Git
 from tessr.registries import ledger
@@ -258,7 +259,7 @@ def test_a_clear_made_by_mistake_pushes_back_no_ledger_below_its_recorded_counte
     # refs: AC-620, AC-450, ADR-34.2.6
     # A Ledger pushed back at counter 2 where DEC-3 was given would give it again.
     fx = deleted(world, CLEAR, rewound=True, landed=False)
-    [line] = [line.split(": ", 1)[1] for line in fx.apply.splitlines() if line.startswith("if this clear was a mistake: ")]
+    [line] = [line.split(": ", 1)[1] for line in fx.apply.splitlines() if line.startswith(SECOND_MISTAKE)]
     assert f":{ALLOC}" not in line and line.endswith(f" && {reset_of(fx.head)}"), line
     plan = ran(world, fx.repo, line)
     assert "[registries.adr]" in world.git(fx.remote, "show", f"main:{CONFIGURATION}")

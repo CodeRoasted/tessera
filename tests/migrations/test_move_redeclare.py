@@ -92,8 +92,8 @@ def test_ac342_the_move_prints_the_same_diff_then_what_it_staged(world, document
     moved = world.tessr(repo, "registry", "move", "adr", "--path", "technical_docs/adr")
     assert (moved.code, unhooked(moved.err)) == (0, ""), moved.err
     diff = diff + UNCHANGED_TAIL
-    assert moved.out.splitlines() == [*diff, "no file to move", "staged .tessera/registries.toml (not committed)"], \
-        moved.out
+    assert moved.out.splitlines() == [*diff, "no file to move", "staged .tessera/registries.toml (not committed)",
+                                        'next: git commit -m "Move adr to technical_docs/adr" -- .tessera/registries.toml'], moved.out
     assert planned.out.splitlines()[:len(diff)] == diff, "the plan printed the same diff"
     assert world.git(repo, "diff", "--cached", "--name-only") == ".tessera/registries.toml", "the configuration is staged"
     assert world.git(repo, "status", "--porcelain") == "M  .tessera/registries.toml", "staged, not committed"
@@ -296,7 +296,7 @@ def test_a_document_an_exclude_in_flight_leaves_out_is_landed_out_and_never_adop
     write_lf(config, config.read_text("utf-8").replace('path = "docs/dec"\n', 'path = "docs/dec"\nexclude = ["draft.md"]\n'))
     write_lf(repo / "docs/dec/draft.md", "# Draft\n\nNot a record yet.\n")
     world.git(repo, "add", "-A")
-    route = 'git restore --staged -- docs/dec/draft.md && git commit -m "Change the storage of dec"'
+    route = 'git restore --staged -- docs/dec/draft.md && git commit -m "Change the storage of dec" -- .tessera/registries.toml'
     findings = hooked_check(world, repo).json()["errors"]
     assert [(error["code"], error["location"], error["next"]) for error in findings] == [
         ("E-ENTRY-UNREGISTERED", "docs/dec/draft.md", route)], findings
@@ -562,18 +562,20 @@ def test_the_old_storage_folder_is_removed_only_when_it_holds_no_file(world):
     assert (plan.json()["removed"], (planned / "docs/adr").is_dir()) == ("docs/adr", True), "a plan removes nothing"
 
 
-def test_a_second_move_adds_to_a_redeclaration_in_flight(world):
+def test_a_move_runs_over_a_redeclaration_in_flight_and_waits_for_any_other_change(world):
+    # refs: AC-348, ADR-26.2.24.2
     repo = local_repo_with(world, {"decisions/002-b.md": "# B\n"}, ADR_REGISTRIES, "twice")
     path = repo / ".tessera/registries.toml"
     in_flight = path.read_text("utf-8").replace("counter_start = 1\n", "counter_start = 1\ncheck_links = false\n") \
         .replace('path = "docs/adr"', 'path = "elsewhere"')
-    write_lf(path, in_flight.replace("counter_start = 1", "counter_start = 2"))
-    mixed = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
-    assert mixed.code == 1 and "error[E-REWRITE-DIRTY]: .tessera/registries.toml" in mixed.err, \
-        f"a change beside the redeclaration is the user's own: {mixed.err}"
+    change = in_flight.replace("counter_start = 1", "counter_start = 2")
+    write_lf(path, change)
+    early = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
+    assert early.code == 1 and "error[E-REWRITE-DIRTY]: .tessera/registries.toml" in early.err, early.err
+    assert path.read_text("utf-8") == change and (repo / "decisions/002-b.md").is_file(), "a refused move wrote"
     write_lf(path, in_flight)
-    again = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
-    assert again.code == 0, again.out + again.err
+    moved = world.tessr(repo, "registry", "move", "adr", "--path", "decisions")
+    assert moved.code == 0, moved.out + moved.err
     registry = tomllib.loads(world.git(repo, "show", ":.tessera/registries.toml"))["registries"]["adr"]
     assert (registry["storage"]["path"], registry["check_links"]) == ("decisions", False), registry
 
@@ -823,7 +825,7 @@ NOTES = "docs/dec/notes.md"
 """A candidate of `dec` committed on the default branch and never adopted: the default branch holds it, so a storage
 change staged alone has nothing of it to unstage (ADR-8.2 as amended on 2026-12-08)."""
 EXCLUDE_DRAFT = 'path = "docs/dec"\nexclude = ["draft.md"]\n'
-STORAGE_COMMIT = 'git commit -m "Change the storage of dec"'
+STORAGE_COMMIT = 'git commit -m "Change the storage of dec" -- .tessera/registries.toml'
 ADOPT_NOTES = f"tessr adopt {NOTES} --plan"
 
 

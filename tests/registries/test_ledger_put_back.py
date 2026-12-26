@@ -50,12 +50,12 @@ class Gone:
     b: Path
     seen: str
     behind: str
-    day: str
+    days: dict[int, str]
 
     def question(self, last: int = 7) -> str:
         url = self.world.git(self.a, "remote", "get-url", "origin")
         return (f"origin ({url}) no longer holds the ledger of adr, which this clone saw up to DOC-{last}, given on "
-                f"{self.day}. Put it back as this clone saw it? Answer no in a fork or a copy, or where another clone saw "
+                f"{self.days[last]}. Put it back as this clone saw it? Answer no in a fork or a copy, or where another clone saw "
                 "a later number, as tessr setup converge --plan prints it there: put it back from that clone. If the clone "
                 "that saw the last number is gone, answer no and start above it, which takes its number from each entry "
                 "whose document states none: tessr ledger reset adr --floor <a number above it> --plan. Only the owner of "
@@ -84,10 +84,9 @@ def gone(world) -> Gone:
     world.commit_all(a, "seven documents")
     world.git(a, "push", "-q", "origin", "HEAD:refs/heads/seven")
     seen = world.git(remote, "rev-parse", ADR)
-    days = {granted_day(world, remote, seen, number) for number in (5, 7)}
-    assert len(days) == 1, f"midnight passed while the numbers were given: {days}"
+    days = {number: granted_day(world, remote, seen, number) for number in (5, 7)}  # two days where midnight passes between
     world.git(remote, "update-ref", "-d", ADR)
-    return Gone(world, remote, a, b, seen, behind, days.pop())
+    return Gone(world, remote, a, b, seen, behind, days)
 
 
 def pushes_nothing(result: Result) -> bool:

@@ -148,7 +148,7 @@ def test_ac352_the_move_writes_the_key_and_its_next_lands_it_through_the_hook(wo
     short = fx.commits[5][:12]
     assert moved.out.splitlines() == [
         *notices(fx.commits), "wrote the working-tree configuration (not committed)",
-        f'next: git add .tessera/registries.toml && git commit -m "Move the horizon to {short}" && '
+        f'next: git add .tessera/registries.toml && git commit -m "Move the horizon to {short}" -- .tessera/registries.toml && '
         "git push origin main"], moved.out
     text = (clone / ".tessera/registries.toml").read_text("utf-8")
     assert text.endswith(f'\n[horizon]\nstart = "{fx.commits[5]}"\n'), text

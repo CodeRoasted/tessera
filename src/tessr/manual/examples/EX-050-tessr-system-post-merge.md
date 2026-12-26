@@ -54,5 +54,5 @@ tessr: error[E-CITE-UNKNOWN]: LATER.md:1:5: DEC-9 was never allocated, though th
   next: correct the id
 stamp: commit f496523828d4 · default branch 203da6d45812 · ledgers 925be45cf080 (fetched by this run)
 tessr: CI will refuse this merge commit; undo or repair it before you push
-next: undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair
+next: undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the repair
 ```

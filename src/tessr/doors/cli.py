@@ -19,7 +19,7 @@ from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
                                  rendered)
-from ..foundation.errors import command as suggested
+from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
@@ -111,13 +111,16 @@ class _Paint:
     before a span is painted into it. Off, it paints nothing."""
 
     on: bool
+    top: str | None = None
+    """The top of the working tree the command read, where the reader stands elsewhere (ADR-26.2.24.2)."""
 
     def span(self, code: str, text: str) -> str:
         return f"{code}{text}{PLAIN}" if self.on else text
 
     def next(self, text: str, indent: str = "") -> str:
-        """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next."""
-        return f"{indent}next: {self.span(BOLD, text)}"
+        """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next, each of its commands
+        run from the top (`from_top`)."""
+        return f"{indent}next: {self.span(BOLD, from_top(text, self.top))}"
 
     def notice(self, kind: str) -> str:
         """The label of a notice of `kind`, yellow."""
@@ -128,6 +131,44 @@ class _Paint:
         the padding after it stays plain."""
         at = len(line) - len(line.lstrip(" "))
         return line[:at] + self.span(CYAN, name) + line[at + len(name):]
+
+
+COMMAND_WORDS = ("tessr", "git", "mv", "mkdir", "pip", "lsof", "uv")
+"""The programs a command of a `next:` starts with, the closed list of ADR-26.2.24.7."""
+_COMMANDS = tuple(f"{word} " for word in COMMAND_WORDS)
+PREFIX_ENV = "GIT_PREFIX"
+"""Where git, which runs a hook at the top of the working tree, puts the folder its own command was run in."""
+SEPARATOR = re.compile(r""""[^"]*"|(?<![\w)>\]}])'[^']*'|(; |: )""")
+"""A quoted run, in either form `errors.operand` writes, where nothing separates, or a separator of ADR-26.2.24.7. A
+`'` after a letter is an apostrophe."""
+
+
+def from_top(line: str, top: str | None) -> str:
+    """`line` with `cd <top> && ` before each command it names (ADR-26.2.24.2), read by ADR-26.2.24.7's grammar: a
+    clause that starts with a command word, or what follows its last `: ` when that does; as it is with no `top`."""
+    if top is None:
+        return line
+    starts, at, colon = [], 0, None
+    for found in [*SEPARATOR.finditer(line), None]:
+        if found is None or found.group(1) == "; ":
+            starts += next(([place] for place in (at, colon) if place is not None and line.startswith(_COMMANDS, place)), [])
+            at, colon = found.end() if found is not None else at, None
+        elif found.group(1) == ": ":
+            colon = found.end()
+    for place in reversed(starts):
+        line = line[:place] + _moved(line[place:], top)
+    return line
+
+
+def _moved(command: str, top: str | None) -> str:
+    return command if top is None else f"cd {operand(top)} && {command}"
+
+
+def _elsewhere(top: Path) -> str | None:
+    """`top` where the reader stands in another folder, else None: this process's folder, or, in a hook, which git runs
+    at the top, the one its command was run in (`GIT_PREFIX`)."""
+    here = Path.cwd() / os.environ.get(PREFIX_ENV, "")
+    return None if here.resolve() == top.resolve() else top.as_posix()
 
 
 UNPAINTED = _Paint(False)
@@ -1835,8 +1876,9 @@ def unread_notice(said: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 POST_MERGE_REFUSED = "tessr: CI will refuse this merge commit; undo or repair it before you push"
-POST_MERGE_NEXT = "undo the merge: git reset --merge ORIG_HEAD; or repair the finding and commit the repair"
-"""What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18)."""
+POST_MERGE_NEXT = "undo the merge: git reset --keep ORIG_HEAD; or repair the finding and commit the repair"
+"""What the `post-merge` hook prints after the findings of a merge commit CI will refuse (ADR-26.2.18). `--keep`, since `--merge`
+deletes a new file that was staged for something else."""
 
 
 def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int:
@@ -2268,10 +2310,10 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     return _print(payload, "ledger purge", False, colour)
 
 
-def _purge_mistaken(payload: dict[str, Any]) -> str:
+def _purge_mistaken(payload: dict[str, Any], paint: _Paint) -> str:
     """The way back from a purge made by mistake, which its plan and its landing both print (ADR-34.2.6)."""
-    return (f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that holds "
-            f"this Ledger: {payload['undo']}")
+    return from_top(f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that "
+                    f"holds this Ledger: {payload['undo']}", paint.top)
 
 
 def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
@@ -2283,7 +2325,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += [f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])} at {item['commit']}"
                   for item in payload["floors"]]
         if payload.get("undo") is not None:
-            lines.append(_purge_mistaken(payload))
+            lines.append(_purge_mistaken(payload, paint))
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
@@ -2305,7 +2347,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
     if payload.get("undo") is not None:
-        lines.append(_purge_mistaken(payload))
+        lines.append(_purge_mistaken(payload, paint))
     lines.append(f"digest {payload['digest']}")
     return "\n".join(lines)
 
@@ -2378,7 +2420,7 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
     from .doorlog import INTERRUPTED
 
     _, payload = client.request("POST", "/v1/clear", {"plan": True})
-    if "error" in payload or payload["nothing"]:
+    if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
     print(_human("setup clear", payload, colour.out))
     print(colour.out.span(RED, f"type the project's name ({payload['project']}) to apply this clear: "), end="",
@@ -2392,13 +2434,27 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
 
 def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Colour) -> int:
     """A clear's answer printed, after the clone's last part once it applied (ADR-13): the engine stopped, then
-    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted."""
+    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted. The clear has landed by then, so where that folder
+    cannot be deleted the answer, each Ledger's way back in it, is printed all the same, its `runtime` null, and a notice
+    on standard error names the folder; the exit stays the clear's."""
+    kept = None
     if "error" not in payload and not payload["plan"] and payload["runtime"] is not None:
-        from ..foundation.runtime import remove_tree
+        from ..foundation.runtime import remove_tree, said
 
-        client.request("POST", "/v1/shutdown", None, start=False)
-        remove_tree(Path(payload["runtime"]))
-    return _print(payload, "setup clear", as_json, colour)
+        folder = payload["runtime"]
+        try:
+            client.request("POST", "/v1/shutdown", None, start=False)
+            remove_tree(Path(folder))
+        except (OSError, TesseraError) as refusal:
+            why = said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].message
+            kept = (f"tessr: {colour.err.notice('clear')}: {escaped(folder)} could not be deleted: {why}\n"
+                    f"{colour.err.next('once this account can delete it, delete what is left: tessr setup clear --plan', '  ')}")
+            payload = {**payload, "runtime": None}
+    code = _print(payload, "setup clear", as_json, colour)
+    if kept is not None:
+        sys.stdout.flush()
+        print(kept, file=sys.stderr)
+    return code
 
 
 def _declared_again(payload: dict[str, Any]) -> list[str]:
@@ -2430,7 +2486,8 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            lines.append(f"if this clear was a mistake: {payload['undo']}")
+            where = "" if payload["phase"] == "tree" else f", on an up-to-date {operand(payload['branch'])} with nothing uncommitted"
+            lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
         lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]
         if payload.get("free") is not None:
@@ -2559,14 +2616,24 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 
 def _path_from_cwd(path: str, worktree: Path) -> str:
-    """A command-line path, relative to the current directory, as a path relative to the repository root; a path on
-    another drive than the repository's (Windows) is a usage error."""
+    """A command-line path, relative to the current directory, as git names it, relative to the repository root
+    (`_as_listed`); a path on another drive than the repository's (Windows) is a usage error."""
     try:
         relative = os.path.relpath(os.path.abspath(path), worktree)
     except ValueError:
         raise fail("E-CLI-USAGE", path, "the path is on another drive than the repository",
                    f"a path inside {worktree.as_posix()}", path, "name a path inside the repository's working tree") from None
-    return PurePosixPath(*Path(relative).parts).as_posix() if relative != "." else ""
+    if Path(relative).parts[:1] == (os.pardir,):
+        from ..foundation.listedname import spelled_below
+        relative = spelled_below(worktree, os.path.abspath(path)) or relative
+    return _as_listed(PurePosixPath(*Path(relative).parts).as_posix(), worktree) if relative != "." else ""
+
+
+def _as_listed(path: str, worktree: Path) -> str:
+    """`path`, a file, a folder or a row's Locator typed from the repository root, its file under the name git lists."""
+    from ..foundation.listedname import listed_name
+    file, mark, row = (path, "", "") if os.path.lexists(worktree / path) else path.partition("#")
+    return listed_name(Git(worktree), file) + mark + row
 
 
 def _configured(payload: dict[str, Any]) -> str:
@@ -3223,7 +3290,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return _knowledge_text(payload)
     if command == "kb import":
         return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
-                          f"lasts: {payload['lasts']}", f"next: {payload['next']}"])
+                          f"lasts: {payload['lasts']}", paint.next(payload["next"])])
     if command == "status":
         return _registry_text(payload, verbose, paint) if "entries" in payload else _status_text(payload, paint)
     if command == "setup validate":
@@ -3305,8 +3372,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join([*(f"left {item['path']} unchanged" if item.get("left")
                             else f"{'wrote' if item['changed'] else 'unchanged'} {item['path']}"
                             for item in payload["files"]),
-                          "load the Claude Code plugin for one session:", f"  {payload['load']['session']}",
-                          "or install it, to keep it:", *(f"  {line}" for line in payload["load"]["install"]),
+                          "load the Claude Code plugin for one session:", f"  {_moved(payload['load']['session'], paint.top)}",
+                          "or install it, to keep it:", *(f"  {_moved(line, paint.top)}" for line in payload["load"]["install"]),
                           *([door.format(branch=payload["default_branch"])] if door else []),
                           AGENTS_DRAFT.format(branch=payload["default_branch"]),
                           *([paint.next(payload["next"])] if payload["next"] is not None else [])])
@@ -3574,7 +3641,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(f"{'would record' if payload['plan'] else 'recorded'} released {item['from']} -> {item['to']}"
                      for item in payload["released"])
         lines.extend(f"left {item['address']} at {item['path']}:{item['line']}:{item['column']}: no rewrite is "
-                     f"proven; next: {item['next']}" for item in payload["choices"])
+                     f"proven; {paint.next(item['next'])}" for item in payload["choices"])
         lines.extend(f"wrote {path} (not committed)" for path in payload["written"])
         return "\n".join(lines)
     if command == "fix name":
@@ -3694,13 +3761,13 @@ def _stamp(coordinate: dict[str, Any]) -> str:
 
 
 def _path_from_root(path: str, worktree: Path) -> str:
-    """A `--propose` path as the repository names it: kept as written when relative (relative to the repository
-    root), made relative to the root when it is an absolute path inside the working tree."""
+    """A `--propose` path as git names it (`_as_listed`): from the repository root when relative, made relative to it
+    when it is an absolute path inside the working tree."""
     if not os.path.isabs(path):
-        return path
+        return _as_listed(path, worktree)
     resolved = Path(os.path.normpath(path))
     try:
-        return resolved.relative_to(worktree.resolve()).as_posix()
+        return _as_listed(resolved.relative_to(worktree.resolve()).as_posix(), worktree)
     except ValueError:
         return path
 
@@ -4037,16 +4104,17 @@ def _synced_text(payload: dict[str, Any]) -> str:
     return "\n".join(lines) or "nothing to sync"
 
 
-def _with_apply(payload: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+def _with_apply(payload: dict[str, Any], args: argparse.Namespace, worktree: Path) -> dict[str, Any]:
     """An adoption plan of files or rows (ADR-26.2.24.7) with `"apply"`, the command that applies it, `tessr adopt`
-    and its operands as typed, which only this door holds, relative to where it was run: the `next:` the plan ends on.
+    and its operands those typed, which only this door holds, written from the top of the working tree: the `next:` the
+    plan ends on.
     A plan that adopts nothing, one of names whose configuration has not landed, whose command is refused until it
     has, a refusal, and any other answer are as they came."""
     named = payload.get("names") and payload.get("configuration", {}).get("source") == "default" \
         and not _in_flight(payload)
     if not payload.get("plan") or not (named or any(report["adopted"] for report in payload.get("registries", ()))):
         return payload
-    return {**payload, "apply": suggested("tessr adopt", args.paths)}
+    return {**payload, "apply": suggested("tessr adopt", [_path_from_cwd(path, worktree) or "." for path in args.paths])}
 
 
 def _drafted_lines(payload: dict[str, Any]) -> list[str]:
@@ -4364,13 +4432,15 @@ def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
     out = []
     for item in said.get("alike", ()):
+        from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
+
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")
         why = (f"the history of {was[0]} cites more than one section on {'it' if count == 1 else 'each'}"
                if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
                f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
                else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
-        files = " ".join(map(operand, item["files"]))
+        files = " ".join(operand(literal(path)) for path in item["files"])
         out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
                    f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
                        "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))
@@ -4690,13 +4760,13 @@ def _shell_quoted(path: str) -> str:
 
 def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]], unshallow: str | None,
                   paint: _Paint) -> list[str]:
-    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv` for an
+    """`detect`'s renames (UGD-2): one command per file, `git mv` for a file the git index holds and `mv -n` for an
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "")
-              + ("git mv" if item["tracked"] else "mv") + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}")
-             for item in renames]
+    lines = [(item["from"], "  rename: " + _moved(
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(
+            item["tracked"], f"-- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}"), paint.top)) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
@@ -5205,9 +5275,14 @@ class _Colour:
         on = _coloured(sys.stdout, "auto") and _coloured(sys.stderr, "auto")
         return cls(_Paint(on), _Paint(on))
 
+    def read_from(self, top: str | None) -> _Colour:
+        """These paints for a reader who stands elsewhere than at `top` (`_elsewhere`)."""
+        return _Colour(replace(self.out, top=top), replace(self.err, top=top))
+
     def errors(self, text: str) -> str:
-        """Refusals and findings on standard error: each `error[<CODE>]` label red, each `next:` line's text bold."""
-        if not self.err.on:
+        """Refusals and findings on standard error: each `error[<CODE>]` label red, each `next:` line's text bold and
+        its commands run from the top."""
+        if not self.err.on and self.err.top is None:
             return text
         text = ERROR_LABEL.sub(lambda match: f"tessr: {self.err.span(RED, match.group(1))}", text)
         return ERROR_NEXT.sub(lambda match: self.err.next(match.group(1), "  "), text)
@@ -5350,17 +5425,18 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     from ..foundation import ownfiles
 
-    try:
-        script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
-    except ownfiles.LeadsOut:
-        return None
+    script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
                  colour: _Colour) -> None:
-    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it."""
-    said = _unhooked(command, args, payload, worktree)
+    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it. The
+    command has done its work: a hook or a clone that cannot be read gives no notice, and never another exit."""
+    try:
+        said = _unhooked(command, args, payload, worktree)
+    except (OSError, TesseraError):
+        return
     if said is not None:
         sys.stdout.flush()
         print(_hook_notice(said, colour.err), file=sys.stderr)
@@ -5589,6 +5665,7 @@ def _run(argv: list[str] | None) -> int:
     words = _helped(words) or words
     words, paths = _fix_operands(words)
     parser = _parser()
+    top = None
     try:
         args = parser.parse_args(_find_operands(words, parser))
         args.fix_paths = paths
@@ -5637,6 +5714,8 @@ def _run(argv: list[str] | None) -> int:
             return Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
                                              **clone_header(located.clone)}, located.kb, git_dir=located.git_dir)
 
+        top = _elsewhere(located.worktree) if located.kb is None else None
+        colour = colour.read_from(top)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system post-merge":
@@ -5676,7 +5755,7 @@ def _run(argv: list[str] | None) -> int:
         if "question" in payload:
             return _started(client, path, body, payload, command, args, colour)
         if command == "adopt":
-            payload = _with_apply(payload, args)
+            payload = _with_apply(payload, args, client.worktree)
         if command == "setup clear":
             return _cleared(client, payload, args.json, colour)
         code = _print(payload, command, args.json, colour, command in (*STAMPED, *LISTED_BY_VERBOSE) and args.verbose,
@@ -5691,6 +5770,6 @@ def _run(argv: list[str] | None) -> int:
             print(canonical_json({**(exc.extra if listing else {}), "error": exc.to_json(),
                                   "exit": exc.exit_code}).decode("utf-8"))
         else:
-            print(_colour_of(parser).errors(str(exc)), file=sys.stderr)
+            print(_colour_of(parser).read_from(top).errors(str(exc)), file=sys.stderr)
             sys.stderr.write(listing)
         return exc.exit_code

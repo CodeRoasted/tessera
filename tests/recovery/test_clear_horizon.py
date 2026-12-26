@@ -297,7 +297,8 @@ def test_ac354_in_local_mode_the_witness_is_kept_with_the_horizon_and_the_commit
     ok(world.tessr(repo, "setup", "converge"), "converge")
     plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear --plan")
     applied = ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"]), "clear")
-    assert last_next(applied.out) == 'git commit -m "Clear Tessera" && tessr setup clear --plan', applied.out
+    assert last_next(applied.out) == \
+        'git commit -m "Clear Tessera" -- .tessera/registries.toml && tessr setup clear --plan', applied.out
     printed(world, repo, last_next(applied.out))
     plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "the second run's plan")
     ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "the second run")
@@ -309,8 +310,8 @@ def test_ac354_in_local_mode_the_witness_is_kept_with_the_horizon_and_the_commit
 def test_ac354_nothing_to_clear_applies_with_no_confirmation(world):
     remote, repo, _ = bare_repository(world, horizon=False)
     plan = ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear --plan")
-    ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"]), "clear")
-    printed(world, repo, 'git commit -m "Clear Tessera" && git push origin main')
+    applied = ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"]), "clear")
+    printed(world, repo, last_next(applied.out).removesuffix(" && tessr setup clear --plan"))
     world.tessr(repo, "status")
     planned = world.tessr(repo, "setup", "clear", "--plan")
     assert (planned.code, planned.out.strip()) == (0, "nothing to clear"), planned.out + planned.err
