@@ -727,7 +727,7 @@ printf '\n[citations]\nexclude = ["docs/fixtures/**"]\n' >> .tessera/registries.
 ```
 $ tessr check
 ✓ 0 findings
-stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declares notes) · ledgers a603d105ad6f
+stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declares notes) · ledgers a603d105ad6f (fetched earlier)
 ```
 
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
