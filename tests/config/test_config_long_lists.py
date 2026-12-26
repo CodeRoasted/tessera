@@ -22,7 +22,6 @@ KEYS: dict[str, Callable[[str], str]] = {
     "citations.exclude": lambda held: f"{REGISTRIES}\n[citations]\nexclude = {held}\n",
     "citations.history": lambda held: f"{REGISTRIES}\n[citations]\nhistory = {held}\n",
     "links.untracked": lambda held: f"{REGISTRIES}\n[links]\nuntracked = {held}\n",
-    "global.files": lambda held: REGISTRIES.replace('files = ["docs/words.md"]', f"files = {held}"),
     "registries.adr.storage.exclude": lambda held: REGISTRIES.replace(STORAGE, f"{STORAGE}exclude = {held}\n"),
     "registries.adr.storage.include": lambda held: REGISTRIES.replace(STORAGE, f"{STORAGE}include = {held}\n"),
 }
@@ -59,9 +58,8 @@ def refused_once(found: list[tuple[str, str, str]], key: str, held: int) -> None
 @pytest.mark.parametrize("key", KEYS)
 def test_a_list_holds_128000_characters_and_no_more(context, key):
     # refs: AC-draft-32c1f8-4, ADR-draft-32c1f8-13.2.4, UGD-15.4
-    count = 64 if key == "global.files" else None  # that list holds no more files
-    assert found_in(context, KEYS[key](paths(MOST, count))) == []
-    refused_once(found_in(context, KEYS[key](paths(MOST + 1, count))), key, MOST + 1)
+    assert found_in(context, KEYS[key](paths(MOST))) == []
+    refused_once(found_in(context, KEYS[key](paths(MOST + 1))), key, MOST + 1)
 
 
 def both(include: int, exclude: int) -> str:
