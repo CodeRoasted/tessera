@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); two judges at work, one for the readers and the limits, one for one file's failure; the wide run of the older tests waits for a quieter machine | `--unread` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, a fresh builder (`--readers-2`), a tester and a designer at work; one file's failure with its judge; the wide run of the older tests waits for a quieter machine | `--unread` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects, all repaired (`--kb-2`); one honest export and three tests corrected (a5c64029); second judge at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | built (`--writes`, fa576f94), its 98 tests green, the harness of older tests repaired; judge at work (e9c99bfc) | `--writes-tests`, `--writes` |
@@ -40,8 +40,8 @@ The short branch names above begin with `epic/hostile-files`.
   The test timed the two sizes one after the other. It now times them in turn, in processor time, and still turns red
   under a planted fault (`--linear-tests`, 4c38756b).
 - H21, a title of repeated link openers: linear on the new reader (`--markdown`, 217a450d). Processor time of the whole
-  scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. Not judged yet:
-  the commit of the closed piece follows.
+  scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. The
+  judge measured it too: linear, 3.9 times for 4 times the bytes. The commit of the closed piece follows.
 - Images inside one another take the limit of 32 too.
 - H20: no text of a stranger stands in a `next:` unless it is plain. Root's branch lands first; piece 7 lands second and
   changes that line there, its tests, ADR-26.2.24.11 and UGD-20.1.
