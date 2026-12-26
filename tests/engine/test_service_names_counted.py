@@ -12,6 +12,8 @@ from support import countednames as names
 from support.mcp import Mcp
 from support.unfetched import FETCH, Traced, cut_off, land, ok, or_start, refusals
 from support.world import WAIT_SECONDS, write_lf
+from tessr.citations.suggestions import candidates
+from tessr.engine.service import Service
 
 NOWHERE = pytest.mark.parametrize("place", ["fork", "local"])
 VIEW = 'schema = 1\n\n[views.records]\ninclude = ["adr"]\ndangling = "remove"\n'
@@ -49,7 +51,9 @@ def test_a_read_in_a_shell_counts_and_lists_the_ledger_it_lacks(world, place, ar
 
 @NOWHERE
 @pytest.mark.parametrize("argv", [("find", "words", "Keel"), ("find", "words", "--n", "2"), ("resolve", "WORD-1"),
-                                  ("brief", "WORD-1"), ("brief", "WORD-1", "--short")], ids=" ".join)
+                                  ("brief", "WORD-1"), ("brief", "WORD-1", "--short"),
+                                  ("brief", "WORD-1", "--list", "cited-by"), ("brief", "WORD-1", "--list", "cites")],
+                         ids=" ".join)
 def test_a_text_that_prints_a_count_or_finds_none_says_so_once(world, place, argv):
     # refs: AC-draft-636865-1, ADR-23.2.6, AC-2
     answer = ok(world.tessr(lacking(world, place), *argv))
@@ -82,6 +86,24 @@ def test_a_number_that_no_row_reaches_is_refused_never_said_unallocated(world, p
     # refs: AC-draft-636865-1, ADR-23.2.6
     answer = world.tessr(lacking(world, place), verb, "WORD-2")
     assert names.refused(answer, way_out(place, f"tessr {verb} WORD-2")) and "Keel" not in answer.err, answer
+
+
+@NOWHERE
+def test_a_suggestion_of_a_name_says_that_its_number_is_a_count(world, place):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    error = world.tessr(lacking(world, place), "brief", "Keal", "--json").json()["error"]
+    assert [(item["address"], item["name"], item.get("uncertain")) for item in error["suggestions"]] == [
+        ("WORD-1", "Keel", ["WORD-1"])], error
+
+
+@pytest.mark.parametrize("argument, code", [("WORD-2", "E-RESOLVE-UNKNOWN"), ("WORD-01", "E-RESOLVE-ADDRESS")])
+def test_a_suggestion_for_a_number_that_only_counts_names_none(world, argument, code):
+    # refs: ADR-23.2.6
+    """Asked of the one function of every "did you mean": the reads refuse such a number before they come to it."""
+    graph = Service(names.clone_of(world, "local"))._graph(None)
+    said = [(item["address"], item["title"], item.get("name"), item.get("uncertain"))
+            for item in candidates(graph, argument, code)]
+    assert said == [("WORD-1", None, None, ["WORD-1"])], said
 
 
 @NOWHERE
@@ -206,12 +228,13 @@ def test_on_a_branch_whose_declaration_has_not_landed_each_number_says_that_it_i
 # -- a declaration that has not landed ---------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("argv", [("find", "words", "Keel"), ("resolve", "WORD-1"), ("brief", "WORD-1"),
-                                  ("brief", "WORD-1", "--short")], ids=" ".join)
+                                  ("brief", "WORD-1", "--short"), ("brief", "WORD-1", "--list", "cited-by"),
+                                  ("brief", "WORD-1", "--list", "cites")], ids=" ".join)
 def test_on_a_branch_whose_declaration_has_not_landed_a_read_counts_and_says_so(world, argv):
     # refs: AC-draft-636865-1, ADR-23.2.6, ADR-1.2
     me = names.clone_of(world, "unlanded")
     answer = ok(world.tessr(me, *argv))
-    assert "WORD-1" in names.numbers(answer.out), answer.out
+    assert "WORD-1" in names.numbers(answer.out) or "--list" in argv and "node: Keel" in answer.out, answer.out
     assert names.notices(answer) == names.noticed(names.COUNTED, names.UNLANDED), answer
     assert ok(world.tessr(me, *argv, "--json")).json().get("missing") == names.MISSING
 
