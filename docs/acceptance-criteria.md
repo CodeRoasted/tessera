@@ -17797,7 +17797,7 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
 ## AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
 
 `OUT` is a folder outside the clone that holds one file. The account is not root. After each refused command, `OUT`
-holds what it held, `git status --porcelain` is as before, and no Ledger moved.
+holds what it held, `git status --porcelain` is as before, and no Ledger was created or moved.
 
 - **A folder.** With `docs/adr` replaced by a link to `OUT`, `tessr mint adr "<title>"` and `tessr mint adr "<title>"
   --provisional` each exit 2 with `E-ENGINE-UNREACHABLE`, `found` naming `docs/adr` and `next:` `make docs/adr a folder
@@ -17836,9 +17836,10 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 - A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
   `next:` naming the file to declare.
 - **Below the storage's folder.** With `path = "docs/kept"`, a template that writes below `accepted/`, and
-  `docs/kept/accepted` a link to a folder of the clone, the same commands exit 1 with `E-CONVERGE-PATH`, `found` naming
-  that link. The `next:` is `make docs/kept/accepted a folder of the clone, not a link, then run the command again`. No
-  number is taken, no file is written or moved, and no draft is deleted.
+  `docs/kept/accepted` a link to a folder of the clone, the same commands but the second exit 1 with `E-CONVERGE-PATH`,
+  `found` naming that link. The `next:` is `make docs/kept/accepted a folder of the clone, not a link, then run the
+  command again`. No number is taken, no Ledger is created, no file is written or moved, and no draft is deleted. `tessr
+  mint adr "<title>" --provisional` exits 0, its draft in `docs/kept`.
 - **A folder that no `path` can declare.** So it is, with `docs/adr` in the `next:`, where `docs/adr` is a link to the
   clone's root, to a folder of a repository inside the clone, and to a folder whose name holds a double quote.
 
