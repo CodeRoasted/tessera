@@ -16,7 +16,7 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | the five defects of its first judge are closed (`--kb-2`); refused by a second judge, above all since the new check refused files that our exporter writes; fresh builder and tester at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | refused by its judge for eight defects, repaired, its tests green (`--writes-2`, 9f5b0046); second judge at work | `--writes-tests`, `--writes-2` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; fresh builder, tester and designer at work | `--names-tests`, `--names-2` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
