@@ -17668,10 +17668,11 @@ the withheld things alone, each form below written at each place below gives equ
 - **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
   `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
   title of a shown Registry.
-- **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every
-  policy. Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, the name `Falcon Wing` in
-  `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own word and never `section`.
-  Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is withheld.
+- **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every policy.
+  Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, `計画catalogue::PRIV-1` where this repository's scope is
+  `catalogue`, the name `Falcon Wing` in `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own
+  word and never `section`. Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is
+  withheld.
 - **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
   titled `Acquisition`, written in a sentence and in the title of a card, an Entry retired while its file is still in
   the tree, is refused, and no file holds `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file
@@ -17703,8 +17704,9 @@ the withheld things alone, each form below written at each place below gives equ
   - under every policy, a page that is the project's name, the scope, a scope of `open` or a shown Registry's key; and a
     name, or a title of two words or more, that is one of these, or of a shown Registry the title, the prefix, a former
     prefix, or a section's title, a field's name or an enum's value it declares: a view of `ADR-1` that excludes each
-    section titled `Alternatives rejected`, which the Registry declares, exports. A withheld `docs/status.md` is still
-    refused written `docs/status`, where a shown Registry declares a field `Status`;
+    section titled `Alternatives rejected`, which the Registry declares, exports, `#alternatives-rejected` in its text
+    too. A withheld `docs/status.md` is still refused written `docs/status`, where a shown Registry declares a field
+    `Status`;
   - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
     still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
     `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `AC-5` where a withheld name is
@@ -17762,7 +17764,10 @@ On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with
   without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
 - **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`, whose `next:` says to give
   the title in UTF-8.
-- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`.
+- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`. Where the
+  file so named is outside every Registry, `notes\xff.md` holding `See ADR-1.`, and `tessr check` passes the commit, the
+  export writes its file: over a view that withholds nothing, `outside_citers` of `ADR-1` holds the path by its escape
+  as `tessr` prints it, the characters `notes\udcff.md`; over one that withholds something, no member names it.
 - **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
   answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
   `docs/adr/ab.md`, the document is adopted under the next number.
