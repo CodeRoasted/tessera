@@ -394,8 +394,10 @@ def reinstall_refusal(git: Git, judged: dict[str, Any], text: str | None, coordi
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
     if not isinstance(remote, str):
         return None
-    heads = git.refs(ledger.REF_PREFIX, f"refs/tessera/fetched/{remote}/")
-    read = git.read_objects([f"{oid}:start" for oid in heads.values()]) if heads else {}
+    held = [{name[len(prefix):]: oid for name, oid in git.refs(prefix).items()}
+            for prefix in (ledger.REF_PREFIX, f"{ledger.FETCHED_PREFIX}{remote}/")]
+    heads = [oid for refs in held for oid in (refs[key] for key in refs.keys() - ledger.copies(git, refs).keys())]
+    read = git.read_objects([f"{oid}:start" for oid in sorted(set(heads))]) if heads else {}
     starts = [data[1].decode("ascii", "replace").strip() for data in read.values() if data is not None]
     starts += [start for start in (ledger.cleared_start(git, remote), history_start(git, coordinate))
                if start is not None]

@@ -215,7 +215,7 @@ class Clear:
         self.runtime_dir = runtime_dir
         self.state = state
         self.removed = removed
-        self.marks = marks
+        self.marks = ledger.ledger_marks(git, marks)
         self.phase = CLONE if state is None else TREE if removed is None else LEDGERS
 
     # -- reading -----------------------------------------------------------------------------------------------
@@ -379,7 +379,7 @@ class Clear:
         if state.local_mode:
             refs = self.git.refs(*REMOTE_PREFIXES)
             return refs, self.git.refs(ledger.CLEARED_REF).get(ledger.CLEARED_REF)
-        listed = self.git.run("ls-remote", state.remote, "refs/tessera/*")
+        listed = self.git.run("ls-remote", "--refs", state.remote, "refs/tessera/*")
         if listed.returncode != 0:
             raise remote_error(state.remote, "listing the refs under refs/tessera/ failed", listed)
         refs: dict[str, str] = {}
@@ -391,7 +391,7 @@ class Clear:
             elif name.startswith(REMOTE_PREFIXES):
                 refs[name] = oid
         listed_refs = {**refs, **({ledger.CLEARED_REF: witness} if witness is not None else {})}
-        missing = sorted(name for name, oid in listed_refs.items() if not self.git.has_commit(oid))
+        missing = ledger.unheld(self.git, listed_refs)
         if missing:
             fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", state.remote,
                                    *missing)
@@ -407,7 +407,8 @@ class Clear:
         number, by the purge's test (`converge.granted_nothing`, and no mark at another head, which a Ledger rewound to
         its first commit leaves) or at counter 0, adds none. A mark whose Ledger the remote no longer holds is the last
         record of the numbers it granted, and the clear deletes the marks too, so it counts as well. Then, for each key
-        that adds one, the counter its own Ledger, reset refs and mark reached, and its prefixes."""
+        that adds one, the counter its own Ledger, reset refs and mark reached, and its prefixes. A copy of a Ledger under
+        another name (ADR-1.2) counts for the Ledger that its head names."""
         state = self.state
         assert state is not None
         behind = ledger.behind(self.git, state.horizon)
@@ -422,6 +423,7 @@ class Clear:
                     found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
             elif name.startswith(ledger.REF_PREFIX):
                 heads[name[len(ledger.REF_PREFIX):]] = ledger.read_head(self.git, oid)
+        copied = {copy: heads.pop(key) for key, copy in self._copies(refs).items()}
         for key in sorted(heads.keys() | self.marks.keys()):
             head, mark = heads.get(key), self.marks.get(key)
             if head is None and (key in heads or mark is None):
@@ -446,7 +448,19 @@ class Clear:
             for prefix in prefixes:
                 found[prefix] = max(found.get(prefix, 0), *counters)
             own[key] = max(counters), frozenset(prefixes)
+        for copy, head in copied.items():
+            if copy.counter <= 0 or granted_nothing(self.git, state, copy.key, head):
+                continue
+            for prefix in copy.prefixes or ([state.registries[copy.of].prefix] if copy.of in state.registries else []):
+                found[prefix] = max(found.get(prefix, 0), copy.counter)
+            reached, prefixes = own.get(copy.of, (0, frozenset()))
+            if reached:
+                own[copy.of] = max(reached, copy.counter), prefixes | set(copy.prefixes)
         return found, own
+
+    def _copies(self, refs: dict[str, str]) -> dict[str, ledger.Copy]:
+        return ledger.copies(self.git, {name[len(ledger.REF_PREFIX):]: oid for name, oid in refs.items()
+                                        if name.startswith(ledger.REF_PREFIX)})
 
     def _returns(self, refs: dict[str, str], own: dict[str, tuple[int, frozenset[str]]],
                  earlier: ledger.Cleared | None) -> tuple[Return, ...]:
@@ -482,6 +496,8 @@ class Clear:
         if state is None or state.coordinate is None:
             return []
         heads = {name[len(ledger.REF_PREFIX):]: oid for name, oid in refs.items() if name.startswith(ledger.REF_PREFIX)}
+        copied = self._copies(refs)  # the rows of a copy are those of the Ledger it names
+        heads = {key: oid for key, oid in heads.items() if key not in copied}
         found = ledger.read_heads(self.git, list(heads.values()))
         declared = [key for key in sorted(state.registries) if key in heads]
         specs = {key: f"{state.coordinate}:{state.registries[key].path}" for key in declared}
