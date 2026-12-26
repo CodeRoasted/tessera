@@ -62,7 +62,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
-                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next,
+                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next, key_in_next,
                                  listed_in_next, literal, name_in_next, operand, quoted, sent, visible)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
@@ -1023,12 +1023,14 @@ def _reported(declared: dict[str, Any], folders: list[declaring.Folder],
 
 def _numbering_found(files: list[str], padded: list[Citation]) -> str:
     """What shows another numbering, as `E-MINT-NUMBERING` and `init`'s line name it (ADR-2.2): the numbered files
-    counted, the first named, then the padded ids counted with the files that hold them, the first named."""
+    counted, the first named, then the padded ids counted with the files that hold them, the first named, or each where the `next:` does not
+    repeat them."""
+    citing = list(dict.fromkeys(item.path for item in padded))
     return "; ".join(part for part in (
         f"{quantity(len(files), 'numbered file', 'numbered files')} ({_first_of(files)})" if files else "",
         f"{quantity(len(padded), 'padded id', 'padded ids')} in "
-        f"{quantity(len({item.path for item in padded}), 'file', 'files')} ({padded[0].address} in "
-        f"{padded[0].path})" if padded else "") if part)
+        f"{quantity(len(citing), 'file', 'files')} ({padded[0].address} in "
+        f"{padded[0].path if all(in_next(path, '') for path in citing) else ', '.join(citing)})" if padded else "") if part)
 
 
 def _first_of(paths: list[str]) -> str:
@@ -3378,7 +3380,7 @@ class Service:
             heads = self._read_view(reach, bare, f"tessr brief {operand(argument)}")
             refused = resolution.former_refusal(state, bare, "brief", lambda: drafts.granted_all(state, heads),
                                                 (" --short" if short else "")
-                                                + (f" --tree {tree_label}" if tree_label != "worktree" else ""))
+                                                + (f" --tree {operand(tree_label)}" if tree_label != "worktree" else ""))
             if refused is not None:
                 raise refused
             payload = briefing.build(self.git, self.index, state, tree, heads,
@@ -9638,7 +9640,7 @@ class Service:
         current = validate_worktree(self.git)
         if key not in state.registries or key not in current.registries:
             declared = ", ".join(sorted(set(state.registries) & set(current.registries)))
-            next_action = (f"land the declaration of {key} on the default branch: until then it has no entry to "
+            next_action = (f"land the declaration of {in_next(key, 'the key named above')} on the default branch: until then it has no entry to "
                            "migrate or move" if key in current.registries else "name a declared registry")
             raise fail("E-MINT-REGISTRY", key, "unknown registry",
                        f"one declared on the default branch and in the working tree ({declared})", f'"{key}"',
@@ -9752,7 +9754,7 @@ class Service:
         earlier move's included, refuses it `E-REWRITE-DIRTY`: two moves make two commits (ADR-26.2.24.2)."""
         if path is None and template is None:
             raise fail("E-CLI-USAGE", "--path", "move names what moves", "--path, --template or both",
-                       "neither", f"name the new path, the new template or both: tessr registry move {key} --path <path> --template <template>")
+                       "neither", f"name the new path, the new template or both: tessr registry move {operand(key)} --path <path> --template <template>")
         state = self.desired()
         result = self._move(state, key, path, template, plan_only)
         return {**result, "configuration": self._configuration(state, registry_from=WORKTREE)} if plan_only else result
@@ -9914,7 +9916,7 @@ class Service:
                          for documents in self._uncommitted_configuration() or ({}, {}))
         moved = sorted({registry.key, *(key for key in after if after[key] != before.get(key))})
         if len(moved) > 1:
-            together = f"commit the moves of {', '.join(moved[:-1])} and {moved[-1]} together"
+            together = f"commit the moves of {', '.join(map(key_in_next, moved[:-1]))} and {key_in_next(moved[-1])} together"
             return f"{AGENTS_NEXT} && {landings.stage(stale)}; {together}" if stale else together
         folders = {"" if place == ROOT else place for place in (registry.path, target)}
         held = landings.Files(tuple(landings.grouped(staged, folders, landings.changes(self.git))), frozenset(staged))
@@ -11546,12 +11548,12 @@ class Service:
                                       CANDIDATES_NAMED if named else None)
         if include:
             text = detect.set_storage_key(text, chosen, detect.INCLUDE_KEY, list(include))
+        declared = self._worktree_state(text)
         given = _Answers(None if plan_only or answers is None else answers)
         records = {chosen: dict(self._records(given, make_registry(chosen, chosen_prefix, chosen_title, 1, path, None,
                                                                    DEFAULT_POLICY, candidates=CANDIDATES_NAMED
                                                                    if named else CANDIDATES_ALL, include=include),
                                               recorded))}
-        declared = self._worktree_state(text)
         text, first = self._detection(declared, [chosen], text, commit, records)
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)

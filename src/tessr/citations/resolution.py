@@ -129,7 +129,7 @@ def former_refusal(state: DesiredState, text: str, verb: str,
     keys = sorted([*(key for key, _ in reading.owners), *reading.undeclared])
     choices = [f"tessr {verb} {operand(rewritten)}{after} if it means that of registry {key}"
                for key, rewritten in reading.rewrites]
-    choices += [f"none if it means {text} of registry {in_next(key, 'named above')}, no longer declared" for key in reading.undeclared]
+    choices += [f"none if it means {in_next(text, 'what was typed')} of registry {in_next(key, 'named above')}, no longer declared" for key in reading.undeclared]
     return _address_error(text, f"{prefix} is a former prefix under which the ledgers of registries "
                           f"{', '.join(keys[:-1])} and {keys[-1]} granted numbers",
                           " or ".join(rewritten for _, rewritten in reading.rewrites), "; or ".join(choices))
@@ -590,7 +590,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     the counter from one to fetch into a wrong id (`unknown_next`); `verb`, the read that asked, `resolve` or `brief`,
     which a refresh's `next:` repeats."""
     refused = former_refusal(state, address_text, "resolve", granted,
-                             f" --tree {tree.label}" if tree.label != "worktree" else "")
+                             f" --tree {operand(tree.label)}" if tree.label != "worktree" else "")
     if refused is not None:
         raise refused
     prefixes = {reg.prefix: reg for reg in state.registries.values()}

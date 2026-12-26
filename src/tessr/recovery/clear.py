@@ -662,7 +662,7 @@ class Clear:
                     "digest": plan.digest}
         project = plan.json["project"]
         again = ("read the plan: tessr setup clear --plan; then confirm it with its digest: tessr setup clear "
-                 f"--confirm {project} --digest <its digest>")
+                 f"--confirm {operand(project)} --digest <its digest>")
         if confirm != project:
             raise fail("E-CLEAR-CONFIRM", "confirm", "a clear is applied only when the project's name is typed",
                        f'"{project}"', "no name" if confirm is None else f'"{confirm}"', again)

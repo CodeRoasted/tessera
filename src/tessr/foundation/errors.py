@@ -1682,10 +1682,9 @@ def in_next(text: str, otherwise: str, form: Callable[[str], str] | None = None)
 
 
 def pattern_in_next(shown: str, literals: Iterable[str], otherwise: str) -> str:
-    """`shown`, made from a template or a syntax of the configuration, whose signs are its own: its `literals`, and of them
-    those that hold a word or a double quote, are plain, else `otherwise`."""
-    said = (part for part in literals if '"' in part or any(map(str.isalpha, part)))
-    return shown if all(map(_repeated, said)) else otherwise
+    """`shown`, made from a template or a syntax of the configuration, whose braces are ours, where each of its `literals` is
+    plain, else `otherwise`."""
+    return shown if all(map(_repeated, literals)) else otherwise
 
 
 def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:

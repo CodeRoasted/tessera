@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..foundation.errors import pattern_in_next
+from ..foundation.errors import literal, pattern_in_next
 from ..foundation.slug import DEFAULT_POLICY, slug
 from .markdown import Block, Document, front_matter_title, parse, plain_text
 
@@ -258,16 +258,18 @@ MISSING_LABEL = "a heading lacks a required label"
 """The message of the `E-FORM-LABEL` a heading without its required label gets (AC-49)."""
 
 
+def _label_in_next(rule: LabelRule, entry_id: str) -> str:
+    """The label of `rule` as a heading of `entry_id` holds it, empty where a `next:` does not repeat its syntax."""
+    literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
+    return pattern_in_next(f'"{render_label(rule, "<label>", entry_id)}"', literals, "")
+
+
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
     """That refusal's `next:` (AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
     holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
-    written = []
-    for rule in rules:
-        literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
-        shown = pattern_in_next(f'"{render_label(rule, "<label>", entry_id)}"', literals, "its rule's syntax says")
-        written.append(f"{shown} ({rule.shape})")
+    written = [f"{_label_in_next(rule, entry_id) or 'the syntax named above'} ({rule.shape})" for rule in rules]
     listed = written[0] if len(written) == 1 else f"{', '.join(written[:-1])} or {written[-1]}"
     return f"write the label as {listed} in this heading"
 
@@ -711,7 +713,9 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         match = chosen(heading.text, matches, heading.line, heading.column)
         if required and not any(rule.rule.required for rule, _ in matches):
             errors.append(_label_error(heading.line, heading.column + 1, MISSING_LABEL,
-                                       heading.text or "an empty heading", missing_label_next(required, entry_id)))
+                                       (heading.text or "an empty heading") + "".join(
+                                           f"; the label's syntax is {literal(rule.syntax)}" for rule in required
+                                           if not _label_in_next(rule, entry_id)), missing_label_next(required, entry_id)))
         if match is None:
             continue
         rule, found = match

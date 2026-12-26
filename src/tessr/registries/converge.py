@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, operand, renaming
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, key_in_next, operand, renaming
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -621,8 +621,8 @@ def declaring_table(key: str, head: ledger.LedgerHead) -> str:
     `[global]`, with its `key` unless the default, for the global registry's ledger, else `[registries.<key>]`, which
     holds the registry's storage."""
     if head.binds_names:
-        return "[global]" + ("" if key == GLOBAL_KEY else f' with key = "{key}"')
-    return f"[registries.{key}]"
+        return "[global]" + ("" if key == GLOBAL_KEY else f' with key = "{in_next(key, '<the key named above>', str)}"')
+    return f"[registries.{key_in_next(key)}]"
 
 
 def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | None:
@@ -635,7 +635,7 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
         return None
     if not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
         return None
-    return "[global]" if key not in state.registries else f"[registries.{key}]"
+    return "[global]" if key not in state.registries else f"[registries.{key_in_next(key)}]"
 
 
 def taken_message(key: str, head: ledger.LedgerHead) -> str:
@@ -657,7 +657,7 @@ def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | No
     was given the key (`taken_over`), the restore gives it another."""
     table = declaring_table(key, head)
     freed = f", and give {taker} another key" if taker is not None else ""
-    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}{freed}; to remove {key} instead, first end each "
+    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}{freed}; to remove {in_next(key, 'it')} instead, first end each "
             f"active Entry on a branch that still declares it: tessr retire {active} --force; land that branch, then "
             f"record it: tessr sync; once it is recorded, remove {table}")
 
@@ -772,7 +772,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
                     f"the registry {owner}, no longer declared, whose ledger {ledger.ledger_ref(owner)} granted its ids")
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
-                    f"if it is that registry: declare it again in {in_next(owner, 'its table', lambda _: str(guard.table))}; if nothing cites that ledger's ids: "
+                    f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
                     f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "

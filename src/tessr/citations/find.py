@@ -170,7 +170,7 @@ def _refused(code: str, message: str, expected: str, found: str, next_action: st
 
 def _listed(rows: list[dict[str, Any]]) -> str:
     """The declared registries, each by key and prefix, as a refusal names them."""
-    return ", ".join(f"{row['registry']} ({row['prefix']})" for row in rows)
+    return ", ".join(f"{_declared(row['registry'])} ({_declared(row['prefix'])})" for row in rows)
 
 
 def _no_registry(rows: list[dict[str, Any]], message: str, found: str, path: bool = False) -> TesseraError:
@@ -334,7 +334,7 @@ def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]], scope
         if spelled is not None:
             next_action = f"write the name as declared: {_declared(spelled)}"
         elif not rules:
-            next_action = (f"{key} declares no field, so a predicate reads state or superseded-by alone; to propose a "
+            next_action = (f"{_declared(key)} declares no field, so a predicate reads state or superseded-by alone; to propose a "
                            f"shape from what its documents hold: tessr setup detect {operand(key)} --shape --plan")
         else:
             next_action = f"write a predicate on a declared name: {typed}"
@@ -384,7 +384,7 @@ def _unscoped(name: str, value: str, scope: str | None, row: dict[str, Any], row
     own = f" or after {scope}::" if scope is not None else ""
     raise _refused("E-FIND-VALUE", f"{name} takes no value {value}: a field cites the registries of its own "
                    "repository, never another's", f"{cited}, written bare{own}", sent(value),
-                   f"write the value as {cited}")
+                   f"write the value as {_cited(row, rows, rule, _declared)}")
 
 
 def _kind_text(kind: str, cites: bool) -> str:
@@ -395,14 +395,16 @@ def _kind_text(kind: str, cites: bool) -> str:
     return f"a field of kind {kind}" + (" that cites" if cites and kind == TEXT else "")
 
 
-def _cited(row: dict[str, Any], rows: list[dict[str, Any]], rule: dict[str, Any] | None) -> str:
+def _cited(row: dict[str, Any], rows: list[dict[str, Any]], rule: dict[str, Any] | None,
+           name: Callable[[str], str] = str) -> str:
     """What a value citing an Address is written as: for `superseded-by` (no `rule`), an Entry of the Registry of
-    `row`; else an Address of a Registry the field's `cites` lists, every Registry when it lists none."""
+    `row`; else an Address of a Registry the field's `cites` lists, every Registry when it lists none; each
+    key and prefix as `name` writes it."""
     if rule is None:
-        return f"the address of an entry of {row['registry']}, {row['prefix']}-<n>"
+        return f"the address of an entry of {name(row['registry'])}, {name(row['prefix'])}-<n>"
     listed = tuple(rule["cites"]) or tuple(other["registry"] for other in rows)
-    prefixes = ", ".join(f"{other['prefix']}-<n>" for other in rows if other["registry"] in listed)
-    return f"an address of {', '.join(listed)}: {prefixes}"
+    prefixes = ", ".join(f"{name(other['prefix'])}-<n>" for other in rows if other["registry"] in listed)
+    return f"an address of {', '.join(map(name, listed))}: {prefixes}"
 
 
 def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any], rows: list[dict[str, Any]],
@@ -430,11 +432,11 @@ def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any],
     owner = next((other for other in rows if parsed is not None and other["prefix"] == parsed.prefix), None)
     if kind == SUPERSEDED_BY:
         if owner is None or owner["registry"] != row["registry"] or parsed.segments:
-            raise refusal(_cited(row, rows, None))
+            raise refusal(_cited(row, rows, None), _cited(row, rows, None, _declared))
         return value
     listed = tuple(rule["cites"]) or tuple(other["registry"] for other in rows)
     if owner is None or owner["registry"] not in listed:
-        raise refusal(_cited(row, rows, rule))
+        raise refusal(_cited(row, rows, rule), _cited(row, rows, rule, _declared))
     return value
 
 

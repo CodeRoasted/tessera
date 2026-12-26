@@ -1112,7 +1112,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                         report("E-CONFIG-SCHEMA", path + ("cites",), "S10", "cites lists the Global registry's key, "
                                "and a name is cited by writing it: cites judges addresses alone",
                                "the keys of declared registries", describe(global_key),
-                               f"remove {describe(global_key)} from cites")
+                               f"remove {in_next(global_key, 'the key named above', quoted)} from cites")
                     for position, cited in enumerate(cites):
                         if isinstance(cited, str) and cited not in declared and cited != global_key:
                             sem(path + ("cites", position), "S10", "`cites` names no declared registry",
@@ -2664,7 +2664,7 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     """The `next:` of `DesiredElsewhere` (ADR-8.2): when the working tree names another mode than the default branch,
     the move made whole in one commit first, the undo after it; else the undo alone. The undo is words, since a command
     would write over the file's other changes (ADR-26.2.24.2)."""
-    undo = f"put allocator.remote and project.default_branch back as {ref} has them"
+    undo = f"put allocator.remote and project.default_branch back as {in_next(ref, 'the default branch')} has them"
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":
