@@ -40,6 +40,8 @@ ANSWER_BYTES = 1 << 30
 """The longest answer of git that is read, on the disk until then."""
 PLACES = 1000
 """The most paths where a document may have stood, and the most files of one content that a commit may add or delete."""
+ALLOCATION = "16m"
+"""The most memory that git takes at once to read the history (`GIT_ALLOC_LIMIT`): it holds every file a commit changes."""
 CELLS = 1 << 25
 """The most ids that the walk keeps: the paths read by the states that differ."""
 _CONTENTLESS = "--filter=blob:none"
@@ -341,7 +343,7 @@ class _History:
     def __init__(self, path: Path, source: _Source, over: Callable[[], str | None], held: scopes.Slot):
         self.path, self.source, self.over, self.held = path, source, over, held
         self.tip = source.view.tip
-        self.git = scopes.store_git(path, self.tip)
+        self.git = scopes.store_git(path, self.tip, GIT_ALLOC_LIMIT=ALLOCATION)
         self.packet, self.pack = path / scopes.TRACE_PACKET, path / scopes.TRACE_PACK
         self.remote = Git(path, extra_env={**ITSELF, "GIT_NO_LAZY_FETCH": "1", gitio.NONINTERACTIVE_ENV: "never",
                                            "GIT_TRACE_PACKET": str(self.packet), "GIT_TRACE_PACKFILE": str(self.pack)})
@@ -396,7 +398,8 @@ class _History:
             if answered is None or not done.stderr.rstrip().endswith(answered):
                 named = gitio.unanswered(args, done)
                 if named is not None:
-                    raise _Unread(MISSING if named else scopes.first_error(done.stderr))
+                    raise _Unread(PAST_LIMITS if b" over limit " in done.stderr
+                                  else MISSING if named else scopes.first_error(done.stderr))
             out.seek(0)
             return read(out) if read is not None else None, done.stderr
 

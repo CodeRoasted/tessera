@@ -109,10 +109,10 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
     return path.with_name(path.name + suffix)
 
 
-def store_git(path: Path, tip: str | None = None) -> Git:
+def store_git(path: Path, tip: str | None = None, **environment: str) -> Git:
     """The store at `path` as git reads it: its own git directory named, whatever the environment says. `tip`, an
     object id the store holds, tells its object format, which git is then not asked."""
-    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1")
+    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1", **environment)
 
 
 def first_error(stderr: bytes) -> str:
