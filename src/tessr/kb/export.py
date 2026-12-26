@@ -220,7 +220,7 @@ def write(path: Path, data: bytes) -> Path:
     is written in that tree."""
     here = Path.cwd()
     try:
-        trees = walk.walk(here).at.trees
+        trees = _trees(here, path)
         name = ownfiles.given(Path(trees[-1]), here / path) if trees else None
         if name is None:
             write_atomic(path, data, mode=0o600)
@@ -232,6 +232,17 @@ def write(path: Path, data: bytes) -> Path:
         raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
                       "and may be written", cause.strerror or type(cause).__name__, "name another path with --out") \
             from None
+
+
+def _trees(here: Path, path: Path) -> tuple[str, ...]:
+    """The working trees that the current folder `here` is in; none where the account no longer reaches it from the root,
+    a folder above it closed since: `path`, as it was typed, then leads through no link, or is refused as the system does."""
+    try:
+        return walk.walk(here).at.trees
+    except PermissionError:
+        if walk.walk(path.parent).links:
+            raise
+        return ()
 
 
 def sidecar(out: Path) -> Path:
