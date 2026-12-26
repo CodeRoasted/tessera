@@ -491,9 +491,15 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
 - **Its sections.** `docs/plan.md` cites on `main` a section of `ADR-5` and one of `ADR-6`, `ADR-5.1` and `ADR-6.1`,
   whose titles differ. In the shift, in the exchange and in three names that turn, with the lines written, `check` of
   `HEAD` finds nothing on the branch, and on `main` after each landing, before `tessr sync` and after it. No `confirm`
-  line is written. So it is for a line that cites them from an earlier commit of the branch. Edited in the same squash
-  as well, each of the two citations is `E-CITE-IDENTITY`, and once `tessr fix confirm ADR-5.1 ADR-6.1` has landed
-  `check` finds nothing.
+  line is written. So it is for a line that cites them from an earlier commit of the branch, and where the same squash
+  edits either file or both, outside the titles of their sections, the page retitled or not, or with no title.
+  - **Cited beside the change.** A branch forked before the change cites `ADR-5.1` and `ADR-6.1`. `main` lands the
+    shift, the exchange or the turn with its lines, and `tessr sync` has recorded and deleted them, or not. The branch
+    merges `main`: `check --tree HEAD` finds nothing.
+  - **A list that shifts after the exchange.** A Citation of `ADR-5.2` and one of `ADR-6.1` stand on `main` or on such a
+    branch. `main` lands the exchange with its lines, then a new first item in `ADR-5`'s document. Brought to the branch
+    by a merge, a rebase or a squash, it gives one finding, `E-CITE-STALE`, which expects `ADR-5.3` and found `ADR-5.2`:
+    the one that `check` gives with no exchange. It is the same for sections that are headings and for list items.
 - **With `--changed`,** the shift made in one step gives the same findings in the staged tree and the working tree
   before the commit, and in `HEAD` after it.
 - **An exchange.** The branch exchanges the two files, in one commit or through a third name. `ADR-5` and `ADR-6` are
@@ -617,6 +623,16 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
     `tessr resolve ADR-6`.
   - `main` holds the document at `fresh.md`, unchanged on the branch, `tessr sync` has recorded it there, and a new page
     is written at `old.md`: no question, `next: tessr adopt docs/adr/old.md --plan`.
+- **A number given on a branch that has not landed.** `main` holds one of the trees of *Two files for one Entry*, with
+  no check. An author answers on a branch, where the new page is renamed `spare.md` and adopted as `ADR-7`, and the
+  branch has not landed. No `next:` of `check --tree default`, nor of any other branch from `main`, is the adoption
+  alone of the file that holds `ADR-5`'s document.
+  - `main` renamed `old.md` to `fresh.md` with no line. A branch moves the document on to `far.md`, with its line, and
+    adopts a page of its own at `fresh.md` as `ADR-7`. It has not landed. On another branch from `main`, with a new page
+    at `old.md`, `check` finds the choice of a text left beside its home at `fresh.md`, as it does with no `ADR-7`, and
+    `ADR-7` is pending.
+  - A page adopted on a branch is then moved there, or retitled, or edited: no `next:` of that branch is its adoption
+    alone. Retitled or edited at its path, it has no finding, even before its first commit.
 - **Where names did not change hands.** With no other Entry unbound, each tree below gets the output it gets without
   this rule, byte for byte:
   - a blank copied again: `old.md`, on `main` an empty file, or a text that `main` also holds at another path, is filled
@@ -629,7 +645,9 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
 - **One of the two edited.** Two pages with no title, or with one title, or a page with no title and one with a title,
   exchanged, one of them edited: both get the choice of the exchange, on the branch, and on `main` where it landed with
   no check. It is the same where `old.md` and `other.md` have one title, and the edited `old.md` is exchanged with
-  `last.md`.
+  `last.md`. It is the same after `main` landed `other.md` moved to `third.md` with its line, or `old.md` so, whether
+  `tessr sync` has recorded that line or not: the two are then exchanged, `ADR-5`'s document edited, and landed with no
+  check. `check --tree default` refuses both Entries, and `tessr sync` deletes no line of theirs.
 - **A title that is another Entry's.** In each tree below `check` exits 0 on the branch, and prints one line for each
   file named, `tessr: notice[title]: ADR-6 was "Night shift" on main and is "Cold store" here, the title of ADR-5; if
   this is another document, it needs a number of its own`, its item of `retitled` holding `"on": "main"` and `"of":

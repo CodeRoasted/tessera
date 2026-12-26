@@ -364,8 +364,7 @@ You may also meet one of these:
 
 - **You edited the files too.** That is fine if you kept their titles. `check` knows a document by a text that the
   Ledger recorded, else by its title. Change both, and the number can name the other document. So exchange, run the
-  lines, and retitle in a later pull request. An edit squashed with the exchange has one cost: each Citation of a
-  section whose title differs is refused, and `tessr fix confirm` answers it.
+  lines, and retitle in a later pull request.
 - **You ran one line, and `check` is still red.** Each Entry whose document moved needs its line.
 - **A new text stands at `DEC-1`'s old name.** `check` cannot tell a new document from `DEC-1` rewritten, and asks. If
   it is a new document, give it another name, and the two lines hold. If it is `DEC-1` rewritten, its old text is what

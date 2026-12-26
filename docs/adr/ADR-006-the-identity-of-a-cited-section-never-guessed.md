@@ -619,7 +619,9 @@ stopped for editing a section nobody cites.
     that also changes the Document form is a form step (above).
   - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues where the
     Entry was. Where the Entry moved with its document, that is the path that held the document before the step. Where
-    the number stayed as it stands, it is the Entry's own path. ADR-5.2 says how the `relink` lines tell the two.
+    the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
+    lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
+    step.
   - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
     or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
     reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now
