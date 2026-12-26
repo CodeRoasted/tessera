@@ -132,12 +132,19 @@ def said(scene: Scene, tree: str) -> list[object]:
 def test_a_side_that_adopts_the_documents_is_judged_from_there(world, onto):
     # refs: ADR-6.2, UGD-8.3.2.6
     """Nothing written before the declaration counts against a row: rows all right are left so, and a row added there by
-    the old numbers is never refused nor moved."""
+    the old numbers is never refused nor moved. The merge in progress on the older branch says nothing of it; the commit
+    asks about it, whichever branch it was made on."""
     scene = adopting(world, onto)
     scene.write("list.md", bare(2, 3, 3))
     scene.add()
-    assert set(said(scene, "staged")) <= {"asked"}
+    assert said(scene, "staged") == ([] if onto == "work" else ["asked", "asked"])
     assert not scene.fix()
+    in_progress = (scene.repo / ".git" / "MERGE_HEAD").read_bytes()
+    scene.git("commit", "-q", "--no-verify", "-m", "merged by the old numbers")
+    assert said(scene, "HEAD") == ["asked", "asked"]
+    assert not scene.fix()
+    scene.git("reset", "-q", "--soft", "HEAD~1")
+    (scene.repo / ".git" / "MERGE_HEAD").write_bytes(in_progress)
     scene.write("list.md", bare(2, 3, 4))
     scene.add()
     assert said(scene, "staged") == []

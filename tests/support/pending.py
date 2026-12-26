@@ -48,6 +48,16 @@ def sentences(*numbers: int) -> str:
     return "# Notes\n" + "".join(f"\nSee {at(n)} for it.\n" for n in numbers)
 
 
+def json_list(*numbers: int) -> str:
+    """A JSON list, whose last row has no comma."""
+    return "[\n" + "".join(f'  "{at(n)}"{"," if place < len(numbers) else ""}\n' for place, n in enumerate(numbers, 1)) + "]\n"
+
+
+def semicolons(*numbers: int) -> str:
+    """A list whose rows end with `;`, and the last one with `.`."""
+    return "# List\n\n" + "".join(f"- {at(n)}{';' if place < len(numbers) else '.'}\n" for place, n in enumerate(numbers, 1))
+
+
 def data(*numbers: int) -> str:
     """A data file: a list whose values are the addresses."""
     return "rules:\n" + "".join(f"  - {at(n)}\n" for n in numbers)
@@ -56,6 +66,9 @@ def data(*numbers: int) -> str:
 ROWS = {"list": ("list.md", bare), "table": ("table.md", table), "headings": ("parts.md", headed),
         "sentences": ("notes.md", sentences), "data": ("config/rules.yaml", data)}
 """Each shape in which lines are alike: its file, and the text that holds a row for each number."""
+
+MARKED = {"json": ("rules.json", json_list), "semicolons": ("list.md", semicolons)}
+"""Each list whose rows end with a mark that its last row lacks, or has another one for."""
 
 LONE = {"sentence": ("notes.md", "See {} for the cache.\n"), "row": ("list.md", "# List\n\n- {}\n"),
         "cell": ("table.md", "| rule | state |\n|---|---|\n| {} | done |\n"),
@@ -198,6 +211,32 @@ class Scene:
         found = self.found(tree)
         assert all(one.asks for one in found), f"a finding is no question: {found}"
         return found
+
+
+def next_of_rows(count: int, committed: bool = False) -> str:
+    """The `next:` of a question about `count` rows alike, on a pending change or on a commit."""
+    where, they, what = (("this line", "it", "address") if count == 1 else
+                         (f"each of these {count} lines", "them", "addresses"))
+    return (f"on {where}, write the address you mean and a word that no such line holds"
+            f"{', in a new commit' if committed else ''}; where the file takes no word: commit without {they}, then write "
+            f"{they} again with the {what} you mean")
+
+
+def next_of_a_line(old: str, address: str, now: str) -> str:
+    """The `next:` of a question about a line with no other alike: `old`, the section it cites in `HEAD`, is at
+    `address`, and `now` is the one that it names."""
+    return (f'if you meant "{old}": write {address}; if you meant "{now}": add to this line a word that no such line '
+            "holds; where the file takes no word: commit without this line, then write it again with the address you mean")
+
+
+def cited_in_head(message: str) -> tuple[list[tuple[str, str]], int]:
+    """The sections that a question about rows says the lines alike of `HEAD` cite, each with its address now, in the
+    order of the message, and how many more it says there are."""
+    _, told, sections = message.partition(" since HEAD, where such lines cite ")
+    found = re.findall(r'"([^"]*)", at ([\w.-]*[\w-]) now', sections)
+    more = re.search(r"and (\d+) more$", sections)
+    assert not told or found, f"no section is named: {message}"
+    return found, int(more[1]) if more else 0
 
 
 def lines_of(text: str, *numbers: int) -> list[int]:

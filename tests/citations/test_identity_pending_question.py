@@ -9,8 +9,8 @@ from collections import Counter
 
 import pytest
 
-from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, lines_of, numbers_of, read,
-                             rules)
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, lines_of, cited_in_head, json_list,
+                             next_of_a_line, next_of_rows, numbers_of, read, rules)
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
@@ -88,8 +88,7 @@ def asked_together(scene: Scene, name: str, numbers: tuple[int, ...]) -> None:
     lines = lines_of(scene.text(name), *numbers)
     before = scene.asked()
     assert [one.line for one in before] == lines, before
-    where = "this line" if len(lines) == 1 else f"each of these {len(lines)} lines"
-    assert {one.next for one in before} == {f"on {where}, write the address you mean and a word that no such line holds"}
+    assert {one.next for one in before} == {next_of_rows(len(lines))}
     assert not scene.fix() and scene.tessr("fix").code == 1
     assert scene.asked() == before
 
@@ -153,35 +152,69 @@ def test_another_item_of_the_entry_is_asked_about_while_its_own_has_moved(world,
     assert (question.expected, question.found) == (at(2), at(number))
 
 
-def test_the_question_of_a_line_says_both_meanings_and_two_actions(world):
+def test_the_question_of_a_line_says_both_meanings_and_what_to_do_for_each(world):
     # refs: ADR-6.2, ADR-26
     scene = lone(world, (NEW, TWO, *START), sentence(at(2)))
     (question,) = scene.asked()
     assert question.message == (f'{at(2)} is "{TWO}" now, and in HEAD this line cites "{ALPHA}", which is at {at(3)} '
                                 "now: nothing tells which one it means")
-    assert question.next == (f'if you meant "{ALPHA}": write {at(3)}; if you meant "{TWO}": add to this line a word '
-                             "that no such line holds")
+    assert question.next == next_of_a_line(ALPHA, at(3), TWO)
     printed = scene.tessr("check").err
     assert f"notes.md:1:5: {question.message}; expected {at(3)}, found {at(2)}." in printed, printed
 
 
-def test_the_question_of_a_row_says_what_it_cites_now_and_one_action(world):
-    # refs: ADR-6.2, ADR-26
+def test_the_question_of_a_row_says_what_it_cites_now_and_what_such_rows_cited(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
     for question, number, item in zip(scene.asked(), (1, 2, 3), INSERTED):
         assert question.message == (f'{at(number)} is "{item}" now, and nothing tells whether these 3 lines were '
-                                    "repaired since HEAD")
+                                    f'repaired since HEAD, where such lines cite "{ALPHA}", at {at(2)} now, and '
+                                    f'"{BETA}", at {at(3)} now')
         assert (question.expected, question.found) == ("a line that tells", at(number))
     printed = scene.tessr("check").err
-    assert "repaired since HEAD; expected a line that tells, found DEC-1.1.\n  next: on each of these 3 lines" in printed
+    assert f"at {at(3)} now; expected a line that tells, found DEC-1.1.\n  next: {next_of_rows(3)}\n" in printed
+
+
+NAMED = {
+    "each once, though two rows cite it": ((1, 1, 2), INSERTED, (1, 1, 2, 2, 3), [(ALPHA, at(2)), (BETA, at(3))], 0),
+    "in the order of the rows": ((2, 1), INSERTED, (3, 2, 1), [(BETA, at(3)), (ALPHA, at(2))], 0),
+    "not one that has not moved": ((1, 2), BETWEEN, (1, 2, 3), [(BETA, at(3))], 0),
+    "three of them": ((1, 2, 3), INSERTED, (1, 2, 3, 4), [(ALPHA, at(2)), (BETA, at(3)), (GAMMA, at(4))], 0),
+}
+"""Rows of `HEAD`, the items now, the rows now, the sections that the question names, and how many more."""
+
+
+@pytest.mark.parametrize("why", NAMED)
+def test_the_question_of_rows_names_the_moved_sections_that_they_cited(world, why):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    old, items, now, *named = NAMED[why]
+    asked = listed(world, old, items, now).asked()
+    assert asked and [cited_in_head(one.message) for one in asked] == [tuple(named)] * len(asked)
+
+
+def test_the_question_of_rows_names_three_of_the_five_sections_that_moved(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    five = ("One.", "Two.", "Three.", "Four.", "Five.")
+    scene = Scene(world)
+    scene.items(*five)
+    scene.write("list.md", bare(1, 2, 3, 4, 5))
+    scene.commit("five items and their rows")
+    assert scene.found("HEAD") == []
+    scene.items(NEW, *five)
+    scene.write("list.md", bare(1, 2, 3, 4, 5, 6))
+    asked = scene.asked()
+    assert len(asked) == 6
+    assert {str(cited_in_head(one.message)) for one in asked} == {
+        str(([("One.", at(2)), ("Two.", at(3)), ("Three.", at(4))], 2))}
 
 
 def test_the_question_of_one_row_alone_speaks_of_one_line(world):
-    # refs: ADR-6.2, ADR-26
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
     (question,) = listed(world, (1, 2), INSERTED, (2,)).asked()
     assert question.message.startswith(
         f'{at(2)} is "{ALPHA}" now, and nothing tells whether this line was repaired'), question.message
-    assert question.next == "on this line, write the address you mean and a word that no such line holds"
+    assert cited_in_head(question.message) == ([(ALPHA, at(2)), (BETA, at(3))], 0)
+    assert question.next == next_of_rows(1)
 
 
 @pytest.mark.parametrize("answer", [sentence(at(3)), "See DEC-1.2 for the cache, now.\n"], ids=["address", "word"])
@@ -366,10 +399,8 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
 
 def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
-    """No word can be added there. The last row has no comma, and is alike to no other."""
-    def rows(*numbers: int) -> str:
-        return "[\n" + ",\n".join(f'  "{at(number)}"' for number in numbers) + "\n]\n"
-
+    """No word can be added there. The last row, whose item has not moved, is not asked about."""
+    rows = json_list
     scene = Scene(world, {"rules.json": rows(1, 2, 3)})
     scene.items(*EXCHANGED)
     assert [one.line for one in scene.asked()] == [2, 3]
@@ -386,14 +417,25 @@ def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
     assert scene.found() == []
 
 
-def test_two_rows_of_a_json_list_are_not_alike(world):
-    # refs: AC-draft-e3d8c0-1, UGD-8.3.2.8
-    """The last one has no comma, so each is read by itself: two items exchanged, each row follows its own."""
-    scene = Scene(world, {"rules.json": f'[\n  "{at(1)}",\n  "{at(2)}"\n]\n'})
+def test_two_rows_of_a_json_list_whose_items_are_exchanged_are_both_asked_about(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    """The last one has no comma, and is alike to the other all the same: the way out is a commit without them."""
+    scene = Scene(world, {"rules.json": json_list(1, 2)})
     scene.items(*EXCHANGED)
-    assert scene.fix() and numbers_of(scene.text("rules.json")) == (2, 1)
-    assert scene.found() == []
+    asked = scene.asked()
+    assert [(one.line, one.next) for one in asked] == [(2, next_of_rows(2)), (3, next_of_rows(2))]
+    assert [cited_in_head(one.message)[0] for one in asked] == [[(ALPHA, at(2)), (BETA, at(1))]] * 2
     assert not scene.fix()
+    scene.write("rules.json", json_list())
+    assert scene.found() == []
+    scene.commit("two items exchanged, their rows out")
+    scene.write("rules.json", json_list(2, 1))
+    assert scene.found() == []
+    scene.commit("the two rows again")
+    assert scene.found("HEAD") == []
+    scene.items(NEW, *EXCHANGED)
+    assert scene.fix() and scene.text("rules.json") == json_list(3, 2)
+    assert scene.found() == []
 
 
 def test_a_row_and_its_copy_whose_item_is_gone_are_both_refused(world):
