@@ -1120,9 +1120,10 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
         registry = state.registries.get(key)
         floor = floors.get(registry.prefix) if registry is not None else None
         try:
-            evidences[key] = None if registry is None else absent_evidence(
-                git, index, state, registry, floor.counter if floor is not None else None,
-                cleared_counter(git, state, registry.prefix))
+            with leftout.giving():
+                evidences[key] = None if registry is None else absent_evidence(
+                    git, index, state, registry, floor.counter if floor is not None else None,
+                    cleared_counter(git, state, registry.prefix))
         except leftout.Unread as refused:
             raise Waiting(refused, missing) from refused
         if evidences[key] is not None and key not in starting.word.typed:
@@ -1134,9 +1135,11 @@ def require_word(git: Git, index: DerivedIndex, state: DesiredState, allocator: 
             floor = floors.get(registry.prefix)
             try:
                 cleared = cleared_counter(git, state, registry.prefix)
-                initial(git, index, registry, committed, floor.counter if floor is not None else None, state.coordinate,
-                        state.horizon, ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared,
-                        state.default_branch)
+                with leftout.giving():
+                    initial(git, index, registry, committed, floor.counter if floor is not None else None,
+                            state.coordinate, state.horizon,
+                            ledger.held_purge(git, floors, registry.prefix, registry.key, cleared), cleared,
+                            state.default_branch)
             except TesseraError as refused:
                 raise Waiting(refused, missing) from refused
         if not state.local_mode:
@@ -1245,9 +1248,10 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
             def initialised() -> Action:
                 cleared = cleared_counter(git, state, registry.prefix)
                 evidence = evidences.get(key)
-                first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
-                                state.horizon, ledger.held_purge(git, held, registry.prefix, key, cleared), cleared,
-                                state.default_branch)
+                with leftout.giving():
+                    first = initial(git, index, registry, committed, floors.get(registry.prefix), state.coordinate,
+                                    state.horizon, ledger.held_purge(git, held, registry.prefix, key, cleared), cleared,
+                                    state.default_branch)
                 detail = {"ref": ledger.ledger_ref(key), "commit": first.built.commit, "counter": first.counter,
                           "adopted": [{"id": registry.entry_id(row.number), "path": registry.repo_path(row.locator),
                                        "blob": row.blob} for row in first.rows if row.state == ledger.ACTIVE]}

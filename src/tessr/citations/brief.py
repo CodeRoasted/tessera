@@ -901,11 +901,8 @@ def node_cites(graph: Graph, address: str) -> dict[str, Any]:
     """The cites of one address (UGD-21), exactly as its brief lists them; an address that does not resolve
     is refused with its `E-RESOLVE-*` code, and a retired entry cites what its file or row cites while the tree holds
     it, else nothing."""
-    resolved = graph.resolve(address)
-    found = resolved["address"]
-    cites = cites_on(graph, _node_lines(graph, found))
-    leftout.answering(resolved.get("path"))
-    return {"address": found, "cites": cites}
+    found = graph.resolve(address)["address"]
+    return {"address": found, "cites": cites_on(graph, _node_lines(graph, found))}
 
 
 def _table_header(data: bytes, line: int) -> dict[str, Any]:

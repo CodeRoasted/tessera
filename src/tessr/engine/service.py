@@ -1834,7 +1834,9 @@ class _Landings:
             return None
         found = self._found.get((self._tip, key))
         if found is None:
-            found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
+            with leftout.giving():
+                found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry,
+                                                                      self._tip)
         return found
 
     def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
@@ -4967,7 +4969,7 @@ class Service:
                     **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
-            found = resolve_address(
+            return resolve_address(
                 state, tree, address, self.index,
                 judge=lambda registry: judge(self.git, registry, heads[registry.key], tree, self.index),
                 reasons=lambda registry: ledger.reasons_of(self.git, heads[registry.key]),
@@ -4980,8 +4982,6 @@ class Service:
         except TesseraError as refusal:
             raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), address,
                                        refusal) from None
-        leftout.answering(found.get("path"))
-        return found
 
     # -- side effects --------------------------------------------------------------------
 

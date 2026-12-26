@@ -432,7 +432,8 @@ class Reset:
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         if isinstance(registry, Registry) and registry.is_file and self.state.coordinate is not None:
-            landed(self.git, self.index, self.state, registry, self.state.coordinate)  # refused where it cannot be read
+            with leftout.giving():
+                landed(self.git, self.index, self.state, registry, self.state.coordinate)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
         read_from = [commit for commit, _, head in parents if head is not None] + list(dict.fromkeys(
             ancestor for commits in unread.values() for ancestor in commits))
@@ -567,8 +568,9 @@ class Reset:
         tips = {**self.git.refs("refs/heads/"), **self.git.refs("refs/remotes/")}
         declared = frozenset().union(*(declared_at(self.git, oid, registry) for oid in sorted(set(tips.values()))))
         branches = {oid: name.split("/", 2 if name.startswith("refs/heads/") else 3)[-1] for name, oid in tips.items()}
-        leftout.needed([leftout.Place(path, oid) for oid in sorted(branches) for path in registry.files],
-                       lambda place: leftout.reads_on(place, branches[place.commit]))
+        with leftout.giving():
+            leftout.needed([leftout.Place(path, oid) for oid in sorted(branches) for path in registry.files],
+                           lambda place: leftout.reads_on(place, branches[place.commit]))
         joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
                   else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}

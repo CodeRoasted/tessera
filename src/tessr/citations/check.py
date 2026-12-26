@@ -4245,6 +4245,8 @@ class DraftDocument:
     table_row: bool
     errors: tuple[Diagnostic, ...]
     nodes: tuple[str, ...]
+    unread: bool = False
+    """Whether no reader could read it, so that no Citation of a section of it has a verdict."""
 
     @cached_property
     def sections(self) -> Sections:
@@ -4252,7 +4254,7 @@ class DraftDocument:
 
     @property
     def refused(self) -> bool:
-        return bool(self.errors)
+        return bool(self.errors) or self.unread
 
 
 def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree,
@@ -4273,10 +4275,10 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
             else:
                 table = index.entry_addresses(registry, draft.path, tree.read(draft.path), entry_id,
                                               draft.row.key if draft.row is not None else None)
-                documents[entry_id] = DraftDocument(table is UNREAD_NODES, tuple(
+                documents[entry_id] = DraftDocument(False, tuple(
                     Diagnostic(error["code"], f"{draft.path}:{error['line']}:{error['column']}", error["message"],
                                error["expected"], error["found"], error["next"], path=draft.path)
-                    for error in table["errors"]), tuple(node[0] for node in table["nodes"]))
+                    for error in table["errors"]), tuple(node[0] for node in table["nodes"]), table is UNREAD_NODES)
         return documents[entry_id]
 
     def baseline_of(registry: Registry) -> str:
@@ -5629,19 +5631,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
     skipped: set[tuple[str, str]] | None = None if history else set()
 
-    def blind(cited: list[Citation]) -> set[tuple[str, str]]:
-        """The Citations among `cited` of a section of a file that was not read, each its path and its Address: nobody
-        knows what it holds, so none has a verdict (ADR-draft-32c1f8-13.2.5)."""
-        held = {entry.entry_id for judgement in judgements.values() for entry in judgement.entries.values()
-                if entry.path in leftout.files()} if leftout.files() else set()
-        return {(citation.path, citation.address) for citation in cited
-                if "." in citation.address and citation.address.split(".", 1)[0] in held}
-
-    cited = table.citations
-    withheld = blind(cited)
-    if withheld:
-        table = replace(table, citations=[citation for citation in cited
-                                          if (citation.path, citation.address) not in withheld])
+    withheld: set[tuple[str, str]] = set()
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,
                                 lasting=True, named=named, branch=lambda: judging_branch() is not None, fetched=fetched,
                                 located={(tree.kind, tree.commit): located}, ignoring=bool(lists.applies),
@@ -5677,7 +5667,6 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                ungranted)
     if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
         errors = [drafted_stale_said(drafted_adoption_said(error)) for error in errors]
-    withheld |= blind(cited)
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  lambda entry: whole and (changed is None or not entry.code.startswith("E-CITE-")
                                                           or entry.path in changed)

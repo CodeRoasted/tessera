@@ -93,11 +93,12 @@ class Left:
 
 
 class _Reading(NamedTuple):
-    """What a read is of: the Scope whose repository it is, `<scope>::`, empty for this one; and the commit of the older
-    tree it reads, None for the judged one."""
+    """What a read is of: the Scope whose repository it is, `<scope>::`, empty for this one; the commit of the older
+    tree it reads, None for the judged one; and whether it gives numbers (`giving`)."""
 
     scope: str = ""
     commit: str | None = None
+    gives: bool = False
 
 
 _LEFT: ContextVar[Left | None] = ContextVar("tessr-left", default=None)
@@ -230,12 +231,17 @@ def of_tree(at: int) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     return wrapped
 
 
+def giving() -> contextlib.AbstractContextManager[None]:
+    """The reads that say which numbers a command may give: starting a Ledger, resetting one, giving a number."""
+    return _as(gives=True)
+
+
 def needed(versions: list[Place], following: Callable[[Place], tuple[str, str]]) -> None:
-    """Refuses a command that gives numbers by what `versions` state, older versions in the order of their commits, at the
+    """Refuses what gives numbers (`giving`) by what `versions` state, older versions in the order of their commits, at the
     newest that a reader failed on: a number that it alone states could be given again. `following` gives what its
-    `found` adds and its `next`. A read gives no number, and goes on."""
+    `found` adds and its `next`. Any other read goes on."""
     left = _LEFT.get()
-    if left is None or left.leaves:
+    if left is None or not _READING.get().gives:
         return
     unread = left.every()
     for place in reversed(versions):
