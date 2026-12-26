@@ -34,7 +34,7 @@ def judged(bench: Bench, *argv: str) -> dict[str, list[tuple[str, str, str, str]
     out: dict[str, list[tuple[str, str, str, str]]] = {}
     for error in answer["errors"]:
         path, _, place = error["location"].partition(".md:")
-        out.setdefault(path + ".md", []).append((place, error["code"], error["expected"], error["found"]))
+        out.setdefault(path.removesuffix(".md") + ".md", []).append((place, error["code"], error["expected"], error["found"]))
     return out
 
 
@@ -200,14 +200,15 @@ def test_the_command_that_compares_the_lines_alike_compares_that_file_alone(worl
 # -- any name ---------------------------------------------------------------------------------------------------------------------------
 
 PIECES = ['"', "'", "\\", "`", "$(", ")", "$HOME", ";", "&&", "||", "|", ">", "<", ": ", " ", "#", "~", "*", "?", "[a]", "!", "!!", "%s",
-          "=", "--", "-", "touch owned", "tessr fix", "\n", "\x1b[2J", "\u009b", "\u2028", "\u00a0", "\u201d", "\uff1b", "é", "{a,b}"]
+          "=", "--", "-", "touch owned", "tessr fix", "\x1b[2J", "\u009b", "\u2028", "\u00a0", "\u201d", "\uff1b", "é", "{a,b}"]
 MARK = "Zqx"
 """What every random name holds, so that no word of it goes unseen."""
 
 
 def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it(world, tmp_path):
     # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.10
-    """Each is a document of the Registry's folder that is no Entry, which `check` tells to adopt."""
+    """Each is a document of the Registry's folder that is no Entry. `check` tells to adopt it, or that its name is one that
+    another system refuses."""
     draw = random.Random("names of a stranger")
     names = {f"docs/dec/{MARK}{number}{''.join(draw.choices(PIECES, k=draw.randint(1, 5)))}{MARK}.md" for number in range(150)}
     bench = Bench(world)
@@ -215,16 +216,30 @@ def test_a_random_name_is_one_word_of_the_command_that_takes_it_or_no_word_of_it
         bench.write(name, "Some text.\n")
     bench.git("add", "-A")
     output = bench.tessr("check", "--tree", "staged", code=1)
-    told = findings(shown(output), "E-ENTRY-UNREGISTERED")
-    assert len(told) == len(names) and not unprinted(output), (len(told), unprinted(output))
-    steps = {line.partition("]: ")[2].partition(f"{MARK}.md: ")[0] + f"{MARK}.md": step.removeprefix("  next: ")
-             for line, step in told}
-    assert set(steps) == {escaped(name) for name in names}
+    assert not unprinted(output), unprinted(output)
+    refused, adopted = ({line.partition("]: ")[2].partition(f"{MARK}.md: ")[0] + f"{MARK}.md": step.removeprefix("  next: ")
+                         for line, step in findings(shown(output), code)} for code in ("E-FORM-PORTABLE", "E-ENTRY-UNREGISTERED"))
+    unsaid = {escaped(name) for name in names} - {*refused, *adopted}
+    assert not unsaid, f"{len(unsaid)} files of the folder get no finding: {sorted(unsaid)[:5]}"
+    assert not any(MARK in step for step in refused.values()), refused
+    taken = {name: step for name in names if (step := adopted.get(escaped(name))) is not None}
+    wrong = {name: step for name, step in taken.items() if (step == RENAME) is not (escaped(name) != name)}
+    commands = {name: step for name, step in taken.items() if escaped(name) == name}
+    assert not wrong and len(commands) > 30 and len(taken) > len(commands), list(wrong.items())[:4]
     empty = tmp_path / "empty"
     empty.mkdir()
-    wrong = [(name, steps[name]) for name in map(escaped, names) if (steps[name] == RENAME) is not (name not in names)]
-    commands = sorted(name for name in names if escaped(name) == name)
-    assert not wrong and len(commands) > 40, wrong[:4]
     for shell in SHELLS:
-        for name in commands:
-            assert words_in(shell, steps[name], empty) == [["tessr", "adopt", name, "--plan"]], (shell, steps[name])
+        for name, step in commands.items():
+            assert words_in(shell, step, empty) == [["tessr", "adopt", name, "--plan"]], (shell, step)
+
+
+def test_a_document_whose_name_holds_a_line_feed_is_refused_as_any_other_that_no_system_shares(world):
+    # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.5
+    bench = Bench(world)
+    names = [b"docs/dec/a\x01b.md", b"docs/dec/a\nb.md", b"docs/dec/\nb.md"]
+    for name in names:
+        bench.write(name, "Some text.\n")
+    bench.git("add", "-A")
+    found = judged(bench, "--tree", "staged")
+    assert {name: [code for _, code, *_ in found.get(held(name), ())] for name in names} == \
+        dict.fromkeys(names, ["E-FORM-PORTABLE"]), found
