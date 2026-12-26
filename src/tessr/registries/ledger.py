@@ -948,9 +948,11 @@ def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`; None too for
     a commit signed on no day of the calendar (`_signature`)."""
     asked = list(dict.fromkeys(commits))
-    found = git.read_objects([f"{commit}:{name}" for commit in asked for name in HEAD_FILES])
-    dated = {commit for commit, held in zip(asked, git.objects([f"{commit}^{{commit}}" for commit in asked]))
-             if held is not None and _signature(held[2]) is not None}
+    names = [f"{commit}:{name}" for commit in asked for name in HEAD_FILES]
+    held = git.objects([*names, *(f"{commit}^{{commit}}" for commit in asked)])
+    found = {name: item[::2] if item is not None and item[1] == "blob" else None for name, item in zip(names, held)}
+    dated = {commit for commit, item in zip(asked, held[len(names):])
+             if item is not None and _signature(item[2]) is not None}
     return {commit: _parsed_head(commit, [found[f"{commit}:{name}"] for name in HEAD_FILES]) if commit in dated else None
             for commit in commits}
 
