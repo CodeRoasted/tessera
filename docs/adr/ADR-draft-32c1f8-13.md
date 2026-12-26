@@ -310,8 +310,9 @@ a file or of a branch, a declared name, or the words of a commit. The Prompt hin
 the characters that are escaped.
 
 - **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
-  reads it as that name, never as an option or a pattern (ADR-29.2.4): after `--` where it could be an option, and to
-  git as `:(literal)<path>` where it could be a pattern.
+  reads it as that name, never as an option or a pattern (ADR-29.2.4). Where one begins with `-`, the operands stand
+  last, after the options and `--`: `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a
+  pattern.
 - **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
   text is plain whatever its length. Both hold nothing but:
   - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
@@ -330,8 +331,8 @@ the characters that are escaped.
   | `if it is <id>, "<title>"` | `if it is <id>` |
   | the name of a file, a branch or a declared name | `the file named above`, `the branch named above`, `the name above` |
 
-  Where neither held the text, `found` ends with it: `; <address> cites "<new title>" now`, or `; <id> was granted as
-  "<title>"`.
+  Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
+  "<new title>" now`, or `; <id> was granted as "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
   it holds.
 - **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
