@@ -384,10 +384,11 @@ A rewrite of a foreign section is written only where both hold:
 former prefix of its Registry. A configuration that does not parse declares none. A Citation is written from what a tip
 held, and after a merge made by `git pull` a former tip is no first parent. In each commit the Entry's document is read,
 whatever id its heading states, at the path the tip gives, at every path the Scope's Ledger, in each history that a
-reset joined, or a `relink` line of its Moves file recorded for it, under each folder that a configuration of the
-history declared for the prefix, and at each path that an exact move links to one of those. From a parent to its commit,
-each path gone and each path come with the same contents are an exact move. The Moves file and the Ledger are those of
-the fetched tip.
+reset joined, or a `relink` line of any version of its Moves file recorded for it, under each folder that a
+configuration of the history declared for the prefix, and at each path that an exact move links to one of those. From a
+parent to its commit, each path gone and each path come with the same contents are an exact move. A `relink` line that a
+later commit reverted or deleted still says where the document stood. The other lines of the Moves file, and the Ledger,
+are those of the fetched tip.
 
 In a File registry, the document is the Entry's row, found by each Row key that the tip, the Ledger or a `relink` line
 recorded for it, whatever prefixes any configuration declares, never another row. A symbolic link or a submodule holds
@@ -487,10 +488,11 @@ stood elsewhere in the document with both. The rewrite then names the later sect
   fetch does, and like a lazy fetch it needs no interim answer. `fix` then judges the tree again, and writes only what
   that judgement offers and the read proved.
 - **Within limits of size**, so that a history made to fill the memory of the engine or of git proves nothing: 160 MB
-  for all the commits, 32 MB and 524,288 entries for a folder list, 128 MB for what git's fetch allocates at once, 1 GB
-  for an answer of git, which waits on the disk, 8 MB for a file, and about 256 MB for what the engine keeps. The
-  document may have stood at 1,000 paths, each file with its contents that one commit adds or deletes counted, none with
-  a line feed or a carriage return in its name, and none under another.
+  for all the commits, 32 MB and 262,144 entries for a folder list, 128 MB for the lists that git holds down to the
+  deepest path, 128 MB for what git's fetch allocates at once, 1 GB for an answer of git, which waits on the disk, 8 MB
+  and 100,000 lines for a file, and about 256 MB for what the engine keeps. The document may have stood at 1,000 paths,
+  each file with its contents that one commit adds or deletes counted, none with a line feed or a carriage return in its
+  name, and none under another.
 - **An engine that stops ends the read**: `tessr system engine stop` waits for no history, and `fix` still answers.
 - **Its credentials are git's own**, with no prompt, as for the Scope's fetch. A private Scope is proved for whoever can
   read it.
@@ -560,8 +562,9 @@ the last.
   branch is not exposed.
 - **The answer of `fix` is not a function of its stamp**: the previous tip, the network and the 60 s decide too. Each
   can only leave a rewrite to a person.
-- **A path that no Ledger recorded, and that the tip's Moves file no longer names, is not read** unless an exact move
-  links it. A section that stood only there goes unseen.
+- **A path that neither the Ledger, a `relink` line nor an exact move names is not read.** A section that stood only
+  there goes unseen: the document came by a move that changed its line endings or its link destinations, which a
+  Citation cannot be verified through before the Ledger records it, or `tessr setup clear` ended the record.
 
 ### 2.7. A repository cites the scopes it declares
 
