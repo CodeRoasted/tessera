@@ -640,8 +640,11 @@ setuid program of root's runs root's commands, whichever account started it.
     configuration trusts`, `found` names the repository and its owner, and `next` is `as <owner>, run it in a clone that
     <owner> owns`. A refusal of git's own there is told in the same words.
     - **Every address counts**: the clone's remote, each repository of a Scope and any other that a `git` of `tessr` is
-      given. A remote can have several, for a fetch and for a push, and each is read as `git remote get-url` gives it,
-      `insteadOf` applied. A line feed is a part of the address.
+      given. A line feed is a part of the address.
+    - **Each git is judged by the addresses that it contacts.** A fetch or a question reads the first `url`. A push goes
+      to each `pushurl`, or to each `url` where there is none. Each is taken as `git remote get-url` gives it,
+      `insteadOf` and `pushInsteadOf` applied. So where only a push leads to another account's repository, `tessr mint`
+      is refused before it pushes, and grants nothing, while `tessr system fetch` is served.
     - **The repository is the one that git would open.** An address is on this machine where it is a path or starts with
       `file://`, whose `%` escapes are decoded and whose host is passed over. A relative path counts from the folder
       where git starts, and `~` is a home folder. Git then tries `<path>/.git`, `<path>`, `<path>.git/.git` and

@@ -285,7 +285,7 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
 ### 2.6. The answer
 
 ```
-{ …the fields every read answer carries: the tree, the coordinate, the configuration, the Ledger digest…
+{ …the fields every read answer carries: the tree, the coordinate, the configuration, the Ledger digest, `fetched`…
  "registry": {"key", "prefix", "title"},
  "stages": [{"stage", "filter", "entries", "parts", "passages",
              "by_state" | "untitled" | "not_written" | "off_shape" | "any_word" | "per_word"}],

@@ -504,9 +504,9 @@ Each item of the Global registry also holds `"names"`: every name of the Entry t
 
 The request is `{"registry", "tree", "offset"?, "bounds"?, "lazy_fetch"?}`. No door may call it.
 
-The answer is `/v1/list`'s, with two more fields: `"kind"`, the Registry's row as `/v1/kinds` gives it, and
-`"ledger_digest"`, the 12 hex digits of the ledger heads its counter and its states were read from, as `/v1/brief`
-computes it (UGD-7.2). All are read from the one configuration the Judged tree selects, under one stamp.
+The answer is `/v1/list`'s, with three more fields: `"kind"`, the Registry's row as `/v1/kinds` gives it, and
+`"ledger_digest"` and `"fetched"`, as `/v1/resolve` answers them, of the ledger heads its counter and its states were
+read from (UGD-7.2). All are read from the one configuration the Judged tree selects, under one stamp.
 
 It fetches only under `"lazy_fetch": true` (section 6.2). An undeclared Registry is `E-MINT-REGISTRY`.
 
