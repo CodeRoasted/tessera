@@ -4968,7 +4968,7 @@ def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
 def _numbering_line(item: dict[str, Any]) -> str:
     """`init`'s line for a Registry the draft declares whose prefix the working tree numbers another way (ADR-2.2):
     what shows it, and that its first mint is refused until those records are numbered in it or classified."""
-    return (f"another numbering of {item['prefix']}: {item['found']}; tessr mint {item['registry']} refuses its first "
+    return (f"another numbering of {item['prefix']}: {visible(item['found'])}; tessr mint {item['registry']} refuses its first "
             "grant until they are numbered in it, or listed in citations.history or citations.exclude")
 
 
