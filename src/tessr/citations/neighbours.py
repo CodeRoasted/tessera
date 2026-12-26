@@ -27,11 +27,13 @@ from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
 from ..registries.trees import under
-from .pending import BATCH, ENDS, RENAMES, WRITES
+from .pending import ENDS, RENAMES, WRITES
 
 LOG = ("log", "--topo-order", "--full-history", "--diff-merges=separate", "--ignore-submodules=none", "--root", "--raw",
        "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %T %P")
 """Every commit, its tree and its parents, and what it changed from each parent whose tree is another."""
+PAIRS = 2
+"""How many changes of a file are read from git at once: the versions of the largest are held twice, as read and cut."""
 _LINE_END = re.compile(rb"\r\n|\n|\r")
 Alike = tuple[str, str]
 """Rows that can be each other's neighbour: the digest of their shape, and what tells the Entry they cite."""
@@ -121,6 +123,8 @@ class Written:
         changes: dict[str, list[list[Step]]] = {}
         commit, steps = "", []
         tokens = iter(self.git.check(*LOG, *tips).stdout.split(b"\0"))
+        held: dict[str, str] = {}
+        """Each word once: a path, a mode and a blob are named again by each commit that changes them."""
         for token in tokens:
             token = token.lstrip(b"\n")
             if token.startswith(b"\x01"):
@@ -130,7 +134,8 @@ class Written:
                 if not steps:
                     changes.setdefault(commit, []).append(steps)
                 old_mode, new_mode, old, new, status = token[1:].decode("ascii").split()
-                steps.append([next(tokens).decode("utf-8", "surrogateescape"), status, old_mode, new_mode, old, new])
+                steps.append([held.setdefault(word, word) for word in (
+                    next(tokens).decode("utf-8", "surrogateescape"), status, old_mode, new_mode, old, new)])
         return [(commit, {parent: steps for parent, steps in zip(
             [parent for parent in parents if trees.get(parent) != trees[commit]] or [""], changes.get(commit, ()))})
             for commit, parents in self.parents.items()]
@@ -407,12 +412,14 @@ class Neighbours:
         self._read_changes(writes.values())
         rewritten = {path: rows for path, by_name in writes.items() if (rows := {
             alike for held in by_name.values() for write in held for alike in self._rewrites(write)})}
-        lines = {path: _LINE_END.split(data or b"") for path, data in (texts(sorted(rewritten)) if rewritten else {}).items()}
         held = []
+        read, lines = "", []
         for at in asked:
             path, line, address, credit, files = cited[at]
             if path in rewritten:
-                shape = shape_of(lines[path][line - 1])
+                if path != read:
+                    read, lines = path, _LINE_END.split(texts([path])[path] or b"")
+                shape = shape_of(lines[line - 1])
                 if (shape, _entry(address)) in rewritten[path] and self.can_be(
                         Row(former.get(path, path), shape, address, credit, files)):
                     held.append(at)
@@ -515,8 +522,8 @@ class Neighbours:
                     wanted.append(change)
             parts: dict[str, list[bytes]] = {"": []}
             read: dict[bytes, list[tuple[Alike, str]]] = {}
-            for at in range(0, len(wanted), BATCH):
-                batch = wanted[at:at + BATCH]
+            for at in range(0, len(wanted), PAIRS):
+                batch = wanted[at:at + PAIRS]
                 blobs = {blob for change in batch for blob in change}
                 parts = {blob: held for blob, held in parts.items() if blob in blobs or not blob}
                 parts.update((blob, data.replace(b"\r", b"\n").split(b"\n\n"))
@@ -564,6 +571,8 @@ def _rows_in(text: bytes) -> list[tuple[Alike, str]]:
     found = []
     for line in text.split(b"\n"):
         cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
+        if not cited:
+            continue
         shape, written = shape_of(line), " ".join(cited) + line[len(line.rstrip(ENDS)):].decode("ascii")
         found += [((shape, entry), written) for entry in {_entry(address) for address in cited}]
     return found

@@ -44,7 +44,7 @@ from ..config.config import (REGISTRIES_FILE, DesiredState, FormatContext, Regis
                              history_context, readable_at, registries_at, registries_at_many, relocated)
 from ..config.template import NUMBERED
 from ..documents import address as grammar
-from ..documents.forms import form_key, node_table
+from ..documents.forms import form_key, heading_table, node_table
 from ..documents.markdown import canonical_body, masked_form, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, fail
@@ -1521,11 +1521,13 @@ def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list
     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
     of such a section is judged on that node, its identity included, so no finding waits for the repair."""
-    table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
+    headings = top_headings(data)
+    table = None if registry.is_file else heading_table(data, entry_id, registry.form, headings)
+    if table is None:
+        table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
     nodes = _held_once(table)
     masked = _masked_titles(data, entry_id, registry, nodes)
     root = _root_level(registry)
-    headings = top_headings(data)
     openings = {headings.source[heading.start_line - 1].start: heading.level
                 for heading in headings.headings if not heading.setext}
     out = []
@@ -1990,10 +1992,14 @@ class CitationJudge:
             self.index.put("row-facts", content, cached)
         return cached
 
+    @staticmethod
+    def _facts_slot(blob: str, entry_id: str, registry: Registry) -> tuple[str, str, str, str | None]:
+        return (blob, entry_id, form_key(registry.form, registry.slugs, row=registry.is_file),
+                registry.rows.key_text() if registry.rows is not None else None)
+
     def read_facts(self, blob: str, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
         """The nodes of a document id read under `registry`'s Document form and Row form."""
-        slot = (blob, entry_id, form_key(registry.form, registry.slugs, row=registry.is_file),
-                registry.rows.key_text() if registry.rows is not None else None)
+        slot = self._facts_slot(blob, entry_id, registry)
         if slot not in self._facts:
             key = self._facts_key(blob, entry_id, registry)
             cached = self._probed.pop(canonical_json(key), None)
@@ -2009,6 +2015,25 @@ class CitationJudge:
             nodes = cached["nodes"]
             self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
         return self._facts[slot]
+
+    def titles(self, blobs: list[str], entry_id: str, registry: Registry) -> list[dict[str, str]]:
+        """The title that each Address of an Entry holds in each version `blobs` of its document: from its facts where they
+        were read, else from the headings alone where its form reads no more (`heading_table`)."""
+        out: dict[str, dict[str, str]] = {}
+        for blob in blobs:
+            if (slot := self._facts_slot(blob, entry_id, registry)) in self._facts:
+                out[blob] = {fact.address: fact.title for fact in self._facts[slot] or []}
+            elif (held := self.index.get("section-titles", self._facts_key(blob, entry_id, registry))) is not None:
+                out[blob] = held
+        unread = [blob for blob in blobs if blob not in out]
+        for at in range(0, len(unread), pending.BATCH):
+            for blob, data in self.texts(unread[at:at + pending.BATCH]).items():
+                if (table := heading_table(data, entry_id, registry.form)) is None:
+                    out[blob] = {fact.address: fact.title for fact in self.read_facts(blob, entry_id, registry) or []}
+                else:
+                    out[blob] = {node.address: node.title for node in _held_once(table)}
+                    self.index.put("section-titles", self._facts_key(blob, entry_id, registry), out[blob])
+        return [out[blob] for blob in blobs]
 
     # -- the judgement ---------------------------------------------------------------------------------
 
@@ -2130,9 +2155,15 @@ class CitationJudge:
         files = {entry_id: sections.files(entry) for entry_id, entry in entries.items()}
         former = {path: name for path in {path for path, *_ in cited} for commit in (*reversed(sections.merging), sections.tree.commit)
                   if (name := sections.named(path, commit)) != path}
+
+        def committed(paths: list[str]) -> dict[str, bytes]:
+            """The bytes of files of a commit, which its tree does not keep."""
+            read = self.texts([table.blobs[path] for path in paths])
+            return {path: read[table.blobs[path]] for path in paths}
+
         return sections.neighbours.among([(path, line, address, credit, files[entry.entry_id])
-                                          for path, line, address, credit, entry in cited],
-                                         table.blobs, former, sections.tree.read_many, reader)
+                                          for path, line, address, credit, entry in cited], table.blobs, former,
+                                         committed if sections.tree.kind == "commit" else sections.tree.read_many, reader)
 
     def kept(self, tree: Tree, table: CitationTable, attributor: Attributor, uncommitted: list[Citation]
              ) -> dict[Citation, str]:
@@ -3338,18 +3369,23 @@ class _Sections:
         if entry is None:
             return []
         owners = [owner for owner in (*entry.timeline.owners, entry.registry) if owner is not None]
-        out = []
-        self.judge._read(sorted(blob for _, blob in blobs))
+        out, kept = [], set(self.judge._bytes)
+        by_owner: dict[Registry, list[str]] = {}
         for path, blob in sorted(blobs):
             owner = next((owner for owner in owners if path == owner.path or path.startswith(f"{owner.path}/")), entry.registry)
-            document: str | None = blob
-            if owner.is_file:
-                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], entry.registry.id_number(entry_id))
-                document = None if key is None else row_id(blob, key)
+            by_owner.setdefault(owner, []).append(blob)
+        for owner, held in by_owner.items():
             readers = {form_key(reader.form, reader.slugs, row=reader.is_file): reader for reader in (
                 self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
-            out += [{fact.address: fact.title for fact in self.judge.read_facts(document, entry_id, reader) or []}
-                    for reader in readers.values() if document is not None]
+            if not owner.is_file:
+                out += [titles for reader in readers.values() for titles in self.judge.titles(held, entry_id, reader)]
+                continue
+            for blob in held:
+                key = self.judge._row_key(blob, owner, split_row_id(entry.tree_blob)[1], entry.registry.id_number(entry_id))
+                out += [{fact.address: fact.title for fact in self.judge.read_facts(row_id(blob, key), entry_id, reader) or []}
+                        for reader in readers.values() if key is not None]
+                if blob not in kept:
+                    self.judge._bytes.pop(blob, None)
         return out
 
     def _read(self, entry: _Entry, commit: str) -> bool:
