@@ -1618,9 +1618,10 @@ def as_written(text: str) -> str:
 
 _TYPED = frozenset({"next", "apply", "command"})
 """The fields of an answer that hold what is to be typed."""
-_OF_LINES = frozenset({"diff", "draft", "text", "asks", "found", "after"})
-"""The fields of an answer that hold a text of several lines: a diff, the configuration that `init` drafts, a passage of a
-document, the questions of a plan, one a line, what a refusal found, whose lines `render` joins, and the list after its `next:`."""
+_OF_LINES = frozenset({"diff", "draft", "text", "bytes", "asks", "questions", "prompt", "before"})
+"""The fields of an answer that hold a text of several lines, each name in it made `visible` where the engine builds it: a
+diff, the configuration that `init` drafts, a passage of a document, the file that a mint would write, the questions of a
+plan, a question with the files it lists under it, and the lines before one."""
 _OF_COLUMNS = frozenset({"line", "lines", "moves", "drafted"})
 """The fields that hold lines of the Moves file, each one line whose own fields tabs part."""
 _DOCUMENT = ("text", "table_header")
@@ -1636,7 +1637,8 @@ def shown_answer(answer: Any, field: str = "") -> Any:
             return answer
         if field in _TYPED:
             return worded(answer)
-        seen = _columns(answer) if field in _OF_COLUMNS else visible(answer, field in _OF_LINES)
+        text = one_line(answer) if field == "found" else answer  # the words of git, as `render` joins them
+        seen = _columns(text) if field in _OF_COLUMNS else visible(text, field in _OF_LINES)
         if seen == answer:
             return answer
         shown = _Shown(seen)
