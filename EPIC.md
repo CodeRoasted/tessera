@@ -16,7 +16,7 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
-| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
+| 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | **accepted by its judge** at bb105c12 (458 tests of its files passed, 2 failed: `test_ac223…[ledgers-never-fetched]` expects the old answer, `test_ac83_the_server_is_a_thin_client` names an import of piece 2); to join | `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | **accepted by its judge**, last at 48502968. Four commits on main dd6027a7, the same tree: `--next-lines-land`, a16e25e3. A first whole run stopped at its preflight, repaired; the second is at work: [51974747118](https://github.com/CodeRoasted/tessera/actions/runs/51974747118). Its pull request waits for it | `--next-lines-land` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
