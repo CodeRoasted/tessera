@@ -39,15 +39,16 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.errors import TesseraError, escaped, fail, operand, sent
 from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
+from ..foundation.walk import TEXT, Folder, Misplaced, given, inside, read
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
 from ..kb import kbfolder as folders, merge as merging, trust as trusting
-from ..kb.container import read_any
-from ..kb.verify import signature_path
+from ..kb.container import read_any, utf8
+from ..kb.verify import beside
 from .bounds import ADDRESS_KEYS, SHAPED, Measure
 from .connections import capacity
 from .imported import ABSENT, Imported, Part, absent, absent_registry, part as read_part
@@ -233,11 +234,16 @@ def scoped(value: Any, serving: Serving) -> Any:
 class KnowledgeService:
     default_tree = DEFAULT_TREE
 
-    def __init__(self, folder: Path, environ: dict[str, str] | None = None):
+    def __init__(self, folder: Path, environ: dict[str, str] | None = None, opened: Folder | None = None,
+                 cache: Folder | None = None):
+        """`opened`, `cache`: `folder` and its cache folder as the engine's process opened and judged them, held for as long
+        as it runs: the files are read from there, and no other folder takes the inode. With none, `folder` is one that a
+        person named, open for the import alone."""
         environ = dict(os.environ) if environ is None else environ
         self.folder = folder
+        self.opened = opened
         self.worktree = folder
-        self.runtime = Runtime.at(folders.cache_dir(folder, environ), folders.resolved(folder))
+        self.runtime = Runtime.at(folders.cache_dir(opened or folder, environ), folders.resolved(opened or folder), cache)
         self.limit = capacity()
         self.lost: Callable[[], None] = lambda: None
         self._lock = threading.Lock()
@@ -247,6 +253,7 @@ class KnowledgeService:
         self._trust: trusting.Trust | None = None
         self._trust_bytes_read: bytes = b""
         self._inputs: list[tuple[str, bytes, bytes | None]] = []
+        self._unread: list[merging.Left] = []
         self.cache_hit = False
 
     # -- the import ------------------------------------------------------------------------------------------------
@@ -259,13 +266,19 @@ class KnowledgeService:
         try:
             self._served = self._import()
         except TesseraError as refusal:
+            refusal.__traceback__ = refusal.__context__ = None  # they keep open each folder that the import met
             self._refusal = refusal
         finally:
             self._loaded.set()
 
+    def _held(self) -> Folder:
+        return self.opened if self.opened is not None else folders.entered(self.folder)
+
     def _trust_bytes(self) -> bytes | None:
         try:
-            return read_bytes(self.folder / folders.TRUST_FILE)
+            return read(inside(self._held(), folders.TRUST_FILE, TEXT))
+        except Misplaced as refusal:
+            raise self.restarted(refusal) from None
         except FileNotFoundError:
             return None
 
@@ -298,20 +311,22 @@ class KnowledgeService:
             raise self.restarted(refusal) from None
 
     def _import(self) -> Served:
-        """The folder's trust file (`_trust_file`), then its files."""
+        """The folder's trust file (`_trust_file`), then its files (`merging.inputs_of`), less each that cannot be read
+        (`_unread`)."""
         trust, trust_bytes = self._trust_file()
         self._trust = trust
         self._trust_bytes_read = trust_bytes
-        self._inputs = [(entry.name, read_bytes(entry), self._signature(entry))
-                        for entry in folders.files(self.folder)]
-        return self._built(trust, trust_bytes, self._inputs)
-
-    @staticmethod
-    def _signature(entry: Path) -> bytes | None:
         try:
-            return read_bytes(signature_path(entry))
-        except OSError:
-            return None
+            self._inputs = merging.inputs_of(self.folder, self._held(), self._unread)
+        except TesseraError as refusal:
+            raise self.restarted(refusal) from None
+        return self._beside_unread(self._built(trust, trust_bytes, self._inputs))
+
+    def _beside_unread(self, served: Served) -> Served:
+        """`served`, the files that could not be read named among those it refused, in the order of their names' bytes."""
+        served.refused = sorted([*served.refused, *(item.item() for item in self._unread)],
+                                key=lambda item: os.fsencode(item["file"]))
+        return served
 
     def _built(self, trust: trusting.Trust, trust_bytes: bytes, files: list[tuple[str, bytes, bytes | None]]
                ) -> Served:
@@ -450,23 +465,25 @@ class KnowledgeService:
                        canonical_json(path).decode("utf-8"), "send path as the file's path")
         entry = Path(path)
         try:
-            data = read_bytes(entry)
+            data = given(entry, shell=False)
         except OSError as cause:
-            raise fail("E-KB-MEMBER", path, "the file cannot be read", "a knowledge base file",
+            raise fail("E-KB-MEMBER", escaped(path), "the file cannot be read", "a knowledge base file",
                        cause.strerror or type(cause).__name__, "name the knowledge base file the export wrote") \
                 from None
+        utf8(entry.name)
+        signature = beside(entry)
         with self._lock:
             self.served()
             digest = hashlib.sha256(data).digest()
             known = next((name for name, held, _ in self._inputs if hashlib.sha256(held).digest() == digest), None)
             if known is None:
                 name = self._hand_name(entry.name)
-                inputs = [*self._inputs, (name, data, self._signature(entry))]
+                inputs = [*self._inputs, (name, data, signature)]
                 held, left = self._composed(self._unfoldered(self._trust, name), inputs)
                 refusal = next((item.error for item in left if item.file == name), None)
                 if refusal is not None:
                     raise refusal
-                self._inputs, self._served, known = inputs, Served(*held), name
+                self._inputs, self._served, known = inputs, self._beside_unread(Served(*held)), name
             served = self._served
             imported = [serving for serving in served.parts if serving.file == known]
         return {"imported": [self._part(serving) for serving in imported], "lasts": "until the engine stops",

@@ -1114,13 +1114,14 @@ def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, An
     and byte ranges `tessr resolve` gives that Address, `depth` 0 for the node and one more per outlined heading
     whose range holds it; a list item is no line. None for a node the short brief keeps the text of: a row (a table
     row of a File registry, a global entry's row), one line an outline would only restate (AC-78.b, AC-199); and an
-    ended node, whose text is its last, or none past a shallow boundary, and which `resolve` gives no range."""
+    ended node, whose text is its last, or none past a shallow boundary, and which `resolve` gives no range, as it gives none
+    in a document that a knowledge base file holds cut."""
     if (node["state"] in (RETIRED, REMOVED) or node["text"] is None or graph.is_global(address)
             or node["table_header"] is not None):
         return None
     spans = graph.spans_holding(address)
     own = next((span for span in spans if span.address == address), None)
-    if own is None:
+    if own is None or any(span.start is None for span in spans):
         return None
     lines = [{"address": own.address, "title": own.title, "depth": 0, "lines": [own.line, own.last_line],
               "bytes": [own.start, own.end]}]
@@ -1247,7 +1248,7 @@ def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
         groups.setdefault(citation.address, {})[slot] = item
     cited_by = []
     for cited in sorted(groups, key=lambda name: (name != address, order.get(name, len(order)), _by_bytes(name))):
-        items = sorted(groups[cited].values(), key=lambda item: (_by_bytes(item["path"]), item["line"],
+        items = sorted(groups[cited].values(), key=lambda item: (_by_bytes(item["path"]), item["line"] or 0,
                                                                  _by_bytes(item["address"] or ""), item["kind"],
                                                                  item.get("span", "")))
         cited_by.append({"address": cited, "entry": grammar.entry_of(cited), "citers": items})

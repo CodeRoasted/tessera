@@ -28,6 +28,7 @@ from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, 
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
+    from ..foundation.walk import Folder
     from .client import Client, Located
 
 CONFIGURATION_HEX = 12
@@ -1354,21 +1355,23 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     return located
 
 
-def _merge_folder(named: str | None) -> Path:
-    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8): the one it names, else the one found as every command
-    finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
+def _merge_folder(named: str | None) -> tuple[Path, Folder]:
+    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8), and the same open and judged: the one it names, else the one
+    found as every command finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
     `E-KB-IN-CLONE`, naming the folder to give."""
+    from ..kb import kbfolder as folders
     from .client import Located, survey  # here: only a merge that names no folder looks for one
 
     if named is not None:
         folder = Path(named)
-        if not folder.is_dir():
+        held = folders.opened(folder)
+        if held is None:
             raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
                        "files and their trust.toml", named, "name a knowledge folder: tessr kb merge <folder>")
-        return folder
+        return folder, held
     found = survey(Path.cwd())
     if isinstance(found, Located) and found.kb is not None:
-        return found.kb
+        return found.kb, folders.entered(*folders.ASKED[found.kb])
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
                    "knowledge folder is found here", "a knowledge folder", str(found.worktree),
@@ -1518,7 +1521,7 @@ def _was(args: argparse.Namespace) -> dict[str, list[str]]:
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "kb import":
-        return "POST", "/v1/kb/import", {"path": os.path.abspath(args.file)}
+        return "POST", "/v1/kb/import", {"path": os.path.join(os.getcwd(), args.file)}
     if command == "status":
         if args.registry is None:
             return "GET", "/v1/status", dict(LAZY_FETCH)
@@ -2811,7 +2814,7 @@ def _configuration_part(payload: dict[str, Any]) -> str:
     configuration = payload["configuration"]
     if configuration["source"] != "default":
         return _source_line(payload, configuration)
-    lands = (f", and takes effect once it lands on {configuration['branch']}"
+    lands = (f", and takes effect once it lands on {configuration.get('branch')}"
              if REGISTRIES_FILE in configuration["worktree_differs"] else "")
     differs = f" (your working tree differs{lands})" if configuration["worktree_differs"] else ""
     return f"default branch {configuration['commit'][:CONFIGURATION_HEX]}{differs}"
@@ -3241,7 +3244,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return brief_text(payload, paint, verbose)
     if command == "find":
         from .found import find_text
-        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
+        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload))
+                         if "ledger_digest" in payload else None)  # several parts of a knowledge base share no stamp
     if command == "setup hooks":
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
@@ -3539,13 +3543,14 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "resolve":
         if payload["state"] == "retired":
             chain = "; ".join(f"superseded by {_hop(hop)}, {hop['state']}" for hop in payload.get("superseded_by", []))
-            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload["reason"] else "")
+            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload.get("reason") else "")
                     + (f"\t({chain})" if chain else ""))
-        lines, spans = payload["lines"], payload["bytes"]
+        lines, spans = payload.get("lines"), payload.get("bytes")  # a knowledge base's view can hide both, and a card has no path
         moved = (f"\t(moved from {payload['followed_from']})" if "followed_from" in payload
                  else f"\t(recorded as {payload['recorded_as']}, until tessr sync)" if "recorded_as" in payload else "")
-        return (f"{payload['address']}\t{payload['path']}:{lines[0]}-{lines[1]}\tbytes {spans[0]}-{spans[1]}"
-                f"\t{payload['state']}{moved}")
+        return (f"{payload['address']}\t{payload['path'] or payload.get('text_absent', '')}"
+                + (f":{lines[0]}-{lines[1]}" if lines else "") + (f"\tbytes {spans[0]}-{spans[1]}" if spans else "")
+                + f"\t{payload['state']}{moved}")
     if command == "registry migrate":
         lines = [payload["diff"].rstrip("\n")] if payload["diff"] else ["nothing to migrate"]
         lines.extend(f"{_rewrote(payload)} {item['from']} -> {item['to']} at {item['path']}:{item['line']}:"
@@ -3809,8 +3814,8 @@ def _name_state(held: dict[str, Any] | None) -> str:
     successor is recorded; empty for an active name."""
     if held is None:
         return ""
-    state = held["state"] if held["restored_from"] is None else f"restored from {held['restored_from']}"
-    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held["successor"] is not None else "")
+    state = held.get("state") if held.get("restored_from") is None else f"restored from {held['restored_from']}"
+    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held.get("successor") is not None else "")
 
 
 def _brief_head(payload: dict[str, Any], verbose: bool) -> list[str]:
@@ -5681,7 +5686,7 @@ def _run(argv: list[str] | None) -> int:
             return verify(args)
         if command == "kb merge":
             from ..kb.merge import command as merge
-            return merge(args, _merge_folder(args.folder))
+            return merge(args, *_merge_folder(args.folder))
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client, args.kb)

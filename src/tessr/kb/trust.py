@@ -12,6 +12,7 @@ the part's date with the trust file's, never with a clock."""
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,7 @@ from typing import Any
 
 from .refusal import quoted, refused
 from .container import Piece
-from .kbfolder import SUFFIX, files
+from .kbfolder import SUFFIX
 from .signature import fingerprint, public_key, verifies
 from ..foundation import toml
 from ..foundation.errors import TesseraError
@@ -163,7 +164,7 @@ def _full_name(location: str, key: str) -> str:
     """The `[files."…"]` key to write for `key`, which names no file by its full name: each file of the trust file's
     folder whose name begins with `key`, `<key>.kb.zip` itself first; `<key>.kb.zip` when none does."""
     try:
-        found = [entry.name for entry in files(Path(location).parent) if entry.name.startswith(key)]
+        found = [name for name in os.listdir(Path(location).parent) if name.startswith(key) and name.endswith(SUFFIX)]
     except OSError:
         found = []
     exact = key + SUFFIX

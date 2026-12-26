@@ -37,6 +37,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
+from ..foundation import runtime as places
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
@@ -52,6 +53,7 @@ from . import bounds as bounding
 from . import limits
 from .folder import written_from
 from .kbservice import KnowledgeService
+from ..kb import kbfolder as folders
 from .connections import Connection, Connections, HeadReaders, Prefixed
 from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
@@ -311,7 +313,8 @@ class Engine:
         device and inode it records now and judges every proven request by (ADR-3.2, `identified`)."""
         self.service = service
         self.clone = clone
-        self.place = _place(clone[1])
+        opened = service.opened if isinstance(service, KnowledgeService) else None
+        self.place = _place(clone[1] if opened is None or opened.fd is None else opened.fd)
         self.displaced = False
         self.mcp_door = mcp_door
         self.door_lock = threading.Lock()
@@ -1870,8 +1873,9 @@ def take_engine_lock(fd: int) -> bool:
     return False
 
 
-def _place(directory: str | bytes) -> tuple[int, int] | None:
-    """The device and inode of `directory`, None when it names nothing `os.stat` reads (ADR-3.2)."""
+def _place(directory: str | bytes | int) -> tuple[int, int] | None:
+    """The device and inode of `directory`, a path or the descriptor of an open one, None when it names nothing `os.stat`
+    reads (ADR-3.2)."""
     try:
         stat = os.stat(directory)
     except (OSError, ValueError):
@@ -1913,8 +1917,10 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     return _serve(service, settings, "clone", prepared, ready, serving, session=session)
 
 
-def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
-    """The engine of the knowledge folder at `folder` (ADR-30.2.7), served as a clone's is (`serve`): its lock and its
+def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None,
+                    holder: Path | None = None) -> int:
+    """The engine of the knowledge folder at `folder` (ADR-30.2.7), found in `holder` or named, served as a
+    clone's is (`serve`), or refused in its log where it, or its cache, is: its lock and its
     `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the engine
     has told its client it is ready, beside the first requests (`KnowledgeService.start`): started before, it would
     hold the interpreter while the engine binds and writes its endpoint, and the door's handshake, which waits for
@@ -1922,7 +1928,13 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     settings = _settings()
     if settings is None:
         return 1
-    service = KnowledgeService(folder)
+    try:
+        opened = folders.entered(folder, holder)
+        cache = folders.opened_cache(opened, dict(os.environ))
+    except TesseraError as exc:
+        _logged(exc)
+        return 1
+    service = KnowledgeService(folder, opened=opened, cache=cache)
     return _serve(service, settings, "knowledge folder", lambda: None, ready, serving, service.start)
 
 
@@ -1931,9 +1943,12 @@ def _settings() -> Settings | None:
     try:
         return engine_settings(os.environ)
     except TesseraError as exc:
-        print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr,
-              flush=True)
+        _logged(exc)
         return None
+
+
+def _logged(refusal: TesseraError) -> None:
+    print(" ".join(line.strip() for line in refusal.diagnostics[0].render().splitlines()), file=sys.stderr, flush=True)
 
 
 def _serve(service: Service | KnowledgeService, settings: Settings, serves: str, prepared: Callable[[], None],
@@ -2061,6 +2076,8 @@ def main() -> int:
     served = parser.add_mutually_exclusive_group(required=True)
     served.add_argument("--repo", help="the clone to serve")
     served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
+    parser.add_argument("--holder", help="the folder that the knowledge folder was found in; none for one that a person named")
+    parser.add_argument("--tree", help="the working tree that git gives the command, where no .git stands at its top")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
@@ -2068,7 +2085,8 @@ def main() -> int:
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
-        return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
+        places.TREE[:] = [args.tree]
+        return serve_knowledge(Path(os.path.abspath(args.kb)), args.ready, log.serving, args.holder and Path(args.holder))
     gitio.look_behind_launcher(log.write)
     return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
 
