@@ -3,8 +3,9 @@
 ## 1. Context
 
 Whoever opens a pull request chooses the bytes of every file in it: markdown, code, `.tessera/registries.toml`,
-`.tessera/moves`, the names of files, and links in the place of folders. A reviewer, an agent and a CI job then run
-`tessr` on that tree. A person who can push a ref of a Ledger chooses its lines too.
+`.tessera/moves`, the names of files, links in the place of folders, and the messages and dates of its commits. A
+reviewer, an agent and a CI job then run `tessr` on that tree. A person who can push a ref of a Ledger chooses its lines
+too.
 
 Three things went wrong, on small files, measured on 2026-12-24 on a loaded Linux machine:
 
@@ -25,16 +26,17 @@ since its Ledger was never fetched.
 
   | Construct | Beyond 32 |
   |---|---|
-  | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph, and `check` refuses the file |
+  | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph |
   | parentheses inside a link destination that `<` and `>` do not enclose | it is no link, and its text is read as text |
-| images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
+  | images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
   | arrays and inline tables inside one another, and the dotted parts of one key, in TOML | the file does not parse |
-| arrays and objects inside one another, in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
+  | arrays and objects inside one another, in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
 
-- **`check` refuses a markdown file nested deeper, `E-CHECK-DEPTH`**, exit 1, by C4, once a file, at the first line
-  that passes the limit. In a debt file it is an error, as `E-CHECK-CONFLICT` is, and no item of the ignore list accepts
-  it. Text read as a paragraph shows more ids than a page would, but two backticks of two blocks can pair there and take
-  out a Citation that a page shows. So the file is refused, not only read otherwise.
+- **`check` refuses a markdown file that passes any of the three limits of markdown, `E-CHECK-DEPTH`**, exit 1, by C4,
+  once a file, at the first line that passes one: for an image or a link, the line where it begins. A destination passes
+  as soon as a 33rd parenthesis opens inside 32, closed or not. In a debt file it is an error, as `E-CHECK-CONFLICT` is,
+  and no item of the ignore list accepts it. What is read as text shows more ids than a page would, but a backtick there
+  can pair with a later one and take out a Citation that a page shows. So the file is refused, not only read otherwise.
 - **No other command stops at such a file.** `brief`, `find`, `resolve` and `mint` read it as said above.
 
 ### 2.2. Time and output linear in the file
@@ -45,10 +47,29 @@ since its Ledger was never fetched.
   most its length and its depth, which section 2.1 bounds.
 - **A pattern** of the configuration is matched against a path in time bounded by the product of their lengths, with no
   backtracking.
-- **The answer** is linear too. Several directives can take out one line. The first of them, in line and column order,
-  lists what the line holds in `unread`. Each later one has `unread` empty and `same_as`, the `<line>:<column>` of the
-  first. Its verdict is the one it would have alone (ADR-8.2). An `E-MOVES-CONFLICT` names five other lines at most
-  (ADR-6.2).
+- **The answer** is linear too. What several items of one answer would each say of one line, the first of them says, in
+  line and column order. Each later one has `same_as`, the `<line>:<column>` of the first in the same file.
+  - **The directives that take out one line**: the later ones have `unread` empty, and each has the verdict it would
+    have alone (ADR-8.2).
+  - **The names cited on one line**, in the previews of an act on names (ADR-23.2.2), whether they are of one name or of
+    several: the later ones have `text` null. The terminal prints each line as before.
+  - An `E-MOVES-CONFLICT` names five other lines at most (ADR-6.2).
+  - **Of the registries on one path, or that list one file in `include`**, each after the first, in key order, is
+    refused once, naming the first. The first alone is compared with the other paths.
+- **An Address is bounded**, since each section below a heading repeats its slug, and each node below a label repeats
+  the label. In an Address, a slug of more than 255 characters is its first 255, less a `-` at their end. Digits alone
+  take an `h` in front, within the 255. The suffix of a repeated slug comes after. A declared label of more than 255
+  characters is no label. The `#anchor` that a link names keeps the whole slug.
+- **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
+  (ADR-6.2), in its size and in the commits it names.
+- **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
+  head is a commit listed that is the parent of no other one listed, and git gives one for each branch squashed. Past
+  32, none is judged and no exit code changes. `check` and the hooks print `tessr: notice[squash]: this squash takes <n>
+  separate works, more than 32: neither the citations it moved nor the documents of its numbers are checked against
+  them`, then `  next: ask for each branch that you squashed: tessr check --tree staged --was <branch>`.
+- **No number of files stops a command.** Names of files whose number a branch decides go to git on its standard input,
+  or are not given to it. They never stand on a command line, whose length the system bounds.
+- **The commits that the clone does not hold** are named in their notice (ADR-6.2) five at most, then `and <n> more`.
 - **A bound is no time limit.** A file of many megabytes takes its time, and nothing here cuts it.
 
 ### 2.3. A number too long names no Entry
@@ -66,51 +87,102 @@ has for a number never granted, or for a line it cannot read:
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
 | an integer of a TOML file | the file does not parse |
 | an integer in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
+| the date of a commit | the date 0, 1970-01-01, as git shows one that it cannot hold: it shortens no reading, and the parents of the commit are read as those of any other |
 | an option, such as `--n` of `tessr find` | the refusal of a value that does not parse, `E-FIND-RANGE` there |
+
+**Two more things that a person can write by hand** in a commit end no command either: a file of a Ledger that is not
+UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
+
+- **At the head of a Ledger**, such a file, or such a date of the person who signed the commit, makes it no Ledger
+  commit: `E-ALLOC-REGRESSION`.
+- **In an older commit of a Ledger**, below a sound head, the text is read with replacement characters, and such a date
+  gives neither a signer nor a day. The Ledger keeps that commit for good, so a refusal would have no way out.
+- **A floor that is not UTF-8** is no floor commit: it stops only what writes under its prefix (ADR-13.2).
+- **The `start` of a clear's witness** that is no commit id is `E-CHECK-START` (ADR-6.2).
+- **The date of any other commit** that is no day is the date 0, as above.
 
 ### 2.4. A TOML file is read by one reader
 
 Every TOML file that `tessr` reads goes through one function. It has one refusal for a file that does not parse,
-`E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it.
+`E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
+another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key.
 
 ### 2.5. A failure to read one file is that file's
 
-A reader can still hold a defect that nobody has met. Where one file of the Citation scope makes it fail:
+A reader can still hold a defect that nobody has met. Where one file of the Citation scope of the Judged tree makes it
+fail:
 
 - `check` gives `E-ENGINE-INTERNAL` at that file, `<path>:1:1`, exit 2, beside every other finding of the run: it cannot
   judge the tree, and it says which file stopped it;
-- every other read goes on without the file, and says so: `notice[unread]` on standard error, naming the file, and
-  `unread`, the list of such paths, in `--json`;
+- every other read goes on without the file, the Prompt hint and the hooks included, and says so: `tessr:
+  notice[unread]: <path>: <reason>; this answer leaves it out` on standard error, `<reason>` being the error, and in
+  `--json` an item of `unread_files`, `{"path", "commit", "reason"}`, its `commit` null;
 - a read whose answer is that file, such as the brief of the Entry it holds, is refused with the error of `check`;
 - a command that reads the Citation scope before it rewrites files or grants a number, such as `fix`, `sync`, `draft
-  stop`, `registry move`, `registry migrate` or the first grant of a Registry, is refused with the error of `check`. It
-  would leave a dead id in the file it did not read. So are `fix name` and each act on a name, its mint first, since the
-  act records how many citations the name has (ADR-23.2.4). A mint that reads no other file goes on;
+  stop`, `registry move`, `registry migrate`, `setup detect` or the first mint of a Registry that holds no number, is
+  refused with the error of `check`. It would leave a dead id in the file it did not read. So are `fix name` and each
+  act on a name, its mint first, since the act records how many citations the name has (ADR-23.2.4). A mint that reads
+  no other file goes on;
 - no item of `citations.debt` or of the ignore list is stale for that file: nobody read whether its findings are gone;
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
 
+**An older version of a file** is one that the Judged tree does not hold: that of an old tip, of a base or of a landed
+commit, of a document, of a File registry's file or of the names file. Nobody can edit history, so one that makes a
+reader fail refuses no command and changes no exit code.
+
+- **It is never left out in silence.** Every command that reads it, `check` and the hooks included, prints `tessr:
+  notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
+  item, `commit` the whole id. The text names five at most, the newest first, then `tessr: notice[unread]: and <k> more
+  (--json lists every one)`.
+- **Nothing is concluded from it**, neither a finding nor that one is old.
+- **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
+  asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
+  refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
+  <commit12>`, exit 2. `tessr init` prints that refusal as `notice[ledger]` and does the rest (ADR-2.2).
+  - **Which versions.** To start a Ledger: those of a File registry's file since its declaration, and the two documents
+    on the sides of a number's gap (ADR-5.2). To give a number in a File registry: the file at the Default branch's tip.
+    To reset one: that file, and for the Global registry the names file at the tip of each branch. Any other document
+    of a directory Registry states its number in its name, which is always read.
+  - **The way out.** `next` is `move the horizon past it: tessr setup horizon <sha40>`, the commit of the Default branch
+    that replaced or deleted the newest version that fails. No read looks behind the Horizon (ADR-6.2), and the version
+    that stands at it reads. A number that a version behind it alone states is then free: `found` ends with `; to keep
+    the numbers that it states, raise counter_start above them`. For a version at the tip of a branch, `next` is `commit
+    a version of <path> that reads on <branch>, then run the command again`.
+
+A file's name is no such failure. Each name that git gives is read whole, whatever bytes it holds, and the file is
+judged as any other.
+
 A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
-again, as ADR-29.2.5 says, and the rules above hold for what still fails. An object that the clone lacks is no such
-failure: the request is `E-GIT` (ADR-29.2.5).
+again, as ADR-29.2.5 says, and the rules above hold for what still fails. Only an error that the reading itself raised
+counts. A full disk, a lack of memory or a worker that was stopped is none, nor is an object that the clone lacks: that
+request is `E-GIT` (ADR-29.2.5).
 
 ### 2.6. No link leads a write out of the clone, and no Registry is reached through one
 
 What leads out, and the refusal, are those of ADR-39.2.1, which rules the files that Tessera names itself. This section
 rules the folders that a command writes in, wherever their names come from.
 
-- **A file that a command creates, replaces or deletes** is under that refusal where the folder it is in leads out.
-  Where the system can open a folder without following a link, the file is then named from the folder so opened. No
-  folder is made outside either.
+- **A file that a command creates, replaces, moves or deletes** is under that refusal where the folder it is in leads
+  out. Where the system can open a folder without following a link, the file is then named from the folder so opened,
+  and a move is from one such folder to another. No folder is made outside either. A `..` that follows a folder that is
+  not there leads out.
 - **In a folder that is a link inside the clone**, the command writes at the true path, and every path it prints, those
-  of its `git add` line among them, is the true one.
+  of its `git add` line among them, is the true one. The clone's root is a true folder as any other.
 - **A Registry is never reached through a link.** Git records a link as one name and lists no file below it. So an
   Entry written through `docs/adr`, a link to `docs/kept`, is at no path the Registry reads, and its number is lost.
-  Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
-  out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
-  `set path = "docs/kept"` in the Registry's storage table, and land that change.
+  So every folder on the way to a document is judged, those that the template makes below the storage's among them, for
+  each document that the command would write or move, before it takes a number and before it moves a file. Where a link
+  leads out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`:
+  - **At the storage's folder or above it**, `next` names the folder to declare: `set path = "docs/kept"` in the
+    Registry's storage table, committed with every file of that folder, since the hook refuses the one without the
+    other, and land that change.
+  - **Below the storage's folder**, `next` is `make <link> a folder of the clone, not a link, then run the command
+    again`. So it is where no `path` can declare the true folder: the clone's root, a folder of another repository, a
+    name that the configuration refuses.
 - **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
   replace the link, and leave the rows in two files, one of them without the new row.
+- **A refusal names the link**, and no file that is not there.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
@@ -238,6 +310,71 @@ rule that a person writes the trust file holds nothing off there.
   whatever it is and wherever it stands. The engine has none of it, so `import` refuses these paths.
 - **A refusal names a path as it was given**, with no `..` taken out.
 
+### 2.10. What a stranger wrote is no part of a command that Tessera prints
+
+An agent does what a `next:` says, and reads it in haste. These rules hold for every `next:`, and for every line of a
+finding, a refusal or a notice, of every command. The text is one that a stranger may have written: a title, the name of
+a file or of a branch, a declared name, or the words of a commit. The Prompt hint keeps its own rule (ADR-22.2), but for
+the characters that are escaped.
+
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument. The program
+  reads it as that name, never as an option or a pattern (ADR-29.2.4). Where one begins with `-`, the operands stand
+  last, after the options and `--`: `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a
+  pattern.
+- **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
+  text is plain whatever its length. Both hold nothing but:
+  - letters, marks and digits of any script, less the spacing modifier letters (U+02B0 to U+02FF), some of which look
+    like a quote or a colon;
+  - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
+    before a space or at the end.
+- **A title, and a text that holds a space**, stand there between double quotes.
+- **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
+
+  | In place of | The `next:` says |
+  |---|---|
+  | `if you meant "<old title>"` | `if you meant what <address> cited before` |
+  | `if you meant "<new title>"` | `if you meant what <address> cites now` |
+  | `<address> being "<new title>" now` | `<address> being what it cites now` |
+  | `if it meant "<title>"` | `if it meant what <address> holds there` |
+  | `if it is <id>, "<title>"` | `if it is <id>` |
+  | the name of a file, a branch or a declared name | `the file named above`, `the branch named above`, `the name above` |
+
+  Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
+  "<new title>" now`, or `; <id> was granted as "<title>"`.
+- **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
+  it holds.
+- **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
+  of lines or paragraphs (Unicode's Cc, Cf, Zl and Zp), and a byte that is no UTF-8. Each is written as the escape that
+  a refusal already gives the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other
+  is printed as it is, a no-break space among them.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds.
+- **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
+  `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
+  as that code point.
+
+**The text of a squash** is read from `SQUASH_MSG`, or from `MERGE_MSG` where its author keeps the lines (ADR-6.2).
+
+- **One reader gives both files, to every account and to every part of Tessera.** No link is followed at the file's
+  name, and only an ordinary file is read. The answer is its bytes, or that nothing stands there. Anything else is
+  refused `E-GIT` (ADR-29.2.5) at the path of the file, with `a file of the git directory cannot be read`, expected `its
+  bytes`, `found` `a symbolic link`, `a folder`, `a named pipe`, `a socket`, `a device` or the system's words, and
+  `next` `make it a file that you can read: <path>`. For root, the rule of ADR-3 holds, as in section 2.6.
+- **A commit's message that opens as a squash does is taken for one in `MERGE_MSG`.** Git can leave such a message
+  there, and nothing in the file tells it from the text that the author moved. It can add a notice, or the finding of a
+  number's document. It takes no finding away, since the lines it keeps have the verdict of a check told nothing.
+
+**The commits after a `git reset`** are read from the clone's files for every account but root, since a git process for
+each would break the cost that AC-642 sets. What cannot be read so is asked of git, for that commit alone.
+
+- **No date proves that a step did not go back.** The hook asks, in this order: whether the step adds one commit or
+  replaces the last one; whether it goes forward, as a pull does; whether a branch's own reflog holds it. Only then does
+  it look for the commit reset to among the ancestors of the commit left, by their parents alone.
+- **A date can order a reading**, and end one whose wrong answer only adds a notice.
+- **The limit that stays** is one of cost. The hook reads 1,000 commits at most for each of these questions, then asks
+  git once. So a commit after a pull of more than 1,000 commits, or after a reset to a commit of another line of
+  history, can start git once more, though nothing went back (AC-642).
+
 ## 3. Why
 
 - **Why 32.** The deepest of 4,953 markdown files, of this repository and of ten public ones, nests 7 deep. The time of
@@ -250,6 +387,13 @@ rule that a person writes the trust file holds nothing off there.
 - **Why one file's failure is not swallowed.** `check` still exits 2, so no gate turns green on a file nobody read.
 - **Why a NUL byte is a finding, and not a notice.** A notice leaves the check green, and a page of the hosting service
   may still show the text. None of 22,461 files named `.md`, of eleven public projects, holds one.
+- **Why `MERGE_MSG` is read at all.** Left unread, a squash whose lines are kept would lose the finding of a number's
+  document, and pass.
+- **Why 32 heads.** Somebody squashes one branch, or a few. Each head costs git processes of its own.
+- **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
+  space, and nobody lists them all.
+- **What bounds a plain text is its quotes alone.** Its words can still read as an order. They stand between the quotes,
+  a title is short, and nothing in them looks like the end of the quotes or the start of a command.
 - **Why the owner of the folder decides.** A folder of the account's was made by it, or by a program that it ran. Root's
   is taken since root can change every file anyway, and since an image or a deployment often leaves its files to root.
 - **Why the folder that holds `.tessera/` too.** Its owner can put another folder at that name.
@@ -297,6 +441,12 @@ read, an agent works from documents that this account wrote.
 - **Following a link to a Registry's folder.** Two paths would then name one document, and the Ledger records one.
 - **Refusing any link in a path that is written, for every account.** It would end the use that ADR-39.3 gives.
 
+- **Repeating every title in a `next:`, its double quotes escaped.** A reader in haste, as an agent can be, takes what
+  follows an escaped quote for words of ours.
+- **Repeating none.** The two titles are what tells the author which line to take, and most titles are plain.
+- **Naming a file by its escape in a command.** `git diff` prints nothing for a name that no file has, which reads as no
+  difference.
+
 ## 6. Acceptance criteria
 
 - AC-draft-32c1f8-2 — A markdown file nested past 32 levels is refused at its line, and stops no other answer
@@ -310,5 +460,6 @@ read, an agent works from documents that this account wrote.
 - AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
+- AC-draft-b5b3dd-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 - AC-draft-bcb275-1 — A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 - AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
