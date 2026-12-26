@@ -8,7 +8,7 @@ import string
 import unicodedata
 from pathlib import Path
 
-from .gitio import Git
+from .gitio import Git, Pathspec
 
 _OTHER_CASE = str.maketrans({letter: letter.swapcase() for letter in string.ascii_letters})
 
@@ -24,7 +24,7 @@ def listed_name(git: Git, path: str) -> str:
         return path
     plain = "/".join(itertools.takewhile(str.isascii, parts))
     listed = git.check("ls-files", "-z", "-t", "--cached", "--others", "--exclude-standard", "--",
-                       *([f":(literal,icase){plain}"] if plain else [])).stdout.decode("utf-8", "surrogateescape")
+                       *([Pathspec(f":(literal,icase){plain}")] if plain else [])).stdout.decode("utf-8", "surrogateescape")
     names: dict[str, bool] = {}
     for record in filter(None, listed.split("\0")):
         name = "/".join(record[2:].split("/")[:len(parts)])
