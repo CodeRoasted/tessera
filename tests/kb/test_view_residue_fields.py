@@ -55,6 +55,9 @@ REWRITE = "rewrite registries.adr in .tessera/registries.toml and land it on the
 FIELDS = (
     Field("a Registry's title", lambda answer, said: kind_of(answer).update(title=f"Of {said} here"), None,
           "registries.adr.title", "configuration", REWRITE),
+    Field("the Global registry's title", lambda answer, said: kind_of(answer, "lexicon").update(title=f"Of {said} here"),
+          None, "global.title", "configuration",
+          "rewrite global in .tessera/registries.toml and land it on the default branch, then run: "),
     Field("a Registry's path", lambda answer, said: kind_of(answer).update(path=f"docs/{said}/adr"), None,
           "registries.adr", "configuration", "move the files of adr to another folder and land the move on the default "
           "branch, then run: "),
@@ -127,7 +130,7 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
     kind_of(answer, "lexicon").update(path=lexicon)
     globally = planned(exporter, public("redact"), answer).places
     assert [(place.root, place.group) for place in globally] == [("WORD-1", "name"), (None, "configuration")], globally
-    assert globally[1].field.startswith("registries.lexicon"), globally
+    assert globally[1].field.startswith("global"), globally
     assert ways == ['add "ADR-1" to exclude under [views.public] in views.toml, then run: tessr kb export public --plan']
 
 
