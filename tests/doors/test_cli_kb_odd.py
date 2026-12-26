@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.kb import unzipped
+from support.kb import Exporter, unzipped
 from support.kbfolders import FILE, OURS, PRIVATE, TRUST, Files, answers, calls, ended, refusal
 from support.kbimport import key, trust
 from support.kblinks import SIGNATURE
@@ -188,6 +188,39 @@ def test_a_file_that_nests_as_deep_as_the_limit_is_read(place, member):
     folder = place.folder("kb", {FILE: packed(members)})
     said = place.run("brief", "odd-0" + "::" + "ADR-1", "--json", named=folder)
     assert said.code == 0 and PRIVATE in said.out and said.json()["knowledge_base"]["refused"] == [], said
+
+
+def test_a_file_whose_view_keeps_a_card_of_a_registry_that_it_does_not_show_is_merged_and_served(place, monkeypatch, capsys):
+    # refs: AC-draft-32c1f8-15
+    """`tessr kb export` writes it so: the view shows `adr` alone, whose Entry cites a name, and `dangling = "allow"` keeps
+    what the citation leads to, though the manifest lists no Registry of names."""
+    made = place.path / "made"
+    made.mkdir()
+    with monkeypatch.context() as patched:
+        ran = Exporter(made, patched, capsys).run('schema = 1\n[views.v]\ninclude = ["adr"]\ndangling = "allow"\n', "v", out=FILE)
+    assert ran.code == 0, ran.err
+    listed, cards = {row["registry"] for row in ran.manifest()["registries"]}, {}
+    for node in ran.nodes():
+        cards |= {} if node["registry"] in listed else {node["address"]: node["title"]}
+    assert cards, f"the premise: a card of a Registry that is not among {listed}"
+    folder = place.folder("kb", {FILE: ran.file.read_bytes()})
+    merge = place.run("kb", "merge", str(folder), "--out", "m.kb.zip")
+    assert merge.code == 0, merge
+    parts = unzipped((place.path / "m.kb.zip").read_bytes())
+    assert parts["parts/odd-0/nodes.jsonl"] == ran.members()["nodes.jsonl"], sorted(parts)
+    status = place.run("status", "--json", named=folder)
+    assert status.code == 0 and status.json()["refused"] == [], status
+    scope = "odd-0" + "::"
+    asked = [("brief", {"address": scope + "ADR-1"}), ("kinds", {}), ("find", {"words": ["decision"]})]
+    for address, title in cards.items():
+        asked += [(tool, {"address": scope + address}) for tool in ("brief", "resolve", "cites", "citers")]
+        asked += [("hint", {"text": f"{scope}{address} and {title}"}), ("resolve", {"address": scope + title}),
+                  ("list", {"registry": scope + address.partition("-")[0]})]
+    door = place.run("system", "mcp", "--client", "claude-code", "--kb", str(folder), input=calls(*asked))
+    said = answers(door.out, len(asked))
+    ended_by = [f"{call}: {text[:300]}" for call, (_, text) in zip(asked, said) if "E-ENGINE-INTERNAL" in text]
+    assert not ended_by, "\n".join(ended_by)
+    assert not said[0][0], said[0]
 
 
 @POSIX

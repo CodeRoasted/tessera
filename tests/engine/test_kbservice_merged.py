@@ -361,6 +361,7 @@ def test_ac581_engine_status_and_stop_name_the_folders_engine_by_kb_inside_a_clo
         assert not kinds.refused, kinds.value
         named = engine_of(fx, clone, "--kb", str(folder))
         assert named["pid"] == engine_of(fx, tmp_path, env=env)["pid"] and named["pid"] != own["pid"], (named, own)
+        fx.box.settled()
         stopped = kbimport.cli(fx.box, clone, "system", "engine", "stop", "--kb", str(folder))
         assert stopped.returncode == 0 and stopped.stdout == "engine stopped\n", (stopped.stdout, stopped.stderr)
         assert engine_of(fx, clone, "--kb", str(folder))["engine"] == "not running"

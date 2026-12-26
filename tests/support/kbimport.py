@@ -156,5 +156,6 @@ def tools(box: Sandbox, cwd: Path, *launch: str) -> list[dict[str, Any]]:
 
 def stop(box: Sandbox, directory: Path) -> None:
     """The engine of the knowledge folder `directory`, stopped as `tessr system engine stop` stops it."""
+    box.settled()
     subprocess.run([*TESSR, "system", "engine", "stop"], cwd=directory.parent, capture_output=True, timeout=120,
                    env={**box.env, "TESSR_KB_DIR": str(directory)})
