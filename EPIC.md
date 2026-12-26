@@ -8,20 +8,49 @@ Status: running
 
 **Orders read: up to E13, A8** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
+## For the owner, on one page
+
+**Ready to land:** `epic/safe-exports--ready` `1898814b7`, two commits on main `51d66bde`. It holds three drafted criteria: the validation would grant them the next three numbers of the acceptance criteria (`tessr draft stop --plan`, run on that branch).
+
+**What a user gains**
+
+1. **A published knowledge base says nothing of what it withholds, or it is not written.** `tessr kb export` reads the whole file, not only its citations. Where a withheld path still stands, or under `redact` a withheld address, name or title, it refuses, and lists every place at once with what to do about each.
+2. **A doubt is shown to a person.** What the tool cannot decide, such as a title of one word, it names before it writes the file, and asks at a terminal. A job finds the same list in `--json`.
+3. **A copy of a Ledger pushed under another name stops no clone.** It holds up only the Registry that it could mislead, its numbers are given to nothing else, and `tessr status` names it. Tessera prints the deletion of such a ref only once it has read that nothing is lost.
+4. **A file name that is no UTF-8 is refused before anything is written,** and no longer ends a command in an internal error.
+
+**What was proved**
+
+- Each of the three pieces was refused at least once by a judge who wrote none of it, repaired, and then accepted.
+- The gate: about 2,700 generated entries and 98,000 drawn texts in the first look, 72,000 in the second. The last search found nothing withheld in a file beyond the limits that the record states. Two independent computations of the rule agree, and a third check looks for the withheld words as plain text in the exported bytes.
+- The copy: 222 random histories of a team, about 15,000 steps, and 215 hostile values in the refs. No number was given twice.
+- The whole run on GitHub (51929905708) is under way.
+
+**What was not**
+
+- Nothing ran on Windows or macOS, nor with a hosted remote. Tests for names that are no UTF-8 run on Linux alone.
+- Ten of the last twenty planted faults on the gate were not run, by order A7. The gate's last small commits were judged; two repairs of printed answers and one moved helper came after the verdicts, with their tests.
+- `redact` is of little use where the withheld Registry's titles are common words: here it refuses about 1,000 lines for the decisions or the lexicon and 6,500 for the examples, against 0 to 60 under `remove`.
+- An export takes 1.7 to 2.5 times the processor time that it took.
+
+**The first open risk.** The gate compares words, never their meaning. What an author says of a withheld document in words of their own is in the file, and so is what ADR-30.2.9 lists. The guide says so before the first export (KBG-1), and the export says it each time.
+
+**What waits for you:** the validation of the three criteria, and nothing else. The list for after the release is below.
+
 ## Pieces
 
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `606a6a210`, frozen |
-| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f0ffd8ab9` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `6acf5ae99`, frozen |
+| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `226975fff` |
 | 3. Code of the gate | **closed: accepted by its judge**, its last commit included; 1,732 tests green on and around it | `--gate-repair` | `e78a99b68` |
-| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
-| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
+| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `8962a332`, frozen |
+| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `b1a6472f4` |
 | 6. Code of the stray copy | **closed: accepted by its judge** at `abc993812`, then its last commit `fff513920` | `--stray-repair` | `3f0a03f08` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
 | 8. The join of the three pieces | complete, main with #438 in it | `--join` | `8fb43a9c7` |
-| 9. The branch to land | two commits on main `51d66bde`, the same tree as the join without this file; the preflight runs in the container, then the whole run on GitHub | `--ready` | `1898814b7` |
+| 9. The branch to land | two commits on main `51d66bde`, the same tree as the join without this file; the preflight is green in the container but for five tests that fail there on main too or cannot reach PyPI; the whole run on GitHub is under way | `--ready` | `1898814b7` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -69,9 +98,7 @@ Nothing is open.
 
 ## Next step
 
-2026-12-26 09:29 UTC: no subagent runs. The preflight of `tests.yml` runs in the container on `--ready`; when it is green, the one whole run on GitHub; then the owner's page and `Status: done`.
-
-Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
+The whole run on GitHub, 51929905708, is under way on `--ready`. When it is green: `Status: done`, and Claudia opens the pull request. If main moves first: merge it into `--join`, make `--ready` again as two commits on a branch of a new name, and run the tests again.
 
 ## For a successor
 
