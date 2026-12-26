@@ -279,12 +279,28 @@ class Withheld:
                                 shown=self._shown(words))
             yield from self._anchors(node, title, read.text)
 
+    def parts(self) -> Iterator[Thing]:
+        """The part of each withheld title before its first `:`, read as a title, and the whole title beside it, whose
+        node is the Address and a `:`: what `--plan` names and does not refuse, where the whole does not stand."""
+        for node, title in self.withheld_titles():
+            part = before_colon(title)
+            things = [Thing(node, part, read.exact, TITLE, longer=self.name_around(read.exact)) for read in distinct(part)
+                      if len(read.exact) > 1 and read.form(False) not in self.told] if part else []
+            if things:
+                yield from (*things, *self._title(f"{node}:", title, self.name_around))
+
     def seen(self) -> Iterator[Thing]:
         """Each withheld title in any case, one of one word too: what `--plan` names and does not refuse."""
         for node, title in self.withheld_titles():
             for read in distinct(title):
                 if read.exact and read.form(False) not in self.told:
                     yield Thing(node, title, read.lowered, SEEN)
+
+
+def before_colon(title: str) -> str:
+    """The part of a title before its first `:`, nothing where it holds none."""
+    part, colon, _ = title.partition(":")
+    return part.strip() if colon else ""
 
 
 def _prefixes(kind: dict[str, Any]) -> list[str]:

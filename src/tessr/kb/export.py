@@ -101,6 +101,7 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
 
 MAY_SHOW = "withheld titles, addresses and files the text may still show:"
 JOINED = "with a letter joined to it"
+PART = " (part of a title)"
 A_FILE = "the name of a withheld file"
 NOTICE = ('No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" '
           "its title, written as words, may stay.",
@@ -108,11 +109,13 @@ NOTICE = ('No policy hides what a shown text says of a withheld entry in words o
 """What who publishes is told before a file is written (ADR-30.2.8)."""
 
 
-def unrefused_text(items: list[dict[str, Any]]) -> str:
+def unrefused_text(items: list[dict[str, Any]], graph: dict[str, Any]) -> str:
+    whole = {node["address"]: node["title"] or node.get("last_title") for node in graph["nodes"]} if items else {}
     out = []
     for item in items:
         named, what = (escaped(item["file"]), A_FILE) if item["file"] is not None else \
-            (item["address"], JOINED if item["title"] is None else escaped(item["title"]))
+            (item["address"], JOINED if item["title"] is None else
+                               escaped(item["title"]) + ("" if item["title"] == whole[item["address"]] else PART))
         out.append(f"  {named}  {what}  {plural(item['lines'], 'line')}\n")
     return "".join([f"{MAY_SHOW}\n", *out]) if out else ""
 
@@ -179,7 +182,7 @@ def grouped_text(listed: list[dict[str, Any]]) -> str:
     return "".join(out)
 
 
-def plan_text(answer: dict[str, Any], dangling: str) -> str:
+def plan_text(answer: dict[str, Any], dangling: str, graph: dict[str, Any]) -> str:
     out = [f"view {answer['view']} at {answer['commit']}\n", "shown:\n"]
     out += [f"  {item['registry']}  {plural(item['entries'], 'entry', 'entries')}, "
             f"{plural(item['sections'], 'section')}\n" for item in answer["shown"]] or ["  nothing\n"]
@@ -191,7 +194,7 @@ def plan_text(answer: dict[str, Any], dangling: str) -> str:
         out.append(f"residue: {plural(len(answer['residue']), 'place')} where what the view withholds stands in the "
                    "file\n")
         out.append(residue_text(answer["residue"], dangling))
-    out.append(unrefused_text(answer["unrefused"]))
+    out.append(unrefused_text(answer["unrefused"], graph))
     return "".join(out)
 
 
@@ -249,7 +252,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     if args.plan:
         answer = plan(view, graph, result)
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else plan_text(answer, view.dangling))
+                         else plan_text(answer, view.dangling, graph))
         return 0
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise refused("E-KB-TREE", args.tree, "a knowledge base file is exported at a commit", "a tree that names a "
@@ -281,7 +284,7 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     if result.withholds and not args.json:
         asking = is_terminal(sys.stdin) and is_terminal(sys.stdout)
         told = sys.stdout if asking else sys.stderr
-        told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused)}")
+        told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused, graph)}")
         if asking and result.unrefused:
             try:
                 print("write the file? [y/N] ", end="", flush=True)

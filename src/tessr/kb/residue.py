@@ -12,7 +12,7 @@ from typing import Any
 from .edits import MARKER, Edit, applied
 from .gate import Gate, Joined, Said, Thing, longest
 from .policy import View
-from .withheld import Withheld, file_node
+from .withheld import Withheld, before_colon, file_node
 from ..foundation.wire import REGISTRIES_FILE
 
 TEXT, HISTORY, NAME, CONFIGURATION = GROUPS = ("text", "history", "name", "configuration")
@@ -209,7 +209,7 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
     """Each place where a withheld thing stands: the paths under every policy; the words under `redact`, and under
     `block` where no Citation is listed. A withheld node is listed once a line, or once a field. Then, under `redact`,
     each withheld Address that stands in the served text with a letter joined to it, and each withheld title whose words
-    do, on lines where nothing of its node does, with its count of them; and, under every policy, each withheld file that a
+    do, on lines where nothing of its node does, with its count of them; the part of such a title before its first `:`; and, under every policy, each withheld file that a
     shown one's name equals but for what parts its words."""
     dangling, withheld = read.view.dangling, read.withheld
     scope = withheld.graph["scope"]
@@ -218,6 +218,7 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
     seen = Gate(withheld.seen() if dangling == "redact" else (), scope)
     found: dict[Any, Thing] = {}
     where: dict[Any, tuple[Written, int]] = {}
+    parts = Gate(withheld.parts() if dangling == "redact" else (), scope)
     alike = Gate(withheld.alike(), scope)
     files: dict[str, set[str]] = {}
     for path, roots in withheld.files_held().items():
@@ -242,13 +243,16 @@ def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
             lines.update((node, None, None) for line, node in joined.standing(said) if (line, node) not in hits)
             lines.update((node, thing.said, None) for (line, node), thing in seen.standing(said).items()
                          if (line, node) not in hits)
+            stands = parts.standing(said)
+            lines.update((node, thing.said, None) for (line, node), thing in stands.items()
+                         if not node.endswith(":") and (line, f"{node}:") not in stands)
             lines.update((None, None, name) for line, name in alike.standing(paths)
                          if not any((line, node) in hits for node in files.get(name, ())))
     listed = [Residue(written.root, written.path, None if written.field else line, written.field, found[place].said,
                       written.group) for place, (written, line) in where.items() if place not in named]
     titles = dict(withheld.withheld_titles())
     order = [(address, title, None) for address, _ in withheld.addresses()
-             for title in dict.fromkeys((None, titles.get(address)))]
+             for title in dict.fromkeys((None, titles.get(address), before_colon(titles.get(address) or "")))]
     return ordered(listed), [{"address": address, "title": title, "file": name, "lines": lines[address, title, name]}
                              for address, title, name in [*order, *((None, None, name) for name in sorted(
                                  name for _, _, name in lines if name is not None))]
