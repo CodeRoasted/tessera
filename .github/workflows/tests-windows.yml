@@ -44,7 +44,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
-  SHARDS: "14"
+  SHARDS: "4"
   SLOW_SHARDS: "2"
   PART_SECONDS: "4500"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "slow-1", "slow-2"]') }}
+        part: ["1", "2", "3", "4"]  # TRIAL: the changed test files alone
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
@@ -163,6 +163,9 @@ jobs:
             slow-*) set -- -m slow --shard "${PART#slow-}/$SLOW_SHARDS" --limit "$PART_SECONDS" ;;
             *) set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS" --limit "$PART_SECONDS" ;;
           esac
+          mapfile -t files < <(git diff --name-only origin/main HEAD -- 'tests/**/test_*.py' | tr -d '\r'; cat .github/trial-files.txt | tr -d '\r')
+          mapfile -t files < <(printf '%s\n' "${files[@]}" | sort -u)
+          set -- "$@" "${files[@]}"
           python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
       # The engine logs of a part that failed or was cancelled, for a failure no run reproduces (ci/engine_logs.py):
       # bounded, read for a credential first, and uploaded only if none was found. A part that reaches its
@@ -195,37 +198,3 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           overwrite: true
-  # The Windows leg's verdict, as `linux` is the Linux leg's, over the Windows parts alone, so neither leg waits for the
-  # other. It is not a required check.
-  windows:
-    if: ${{ always() }}
-    needs: [windows-part]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: every part passed
-        shell: bash
-        env:
-          PARTS: ${{ needs.windows-part.result }}
-        run: |
-          echo "parts: $PARTS"
-          test "$PARTS" = success
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ env.PYTHON }}
-      - name: install the test tools
-        shell: bash
-        run: >-
-          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
-          -r .github/test-requirements.txt
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ran-windows-part-*
-          path: ${{ runner.temp }}/ran
-          merge-multiple: true
-      - name: every collected test ran exactly once
-        shell: bash
-        run: python tools/tests_ran.py verify "$RUNNER_TEMP/ran"

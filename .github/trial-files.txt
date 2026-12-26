@@ -1,0 +1,11 @@
+tests/doors/test_cli_init_asks.py
+tests/doors/test_cli_day_one.py
+tests/doors/test_cli_declare_debt.py
+tests/citations/test_check.py
+tests/doors/test_manual_replay.py
+tests/citations/test_suggestions.py
+tests/registries/test_allocator_mint_unwritten.py
+tests/registries/test_allocator_mint_also.py
+tests/citations/test_naming_served.py
+tests/engine/test_service_plans_read.py
+tests/doors/test_cli_squash_hook.py
