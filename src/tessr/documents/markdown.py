@@ -948,28 +948,29 @@ _CUT_CANDIDATE = re.compile(r" {0,3}#")
 
 
 class _Segments:
-    """The segments `top_headings` keeps, each segment's headings by its key: whether it ends at a cut (else it runs to
-    the end of its document) and its text, its lines' texts with the terminators between them as the document writes
-    them (LF for a document read from its list of lines), which names the lines, since no line's text holds a
-    terminator; the least recently read dropped first past `SEGMENT_BUDGET` characters of segment text. A store that
-    outlives a request (ADR-29.2.2): nothing is kept once the request's object reader has failed."""
+    """The segments `top_headings` keeps, each segment's headings by its key: whether it ends at a cut (else it runs
+    to the end of its document), with the `tables` it was read by, None where both read it alike, and its text, its
+    lines' texts with the terminators between them as the document writes them (LF for a document read from its list
+    of lines), which names the lines, since no line's text holds a terminator; the least recently read dropped first
+    past `SEGMENT_BUDGET` characters of segment text. A store that outlives a request (ADR-29.2.2): nothing is kept
+    once the request's object reader has failed."""
 
     def __init__(self) -> None:
-        self._items: OrderedDict[tuple[bool, str, bool | None], tuple[tuple[Any, ...], ...]] = OrderedDict()
+        self._items: OrderedDict[tuple[tuple[bool, bool | None], str], tuple[tuple[Any, ...], ...]] = OrderedDict()
         self.held = 0
         self._lock = threading.Lock()
 
     def __len__(self) -> int:
         return len(self._items)
 
-    def get(self, key: tuple[bool, str, bool | None]) -> tuple[tuple[Any, ...], ...] | None:
+    def get(self, key: tuple[tuple[bool, bool | None], str]) -> tuple[tuple[Any, ...], ...] | None:
         with self._lock:
             found = self._items.get(key)
             if found is not None:
                 self._items.move_to_end(key)
             return found
 
-    def keep(self, key: tuple[bool, str, bool | None], found: tuple[tuple[Any, ...], ...]) -> None:
+    def keep(self, key: tuple[tuple[bool, bool | None], str], found: tuple[tuple[Any, ...], ...]) -> None:
         size = len(key[1]) + 1
         if failed() or size > SEGMENT_BUDGET:
             return
@@ -1171,7 +1172,7 @@ def _segment(texts: _ListedTexts | _ByteTexts, begin: int, tables: bool) -> tupl
     candidate = texts.candidate(begin)
     text = texts.joined(begin, candidate + 1)
     for reading in (None, tables):
-        found = _SEGMENTS.get((candidate < len(texts), text, reading))
+        found = _SEGMENTS.get(((candidate < len(texts), reading), text))
         if found is not None:
             return found, min(candidate + 1, len(texts))
     parser, end, cut = _read_segment(texts, begin, True)
@@ -1180,7 +1181,7 @@ def _segment(texts: _ListedTexts | _ByteTexts, begin: int, tables: bool) -> tupl
     found = tuple((block.start_line, block.end_line, block.level, block.setext,
                    tuple((line.line, line.column, line.text) for line in block.lines))
                   for block in parser.doc.children if block.kind == "heading")
-    _SEGMENTS.keep((cut, texts.joined(begin, end), tables if parser.extended or not parser.tables else None), found)
+    _SEGMENTS.keep(((cut, tables if parser.extended or not parser.tables else None), texts.joined(begin, end)), found)
     return found, end
 
 
