@@ -2644,12 +2644,15 @@ class Service:
         return checking.LedgerView(refs, self._heads(state, refs),
                                    {prefix: floor.counter for prefix, floor in floors.items()}, view, undo)
 
-    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False) -> dict[str, ledger.LedgerHead | None]:
+    def _judged_view(self, state: DesiredState, tree: Tree, reads: bool = False, view: checking.LedgerView | None = None
+                     ) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads `tree` is judged against, as `check` judges it, by a read's view where one `reads`
         (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
-        reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
+        reads that ledger as one that granted nothing. `view`, the ledgers an answer already read: one that says what
+        its numbers are reads them once, since a fetch can end while it is made."""
+        view = view if view is not None else self._view_reader(not reads)(state)
+        projection = checking.project(self.git, self.index, state, tree, view)
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -3391,7 +3394,8 @@ class Service:
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True))
+                held = replace(reach.ledgers, answered=reach.observed or self._answered(state, reach.ledgers.refs))
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, view=held))
                 global_.append(state.names)
                 judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
@@ -3601,16 +3605,18 @@ class Service:
         fetch could bring its Ledger (`checking.never_fetched`, ADR-22.2.5); reads only."""
         state, configuration = self.read_desired()
         tree, judging, _ = self.judged(self.default_tree, read=True)
-        graph = briefing.Graph(self.git, self.index, judging, tree, self._judged_view(judging, tree, reads=True))
         view = self._answered_view(state)
+        same = ((judging.coordinate, judging.remote, tuple(judging.ledger_keys()))
+                == (state.coordinate, state.remote, tuple(state.ledger_keys())))
+        graph = briefing.Graph(self.git, self.index, judging, tree,
+                               self._judged_view(judging, tree, reads=True, view=view if same else None))
         unread = checking.never_fetched(self.git, self.index, state, view)
         return _counting(checking.counted(state, view.refs, observed=view.answered), {
             "registries": [{**row, "highest": None} if row["registry"] in unread else row
-                           for row in _with_highest(self._kind_rows(state), graph)], "configuration": configuration})
+                           for row in _with_highest(self._kind_rows(state, view), graph)], "configuration": configuration})
 
-    def _kind_rows(self, state: DesiredState) -> list[dict[str, Any]]:
-        """Each Registry `state` declares, the Global registry last, as `kinds` lists it."""
-        view = self._ledgers_read(state)
+    def _kind_rows(self, state: DesiredState, view: checking.LedgerView) -> list[dict[str, Any]]:
+        """Each Registry `state` declares, the Global registry last, as `kinds` lists it, its Ledgers those of `view`."""
         heads = dict(view.heads)
         if state.names is not None:
             heads[state.names.key] = checking.names_head(self.git, state, view.refs)
@@ -3843,14 +3849,16 @@ class Service:
         """`_graph`, and the reading it was made from."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        return briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree, reads=True)), reach
+        heads = self._judged_view(state, tree, view=reach.ledgers)
+        return briefing.Graph(self.git, self.index, state, tree, heads), reach
 
     def _asked_graph(self, address: str, overlay: dict[str, str] | None) -> tuple[briefing.Graph, checking.Reach]:
         """`_read_graph` for a read of `address`, which needs the Ledger of the Registry it names (`_read_view`), refused
         as `brief` of it is; an Address of a foreign scope names none here."""
         reach = self._reach(WORKTREE, _buffers(overlay), read=True)
         tree, state, _ = self._configured(reach)
-        heads = (self._judged_view(state, tree, reads=True) if foreign_scopes.foreign_argument(address, state) is not None
+        heads = (self._judged_view(state, tree, view=reach.ledgers)
+                 if foreign_scopes.foreign_argument(address, state) is not None
                  else self._read_view(reach, foreign_scopes.own_argument(address, state),
                                       f"tessr brief {operand(address)}"))
         return briefing.Graph(self.git, self.index, state, tree, heads), reach
@@ -8276,14 +8284,15 @@ class Service:
 
     # -- adoption and the explicit transitions -------------------------------------------------
 
-    def _plan_counting(self, desired: DesiredState, answer: dict[str, Any]) -> dict[str, Any]:
+    def _plan_counting(self, desired: DesiredState, plan: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         """The plan of an adoption of names, which fetches nothing, with what it says of numbers only counted
         (ADR-23.2.6), and `missing_next`, the `next:` of that notice, which nothing else in a plan tells."""
         names = desired.names if desired.names is not None else self._worktree_global()
         refs = self.allocator(desired).local_view()
         if names is None or names.key in refs:
-            return answer
+            return plan()
         counted = checking.Counted(names, desired.names is not None, self._answered(desired, refs), desired.local_mode)
+        answer = plan()
         return {**counted.told(answer), "missing_next": counted.next()} if counted.held(answer) else answer
 
     def adopt(self, paths: list[str], plan_only: bool, provisional: bool = False) -> dict[str, Any]:
@@ -8308,8 +8317,9 @@ class Service:
                        "run one adopt for the registries, another for the rest")
         if configured:
             self._planned_names_start(state, plan_only)
-            answer = self.adopt_registries(configured, plan_only)
-            return self._plan_counting(state, answer) if plan_only else answer
+            if plan_only:
+                return self._plan_counting(state, lambda: self.adopt_registries(configured, True))
+            return self.adopt_registries(configured, False)
         names = state.names if state.names is not None else self._worktree_global()
         named = [path for path in paths if names is not None and names.declares_in(path.partition("#")[0])]
         if named and len(named) != len(paths):
@@ -8318,8 +8328,9 @@ class Service:
                        "run one adopt for the names, another for the files")
         if named:
             self._planned_names_start(state, plan_only)
-            answer = self.adopt_names(named, plan_only)
-            return self._plan_counting(state, answer) if plan_only else answer
+            if plan_only:
+                return self._plan_counting(state, lambda: self.adopt_names(named, True))
+            return self.adopt_names(named, False)
         self._refuse_config_in_flight(state, paths)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         grantless: list[str] = []
