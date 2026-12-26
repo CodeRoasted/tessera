@@ -4745,7 +4745,8 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
                     judge_tree: Callable[[Registry, Tree], Judgement], routed: list[Citation],
                     located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
                     behind: list[Citation] | None = None, rewriting: Rewriting | None = None,
-                    withheld: set[tuple[str, str]] | None = None) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
+                    withheld: set[tuple[str, str]] | None = None
+                    ) -> tuple[list[Diagnostic], dict[Citation, list[Diagnostic]]]:
     """The refusals the identity of cited sections gives the `ROUTED` citations of `table` (`entry_verdict`):
     `E-CITE-SECTION` for an address no node of the judged tree holds and that did not resolve where its line was
     introduced, the judge's own verdict otherwise, and the judge's run-level errors; and the same refusals of each
@@ -4763,7 +4764,8 @@ def routed_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads: d
     report = judge_.judge(tree, table.restricted(lambda citation: citation in keep))
     out = list(report.errors)
     if withheld is not None and not leftout.complete():
-        withheld |= {(citation.path, citation.address) for citation in keep - {item.citation for item in report.verdicts}}
+        withheld |= {(citation.path, citation.address)
+                     for citation in keep - {item.citation for item in report.verdicts}}
     after: dict[Citation, list[Diagnostic]] = {}
     outside = set(behind)
     read: dict[str, Sections] = {}

@@ -2929,7 +2929,7 @@ class Service:
         stored = self.git.object_ids(list(specs.values())) if specs else {}
         found = {}
         for key in viewed:
-            stated = (stated_numbers(self.git, self.index, state.registries[key], *stored[specs[key]])
+            stated = (stated_numbers(self.git, self.index, state.registries[key], state.coordinate, *stored[specs[key]])
                       if stored[specs[key]] is not None else set())
             above = {number for number in stated if above_view(state, heads[key], number) is not None}
             if above:
@@ -3787,7 +3787,8 @@ class Service:
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
         computed now equals the kept one's, else built, and kept when the key computed again after the build equals
-        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and replaced whole, never under a lock.
+        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and
+        replaced whole, never under a lock.
         Each request that reads the graph shares what is not read for it (`leftout.share`): a file that a later request
         fails on, in what the graph computes lazily, is said by every one that holds it, and the graph is not read again."""
         buffers = _buffers(overlay)
@@ -6930,8 +6931,11 @@ class Service:
         view = allocator.local_view()
         waiting = allocator.local_ledgers() if not state.local_mode else {}
         missing = frozenset(key for key in state.ledger_keys() if key not in view and key not in waiting)
-        above = [key for key, head in self._heads(state, view).items() if head is not None
-                 and allocator.next_landed(key, head) is not None]
+        above = []
+        for key, head in self._heads(state, view).items():
+            with leftout.passing():  # a grant in the Registry whose file is not read refuses, no other
+                if head is not None and allocator.next_landed(key, head) is not None:
+                    above.append(key)
         if not missing and not above:
             return missing
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
@@ -11218,6 +11222,7 @@ class Service:
                                       f'"{key}"', declaring.declaring_next(key) if self._undeclared_folder(state, key)
                                       else "name a registry declared in .tessera/registries.toml")
                            for key in unknown])
+        self._scope_read(state)
         selected = [key for key in state.registries if key in keys] if keys else list(state.registries)
         raw = ownfiles.held(self.worktree, REGISTRIES_FILE).decode("utf-8")
         ending = detect.line_ending(raw)

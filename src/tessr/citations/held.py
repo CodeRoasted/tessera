@@ -205,8 +205,8 @@ class Held:
         return place if place in self._places else None
 
     def sizes(self, locators: Iterable[str]) -> dict[str, Sizes]:
-        """The sizes of the documents at `locators`, less those that could not be read, read through the judging registry's form, so a section is followed
-        as the judged tree reads it. A document's are kept by its blob, so a blob measured once is never read again."""
+        """The sizes of the documents at `locators`, less those that could not be read, read through the judging registry's
+        form, so a section is followed as the judged tree reads it. A document's are kept by its blob, so a blob measured once is never read again."""
         wanted, form = set(locators), self.judging.form
         if self.registry.is_file:
             table = self.registry.rows.on == TABLE

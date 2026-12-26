@@ -588,11 +588,13 @@ def read_index(git: Git) -> IndexListing:
 
 
 def holder(git: Git, blob: str, under: str) -> tuple[str, str] | None:
-    """The path and the newest commit of a branch, or of `HEAD`, that gave a file at or under the path `under` the bytes of
+    """The path and the oldest commit of a branch, or of `HEAD`, that gave a file at or under the path `under` the bytes of
     `blob`; None where no commit did, as for bytes that the working tree alone holds."""
-    out = git.check("log", "--all", "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-renames",
-                    "--no-abbrev", "-z", "--format=%x01%H", f"--find-object={blob}", "--", *_literal([under])).stdout
-    for token in out.split(b"\x01")[1:]:
+    tips = {head_commit(git), *git.refs("refs/heads/").values(), *git.refs("refs/remotes/").values()} - {None}
+    out = git.check("log", *sorted(tips), "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-renames",
+                    "--no-abbrev", "-z", "--format=%x01%H", f"--find-object={blob}", "--",
+                    *_literal([under])).stdout if tips else b""
+    for token in reversed(out.split(b"\x01")[1:]):
         for record in parse_raw(token.partition(b"\0")[2]):
             if record.new_blob == blob:
                 return record.path, token[:token.index(b"\0")].decode("ascii")

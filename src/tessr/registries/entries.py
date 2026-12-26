@@ -330,28 +330,31 @@ def relink_path(registry: Registry, locator: str) -> str:
     return registry.repo_path(locator)
 
 
-def stated_number(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> int | None:
-    """The greatest number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states
+def stated_number(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str) -> int | None:
+    """The greatest number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states
     (`stated_numbers`); None when it states none (UGD-18's W4)."""
-    return max(stated_numbers(git, index, registry, oid, kind), default=None)
+    return max(stated_numbers(git, index, registry, commit, oid, kind), default=None)
 
 
-def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> set[int]:
-    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states
+def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str) -> set[int]:
+    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states
     (`stated_places`)."""
-    return set(stated_places(git, index, registry, oid, kind))
+    return set(stated_places(git, index, registry, commit, oid, kind))
 
 
-def stated_places(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> dict[int, tuple[str, ...]]:
-    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states, with the locators
-    that state it, read from that object alone, no history: ids of numbered rows (file registry), file names the
+def stated_places(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str
+                  ) -> dict[int, tuple[str, ...]]:
+    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states, with the
+    locators that state it, read from that object alone, no history: ids of numbered rows (file registry), file names the
     template numbers (directory registry); none when it is not the kind of object the registry stores in. One git process
     for a tree."""
     found: dict[int, list[str]] = {}
     if registry.is_file:
         if kind != "blob":
             return {}
-        for row in index.rows(git.read_paths([oid])[oid], registry).rows:
+        with leftout.older(commit):
+            rows = index.rows(git.read_paths([oid])[oid], registry).rows
+        for row in rows:
             if row.number is not None:
                 found.setdefault(row.number, []).append(f"{LOCATOR_MARK}{row.key}")
         return {number: tuple(places) for number, places in found.items()}
@@ -1262,7 +1265,8 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     if registry.is_file:
         data = tree.read(registry.path)
         with leftout.of(tree):
-            return data is not None and row.locator[len(LOCATOR_MARK):] in _row_keys(registry, table_keys(index.rows(data, registry)))
+            keys = table_keys(index.rows(data, registry))
+        return row.locator[len(LOCATOR_MARK):] in _row_keys(registry, keys)
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 

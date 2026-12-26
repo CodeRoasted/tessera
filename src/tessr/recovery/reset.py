@@ -398,8 +398,7 @@ class Reset:
                 continue
             oid, kind = found
             if oid not in by_object:
-                with leftout.older(tips[name]):
-                    by_object[oid] = stated_number(self.git, self.index, registry, oid, kind)
+                by_object[oid] = stated_number(self.git, self.index, registry, tips[name], oid, kind)
             value = by_object[oid]
             if value is not None and (best[0] is None or value > best[0]):
                 best = (value, f"{name}:{registry.path}")

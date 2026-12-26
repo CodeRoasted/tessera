@@ -285,9 +285,11 @@ def removed_rows(git: Git, index: DerivedIndex, registry: Registry, base: str, h
 def _all_read(git: Git, tip: str, versions: list[leftout.Place], branch: str) -> None:
     """Refuses a command that gives numbers by `versions`, of the first-parent history of `tip`, the tip of `branch`, at
     the newest that a reader failed on (`leftout.needed`): its `next` is the commit that replaced or deleted it."""
-    def following(place: leftout.Place) -> str:
-        after = git.check("rev-list", "--first-parent", "--reverse", f"{place.commit}..{tip}", "--", place.path).text.split()
-        return f"move the horizon past it: tessr setup horizon {after[0]}" if after else leftout.reads_on(place, branch)
+    def following(place: leftout.Place) -> tuple[str, str]:
+        after = git.check("rev-list", "--first-parent", "--reverse", f"{place.commit}..{tip}", "--",
+                          place.path).text.split()
+        return ("; to keep the numbers that it states, raise counter_start above them",
+                f"move the horizon past it: tessr setup horizon {after[0]}") if after else leftout.reads_on(place, branch)
 
     if len(versions) > 1:
         order = git.check("rev-list", "--first-parent", "--reverse", tip).text.split()
@@ -435,14 +437,13 @@ def stated_at(git: Git, index: DerivedIndex, registry: Registry, commit: str) ->
     if found is None:
         return {}
     if registry.is_file:
-        with leftout.older(commit):
-            return stated_places(git, index, registry, *found)
+        return stated_places(git, index, registry, commit, *found)
     key = {"tree": found[0], "path": registry.path, "template": registry.template.source,
            "prefixes": list(registry.prefixes), "exclude": list(registry.exclude), "include": list(registry.include),
            "candidates": registry.candidates}
     stored = index.get(STATED_KIND, key)
     if stored is None:
-        stored = {str(number): places for number, places in sorted(stated_places(git, index, registry, *found).items())}
+        stored = {str(number): places for number, places in sorted(stated_places(git, index, registry, commit, *found).items())}
         index.put(STATED_KIND, key, stored)
     return {int(number): tuple(places) for number, places in stored.items()}
 
@@ -985,8 +986,7 @@ def additions(git: Git, index: DerivedIndex, registry: Registry, since: str | No
     def stated(commit: str) -> set[int]:
         spec = f"{commit}:{registry.object_path}"
         found = git.object_ids([spec])[spec]
-        with leftout.older(commit):
-            return stated_numbers(git, index, registry, *found) if found is not None else set()
+        return stated_numbers(git, index, registry, commit, *found) if found is not None else set()
 
     seen = stated(since) if since is not None else set()
     added: dict[int, str] = {}

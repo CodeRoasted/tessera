@@ -230,25 +230,25 @@ def of_tree(at: int) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     return wrapped
 
 
-def needed(versions: list[Place], following: Callable[[Place], str]) -> None:
+def needed(versions: list[Place], following: Callable[[Place], tuple[str, str]]) -> None:
     """Refuses a command that gives numbers by what `versions` state, older versions in the order of their commits, at the
-    newest that a reader failed on: a number that it alone states could be given again. `following` gives its `next`. A
-    read gives none, and goes on."""
+    newest that a reader failed on: a number that it alone states could be given again. `following` gives what its
+    `found` adds and its `next`. A read gives no number, and goes on."""
     left = _LEFT.get()
     if left is None or left.leaves:
         return
     unread = left.every()
     for place in reversed(versions):
         if place in unread:
+            added, after = following(place)
             raise Unread({place: unread[place]}, Diagnostic(
                 "E-ENGINE-INTERNAL", str(place), "the engine failed unexpectedly while it read this version",
-                "the version read", f"a failure in a read, which changed nothing: {unread[place].reason}; to keep the "
-                "numbers that it states, raise counter_start above them", following(place)))
+                "the version read", f"a failure in a read, which changed nothing: {unread[place].reason}{added}", after))
 
 
-def reads_on(place: Place, branch: str) -> str:
-    """The `next` of a version at the tip of `branch`, which a later commit can replace (`needed`)."""
-    return f"commit a version of {place.path} that reads on {branch}, then run the command again"
+def reads_on(place: Place, branch: str) -> tuple[str, str]:
+    """What follows a version at the tip of `branch`, which a later commit can replace (`needed`)."""
+    return "", f"commit a version of {place.path} that reads on {branch}, then run the command again"
 
 
 @contextlib.contextmanager

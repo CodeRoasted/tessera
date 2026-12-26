@@ -319,7 +319,7 @@ def _states(git: Git, index: DerivedIndex, state: DesiredState, commit: str, sta
     found = git.object_ids(list(specs.values())) if specs else {}
     for key in unread:
         stored = found[specs[key]]
-        read[commit, key] = (stated_numbers(git, index, state.registries[key], *stored) if stored is not None
+        read[commit, key] = (stated_numbers(git, index, state.registries[key], commit, *stored) if stored is not None
                              else set())
     return all(numbers <= read[commit, key] for key, numbers in stated.items())
 

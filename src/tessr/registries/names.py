@@ -491,8 +491,9 @@ def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
 
 
 def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[tuple[str, bytes]]:
-    """Every version of `path` a commit reachable from `tips` holds, each with a commit that wrote it. `--full-history` keeps git from following one
-    parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
+    """Every version of `path` a commit reachable from `tips` holds, each with a commit that wrote it. `--full-history`
+    keeps git from following one parent of a merge whose file equals that parent's, the simplification that would drop
+    the side a merge brought."""
     out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
     wrote = {record.new_blob: token[:end].decode("ascii") for token in out.split(b"\x01")[1:]

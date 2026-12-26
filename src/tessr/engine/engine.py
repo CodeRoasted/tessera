@@ -21,7 +21,6 @@ import threading
 import time
 import traceback
 from collections import deque
-from collections.abc import Collection
 from concurrent.futures import Future, wait
 from datetime import datetime, timezone
 from functools import partial
@@ -432,14 +431,15 @@ class Engine:
             return
         finally:
             self.serving = []
-        coordinate, unread = answer["coordinate"], {key: answer[key] for key in answer.keys() & {UNREAD_FILES}}
         for (_, future, _), outcome in zip(group, answer["outcomes"]):
+            said = answer.get(UNREAD_FILES, [])
             if isinstance(outcome, BaseException):
                 if isinstance(outcome, TesseraError):
-                    outcome.extra = {**outcome.extra, **unread}
+                    _tell_unread(outcome, said)
                 future.set_exception(outcome)
             else:
-                future.set_result(_stamped({**outcome, **unread}, lambda: coordinate))
+                outcome = {**outcome, UNREAD_FILES: said} if said else outcome
+                future.set_result(_stamped(outcome, lambda: answer["coordinate"]))
 
     def _stop_when_replied(self) -> None:
         """Once no connection is being answered, the stop's own answer written among them, the serving loop ends: woken
@@ -589,22 +589,19 @@ class Engine:
 
     def _with_unread(self, run: Callable[[], Any], left: leftout.Left, progress: "Progress") -> Any:
         """What `run` answers or refuses, with `unread_files`, each file it leaves out (ADR-draft-32c1f8-13.2.5): of a
-        check the older versions alone, a finding standing at each file of the judged tree; of a refusal, less those it is
-        located at."""
+        check the older versions alone, a finding standing at each file of the judged tree."""
         try:
             result = run()
         except TesseraError as exc:
-            said = self._unread_files(left, exc.files if isinstance(exc, leftout.Unread) else ())
-            if said:
-                exc.extra = {**exc.extra, UNREAD_FILES: said}
+            _tell_unread(exc, self._unread_files(left))
             raise
         said = self._unread_files(left)
         if progress.request == CHECKED:
             said = [item for item in said if item["commit"] is not None]
         return {**result, UNREAD_FILES: said} if said else result
 
-    def _unread_files(self, left: leftout.Left, located: Collection[leftout.Place] = ()) -> list[dict[str, Any]]:
-        """Each file of `left` but those of `located`, the trace of its failure written to the log once: those of the
+    def _unread_files(self, left: leftout.Left) -> list[dict[str, Any]]:
+        """Each file of `left`, the trace of its failure written to the log once: those of the
         judged tree by path, then the older versions, the newest commit first, a version met at several commits named at
         the oldest of them."""
         files = left.files
@@ -617,9 +614,8 @@ class Engine:
         for place in sorted(files, key=lambda place: (place.path.encode("utf-8", "surrogateescape"),
                                                       ranks.get(place.commit, -1), place.commit or "")):
             met[place.path, files[place].digest or place.commit, place.commit is None] = place
-        kept = [place for place in met.values() if place not in located]
-        kept.sort(key=lambda place: (place.commit is not None, ranks.get(place.commit, -1)))
-        return [{"path": place.path, "commit": place.commit, "reason": files[place].reason} for place in kept]
+        return [{"path": place.path, "commit": place.commit, "reason": files[place].reason} for place in
+                sorted(met.values(), key=lambda place: (place.commit is not None, ranks.get(place.commit, -1)))]
 
     def _effect(self, run: Callable[[], Any], progress: "Progress") -> Any:
         """`run`, a side effect served as one request (`_side_effect`), and never run again: a defect that ends it drops the
@@ -1312,6 +1308,14 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
             f"a failure {phase}: {failure.found}",
             f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status"
         )) from None
+
+
+def _tell_unread(refusal: TesseraError, said: list[dict[str, Any]]) -> None:
+    """Adds to `refusal` the files `said`, less those it is located at."""
+    located = {diagnostic.location.removesuffix(":1:1") for diagnostic in refusal.diagnostics}
+    left = [item for item in said if str(leftout.Place(item["path"], item["commit"])) not in located]
+    if left:
+        refusal.extra = {**refusal.extra, UNREAD_FILES: left}
 
 
 def _is_defect(exc: Exception) -> bool:
