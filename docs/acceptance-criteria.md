@@ -18036,12 +18036,13 @@ Keel`, `status words`, `brief Keel`, `brief WORD-2` and `resolve WORD-2`, and th
   the answer of `resolve`, an entry of `list`, the row of `kinds` and an item of the hint. No object without such a
   number holds it. With the Ledger in the clone, no answer does. On the branch of the clause above, `find`, `brief` and
   `resolve` hold it too.
-- **No file.** In `offline`, in the fork, in that Local mode clone and on that branch, `tessr system graph`, and `tessr
-  kb export` of a view that includes `adr` alone, exit 2 with `E-CHECK-LEDGER` at `refs/tessera/alloc/words`, and write
-  no file. The `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers:
-  tessr setup converge` in the first two, `if the declaration has landed: tessr system fetch; if not, land it; if a
-  fetch finds no ledger, whoever owns these numbers: tessr setup converge` on the branch, and `if another clone holds
-  the ledger, work there; if none does, whoever owns these numbers: tessr setup converge` in Local mode.
+- **No file.** In `offline`, in the fork, in that Local mode clone and on that branch, `tessr system graph`, and
+  `tessr kb export` of a view that includes `adr` alone, with `--tree HEAD` on that branch, exit 2 with `E-CHECK-LEDGER`
+  at `refs/tessera/alloc/words`, and write no file. The `next:` is `with a network: tessr system fetch; if a fetch finds
+  no ledger, whoever owns these numbers: tessr setup converge` in the first two, `if the declaration has landed: tessr
+  system fetch; if not, land it; if a fetch finds no ledger, whoever owns these numbers: tessr setup converge` on the
+  branch, and `if another clone holds the ledger, work there; if none does, whoever owns these numbers: tessr setup
+  converge` in Local mode.
 - **The others are judged as before.** In `offline`, with a Registry `specs` declared since, no Ledger of it and no
   number landed, `tessr find specs` answers as it does where nothing declares `[global]`.
 - **An older Ledger says what it does not hold.** With `me` at the Ledger of `Vault` and `Keel`, the colleague binds

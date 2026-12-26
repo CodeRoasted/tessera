@@ -325,8 +325,6 @@ class Engine:
         # written on the worker's thread alone; empty between two side effects.
         self.index_cleared = False
         """Whether a read ended in a defect with the Derived index just deleted (`_index_dropped`)."""
-        self.left_out = False
-        """Whether a read left out a file, or compared with a tree that holds one, since the last one began (`read`)."""
         self.unread_lock = threading.Lock()
         self.unread_told: set[tuple[str, str]] = set()
         """Each file a reader failed on, with the reason, whose trace the log holds (`unread`)."""
@@ -556,8 +554,7 @@ class Engine:
         found = leftout.Gathered()
 
         def run() -> Any:
-            afresh, self.left_out = self.left_out, False
-            self.service.begin_operation(afresh)
+            self.service.begin_operation()
             return _stamped(job(), self.service.coordinate_read)
 
         def served() -> Any:
@@ -568,7 +565,7 @@ class Engine:
                     return gitio.serve(run)
             finally:
                 if found.met:
-                    self.left_out = True
+                    self.service.left_out = True
                     self.unread(found.met)
 
         def answered(result: Any) -> Any:

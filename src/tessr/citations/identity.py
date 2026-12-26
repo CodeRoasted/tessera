@@ -2133,25 +2133,31 @@ class CitationJudge:
         current = judgements[registry.key].entries.get(parsed.number)
         if current is None or not current.resolves or not self._reaches(tree, self.floor(tree, registry), line.wrote):
             return None
-        if parsed.entry_id not in entries:
-            entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
-        entry = entries[parsed.entry_id]
-        return citation, entry, self._entered_from(entry, line, told)
+        with leftout.reading(current.path):
+            if parsed.entry_id not in entries:
+                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+            entry = entries[parsed.entry_id]
+            return citation, entry, self._entered_from(entry, line, told)
+        return None
 
     def _lead(self, citation: Citation, entry: _Entry, origin: _Origin, wrote: str,
               moved: tuple[SectionMove | Confirmation, ...]) -> str | None:
         """The Address the section that `citation` named in the commit `wrote` has in the judged tree, None where none is
         proven."""
-        verdict = self._verdict(citation, wrote, entry, origin, moved)
-        return {RESOLVES: citation.address, STALE: verdict.target}.get(verdict.kind)
+        with leftout.gathering(), leftout.reading(citation.path):  # an old version's failure proves nothing
+            verdict = self._verdict(citation, wrote, entry, origin, moved)
+            return {RESOLVES: citation.address, STALE: verdict.target}.get(verdict.kind)
+        return None
 
     def _table_within(self, tree: Tree, paths: set[str]) -> CitationTable:
-        """The Citations of `paths` alone in `tree`; in texts of several commits (`BlobTree`) no Entry declares."""
-        if tree.kind == BlobTree.kind:
-            return citation_table(self.git, tree, self.state, self.index, {}, within=paths)
-        tree.prepare(self.state.registries.values())
-        judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
-        return citation_table(self.git, tree, self.state, self.index, judgements, within=paths)
+        """The Citations of `paths` alone in `tree`; in texts of several commits (`BlobTree`) no Entry declares. A file
+        that no reader can read there cites nothing: it is not the judged tree's (`leftout.gathering`)."""
+        with leftout.gathering():
+            if tree.kind == BlobTree.kind:
+                return citation_table(self.git, tree, self.state, self.index, {}, within=paths)
+            tree.prepare(self.state.registries.values())
+            judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
+            return citation_table(self.git, tree, self.state, self.index, judgements, within=paths)
 
     def _reaches(self, tree: Tree, floor: str | None, wrote: str) -> bool:
         """Whether a line an old tip's commit `wrote` is read there under `floor`: not where every Citation is judged at
@@ -2256,8 +2262,10 @@ class CitationJudge:
         return state[0], self._title_of(state[1], registry.entry_id(number), owner, address)
 
     def _title_of(self, document: str, entry_id: str, owner: Registry, address: str) -> str | None:
-        nodes = self.read_facts(document, entry_id, owner) or []
-        return next((fact.title for fact in nodes if fact.address == address), None)
+        with leftout.gathering(), leftout.reading(entry_id):  # an old version's failure gives no title
+            nodes = self.read_facts(document, entry_id, owner) or []
+            return next((fact.title for fact in nodes if fact.address == address), None)
+        return None
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,

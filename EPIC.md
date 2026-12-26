@@ -12,11 +12,11 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); numbers, TOML, Moves file and patterns built (`--limits`), four small repairs under way, markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | red tests written (depth 127 red, linear); numbers, TOML, Moves file and patterns built and frozen (`--limits`, e9fe1957), markdown readers built (`--markdown`), 542,987 random texts read as on main; one file's failure being built (`--unread`) | `--linear-tests`, `--depth-tests`, `--limits`, `--markdown` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
-| 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (105 red, 33 guards); its builder starts when piece 2 is joined | `--names-contract` |
+| 5 | Writes through links | built (`--writes`, fa576f94), its 98 tests green; the harness of older tests is being repaired by its tester; then a judge | `--writes-tests`, `--writes` |
+| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) and seen green on a prototype; builder at work | `--names-tests`, `--names` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (9ac76c96), reviewed and corrected, merged here; red tests of the two defects of security pushed (33 red), the rest being written; builder at work; H19: the reader of root for every account | `--rewritten-tests`, `--rewritten-build` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
@@ -48,6 +48,18 @@ The short branch names above begin with `epic/hostile-files`.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
+## Files that piece 5 changes, beside root's protection
+
+All under `src/tessr`. A trial merge with `heph/engine-root-5`, which lands first, conflicts in 19 files, six of them
+documents.
+
+- `foundation/ownfiles.py`: the one writer of the working tree, the judgement of a folder, the true path;
+- `foundation/walk.py`, `foundation/runtime.py`: missing folders made, and files named, from the opened folder;
+- `engine/service.py`: each write goes through the writer, and a Registry's storage is checked before a number;
+- `registries/converge.py`, `registries/trees.py`, `registries/agents.py`: that check, a refusal before a rewrite, the
+  true paths of the skills;
+- `recovery/clear.py`, `kb/export.py`, `kb/merge.py`: deletions, `--out` inside the tree, the path printed.
+
 ## Questions for the owner
 
 None.
@@ -61,6 +73,10 @@ None.
   `citers` answers nothing. The record or the commands should change.
 - A commit whose false date is not in the future can still silence the notice after a `git reset`. To close it would
   cost a git process at ordinary commits, which AC-642 forbids.
+- A provisional mint into a folder that the account cannot write to ends in `E-ENGINE-INTERNAL`. Read in the code of main
+  too, not run there.
+- A label syntax that writes a literal digit beside a number field, such as `{label}1{n:02}`, is still read in time that
+  grows as the square of a heading. It takes a small matcher, 40 to 60 lines, or a rule that refuses such a syntax.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and

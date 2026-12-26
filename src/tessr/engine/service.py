@@ -2253,6 +2253,8 @@ class Service:
         self._hint_prompts = threading.Condition()
         self._hint_answering = 0
         self._warm: Warm | None = None
+        self.left_out = False
+        """Whether a read left out a file since the last operation began (`leftout.files`): its engine says so."""
         self._warm_files: tuple[Path, ...] | None = None
 
     def renew_views(self) -> None:
@@ -2291,11 +2293,12 @@ class Service:
         except TesseraError:
             return None
 
-    def begin_operation(self, afresh: bool = False) -> None:
+    def begin_operation(self) -> None:
         """Start recording the desired state an operation reads, on this thread; a deleted index reads as cold, and
-        drops the warm graph with the record cache (AC-225), as does `afresh`: an earlier read left out a file
-        (`leftout.files`), which the graph then holds no more of, so this one reads it again."""
-        if self.index.begin_request() or afresh:
+        drops the warm graph with the record cache (AC-225). A read that left out a file (`left_out`) drops the graph
+        too, which holds no more of that file, so this operation reads it again."""
+        left_out, self.left_out = self.left_out, False
+        if self.index.begin_request() or left_out:
             self._warm = None
         self._operation.coordinate = None
         self._operation.read = False
@@ -5949,7 +5952,8 @@ class Service:
         if plan_only:
             self._refuse_floors(state, [registry])
             self._planned_start(state, [registry.key])
-            return {"plan": True, "registry": registry.key, "path": target, "names": [item.to_json() for item in previews],
+            return {"plan": True, "registry": registry.key, "path": target,
+                    "names": naming.texts_once(item.to_json() for item in previews),
                     "configuration": checking.selected_configuration(self.git, state, reading.form)}
         if request.provisional:
             self._allow_moves()
@@ -5960,7 +5964,7 @@ class Service:
                 return exc
             drafted_id = self._name_draft(registry, f"{target}#{naming_rows.name_key(request.title, state.slugs)}")
             return {"plan": False, "id": drafted_id, "number": None, "address": drafted_id, "path": target,
-                    "provisional": True, "names": [item.to_json() for item in previews]}
+                    "provisional": True, "names": naming.texts_once(item.to_json() for item in previews)}
         _, heads = self._converge(state, apply=True, named=frozenset({registry.key}))
         self._refuse_floors(state, [registry], heads)
         allocator = self.allocator(state)
@@ -5995,7 +5999,8 @@ class Service:
                                               ids=lambda _, granted: [registry.entry_id(granted[0])])[registry.key]
         entry_id = registry.entry_id(number)
         return {"plan": False, "id": entry_id, "number": number, "address": entry_id, "path": target,
-                "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews],
+                "provisional": False, "ledger": commit,
+                "names": naming.texts_once(item.to_json() for item in previews),
                 **passed_over(state.remote, [(registry, stepped)])}
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
@@ -6050,12 +6055,14 @@ class Service:
             if taken is not None:
                 raise TesseraError(taken)
             previews, coordinate = previewing(unbound)
-            acts.append((row, unbound, number, previews, coordinate))
+            acts.append((row, unbound, number, previews, coordinate, [item.to_json() for item in previews]))
+        naming.texts_once([*(name for item in created for name in item["names"]),
+                           *(name for *_, names in acts for name in names)])
         adopted = []
         author = None if plan_only else self._signer()
-        for row, unbound, number, previews, coordinate in acts:
+        for row, unbound, number, previews, coordinate, names in acts:
             path = row.path
-            item = {"path": path, "row": row.line, "names": [preview.to_json() for preview in previews]}
+            item = {"path": path, "row": row.line, "names": names}
             if plan_only:
                 adopted.append({**item, "id": registry.entry_id(number) if number is not None else None,
                                 "number": number})
@@ -6201,6 +6208,7 @@ class Service:
         planned = [{"path": REGISTRIES_FILE, "row": row.line, "registry": row.registry,
                     "id": registry.entry_id(number) if number is not None else None, "number": number,
                     "names": [by_name[name].to_json() for name in unbound]} for _, row, unbound, number in bindings]
+        naming.texts_once(name for item in created + planned for name in item["names"])
         if plan_only:
             display = [{"registry": key, "title": judging.registries[key].title} for key in sorted(judging.registries)
                        if not judging.registries[key].names]
@@ -6301,14 +6309,18 @@ class Service:
         list after it: an adoption previews each row of a file against the one tree it judged (ADR-23.2.2), so a file
         of many rows costs one scan of the tree and one stamp, not one per row."""
         read: list[tuple[CitationTable, str]] = []
+        declared = naming.name_set(state, judgement)
+        matched: dict[tuple[str, ...], CitationTable] = {}
 
         def previews(wanted: list[str]) -> tuple[list[naming.Preview], str]:
             if not read:
                 read.append((self._name_base(state, tree), coordinate_text(checking.stamp(self.git, tree, state))))
             table, coordinate = read[0]
-            named = naming.with_names(self.git, self.index, table, state.prefixes(),
-                                      naming.name_set(state, judgement).adding(wanted))
-            return naming.preview(self.git, named, wanted), coordinate
+            names = declared.adding(wanted)
+            if names.names not in matched:  # A row of the tree adds no name to the tree's own: one table for them all.
+                matched.clear()
+                matched[names.names] = naming.with_names(self.git, self.index, table, state.prefixes(), names)
+            return naming.preview(self.git, matched[names.names], wanted), coordinate
         return previews
 
     def _name_base(self, state: DesiredState, tree: Tree) -> CitationTable:
@@ -9120,6 +9132,7 @@ class Service:
             result["replaces"] = replaced
         if release:
             result["releases"] = [plan for _, plan in plans]
+        naming.texts_once([*result.get("names", ()), *result.get("releases", ())])
         if guards and not plan_only:
             raise guards[0]
         if plan_only:
@@ -9292,6 +9305,7 @@ class Service:
             released, result["release"] = self._release_plan(scanned, judgement, held, left[0], name,
                                                              viewed.binding(name).successor,
                                                              f'tessr retire --name {quoted(name)} --release')
+        naming.texts_once([*result["names"], *([result["release"]] if release else [])])
         if plan_only:
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, reading.form)},
                                  guard)
@@ -12692,7 +12706,7 @@ class Service:
         act = found.undoes
         return {"plan": True, "registry": found.registry.key, "id": found.entry_id, "name": found.asked,
                 "entry": {"state": found.entry_from, "becomes": ledger.ACTIVE} if found.entry else None,
-                "names": listed,
+                "names": naming.texts_once(listed),
                 "undoes": None if act is None else {"ledger": act.commit, "headline": act.headline,
                                                     "signer": act.signer, "day": act.day},
                 "removes": {"successor": found.successor, "name_successor": found.name_successor},

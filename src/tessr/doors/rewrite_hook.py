@@ -11,13 +11,13 @@ cannot be read is an answer too (`Left.unread`): it never ends the hook."""
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
 from typing import Any, Literal, TypeVar
 
+from ..foundation import toml
 from ..foundation.errors import TesseraError, cause_of, fail
 from ..foundation.gitio import SQUASHED, Git, StoredCommits, serve
 from ..foundation.wire import REGISTRIES_FILE
@@ -139,9 +139,9 @@ def _judged_paths(configuration: bytes) -> list[str] | None:
     """`.tessera/` and each Registry's storage, as literal pathspecs from the root; None when the configuration does not
     say where they are."""
     try:
-        registries = tomllib.loads(configuration.decode("utf-8")).get("registries", {})
+        registries = toml.loads(configuration.decode("utf-8")).get("registries", {})
         stored = [registry["storage"]["path"] for registry in registries.values()]
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError, AttributeError, KeyError, TypeError):
+    except (UnicodeDecodeError, toml.TOMLDecodeError, AttributeError, KeyError, TypeError):
         return None
     if not all(isinstance(path, str) and path for path in stored):
         return None
