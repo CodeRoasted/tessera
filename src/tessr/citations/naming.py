@@ -635,6 +635,26 @@ class Preview:
                            "first": item.first} for item, text in self.citations]}
 
 
+def texts_once(previews: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The `previews` of one answer (`Preview.to_json`, a release's plan among them), each line's text given once
+    (ADR-draft-32c1f8-13.2.2): by the first citation of the line in column order, whatever its name. Each other one has
+    `text` null and `same_as`, the line and column of that one, or many names on a long line would each carry it."""
+    listed = list(previews)
+    lines = [line for item in listed for line in item["lines"]]
+    first: dict[tuple[str, int], int] = {}
+    for line in lines:
+        slot = line["path"], line["line"]
+        first[slot] = min(first.get(slot, line["column"]), line["column"])
+    given = set()
+    for line in lines:
+        slot = line["path"], line["line"]
+        if line["column"] == first[slot] and slot not in given:
+            given.add(slot)
+        else:
+            line.update(text=None, same_as=f"{line['line']}:{first[slot]}")
+    return listed
+
+
 def preview(git: Git, table: CitationTable, wanted: list[str]) -> list[Preview]:
     """The preview of binding `wanted`, read from the name rows of the working tree's citation table matched with
     the tree's name set and `wanted` added (`NameSet.adding`), records included; each citing file's lines read as

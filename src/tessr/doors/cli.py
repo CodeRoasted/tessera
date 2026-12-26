@@ -3019,6 +3019,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return note_text(payload)
     if command == "status" and payload.get("mode") == KNOWLEDGE_MODE:
         return _knowledge_text(payload)
+    if command in PREVIEWING:
+        _tell_texts(payload)
     if command == "kb import":
         return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
                           f"lasts: {payload['lasts']}", f"next: {payload['next']}"])
@@ -3450,6 +3452,23 @@ def _creation_lines(names: list[dict[str, Any]] | tuple[()]) -> list[str]:
     creation's line."""
     return [f'  would bind "{item["name"]}" to {item["id"]}: {quantity(item["citations"], "citation", "citations")} '
             f'in {quantity(item["files"], "file", "files")}' for item in names]
+
+
+PREVIEWING = ("mint", "adopt", "retire", "ledger restore")
+"""The commands whose answer may preview the citations of names."""
+
+
+def _tell_texts(payload: dict[str, Any]) -> None:
+    """Give each citation that `payload` previews the text of its line: an answer writes it once, and names that
+    citation in `same_as` of the line's others, which may be listed before it."""
+    names = [name for item in payload.get("names", ()) if isinstance(item, dict) for name in item.get("names", (item,))]
+    lines = [line for item in [*names, payload.get("release", {}), *payload.get("releases", ())]
+             for line in item.get("lines", ())]
+    texts = {(line["path"], f"{line['line']}:{line['column']}"): line["text"] for line in lines
+             if line["text"] is not None}
+    for line in lines:
+        if line["text"] is None:
+            line["text"] = texts[line["path"], line["same_as"]]
 
 
 def _preview_lines(previews: list[dict[str, Any]], plan: bool, held: str | None = None) -> list[str]:
