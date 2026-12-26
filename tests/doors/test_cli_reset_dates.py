@@ -5,9 +5,11 @@ clone with no reflog."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import time
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +19,8 @@ from support.strangers import Bench, processes, shown
 from support.world import run_bounded, write_lf
 
 WHO = "Test <test@example.invalid>"
+COUNTED = os.name != "nt"
+"""Whether git's processes are counted: a folder of links stands for git's folder of programs, which Windows has not."""
 NOW = int(time.time())
 DAY = 86_400
 YEARS = 3_652 * DAY
@@ -53,7 +57,7 @@ def dated(bench: Bench, parent: str, date: str, files: dict[str, str], message: 
     return commit
 
 
-def told(bench: Bench, log, dates: list[str], turn: int) -> tuple[str, list[str], Counter]:
+def told(bench: Bench, log: Path | None, dates: list[str], turn: int) -> tuple[str, list[str], Counter]:
     """`topic` of three commits over one, of `dates`, reset to the first and committed again beside the item inserted: O, what
     the hook printed, and the git processes of that commit. `turn` stands in each of them, so that no commit is one that
     the engine read in another turn."""
@@ -67,17 +71,19 @@ def told(bench: Bench, log, dates: list[str], turn: int) -> tuple[str, list[str]
     bench.git("reset", "-q", "--soft", base)
     bench.write(DEC_1, listing("New.", "Alpha.", "Beta."))
     bench.git("add", "-A")
-    write_lf(log, "")
+    if log is not None:
+        write_lf(log, "")
     lines = shown(bench.git("commit", "-m", "again"))
-    return commit, lines, processes(log)
+    return commit, lines, Counter() if log is None else processes(log)
 
 
 @pytest.mark.parametrize("kinds", DATES)
 def test_the_commit_after_a_reset_is_told_the_same_at_the_same_cost_whatever_the_dates(world, kinds):
     # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2
-    """Beside commits of ordinary dates, new to the engine as each of the others is: before them, and after them all."""
+    """Beside commits of ordinary dates, new to the engine as each of the others is: before them, and after them all. What is
+    told is held on every system, its cost where git's processes are counted."""
     bench = Bench(world)
-    log = by_git(bench.here)
+    log = by_git(bench.here) if COUNTED else None
     bench.tessr("check", code=0)
     for turn in (-2, -1):  # what the engine keeps of the clone is written once, and not counted
         told(bench, log, ORDINARY, turn)
@@ -91,6 +97,8 @@ def test_the_commit_after_a_reset_is_told_the_same_at_the_same_cost_whatever_the
     totals = {name: sum(started.values()) for name, started in counted.items()}
     print(totals)
     assert not unsaid, unsaid
+    if not COUNTED:
+        return
     assert set(totals.values()) == {totals["ordinary"]}, \
         (totals, {name: (started - counted["ordinary"], counted["ordinary"] - started)
                   for name, started in counted.items() if started != counted["ordinary"]})
@@ -101,6 +109,7 @@ def test_the_commit_after_a_reset_is_told_the_same_at_the_same_cost_whatever_the
 PULLED = 900
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 @pytest.mark.parametrize("step", ["pull", "switch"])
 def test_a_commit_after_a_pull_or_a_switch_starts_as_many_git_processes_as_with_no_reflog(world, step):
     # refs: AC-draft-f3c4e1-1, AC-642, ADR-6.2

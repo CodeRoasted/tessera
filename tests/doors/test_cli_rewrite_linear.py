@@ -5,6 +5,7 @@ message of a commit, and the names of many files."""
 from __future__ import annotations
 
 import itertools
+import os
 import json
 import random
 import sys
@@ -64,6 +65,7 @@ def plain_seconds(bench: Bench) -> float:
 
 # -- the commits of a squash ----------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.skipif(os.name == "nt", reason="a folder of links stands for git's folder of programs")
 def test_a_check_of_a_squash_of_thousands_of_commits_starts_as_many_git_processes_as_of_five(world):
     # refs: AC-draft-f3c4e1-1, ADR-6.2
     bench = Bench(world)
