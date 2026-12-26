@@ -64,14 +64,18 @@ def many(two, clone: Path, cited: str) -> list[Path]:
 CHANGED = """import os, subprocess, sys, time
 first, last, line, mine, begun = sys.argv[1:]
 before, there = os.stat(first).st_ino, os.stat(last).st_ino
+ready = subprocess.Popen(["sh", "-c", "echo; read go; " + line, "sh", last, mine], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+ready.stdout.readline()
 open(begun, "w").close()
 while os.stat(first).st_ino == before:
     time.sleep(0.0002)
 early = os.stat(last).st_ino == there
-subprocess.run(["sh", "-c", line, "sh", last, mine], check=True)
+ready.communicate(b"go")
+assert ready.returncode == 0
 print("early" if early else "late")
 """
-"""Makes the change to the last of many documents once the first is rewritten, and prints whether the last was not."""
+"""Makes the change to the last of many documents once the first is rewritten, and prints whether the last was not. The shell
+that makes it waits, started before: on a loaded machine its start outlasts the writing of all the others."""
 
 
 def changed_between(two, paths: list[Path], line: str, *argv: str):
