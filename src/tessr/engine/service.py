@@ -49,7 +49,7 @@ from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_EN
                              checked_out, checked_remote, fetch_and_record_next, SET_UP, bringing, declared_line, drafted_line, head_pointers, head_ref, recorded_head, source_ref,
                              hook_reading, remote_empty, unfetched_refusal,
                              worktree_pointers,
-                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from,
+                             load_desired, locate_coordinate, declared_registries, format_context, make_registry, parse_toml, state_from, storage_defects,
                              read_worktree_files, validate_documents, validate_worktree)
 from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, fold_key, name_title,
                                oversized_component, unportable)
@@ -62,7 +62,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
-                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next, key_in_next,
+                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next, is_utf8, key_in_next,
                                  listed_in_next, literal, name_in_next, operand, pattern_in_next, place_in_next, quoted, sent, visible)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
@@ -2697,6 +2697,12 @@ class Service:
                                "ledger": view.get(key) if head else None,
                                "provisional_pending": 0, "epoch": head.epoch if head else 0, "resets": [],
                                "global": True})
+        naming: dict[str, list[str]] = {}
+        for copy in listed.copies.values():
+            naming.setdefault(copy.of, []).append(copy.commit)
+        contained = {of: ledger.contained(self.git, listed.heads.get(of), commits) for of, commits in naming.items()}
+        copies = [{"registry": key, "ref": copy.ref, "ledger": copy.commit, "counter": copy.counter, "of": copy.of,
+                   "contained": copy.commit in contained[copy.of]} for key, copy in sorted(listed.copies.items())]
         undeclared = []
         for key, head in sorted(view.items()):
             if not state.declares_ledger(key):
@@ -2709,7 +2715,8 @@ class Service:
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
-                "registries": registries, "undeclared": undeclared, **({"debt": debt} if debt is not None else {}),
+                "registries": registries, "undeclared": undeclared, **({"copies": copies} if copies else {}),
+                **({"debt": debt} if debt is not None else {}),
                 "notices": (self._age_notices(state, view) + self._agents_notices(state)
                             + linking.links_notices(self.git, self.index, state)
                             + self._name_notices(state, heads) + self._shape_notices(state, view)
@@ -2744,10 +2751,11 @@ class Service:
     def _refuse_sync_floors(self, state: DesiredState) -> ledger.Floors:
         """Refuse `tessr sync`, its plan and the validation's, before anything is written, where a floor ref holding no
         floor commit of its prefix refuses a Registry it would grant in (`_pending`), or the Global registry while the
-        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2); else the view's floor refs, whose notices
-        its answer carries. Nothing more is read while the view holds no such ref."""
+        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2), or where a copy of a Ledger records the prefix
+        that such a Registry would take (`_copied_prefixes`); else the view's floor refs, whose notices its answer carries.
+        Nothing more is read while no ref is such a floor and no copy records such a prefix."""
         floors = self.allocator(state).floor_refs()
-        if not floors.unread:
+        if not floors.unread and not self._copied_prefixes(state):
             return floors
         view = self.allocator(state).local_view()
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if key in view])
@@ -5326,7 +5334,7 @@ class Service:
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         tracking = _tracking(remote, branch)
         tracked = self.git.resolve(tracking)
-        listed = self.git.run("ls-remote", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
+        listed = self.git.run("ls-remote", "--refs", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
                               *(f"{prefix}*" for prefix in sources.values()))
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
@@ -5340,7 +5348,7 @@ class Service:
                                    *sorted(found))
             if brought.returncode != 0:
                 raise _unreached(remote, "reading the default branch and the ledgers failed", brought, again)
-            moved = sorted(name for name, oid in found.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, found)
             if moved:
                 raise fail("E-ALLOC-REMOTE", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits git ls-remote listed", "other commits after the fetch",
@@ -5610,8 +5618,10 @@ class Service:
         view = allocator.fetched_view()
         allocator_advance(self.runtime, allocator_advances(self.git, self.runtime, state.remote, False, view))
         marks = self.runtime.high_water_read()
-        if marks is None or set(marks) != set(view) or any(marks[name]["ledger"] != head
-                                                            for name, head in view.items()):
+        if marks is None or any(view.get(name) != mark["ledger"] for name, mark in marks.items()):
+            return None
+        unmarked = [head for name, head in view.items() if name not in marks]
+        if unmarked and any(ledger.read_heads(self.git, unmarked).values()):  # a ref that holds no Ledger takes no mark
             return None
         if any(key not in view for key in state.ledger_keys()):  # it waits for a word, so no plan holds an action for it
             return None
@@ -6507,10 +6517,12 @@ class Service:
             problem = "a newline"
         elif title != title.strip():
             problem = "leading or trailing whitespace"
+        elif not is_utf8(title):
+            problem = f"{sent(title)}, which holds a byte that is no UTF-8"
         if problem:
             raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
-                       f"1 to {TITLE_MAX} characters, one line, no surrounding whitespace", problem,
-                       "pass a one-line title")
+                       f"1 to {TITLE_MAX} characters in UTF-8, one line, no surrounding whitespace", problem,
+                       "pass a one-line title in UTF-8")
         if reg.is_file:
             return
         narrowest = reg.entry_path(reg.counter_start, title)
@@ -6873,7 +6885,8 @@ class Service:
         endings = self._endings(state, self._heads(state, self.allocator(state).local_view()), set()) if validate else []
         return {"mappings": mappings, **({"known": known} if known else {}), "stale": stale, "relinks": relinks, "landing": landing,
                 "moves": landed.relinks + moves,
-                "removed": removed, "acts": landed.acts, "refused": landed.refused, "bound": bound,
+                "removed": removed, **self._waiting_moves(state, self._view(state)),
+                "acts": landed.acts, "refused": landed.refused, "bound": bound,
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
                 "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
@@ -7411,6 +7424,17 @@ class Service:
         return moved, {row.number: judgement.entries[row.number].followed_from
                        or self._recorded(registry, head.row(row.number).locator) for row in moved}
 
+    def _waiting_moves(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, list[str]]:
+        """The field `waiting` of a sync's answer: the id of every entry whose file the default branch moved to a name
+        that is no UTF-8, which no row can hold (ADR-4.2), so that its move waits for another name; no field when
+        there is none."""
+        tree = CommitTree(self.git, "default", state.coordinate)
+        waiting = [entry.entry_id for key, registry in state.registries.items()
+                   if heads[key] is not None and not all(map(is_utf8, tree.files(registry.path)))
+                   for _, entry in sorted(judge(self.git, registry, heads[key], tree, self.index).entries.items())
+                   if entry.state in (FOLLOWED, OTHER_KIND) and not is_utf8(entry.path or "")]
+        return {"waiting": waiting} if waiting else {}
+
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:
         """One ledger commit per registry recording the new locator of every entry in one of `states` in `tree`, its op
@@ -7718,6 +7742,7 @@ class Service:
                 "grants": grants, "gaps": layout.gaps({key: allocator.counter(state.registries[key], judged[key]) for key in layout.finals}),
                 "relinks": relinks, "landing": landing,
                 "acts": acts, "refused": refused, "moves": moves, "removed": removed, "deleted_lines": deleted + inert,
+                **self._waiting_moves(state, heads),
                 "rewrites": _rewrites_json(layout.edits.citations),
                 "days": [{key: item[key] for key in ("draft", "name", "day", "path", "line")}
                          for item in layout.edits.days],
@@ -8294,7 +8319,23 @@ class Service:
                                               read=floors)
             if blocked is not None:
                 raise blocked
+        taken = self._copied_prefixes(state, view)
+        for registry in registries:
+            if registry.key in taken:
+                raise taken[registry.key]
         return floors
+
+    def _copied_prefixes(self, state: DesiredState, view: dict[str, str] | None = None) -> dict[str, TesseraError]:
+        """The refusal of each declared Registry whose Ledger, in `view`, lacks its prefix while a copy records it (ADR-1.2):
+        convergence recorded no prefix there, so no number is given under it."""
+        allocator = self.allocator(state)
+        heads = allocator.local_view() if view is None else view
+        if not allocator.copies():
+            return {}
+        read = ledger.read_heads(self.git, [heads[key] for key in state.ledger_keys() if key in heads])
+        return {key: refused for key, prefix, table in converge.declarations(state)
+                if key in heads and (head := read[heads[key]]) is not None
+                and (refused := allocator.prefix_refusal(key, prefix, table, head)) is not None}
 
     def _refuse_config_in_flight(self, state: DesiredState, paths: list[str]) -> None:
         """Refuse `E-ADOPT-CONFIG`, before anything is written, each argument naming files of a registry, as the
@@ -8786,11 +8827,17 @@ class Service:
         if self._drafting() is not None:
             return
         allocator = self.allocator(state)
-        held = {**allocator.local_view(), **allocator.local_ledgers()}
-        missing = [key for key in keys if key not in held]
+        view, own = allocator.local_view(), {} if state.local_mode else allocator.own_refs()
+        waiting, unpublished = allocator.own_ledgers(own)
+        missing = [key for key in keys if key not in view and key not in waiting]
         if missing and not state.local_mode:
-            there = allocator.held_remotely(missing)
+            copied = allocator.copies().keys() | unpublished.keys()
+            there = allocator.held_remotely(missing) - copied
             missing = [key for key in missing if key not in there]
+        refused = converge.copy_refusals(allocator, state, view, own, missing, fetched=gitio.reads_overlaid())
+        for key in missing:
+            if key in refused:
+                raise refused[key]
         if missing:
             converge.require_word(self.git, self.index, state, allocator, missing, self._starting(state, frozenset(missing)))
 
@@ -8832,6 +8879,9 @@ class Service:
         document at `path` and not at the recorded locator: the number goes to the document that landed (ADR-2.2,
         `converge.landed_instead`). No line of the moves file can state that, so a drafting tree is sent to its
         validation."""
+        if not is_utf8(path):
+            raise fail("E-RELINK-TARGET", path, f"the target cannot become {entry_id}",
+                       "a file whose name is UTF-8", unportable(path), "rename the file, then relink it to its new name")
         state = self.desired()
         if now:
             self._shared("--now", self._relink_drafted(state, entry_id, path))
@@ -9771,6 +9821,9 @@ class Service:
                        f"registry {key} is a file registry, which has no file-name template", "a directory registry",
                        "a file registry", f"move its one file: tessr registry move {key} --path <path>")
         target = registry.path if path is None else (path[:-1] if path.endswith("/") else path)
+        defects = storage_defects(format_context(self.git), key, target, template)
+        if defects:
+            raise TesseraError(defects)
         files = {REGISTRIES_FILE: ownfiles.held(self.worktree, REGISTRIES_FILE)}
         registries = files[REGISTRIES_FILE].decode("utf-8")
         renamed = template is not None and template != registry.template.source
@@ -9852,6 +9905,10 @@ class Service:
             stays, untracked = sorted([*tracked, *untracked], key=lambda path: path.encode("utf-8", "surrogateescape")), []
         removed = registry.path if unentered and target != registry.path \
             and self._holds_no_file(Path(registry.path)) else None
+        # note: each file is read and rewritten in memory before the first move, so that none stops the moves halfway.
+        relocated = {move.source: move.target for move in planned}
+        rewrites = {relocated.get(path, path): (rewrite((self.worktree / path).read_bytes(), moving.edits(links, path)),
+                                                stat.S_IMODE((self.worktree / path).stat().st_mode)) for path in edited}
         if not plan_only:
             for move in planned:
                 (self.worktree / move.target).parent.mkdir(parents=True, exist_ok=True)
@@ -9861,14 +9918,10 @@ class Service:
                 self._remove_empty(Path(removed))
             for label in configs:
                 ownfiles.write(self.worktree, label, rewritten[label], mode=None)
-            relocated = {move.source: move.target for move in planned}
-            for path in edited:
-                full = self.worktree / relocated.get(path, path)
-                write_atomic(full, rewrite(full.read_bytes(), moving.edits(links, path)),
-                             mode=stat.S_IMODE(full.stat().st_mode))
-            added = [*configs, *(relocated.get(path, path) for path in edited)]
+            for path, (data, mode) in rewrites.items():
+                write_atomic(self.worktree / path, data, mode=mode)
             self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
-                           input_bytes="\0".join(added).encode("utf-8", "surrogateescape"))
+                           input_bytes="\0".join([*configs, *rewrites]).encode("utf-8", "surrogateescape"))
         written = [] if plan_only else [*[move.target for move in planned], *configs,
                                         *[path for path in edited if path not in moved_from]]
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
@@ -10710,12 +10763,14 @@ class Service:
         return replace(outcome, errors=[*outcome.errors, *outcome.unfinished]), judging
 
     def _held_by_records(self, state: DesiredState) -> tuple[dict[str, str], dict[str, str]]:
-        """The keys and the prefixes a draft may not declare, each with why (ADR-26.2.23): each key a Ledger is kept
-        under and each prefix it records, and each prefix a floor holds, as last fetched for `state`'s remote."""
+        """The keys and the prefixes a draft may not declare, each with why (ADR-26.2.23): each key a Ledger, or a copy of
+        one (ADR-1.2), is kept under and each prefix it records, and each prefix a floor holds, as last fetched for `state`'s
+        remote."""
         allocator = self.allocator(state)
         keys: dict[str, str] = {}
         prefixes: dict[str, str] = {}
-        for key, recorded in sorted(ledger.recorded_prefixes(self.git, allocator.local_view()).items()):
+        held = {**allocator.local_view(), **{key: copy.commit for key, copy in allocator.copies().items()}}
+        for key, recorded in sorted(ledger.recorded_prefixes(self.git, held).items()):
             keys[key] = f"{key} recorded by the ledger {ledger.ledger_ref(key)}"
             for prefix in recorded:
                 prefixes.setdefault(prefix, f"{prefix} recorded by the ledger {ledger.ledger_ref(key)}")

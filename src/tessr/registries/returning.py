@@ -47,8 +47,8 @@ def held_elsewhere(git: Git, state: DesiredState, registry: str) -> str | None:
     if not state.local_mode:
         return None
     ends = f"/{registry}"
-    held = sorted(name[len(ledger.FETCHED_PREFIX):-len(ends)] for name in git.refs(ledger.FETCHED_PREFIX)
-                  if name.endswith(ends))
+    held = sorted(name[len(ledger.FETCHED_PREFIX):-len(ends)] for name, oid in git.refs(ledger.FETCHED_PREFIX).items()
+                  if name.endswith(ends) and not ledger.copies(git, {registry: oid}))
     return held[0] if held else None
 
 

@@ -78,7 +78,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic, Rewrite,
                                  TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next, in_next,
-                                 key_in_next, listed_in_next, literal, name_in_next, operand, place_in_next, quoted, renaming, title_in_next)
+                                 is_utf8, key_in_next, listed_in_next, literal, name_in_next, operand, place_in_next, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
@@ -2380,7 +2380,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     if state.names is not None:
         key = state.names.key
         if key in view.refs:
-            heads[key] = ledger.require_head(git, key, view.refs[key])
+            heads[key] = ledger.require_head(git, key, view.refs[key], state.remote)
         else:
             try:
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
@@ -2639,7 +2639,7 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
     every name a tree declares is then unregistered."""
     key = state.names.key
     if key in refs:
-        return ledger.require_head(git, key, refs[key])
+        return ledger.require_head(git, key, refs[key], state.remote)
     return ledger.LedgerHead("", 0, key, (), None, prefixes=(state.names.prefix,), granted=(), projected=True)
 
 
@@ -2939,6 +2939,8 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
     path, the template's rendering, since a reader of the folder tells a record from the files beside it by its
     name alone."""
     recorded = registry.repo_path(entry.row.locator)
+    if not is_utf8(entry.path):
+        return portability_error(registry, entry.path)
     move = renaming(not isinstance(tree, WorktreeTree) or tree.tracked(entry.path), [entry.path, recorded])
     return Diagnostic("E-ENTRY-NAME", entry.path,
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "

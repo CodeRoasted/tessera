@@ -29,7 +29,7 @@ from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
-from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, operand
+from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
 from ..foundation.gitio import Git
 from ..foundation.landing import changes, commit_staged, free, named_file
 from . import history
@@ -1372,8 +1372,8 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     f"{command('tessr relink', [entry.entry_id, candidate or Blank(operand(registry.path) + '#<its new key>')])}; "
                     f"{_ending(entry.entry_id)}",
                     path=registry.path)
-    relink = command("tessr relink", [entry.entry_id, candidate or Blank("<its file>")])
-    if staged is not None:
+    relink = command("tessr relink", [entry.entry_id, candidate if candidate and is_utf8(candidate) else Blank("<its file>")])
+    if staged is not None and is_utf8(staged):
         index = changes(git)
         commit = f": {commit_staged(f'Move {entry.entry_id}')}" \
             if index.staged == {index.renamed.get(staged, path), staged} and not index.operation else ""

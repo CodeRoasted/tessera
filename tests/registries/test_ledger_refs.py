@@ -3,9 +3,11 @@ ref is judged only where it matters, and never fails the other registries."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
-from support.world import write_lf
+from support.world import EXAMPLE_REGISTRIES, write_lf
 
 
 def plant_stray(world, remote, ref: str) -> str:
@@ -55,14 +57,17 @@ def test_declared_non_ledger_ref_refuses_only_its_registry(world):
 
 
 def test_undeclared_ledger_past_initial_value_still_refused(world):
-    """The stray-ref tolerance does not weaken the rule: an undeclared ledger that owns numbers is refused."""
+    # refs: AC-129, ADR-1.2
+    """The stray-ref tolerance does not weaken the rule: a Registry declared, given a number, then dropped is refused."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "mint", "wip", "Item").code == 0
-    other = world.clone(remote, "other")
-    world.git(other, "fetch", "-q", "origin", "refs/tessera/alloc/wip:refs/tessera/copy")
-    world.git(other, "push", "-q", "origin", "refs/tessera/copy:refs/tessera/alloc/ghost")
-    result = world.tessr(clone, "setup", "converge", "--json")
-    assert result.code == 1, result.out
-    assert result.error()["code"] == "E-CONVERGE-REMOVED"
-    assert result.error()["location"] == "refs/tessera/alloc/ghost"
+    world.write_config(clone, re.sub(r"(?ms)^\[registries\.wip\].*?(?=^\[registries\.acceptance\])", "", EXAMPLE_REGISTRIES))
+    world.git(clone, "add", ".tessera")
+    world.git(clone, "commit", "-q", "-m", "wip is no longer declared")
+    world.git(clone, "push", "-q", "origin", "HEAD:main")
+    for repo in (clone, world.clone(remote, "other")):
+        result = world.tessr(repo, "setup", "converge", "--json")
+        assert result.code == 1, result.out
+        assert result.error()["code"] == "E-CONVERGE-REMOVED"
+        assert result.error()["location"] == "refs/tessera/alloc/wip"

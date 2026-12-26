@@ -6,6 +6,7 @@ nothing there. The reader ends his operation in every case."""
 from __future__ import annotations
 
 import re
+import shlex
 
 import pytest
 
@@ -40,14 +41,14 @@ def waits_then_lands(world, tmp_path, name: str, how: str, where: str = "") -> N
     assert done.code == 0, at.story()
     assert len([text for text in done.out.splitlines() if "next: " in text]) == 1, at.story()
     line = printed(done)
-    said = line.replace(f"cd {at.repo} && ", "")
+    said = line.replace(f"cd {at.repo.as_posix()} && ", "")
     assert said.startswith(first(how)), line
     own = re.findall(r"git commit -m \"[^\"]+\" -- ([^;&]+?)(?= && |; |$)", said)
     assert len(own) == said.count("git commit ") == 1, f"a commit that does not name its files: {line}"
     assert plain(own[0].split(" ")) == plain(ACTS[name].files), line
     if name != "draft-stop" and OPERATIONS[how].word != "rebase":  # git leaves the branch while it rebases
         assert ACTS[name].reads(said.removeprefix(first(how))), line
-    assert line.count(f"cd {at.repo} && ") == (len(commands(line)) if where else 0), line
+    assert line.count(f"cd {at.repo.as_posix()} && ") == (len(commands(line)) if where else 0), line
     end(at, how)
     ended = world.git(at.repo, "rev-parse", "HEAD")
     assert not {path for paths in at.commits() for path in paths} & set(ACTS[name].files), \
@@ -134,7 +135,7 @@ def test_an_act_refused_there_runs_once_the_operation_has_ended(world, tmp_path,
     argv = ACTS[name].argv(at)
     refused = at.tessr(*argv)
     [again] = commands(refused.err.splitlines()[-1].removeprefix("  next: "))
-    assert again == (f"cd {at.repo} && " if where else "") + "tessr " + " ".join(argv), at.story()
+    assert again == (f"cd {at.repo.as_posix()} && " if where else "") + "tessr " + " ".join(argv), at.story()
     end(at, how)
     ended = world.git(at.repo, "rev-parse", "HEAD")
     ran = at.run(again)
@@ -200,8 +201,8 @@ def test_each_way_out_of_a_merge_whose_file_is_damaged_keeps_its_readers_work(wo
     refused = at.tessr("check", "--tree", "staged")
     assert refused.code == 2 and "error[E-GIT]" in refused.err, at.story()
     line = refused.err.splitlines()[-1].strip().removeprefix("next: ")
-    assert line == (f"write in {git_dir / 'MERGE_HEAD'}, one on a line, the id of each commit that you were merging, which "
-                    f"{git_dir / 'MERGE_MSG'} names; to read an id, where that branch has not moved since: git rev-parse "
+    assert line == (f"write in {shlex.quote(str(git_dir / 'MERGE_HEAD'))}, one on a line, the id of each commit that you were merging, which "
+                    f"{shlex.quote(str(git_dir / 'MERGE_MSG'))} names; to read an id, where that branch has not moved since: git rev-parse "
                     "<the branch merged>; if you cannot find it, keep every file and let the next commit be no merge: git "
                     "merge --quit"), at.story()
     if way == "git merge --quit":
@@ -326,6 +327,7 @@ def test_the_operation_of_another_working_tree_holds_no_line_back(world, tmp_pat
     at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)
     linked = world.root / "linked"
     world.git(at.repo, "worktree", "add", "-q", "-b", "aside", str(linked))
+    world.clones.append(linked)
     begin(at, "merge")
     here = printed(ok(world.tessr(at.repo, *ACTS["horizon"].argv(at)), "horizon here"))
     there = printed(ok(world.tessr(linked, *ACTS["horizon"].argv(at)), "horizon in the linked working tree"))

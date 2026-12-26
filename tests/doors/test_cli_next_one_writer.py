@@ -171,7 +171,7 @@ def test_below_the_top_every_line_of_the_package_opens_each_command_with_the_top
     repo, painted = paint
     lines = whole_lines()
     assert len(lines) > 300 and sum(bool(commands(line)) for line in lines) > 150, "the premise: the texts are read"
-    opening = f"cd {repo} && "
+    opening = f"cd {repo.as_posix()} && "
     shown = painted(lines)
     assert len(shown) == len(lines)
     wrong = [f"{line!r}\n  printed {got!r}" for line, got in zip(lines, shown) if got != opened(line, opening)]
@@ -198,4 +198,4 @@ def test_at_the_top_every_line_of_the_package_is_printed_as_it_is(paint):
 def test_a_title_that_reads_as_a_command_is_no_command(paint, line, expected):
     # refs: AC-39, ADR-26.2.24.2
     repo, painted = paint
-    assert painted([line]) == [expected.replace("@", f"cd {repo} && ")]
+    assert painted([line]) == [expected.replace("@", f"cd {repo.as_posix()} && ")]
