@@ -12532,7 +12532,7 @@ class Service:
             return
         row = found.head.row(number)
         path = registry.repo_path(row.locator) if registry.kind == "directory" else row.locator.split("#", 1)[0]
-        last = (self.git.run("rev-list", "-1", state.coordinate, "--", path) if state.coordinate is not None
+        last = (self.git.run("rev-list", "-1", state.coordinate, "--", landings.literal(path)) if state.coordinate is not None
                 else None)
         landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
                                 "and restore again", fetches=True)
