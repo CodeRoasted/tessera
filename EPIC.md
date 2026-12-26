@@ -55,7 +55,7 @@ Nothing is open.
 
 ## Next step
 
-2026-12-26 04:34 UTC: both contracts are settled; the gate and the stray copy are repaired after their judges, then judged again; the last case of the unwritable names is joined to its tests.
+2026-12-26 05:06 UTC: both contracts are settled; the gate and the stray copy are repaired and run their tests, then their judges look again; the judge of the unwritable names looks at one last commit.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
