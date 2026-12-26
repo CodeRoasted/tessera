@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from support.view import ok
+from support.strangers import quoted
 from support.world import Result
 from support.world import write_lf as _write_lf
 
@@ -354,6 +355,21 @@ def test_a_citation_of_an_id_with_two_numbers_is_a_choice_and_nothing_rewrites_i
     for argv in (("fix",), ("sync",)):
         world.tessr(third, *argv)
         assert (third / "notes/c.md").read_text("utf-8") == f"See {two.draft}.\n", argv
+
+
+@pytest.mark.parametrize("title", ["Say; go", 'Say "go" now', "It: go", "\u201cGo\u201d now"], ids=["operator", "quotes", "colon", "typographic"])
+def test_the_choice_between_two_documents_names_the_one_whose_title_is_not_plain_by_its_id(world, title):
+    # refs: AC-625, AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.10
+    two = begun(world)
+    second(two, title=title)
+    third = world.clone(two.remote, "third")
+    write_lf(third / "notes/c.md", f"See {two.draft}.\n")
+    world.commit_all(third, "a citation")
+    validate(world, two.b)
+    ok(world.tessr(third, "system", "fetch"), "fetch")
+    said = world.tessr(third, "check").err
+    assert "  next: rewrite it as DEC-1 if it means \"Cache reads\"; or rewrite it as DEC-2 if it means the document of DEC-2\n" in said, said
+    assert f"DEC-2, {quoted(title)}" in said, said
 
 
 def test_two_rows_drafted_under_one_id_are_given_two_numbers(world):
