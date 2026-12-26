@@ -50,11 +50,13 @@ class Folder:
         self.path, self.fd, self.below, self.trees = path, fd, below, trees
         self.owner = (os.fstat(fd) if fd is not None and not below else self._stat("")).st_uid
 
-    def __del__(self, close: Callable[[int], None] = os.close) -> None:
+    def close(self, close: Callable[[int], None] = os.close) -> None:
         """`close` is bound here: the interpreter ends a module's names before the last folders."""
         if self.fd is not None:
             close(self.fd)
             self.fd = None
+
+    __del__ = close
 
     def at(self, name: str) -> str:
         """`name` in this folder, from `fd`."""

@@ -1408,7 +1408,7 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
     if action.kind == "create-directory":
         try:
-            ownfiles.make_folder(git.worktree, action.detail["path"])
+            ownfiles.entered(git.worktree, action.detail["path"], make=True).close()
         except OSError as exc:
             raise fail("E-CONVERGE-PATH", action.registry, "the storage directory cannot be created",
                        f"a directory at {action.detail['path']}", str(exc),

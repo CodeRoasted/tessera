@@ -34,10 +34,11 @@ RETRY_INTERVAL_SECONDS = 0.01
 PROVISIONAL_FILE = "provisional.json"
 
 
-OPEN: WeakValueDictionary[str, Any] = WeakValueDictionary()
+OPEN: WeakValueDictionary[str | tuple[int, str], Any] = WeakValueDictionary()
 """The folders whose files are named from the open folder, by path: the cache folder of each knowledge folder that this
 process reaches, judged (`walk.enter_cache`), for as long as the `Runtime` that keeps its files there; and a folder of the
-working tree while a file is written in it (`ownfiles`)."""
+working tree while a file is written in it (`ownfiles`), by the thread that writes too: it closes the folder after, and no
+other thread may hold it then."""
 
 
 TREE: list[str | None] = []
@@ -48,7 +49,8 @@ TREE: list[str | None] = []
 def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
     """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A
     refusal of the system names `path` whole."""
-    folder = OPEN.get(os.path.dirname(path)) if OPEN else None
+    above = os.path.dirname(path)
+    folder = (OPEN.get((threading.get_ident(), above)) or OPEN.get(above)) if OPEN else None
     if folder is None:
         yield path, None
         return

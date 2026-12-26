@@ -4,14 +4,14 @@ of the tree nor from the person who types the command, so whoever writes a branc
 link's end holds would be shown, or committed, as the clone's own.
 
 Here alone is it decided whether such a file may be read or written: `_end` follows the links of the folders on its path
-(`_walked`, which alone follows one), and refuses (`LeadsOut`) an end outside the working tree or in a git directory,
+(`walk.walk`), and refuses (`LeadsOut`) an end outside the working tree or in a git directory,
 whatever stands there and whether anything does; and a link in the place of the file itself, wherever that leads
 (`_follows`). A file is then opened at the end so found, never through a link of its folders again, and its last name is
 not followed there. Before a byte of it is read, the system is asked where the open file stands, or, where it does not
 say, the path is judged again.
 
 Every other file of the working tree that a command creates, replaces or deletes goes through here too, whoever named it
-(ADR-draft-32c1f8-13.2.6): `_entered` opens the folder it is in, refuses one that leads out, and the file is named from
+(ADR-draft-32c1f8-13.2.6): `entered` opens the folder it is in, refuses one that leads out, and the file is named from
 there."""
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import errno
 import io
 import os
 import stat
+import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -100,7 +101,7 @@ def _close(way: walk.Way, kept: walk.Folder | None = None) -> None:
     """Close the folders that `way` holds open, `kept` aside: a refusal keeps the frames it passed, and what they hold."""
     for folder in (way.at, *(link.folder for link in way.links)):
         if folder is not kept:
-            folder.__del__()
+            folder.close()
 
 
 def _folder(root: str, folder: str, opened: bool = False) -> tuple[walk.Way, bool]:
@@ -341,7 +342,7 @@ def text(worktree: Path, path: str) -> str | None:
     return None if data is None else io.TextIOWrapper(io.BytesIO(data), "utf-8").read()
 
 
-def _entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
+def entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
     """The folder `folder`, open, its links followed, made first with `make`; refused where it leads out. It is opened once,
     and judged by where it was opened. The caller closes it; every other folder on the way is closed here."""
     way = at = None
@@ -365,18 +366,19 @@ def _entered(worktree: Path, folder: str, make: bool) -> walk.Folder:
 
 @contextmanager
 def _spot(worktree: Path, path: str, make: bool = False) -> Iterator[tuple[Path, walk.Folder]]:
-    """Where `path` is created, replaced or deleted: its own name, in the folder it is in (`_entered`). For as long as the
+    """Where `path` is created, replaced or deleted: its own name, in the folder it is in (`entered`). For as long as the
     block lasts, the file is named from that open folder (`runtime.spot`), so that a link put in the folder's place since
     leads nothing out. A link at the file's own name is replaced, never followed (ADR-3)."""
     folder, _, name = path.rpartition("/")
-    at = _entered(worktree, folder, make)
+    at = entered(worktree, folder, make)
     spot = Path(worktree, path) if at.path == _plain(os.path.realpath(worktree), folder) else Path(at.path, name)
-    OPEN[os.path.dirname(spot)] = at
+    key = (threading.get_ident(), os.path.dirname(spot))
+    OPEN[key] = at
     try:
         yield spot, at
     finally:
-        OPEN.pop(os.path.dirname(spot), None)
-        at.__del__()  # now, not when the refusal that left the block is forgotten
+        OPEN.pop(key, None)
+        at.close()  # now, not when the refusal that left the block is forgotten
 
 
 def write(worktree: Path, path: str, data: bytes, mode: int | None = 0o644) -> None:
@@ -401,19 +403,13 @@ def create(worktree: Path, path: str, data: bytes) -> bool:
         return write_new(spot, data)
 
 
-def make_folder(worktree: Path, path: str) -> None:
-    """The folder `path`, made where it is not there, with those above it."""
-    _entered(worktree, path, make=True)
-
-
 def move(worktree: Path, source: str, target: str) -> None:
-    """The file `source` renamed to `target`, whose folders are made, and the folders that this leaves empty removed;
-    `FileExistsError`, and nothing moved, where something stands at `target`."""
+    """The file `source` renamed to `target`, whose folders are made; `FileExistsError`, and nothing moved, where something
+    stands at `target`."""
     with _spot(worktree, source) as (old, _), _spot(worktree, target, make=True) as (new, folder):
         if folder.stat(new.name) is not None:
             raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(new))
         rename(old, new)
-    prune(worktree, source.rpartition("/")[0])
 
 
 def remove(worktree: Path, path: str) -> None:
@@ -423,7 +419,7 @@ def remove(worktree: Path, path: str) -> None:
 
 
 def prune(worktree: Path, path: str) -> None:
-    """The folder `path` removed, then those above it, each that is left empty, up to the working tree's root."""
+    """The folder `path` removed, then those above it, each that is there and empty, up to the working tree's root."""
     while path:
         try:
             with _spot(worktree, path) as (spot, folder):
@@ -431,9 +427,10 @@ def prune(worktree: Path, path: str) -> None:
                     return
                 os.rmdir(folder.at(spot.name), dir_fd=folder.fd)
         except OSError as refusal:
-            if refusal.errno in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOTDIR, errno.ENOENT):
+            if refusal.errno in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOTDIR):
                 return
-            raise
+            if refusal.errno != errno.ENOENT:
+                raise
         path = path.rpartition("/")[0]
 
 

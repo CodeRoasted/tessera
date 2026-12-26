@@ -67,7 +67,7 @@ from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
-from ..foundation.runtime import Runtime, Unwritten, read_regular, regular, said, write_atomic
+from ..foundation.runtime import Runtime, Unwritten, no_room, read_regular, regular, said, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -75,6 +75,7 @@ from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_L
                                init_ask_refusal)
 from ..citations import naming
 from . import bounds as bounding
+from . import limits
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries.converge import NO_WORD
 from ..registries.granting import Given, LandedAbove, LandedNumbers, Taken, following
@@ -6546,7 +6547,6 @@ class Service:
             if directory.exists() and not directory.is_dir():
                 raise fail("E-CONVERGE-PATH", reg.key, "the storage path cannot be a directory",
                            f"a directory at {reg.path}", "a file", "move that file away or change the storage path")
-            ownfiles.make_folder(self.worktree, reg.path)
             path = reg.repo_path(f"{entry_id}.md")
             if not ownfiles.create(self.worktree, path, provisional_text(entry_id, title, reg)):
                 raise fail("E-MINT-EXISTS", path, "the provisional entry file already exists",
@@ -9824,7 +9824,7 @@ class Service:
         moved = state_from(documents, None, rewritten[REGISTRIES_FILE]).registries[key]
         tree, judgement = self._judged_in_worktree(state, registry)
         staged = {path: held for held, _, path in (record.decode("utf-8", "surrogateescape").partition("\t") for record in
-                  self.git.check("ls-files", "-s", "-z", "--", registry.path).stdout.split(b"\0") if record)}
+                  self.git.check("ls-files", "-s", "-v", "-z", "--", registry.path).stdout.split(b"\0") if record)}
         tracked = sorted(staged)
         broken = [entry.entry_id for entry in judgement.entries.values() if entry.state == UNBOUND]
         unregistered = [member for member in judgement.unregistered if registry.is_file or member in tracked]
@@ -9900,30 +9900,70 @@ class Service:
                               "next": AGENTS_NEXT if not plan_only and self._stale_agents() else None}, dirty)
 
     def _carry(self, planned: list[moving.Move], staged: dict[str, str]) -> None:
-        """Move the files `planned`, then tell the index, whose record of each, `staged`, goes to its new name as it is. A
-        step that fails puts back every file already moved."""
+        """Move the files `planned`, then tell the index, whose record of each in `staged`, its flag before it (`git ls-files
+        -s -v`), goes to its new name as it is. A step that fails puts back each file moved and removes the folders made; one
+        that cannot go back is named, with where it is. What the system refuses is `E-GIT`, in its words."""
         def carried(source: str, target: str, held: str) -> None:
-            if not held.startswith(SUBMODULE):
+            if not held.startswith(SUBMODULE, 2):
                 ownfiles.move(self.worktree, source, target)
-                return
-            ownfiles.make_folder(self.worktree, target.rpartition("/")[0])
-            self.git.check("mv", "--", source, target)
-            ownfiles.prune(self.worktree, source.rpartition("/")[0])
+            else:
+                ownfiles.entered(self.worktree, posixpath.dirname(target), make=True).close()
+                self.git.check("mv", "--", source, target)
+            ownfiles.prune(self.worktree, posixpath.dirname(source))
 
-        told = [(move, staged[move.source]) for move in planned if not staged[move.source].startswith(SUBMODULE)]
-        records = [f"0 {'0' * len(held.split()[1])}\t{move.source}\0" for move, held in told]
-        records += [f"{held}\t{move.target}\0" for move, held in told]
+        told = [(move, *staged[move.source].split(" ", 1)) for move in planned if not staged[move.source].startswith(SUBMODULE, 2)]
+        records = [f"0 {'0' * len(held.split()[1])}\t{move.source}\0" for move, _, held in told]
+        records += [f"{held}\t{move.target}\0" for move, flag, held in told if flag == "H"]
+        # note: git flags a file that its index holds, so a file with a flag goes there first, as an argument.
+        flagged = [arg for move, flag, held in told if flag != "H"
+                   for arg in ("--cacheinfo", f"{','.join(held.split()[:2])},{move.target}")]
+        if flagged:
+            flagged = ["--add", "--replace", *flagged]
+            for option, flags in ("--skip-worktree", "Ss"), ("--assume-unchanged", "hs"):  # git heeds the first no more after the second
+                flagged += [option, *(f"./{move.target}" for move, flag, _ in told if flag in flags)]
+        begun: dict[moving.Move, int] = {}
         try:
             for move in planned:
+                begun[move] = os.lstat(self.worktree / move.source).st_ino
                 carried(move.source, move.target, staged[move.source])
             if records:
-                self.git.check("update-index", "-z", "--index-info",
+                self.git.check("update-index", "-z", *flagged, "--index-info",
                                input_bytes="".join(records).encode("utf-8", "surrogateescape"))
-        except BaseException:
-            for move in reversed(planned):
-                with contextlib.suppress(OSError, TesseraError):  # what never moved is not at its target
+        except BaseException as refused:
+            at, left = move, {}
+            for move in reversed(begun):
+                try:
                     carried(move.target, move.source, staged[move.source])
-            raise
+                except (OSError, TesseraError):  # one that never moved too: it stands at its source
+                    left[move] = begun[move]
+                with contextlib.suppress(OSError, TesseraError):
+                    ownfiles.prune(self.worktree, posixpath.dirname(move.target))
+            places = self._places() if left else {}
+            left = {move: places.get(inode) for move, inode in left.items() if places.get(inode) != move.source}
+            if isinstance(refused, FileExistsError):
+                refused = _occupied([at.target])
+            elif isinstance(refused, OSError) and (left or limits.refusal(refused) is None and not no_room(refused)):
+                refused = fail("E-GIT", at.source, f"the system refuses the move of this file to {at.target}",
+                               "a file of the disk, in folders that this account can write", said(refused),
+                               "fix that cause, or bring back the file that a sparse checkout leaves out, then run the "
+                               "command again")
+            if left and isinstance(refused, TesseraError):
+                refused = TesseraError([*refused.diagnostics, *(Diagnostic(
+                    "E-GIT", move.source, "this file was moved, and could not be put back", f"a file at {move.source}",
+                    f"it is at {place}" if place else "it is nowhere in the working tree",
+                    f"put it back at {operand(move.source)}, then run the command again")
+                    for move, place in left.items())])
+            raise refused
+
+    def _places(self) -> dict[int, str]:
+        """Where the file or folder of each inode stands in the working tree."""
+        found: dict[int, str] = {}
+        for at, folders, files in os.walk(self.worktree):
+            for name in (*folders, *files):
+                with contextlib.suppress(OSError):
+                    found[os.lstat(os.path.join(at, name)).st_ino] = Path(at, name).relative_to(self.worktree).as_posix()
+            folders[:] = [name for name in folders if name != ".git"]
+        return found
 
     def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s
