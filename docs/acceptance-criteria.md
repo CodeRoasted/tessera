@@ -17617,8 +17617,9 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 
 - `notes.md`, whose third line is 1,000 `>` then ` see ADR-1`: `tessr check` exits 1 with one finding, `E-CHECK-DEPTH`
-  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items inside one another`, and its `next:` `nest
-  it less, or, if nothing in the file should cite, list it in citations.exclude and land that change on main first`.
+  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items, images, or parentheses of a link
+  destination, inside one another`, and its `next:` `nest it less, or, if nothing in the file should cite, list it in
+  citations.exclude and land that change on main first`.
   `tessr brief ADR-1` exits 0 and lists `notes.md:3` among its citers. `tessr brief ADR-2`, `tessr find adr <word>` and
   `tessr mint adr "<title>"` exit 0.
 - The same line with `* ` 600 times, and with `> * ` 300 times, gives the same finding and the same answers.
@@ -17631,11 +17632,15 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 - An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. In a file that
   `citations.debt` lists it is an error. A file that `citations.exclude` or `citations.history` matches gives no
   finding.
-- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
-  in its text is a Citation as before.
+- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, an id in
+  its text is a Citation as before, and the file is refused `E-CHECK-DEPTH` at the line where the link begins. It is
+  refused too where the 33 are never closed, and not where `<` and `>` enclose them.
 - Of 33 images on one line, the text of each holding the next, the 32 inner ones are judged as images. The outermost,
-  whose text holds 32 inside one another, is no image and no link: its target is not judged, and an id in its text is a
-  Citation as before. Of 34, so are the two outermost.
+  whose text holds 32 inside one another, is no image and no link: its target is not judged, an id in its text is a
+  Citation as before, and the file is refused `E-CHECK-DEPTH` at the line where that image begins. Of 34, so are the two
+  outermost, with one finding.
+- With `ADR-999` between two backticks, the first of them in what is past the limit of images, then of parentheses,
+  `check` exits 1.
 
 ## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
 
@@ -17678,6 +17683,12 @@ And:
   configuration declare one path, and where they list one file in `include`. Of three on `docs/adr`, `a`, `b` and `c`,
   the findings are two, at the path of `b` and at that of `c`, each naming `a`. A fourth inside `docs/adr` adds one,
   which names `a`.
+- **A long heading.** Below `## ` and 1,000 `a` in the file of `ADR-1`, the section `### b` has the Address `ADR-1.`,
+  255 `a` and `.b`, and `#` with 1,000 `a` in a link names the heading. A second such heading has the 255 `a` then `-2`,
+  and one of 1,000 `1` has `h` then 254 `1`. A heading whose slug has 255 characters is addressed as before. In a file
+  of `4n` bytes that is one heading of half of them, then `### b1`, `### b2` and so on, the `check --json` of a note
+  that cites sections it lacks, and what `check` writes under `.git/tessera`, are at most 5 times those for `n`. So they
+  are with a declared label in the place of the heading, and a label of 256 characters is none.
 - With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
   `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
   1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
@@ -17722,6 +17733,8 @@ brief ADR-1` exits 0 unless the clause says otherwise.
 - An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
+- Each key of `.tessera/registries.toml` given in turn a list, a table, a number, a boolean and a string that it does
+  not take: `check`, `brief` and `status` are refused, with `E-CONFIG-SCHEMA` at that key.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
   `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
   refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
@@ -17733,13 +17746,38 @@ A test makes the reader of markdown raise an error for `bad.md` alone, inside th
 and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` and in `good.md`.
 
 - `tessr check` exits 2. It prints `E-ENGINE-INTERNAL` at `bad.md:1:1` and the `E-CITE-UNKNOWN` of `other.md`.
-- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md` with the reason on standard
-  error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
+- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md: <the error>; this answer
+  leaves it out` on standard error. Its `--json` holds `"unread_files": [{"path": "bad.md", "commit": null, "reason":
+  "<the error>"}]`. With no such file, no answer holds the key. Of many such requests at once, each answer holds it.
 - `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
 - `tessr fix`, `tessr sync` and `tessr draft stop` with a draft to settle, `tessr registry move`, `tessr registry
-  migrate`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and `retire --name` of a
-  declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write no file, and no
-  Ledger moves.
+  migrate`, `tessr setup detect`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and
+  `retire --name` of a declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write
+  no file, and no Ledger moves. So do the acts on a name, at `docs/lexicon.md`, where that file is the one that fails.
+  `tessr adopt` of documents and `tessr setup converge`, which read no citation, go on.
+- **What was asked does not matter.** A read that would be refused with `bad.md` sound, such as `tessr brief` of a word
+  that names nothing, gives the same refusal and the notice.
+- **An older version.** The reader fails on a version of a file that the Judged tree does not hold: of `citer.md` in the
+  old tip of a rebase, an amend or a squash; of `citer.md` in the base; of the names file, and of a File registry's
+  file, in a landed commit. `check`, with `--was` too, `brief`, `status`, `find` and `mint` have the exit code, the
+  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the next clause. Each
+  command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
+  not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
+  five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+- **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
+  file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
+  converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
+  nothing, and `next:` is `move the horizon past it: tessr setup horizon <C>`. `tessr init` exits 0 with that refusal as
+  `notice[ledger]`. Once that line is run and landed, `tessr setup converge` starts the Ledger. With `counter_start = 8`
+  landed too, the first `tessr mint jobs` gives `JOB-8`.
+  - It is so for a directory Registry where one of the two documents that stated a number, before and after its gap,
+    fails. Where any other deleted document fails, the Ledger starts, and its number stays taken.
+  - With the Ledger there and the file failing at the Default branch's tip, `tessr mint jobs` and `tessr ledger reset
+    jobs --plan` are refused so on a branch where the file reads. `next:` is `commit a version of docs/jobs.md that reads
+    on main, then run the command again`. A mint in another Registry goes on. So it is with the names file and `tessr
+    ledger reset` of the Global registry, at the tip of any branch.
+- **The hooks.** After a rebase, a squash and a merge, each hook prints the notice for `bad.md`, and for the old version
+  of it.
 - With `bad.md` in `citations.debt` and in an item of the ignore list, `check` gives neither `E-DEBT-STALE` nor
   `E-IGNORE-STALE` for it.
 - **The hook.** With `bad.md` committed and unchanged, a commit of another file is refused: `tessr system pre-commit`
