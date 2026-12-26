@@ -401,11 +401,11 @@ def test_a_history_that_the_remote_does_not_give_whole_proves_nothing(world, how
     fh.nothing_runs(world, [shim], "tessr fix")
 
 
-@pytest.mark.parametrize("does", ["err", "halve"])
+@pytest.mark.parametrize("does", ["err", "halve", "clip"])
 def test_each_git_process_of_the_read_that_exits_0_with_no_whole_answer_leaves_the_rewrite_unproved(world, does):
     # refs: AC-draft-17c682-2, ADR-33.2.6.2, ADR-33.2.6.3
-    """`err`: its words hold a line `error:` that names an object, as git's do of one it cannot read. `halve`: half of its
-    answer is lost. A process that gives no answer to halve does its work, and that run proves the rewrite."""
+    """`err`: its words hold a line `error:` that names an object, as git's do of one it cannot read. `halve`, `clip`: half
+    of its answer, or its end, is lost. A process that gives no such answer does its work, and that run proves the rewrite."""
     scopes = followed(world, [moved(SECOND)])
     world.git(scopes.pub_remote, *PARTIAL, "true")
     shim, kept = fh.shimmed(world, scopes), Kept(world, scopes)
@@ -563,7 +563,9 @@ def test_a_history_made_to_cost_proves_nothing_within_the_bounds_of_memory_and_t
         started = time.monotonic()
         found = world.tessr(scopes.priv, "fix")
         seconds = time.monotonic() - started
-    assert memory.peak < 500, f"the engine held {memory.peak:.0f} MB: exit {found.code}: {found.out}{found.err[:2000]}"
+    assert max(memory.engine, memory.git) < 500, (
+        f"the engine held {memory.engine:.0f} MB, and {memory.git_said[:300]} {memory.git:.0f} MB, in {seconds:.1f} s: "
+        f"exit {found.code}: {found.out}{found.err[:2000]}")
     unproved(found, 1)
     assert seconds < fh.READ_SECONDS, f"it answered after {seconds:.1f} s"
     assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
@@ -575,7 +577,7 @@ def test_a_history_made_to_cost_proves_nothing_within_the_bounds_of_memory_and_t
 def fixing(world, scopes: Scopes, shim: Shim) -> subprocess.Popen:
     """`tessr fix` started, once the process of its read that `shim` stops has started."""
     running = subprocess.Popen([sys.executable, "-m", "tessr", "fix"], cwd=scopes.priv, env=world.env,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     world.doors.append(running)
     deadline = time.monotonic() + WAIT_SECONDS
     while not shim.acted and running.poll() is None and time.monotonic() < deadline:
