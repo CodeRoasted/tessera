@@ -18,7 +18,8 @@ NOT_PLAIN = {
     "typographic-quote": "One\u201d two", "modifier-quote": "One\u02ba two", "modifier-colon": "One\u02d0 two",
     "full-width-semicolon": "One\uff1b two", "full-width-dollar": "One\uff04two", "full-width-quote": "One\uff02 two",
     "no-break-space": "One\u00a0two", "wide-space": "One\u3000two", "emoji": "One \U0001f600", "escape": "A\x1b[1mb",
-    "bell": "A\x07b", "c1-control": "A\u009bb", "line-separator": "A\u2028b", "direction": "A\u202eb"}
+    "bell": "A\x07b", "c1-control": "A\u009bb", "line-separator": "A\u2028b",
+    "paragraph-separator": "A\u2029b", "joiner": "A\u200db", "direction": "A\u202eb"}
 PRINTED_AS_IT_IS = ("no-break-space", "emoji")
 
 
@@ -144,7 +145,7 @@ def test_the_words_for_plain_titles_are_those_of_the_criteria_before(world):
 # -- any title ---------------------------------------------------------------------------------------------------------------------------
 
 PIECES = ['"', "\\", "`", "$(", ")", "$HOME", ";", "; ", "&&", " && ", "||", " | ", ": ", '": ', "' ", "'", "#", " # ", ">owned", "<",
-          "tessr fix", "mv a b", 'if you meant "', "\x1b[2J", "\x07", "\u009b", "\u2028", "\u202e", "\u00a0", "\u201c", "\uff1b",
+          "tessr fix", "mv a b", 'if you meant "', "\x1b[2J", "\x07", "\u009b", "\u2028", "\u202e", "\u200b", "\u00a0", "\u201c", "\uff1b",
           "é", "日", "!", "!!", "%s", "~", "*", "?", "=", "\\n", "\\\""]
 MARK = "Zqx"
 """What every random title holds, so that no word of it goes unseen."""

@@ -1,6 +1,6 @@
-"""Texts that a stranger wrote and Tessera prints (ADR-draft-32c1f8-13.2.10): which are plain, how the others are written, a
-`next:` read as a shell reads it, and the fixture of AC-640 made again and again in one clone with other titles or
-another file's name."""
+"""Texts that a stranger wrote and Tessera prints (ADR-draft-32c1f8-13.2.10): which are plain, how the others are
+written, a `next:` read as a shell reads it, and the fixture of AC-640 made again and again in one clone with other
+titles or another file's name."""
 
 from __future__ import annotations
 
@@ -36,8 +36,9 @@ def is_plain(text: str, title: bool = True) -> bool:
 
 
 def is_printed(char: str) -> bool:
-    """Whether `char` is printed as it is, a no-break space included."""
-    return char.isprintable() or char == "\u00a0"
+    """Whether `char` is printed as it is: no control or format character, no separator of lines or paragraphs, and no byte
+    of a name that is no UTF-8."""
+    return unicodedata.category(char) not in ("Cc", "Cf", "Cs", "Zl", "Zp")
 
 
 def escaped(text: str) -> str:
@@ -146,6 +147,14 @@ class Bench:
         self.git("push", "-q", "-f", "origin", "main")
         self.git("switch", "-q", "topic")
         return old
+
+    def brought_back(self, wrong: dict[str | bytes, str], right: dict[str | bytes, str]) -> str:
+        """`topic` writes `wrong`, corrects it to `right` in its merge of `main`, then commits another file: O. A rebase
+        that drops the merge brings the lines of `wrong` back."""
+        self.forked(notes=wrong)
+        self.git(*UNHOOKED, "merge", "-q", "--no-ff", "--no-commit", "main")
+        self.commit(right)
+        return self.commit({"other.md": "Not cited.\n"})
 
     def squashed(self, *argv, **options) -> str:
         """`forked`, then the squash on `main`, staged, no hook run."""
