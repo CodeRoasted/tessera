@@ -17,7 +17,7 @@ from pathlib import Path
 ERRORS = "tessr.foundation.errors"
 HELPERS = ("operand", "file_operand", "command", "flagged", "adoption", "renaming", "declaration", "quoted", "in_next",
            "pattern_in_next", "file_in_next", "key_in_next", "files_in_next", "listed_in_next", "branch_in_next", "name_in_next",
-           "title_in_next", "toml_in_next", "place_in_next")
+           "title_in_next", "toml_in_next", "place_in_next", "label_in_next")
 """The functions of `foundation/errors.py` that make a value fit for a `next:`: `tests/foundation/test_errors_nexts.py` calls
 each on texts of every kind. Any other that gives a text writes it for a message, or as it is."""
 FORMS = frozenset({"operand", "quoted"})

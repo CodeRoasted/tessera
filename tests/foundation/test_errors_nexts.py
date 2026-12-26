@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import functools
 import gc
+import json
+import re
 import shlex
 import textwrap
 import time
@@ -166,7 +168,7 @@ TYPED = {"operand": errors.operand, "quoted": errors.quoted, "file_operand": err
 
 def test_each_helper_that_the_reader_trusts_is_one_of_those_below():
     # refs: ADR-26.2.24.14
-    assert sorted(HELPERS) == sorted([*BESIDE, *QUOTED, *TYPED])
+    assert sorted(HELPERS) == sorted([*BESIDE, *QUOTED, *TYPED, "label_in_next"])
 
 
 @pytest.mark.parametrize("name", [*BESIDE, *QUOTED])
@@ -177,6 +179,23 @@ def test_a_helper_of_the_words_gives_one_word_bare_a_plain_text_quoted_and_no_ot
     assert [write(text) for text in SEVERAL] == [f'"{text}"' for text in SEVERAL]
     said = {text: write(text) for text in (*ODD, *UNSEEN)}
     assert not [text for text, words in said.items() if MARK in words or not words.strip('"<>') or not words.isprintable()], said
+
+
+def test_the_label_of_a_field_stands_between_its_own_marks_where_it_is_plain():
+    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    """Its author copies it, so no quote bounds it: the schema admits 32 letters, digits, spaces, `'` and `-`."""
+    admitted = ["Done when", "Owner", "A", "It's A-1", "A" + "b" * 31]
+    declared = json.loads((ROOT / "src/tessr/config/schema/tessera-config-15.json").read_text("utf-8"))
+    pattern = next(held["name"]["pattern"] for held in objects(declared) if {"name", "value", "cites"} <= held.keys())
+    refused = [text for text in (*ODD, *UNSEEN, "Owner:** now **", "A" * 33) if "''" not in text]  # two apostrophes: admitted, not plain
+    assert all(re.search(pattern, text) for text in admitted) and not any(re.search(pattern, text) for text in refused)
+    assert [errors.label_in_next(text) for text in admitted] == [f"**{text}:**" for text in admitted]
+    assert {errors.label_in_next(text) for text in (*ODD, *UNSEEN, "Owner:** now **", "It''s")} == {"the field named above"}
+
+
+def objects(held: object) -> list[dict]:
+    inner = list(held.values()) if isinstance(held, dict) else held if isinstance(held, list) else []
+    return [*([held] if isinstance(held, dict) else []), *(each for part in inner for each in objects(part))]
 
 
 @pytest.mark.parametrize("name", TYPED)

@@ -10724,7 +10724,7 @@ On the names fixture of scopes AC-434 describes, `pub` fetched, a markdown file 
 `pub::TERM-1` (the number of `Ledger`), `pub::TERM-<n>` of `Old name` and `pub::TERM-99`, never granted:
 - each is refused `E-CITE-NAME-NUMBER`, exit 1, in both files, located at the whole token, and no other code is given
   there;
-- their `next:` lines are `write the name pub::Ledger in its place`, `write the name pub::New name in its place` and
+- their `next:` lines are `write the name "pub::Ledger" in its place`, `write the name "pub::New name" in its place` and
   `write the words you mean: a name is never cited by a number`;
 - `tessr fix --plan` proposes no rewrite for them;
 - with `pub` not fetched, each is an unverified foreign Address, no finding.
@@ -12573,7 +12573,7 @@ On the find fixture of AC-496:
 - `tessr find adr --where 'Status'`, `--where '!Status'`, `--where 'state = active'` and `--where 'superseded-by'`
   each exit 0;
 - `tessr find adr --where 'Status is accepted'` exits 1 with `E-FIND-WHERE`, its `next:` naming the three forms;
-- `tessr find adr --section 7` exits 1 with `E-FIND-SECTION`, its `next:` naming `1 Context` and `2 Decision`; and
+- `tessr find adr --section 7` exits 1 with `E-FIND-SECTION`, its `next:` naming `"1 Context"` and `"2 Decision"`; and
   `tessr find adr --section Decision` and `tessr find adr --section 2` print the same answer;
 - `tessr find glossary --depth 0` exits 1 with `E-FIND-SECTION`, its `next:` saying that a row is one node;
 - each of these refusals is printed with the engine having read no document's text: the test counts the reads of
