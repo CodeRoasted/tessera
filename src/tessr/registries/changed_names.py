@@ -546,10 +546,10 @@ class ChangedNames:
         return (f"if {name} is a new document: {self.renamed(name, chosen=True)}; if it is {self._id(first)} rewritten: "
                 f"{self.renamed(turn.moved[first], chosen=True)}")
 
-    def _renames(self, path: str) -> str:
-        """The command that renames the file at `path`, up to its new name."""
+    def _renames(self, path: str, now: str | None = None) -> str:
+        """The command that renames the file at `path`, up to its new name; `now`, the name that the line gave it before."""
         tree = self.judgement.tree
-        return renaming(not isinstance(tree, WorktreeTree) or tree.tracked(path), operand(path))
+        return renaming(not isinstance(tree, WorktreeTree) or tree.tracked(path), operand(path) if now is None else now)
 
     def _put_over(self, turn: Turn) -> int | None:
         """The active entry whose file the one moved document of `turn` replaced, a new version or a mistake that only
@@ -577,7 +577,8 @@ class ChangedNames:
         while (path := turn.moved[owner[free]]) != first:
             acts.append(f"{self._renames(path)} {operand(free)}")
             free = path
-        return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)} && git mv <that new name> {operand(free)}"
+        acts.append(f"{self._renames(first, now='<that new name>')} {operand(free)}")
+        return f"{'' if chosen else 'to put the names back: '}{' && '.join(acts)}"
 
     def _obstacle(self, turn: Turn) -> str | None:
         """Why no `relink` lines can bind every entry of `turn` to its document, None when they can."""

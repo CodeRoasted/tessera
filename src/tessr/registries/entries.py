@@ -350,10 +350,18 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     another entry's document, by the record, or because the Ledger or a line has there another whose document no file here
     is known to be, and no history here ever held its own there."""
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
-    blobs = tree.blobs(judgement.candidates)
+
+    def its_own(number: int, blob: str | None) -> bool:
+        return blob is not None and (recorded.holds(number, blob) or recorded.has_title(number, recorded.title(blob)))
+
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
-    strange = {number: path for number, path in judgement.edited(bound).items() if not judgement.as_recorded(number, path)
-               and not recorded.holds(number, blobs[path]) and not recorded.has_title(number, recorded.title(blobs[path]))}
+    held = CommitTree(git, "HEAD", tree.commit).listed(registry.path) if tree.commit is not None else {}
+    unproven = {number: path for number, path in bound.items() if not its_own(number, held.get(path))}
+    if not unproven:
+        return frozenset()
+    blobs = tree.blobs(judgement.candidates)
+    strange = {number: path for number, path in judgement.edited(unproven).items() if not judgement.as_recorded(number, path)
+               and not its_own(number, blobs[path])}
     if not strange:
         return frozenset()
     trees = [tree, *([CommitTree(git, DEFAULT, default)] if default is not None else [])]
@@ -374,9 +382,6 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     tips = [tip for tip in dict.fromkeys((default, tree.commit)) if tip is not None]
     if any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
         return frozenset()
-
-    def its_own(number: int, blob: str) -> bool:
-        return recorded.holds(number, blob) or recorded.has_title(number, recorded.title(blob))
 
     def known(number: int) -> bool:
         """Whether a file of the tree is known for the document of the entry, by the record or by the history of its place."""
