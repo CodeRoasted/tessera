@@ -1440,7 +1440,7 @@ class Allocator:
         return replace(head, names=names, rows=tuple(
             ledger.Row(row.number, ledger.RELEASED, "", "") if row.number in freed else row for row in head.rows
             if not freed.get(row.number)), drafts=tuple(
-                line for line in head.drafts if int(line[1].rpartition("-")[2]) not in freed))
+                line for line in head.drafts if ledger.number_given(line[1]) not in freed))
 
     def kept(self, head: ledger.LedgerHead) -> dict[str, int]:
         """The numbers that this write gave in a commit whose other numbers were taken, by place: they stand on `head`, so the

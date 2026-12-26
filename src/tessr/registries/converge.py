@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, in_next, key_in_next, operand, renaming, toml_in_next
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, flagged, in_next, key_in_next, operand, renaming, toml_in_next
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -1155,7 +1155,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
     floors = {prefix: floor.counter for prefix, floor in held.items()}
     held_already = sorted(key for key in starting.word.typed if key in heads or key in local_ledgers)
     if held_already:
-        again = " ".join(f"--new-ledger {key}" for key in held_already)
+        again = " ".join(flagged("--new-ledger", key) for key in held_already)
         raise fail("E-CLI-USAGE", "--new-ledger", f"{', '.join(held_already)} already has its ledger, and --new-ledger "
                    "starts a missing one", "a registry with no ledger", ", ".join(held_already),
                    f"run it again without {again}")
