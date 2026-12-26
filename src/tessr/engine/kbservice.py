@@ -146,13 +146,13 @@ def _ambiguous(argument: str, candidates: list[str], what: str) -> TesseraError:
     order of scope bytes, with no title and no state, so the bytes are the same whatever each part shows."""
     return fail(AMBIGUOUS, argument, f"{argument} is {what} several parts of this knowledge base declare, so it names "
                 "none of them alone", "a scoped argument, <scope>::" + argument, ", ".join(candidates),
-                "ask again with one of: " + listed_in_next(candidates, "candidate", str))
+                "ask again with one of: " + listed_in_next(candidates, "candidate"))
 
 
 def _no_part(scope: str, scopes: list[str]) -> TesseraError:
     """`E-KB-NO-PART` (ADR-38.2.4): a scope no part has, naming the parts' scopes."""
     return fail(NO_PART, scope, f"no part of this knowledge base has the scope {scope}", "the scope of a part, one of "
-                + ", ".join(scopes), sent(scope), "name a part by its scope: " + listed_in_next(scopes, "scope", str))
+                + ", ".join(scopes), sent(scope), "name a part by its scope: " + listed_in_next(scopes, "scope"))
 
 
 def _declares_address(graph: Imported, argument: str) -> bool:
@@ -468,7 +468,7 @@ class KnowledgeService:
             served = self._served
             imported = [serving for serving in served.parts if serving.file == known]
         return {"imported": [self._part(serving) for serving in imported], "lasts": "until the engine stops",
-                "next": f"put the file in {self.folder.as_posix()} to keep it",
+                "next": f"put the file in {operand(self.folder.as_posix())} to keep it",
                 "coordinate": imported[0].graph.stamp["commit"] if imported else None,
                 "knowledge_base": self.knowledge_base(imported)}
 

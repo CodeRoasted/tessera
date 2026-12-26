@@ -78,7 +78,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic, Rewrite,
                                  TesseraError, adoption, branch_in_next, command, file_in_next, files_in_next, in_next,
-                                 listed_in_next, literal, name_in_next, operand, quoted, renaming, title_in_next)
+                                 key_in_next, listed_in_next, literal, name_in_next, operand, quoted, renaming, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, changes as index_changes, commit_staged, land, named_file, stage, under_way
 from ..foundation.runtime import held_clone_id, regular
@@ -480,7 +480,7 @@ class Outcome:
         if first is not None:
             cleared, branch = self.snapshot.state.cleared, self.snapshot.state.default_branch
             out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {}),
-                            **({} if branch_in_next(branch, str) == branch else {"branch": branch})}
+                            **({} if in_next(branch, "") else {"branch": branch})}
         if self.unfinished:
             out["unfinished"] = [error.to_json() for error in self.unfinished]
         if self.adopts:
@@ -754,11 +754,11 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
         out.append("the global registry")
     out.extend(f"the {table} table" for table in COORDINATE_TABLES if desired.get(table) != judged.get(table))
     shared = sorted(set(before) & set(after))
-    out.extend(f"the document form of registry {key}" for key in shared
+    out.extend(f"the document form of registry {key_in_next(key)}" for key in shared
                if before[key].get("document") != after[key].get("document"))
-    out.extend(f"the check_links of registry {key}" for key in shared
+    out.extend(f"the check_links of registry {key_in_next(key)}" for key in shared
                if before[key].get("check_links", True) != after[key].get("check_links", True))
-    out.extend(f"the shape of registry {key}" for key in shared if before[key].get("shape") != after[key].get("shape"))
+    out.extend(f"the shape of registry {key_in_next(key)}" for key in shared if before[key].get("shape") != after[key].get("shape"))
     return out
 
 
@@ -827,9 +827,9 @@ def split_parts(middle: str, changes: list[str], desired: dict[str, dict[str, An
     first = [change for change in changes if lands_first(_changed_key(change), was, now)]
     rest = [change for change in changes if change not in first]
     ahead, after = keys_of(first), keys_of(rest)
-    parts = [(f"the change to {listed_in_next(first, 'key', str)}", ahead)] if first else []
+    parts = [(f"the change to {listed_in_next(first, 'key')}", ahead)] if first else []
     parts.append((middle, differ - ahead - after))
-    return parts + ([(f"the change to {listed_in_next(rest, 'key', str)}", after)] if rest else [])
+    return parts + ([(f"the change to {listed_in_next(rest, 'key')}", after)] if rest else [])
 
 
 def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, ...], Any]) -> bool:
@@ -1700,7 +1700,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                      for path in tight}
             changes = [change for change in _bump_changes(desired, documents[REGISTRIES_FILE]) if change not in named]
             if changes:
-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {listed_in_next(changes, 'key', str)}", frozenset())]
+                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
                 return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
                     False, None
             bumped = own(commit, branch)
@@ -1854,7 +1854,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
                     if was.get(path) != flat.get(path) and path not in MODE_KEYS)
     moving = f"the move to remote {remote}" if remote else "the move to Local mode"
     if others:
-        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {listed_in_next(others, 'key', str)}", frozenset())]
+        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {listed_in_next(others, 'key')}", frozenset())]
         return [Diagnostic("E-CHECK-DECLARE", REGISTRIES_FILE,
                            f"the judged tree makes {moving} and also changes {', '.join(others)}", f"{moving} alone",
                            f"{moving} beside a change to {', '.join(others)}",
@@ -1874,7 +1874,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
         return [Diagnostic("E-CONFIG-SOURCE", f"{REGISTRIES_FILE}#project.default_branch",
                            f"{moving} names another default branch than the remote's HEAD", old.default_branch,
                            str(now["project"].get("default_branch")),
-                           f"set project.default_branch to {branch_in_next(old.default_branch, quoted)}, the branch "
+                           f"set project.default_branch to {branch_in_next(old.default_branch, quotes=True)}, the branch "
                            f"{head_in_next(old.remote)} names", path=REGISTRIES_FILE)]
     return old
 
@@ -1962,7 +1962,7 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
         if tree.kind in ("index", "worktree") and not in_hook():
             landed = f"commit it, then push it: {landed}"
     elif where.on_default:
-        landed = f"commit it on {branch_in_next(refused.branch, operand)}, which lands it"
+        landed = f"commit it on {branch_in_next(refused.branch)}, which lands it"
     else:
         landed = land("it", refused.remote, refused.branch)
     return replace(tightened(state, documents, tight, kind), repair=replace(repair, next=landed))
@@ -2236,7 +2236,7 @@ def _refusal(exc: TesseraError, drafting: bool = False) -> Undecided:
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         adopted = ("adopt the renamed file: tessr adopt <renamed file> --plan" if drafting else
                    "converge and adopt the renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
-        remedy = f"rename {file_in_next(first.location, operand)} to a name stating no number and land it, then {adopted}"
+        remedy = f"rename {file_in_next(first.location)} to a name stating no number and land it, then {adopted}"
         return Undecided(found, remedy, remedy, wrapped=(first,))
     return Undecided(found, first.next, first.next, wrapped=(first,))
 
@@ -2257,17 +2257,17 @@ def _unadopted(registry: Registry, member: str, drafting: bool) -> Undecided:
                          f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: {adopts}",
                          f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
                          f"land the declaration, {then}",
-                         bump=f"take {file_in_next(registry.path if registry.is_file else member, operand)} out of the tree and land the schema bump; then put it back: if it is no record of "
+                         bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back: if it is no record of "
                          f"{registry.key}, exclude it ({excluded}); if it is: {adopts}")
     if registry.is_file:
         return Undecided(found, adopts,
                          f"land the declaration without the unnumbered rows of {registry.path}, or with each row "
                          f"stating its number; {then}",
-                         bump=f"take the unnumbered rows of {file_in_next(registry.path, operand)} out of the tree and land the schema bump; then put them back "
+                         bump=f"take the unnumbered rows of {file_in_next(registry.path)} out of the tree and land the schema bump; then put them back "
                          f"and adopt them: {adopts}")
     return Undecided(found, adopts,
                      f"land the declaration without {member}, or with a name stating its number; {then}",
-                     bump=f"take {file_in_next(registry.path if registry.is_file else member, operand)} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
+                     bump=f"take {file_in_next(registry.path if registry.is_file else member)} out of the tree and land the schema bump; then put it back and adopt it: {adopts}")
 
 
 def _uncited(entry_id: str, location: str, drafting: bool = False) -> Undecided:
@@ -3027,7 +3027,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
     relink = command("tessr relink", [entry.entry_id, member], "--now")
     if not landed_pending(git, index, registry, entry.row, state.coordinate):
         return relink, ""
-    this, other = "row" if registry.is_file else "file", in_next(entry.member, "", operand)
+    this, other = "row" if registry.is_file else "file", in_next(entry.member, "")
     return (f"if {entry.entry_id} is this {this}: {relink}; if {entry.entry_id} is {other or f'the {this} it is bound to'}: "
             f"{_unnumbered(registry, entry.entry_id, 'this')}, then adopt it: tessr adopt <its path> --plan",
             "" if other else f"; {entry.entry_id} is bound to {literal(entry.member)}")
@@ -3388,7 +3388,7 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         taken = [(member, entry.path) for member in members if not registry.is_file and member in bound
                  and (entry := judgement.entries[bound[member]]).resolves]
         if taken:
-            renames = " and of ".join(f"{file_in_next(member, operand)}, whose place {in_next(place, 'another file', operand)} takes,"
+            renames = " and of ".join(f"{file_in_next(member)}, whose place {in_next(place, 'another file')} takes,"
                                        for member, place in taken)
             out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
                                                "then make this change again")
@@ -3400,10 +3400,10 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         if not alone:
             continue
         if registry.is_file:
-            rows = [in_next(registry.locator(member)[1:], "", str) for member in alone]
+            rows = [in_next(registry.locator(member)[1:], "") for member in alone]
             noun, them = ("row", "it") if len(alone) == 1 else ("rows", "them")
             change = (f"this change without the {noun} {', '.join(rows) if all(rows) else 'named above'} of "
-                      f"{file_in_next(registry.path, operand)}")
+                      f"{file_in_next(registry.path)}")
             said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
             out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
                                         land(change, where.remote, where.branch, adopt, said))
@@ -6111,7 +6111,7 @@ def stale_debt(state: DesiredState, tree: Tree, listed: list[tuple[str, int, int
         out.append(Diagnostic("E-DEBT-STALE", _debt_at(line, column),
                               f"{path}{STALE_LISTED} and holds no finding counted as debt",
                               "a file that holds debt", found, next_action.replace("{path}", file_in_next(
-                                  path, None if next_action.startswith("{path}") else quoted), 1), path=REGISTRIES_FILE))
+                                  path, quotes=not next_action.startswith("{path}")), 1), path=REGISTRIES_FILE))
     return out
 
 

@@ -777,7 +777,7 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
 
 def _template_in_next(registry: Registry) -> str:
     source, parts = registry.template.source, registry.template.template.parts
-    return pattern_in_next(f'"{source}"' if " " in source else source, [part for part in parts if isinstance(part, str)],
+    return pattern_in_next(source, [part for part in parts if isinstance(part, str)],
                            "its registry's file_name")
 
 

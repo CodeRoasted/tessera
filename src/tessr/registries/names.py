@@ -596,7 +596,7 @@ def bound_titles(state: DesiredState, judgement: NamesJudgement) -> dict[str, tu
             if (bound.number == row.number and bound.state == ACTIVE and bound.name not in registry.names
                     and (bound.name == registry.title or not listed)):
                 out[bound.name] = (f"{REGISTRIES_FILE}:{line}:{start + 1}",
-                                   f"list it in names to keep it{in_next(bound.name, '', lambda name: f" (names = [{quoted(name)}])")}, or retire it: "
+                                   f"list it in names to keep it{f" (names = [{said}])" if (said := in_next(bound.name, "", quotes=True)) else ""}, or retire it: "
                                    f"tessr retire --name {quoted(bound.name)} --plan")
     return out
 

@@ -1672,23 +1672,33 @@ def _repeated(text: str) -> bool:
     return True
 
 
-def in_next(text: str, otherwise: str, form: Callable[[str], str] | None = None) -> str:
-    """`text`, the name of a file, of a branch or a declared name, in the words of a `next:`, beside its commands: as `form`
-    writes it, by default between double quotes where it holds a space; `otherwise` where it is not plain."""
+_NO_WORD = re.compile("[ ,?'()&]")
+"""What no single word holds: a plain text with one of these is bounded by its quotes, or its reader takes it for ours."""
+
+
+def in_next(text: str, otherwise: str, quotes: bool = False) -> str:
+    """`text`, a value that data gives, in the words of a `next:`, of a notice or of a door's instructions, beside their
+    commands: as it is where it is one word, else between double quotes, or always so with `quotes`; `otherwise` where it
+    is not plain."""
     text = as_written(text)
-    if not _repeated(text):
+    return pattern_in_next(text, [text], otherwise, quotes)
+
+
+def pattern_in_next(shown: str, literals: Iterable[str], otherwise: str, quotes: bool = False) -> str:
+    """`in_next` of `shown`, made from a template or a syntax of the configuration, whose braces are ours, which is plain where
+    each of its `literals` is."""
+    if not all(map(_repeated, literals)):
         return otherwise
-    return form(text) if form is not None else f'"{text}"' if " " in text else text
+    return f'"{shown}"' if quotes or _NO_WORD.search(shown) else shown
 
 
-def pattern_in_next(shown: str, literals: Iterable[str], otherwise: str) -> str:
-    """`shown`, made from a template or a syntax of the configuration, whose braces are ours, where each of its `literals` is
-    plain, else `otherwise`."""
-    return shown if all(map(_repeated, literals)) else otherwise
+def file_in_next(path: str, quotes: bool = False) -> str:
+    return in_next(path, "the file named above", quotes)
 
 
-def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:
-    return in_next(path, "the file named above", form)
+NAMED_CLONE = "which its answers name as clone"
+"""What stands for the folder of a clone, from the one above it, that is not plain: an outer repository names the folder of
+its submodule."""
 
 
 def key_in_next(key: str) -> str:
@@ -1697,28 +1707,28 @@ def key_in_next(key: str) -> str:
 
 
 def files_in_next(paths: Iterable[str]) -> str:
-    return listed_in_next(paths, "file", operand)
+    return listed_in_next(paths, "file")
 
 
-def listed_in_next(names: Iterable[str], what: str, form: Callable[[str], str] | None = None) -> str:
+def listed_in_next(names: Iterable[str], what: str) -> str:
     """`names`, each a `what`, in the words of a `next:`: each as `in_next` writes it, or one word for all of them where one
     is not plain."""
-    named = [in_next(name, "", form) for name in names]
+    named = [in_next(name, "") for name in names]
     return ", ".join(named) if all(named) else f"the {what}{'' if len(named) == 1 else 's'} named above"
 
 
-def branch_in_next(branch: str, form: Callable[[str], str] | None = None) -> str:
-    return in_next(branch, "the branch named above", form)
+def branch_in_next(branch: str, quotes: bool = False) -> str:
+    return in_next(branch, "the branch named above", quotes)
 
 
 def name_in_next(name: str) -> str:
     """A declared name in the words of a `next:`, always between double quotes."""
-    return in_next(name, "the name above", quoted)
+    return in_next(name, "the name above", quotes=True)
 
 
 def title_in_next(title: str, otherwise: str) -> str:
     """`in_next` of a title, which always stands between double quotes and has a length to keep."""
-    return in_next(title, otherwise, quoted) if len(as_written(title)) <= TITLE_LENGTH else otherwise
+    return in_next(title, otherwise, quotes=True) if len(as_written(title)) <= TITLE_LENGTH else otherwise
 
 
 def literal(text: str) -> str:

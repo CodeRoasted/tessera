@@ -45,7 +45,7 @@ from .refusal import refused
 from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, command as suggested, file_in_next, in_next, operand
 
 OUT = "merged.kb.zip"
 LINKED = "link"
@@ -207,9 +207,8 @@ def _by_bytes(text: str) -> bytes:
 def rename_key(part: Placed) -> str:
     """The trust file's table that renames `part` (ADR-38.2.2): its file's, or its file's part by the scope it holds
     there."""
-    if part.piece.scope is None:
-        return f'[files."{part.file}"]'
-    return f'[files."{part.file}".parts.{part.piece.scope}]'
+    parts = "" if part.piece.scope is None else f".parts.{part.piece.scope}"
+    return f"[files.{in_next(part.file, '"<its name>"', quotes=True)}{parts}]"
 
 
 def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
@@ -318,16 +317,16 @@ def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
                                      f"scope {written}, whose repository had no fingerprint when {part.where} was "
                                      f"exported, so the citation has no target, and {written} names the part of "
                                      f"{named.where}", f"the fingerprint of scope {written} in {part.where}'s stamp",
-                                     "none", f"create the fingerprint in the repository of {named.where}: tessr "
-                                     f"system identity; then, in the repository of {part.where}, fetch it: tessr "
+                                     "none", f"create the fingerprint in the repository of {file_in_next(named.where)}: tessr "
+                                     f"system identity; then, in the repository of {file_in_next(part.where)}, fetch it: tessr "
                                      f"system fetch; then export that part again: tessr kb export "
-                                     f"{part.stamp['view']['name']} --policy <its policy file>")
+                                     f"{operand(part.stamp['view']['name'])} --policy <its policy file>")
             if named is not None and named not in targets:
                 raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
                                      f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "
                                      f"scope {written}, which names the part of {named.where}, not its target",
                                      f"the part of fingerprint {wanted}", f"{named.where}, fingerprint "
-                                     f"{named.fingerprint}", f"rename the part of {named.where} in the trust file, so "
+                                     f"{named.fingerprint}", f"rename the part of {file_in_next(named.where)} in the trust file, so "
                                      f"{written} names no other part than {written}'s target")
             if citation["verdict"] != VERIFIED:
                 continue
@@ -559,7 +558,8 @@ def command(args: argparse.Namespace, folder: Path) -> int:
         raise refused("E-CLI-USAGE", out.as_posix(), "the merged file would be written inside the knowledge folder, where "
                       "the next merge and the engine would read it as an input", "a path outside "
                       f"{folder.as_posix()}", out.as_posix(),
-                      f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
+                      "write it outside the folder: " + suggested(
+                          "tessr kb merge", [folder.as_posix()], "--out <a path outside it>"))
     trust_path = folder / TRUST_FILE
     try:
         trust_bytes = trust_path.read_bytes()

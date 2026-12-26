@@ -261,7 +261,7 @@ MISSING_LABEL = "a heading lacks a required label"
 def _label_in_next(rule: LabelRule, entry_id: str) -> str:
     """The label of `rule` as a heading of `entry_id` holds it, empty where a `next:` does not repeat its syntax."""
     literals = [part for part in parse_syntax(rule.syntax) if isinstance(part, str)]
-    return pattern_in_next(f'"{render_label(rule, "<label>", entry_id)}"', literals, "")
+    return pattern_in_next(render_label(rule, "<label>", entry_id), literals, "", quotes=True)
 
 
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:

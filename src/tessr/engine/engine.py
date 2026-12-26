@@ -697,12 +697,12 @@ class Engine:
             raise TesseraError(Diagnostic(
                 "E-MCP-CLIENT", location, f'client "{client}" may not use the MCP door of this repository',
                 f'an [mcp] table whose clients hold "{client}"', "no [mcp] table",
-                f'add an [mcp] table with clients = ["{in_next(client, '<its name>', str)}"] to {REGISTRIES_FILE} on the default branch{fetch}'))
+                f'add an [mcp] table with clients = [{in_next(client, '"<its name>"', quotes=True)}] to {REGISTRIES_FILE} on the default branch{fetch}'))
         declared = ", ".join(policy.clients) if policy.clients else "no client (clients is empty)"
         raise TesseraError(Diagnostic(
             "E-MCP-CLIENT", location, f'client "{client}" may not use the MCP door of this repository',
             f"one of {declared}", client or "no client name",
-            f'add "{in_next(client, '<its name>', str)}" to [mcp] clients in {REGISTRIES_FILE} on the default branch{fetch}'))
+            f'add {in_next(client, '"<its name>"', quotes=True)} to [mcp] clients in {REGISTRIES_FILE} on the default branch{fetch}'))
 
     def gate(self, method: str, path: str, door: str, client: str) -> None:
         """A door request's refusals, before it is dispatched or queued: the hint door's read-only rule (ADR-22); the

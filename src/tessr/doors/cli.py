@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, in_next, literal, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -1390,7 +1390,7 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
                    "check, system hint or system mcp", f"tessr {command}",
-                   f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
+                   f"cd {file_operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
     return located
 
 
@@ -2492,7 +2492,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            where = "" if payload["phase"] == "tree" else f", on an up-to-date {branch_in_next(payload['branch'], operand)} with nothing uncommitted"
+            where = "" if payload["phase"] == "tree" else f", on an up-to-date {branch_in_next(payload['branch'])} with nothing uncommitted"
             lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
         lines += [f"no command puts back {visible(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]

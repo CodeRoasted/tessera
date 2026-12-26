@@ -17,7 +17,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, key_in_next, operand, quoted
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, key_in_next, operand
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_operation, folder_documents, free, land,
                                   literal, uncommitted)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
@@ -1112,7 +1112,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                         report("E-CONFIG-SCHEMA", path + ("cites",), "S10", "cites lists the Global registry's key, "
                                "and a name is cited by writing it: cites judges addresses alone",
                                "the keys of declared registries", describe(global_key),
-                               f"remove {in_next(global_key, 'the key named above', quoted)} from cites")
+                               f"remove {in_next(global_key, 'the key named above', quotes=True)} from cites")
                     for position, cited in enumerate(cites):
                         if isinstance(cited, str) and cited not in declared and cited != global_key:
                             sem(path + ("cites", position), "S10", "`cites` names no declared registry",
@@ -1918,8 +1918,8 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
         elif error.location == f"{REGISTRIES_FILE}#project" and "default_branch" in error.message and not remote:
             error = replace(error, location=f"{REGISTRIES_FILE}#project.default_branch",
                             next=f"to move to remote {_remote_in_next(name)}, set allocator.remote = "
-                                 f"{_remote_in_next(name, quoted)} in the same commit; to stay in Local mode, restore "
-                                 f"default_branch = {branch_in_next(str(pointers[0]), quoted)} under [project]")
+                                 f"{_remote_in_next(name, quotes=True)} in the same commit; to stay in Local mode, restore "
+                                 f"default_branch = {branch_in_next(str(pointers[0]), quotes=True)} under [project]")
         out.append(error)
     return out
 
@@ -2130,8 +2130,8 @@ def remote_empty(git: Git, remote: str) -> bool:
                                                                      read_as_cloned(git, remote))
 
 
-def _remote_in_next(remote: str, form: Callable[[str], str] | None = None) -> str:
-    return in_next(remote, "the remote named above", form)
+def _remote_in_next(remote: str, quotes: bool = False) -> str:
+    return in_next(remote, "the remote named above", quotes)
 
 
 def missing_remote_next(remote: str, configured: tuple[str, ...]) -> str:
@@ -2671,7 +2671,7 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
         return (f"if you are moving to remote {_remote_in_next(remote)}, change allocator.remote and remove project.default_branch in "
                 f"one commit; to undo the change, {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
-            f"{branch_in_next(branch, quoted)} in one commit; to undo the change, {undo}")
+            f"{branch_in_next(branch, quotes=True)} in one commit; to undo the change, {undo}")
 
 
 def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,

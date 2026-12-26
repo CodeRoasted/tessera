@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .errors import visible
+from .errors import NAMED_CLONE, in_next, visible
 from .wire import NAMED_CLONES, SEARCHED
 
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
@@ -88,7 +88,7 @@ def shown_as(item: dict[str, Any]) -> str:
     """How the note and the notice name an item: a global entry by its name in double quotes, an ambiguous span by its
     candidates, any other by its address."""
     if item.get(GLOBAL):
-        return f'"{item["title"]}"' if item.get("title") is not None else ""
+        return titled(item["title"]) if item.get("title") is not None else ""
     if item.get("class") == AMBIGUOUS:
         return f'{item["span"]}, one of {", ".join(item["candidates"])}'
     return item["address"]
@@ -106,12 +106,17 @@ def cut_title(title: str, limit: int = TITLE_BYTES) -> tuple[str, bool]:
     return data[:end].decode("utf-8") + ELLIPSIS, True
 
 
+def titled(title: str) -> str:
+    """`title` between the double quotes that bound it, each of its own written as a single one."""
+    return '"' + title.replace('"', "'") + '"'
+
+
 def item_line(item: dict[str, Any]) -> str:
     """`- <address> "<title>" (<why>)`; a global entry's `- "<name>" (<why>)`, by its why alone when no row of the tree
     declares it."""
     parts = [shown_as(item)]
     if item.get("title") is not None and not item.get(GLOBAL):
-        parts.append(f'"{item["title"]}"')
+        parts.append(titled(item["title"]))
     if item.get("why"):
         parts.append(f"({item['why']})")
     return "- " + visible(" ".join(part for part in parts if part))
@@ -124,8 +129,8 @@ def _not_shown(count: int) -> str:
 def header(clone: str | None = None) -> str:
     """The note's header; read from the folder above its clone, it names the clone, `clone`'s path from the folder
     (ADR-37.2.3)."""
-    return HEADER if clone is None else HEADER.replace(NAMES, f"{NAMES}, in the Tessera clone {clone} below this folder",
-                                                       1)
+    return HEADER if clone is None else HEADER.replace(NAMES, f"{NAMES}, in the Tessera clone "
+                                                       f"{in_next(clone, NAMED_CLONE)} below this folder", 1)
 
 
 def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0, clone: str | None = None) -> str | None:
@@ -199,13 +204,13 @@ def _line(matches: list[dict[str, Any]], shown: dict[int, str], groups: dict[str
           unresolved: list[str] = (), partial: str | None = None) -> str:
     count = f"{len(matches)} relevant"
     if shown:
-        items = "; ".join(f'"{label}"' if matches[index].get(GLOBAL) else f'{matches[index]["address"]} "{label}"'
+        items = "; ".join(titled(label) if matches[index].get(GLOBAL) else f'{matches[index]["address"]} {titled(label)}'
                           for index, label in sorted(shown.items()))
         more = len(matches) - len(shown)
         count += f": {items}" + (f" (+{more} more)" if more else "")
     parts = [count] if matches else []
     if groups:
-        parts.append("did you mean " + ", ".join(f'{", ".join(addresses)} (for "{span}")'
+        parts.append("did you mean " + ", ".join(f'{", ".join(addresses)} (for {titled(span)})'
                                                   for span, addresses in groups.items()))
     if unresolved:
         parts.append("not resolved: " + ", ".join(unresolved))
@@ -302,6 +307,11 @@ REMOTE_BYTES = 32
 """The most bytes of UTF-8 a remote's name takes in the session's fetch's note and notice (ADR-22.2.5)."""
 
 
+def _named(name: str, limit: int, otherwise: str = ELLIPSIS) -> str:
+    """The folder of a clone or a remote's name as the words of a `next:` write it (`in_next`), cut at `limit`."""
+    return in_next(name, otherwise).replace(name, cut_title(name, limit)[0])
+
+
 def session_output(clones: list[str] | None, remote: str | None = None) -> dict[str, Any]:
     """Claude Code's `SessionStart` answer at a folder that is no Tessera clone (ADR-37.2.5): what lies below it, one
     clone, several, or none read past the search's bound (`clones` None), as a note for the agent, `additionalContext`,
@@ -309,21 +319,19 @@ def session_output(clones: list[str] | None, remote: str | None = None) -> dict[
     named, so the note stays within `MAX_BYTES`; the notice holds at most `NOTICE_BYTES`, the one clone's name cut
     further until it fits. `remote`, given for the one clone, names the remote its session's fetch fetches from
     (ADR-22.2.5): the fetch's note follows the folder's after one space, and the notice joins both (`_reading`)."""
-    clones = None if clones is None else [visible(clone) for clone in clones]
-    remote = None if remote is None else visible(remote)
     if clones is None:
         context = ("tessr: this folder is no Tessera clone, and the search for one below it stopped at "
                    f"{SEARCHED} entries. tessr and its MCP door read none here: run tessr inside the project's clone.")
         message = "tessr: no Tessera clone read here, the folder is too wide"
     elif len(clones) == 1:
-        name = cut_title(clones[0], NAME_BYTES)[0]
+        name = _named(clones[0], NAME_BYTES, NAMED_CLONE)
         context = (f"tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, {name}, "
                    "and every path they print is relative to this folder.")
         if remote is not None:
             context += " " + _fetching_note(remote)
         message = _reading(clones[0], remote)
     else:
-        names = ", ".join(cut_title(clone, NAME_BYTES)[0] for clone in clones[:NAMED_CLONES])
+        names = ", ".join(_named(clone, NAME_BYTES, "<its folder>") for clone in clones[:NAMED_CLONES])
         more = len(clones) - NAMED_CLONES
         context = (f"tessr: this folder is no Tessera clone, and {len(clones)} lie below it: {names}"
                    f"{f' (+{more} more)' if more > 0 else ''}. tessr and its MCP door read none of them here: run "
@@ -340,13 +348,13 @@ def _reading(clone: str, remote: str | None = None) -> str:
     `…` 86, so the cut ends."""
     clone_limit, remote_limit = NAME_BYTES, REMOTE_BYTES
     while True:
-        line = f"tessr: reading the Tessera clone {cut_title(clone, clone_limit)[0]}, below this folder"
-        cut = None if remote is None else cut_title(remote, remote_limit)[0]
+        line = f"tessr: reading the Tessera clone {_named(clone, clone_limit)}, below this folder"
+        cut = None if remote is None else _named(remote, remote_limit)
         if cut is not None:
             line += f"; fetching its ledgers from {cut}"
         if len(line.encode("utf-8")) <= NOTICE_BYTES:
             return line
-        if cut is not None and cut != ELLIPSIS:
+        if cut is not None and remote_limit:
             remote_limit -= 1
         else:
             clone_limit -= 1
@@ -356,12 +364,12 @@ def _fetching_note(remote: str) -> str:
     """The session's fetch said to the agent (ADR-22.2.5), the remote by its name cut at `REMOTE_BYTES`, never its
     URL."""
     return ("tessr: this clone lacks ledgers; tessr is fetching them from its remote "
-            f"{cut_title(remote, REMOTE_BYTES)[0]} in the background. Until that ends, the prompt hint names no "
+            f"{_named(remote, REMOTE_BYTES)} in the background. Until that ends, the prompt hint names no "
             "address of their registries and says so.")
 
 
 def fetching_output(remote: str) -> dict[str, Any]:
     """Claude Code's `SessionStart` answer in a clone whose session's fetch the engine queued (ADR-22.2.5): one note
     for the agent and one notice for the user, the remote by its name cut at `REMOTE_BYTES`, never its URL."""
-    return {"systemMessage": f"tessr: fetching this clone's ledgers from {cut_title(remote, REMOTE_BYTES)[0]}",
+    return {"systemMessage": f"tessr: fetching this clone's ledgers from {_named(remote, REMOTE_BYTES)}",
             "hookSpecificOutput": {"hookEventName": SESSION_EVENT, "additionalContext": _fetching_note(remote)}}

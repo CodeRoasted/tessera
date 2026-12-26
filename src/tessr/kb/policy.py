@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .refusal import refused as kb_refused
-from ..foundation.errors import TesseraError, in_next, key_in_next, literal, name_in_next, quoted
+from ..foundation.errors import TesseraError, in_next, key_in_next, literal, name_in_next
 
 SCHEMA = 1
 POLICIES = ("block", "remove", "allow", "redact")
@@ -178,7 +178,7 @@ class Selection:
                 unpadded = f"{match['prefix']}-{match['number']}{match['section'] or ''}"
                 raise refused(view.name, f"{key} {literal(string)}", "an address is written with its number unpadded, "
                               "as a citation writes it; an entry's folder name is no address", "an address",
-                              found(string), f"write {in_next(unpadded, 'the address unpadded', quoted)} in its place")
+                              found(string), f"write {in_next(unpadded, 'the address unpadded', quotes=True)} in its place")
             if match["section"] and key == "include":
                 raise refused(view.name, f"{key} {literal(string)}", "a view includes registries, entries and names, never a "
                               "section", "a registry key, an entry or a name", found(string),
@@ -192,11 +192,11 @@ class Selection:
             if scope not in declared:
                 raise refused(view.name, f"open {literal(scope)}", "no scope the configuration declares",
                               "a declared scope", ", ".join(sorted(declared, key=str.encode)) or "no declared scope",
-                              f"take {in_next(scope, 'the scope named above', quoted)} out of open, or declare the scope")
+                              f"take {in_next(scope, 'the scope named above', quotes=True)} out of open, or declare the scope")
             if not declared[scope]:
                 raise refused(view.name, f"open {literal(scope)}", "the scope is declared judged = false, so no citation "
                               "of it is judged and open would keep none", "a judged scope", "judged = false",
-                              f"take {in_next(scope, 'the scope named above', quoted)} out of open")
+                              f"take {in_next(scope, 'the scope named above', quotes=True)} out of open")
         everything = any(kind == "everything" for kind, _ in included)
         return Selection(
             view,

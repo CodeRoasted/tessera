@@ -111,7 +111,7 @@ def _refusal(worktree: Path, path: str) -> LeadsOut:
     except OSError:
         leads = "a link"
     if link == path and f"{path}/" != FOLDER:
-        name = file_in_next(path, operand)
+        name = file_in_next(path)
         return LeadsOut(Diagnostic(
             "E-ENGINE-UNREACHABLE", path, "this file is a link, and tessr reads and writes no file of its own through one",
             "a file, not a link", f"{path} is {leads}",

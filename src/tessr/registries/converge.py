@@ -621,7 +621,7 @@ def declaring_table(key: str, head: ledger.LedgerHead) -> str:
     `[global]`, with its `key` unless the default, for the global registry's ledger, else `[registries.<key>]`, which
     holds the registry's storage."""
     if head.binds_names:
-        return "[global]" + ("" if key == GLOBAL_KEY else f' with key = "{in_next(key, '<the key named above>', str)}"')
+        return "[global]" + ("" if key == GLOBAL_KEY else f" with key = {in_next(key, '"<the key named above>"', quotes=True)}")
     return f"[registries.{key_in_next(key)}]"
 
 

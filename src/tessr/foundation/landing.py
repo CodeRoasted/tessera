@@ -25,7 +25,7 @@ def land(what: str, remote: str, branch: str, then: str = "", said: str = AGAIN,
     """The landing of `what` on the default branch `branch`, a step in words from another branch, then the command line
     `then`, after `said`. With a remote the landing is made there, so `then` opens with the fetch that brings it
     (ADR-26.2.24.2), unless it reads the default branch only once it has fetched it itself (`fetches`)."""
-    landing = f"land {what} on {branch_in_next(branch, operand)} {'(merge or pull request)' if remote else '(merge or cherry-pick)'}"
+    landing = f"land {what} on {branch_in_next(branch)} {'(merge or pull request)' if remote else '(merge or cherry-pick)'}"
     return f"{landing}, {said}: {then if fetches else after_fetch(remote, then)}" if then else landing
 
 

@@ -183,17 +183,17 @@ def _no_registry(rows: list[dict[str, Any]], message: str, found: str, path: boo
 
 def _declared(text: str) -> str:
     """A field's name or value in the words of a `next:`."""
-    return in_next(text, "<one named above>", str)
+    return in_next(text, "<one named above>")
 
 
 def _field_text(rule: dict[str, Any], name: Callable[[str], str] = str) -> str:
     """A declared field as a refusal names it: its name, its kind, then its values or the registries it cites; each name and
     value as `name` writes it."""
-    said = f"{name(rule['name'])} ({rule['value']}"
+    said = f"{name(rule['name'])} ({name(rule['value'])}"
     if rule["values"]:
         said += f": {', '.join(map(name, rule['values']))}"
     if rule["cites"]:
-        said += f", cites {', '.join(rule['cites'])}"
+        said += f", cites {', '.join(map(name, rule['cites']))}"
     return said + ")"
 
 
@@ -579,7 +579,7 @@ def _sections(asked: list[str], row: dict[str, Any], slugs: str) -> tuple[Sectio
             named = ", ".join(sections)
             raise _refused("E-FIND-SECTION", f"{row['registry']} declares no section {selector}",
                            f"one of its declared sections, since its headings are closed: {named}", sent(selector),
-                           f"write --section with a declared section: {listed_in_next(sections, 'section', str)}")
+                           f"write --section with a declared section: {listed_in_next(sections, 'section')}")
         out.append(Section(selector, None))
     return tuple(out)
 
