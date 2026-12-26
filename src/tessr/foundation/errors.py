@@ -1598,8 +1598,8 @@ _DOCUMENT = ("text", "table_header")
 
 def shown_answer(answer: Any, field: str = "") -> Any:
     """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path or
-    a name, and what is to be typed `worded`, before anything escapes a name in it. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
-    itself."""
+    a name, and what is to be typed `worded`, before anything escapes a name in it. The text of a document that a brief shows
+    is as it is written, and the JSON form prints the answer itself."""
     if isinstance(answer, str):
         if answer.isprintable() or isinstance(answer, _Shown):
             return answer
