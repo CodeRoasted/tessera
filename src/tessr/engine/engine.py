@@ -288,12 +288,13 @@ def _converge(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
 
 def _fix(engine: Engine, body: dict[str, Any]) -> Callable[[], Any]:
     """`tessr fix`'s judgement, given what its last answer asked for once that is read (`Engine.dispatch`)."""
-    was, proofs = _was("/v1/fix", body), None
+    was = _was("/v1/fix", body)
+    given: dict[str, foreign_history.Proofs] = {}
 
     def job() -> Any:
-        nonlocal proofs
-        answer = engine.service.fix(body["plan"], body.get("paths"), *was, proofs=proofs)
-        proofs = answer if isinstance(answer, foreign_history.Proofs) else None
+        answer = engine.service.fix(body["plan"], body.get("paths"), *was, **given)
+        if isinstance(answer, foreign_history.Proofs):
+            given["proofs"] = answer
         return answer
     return job
 
