@@ -573,13 +573,13 @@ class Imported:
     # -- the prompt hint -------------------------------------------------------------------------------------------
 
     def _named(self) -> list[dict[str, Any]]:
-        """The Global entries' lines, in number order."""
+        """The Global entries' lines, in number order; a card's holds no names."""
         return [node for node in self.part.nodes if node["parent"] is None and self.is_global(node["address"])]
 
     def bound_names(self) -> list[tuple[str, str]]:
         """Each name or alias a Global entry's row declares that its Ledger binds to it and has not released, with
         that Entry's Address: the line's `names` (`hints.own_entries`)."""
-        return [(name, node["address"]) for node in self._named() for name in node["names"]]
+        return [(name, node["address"]) for node in self._named() for name in node.get("names") or ()]
 
     def name_keys(self) -> list[tuple[str, str, str | None]]:
         """Each name the hint's name class reads (ADR-22, ADR-23.2.1): a name of a bound Global entry's line that its
@@ -591,7 +591,7 @@ class Imported:
             if node["state"] != BOUND:
                 continue
             ended = {item["name"] for item in node.get("ended") or ()}
-            keys += [(name, node["address"], node["title"]) for name in node["names"]
+            keys += [(name, node["address"], node["title"]) for name in node.get("names") or ()
                      if name not in ended and shape_refusal(name, prefixes) is None]
         return keys
 

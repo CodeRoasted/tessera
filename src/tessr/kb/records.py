@@ -104,7 +104,7 @@ def proved(held: Held | Piece, name: str) -> None:
         for line in _lines(held, "citations.jsonl"):
             _held_to(line, _CITATION, "citations.jsonl")
             root, to, linked = texts.get(line["root"]), line["to"], line["kind"] == "link"
-            if root is None or linked and to is not None and to not in texts or \
+            if root is None or not root[2] or linked and to is not None and to not in texts or \
                     not linked and line["scope"] in stamp["view"]["open"] and line["scope"] not in stamp["scopes"]:
                 raise ValueError(f"citations.jsonl names in {line['root']} what the file does not hold")
             _cut(held.members[TEXT], root, line["within"])
@@ -116,9 +116,10 @@ def _lines(held: Held | Piece, member: str) -> list[Any]:
     return [parsed(line) for line in held.members[member].splitlines() if line]
 
 
-def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[str, tuple[int, int] | None]:
-    """Where the text of its root stands in `text.md` for each node of the part, by its Address, None for one of no text; each
-    root's after the one before. A node that has a text has the path of its file."""
+def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[str, tuple[int, int, bool] | None]:
+    """Where the text of its root stands in `text.md` for each node of the part, by its Address, and whether the root has a
+    path, as a retired one has none; None for one of no text. Each root's text is after the one before, and a node with a line
+    has a path."""
     text, texts, end = held.members[TEXT], {}, 0
     text.decode("utf-8")
     for line in _lines(held, "nodes.jsonl"):
@@ -138,23 +139,23 @@ def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[st
             texts[address] = texts[parent]
             within = [line["within"]]
         else:
-            if row.get("global") and line.get("names") is None or \
-                    {item["name"] for item in fields} - {rule["name"] for rule in row["declared"]["fields"]}:
-                raise ValueError(f"nodes.jsonl gives {address} no names, or a field that its registry does not declare")
+            if {item["name"] for item in fields} - {rule["name"] for rule in row["declared"]["fields"]}:
+                raise ValueError(f"nodes.jsonl gives {address} a field that its registry does not declare")
             at = line.get("text_at")
-            texts[address] = None if at is None else (at, at + line.get("text_bytes", MOST))
+            texts[address] = None if at is None else (at, at + line.get("text_bytes", MOST), line["path"] is not None)
             if at is not None:
                 _cut(text, (end, len(text)), [at - end, texts[address][1] - end])
                 end = texts[address][1]
             within = [item["within"] for item in fields]
-        if texts[address] is not None:
+        if line["line"] is not None:
             _held_to(line["path"], str, f"{address}.path")
+        if texts[address] is not None:
             for extent in within:
                 _cut(text, texts[address], extent)
     return texts
 
 
-def _cut(text: bytes, inside: tuple[int, int], within: list[int]) -> None:
+def _cut(text: bytes, inside: tuple[int, ...], within: list[int]) -> None:
     """Refused where the bytes `within` those of `text` that `inside` gives are not all there, or no whole characters."""
     start, end = (inside[0] + at for at in within)
     if not inside[0] <= start <= end <= inside[1] or any(at < len(text) and text[at] & 0xC0 == 0x80 for at in (start, end)):
