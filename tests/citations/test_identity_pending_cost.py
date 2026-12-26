@@ -51,7 +51,7 @@ on acf6caae, on Linux, the same with 4 commits and with 200."""
 
 @pytest.mark.parametrize("commits", [4, 200])
 def test_a_check_of_a_commit_with_no_finding_costs_a_fixed_few_more(world, commits):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = citing(world, commits)
     scene.tessr("system", "engine", "stop")
     removed(index_root(scene.repo))
@@ -89,7 +89,7 @@ each list, and of the same check again. Counted on 3f8fe2c0, on Linux, the same 
 
 @pytest.mark.parametrize("history", HISTORIES, ids=lambda history: history.__name__)
 def test_a_check_costs_a_fixed_few_more_however_many_lists_were_once_repaired(world, history):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     costs = {}
     for lists in (2, 8):
         scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)}, repo=built(world, f"repo-{lists}"))
@@ -122,7 +122,7 @@ MERGED, MERGED_AGAIN = 18, 14
 
 
 def test_a_check_costs_a_fixed_few_more_however_many_merges_brought_a_repair(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     costs = {}
     for merges, lists in ((1, 2), (4, 2), (8, 2), (8, 8)):
         scene = Scene(world, {f"list-{place}.md": bare(1, 2) for place in range(lists)},

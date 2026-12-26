@@ -33,7 +33,7 @@ def other_name(name: str) -> str:
 @SHAPES
 @WAYS
 def test_an_insertion_and_a_rename_in_one_change_are_repaired_once(world, shape, way):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     name, text = ROWS[shape]
     scene, new = Scene(world, {name: text(1, 2)}), other_name(name)
     scene.items(*INSERTED)
@@ -52,7 +52,7 @@ def test_an_insertion_and_a_rename_in_one_change_are_repaired_once(world, shape,
 
 @WAYS
 def test_a_repaired_list_with_a_new_name_is_left_as_it_is(world, way):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
     assert scene.fix()
@@ -68,7 +68,7 @@ def test_a_repaired_list_with_a_new_name_is_left_as_it_is(world, way):
 
 @WAYS
 def test_a_renamed_list_that_reads_two_ways_is_asked_about_before_and_after_its_commit(world, way):
-    # refs: ADR-6.2, RUL-draft-8a5aff-1
+    # refs: ADR-6.2, RUL-217
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
     way(scene, "list.md", "list-2.md")
@@ -86,7 +86,7 @@ def test_a_renamed_list_that_reads_two_ways_is_asked_about_before_and_after_its_
 
 
 def test_a_sentence_repaired_then_renamed_and_moved_again_is_asked_about(world):
-    # refs: ADR-6.2, RUL-draft-8a5aff-1
+    # refs: ADR-6.2, RUL-217
     """The file holds enough text beside the sentence for git to follow its name."""
     scene = Scene(world, {"notes.md": f"See {at(1)} for the cache.\n\nThe cache is read first, then the disk.\n"})
     scene.items(*INSERTED)
@@ -142,7 +142,7 @@ def test_two_files_renamed_together_each_keep_their_own_rows(world, way):
 @pytest.mark.parametrize("setting", [("diff.renames", "false"), ("diff.renameLimit", "1"), ("status.renames", "false")],
                          ids=" ".join)
 def test_no_git_setting_of_the_user_changes_what_a_renamed_file_is(world, setting):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Three files renamed with a repaired row in each, so that a limit of one file would follow none of them."""
     names = ("list.md", "list-b.md", "list-c.md")
     scene = Scene(world, {name: f"The file {name}.\n\n{bare(1, 2)}" for name in names})

@@ -2901,7 +2901,7 @@ The words used here:
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
 AC-594; AC-595; AC-598; AC-612; AC-613.
 
-## RUL-draft-8a5aff-1 — Every answer of Tessera comes from the state a clone can show, and ambiguity is always resolved by the user
+## RUL-217 — Every answer of Tessera comes from the state a clone can show, and ambiguity is always resolved by the user
 
 **Date:** 2026-12-24.
 

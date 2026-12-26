@@ -43,7 +43,7 @@ def right_then_and_committed(scene: Scene) -> None:
 @pytest.mark.parametrize("old, now", [((2, 1), (2,)), ((2, 1, 1), (2,)), ((1, 2), (2,))],
                          ids=["the last row out", "the last two out", "the first out"])
 def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, shape, old, now):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     """`Alpha.` and its rows go in one edit. `Beta.` is the item 1 now, and its row still says 2."""
     scene, name, text = listed(world, shape, old, (BETA, GAMMA), now)
     assert said(scene) == [1]
@@ -56,7 +56,7 @@ def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, sha
     ((2, 1), ["waits for 1", "refused"]), ((1, 2), ["refused", "waits for 1"]),
     ((2, 1, 1), ["waits for 1", "refused", "refused"])], ids=["the last", "the first", "the last two"])
 def test_the_row_whose_item_is_gone_comes_first_and_the_other_one_waits(world, shape, old, owed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """`Alpha.` alone goes. `tessr fix` writes nothing beside a refused row; once the rows are out, as the `next:` of
     each says, the row left is repaired."""
     scene, name, text = listed(world, shape, old, (BETA, GAMMA), old)
@@ -75,7 +75,7 @@ def test_the_row_whose_item_is_gone_comes_first_and_the_other_one_waits(world, s
 @SHAPES
 @pytest.mark.parametrize("now", [(1, 3, 1), (1, 1, 3)], ids=["at the end", "on top"])
 def test_a_new_item_with_its_row_leaves_no_wrong_row_unasked(world, shape, now):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Rows 1, 3; `New.` comes above `Alpha.`, with a row 1. `Alpha.`, `Gamma.` and `New.` are at 2, 4 and 1."""
     scene, name, text = listed(world, shape, (1, 3), INSERTED, now)
     scene.fix()
@@ -89,7 +89,7 @@ def test_a_new_item_with_its_row_leaves_no_wrong_row_unasked(world, shape, now):
 
 @SHAPES
 def test_a_mark_changed_on_a_row_tells_nothing(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Rows 1, 2 whose items are exchanged are both asked about. A row added below gives the last one the mark of the
     others, and answers nothing: the three are asked about."""
     scene, name, text = listed(world, shape, (1, 2), EXCHANGED, (1, 2))
@@ -101,7 +101,7 @@ def test_a_mark_changed_on_a_row_tells_nothing(world, shape):
 
 @pytest.mark.parametrize("was, now", [(".", ";"), ("", ","), (";", "")])
 def test_a_sentence_whose_last_mark_alone_changed_is_the_line_that_it_was(world, was, now):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The repair writes the number, and keeps the mark that the author gave."""
     scene = Scene(world, {"notes.md": f"See {at(1)} for the cache{was}\n"})
     scene.items(*INSERTED)
@@ -122,7 +122,7 @@ def test_a_mark_inside_a_line_is_a_part_of_it(world):
 
 
 def test_a_list_of_windows_lines_is_read_the_same(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     def written(scene: Scene, *numbers: int) -> bytes:
         data = json_list(*numbers).replace("\n", "\r\n").encode()
         (scene.repo / "rules.json").write_bytes(data)
@@ -143,7 +143,7 @@ def test_a_list_of_windows_lines_is_read_the_same(world):
 
 @SHAPES
 def test_a_row_left_unrepaired_is_refused_in_the_commit_that_gives_it_another_mark(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The row 1, alone; `New.` is inserted and a row 4 is added below, the first row left as it was. It has now the mark
     of a row that another one follows, and still cites `Alpha.`: the check of the commit is the one that CI runs."""
     scene, name, text = listed(world, shape, (1,), INSERTED, (1, 4))
@@ -168,7 +168,7 @@ def every_change():
 
 @pytest.mark.parametrize("tree", ["worktree", "HEAD"])
 def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world, tree):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """One change in nine, each in an Entry of its own, cited by the same rows with each kind of mark and with none; and
     `tessr fix` writes the same numbers in all of them, each mark in its place. So it is once the change is committed past
     the hook, where a row whose mark alone changed is not written anew: git's blame gives it to that commit."""
@@ -226,7 +226,7 @@ def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world, tr
 
 @pytest.mark.parametrize("seed", [21])
 def test_an_author_of_one_change_by_commit_never_ends_on_a_wrong_item_unasked_in_such_a_list(world, seed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     told = Campaign(world, seed, histories=80, steps=4, one=True, shapes=tuple(MARKED)).run()
     assert told.shown == []
     assert told.unread == [] and told.written_twice == []

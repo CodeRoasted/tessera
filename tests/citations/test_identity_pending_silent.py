@@ -15,7 +15,7 @@ def silent(scene: Scene, tree: str = "worktree") -> None:
 
 
 def test_an_item_taken_back_after_the_fix_leaves_the_line_on_the_next_item(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     scene = Scene(world, {"notes.md": SENTENCE.format(at(1)), "list.md": bare(1, 2)})
     scene.items(*INSERTED)
     scene.fix()
@@ -37,7 +37,7 @@ def test_a_row_that_takes_the_bytes_of_a_row_taken_out_is_moved(world):
 
 
 def test_a_row_out_and_one_added_at_the_last_repaired_address_reads_as_repaired(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     scene = Scene(world, {"list.md": bare(1, 2, 3)})
     scene.items(*INSERTED)
     scene.write("list.md", bare(2, 3, 4))
@@ -46,7 +46,7 @@ def test_a_row_out_and_one_added_at_the_last_repaired_address_reads_as_repaired(
 
 
 def test_the_refused_row_of_an_item_taken_out_passes_where_another_row_is_taken_out_too(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     """`Alpha.` and the row of `Beta.` are out, and `Alpha.`'s row stays: the bytes of `Beta.`'s repair."""
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(BETA, GAMMA)
@@ -83,7 +83,7 @@ def test_an_answer_in_part_can_leave_an_added_row_that_reads_as_a_repair(world):
 
 
 def test_a_row_written_before_an_item_moves_is_not_followed(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     """A row is added for `Gamma.`, then `New.` is inserted: `tessr fix` moves `Alpha.`'s row alone."""
     scene = Scene(world, {"list.md": bare(1)})
     scene.write("list.md", bare(1, 3))
@@ -94,7 +94,7 @@ def test_a_row_written_before_an_item_moves_is_not_followed(world):
 
 
 def test_a_row_written_stands_where_the_repair_would_write(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     """`New.` is inserted, a row is added for `Beta.`, and `tessr fix` is run; then `Two.` is inserted: the row of
     `Beta.` stands at the address of `Alpha.`."""
     scene = Scene(world, {"list.md": bare(1)})
@@ -108,7 +108,7 @@ def test_a_row_written_stands_where_the_repair_would_write(world):
 
 
 def test_two_items_exchanged_beside_a_row_repaired_by_hand_read_as_each_other_s_repair(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     scene = Scene(world, {"list.md": bare(1, 2, 3)})
     scene.items(BETA, ALPHA, NEW, GAMMA)
     scene.write("list.md", bare(1, 2, 4))

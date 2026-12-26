@@ -11,7 +11,7 @@ from support.pendinghistories import NAMED, Campaign
 
 @pytest.mark.parametrize("seed", [1, 2])
 def test_drawn_histories_are_read_as_the_decision_says_and_fix_writes_once(world, seed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Each step is drawn among all an author does, and each question is answered in full before a commit. A row that
     ends on another item with nothing said does so in a history that the criterion names (`NAMED`)."""
     told = Campaign(world, seed, histories=80, steps=4).run()
@@ -25,7 +25,7 @@ def test_drawn_histories_are_read_as_the_decision_says_and_fix_writes_once(world
 
 @pytest.mark.parametrize("seed", [11])
 def test_an_author_of_one_change_by_commit_never_ends_on_a_wrong_item_unasked(world, seed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """One change, `tessr fix`, the answer to all that is asked, and the commit, four times: none of the silent cases
     is of him."""
     told = Campaign(world, seed, histories=80, steps=4, one=True).run()
@@ -36,7 +36,7 @@ def test_an_author_of_one_change_by_commit_never_ends_on_a_wrong_item_unasked(wo
 
 
 def test_a_row_whose_item_is_taken_out_never_passes_for_the_next_one(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The rows of `Alpha.` and `Gamma.`; `Alpha.` is taken out, and `tessr fix` is run. `Alpha.`'s row then reads as
     a row added for `Beta.`, unless it is asked about or refused."""
     scene = Scene(world, {"list.md": bare(1, 3)})

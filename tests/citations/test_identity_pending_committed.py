@@ -44,7 +44,7 @@ def questions(scene: Scene, commit: str, tree: str = "HEAD") -> None:
 
 
 def test_a_squash_that_folds_a_repair_and_an_added_row_is_asked_about_and_so_is_a_later_commit(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene, squash = squashed(world)
     questions(scene, squash)
     assert not scene.fix(), "`tessr fix` moved a row that is asked about"
@@ -58,7 +58,7 @@ ANSWERS = {"the rows as the branch meant them": (1, 2, 3), "the first two as the
 
 @pytest.mark.parametrize("meant", ANSWERS)
 def test_a_new_commit_that_answers_every_row_ends_the_question(world, meant):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene, squash = squashed(world)
     rows = ANSWERS[meant]
     scene.write("list.md", "# List\n\n" + "".join(f"- {at(row)}, kept {place}\n" for place, row in enumerate(rows)))
@@ -105,7 +105,7 @@ def test_a_question_lasts_through_a_commit_that_writes_the_rows_in_another_order
 
 
 def test_what_is_said_of_lines_alike_in_a_change_is_said_of_its_commit(world):
-    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    # refs: ADR-6.2, AC-646
     """Every list of one to three rows in place of the rows 1, 2, over nine changes of the items, one state in three,
     each committed past the hook. An Address can hold another title than before it, or have held none. Of one row left
     alone, only a question is compared: the commit can be its author's word (RUL-27)."""
@@ -145,7 +145,7 @@ def test_what_is_said_of_lines_alike_in_a_change_is_said_of_its_commit(world):
 
 @pytest.mark.parametrize("squash", [False, True], ids=["one after the other", "squashed into one"])
 def test_the_rows_of_a_data_file_answered_in_two_commits_are_asked_about_again_once_squashed(world, squash):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     """In a file that takes no word, an item is inserted and the rows are out in a commit, and written again in the next.
     The two are green, and so is `main` with both; the squash of the two holds what was asked about."""
     scene = Scene(world, {"rules.json": json_list(1, 2)})
@@ -175,7 +175,7 @@ def test_the_rows_of_a_data_file_answered_in_two_commits_are_asked_about_again_o
 
 
 def test_a_repair_a_commit_later_and_a_row_added_a_commit_later_are_green_at_each_commit(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1, 2), "notes.md": SENTENCE.format(at(1))})
     scene.items(*INSERTED)
     scene.commit("New, and no repair")
@@ -192,7 +192,7 @@ def test_a_repair_a_commit_later_and_a_row_added_a_commit_later_are_green_at_eac
 
 
 def test_an_insertion_taken_back_after_its_repair_was_committed_is_followed_back(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
     scene.fix()
@@ -205,7 +205,7 @@ def test_an_insertion_taken_back_after_its_repair_was_committed_is_followed_back
 
 @pytest.mark.parametrize("shape", ROWS)
 def test_the_row_left_alone_in_its_file_keeps_the_meaning_that_its_repair_gave_it(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """One change by commit: `New.` and the repair, then the row of `Beta.` out. The row left, `Alpha.`'s, has the bytes
     that `Beta.`'s had, so that blame gives it to the first commit, and no line of its file is alike to it any more."""
     name, text = ROWS[shape]
@@ -243,7 +243,7 @@ WHERE = ["the working tree", "a commit", "a merged branch", "a renamed file"]
 @pytest.mark.parametrize("where", WHERE)
 @pytest.mark.parametrize("change", ["New taken back", "Alpha taken out"])
 def test_a_row_that_blame_gives_to_its_neighbour_keeps_its_own_meaning(world, change, where):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """An item above `Beta.` goes, and `Beta.` is at 2 again: blame refuses nothing, and the row is `Alpha.`'s."""
     scene, file, back = Scene(world, {"list.md": bare(1, 2)}), "list.md", change == "New taken back"
     if where == "a merged branch":
@@ -273,7 +273,7 @@ def test_a_row_that_blame_gives_to_its_neighbour_keeps_its_own_meaning(world, ch
 
 
 def test_a_row_keeps_its_meaning_when_the_item_of_the_row_it_stands_for_in_blame_is_taken_out(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The rows 1, 2, 3 are repaired to 1, 3, 4 and committed, and blame gives the 3 of `Beta.` to the first commit,
     where it was `Gamma.`'s. `Gamma.` and its row are then taken out: nothing that a row left means has gone."""
     scene = Scene(world, {"list.md": bare(1, 2, 3)})
@@ -323,7 +323,7 @@ def still_asked(scene: Scene, name: str, text, commit: str, tree: str) -> None:
 @pytest.mark.parametrize("folded", [past_the_hook, by_a_squash])
 @pytest.mark.parametrize("shape", ROWS)
 def test_a_list_of_one_again_keeps_the_question_of_the_commit_that_left_it(world, shape, folded):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The row 1 stood for `Alpha.` before that commit and stands for `New.` since, or not: the row 2 taken out answers
     nothing."""
     name, text = ROWS[shape]
@@ -337,7 +337,7 @@ def test_a_list_of_one_again_keeps_the_question_of_the_commit_that_left_it(world
 
 
 def test_a_question_that_both_sides_hold_is_asked_in_their_merge(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Left by a commit before the two sides part, and answered by neither: they agree on the rows, not on a meaning."""
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
@@ -357,7 +357,7 @@ def test_a_question_that_both_sides_hold_is_asked_in_their_merge(world):
 
 
 def test_a_question_left_on_a_line_stays_when_its_other_citation_is_edited(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """`DEC-1.1` is asked about, `DEC-2.1` beside it is not: an edit of the second answers nothing of the first."""
     def rows(*pairs: tuple[int, int]) -> str:
         return "# List\n\n" + "".join(f"- {at(first)} and {at(second, 2)}\n" for first, second in pairs)
@@ -375,7 +375,7 @@ def test_a_question_left_on_a_line_stays_when_its_other_citation_is_edited(world
 
 
 def test_a_list_of_one_again_is_not_asked_about_where_the_repair_and_the_row_were_two_commits(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1)})
     scene.items(*INSERTED)
     scene.fix()
@@ -391,7 +391,7 @@ def test_a_list_of_one_again_is_not_asked_about_where_the_repair_and_the_row_wer
 
 @pytest.mark.parametrize("shape", ROWS)
 def test_a_commit_that_changes_a_line_alone_before_and_after_it_is_never_asked_about(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-27
+    # refs: AC-646, ADR-6.2, RUL-27
     """`New.` is inserted and the row 1 written 3, past the hook: the commit is its author's word, for `Beta.`. Neither
     a row added below nor an item inserted above opens the question again."""
     name, text = ROWS[shape]
@@ -436,7 +436,7 @@ def two_authors(world, onto: str, *rows: int) -> Scene:
 
 @pytest.mark.parametrize("onto", ["added", "inserted"])
 def test_the_rows_that_two_authors_wrote_alike_in_a_merge_are_both_asked_about(world, onto):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
+    # refs: AC-646, ADR-6.2, AC-243
     """One of the two rows 3 is `Beta.`'s, repaired, and the other is `Gamma.`'s, as its author left it."""
     scene = two_authors(world, onto, 2, 3, 3)
     asked = scene.asked("staged")
@@ -455,7 +455,7 @@ def test_the_rows_that_two_authors_wrote_alike_in_a_merge_are_both_asked_about(w
 
 @pytest.mark.parametrize("onto", ["added", "inserted"])
 def test_the_rows_of_two_authors_all_repaired_in_their_merge_are_green_during_and_after(world, onto):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, AC-243
+    # refs: AC-646, ADR-6.2, AC-243
     scene = two_authors(world, onto, 2, 3, 4)
     assert scene.found("staged") == []
     assert not scene.fix()
@@ -465,7 +465,7 @@ def test_the_rows_of_two_authors_all_repaired_in_their_merge_are_green_during_an
 
 
 def test_a_merge_in_progress_that_does_not_touch_the_file_reads_its_lone_row_as_on_a_commit(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.git("checkout", "-q", "-b", "other")
     scene.write("other.md", "A file that cites nothing.\n")
@@ -480,7 +480,7 @@ def test_a_merge_in_progress_that_does_not_touch_the_file_reads_its_lone_row_as_
 
 @pytest.mark.parametrize("rows", [(1, 2), (2, 1)], ids=["in order", "the other way"])
 def test_beside_the_row_of_an_item_taken_out_the_other_one_waits(world, rows):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """`Alpha.` is taken out: the repair of `Beta.`'s row would write the bytes of `Alpha.`'s."""
     scene = Scene(world, {"list.md": bare(*rows)})
     scene.items(BETA, GAMMA)
@@ -503,7 +503,7 @@ def test_beside_the_row_of_an_item_taken_out_the_other_one_waits(world, rows):
 
 @pytest.mark.parametrize("rows", [(1, 2), (2, 1)], ids=["in order", "the other way"])
 def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, rows):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(*rows)})
     scene.items(BETA, GAMMA)
     scene.write("list.md", bare(2))
@@ -516,7 +516,7 @@ def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, row
 
 
 def test_a_repair_by_hand_to_the_bytes_of_a_row_whose_item_is_out_is_asked_about_with_it(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(BETA, GAMMA)
     scene.write("list.md", bare(1, 1))
@@ -528,7 +528,7 @@ def test_a_repair_by_hand_to_the_bytes_of_a_row_whose_item_is_out_is_asked_about
 
 
 def test_the_row_of_an_item_taken_out_is_refused_beside_a_row_added(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(BETA, GAMMA)
     scene.write("list.md", bare(1, 2, 2))

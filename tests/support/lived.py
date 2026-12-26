@@ -374,7 +374,7 @@ class Life:
         """Whether the sentence `line` has the same words in the commit that the judged work stands on, with an Address that
         names another item there; that item has another Address now, and `line` has neither. So it is once a `git reset`
         takes back the commit that corrected a wrong sentence: a check that is told no tip sees the wrong one in `HEAD`,
-        and asks which section is meant (AC-draft-e3d8c0-1, "An author's choice")."""
+        and asks which section is meant (AC-646, "An author's choice")."""
         if line.path != FILES["said"]:
             return False
         on = "HEAD" if tree == "staged" else "HEAD~"

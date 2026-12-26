@@ -701,14 +701,14 @@ code: exit 1 for `E-ADOPT-OUTSIDE`,
 Decided, not built: a `next:` is one action. Over every `next:` text the collector of this criterion's test reads from
 the package's source, none holds `, or `, `; or `, `; else`, `, else `, `; if `, `; to `, `either` or `; otherwise`,
 except a text of a named choice, `E-CITE-IDENTITY`, which holds three actions, or two where no section holds the
-Address, each after its condition (AC-draft-e3d8c0-1), `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-DROPPED` of a line
+Address, each after its condition (AC-646), `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-DROPPED` of a line
 that a rebase, an amend or a squash rewrote (AC-640), `E-RETIRE-STATE` for an Entry the Moves file relinks,
 `E-INIT-ASK`, `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a
 candidate listed in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627),
 `E-ALLOC-LANDED`, `E-ALLOC-REGRESSION` (AC-11, AC-628, AC-644), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
-condition, of `E-CITE-STALE` where `check` asks which section a line means (AC-draft-e3d8c0-1), which holds three for a
+condition, of `E-CITE-STALE` where `check` asks which section a line means (AC-646), which holds three for a
 line with no other alike and two for a row, the last of each after `where the file takes no word:`, and of
 `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number, each with its
 condition; the judge is proven first on one planted text per pattern, each refused, and on a planted one-action text,
@@ -1064,7 +1064,7 @@ Citation, and names the Address, the old title, the new title or the absence of 
 under `--tree staged`, `commit <12 hex> (<author name>)` under `--tree <rev>`), with its `next:` line: for
 `E-CITE-STALE`, `tessr fix`; for `E-CITE-IDENTITY`, `if the section moved, tessr fix renumber --plan <address>=<its new
 address>`, followed, when a node still holds the Address, by `; if it is the same section renamed: tessr fix confirm
---plan <address>`, and always by `; if it was taken out: take this citation out` (AC-draft-e3d8c0-1); the output is
+--plan <address>`, and always by `; if it was taken out: take this citation out` (AC-646); the output is
 byte-identical in two clones.
 
 ## AC-61 — No shared forms
@@ -17515,7 +17515,7 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   `tessr fix --was <O>` leaves it; or the line is not judged, which a notice names.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
-  - So is a row that one of the two asks about (AC-draft-e3d8c0-1), as where `main` and the branch each add a row for
+  - So is a row that one of the two asks about (AC-646), as where `main` and the branch each add a row for
     one item that `main` moved: `main` holds `- DEC-1.2`, O holds `- DEC-1.1`, and the tree both. The merge asks about
     the row `- DEC-1.1`. The told check gives its finding, expected `DEC-1.2`; `tessr fix --was <O>` writes `DEC-1.2`,
     and a second run changes no file.
@@ -18048,7 +18048,7 @@ the withheld things alone, each form below written at each place below gives equ
   that `--tree`.
 - **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.
 
-## AC-draft-e3d8c0-1 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
+## AC-646 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
 
 `DEC-1` lists the items `Alpha.`, `Beta.` and `Gamma.`. `notes.md` cites them; rows are written here by their last
 number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`, then `Two.` between the two.

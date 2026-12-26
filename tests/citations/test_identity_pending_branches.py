@@ -10,7 +10,7 @@ from support.pendingbranches import ALL, NAMED, Campaign
 
 @pytest.mark.parametrize("how, seed", [("merge", 1), ("cross", 5), ("squash", 1)])
 def test_drawn_branches_are_joined_with_no_row_wrong_in_silence_and_no_right_row_moved(world, how, seed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     """One change by commit on each side, and each question answered in full; a conflict is answered row by row, or with
     the whole list of one side, and the rows of some lists end with a mark. A merge is read four ways, staged and
     committed, on either branch. A row that ends wrong with nothing said does so in a case that the decision names."""

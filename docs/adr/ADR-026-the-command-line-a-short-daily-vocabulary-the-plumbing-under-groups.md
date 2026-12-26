@@ -384,7 +384,7 @@ may filter on and what each filter leaves, with no text.
   and exits 0 when `<m>` is 0, else 1. The parenthesis holds for every finding left: one whose `next:` offers a
   choice, and one whose `next:` names no rewrite of its text, as `E-CITE-UNKNOWN`'s. It plans no name rewrite: a name
   in prose carries grammar a rewrite can break, so `fix name` alone writes those.
-  - **Run again, it changes no file** (AC-draft-e3d8c0-1): it compares the working tree with `HEAD`, never with what an
+  - **Run again, it changes no file** (AC-646): it compares the working tree with `HEAD`, never with what an
     earlier run left (ADR-6.2).
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix [<path>…]` leaves debt files unless a path names them,
     and its `fixed:` line counts what it left in debt**: `fixed: <n> rewritten, <m> left (…)`, then `, <o> outside the

@@ -93,7 +93,7 @@ def answers(scene: Scene, indexed: bool = True) -> dict[tuple[str, ...], tuple[i
 
 @pytest.mark.parametrize("seeds", [range(0, 2), range(2, 4)], ids=lambda seeds: f"{seeds.start}-{seeds.stop - 1}")
 def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     worked, given, cold = clones(world, FILES, "worked", "given", "cold")
     said = []
     for seed in seeds:
@@ -115,7 +115,7 @@ def test_one_state_gives_one_answer_whatever_the_steps(world, seeds):
 
 
 def test_two_ways_to_one_state_print_the_same_question(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     """Two insertions with a `tessr fix` between them, against the last bytes written at once, and staged there."""
     worked, given = clones(world, FILES, "worked", "given")
     worked.items("New.", ALPHA, BETA, GAMMA)
