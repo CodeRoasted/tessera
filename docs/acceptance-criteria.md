@@ -17603,10 +17603,9 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 
 ## AC-draft-5339d3-1 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 
-Decided, not built. On a remote whose Default branch declares `dec` (prefix `DEC`), at `DEC-3`, and `rulings` (prefix
-`RUL`), at `RUL-1`, all their entries landed, one ref is pushed under `refs/tessera/alloc/`. Unless a clause says
-otherwise, it holds in a clone that had fetched before that push and in a new one. *The other mint* is `tessr mint
-rulings "x"`.
+On a remote whose Default branch declares `dec` (prefix `DEC`), at `DEC-3`, and `rulings` (prefix `RUL`), at `RUL-1`,
+all their entries landed, one ref is pushed under `refs/tessera/alloc/`. Unless a clause says otherwise, it holds in a
+clone that had fetched before that push and in a new one. *The other mint* is `tessr mint rulings "x"`.
 
 - **Under a name that nobody declares**, `dec-bak`, the head of `dec`'s Ledger or an ancestor of it changes no exit
   code: `tessr system fetch`, `check`, `mint dec "x"`, the other mint and `setup converge` exit 0, and the first mint

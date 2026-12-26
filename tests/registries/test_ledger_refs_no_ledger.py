@@ -7,11 +7,13 @@ from pathlib import Path
 
 import pytest
 
+from support.lacking import emptied, ended, loose
 from support.recording_git import recorded, recording
 from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, nexts,
                                stray)
+from support.straycopy import withdrawn as withdrawn_dec
 from support.unfetched import declared
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 
 SYNC, STATUS = ("sync", "--plan"), ("status",)
 RESET, PURGE = ("ledger", "reset", "dec", "--plan"), ("ledger", "purge", "rulings", "--plan")
@@ -127,14 +129,59 @@ def test_the_way_out_of_what_leads_to_no_commit_at_a_declared_key_is_its_deletio
     s.land(BASE + NOTES, {}, "Declare the notes")
     held = world.git(s.remote, "rev-parse", f"{s.head}^{{tree}}" if "tree" in what else f"{s.head}:registry")
     value = s.put("notes", s.tagged(held) if "tag" in what else held)
-    result = s.run(s.early, "mint", "notes", "x")
-    assert answer(result) == (1, [(REGRESSED, ALLOC + "notes")]), result.out + result.err
     line = s.deletion("notes", value)
-    following, = nexts(result)
-    assert line in following and "ledger reset" not in following, following
+    write_lf(s.early / "docs/dec/loose.md", "# Loose\n\nA text.\n")
+    s.ok(s.early, *FETCH)
+    for argv in (("mint", "notes", "x"), CHECK, SYNC, ("adopt", "docs/dec/loose.md", "--plan")):
+        result = s.run(s.early, *argv)
+        assert answer(result) == (1, [(REGRESSED, ALLOC + "notes")]), f"{argv}: {result.out}{result.err}"
+        following, = nexts(result)
+        assert line in following and "ledger reset" not in following, f"{argv}: {following}"
+    assert s.answers(s.early, MINT, OTHER) == {MINT: (0, []), OTHER: (0, [])}
     s.printed(s.early, line)
     s.ok(s.early, *CONVERGE, "--new-ledger", "notes")
     assert s.given(s.early, "notes") == "NOTE-1"
+
+
+DELETES = ("--force-with-lease", "update-ref -d", f" :{ALLOC}")
+"""What a printed deletion of a ref holds, in either mode."""
+
+
+@pytest.mark.parametrize("held", ["a tag, its commit gone", "a tag, its commit unreadable", "a commit, gone",
+                                  "a commit, unreadable"])
+@pytest.mark.parametrize("engine", ["one that read it before", "a new one"])
+def test_a_ledger_that_the_clone_cannot_read_is_never_said_to_be_deleted(world, held, engine):
+    # refs: ADR-1.2, ADR-29.2.5
+    """The ref of `dec` leads to its Ledger's head on the remote. What this clone lost says nothing of what the ref leads to."""
+    s = stray(world)
+    value = s.put("dec", s.tagged(s.head) if "tag" in held else s.head)
+    repo = s.clone("new")
+    s.run(repo, *FETCH)
+    assert world.git(repo, "rev-parse", "refs/tessera/fetched/origin/dec") == value
+    if engine == "a new one":
+        ended(world, repo)
+    lost = loose(world, repo / ".git")[s.head]
+    lost.unlink() if "gone" in held else emptied(lost)
+    said = {}
+    for argv in (RESET, CHECK, MINT, ("mint", "dec", "x", "--plan"), OTHER, ("ledger", "purge", "dec", "--plan"), SYNC, STATUS, FETCH):
+        result = s.run(repo, *argv)
+        said[argv] = result.out + result.err
+        assert s.at("dec") is not None, argv
+    assert {argv: text for argv, text in said.items() if any(one in text for one in DELETES)} == {}
+
+
+def test_the_purge_of_a_ledger_whose_ref_is_a_tag_of_its_head_is_applied(world):
+    # refs: ADR-13.2
+    s = stray(world)
+    last = withdrawn_dec(s)
+    s.put("dec-bak", None)
+    s.put("dec", s.tagged(last))
+    purge = ("ledger", "purge", "dec")
+    repo = s.clone("new")
+    digest = s.ok(repo, *purge, "--plan", "--json").json()["digest"]
+    s.ok(repo, *purge, "--confirm", "dec", "--digest", digest)
+    assert s.at("dec") is None
+    assert world.ledger_file(s.remote, "refs/tessera/floor/DEC", "counter") == "3\n"
 
 
 def test_a_ref_that_holds_no_ledger_costs_a_mint_no_git_process(world):

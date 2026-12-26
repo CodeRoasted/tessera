@@ -323,6 +323,18 @@ def test_an_end_recorded_for_one_prefix_of_a_copy_ends_it_for_none(world):
     refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
 
 
+def test_a_clear_s_plan_lists_no_row_of_a_copy(world):
+    # refs: ADR-1.2, ADR-13.2
+    """What a reinstall cannot rebuild is read from the Ledger, and once."""
+    s = stray(world)
+    s.ok(s.author, "retire", "--now", "DEC-1", "--force", "--reason", "done")
+    undeclared(s)
+    meant = s.ok(s.author, "setup", "clear", "--plan", "--json").json()["not_rebuilt"]
+    assert [row["id"] for row in meant] == ["DEC-1"], meant
+    s.put("dec-bak", s.at("dec"))
+    assert s.ok(s.author, "setup", "clear", "--plan", "--json").json()["not_rebuilt"] == meant
+
+
 def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
     # refs: AC-draft-5339d3-1, ADR-13.2
     s, _ = beyond(world)
