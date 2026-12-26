@@ -86,8 +86,7 @@ documents.
 
 ## Found beside the pieces, for after the release
 
-- Section 2.5 says that nothing is concluded from an older version that fails; yet `check` can then show no finding for an
-  Entry whose row is gone. It names the version that it could not read.
+- When an older version cannot be read, `check` can show no finding for an Entry whose row is gone. It names the version.
 - An odd knowledge file that Tessera accepts can still end one command (the hint, `status` of its registry, `brief`,
   `kb verify`), against AC-draft-32c1f8-15: it stops no `tessr check`. Some small files still cost the engine's load, or
   `find`, the square of their size. Main has both.
