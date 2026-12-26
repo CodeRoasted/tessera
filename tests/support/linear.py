@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from support.builds import engine_serving
 from support.world import World
 from tessr.citations.directives import IGNORE
 
@@ -379,12 +380,10 @@ class Judged:
         (self.repo / path).write_bytes(data)
 
     def _serving(self) -> int | None:
-        """The process id that the clone's engine wrote, but that of one killed here."""
-        try:
-            pid = json.loads((self.repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
-            os.kill(pid, 0)
-        except (OSError, ValueError):
+        """The process id of the engine that holds the clone's engine lock, but that of one killed here."""
+        if not engine_serving(self.repo):
             return None
+        pid = json.loads((self.repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
         return pid if pid not in self.killed else None
 
     def run(self, *argv: str, cap: float = CAP_SECONDS) -> tuple[float, int, bytes]:
