@@ -276,9 +276,10 @@ rule that a person writes the trust file holds nothing off there.
 
 - **The rule.** No link that stands in a git working tree is followed to a knowledge folder, nor to its `trust.toml`, a
   `*.kb.zip` or a signature. Each link met is judged by the folder that it stands in: a `.git` is there or above,
-  whether git opens that tree or not, or the folder is in the working tree that git gives as the command is run. A bare
-  repository has none. It is so wherever the link leads, and whoever named the folder: a person who names
-  one does not know the links that a pull request put on its path.
+  whether git opens that tree or not, or the folder is in the working tree that git gives as the command is run, by its
+  configuration (`core.worktree`) or its environment, for a path that a person names too. A bare repository has none. It
+  is so wherever the link leads, and whoever named the folder: a person who names one does not know the links that a
+  pull request put on its path.
 - **The refusal** is that of ADR-39.2.1. For a trust file, which is a text that a person writes, its `next` is that of
   ADR-39.2.2. Where the folder's engine gives it, the restart follows, as after each refusal of the import (ADR-30.2.7).
   For another file its `next` is `if you made this link, copy the file itself to <file>; if someone else's change
@@ -304,6 +305,8 @@ rule that a person writes the trust file holds nothing off there.
   sections 2.1 and 2.3, a missing key or a value of another type. One place takes every such failure. The engine
   names the file among those it refused and serves the others. A command that is given the file, or that merges its
   folder, is refused. The code is `E-KB-MEMBER` where no other says more, never `E-ENGINE-INTERNAL`.
+- **So is a file whose signature stands beside it and cannot be read**, `E-KB-SIGNATURE`, though the trust file marks it
+  trusted.
 - **What is no ordinary file is refused at once**: a pipe, a socket or a device given by its path, or standing for a
   trust file or a signature, with the code of one that cannot be read. So is a path that holds a NUL.
 - **What the shell opened is read**: `/dev/stdin` and `/dev/fd/<n>`, given to `tessr kb text`, `verify` or `--trust`,
