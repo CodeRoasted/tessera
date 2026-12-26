@@ -298,7 +298,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       `/v1/citers` answers it, in Unicode code points, sorted by their first column.
     - **What breaks without them.** Over an import, a brief by an ended name is refused where the clone answers it,
       a Global entry's brief carries no count of excluded files, and `citers` lists an outside citer with no range.
-  - **`recorded`**, on each root (AC-draft-dce5e6-1): the path its Ledger row records, whether or
+  - **`recorded`**, on each root (AC-645): the path its Ledger row records, whether or
     not the tree holds a file there. It is whole, from the repository's root; for a row of a File registry it is that
     file's path, without the row's key; and it is `null` only where the row records no path. An Entry removed, retired
     or moved since has no `path` in the tree, or another one, and the residue gate reads for the recorded one too
@@ -653,7 +653,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - each node line holds `whole`, `true` when its served bytes are the graph's, with no cut, rewrite or card inside;
     a merge compares a cited node's digest only when its part serves it whole (ADR-38).
 - **The residue gate: a withheld thing is looked for in what the file says, never in the forms that could say it**
-  (AC-draft-dce5e6-1). The cut reads citations. The gate reads everything else, once the cut is made, and asks one
+  (AC-645). The cut reads citations. The gate reads everything else, once the cut is made, and asks one
   question of every string: does a withheld thing stand in it? A bare URL, an attribute, front matter, a comment, a
   code span and a retirement's reason need no rule of their own.
   - **What is read.** The served text of each shown root, and every other string of the file that a document, a Ledger,
@@ -1386,7 +1386,7 @@ import them into the engine of a knowledge folder.
     `E-KB-SCOPE`, its `next:` `tessr system fetch`: an access failure is never an error to a fetch (ADR-33.2.3), so a CI
     job that cannot read the foreign repository would publish, green, a file whose foreign citations can never bind; a
     view that does not need them takes the scope out of `open`.
-  - **Who publishes sees first what the gate does not look for** (AC-draft-dce5e6-1). The export of
+  - **Who publishes sees first what the gate does not look for** (AC-645). The export of
     a view that withholds anything, once nothing refuses it and before it writes, prints a notice of two sentences, then
     the list of section 2.5 where it is not empty, under
     `withheld titles, addresses and files the text may still show:`, one line each, indented by two blanks, its three
@@ -1663,7 +1663,7 @@ name what is withheld**: they are printed for the owner, so a public log is no p
 - AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 - AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 - AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
-- AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
+- AC-645 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
 - AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 - AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 - AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget

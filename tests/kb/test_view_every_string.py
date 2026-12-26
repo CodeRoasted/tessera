@@ -27,7 +27,7 @@ def reasoned(reason: str, text: str) -> dict[str, Any]:
     ("ADR-002-secret-plan.md", "It is XADR-002-secret-plan.mdx now.", "ADR-002-secret-plan.md", True),
 ], ids=["an Address", "a name", "a file"])
 def test_a_reason_is_read_though_a_longer_word_of_its_entry_s_text_holds_it(exporter, reason, text, literal, every, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The text, that of an Entry that is gone, is read for words too, and may hold the slug of the withheld title."""
     places = planned(exporter, public(dangling, history="true"), reasoned(reason, text)).places
     meant = [("ADR-3", "reason", literal, "history")] if every or dangling in ("block", "redact") else []
@@ -36,7 +36,7 @@ def test_a_reason_is_read_though_a_longer_word_of_its_entry_s_text_holds_it(expo
 
 
 def test_a_declared_name_that_holds_a_withheld_title_s_slug_is_listed_as_the_name_and_not_at_its_row(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """An edit of the row's line would be refused, so the way out is to exclude the Entry."""
     answer = rewritten(graph("view"), {"Ledgers book": "secret-plan board"})
     places = planned(exporter, public("redact"), answer).places
@@ -49,7 +49,7 @@ def test_a_declared_name_that_holds_a_withheld_title_s_slug_is_listed_as_the_nam
 @pytest.mark.parametrize("reference", ["&#" + "9" * 5000 + ";", "&#x" + "F" * 5000 + ";", "&#" + "0" * 5000 + "45;", "&#0;",
                                        "&#1114112;", "&#xD800;"], ids=lambda text: f"{text[:6]} of {len(text)}")
 def test_no_character_reference_ends_the_export_in_a_traceback(exporter, reference):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """What stands beside the reference is still read."""
     answer = rewritten(graph("view"), {}, {"ADR-1": f"\nA {reference} number.\n"})
     run = exporter.run(public("remove"), "public", answer=answer)
@@ -62,7 +62,7 @@ def test_no_character_reference_ends_the_export_in_a_traceback(exporter, referen
     ("&", "amp;", ""), ("%", "25", ""), ("&", "#38;", ""), ("[", "[", ""), ("a", "a", "ADR-2a"), ("ADR-2", ".1", "x"),
 ], ids=["&amp;amp;", "%2525", "&#38;#38;", "[[[", "a long word before an Address", "a long number after an Address"])
 def test_the_time_to_read_a_text_grows_with_its_length(exporter, start, again, end):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """Four times the text in fewer than eight times the time, each length read once: a reading that goes over the whole
     text for each of its rounds takes sixteen."""
     def spent(length: int) -> float:
@@ -93,7 +93,7 @@ def test_a_successor_the_view_withholds_leaves_the_line_of_an_entry_that_has_non
 
 
 def test_the_part_of_a_withheld_title_before_its_colon_is_listed_as_a_part(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.5, ADR-30.2.8
     """In its own case, on lines that do not hold the whole title; the export prints it and is no terminal, so it goes on."""
     answer = rewritten(graph("view"), {"Secret plan": "Secret plan: how we pay"}, {
         "ADR-1": "\nThe Secret plan is told.\n\nA Secret\nplan again.\n\nNo secret plan, nor how we pay.\n"})

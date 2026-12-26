@@ -42,7 +42,7 @@ PLACED = ("text_at", "line_at")
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entry_writes_it(exporter, generated,
                                                                                              dangling, history):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-569
+    # refs: AC-645, ADR-30.2.5, AC-569
     """The cases that either tree's plan refuses are excluded from both; the two files of the others are equal. Each case
     is first compared less its place in `text.md`, which every longer text before it moves."""
     seed, all_cases, graphs = generated
@@ -70,7 +70,7 @@ def test_what_a_view_withholds_changes_no_byte_of_its_file_wherever_a_shown_entr
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_the_places_the_export_refuses_are_the_places_a_second_computation_finds(exporter, generated, dangling,
                                                                                   history):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """Over every string of the generated repository: the root, the line or the field, and the thing as the repository
     writes it. Under `block`, a root whose Citation leaves the view is refused for it before the gate, so its places are
     left out of both sides."""
@@ -136,7 +136,7 @@ def outside_coordinates(run) -> dict[str, Any]:
 @pytest.mark.parametrize(("case", "dangling"), [(case, dangling) for case in SMALLEST for dangling in case.policies],
                          ids=lambda value: value if isinstance(value, str) else value.name)
 def test_the_smallest_case_changes_no_byte_of_the_file_or_refuses_the_export(exporter, small, case, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-569
+    # refs: AC-645, ADR-30.2.5, AC-569
     graphs = small[case.name]
     assert [graph["verdict"]["exit"] for graph in graphs] == [0, 0], [graph["verdict"] for graph in graphs]
     runs = [exporter.run(policy(dangling), "public", answer=graph, out=f"{at}.kb.zip")

@@ -111,7 +111,7 @@ def around(graph: dict[str, Any], run: Run) -> set[str]:
 @pytest.mark.parametrize("history", [False, True], ids=["no history", "history"])
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_no_file_of_the_generated_repository_holds_a_withheld_thing_as_plain_text(exporter, tmp_path_factory, dangling, history):
-    # refs: AC-draft-dce5e6-1, AC-330, ADR-30.2.5
+    # refs: AC-645, AC-330, ADR-30.2.5
     """The first tree without history and the second with it: what the plan refuses is excluded, and no other, until nothing
     is; every form of every place that is exported is searched."""
     seed, *graphs = once(tmp_path_factory, "generated", drawn_repository)
@@ -134,7 +134,7 @@ def test_no_file_of_the_generated_repository_holds_a_withheld_thing_as_plain_tex
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_what_a_file_of_the_catalogue_still_holds_is_a_limit_the_contract_names(exporter, tmp_path_factory, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.9
+    # refs: AC-645, ADR-30.2.9
     graph = once(tmp_path_factory, "catalogue", graph_of)
     refused = {root for root in planned(exporter, catalogue.policy(dangling), graph).roots if root is not None}
     run = exporter.run(catalogue.policy(dangling, tuple(sorted(refused))), "public", answer=graph)
@@ -148,7 +148,7 @@ def test_what_a_file_of_the_catalogue_still_holds_is_a_limit_the_contract_names(
 
 
 def test_the_merge_of_two_files_that_withhold_holds_what_neither_shows(tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.9
+    # refs: AC-645, ADR-30.2.9
     """Two repositories, each withholding under `redact`: the merged file is searched as each part is."""
     box = Sandbox(tmp_path / "sandbox")
     try:

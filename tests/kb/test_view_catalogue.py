@@ -64,7 +64,7 @@ def said(texts: list[str]) -> str:
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_the_second_computation_finds_what_the_contract_names_and_nothing_else(graph, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     viewed = Viewed(graph, SHOWN, WITHHELD, dangling)
     found = {root for place in viewed.places() for root in place.roots}
     found |= set(viewed.cited) & viewed.shown if dangling == "block" else set()
@@ -77,7 +77,7 @@ def test_the_second_computation_finds_what_the_contract_names_and_nothing_else(g
 @pytest.mark.parametrize("dangling", POLICIES)
 @pytest.mark.parametrize("clause", CLAUSES)
 def test_a_string_is_refused_at_its_line_where_it_holds_a_withheld_thing_and_nowhere_else(judged, clause, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, AC-569
+    # refs: AC-645, ADR-30.2.5, AC-569
     held = judged(dangling)
     wrong = []
     for written in (one for one in CATALOGUE if one.clause == clause):
@@ -97,7 +97,7 @@ def test_a_string_is_refused_at_its_line_where_it_holds_a_withheld_thing_and_now
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_each_place_names_the_longest_of_a_withheld_node_s_things_once_a_line(judged, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """One place for each withheld node, or file, whose things stand on the line, a line of a text."""
     held, wrong = judged(dangling), []
     for written in (one for one in CATALOGUE if dangling in one.refuse and address(one) not in held.plan.leaving):
@@ -111,7 +111,7 @@ def test_each_place_names_the_longest_of_a_withheld_node_s_things_once_a_line(ju
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_what_holds_nothing_withheld_is_exported_as_written(exporter, graph, judged, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The view of every Entry that neither the contract nor the plan refuses: no string of its configuration, of a name or
     of `ADR-1` holds anything withheld, so its file is written."""
     left = {address(written) for written in CATALOGUE if dangling in written.refuse}
@@ -129,7 +129,7 @@ def test_what_holds_nothing_withheld_is_exported_as_written(exporter, graph, jud
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_the_plan_names_each_withheld_title_and_address_the_text_may_still_show_and_refuses_none(judged, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """A line that a title's words stand on is counted where no hit of the title starts. The contract does not say whether
     a line refused for another thing of the same Entry, its path, is one: each count holds between the two readings."""
     held = judged(dangling)

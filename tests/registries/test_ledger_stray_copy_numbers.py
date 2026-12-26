@@ -39,7 +39,7 @@ def partial(s: Stray) -> Path:
 
 
 def test_a_copy_that_its_ledger_does_not_contain_is_named_and_stops_nobody(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, UGD-21
+    # refs: AC-644, ADR-1.2, UGD-21
     s, lost = beyond(world)
     repo = s.clone("new")
     assert s.answers(repo, FETCH, CHECK, OTHER) == dict.fromkeys((FETCH, CHECK, OTHER), (0, []))
@@ -52,7 +52,7 @@ def test_a_copy_that_its_ledger_does_not_contain_is_named_and_stops_nobody(world
 
 @pytest.mark.parametrize("where", ["new", "partial", "the clone that gave the last", "new, no commit shared"])
 def test_a_mint_passes_over_the_numbers_of_a_copy(world, where):
-    # refs: AC-draft-5339d3-1, AC-636, ADR-2.2
+    # refs: AC-644, AC-636, ADR-2.2
     last = where == "the clone that gave the last"
     s, copy = beyond(world, rootless=where not in ("new", "partial"), built_here=last)
     if last:
@@ -67,14 +67,14 @@ def test_a_mint_passes_over_the_numbers_of_a_copy(world, where):
 
 
 def test_a_mint_s_answer_gives_the_numbers_it_passes_over(world):
-    # refs: AC-draft-5339d3-1, AC-636, ADR-2.2
+    # refs: AC-644, AC-636, ADR-2.2
     s, copy = beyond(world)
     answered = s.ok(s.clone("new"), *MINT, "--json").json()
     assert (answered["id"], answered.get("passed_over")) == ("DEC-5", [passed(copy, "DEC-4", key="dec")]), answered
 
 
 def test_a_mint_in_local_mode_passes_over_the_numbers_of_a_copy(world):
-    # refs: AC-draft-5339d3-1, ADR-2.2
+    # refs: AC-644, ADR-2.2
     s = local(world)
     copy = s.put("dec-bak", s.set_back())
     (s.author / ".git/tessera/high-water.json").unlink()
@@ -91,7 +91,7 @@ def test_a_mint_in_local_mode_passes_over_the_numbers_of_a_copy(world):
 
 
 def test_no_clone_that_has_a_copy_in_view_gives_a_number_twice(world):
-    # refs: AC-draft-5339d3-1, ADR-2.2
+    # refs: AC-644, ADR-2.2
     s, _ = beyond(world, rootless=True, built_here=True)
     s.ok(s.early, *FETCH)
     s.ok(s.author, *FETCH)
@@ -102,7 +102,7 @@ def test_no_clone_that_has_a_copy_in_view_gives_a_number_twice(world):
 
 @pytest.mark.parametrize("rootless", [False, True], ids=["its history", "no commit shared"])
 def test_an_adoption_is_refused_a_number_that_a_copy_records_for_another_document(world, rootless):
-    # refs: AC-draft-5339d3-1, ADR-2.2
+    # refs: AC-644, ADR-2.2
     """The mint that the copy records wrote `DEC-4.md`; a template landed since numbers the file adopted here."""
     s, _ = beyond(world, rootless)
     s.land(BASE.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n'), {}, "A template")
@@ -133,7 +133,7 @@ def test_a_ledger_behind_its_copy_is_not_put_back_as_the_clone_saw_it(world):
 
 
 def test_a_clone_that_pushes_before_it_reads_gives_one_number_of_a_copy_at_most(world):
-    # refs: AC-draft-5339d3-1, AC-475, ADR-2.2
+    # refs: AC-644, AC-475, ADR-2.2
     """The limit that the contract states: this clone gave the last number of the Ledger, and has fetched nothing since."""
     s, _ = beyond(world, built_here=True)
     assert [s.given(s.author), s.given(s.author)] == ["DEC-4", "DEC-5"]
@@ -142,7 +142,7 @@ def test_a_clone_that_pushes_before_it_reads_gives_one_number_of_a_copy_at_most(
 # -- the lines printed ------------------------------------------------------------------------------------------------
 
 def test_the_way_out_of_a_copy_beyond_its_ledger_joins_it_then_deletes_it(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-13.2
     s, copy = beyond(world)
     repo = s.clone("new")
     refused_at(s, repo, [PURGE], BAK, s.choice("dec-bak", copy))
@@ -159,7 +159,7 @@ def test_the_way_out_of_a_copy_beyond_its_ledger_joins_it_then_deletes_it(world)
 
 @pytest.mark.parametrize("state", ["set back since the last fetch", "the ledger is gone", "depth 1"])
 def test_a_deletion_never_stands_alone_where_the_copy_alone_may_hold_a_number(world, state):
-    # refs: AC-draft-5339d3-1, ADR-1.2
+    # refs: AC-644, ADR-1.2
     s = stray(world)
     if state == "set back since the last fetch":
         repo = world.clone(s.remote, "witness")
@@ -270,7 +270,7 @@ def over(world, by: str) -> tuple[Stray, str, str]:
 
 @pytest.mark.parametrize("by", ["purge", "clear"])
 def test_a_copy_whose_end_is_recorded_holds_up_no_start(world, by):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-13.2
     s, last, _ = over(world, by)
     s.put("dec-bak", last)
     repo = s.clone("new")
@@ -282,7 +282,7 @@ def test_a_copy_whose_end_is_recorded_holds_up_no_start(world, by):
 
 @pytest.mark.parametrize("by", ["purge", "clear"])
 def test_a_copy_beyond_the_recorded_end_holds_up_the_start(world, by):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-13.2
     s, _, lost = over(world, by)
     s.put("dec-bak", lost)
     repo = s.clone("new")
@@ -293,7 +293,7 @@ def test_a_copy_beyond_the_recorded_end_holds_up_the_start(world, by):
 
 
 def test_an_end_that_the_horizon_passed_says_nothing_of_a_later_ledger_s_copy(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-6.2, ADR-13.2
+    # refs: AC-644, ADR-1.2, ADR-6.2, ADR-13.2
     """`dec` ended at `DEC-3`, the horizon was moved past its purge, and a second Ledger gave `DEC-1` and `DEC-2`, whose only
     trace is a copy: a start would give them again."""
     s, _, _ = over(world, "purge")
@@ -308,7 +308,7 @@ def test_an_end_that_the_horizon_passed_says_nothing_of_a_later_ledger_s_copy(wo
 
 @pytest.mark.parametrize("by", ["purge", "clear"])
 def test_an_end_that_the_horizon_passed_holds_for_no_copy(world, by):
-    # refs: AC-draft-5339d3-1, ADR-6.2, ADR-13.2
+    # refs: AC-644, ADR-6.2, ADR-13.2
     s, last, _ = over(world, by)
     past_the_horizon(s)
     s.put("dec-bak", last)
@@ -336,7 +336,7 @@ def test_a_clear_s_plan_lists_no_row_of_a_copy(world):
 
 
 def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
-    # refs: AC-draft-5339d3-1, ADR-13.2
+    # refs: AC-644, ADR-13.2
     s, _ = beyond(world)
     undeclared(s)
     printed = cleared(s, s.clone("new"))
@@ -351,7 +351,7 @@ def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
 # -- the Global registry ----------------------------------------------------------------------------------------------
 
 def test_a_copy_of_the_global_registry_s_ledger_is_read_as_any_other(world):
-    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-2.2
+    # refs: AC-644, ADR-1.2, ADR-2.2
     s = stray(world)
     s.land(BASE + NAMES, {"docs/lexicon.md": LEXICON}, "Declare the names")
     s.ok(s.early, *CONVERGE, "--new-ledger", "aaa")

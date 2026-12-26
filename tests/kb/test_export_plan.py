@@ -41,7 +41,7 @@ def test_ac331_the_same_view_without_plan_is_refused_listing_the_same_groups(exp
 
 
 def test_ac331_an_export_prints_its_record(exporter):
-    # refs: AC-331, AC-draft-dce5e6-1
+    # refs: AC-331, AC-645
     policy = POLICY + 'dangling = "remove"\n'
     run = exporter.run(policy, "public", "--json")
     assert run.code == 0, run.err

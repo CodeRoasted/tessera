@@ -97,7 +97,7 @@ def judged(exporter, dangling: str, answer: dict[str, Any], policy: str) -> tupl
 @pytest.mark.parametrize("dangling", POLICIES)
 @pytest.mark.parametrize("field", FIELDS, ids=lambda field: field.name)
 def test_a_withheld_thing_in_a_string_of_the_file_is_refused_naming_its_field(exporter, field, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """`block` refuses the fixture's own citations first, so its places are read from the plan alone."""
     for said, refused in ((PATH, True), (NAME, dangling in ("block", "redact") and not field.names)):
         answer = graph("view")
@@ -117,7 +117,7 @@ def test_a_withheld_thing_in_a_string_of_the_file_is_refused_naming_its_field(ex
 
 
 def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The title's slug, which `redact` looks for."""
     answer = graph("view")
     node_of(answer, "ADR-1").update(path="docs/adr/of-secret-plan.md")
@@ -136,7 +136,7 @@ def test_a_withheld_title_in_a_shown_file_s_path_is_refused_naming_the_entry(exp
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_every_shown_path_that_holds_a_withheld_name_is_listed_whole_in_one_run(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """In the refusal as in the plan; `block` refuses the fixture's own citations first."""
     answer = graph("view")
     for address, path in (("ADR-2", "docs/priv/011-ci.md"), ("WORD-2", "docs/priv/012-start.md")):
@@ -157,7 +157,7 @@ def test_every_shown_path_that_holds_a_withheld_name_is_listed_whole_in_one_run(
 
 @pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
 def test_a_shown_file_whose_name_holds_a_withheld_one_exports_once_excluded_or_renamed(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     answer = graph("view")
     node_of(answer, "ADR-1").update(path=f"docs/adr/draft-{PATH}.md")
     assert planned(exporter, public(dangling), answer).places
@@ -168,7 +168,7 @@ def test_a_shown_file_whose_name_holds_a_withheld_one_exports_once_excluded_or_r
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_a_withheld_file_named_as_the_shown_file_of_a_folder_is_no_hit_in_that_file_s_path(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """`release-notes.md` tells, and is a whole component of `docs/release-notes.md`: its name is refused by itself."""
     answer = graph("view")
     node_of(answer, "ADR-1").update(path="docs/release-notes.md")
@@ -181,7 +181,7 @@ def test_a_withheld_file_named_as_the_shown_file_of_a_folder_is_no_hit_in_that_f
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_a_withheld_thing_in_the_policy_file_is_refused_and_its_way_out_is_the_policy_file(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     repository = public(dangling, repository=f'"https://example.invalid/{PATH}/"')
     places, ways = judged(exporter, dangling, graph("view"), repository)
     assert [(place.root, place.field, place.group, place.literal) for place in places] == [
@@ -210,7 +210,7 @@ ITSELF = {
 
 @pytest.mark.parametrize("said", sorted(ITSELF))
 def test_a_withheld_name_that_the_file_says_of_itself_is_not_looked_for(exporter, said):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The same name in the same text is refused where the file says it nowhere of itself."""
     answer = rewritten(graph("view"), {}, {"ADR-1": f"\nThe `{NAME}` holds.\n"})
     assert [place.literal for place in planned(exporter, public("redact"), answer).places] == [NAME]
@@ -220,7 +220,7 @@ def test_a_withheld_name_that_the_file_says_of_itself_is_not_looked_for(exporter
 
 
 def test_a_withheld_name_that_is_a_scope_the_view_opens_is_not_looked_for(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     answer = rewritten(graph("scoped-dec1"), {NAME: "lib"}, {"ADR-1": "\nThe `lib` holds.\n"})
     closed, opened = (planned(exporter, public("redact", **more).replace(NAME, "lib"), answer).places
                       for more in ({}, {"open": '["lib"]'}))
@@ -228,7 +228,7 @@ def test_a_withheld_name_that_is_a_scope_the_view_opens_is_not_looked_for(export
 
 
 def test_a_withheld_title_in_the_name_of_a_scope_the_view_opens_is_refused_naming_the_view(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     answer = rewritten(graph("scoped-dec1"), {"lib": "of-secret-plan"})
     closed, opened = ([(place.group, place.literal) for place in planned(exporter, public("redact", **more), answer).places
                        if (place.field or "").startswith("views.public")]
@@ -246,7 +246,7 @@ def test_a_title_that_holds_a_withheld_name_is_a_hit_of_it(exporter):
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_the_configuration_file_is_no_withheld_path(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """A name the configuration declares, withheld, is an Entry whose file is the configuration's."""
     answer = rewritten(graph("view"), {}, {"ADR-1": "\nSee `.tessera/registries.toml` and `registries.toml`.\n"})
     node_of(answer, "WORD-2").update(path=".tessera/registries.toml", recorded=".tessera/registries.toml")
@@ -255,7 +255,7 @@ def test_the_configuration_file_is_no_withheld_path(exporter, dangling):
 
 @pytest.mark.parametrize("dangling", ["block", "redact"])
 def test_an_ended_name_of_a_shown_entry_is_read_where_the_file_holds_it(exporter, dangling):
-    # refs: AC-draft-dce5e6-1, AC-569
+    # refs: AC-645, AC-569
     answer = graph("view")
     next(item for item in answer["names"] if item["address"] == "WORD-1")["ended"] = [
         {"name": f"The {NAME}", "restored_from": None, "state": "retired", "successor": None}]
@@ -265,7 +265,7 @@ def test_an_ended_name_of_a_shown_entry_is_read_where_the_file_holds_it(exporter
 
 
 def test_block_lists_a_link_to_a_withheld_file_as_a_citation_and_in_no_place(exporter):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     """The fixture's `ADR-1` links `ADR-2`'s file twice, once by a definition, and cites its Address."""
     plan = planned(exporter, public("block"), graph("view"))
     assert "ADR-1" in plan.leaving and not plan.places, plan
@@ -273,7 +273,7 @@ def test_block_lists_a_link_to_a_withheld_file_as_a_citation_and_in_no_place(exp
 
 @pytest.mark.parametrize("dangling", POLICIES)
 def test_a_view_that_withholds_nothing_refuses_nothing(exporter, dangling):
-    # refs: AC-draft-dce5e6-1
+    # refs: AC-645
     answer = rewritten(graph("view"), {}, {"ADR-1": f"\nSee `{PATH}.md`, `ADR-2` and `{NAME}`.\n"})
     whole = f'schema = 1\n\n[views.public]\ninclude = ["*"]\nhistory = true\ndangling = "{dangling}"\n'
     plan = planned(exporter, whole, answer)

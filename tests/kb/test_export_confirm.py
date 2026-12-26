@@ -106,7 +106,7 @@ def written(file: Path) -> tuple[bool, bool]:
 
 
 def test_the_plan_names_each_title_once_with_its_count_and_refuses_none(told):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5
+    # refs: AC-645, ADR-30.2.5
     def plan(commit: str, dangling: str) -> dict:
         return json.loads(told.box.tessr(told.clone, *told.argv(commit, dangling, "--plan", "--json")).stdout)
 
@@ -124,7 +124,7 @@ def test_the_plan_names_each_title_once_with_its_count_and_refuses_none(told):
 @pytest.mark.parametrize(("commit", "dangling"), [("seen", "redact"), ("quiet", "redact"), ("seen", "block"),
                                                   ("seen", "remove"), ("seen", "allow")])
 def test_with_no_terminal_it_says_so_on_standard_error_and_writes(told, notice, tmp_path, commit, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     run = told.box.tessr(told.clone, *told.argv(commit, dangling, "--out", str(file)))
     named = commit == "seen" and dangling == "redact"
@@ -139,7 +139,7 @@ def test_with_no_terminal_it_says_so_on_standard_error_and_writes(told, notice, 
 
 
 def test_a_refusal_a_plan_and_a_view_that_withholds_nothing_say_none_of_it(told, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     refused = told.box.tessr(told.clone, *told.argv("refused", "redact", "--out", str(file)), check=False)
     assert refused.returncode == 1 and "error[E-KB-RESIDUE]" in refused.stderr and written(file) == (False, False)
@@ -154,7 +154,7 @@ def test_a_refusal_a_plan_and_a_view_that_withholds_nothing_say_none_of_it(told,
 @POSIX_ONLY
 @pytest.mark.parametrize("answer", ["y", "Y", "yes"])
 def test_at_a_terminal_a_yes_writes_the_file(told, notice, tmp_path, answer):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     asked = Asked(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)))
     before = asked.expect(QUESTION)
@@ -176,7 +176,7 @@ def confirms_nothing(told, file: Path, done: Streams) -> None:
 @POSIX_ONLY
 @pytest.mark.parametrize("answer", ["n", "sure", "", None], ids=["n", "another word", "an empty line", "the end of the input"])
 def test_at_a_terminal_any_other_answer_writes_nothing(told, tmp_path, answer):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     asked = Asked(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)))
     if answer is None:
@@ -188,7 +188,7 @@ def test_at_a_terminal_any_other_answer_writes_nothing(told, tmp_path, answer):
 
 @POSIX_ONLY
 def test_at_a_terminal_an_interrupt_writes_nothing_and_ends_with_130(told, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     asked = Asked(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)))
     asked.interrupt(QUESTION)
@@ -201,7 +201,7 @@ def test_at_a_terminal_an_interrupt_writes_nothing_and_ends_with_130(told, tmp_p
                                                   ("seen", "allow")])
 def test_at_a_terminal_an_export_that_names_no_title_says_so_asks_nothing_and_writes(told, notice, tmp_path, commit,
                                                                                        dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     done = Asked(told.box, told.clone, *told.argv(commit, dangling, "--out", str(file))).finish()
     said = done.out.decode("utf-8")
@@ -212,7 +212,7 @@ def test_at_a_terminal_an_export_that_names_no_title_says_so_asks_nothing_and_wr
 @POSIX_ONLY
 @pytest.mark.parametrize("more", [["--json"], ["--plan"]], ids=["--json", "--plan"])
 def test_at_a_terminal_a_plan_and_a_record_in_json_ask_nothing(told, tmp_path, more):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     done = Asked(told.box, told.clone, *told.argv("seen", "redact", *more, "--out", str(file))).finish()
     out, err = done.out.decode("utf-8"), done.err.decode("utf-8")
@@ -225,7 +225,7 @@ def test_at_a_terminal_a_plan_and_a_record_in_json_ask_nothing(told, tmp_path, m
 
 @POSIX_ONLY
 def test_with_standard_output_no_terminal_it_asks_nothing_and_writes(told, notice, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     """Standard input and standard error are a terminal, where an `n` waits to be read."""
     file = tmp_path / "out.kb.zip"
     done = on_a_pty(told.box, told.clone, *told.argv("seen", "redact", "--out", str(file)), typed="n\n")
@@ -237,7 +237,7 @@ ADDRESS = [(A.address, "with a letter joined to it", 2)]
 
 
 def test_an_address_with_a_letter_joined_to_it_is_listed_under_redact_and_refuses_nothing(told, notice, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.5, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     answer = json.loads(told.box.tessr(told.clone, *told.argv("joined", "redact", "--plan", "--json")).stdout)
     assert (answer["unrefused"], answer["residue"]) == ([{"address": A.address, "title": None, "file": None, "lines": 2}], []), answer
@@ -250,7 +250,7 @@ def test_an_address_with_a_letter_joined_to_it_is_listed_under_redact_and_refuse
 
 @POSIX_ONLY
 def test_at_a_terminal_an_address_with_a_letter_joined_to_it_is_asked_about_as_a_title_is(told, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     asked = Asked(told.box, told.clone, *told.argv("joined", "redact", "--out", str(file)))
     assert lists(asked.answer(QUESTION, "n")) == ADDRESS
@@ -263,7 +263,7 @@ FILE = [(UNLIKE, "the name of a withheld file", 1)]
 
 @pytest.mark.parametrize("dangling", ["block", "remove", "allow", "redact"])
 def test_a_withheld_file_named_as_a_shown_one_but_for_its_separators_is_listed_under_every_policy(told, tmp_path, dangling):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.5, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.5, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     answer = json.loads(told.box.tessr(told.clone, *told.argv("alike", dangling, "--plan", "--json")).stdout)
     assert (answer["unrefused"], answer["residue"]) == (
@@ -274,7 +274,7 @@ def test_a_withheld_file_named_as_a_shown_one_but_for_its_separators_is_listed_u
 
 @POSIX_ONLY
 def test_at_a_terminal_such_a_file_is_asked_about_though_words_may_stay(told, tmp_path):
-    # refs: AC-draft-dce5e6-1, ADR-30.2.8
+    # refs: AC-645, ADR-30.2.8
     file = tmp_path / "out.kb.zip"
     asked = Asked(told.box, told.clone, *told.argv("alike", "remove", "--out", str(file)))
     assert lists(asked.answer(QUESTION, "n")) == FILE

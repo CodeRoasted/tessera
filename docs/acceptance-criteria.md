@@ -24,7 +24,7 @@ tree, by the commit hook and by `tessr status`, and by no other command; `notice
 (AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's adoption,
 and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone (AC-627), and
 `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460); and `notice[export]`
-(AC-draft-dce5e6-1) by `tessr kb export` alone, before it writes the file of a view that withholds
+(AC-645) by `tessr kb export` alone, before it writes the file of a view that withholds
 something, on standard output at a terminal and on standard error elsewhere. No notice changes an exit code, and every
 notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by its code, the finding a commit of
 the same bytes refuses.
@@ -704,7 +704,7 @@ except a text of a named choice, `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-D
 amend or a squash rewrote (AC-640), `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628, AC-draft-5339d3-1), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628, AC-644), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -8010,7 +8010,7 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 - the bytes of every member of the file, unzipped, hold none of `ADR-2`, `ADR-2.1`, `WORD-2`, `Secret plan`,
   `secret-plan`, `Hidden detail` and `Vault`'s Lexicon row text, except `Vault` where `ADR-1`'s own text writes it;
 - `ADR-1` writing the words `Secret plan` in a sentence: the export is refused, `E-KB-RESIDUE`,
-  naming the words (AC-draft-dce5e6-1); the words `secret plan` export, and stay;
+  naming the words (AC-645); the words `secret plan` export, and stay;
 - no member holds the SHA-256 of the policy file's bytes, in hexadecimal or in base64, nor any string of its
   `include` or `exclude` that is no Registry key the view shows;
 - no line of `nodes.jsonl` holds a key `case_variants`; with `JOB-2`'s row retitled `Public decision`, the title of
@@ -17769,7 +17769,7 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
   then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
   later amend that does not write it prints nothing.
 
-## AC-draft-0815be-1 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
+## AC-643 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
 
 On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with the byte 0xFF in each name below:
 
@@ -17802,7 +17802,7 @@ On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with
   `not recorded: the move of ADR-1, which waits for a file name in UTF-8` in place of `nothing to sync`, writes nothing
   and exits 0.
 
-## AC-draft-5339d3-1 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
+## AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 
 On a remote whose Default branch declares `dec` (prefix `DEC`), at `DEC-3`, and `rulings` (prefix `RUL`), at `RUL-1`,
 all their entries landed, one ref is pushed under `refs/tessera/alloc/`. Unless a clause says otherwise, it holds in a
@@ -17887,7 +17887,7 @@ clone that had fetched before that push and in a new one. *The other mint* is `t
   origin :refs/tessera/alloc/notes/x`. That line run, the same command starts the Ledger. The other mint exits 0 all
   along.
 
-## AC-draft-dce5e6-1 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
+## AC-645 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
 
 The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
 the withheld things alone, each form below written at each place below gives equal files or an export refused
