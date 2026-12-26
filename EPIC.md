@@ -79,6 +79,8 @@ version after dev7; RUL-212 says "on Linux and macOS".
   file, with a warning; the repair is on `--unread-4`, not judged (H26).
 - Names whose Ledger was never created, in a clone where `policy.draft` is "all" and no name is drafted: the graph and
   `kb export` are refused, and the way out that is printed does not end the state. Main serves them, numbers uncertain.
+- `tessr setup detect` writes some exclusions of a storage one file at a time: some 3,200 of them, computed at 40
+  characters each, would reach the limit on lists. A pattern such as `**/README.md` would do.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
