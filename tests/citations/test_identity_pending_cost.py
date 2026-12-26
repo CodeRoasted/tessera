@@ -133,3 +133,28 @@ def test_a_check_costs_a_fixed_few_more_however_many_merges_brought_a_repair(wor
         costs[merges, lists] = (sum(counted(scene).values()), sum(counted(scene).values()))
     assert all(cost[0] <= MERGED + lists + 3 and cost[1] <= MERGED_AGAIN + 1
                for (_, lists), cost in costs.items()), costs
+
+
+@pytest.mark.parametrize("renamed", [False, True], ids=["the branch alone holds the list", "the branch renamed it"])
+def test_a_list_of_a_branch_that_merged_main_forty_times_is_read_at_once(world, renamed):
+    # refs: ADR-6.2
+    """Each merge has a side without the file, or that knows it by its former name, and is a version of it. Read again from
+    each later merge, the versions double with each: 5 s for 20 merges, 24 s for 22, and no answer at all for 40."""
+    scene = Scene(world, {"former.md": bare(1, 2)} if renamed else {})
+    scene.git("switch", "-q", "-c", "work")
+    if renamed:
+        scene.git("mv", "former.md", "list.md")
+    scene.write("list.md", bare(1, 2))
+    scene.commit("the list")
+    for turn in range(40):
+        scene.git("switch", "-q", "main")
+        scene.write("other.md", f"Text {turn}.\n")
+        scene.commit("another file")
+        scene.git("switch", "-q", "work")
+        scene.git("merge", "-q", "--no-ff", "-m", "main", "main")
+    scene.items(NEW, ALPHA, BETA, GAMMA)
+    scene.write("list.md", bare(1, 2, 3))
+    scene.commit("past the hook")
+    done = scene.tessr(*CHECK, "--json")
+    assert done.code == 1, f"no verdict: {done.out[-400:]}{done.err[-400:]}"
+    assert [error["location"] for error in done.json()["errors"]] == [f"list.md:{line}:3" for line in (3, 4, 5)]

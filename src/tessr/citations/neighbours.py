@@ -21,7 +21,7 @@ import hashlib
 import re
 from collections import deque
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Collection, Iterable
 
 from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
@@ -99,6 +99,7 @@ class Written:
         """Each parent and commit between which a file is taken out."""
         self._wrote: dict[tuple[str, str], Write] = {}
         """The version of a file that a commit wrote, by both."""
+        self._every: dict[str, set[str]] = {}
         self._joined: dict[str, list[str]] = {}
         """The merges that hold a file and one of whose sides does not, by the file's name."""
         self._first: dict[str, list[Step]] = {}
@@ -190,11 +191,16 @@ class Written:
         return [write for name in names if (write := self._wrote.get((name, commit))) is not None
                 and (write.before or commit in self._out)]
 
+    def every_name(self, path: str) -> set[str]:
+        """`names` of `path` in the whole history."""
+        if path not in self._every:
+            self._every[path] = self.names([path], [commit for commit, parents in self.parents.items() if not parents])
+        return self._every[path]
+
     def lived(self, path: str, commit: str) -> int:
         """The commits that `commit` reaches and that the author of some version of `path` before it, under any of its names,
         had not read."""
-        roots = [one for one, parents in self.parents.items() if not parents]
-        writes = [write for name in self.names([path], roots) for write in self.files.get(name, ())
+        writes = [write for name in self.every_name(path) for write in self.files.get(name, ())
                   if self.behind(write.commit, commit)]
         return self.reached.get(commit, 0) & ~self._read_by({write.commit for write in writes})
 
@@ -256,6 +262,7 @@ class Graph:
         self.written, self.path, self.graph = written, path, graph
         self.at: dict[str, Held | None] = {}
         self.before: dict[str, tuple[str, ...]] = {}
+        self._sides: dict[str, list[tuple[str, str | None]]] = {}
         held = written.held.get(path, {})
         for commit in reversed(written.parents):
             sides = [self.at.get(parent) for parent in written.parents[commit]]
@@ -268,14 +275,40 @@ class Graph:
 
     def sides(self, commit: str) -> list[tuple[str, str | None]]:
         """Each parent of the version `commit`, with the file's name there, None where it holds the file under none."""
+        pending: list[tuple[Graph, str]] = [(self, commit)]
+        while pending:
+            graph, version = pending[-1]
+            if version not in graph._sides and (first := graph._settle(version)) is not None:
+                pending.append(first)
+            else:
+                pending.pop()
+        return self._sides[commit]
+
+    def _settle(self, commit: str) -> tuple[Graph, str] | None:
+        """Fills `sides` for the version `commit`, or gives the older version whose own come first."""
         parents = self.written.parents[commit]
         holders = [parent for parent in parents if self.at.get(parent) is not None]
-        return [(parent, self.path if parent in holders else self.former(holders, parent)
-                 or self.written.renames(parent, commit).get(self.path)) for parent in parents]
+        out: list[tuple[str, str | None]] = []
+        for parent in parents:
+            name = self.path if parent in holders else self._former(holders, parent)
+            if isinstance(name, tuple):
+                return name
+            out.append((parent, name or self.written.renames(parent, commit).get(self.path)))
+        self._sides[commit] = out
+        return None
 
-    def former(self, holders: Iterable[str], commit: str) -> str | None:
+    def former(self, holders: Collection[str], commit: str) -> str | None:
         """The last name that `commit` knows the file by, among those it had in the history of `holders`, commits that hold
         it."""
+        while isinstance(name := self._former(holders, commit), tuple):
+            graph, version = name
+            graph.sides(version)
+        return name
+
+    def _former(self, holders: Collection[str], commit: str) -> str | tuple[Graph, str] | None:
+        """`former`, or a version it goes through whose `sides` are not known yet."""
+        if all(self.graph(name).at.get(commit) is None for name in self.written.every_name(self.path)):
+            return None
         pending = deque((self.path, held[0]) for holder in holders if (held := self.at.get(holder)) is not None)
         seen = set(pending)
         while pending:
@@ -283,7 +316,9 @@ class Graph:
             graph = self if name == self.path else self.graph(name)
             if graph.at.get(commit) is not None:
                 return name
-            older = [(old, held[0]) for parent, old in graph.sides(version)
+            if version not in graph._sides:
+                return graph, version
+            older = [(old, held[0]) for parent, old in graph._sides[version]
                      if old is not None and (held := self.graph(old).at.get(parent)) is not None]
             pending += [one for one in older if one not in seen]
             seen.update(older)
