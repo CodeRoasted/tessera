@@ -279,15 +279,19 @@ OUT = re.compile(r"[*`~\[\]]")
 
 def parting(gap: str, path: bool) -> str:
     """What stands between two words, as it is compared: of a path, a `\\` as a `/`; of a name or a title, a run of blanks
-    as one, any `>` after a line break in it included."""
+    as one, any `>` after a line break in it included, but a run of more than one line break, which is no blank."""
     gap = OUT.sub("", gap)
     if path:
         return gap.replace("\\", "/")
-    out, broken = "", False
+    out, breaks, run = "", 0, False
     for char in gap:
-        broken = broken and (BLANK.match(char) is not None or char == ">") or char == "\n"
-        out += " " if BLANK.match(char) or char == ">" and broken else char
-    return re.sub(" +", " ", out)
+        if BLANK.match(char) or char == ">" and breaks:
+            breaks += char == "\n"
+            run = True
+            continue
+        out += (("\n" if breaks > 1 else " ") if run else "") + char
+        breaks, run = 0, False
+    return out + (("\n" if breaks > 1 else " ") if run else "")
 
 
 class Longer:
@@ -351,16 +355,26 @@ def stands(thing: Thing, reading: Reading, shown: Shown = NOTHING) -> Iterator[i
             yield at
 
 
+def foreign(text: str, start: int, own: str) -> bool:
+    """Whether another repository's scope and a `::` stand just before `start`: a `::` with no scope before it names none,
+    and this repository's is its own in any case."""
+    owner = OWNER.search(text[max(start - 200, 0):start])
+    return owner is not None and owner.group(1).casefold() != own.casefold()
+
+
 def in_a_shown_anchor(text: str, start: int, end: int, anchors: frozenset[str]) -> bool:
-    """Whether `text[start:end]` stands inside a whole anchor of a shown heading: the run just after a `#`, in any case,
-    with or without a repeated heading's `-1`."""
+    """Whether `text[start:end]` stands inside a whole anchor of a shown heading: the run just after a `#`, in any case; or
+    before the `-1` a repeated heading's takes."""
     while start and (text[start - 1] in "-_" or unicodedata.category(text[start - 1])[0] in "LMN"):
         start -= 1
     stop = start
     while stop < len(text) and (text[stop] in "-_" or unicodedata.category(text[stop])[0] in "LMN"):
         stop += 1
     run = text[start:stop].casefold()
-    return text[start - 1:start] == "#" and end <= stop and not anchors.isdisjoint({run, re.sub("-[0-9]+$", "", run)})
+    if text[start - 1:start] != "#" or end > stop:
+        return False
+    first = re.sub("-[0-9]+$", "", run)
+    return run in anchors or first in anchors and end <= start + len(first)
 
 
 def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) -> bool:
@@ -372,8 +386,7 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
         if any(BLANK.search(reading.gap(one)) for one in range(first, last)):
             return False
     if thing.kind in (ADDRESS, NAME) and before.endswith("::"):
-        owner = OWNER.search(text[:reading.words[at].start])
-        if owner is None or owner.group(1) != shown.scope:
+        if foreign(text, reading.words[at].start, shown.scope):
             return False
     if thing.kind == NAME:
         starts_an_address = after == "-" and follows and re.fullmatch("[0-9]+", reading.exact[last + 1]) \
@@ -799,12 +812,12 @@ class Viewed:
         text = reading.string.text
         for prefix in (kind["prefix"], *kind["declared"]["former"]):
             for hit in re.finditer(rf"{re.escape(prefix)}-0*{number}(?![0-9])", text):
-                before = re.search(r"\w*$", text[:hit.start()]).group()
-                owner = OWNER.search(text[:hit.start() - len(before)])
-                foreign = text[:hit.start() - len(before)].endswith("::") and (
-                    owner is None or owner.group(1) != self.graph["scope"])
+                at = hit.start()
+                while at and (text[at - 1].isalnum() or text[at - 1] == "_"):
+                    at -= 1
+                before, scoped = text[at:hit.start()], foreign(text, at, self.graph["scope"])
                 beside = text[max(hit.start() - 1, 0):hit.start()] + text[hit.end():hit.end() + 1]
-                if not foreign and before + prefix not in self.prefixes - {prefix} \
+                if not scoped and before + prefix not in self.prefixes - {prefix} \
                         and any(unicodedata.category(char) in ("Lu", "Ll", "Lt") for char in beside):
                     yield reading.string.lines[hit.start()]
 
