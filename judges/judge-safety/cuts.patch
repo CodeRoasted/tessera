@@ -1,0 +1,225 @@
+diff --git a/src/tessr/citations/foreign_history.py b/src/tessr/citations/foreign_history.py
+index c3202b77..6f4462fe 100644
+--- a/src/tessr/citations/foreign_history.py
++++ b/src/tessr/citations/foreign_history.py
+@@ -7,14 +7,12 @@ from __future__ import annotations
+ 
+ import os
+ import re
+-import subprocess
+ import sys
+ import tempfile
+-import threading
+ import time
+ import tomllib
+ import traceback
+-from collections import defaultdict
++from collections import Counter, defaultdict
+ from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+ from dataclasses import dataclass, field, replace
+ from pathlib import Path
+@@ -26,7 +24,7 @@ from ..documents.forms import node_table
+ from ..documents.rows import LOCATOR_MARK, read_rows
+ from ..foundation import gitio
+ from ..foundation.errors import Diagnostic, Rewrite, escaped, operand
+-from ..foundation.gitio import ITSELF, Completed, Git, Repository, scope_repository
++from ..foundation.gitio import ITSELF, Git, Repository, scope_repository
+ from ..foundation.runtime import remove_tree
+ from ..registries import drafts, ledger
+ from . import identity, scopes
+@@ -39,8 +37,8 @@ REMOTE = Repository("tessera-scope")
+ """The name the Scope's remote has in the repository made for the read (ADR-29.2.4)."""
+ CONTENT_BYTES = 8 << 20
+ """The largest file of a history that is read."""
+-PARSE_SECONDS = 1.0
+-"""How long after the bound the parse of a document may still end by itself, before it is interrupted (`_interrupt`)."""
++ANSWER_BYTES = 1 << 30
++"""The longest answer of git that is read."""
+ SAID_BYTES = 1 << 16
+ _CONTENTLESS = "--filter=blob:none"
+ _FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+@@ -262,13 +260,6 @@ class _TooLong(Exception):
+     """The read's bound has passed."""
+ 
+ 
+-def _interrupt(thread: int) -> None:
+-    """Raise `_TooLong` in `thread` at its next step in Python."""
+-    import ctypes  # for a document that outlasts the bound alone
+-
+-    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(thread), ctypes.py_object(_TooLong))
+-
+-
+ def _unread(scope: str, why: str) -> str:
+     return f"{scope}'s history cannot be read whole ({why})"
+ 
+@@ -343,72 +334,25 @@ class _History:
+ 
+     def _run(self, git: Git, *args: str, asked: Iterable[str] = (), read: Callable[[IO[bytes]], T] | None = None,
+              watch: Callable[[], str | None] | None = None, answered: bytes | None = None) -> tuple[T | None, bytes]:
+-        """Run git, `asked` its input: what `read` makes of its output as it comes, and its words. It is ended with
+-        every process it started once `watch` gives a reason, the read's bound by default, and `read` is then
+-        interrupted: one hostile document can take minutes to parse. A failure raises, but one whose last words are
+-        `answered`."""
++        """Run git, `asked` its input: what `read` makes of its answer once it ended, and its words. `watch` ends it with
++        a reason, the read's bound by default. A failure raises, but one whose last words are `answered`."""
+         self._tick()
+-        watch = watch or (lambda: scopes.TOO_LONG if time.monotonic() >= self.until else None)
+-        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as err:
++        with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as out:
+             given.write("".join(f"{line}\n" for line in asked).encode("utf-8", "surrogateescape"))
+             given.seek(0)
+-            proc = git.popen(args, given, subprocess.DEVNULL if read is None else subprocess.PIPE, err, True)
+-            ended: list[str] = []
+-            done, turn, reading = threading.Event(), threading.Lock(), [threading.get_ident()]
+-
+-            def leave() -> None:
+-                with turn:
+-                    reading.clear()
+-
+-            def end() -> None:
+-                while not done.wait(gitio.WATCH_SECONDS):
+-                    reason = watch()
+-                    if reason is not None:
+-                        ended.append(reason)
+-                        gitio._end_tree(proc)
+-                        if not done.wait(PARSE_SECONDS):
+-                            with turn:
+-                                for thread in reading:
+-                                    _interrupt(thread)
+-                        return
+-
+-            found, cut = None, None
+-            watcher = threading.Thread(target=end, daemon=True)
+-            try:
+-                watcher.start()
+-                try:
+-                    found = read(proc.stdout) if read is not None else None
+-                except _Unread as unread:
+-                    cut = unread
+-                leave()
+-                if proc.stdout is not None:
+-                    proc.stdout.close()
+-                proc.wait()
+-            except BaseException:
+-                leave()
+-                done.set()
+-                if watcher.ident is not None:
+-                    watcher.join()
+-                if not ended:
+-                    gitio._end_tree(proc)
+-                raise
+-            done.set()
+-            watcher.join()
+-            if ended:
+-                raise _TooLong if ended[0] == scopes.TOO_LONG else _Unread(ended[0])
+-            gitio._session_left(proc)
+-            err.seek(0)
+-            said = err.read(SAID_BYTES)
+-            if answered is not None and said.rstrip().endswith(answered):
+-                return found, said
+-            failed = gitio._unanswered(args, Completed(proc.returncode, b"", said)) or len(said) == SAID_BYTES
+-            if failed and (said.strip() or cut is None):
+-                in_view = gitio.declared(args).where == gitio.IN_VIEW
+-                named = in_view and gitio._named_objects(said.decode("utf-8", "replace"))
+-                raise _Unread(MISSING if named else scopes.first_error(said))
+-            if cut is not None:
+-                raise cut
+-            return found, said
++            done, ended = git.run_watched(watch or (lambda: self._over(out)), *args, given=given, to=out)
++            if done is None:
++                raise _TooLong if ended == scopes.TOO_LONG else _Unread(ended)
++            if answered is None or not done.stderr.rstrip().endswith(answered):
++                if gitio.unanswered(args, done):
++                    raise _Unread(MISSING if gitio.names_missing(args, done) else scopes.first_error(done.stderr))
++            out.seek(0)
++            return read(out) if read is not None else None, done.stderr
++
++    def _over(self, out: IO[bytes]) -> str | None:
++        if time.monotonic() >= self.until:
++            return scopes.TOO_LONG
++        return "it holds too much" if os.fstat(out.fileno()).st_size > ANSWER_BYTES else None
+ 
+     def _fetch(self, *args: str, asked: Iterable[str] = ()) -> None:
+         for trace in (self.packet, self.pack):
+@@ -675,19 +619,18 @@ class _History:
+         """What `text`, the document of one Entry, holds at the Address of each of `questions`."""
+         registry, entry_id = questions[0].registry, questions[0].entry_id
+         granted = self.source.granted
++        table = node_table(text, entry_id, registry.form, registry.slugs, row=registry.is_file)
++        stands = Counter(node.address.lower() for node in table.nodes)
++        if not any(stands[question.offer.address.lower()] for question in questions):
++            return [Version(())] * len(questions)
+         nodes = [(node.address.lower(), Section(granted(node.identity), node.rooted_body, granted(node.title), node.body,
+                                                  node.empty))
+-                 for node in identity.node_facts(self.git, text, entry_id, registry) or ()]
++                 for node in identity.node_facts(self.git, text, entry_id, registry, table) or ()]
+         found = []
+-        twice: list[tuple[str, Section]] | None = None
+         for question in questions:
+             address = question.offer.address.lower()
+-            here = tuple(section for other, section in nodes if other == address)
+-            if not here:  # an Address that a refused form gives twice is no node there
+-                if twice is None:
+-                    twice = [(node.address.lower(), Section("", "", granted(node.title), "", True)) for node in
+-                             node_table(text, entry_id, registry.form, registry.slugs, row=registry.is_file).nodes]
+-                here = tuple(section for other, section in twice if other == address)
++            here = tuple(section for other, section in nodes if other == address) or tuple(
++                Section("", "", granted(node.title), "", True) for node in table.nodes if node.address.lower() == address)
+             found.append(Version(here, frozenset((section.title, section.body) for other, section in nodes
+                                                  if other != address)))
+         return found
+diff --git a/src/tessr/citations/identity.py b/src/tessr/citations/identity.py
+index 960566d8..87b5748a 100644
+--- a/src/tessr/citations/identity.py
++++ b/src/tessr/citations/identity.py
+@@ -1517,11 +1517,11 @@ def _held_once(table: Any) -> list:
+     return [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+ 
+ 
+-def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
++def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry, table=None) -> list[NodeFacts] | None:
+     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
+     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
+     of such a section is judged on that node, its identity included, so no finding waits for the repair."""
+-    table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
++    table = table or node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
+     nodes = _held_once(table)
+     masked = _masked_titles(data, entry_id, registry, nodes)
+     root = _root_level(registry)
+diff --git a/src/tessr/foundation/gitio.py b/src/tessr/foundation/gitio.py
+index 90f9e67c..4db90d94 100644
+--- a/src/tessr/foundation/gitio.py
++++ b/src/tessr/foundation/gitio.py
+@@ -708,6 +708,13 @@ def _unanswered(args: tuple[str, ...], done: Completed) -> bool:
+     return any(line.startswith(("error:", "fatal:")) and _named_objects(line) for line in _lines(done.stderr))
+ 
+ 
++unanswered = _unanswered
++
++
++def names_missing(args: tuple[str, ...], done: Completed) -> bool:
++    return declared(args).where == IN_VIEW and bool(_named_objects(_words(done)))
++
++
+ def _lines_of(oids: list[str]) -> bytes:
+     return "".join(f"{oid}\n" for oid in oids).encode("ascii")
+ 
+@@ -1036,14 +1043,15 @@ class Git:
+             err.seek(0)
+             return Completed(proc.returncode, out.read(), err.read())
+ 
+-    def run_watched(self, watch: Callable[[], str | None], *args: str) -> tuple[Completed | None, str | None]:
++    def run_watched(self, watch: Callable[[], str | None], *args: str, given: Any = subprocess.DEVNULL,
++                    to: Any = None) -> tuple[Completed | None, str | None]:
+         """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
+         reason, None and that reason, git and every process it started then ended (`_end_tree`). Its output goes to
+-        files, as `run_within`'s."""
++        files, as `run_within`'s: its answer to `to`, a file of the caller's, where one is given. `given`, its input."""
+         import tempfile  # the engine's alone, as `run_within`'s
+ 
+         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+-            proc = self.popen(args, subprocess.DEVNULL, out, err, True)
++            proc = self.popen(args, given, to or out, err, True)
+             try:
+                 while True:
+                     try:

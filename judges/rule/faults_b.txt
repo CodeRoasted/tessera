@@ -1,0 +1,150 @@
+0 rule 2 before rule 1 => 5 red; 5 failed, 13 passed in 59.61s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[another section written beside it, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[beside a form error of its document, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its line landed before it left]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+1 rule 2 missing => 6 red; 6 failed, 19 passed in 50.86s
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved as another took its place over its body]
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved by a branch as it stood before an edit]
+     a_section_dropped_with_its_line_is_not_the_one_that_took_its_place_over_its_body[dropped as another took its place]
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved as another took its place under its title]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+15 no line need name the section => 4 red; 4 failed, 2 passed in 40.57s
+     a_line_that_does_not_tell_which_section_left_has_its_citation_left_as_written[its confirm lines start at a title that never stood there]
+     a_line_that_does_not_tell_which_section_left_has_its_citation_left_as_written[its line names a title that never stood there]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+16 a line with no body tells => 4 red; 4 failed, 2 passed in 35.99s
+     a_line_that_does_not_tell_which_section_left_has_its_citation_left_as_written[moved by a line with no body as another took its place under its title]
+     a_line_that_does_not_tell_which_section_left_has_its_citation_left_as_written[edited, then moved by a line with no body]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+17 a version with a form error is not read => 3 red; 3 failed, 35 passed in 51.11s
+     an_address_where_more_than_one_section_stood_is_left_as_written[two of one title and one body in one version]
+     an_address_where_more_than_one_section_stood_is_left_as_written[another beside a form error of its document]
+     an_address_where_more_than_one_section_stood_is_left_as_written[two in one version]
+18 a version with a form error refuses => 1 red; 1 failed, 15 passed in 22.86s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[beside a form error of its document, then moved]
+19 two in one version: the first counts => 5 red; 5 failed, 28 passed in 71.16s (0:01:11)
+     an_address_where_more_than_one_section_stood_is_left_as_written[two of one title and one body in one version]
+     an_address_where_more_than_one_section_stood_is_left_as_written[two in one version]
+     a_section_of_a_row_is_read_in_its_own_row_alone[two rows of its key]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+20 the first parents alone => 3 red; 3 failed, 21 passed in 66.99s (0:01:06)
+     an_address_where_more_than_one_section_stood_is_left_as_written[another in a commit of a merged branch]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+21 history simplified => 4 red; 4 failed, 20 passed in 61.88s (0:01:01)
+     an_address_where_more_than_one_section_stood_is_left_as_written[another in a commit of a merged branch]
+     an_address_where_more_than_one_section_stood_is_left_as_written[another in a commit of the Default branch, the merged one keeping it]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+22 the tip's path alone => 3 red; 3 failed, 5 passed in 26.55s
+     a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has[nowhere]
+     a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has[where a first exact move put it]
+     a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has[where a second exact move put it]
+23 one exact move is followed => 2 red; 2 failed, 6 passed in 25.53s
+     a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has[nowhere]
+     a_section_is_read_at_each_path_that_exact_moves_chain_to_the_one_it_has[where a second exact move put it]
+24 the Ledger's present place alone => 2 red; 2 failed, 6 passed in 26.19s
+     a_section_is_read_at_an_earlier_path_that_the_ledger_alone_records[another section]
+     a_section_is_read_at_a_path_that_only_a_history_joined_by_a_reset_records[another section]
+25 the Ledger's first parents alone => 2 red; 2 failed, 6 passed in 24.39s
+     a_section_is_read_at_a_path_that_only_a_history_joined_by_a_reset_records[the same section]
+     a_section_is_read_at_a_path_that_only_a_history_joined_by_a_reset_records[another section]
+26 the cited prefix alone => 2 red; 2 failed, 2 passed in 14.41s
+     a_section_is_read_under_a_former_prefix_too[changed-another section under the other prefix]
+     a_section_is_read_under_a_former_prefix_too[changed and changed back-another section under the other prefix]
+27 the tip's row key alone => 1 red; 1 failed, 8 passed in 19.24s
+     a_section_of_a_row_is_read_in_its_own_row_alone[another section under the key its row had before]
+28 every row is read => 7 red; 7 failed, 2 passed in 20.11s
+     a_section_of_a_row_is_read_in_its_own_row_alone[edited to the text of a section of another row]
+     a_section_of_a_row_is_read_in_its_own_row_alone[another section in another row]
+     a_section_of_a_row_is_read_in_its_own_row_alone[one section under each key its row had]
+     a_section_of_a_row_is_read_in_its_own_row_alone[deleted as another of its row takes its number]
+     a_section_of_a_row_is_read_in_its_own_row_alone[another section in its row]
+     a_section_of_a_row_is_read_in_its_own_row_alone[another section under the key its row had before]
+     a_section_of_a_row_is_read_in_its_own_row_alone[two rows of its key]
+29 a second row of a key is not read => 1 red; 1 failed, 8 passed in 19.63s
+     a_section_of_a_row_is_read_in_its_own_row_alone[two rows of its key]
+30 the whole storage compared => 3 red; 3 failed, 5 passed in 19.41s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another file name]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files, for one commit]
+31 the whole Registry compared => 4 red; 4 failed, 4 passed in 21.42s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files, for one commit]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another title of its Registry]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another file name]
+32 the whole configuration compared => 8 red; 8 failed in 20.53s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files, for one commit]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another title of its Registry]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another folder of another Registry]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration declares no such Registry, with another section]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a pattern that excludes other files]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another file name]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration does not parse, with another section]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[an older schema]
+33 slugs not compared => 1 red; 1 failed, 4 passed in 14.87s
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[another slugs]
+34 document not compared => 2 red; 2 failed, 3 passed in 14.80s
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[another heading label]
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[no document table]
+35 rows not compared => 2 red; 2 failed, 7 passed in 20.85s
+     a_section_of_a_row_is_read_in_its_own_row_alone[another level of row heading]
+     a_section_of_a_row_is_read_in_its_own_row_alone[another syntax of row heading]
+36 kind not compared => 2 red; 2 failed, 3 passed in 15.41s
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[another folder, its document in it]
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[another kind]
+37 path not compared => 1 red; 1 failed, 4 passed in 15.99s
+     a_section_that_stood_under_another_storage_or_form_is_left_as_written[another folder, its document in it]
+38 file_name compared => 1 red; 1 failed, 7 passed in 22.32s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[another file name]
+39 a commit that declares no Registry counts => 2 red; 2 failed, 6 passed in 21.77s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration declares no such Registry, with another section]
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration does not parse, with another section]
+40 a configuration that does not parse stops all => 1 red; 1 failed, 7 passed in 20.15s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration does not parse, with another section]
+41 an unparsable configuration counts as the tip's => 1 red; 1 failed, 7 passed in 20.74s
+     a_configuration_that_does_not_change_what_its_address_names_stops_no_rewrite[a commit whose configuration does not parse, with another section]
+42 the step of another Address missing => 8 red; 8 failed, 25 passed in 57.48s
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-given the other's number]
+     an_address_where_more_than_one_section_stood_is_left_as_written[deleted as another takes its number, with a confirm line]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-deleted]
+     a_section_of_a_row_is_read_in_its_own_row_alone[deleted as another of its row takes its number]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-given the other's number]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-deleted]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+43 ... reads the title alone => 3 red; 3 failed, 15 passed in 69.15s (0:01:09)
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[edited beside another of its title, then moved]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+44 ... reads the body alone => 3 red; 3 failed, 15 passed in 77.40s (0:01:17)
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed beside another that holds its body, then moved]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+45 ... reads the document after the commit => 7 red; 7 failed, 33 passed in 88.06s (0:01:28)
+     an_address_where_more_than_one_section_stood_is_left_as_written[deleted as another takes its number, with a confirm line]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-deleted]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-given the other's number]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-deleted]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-given the other's number]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[edited as its new text is copied beside it, then moved]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+46 ... comes after confirm => 1 red; 1 failed, 23 passed in 73.06s (0:01:13)
+     an_address_where_more_than_one_section_stood_is_left_as_written[deleted as another takes its number, with a confirm line]
+47 ... comes before same title and body => 0 red; 18 passed in 72.02s (0:01:12)
+48 ... reads every row => 1 red; 1 failed, 8 passed in 23.21s
+     a_section_of_a_row_is_read_in_its_own_row_alone[edited to the text of a section of another row]
+49 ... unless a line took it => 7 red; 7 failed, 17 passed in 71.75s (0:01:11)
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-deleted]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[two titles, one body-given the other's number]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-deleted]
+     an_address_where_more_than_one_section_stood_is_left_as_written[deleted as another takes its number, with a confirm line]
+     more_than_one_section_stood_where_the_next_one_took_its_number_with_no_line[one title, two bodies-given the other's number]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]

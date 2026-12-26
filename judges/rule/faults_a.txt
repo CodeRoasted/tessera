@@ -1,0 +1,85 @@
+0 rule 2 before rule 1 => 5 red; 5 failed, 10 passed in 37.85s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[beside a form error of its document, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[another section written beside it, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its line landed before it left]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+1 rule 2 missing => 6 red; 6 failed, 15 passed in 40.65s
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved by a branch as it stood before an edit]
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved as another took its place under its title]
+     a_section_dropped_with_its_line_is_not_the_one_that_took_its_place_over_its_body[dropped as another took its place]
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved as another took its place over its body]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+2 rule 2 reads the title alone => 5 red; 5 failed, 10 passed in 47.36s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its body edited and put back, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its body edited, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third that comes later]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+3 rule 2 leaves out drop lines => 1 red; 1 failed, 18 passed in 34.26s
+     a_section_dropped_with_its_line_is_not_the_one_that_took_its_place_over_its_body[dropped as another took its place]
+4 rule 3 missing => 6 red; 6 failed, 9 passed in 59.17s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third on a branch]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its body edited and put back, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its body edited, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third that comes later]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+5 rule 4 missing => 5 red; 5 failed, 10 passed in 57.33s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third on a branch]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed with its body kept, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third that comes later]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+6 rule 4 joins empty bodies => 3 red; 3 failed, 16 passed in 43.58s
+     an_address_where_more_than_one_section_stood_is_left_as_written[renamed over an empty body]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+7 rule 5 missing => 3 red; 3 failed, 12 passed in 42.45s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed and edited with its confirm line, then moved]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+8 rule 5 leaves out the body => 2 red; 2 failed, 17 passed in 66.55s (0:01:06)
+     an_address_where_more_than_one_section_stood_is_left_as_written[renamed and edited with a confirm line of another body]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+9 one step of rule 6 refuses, whatever joins => 3 red; 3 failed, 12 passed in 61.50s (0:01:01)
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third on a branch]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+10 a version is one of all of its title => 5 red; 5 failed, 14 passed in 47.42s
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved by a branch as it stood before an edit]
+     an_address_where_more_than_one_section_stood_is_left_as_written[gone, then written again in another document]
+     an_address_where_more_than_one_section_stood_is_left_as_written[moved as another took its place under its title]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[1]
+     fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories[2]
+11 a section that left and came back is two, whatever bytes => 7 red; 7 failed, 6 passed in 24.55s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[moved with its line]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[its body edited and put back, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed by two confirm lines and moved in one commit]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[beside a form error of its document, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[gone, then its document as it was, then moved]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed with its confirm line and moved in one commit]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[two versions joined by a third that comes later]
+12 the titles are not followed through confirm lines => 2 red; 2 failed, 13 passed in 43.47s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed by two confirm lines and moved in one commit]
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed with its confirm line and moved in one commit]
+13 one confirm line is followed => 1 red; 1 failed, 12 passed in 25.20s
+     a_section_that_its_history_shows_to_be_one_has_its_rewrite_written[renamed by two confirm lines and moved in one commit]
+14 any confirm line is followed => 1 red; 1 failed, 3 passed in 13.11s
+     a_line_that_does_not_tell_which_section_left_has_its_citation_left_as_written[its confirm lines start at a title that never stood there]
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/575538055764/scratchpad/rule/faults.py", line 58, in <module>
+    try: subprocess.run(["rule/run.sh","ref","-k",k],capture_output=True)
+         ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 1223, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 2155, in _communicate
+    ready = selector.select(timeout)
+  File "/usr/local/lib/python3.13/selectors.py", line 398, in select
+    fd_event_list = self._selector.poll(timeout)
+KeyboardInterrupt

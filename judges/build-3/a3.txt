@@ -1,0 +1,16 @@
+## A2:K=100,N=42000 28.6s engine 337MB biggest git 142MB  sum 533MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 169, 'index-pack': 16, 'cat-file --batch-all': 35, 'log': 142} gits seen 11  exit 1 | left [] 
+     tessr: error: .. pub's history cannot be read whole (it is past the limits of fix)
+## A2:K=50,N=42000 13.5s engine 221MB biggest git 111MB  sum 417MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 143, 'index-pack': 16, 'cat-file --batch-all': 31, 'log': 111} gits seen 9  exit 0 | left [] 
+     wrote docs/notes.md (not committed)
+## A2:K=20,N=100000 13.7s engine 163MB biggest git 153MB  sum 502MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 225, 'index-pack': 34, 'cat-file --batch-all': 56, 'log': 153, 'other': 0} gits seen 12  exit 0 | left [] 
+     wrote docs/notes.md (not committed)
+## A:K=990,N=5000 60.4s engine 59MB biggest git 113MB  sum 379MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 117, 'index-pack': 6, 'log': 113} gits seen 10  exit 1 | left [] 
+     tessr: error: .. pub's history takes longer to read than fix waits (60 s)
+commits 1000005
+## CH:N=1000000 19.9s engine 263MB biggest git 455MB  sum 709MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 407, 'index-pack': 80, 'cat-file --batch-all': 211, 'log': 455} gits seen 9  exit 0 | left [] 
+     wrote docs/notes.md (not committed)
+commits 600005
+## CH:N=600000 12.1s engine 172MB biggest git 281MB  sum 530MB  by {'cat-file --batch': 4, 'fetch': 4, 'upload-pack': 4, 'pack-objects': 247, 'index-pack': 49, 'cat-file --batch-all': 122, 'log': 281} gits seen 9  exit 0 | left [] 
+     wrote docs/notes.md (not committed)
+## C 62.0s engine 146MB biggest git 71MB  sum 337MB  by {'cat-file --batch': 71, 'fetch': 4, 'index-pack': 12} gits seen 5  exit 1 | left [] 
+     tessr: error: .. pub's history takes longer to read than fix waits (60 s)

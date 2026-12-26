@@ -1,0 +1,6 @@
+PRODUCT
+  6 passed in 17.68s
+8 an exact move followed to where it went alone ['2 failed in 9.95s']
+13 the tip's folder alone ['1 failed in 16.95s']
+14 a Registry at the repository's root ['1 failed, 1 passed in 13.15s']
+24 the elsewhere of step 2 leaves out nested sections ['1 failed in 11.31s']

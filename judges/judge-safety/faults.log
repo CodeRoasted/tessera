@@ -1,0 +1,59 @@
+## endgit survived (25 passed)
+## shallowcheck rc=2 83s
+   FAILED tests/citations/test_foreign_history_read.py::test_a_history_that_the_remote_does_not_give_whole_proves_nothing[a clone of depth 1]
+   1 failed, 22 passed in 82.11s (0:01:22)
+## waitforever rc=0 97s
+   25 passed in 96.17s (0:01:36)
+## waitnotcounted rc=0 87s
+   25 passed in 86.99s (0:01:26)
+## nolock rc=0 88s
+   25 passed in 87.53s (0:01:27)
+## rawgitwords rc=0 79s
+   25 passed in 78.33s (0:01:18)
+## nologline rc=0 73s
+   25 passed in 72.56s (0:01:12)
+## exit0error rc=0 73s
+   25 passed in 72.25s (0:01:12)
+## ledgerlistmissing rc=0 73s
+   25 passed in 72.76s (0:01:12)
+## sizelimit rc=0 74s
+   25 passed in 74.07s (0:01:14)
+## cutcontents rc=0 71s
+   25 passed in 70.81s (0:01:10)
+## cutlist rc=0 71s
+   25 passed in 70.63s (0:01:10)
+## lazyfetch rc=2 69s
+   FAILED tests/citations/test_foreign_history_read.py::test_forty_citations_of_three_moved_sections_take_three_fetches_and_the_contents_of_what_they_cite_alone
+   1 failed, 24 passed in 68.43s (0:01:08)
+## nointerrupt rc=0 71s
+   25 passed in 70.58s (0:01:10)
+## samememory rc=0 70s
+   25 passed in 69.56s (0:01:09)
+## keepleft rc=2 68s
+   FAILED tests/citations/test_foreign_history_read.py::test_an_engine_killed_during_the_read_leaves_nothing_once_another_fix_has_answered
+   1 failed, 23 passed in 67.33s (0:01:07)
+## movedproved rc=0 69s
+   25 passed in 68.79s (0:01:08)
+## onewatch rc=0 74s
+   25 passed in 73.43s (0:01:13)
+## rawtitles rc=0 74s
+   25 passed in 73.58s (0:01:13)
+## rawcandidate rc=0 70s
+   25 passed in 69.64s (0:01:09)
+## prompt rc=0 71s
+   25 passed in 70.38s (0:01:10)
+## latemodes rc=0 72s
+   25 passed in 71.20s (0:01:11)
+## debtexit rc=2 68s
+   FAILED tests/citations/test_foreign_history_said.py::test_a_rewrite_not_proved_in_a_debt_file_is_printed_and_does_not_set_the_exit
+   1 failed, 23 passed in 68.00s (0:01:08)
+## plural rc=2 62s
+   FAILED tests/citations/test_foreign_history_said.py::test_the_plan_and_the_json_answer_list_what_is_not_proved
+   FAILED tests/citations/test_foreign_history_said.py::test_check_states_the_line_and_its_condition_and_fix_leaves_both_citations_with_one_refusal
+   2 failed, 20 passed in 61.87s (0:01:01)
+## linefeed rc=0 70s
+   25 passed in 69.87s (0:01:09)
+## maint rc=0 71s
+   25 passed in 70.33s (0:01:10)
+## perscope rc=0 75s
+   25 passed in 74.21s (0:01:14)

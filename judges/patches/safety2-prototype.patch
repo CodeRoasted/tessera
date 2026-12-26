@@ -1,0 +1,110 @@
+--- wt-j2-safety/src/tessr/citations/foreign_history.py	2026-12-26 01:09:09.697878878 +0000
++++ j2-safety/fixed/src/tessr/citations/foreign_history.py	2026-12-26 01:51:27.866357443 +0000
+@@ -44,6 +44,10 @@
+ """The most memory that git takes at once to read the history (`GIT_ALLOC_LIMIT`): it holds every file a commit changes."""
+ CELLS = 1 << 25
+ """The most ids that the walk keeps: the paths read by the states that differ."""
++PAIRS = 1 << 21
++"""The most pairs of a commit and a parent that are read."""
++REASON = 1000
++"""The most characters of a history that a reason holds."""
+ _CONTENTLESS = "--filter=blob:none"
+ _FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+           "--no-auto-maintenance", "--no-write-commit-graph", "--recurse-submodules=no")
+@@ -117,6 +121,7 @@
+                 leads[first(before)] = first(after)
+     if not single or len({first(version) for version in versions}) > 1:
+         titles = ", ".join(f'"{escaped(title)}"' for title in sorted({section.named for section in stood}))
++        titles = titles if len(titles) <= REASON else titles[:REASON] + "…"
+         return f"more than one section stood at {address} ({titles})"
+     bodies: dict[str, set[str]] = defaultdict(set)
+     for section in stood:
+@@ -311,7 +316,7 @@
+         finally:
+             remove_tree(path)
+     except _Unread as unread:
+-        why = escaped(str(unread))
++        why = escaped(str(unread)[:REASON])
+     except Exception:
+         trace = gitio.stripped(traceback.format_exc(limit=8).strip().replace("\n", " | "))
+         print(f"tessr engine {os.getpid()}: the read of the history of {scope} ended in a failure: {trace}",
+@@ -392,7 +397,7 @@
+                 return (PAST_LIMITS if os.fstat(out.fileno()).st_size > ANSWER_BYTES
+                         else self.over() or (watch() if watch is not None else None))
+ 
+-            done, ended = git.run_watched(ends, *args, given=given, to=out)
++            done, ended = git.run_watched(ends, *args, given=given, to=out, limit=(1 << 29) if git is self.git else None)
+             if done is None:
+                 raise _Unread(ended)
+             if answered is None or not done.stderr.rstrip().endswith(answered):
+@@ -511,8 +516,14 @@
+         self.states, self.steps = {}, {}
+         seen = {nothing: nothing}
+ 
++        pairs = 0
++
+         def read(out: IO[bytes]) -> None:
++            nonlocal pairs
+             for (commit, *parents), changed in self._changes(out, lambda path, _: path in at):
++                pairs += len(parents)
++                if pairs > PAIRS:
++                    raise _Unread(PAST_LIMITS)
+                 state = self.states[parents[0]] if parents else nothing
+                 if changed:
+                     held = list(state)
+@@ -582,10 +593,11 @@
+         """Every locator that the Scope's Ledgers recorded, by Registry and number, in each history that a reset joined."""
+         git, refs = self.source.view.git, self.source.view.refs
+         found: dict[tuple[str, int], set[str]] = defaultdict(set)
+-        for key in {entry.registry.key for entry in self.source.entries.values()} & refs.keys():
++        asked = {(entry.registry.key, entry.number) for entry in self.source.entries.values()}
++        for key in {key for key, _ in asked} & refs.keys():
+             def recorded(_: str, data: bytes, key: str = key) -> None:
+                 for row in ledger.parse_entries(data) or ():
+-                    if row.locator:
++                    if row.locator and (key, row.number) in asked:
+                         found[key, row.number].add(row.locator)
+ 
+             lists, _ = self._run(git, "log", "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-abbrev",
+@@ -601,6 +613,7 @@
+     def _declared(self) -> Forms:
+         """What each configuration of the history declares."""
+         found: Forms = {None: []}
++        asked = [name for entry in self.source.entries.values() for name in (entry.registry.prefix, *entry.registry.former)]
+ 
+         def table(value: Any) -> dict[str, Any]:
+             return value if isinstance(value, dict) else {}
+@@ -611,9 +624,9 @@
+             except ValueError:
+                 plain = {}
+             slugs = table(plain.get("project")).get("slugs")
+-            found[oid] = [(one["prefix"], (slugs, one.get("document"), one.get("rows"), table(one.get("storage")).get("kind"),
+-                                           table(one.get("storage")).get("path")))
+-                          for one in map(table, table(plain.get("registries")).values()) if isinstance(one.get("prefix"), str)]
++            found[oid] = [(one["prefix"], (hash(repr((slugs, one.get("document"), one.get("rows")))),
++                                           table(one.get("storage")).get("kind"), table(one.get("storage")).get("path")))
++                          for one in map(table, table(plain.get("registries")).values()) if one.get("prefix") in asked]
+ 
+         self._contents({state[0] for state in self.states.values()} - {None}, read)
+         return found
+--- wt-j2-safety/src/tessr/foundation/gitio.py	2026-12-26 01:09:09.716580175 +0000
++++ j2-safety/fixed/src/tessr/foundation/gitio.py	2026-12-26 01:51:27.864785494 +0000
+@@ -1064,7 +1064,7 @@
+             return Completed(proc.returncode, out.read(), err.read())
+ 
+     def run_watched(self, watch: Callable[[], str | None], *args: str, given: Any = subprocess.DEVNULL,
+-                    to: Any = None) -> tuple[Completed | None, str | None]:
++                    to: Any = None, limit: int | None = None) -> tuple[Completed | None, str | None]:
+         """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
+         reason, None and that reason, git and every process it started then ended (`_end_tree`). Its output goes to
+         files, as `run_within`'s, its answer to the caller's own where `to` is one. `given`: the file it reads."""
+@@ -1072,6 +1072,9 @@
+ 
+         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+             proc = self.popen(args, given, to or out, err, True)
++            if limit is not None:
++                import resource
++                resource.prlimit(proc.pid, resource.RLIMIT_DATA, (limit, limit))
+             try:
+                 while True:
+                     try:

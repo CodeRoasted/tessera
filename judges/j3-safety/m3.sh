@@ -1,0 +1,2 @@
+cd /tmp/claude-0/s/575538055764/scratchpad/j3-safety/main; PYTHONPATH=$PWD/src timeout 280 pytest -q -n 6 --dist worksteal -p no:cacheprovider --tb=line tests/citations/test_check_damaged_beside.py tests/citations/test_check_damaged_pack.py tests/citations/test_check_damaged_twice.py > ../m3.txt 2>&1
+cd ../../wt-j3-safety; PYTHONPATH=$PWD/src timeout 280 pytest -q -n 6 --dist worksteal -p no:cacheprovider --tb=line tests/citations/test_check_damaged_beside.py tests/citations/test_check_damaged_pack.py tests/citations/test_check_damaged_twice.py > ../j3-safety/w3.txt 2>&1

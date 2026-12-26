@@ -1,0 +1,79 @@
+bringing up nodes...
+bringing up nodes...
+
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_a_section_that_stood_under_another_storage_or_form_is_left_as_written[another folder, written with a slash too many, another section in it] _
+[gw1] linux -- Python 3.12.3 /opt/tv/bin/python
+tests/citations/test_foreign_history_rule.py:681: in test_a_section_that_stood_under_another_storage_or_form_is_left_as_written
+    judged(world, followed(world, [*steps, moved(SECOND)]), "@-1 stood under another storage or form")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/support/foreign_history.py:672: in followed
+    scopes = begun(world)
+             ^^^^^^^^^^^^
+tests/support/foreign_history.py:655: in begun
+    _begun(builder)
+tests/support/foreign_history.py:636: in _begun
+    world.commit_all(scopes.pub, "pub: two rows")
+tests/support/world.py:1330: in commit_all
+    self.git(repo, "commit", "-q", "-m", message)
+tests/support/world.py:1169: in git
+    raise AssertionError(f"git {' '.join(args)} in {cwd} failed ({proc.returncode}): {proc.stderr}")
+E   AssertionError: git commit -q -m pub: two rows in /tmp/pytest-of-root/pytest-484/popen-gw1/templates0/foreign-history/pub-clone failed (1): tessr: error[E-CLIENT-STALE]: /tmp/claude-0/s/575538055764/scratchpad/t3/mut/src/tessr: the client's package changed on disk after the client started, so no engine it can start is of its build; it stopped and started none; expected tessr 0.1.0.dev6+unreleased, build b6751e300e9702588cf01971a1dd3c200674d7fd5c8cfba82dece56f42317ee0, found tessr 0.1.0.dev6+unreleased, build cb10b8d6f926d185e5207187ed082a94b202b5ace7c83b6548a52f9dfb6d24b7.
+E     next: start the command again
+------------------- every thread's stack at the call failure -------------------
+Thread 0x00007f3fc3fff6c0 (most recent call first):
+  File "/usr/lib/python3.12/threading.py", line 359 in wait
+  File "/usr/lib/python3.12/threading.py", line 655 in wait
+  File "/tmp/claude-0/s/575538055764/scratchpad/t3/mut/tests/support/stacks.py", line 62 in _watch
+  File "/usr/lib/python3.12/threading.py", line 1010 in run
+  File "/usr/lib/python3.12/threading.py", line 1073 in _bootstrap_inner
+  File "/usr/lib/python3.12/threading.py", line 1030 in _bootstrap
+
+Thread 0x00007f3fcb3ff6c0 (most recent call first):
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 534 in read
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 567 in from_io
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1160 in _thread_receiver
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+
+Current thread 0x00007f3fcc13c080 (most recent call first):
+  File "/tmp/claude-0/s/575538055764/scratchpad/t3/mut/tests/support/stacks.py", line 55 in every_stack
+  File "/tmp/claude-0/s/575538055764/scratchpad/t3/mut/tests/support/stacks.py", line 112 in pytest_runtest_makereport
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_execution.py", line 180 in _multicall
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/runner.py", line 254 in call_and_report
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/runner.py", line 139 in runtestprotocol
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/runner.py", line 118 in pytest_runtest_protocol
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+  File "/opt/tv/lib/python3.12/site-packages/xdist/remote.py", line 227 in run_one_test
+  File "/opt/tv/lib/python3.12/site-packages/xdist/remote.py", line 206 in pytest_runtestloop
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/main.py", line 384 in _main
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/main.py", line 330 in wrap_session
+  File "/opt/tv/lib/python3.12/site-packages/_pytest/main.py", line 377 in pytest_cmdline_main
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+  File "/opt/tv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+  File "/opt/tv/lib/python3.12/site-packages/xdist/remote.py", line 427 in <module>
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1291 in executetask
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 389 in integrate_as_primary_thread
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1273 in serve
+  File "/opt/tv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1806 in serve
+  File "<string>", line 8 in <module>
+  File "<string>", line 1 in <module>
+============================= slowest 15 durations =============================
+7.36s call     tests/citations/test_foreign_history_rule.py::test_a_section_that_stood_under_another_storage_or_form_is_left_as_written[another folder, written with a slash too many, another section in it]
+
+(2 durations < 0.005s hidden.  Use -vv to show these durations.)
+=========================== short test summary info ============================
+FAILED tests/citations/test_foreign_history_rule.py::test_a_section_that_stood_under_another_storage_or_form_is_left_as_written[another folder, written with a slash too many, another section in it]
+1 failed in 9.09s
+exit 1
