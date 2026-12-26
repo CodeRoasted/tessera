@@ -649,9 +649,8 @@ setuid program of root's runs root's commands, whichever account started it.
       `file://`, whose `%` escapes are decoded and whose host is passed over. A relative path counts from the folder
       where git starts, and `~` is a home folder. Git then tries `<path>/.git`, `<path>`, `<path>.git/.git` and
       `<path>.git`, and follows a file `.git`, a `commondir` and each link. `tessr` does the same, and reads the owners
-      that it reads for a clone, with those of its `config`, of its hooks and of each repository that it, or root's own
-      clone, borrows objects from. An address behind the name of a remote helper, such as `ext::`, is judged by the path
-      that follows it.
+      that it reads for a clone, with those of its `config` and of its hooks. An address behind the name of a remote
+      helper, such as `ext::`, is judged by the path that follows it.
     - **Each folder on the way counts too.** Otherwise an account puts a link to a repository of root's in its own
       folder while `tessr` looks, and one to its own repository when git opens the path. So each folder and each link
       that the path goes through belongs to root or to the account that owns `/`, which in a container can be another.
@@ -661,14 +660,31 @@ setuid program of root's runs root's commands, whichever account started it.
       `found` naming the folder and its owner, or `<folder>, where another account can write`, and then `next` is `run
       it as an account that is not root`. So it is for a bundle too. Where `safe.directory` names the repository, its
       owner and its group count as root's here.
-    - **In a partial clone, git contacts a remote by itself**, for an object that the clone lacks. So root's `tessr`
-      judges the `url` of each promisor remote too, before it starts a git in that clone that could read such an object.
-      With git 2.34.1 and 2.43.0 as released, a `git cat-file` ran a program that the `config` of its promisor names
-      (replayed on 2026-12-26). Ubuntu's 2.34.1 and git 2.56.1 ran none.
+    - **What git contacts or starts by itself is judged too, or does not start.** Git reaches more than the repository
+      that it is given:
+
+      | The way | For root |
+      |---|---|
+      | In a partial clone, the fetch of an object that the clone lacks | The `url` of each promisor remote is judged before a git that could read an object in that clone. |
+      | The same fetch, while an engine starts and has nobody to tell | `GIT_ALLOW_PROTOCOL=git:http:https:ssh`, so git reaches no repository of this machine. |
+      | A group, `remotes.<name>`, which a fetch by that name can go to | Each member is judged, those of a group in a group included. |
+      | The repositories that the clone, its remote or a promisor borrows objects from | Each is judged by its owners, as deep as git follows them. |
+      | A submodule, in which `status`, `diff-index` and `diff-files` start a git | `--ignore-submodules=dirty`: none starts. |
+      | The submodules of a fetch or a push | `--recurse-submodules=no`. |
+      | Git's upkeep after a fetch | `--no-auto-maintenance`. |
+
+      - **A promisor and a submodule each ran a stranger's program**, the one that the `config` there names (replayed on
+        2026-12-26). The promisor's ran with git 2.34.1 and 2.43.0 as released, not with Ubuntu's 2.34.1 nor with
+        2.56.1. The submodule's ran with 2.34.1, 2.43.0 and 2.56.1: git checks no owner there.
+      - **What it costs.** Root's `tessr` does not count a submodule whose files are changed and not committed among the
+        paths that differ. One that stands at another commit still counts.
+      - **For root alone.** In any other account's command, `tessr` does what that account's own `git status` does in
+        the same clone, with the same rights. What git runs in a submodule is git's to say.
     - **Where git gives no address**, the command is refused `E-ENGINE-UNREACHABLE`, located at the remote's name: `git
       does not say which repository it would contact, so its owner is not known`. `expected` is `the address of the
       remote`, `found` holds git's words, and `next` is `repair the remote's address in git's configuration, then run
-      the command again`.
+      the command again`. So it is for a promisor whose name git does not take, such as `-x`, located at that name, and
+      where the `git config` that lists the promisors and the groups fails, located at `git config`.
     - **A remote by ssh, by https or by git's daemon is not judged**: the git at the other end runs, under the account
       that the address logs in to, or the server's.
       - **What it leaves.** An address that logs in as root by ssh, to this machine or to another, has the git there run

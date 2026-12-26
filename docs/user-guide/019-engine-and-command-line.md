@@ -83,6 +83,9 @@ checkout of their own at that path:
    repository to one where it cannot. A remote by ssh or https needs no step: root runs no program of it, unless the
    address itself logs in as root.
 
+Root's `tessr` starts no git in a submodule. So a submodule with changes that are not committed does not count among the
+paths that differ, in the stamp that root reads. One that stands at another commit does.
+
 As root, `tessr` itself follows no link in a checkout, and in yours it opens no file whose owner and mode keep it from
 you. It refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the
 checkout, and prints the line to add there.

@@ -396,7 +396,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   asked.
 - **Every other command runs in the clone**, since it needs the index, the working tree, a ref or a remote. As for every
   git that Tessera starts, `GIT_NO_REPLACE_OBJECTS` in its environment hides the replace refs (ADR-5.2). `diff-index`
-  also takes `--ignore-submodules=none`: no other setting changes what it says of the index.
+  also takes `--ignore-submodules=none`, or `dirty` for root (ADR-3.2.2): no other setting changes what it says of the
+  index.
 - **Of what git says of objects, only an answer given in the view is used again without asking git.** The client keeps
   nothing of its question (below). An answer of another command, given in the clone, serves only a later request of the
   same environment (ADR-3.2.2), once the engine has proved that the clone's own files are the same (ADR-25.2.10).

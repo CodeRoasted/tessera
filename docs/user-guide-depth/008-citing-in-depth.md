@@ -1643,6 +1643,7 @@ tips and a new introducing commit.
 
 - The changed set is `git --no-replace-objects diff-index --ignore-submodules=none --name-only --no-renames HEAD`
   (working tree) or the same with `--cached` (staged), intersected with the files holding Citation lines in that tree.
+  For root, `none` is `dirty` (UG-19.1).
 - `HEAD`'s attributions are first brought current from the last-seen tip, for the lines of `HEAD`'s Citation table
   in the paths of the judged lines and no other. The judged lines are the judgement's own: for a `--changed` check,
   the citations `--changed` selects (`tessr help check`).

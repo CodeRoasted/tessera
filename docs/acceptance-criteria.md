@@ -17850,8 +17850,16 @@ number that was never allocated.
   - Root's clone is partial, and its promisor is the user's repository, which lacks the same object and whose `config`
     names a program as `remote.origin.uploadpack`. A `tessr check --tree staged` that reads a renamed file that the
     clone lacks is refused so, and the program does not run.
+  - A group `remotes.origin` holds a second remote, which is the user's repository: the mint is refused so. So it is for
+    a group that is a member of that group.
+  - An engine of root's that starts in the partial clone above runs no program of the user's, and its first command is
+    refused so.
+  - A submodule of root's clone has a git directory of the user's, whose `config` names a program as `core.fsmonitor`.
+    Root's `tessr status`, `tessr check` and `tessr check --tree staged` do not run it, with any of the three gits. A
+    submodule at another commit counts among the paths that differ, and one with an uncommitted change does not.
   - A `git` on `PATH` that fails when it is asked for the address of the remote: the mint is refused, `found` holding
-    its words, and no `fetch` or `push` starts.
+    its words, and no `fetch` or `push` starts. So it is for a promisor named `-x`, located at `-x`, and for a `git
+    config` that fails when it lists the promisors, located at `git config`.
   - Once root's `safe.directory` names the repository, the mint is granted. A program in the place of ssh serves the
     user's repository: the mint is granted with no `safe.directory`.
   - A program in the place of ssh fails with git's refusal of an owner, for a folder that does not exist here, then for
