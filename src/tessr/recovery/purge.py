@@ -25,7 +25,7 @@ from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
 from ..config.declare import PREFIX, command as declaring
-from ..foundation.errors import TesseraError, command, fail, sent
+from ..foundation.errors import TesseraError, command, fail, in_next, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
@@ -274,7 +274,7 @@ class Purge:
             shown = commit if commit is not None else str(self.state.coordinate)
             kept = (f"restore the table declaring {key}, which this prints, and land it: git show "
                     f"{shown}:{REGISTRIES_FILE}")
-        return (f"to number {prefix} from 1 again, move the horizon and land that move before you declare it again: "
+        return (f"to number {in_next(prefix, 'its entries')} from 1 again, move the horizon and land that move before you declare it again: "
                 f"{move}; to keep its numbers taken, {kept}")
 
     # -- the apply -------------------------------------------------------------------------------------------

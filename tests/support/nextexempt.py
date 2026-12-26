@@ -41,7 +41,7 @@ EXEMPTIONS = {
    _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
- @ recovery/purge.py: _remote = request.registry; plan = key; route = key | prefix; apply = name
+ @ recovery/purge.py: _remote = request.registry; plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
  @ registries/adoption.py: refused_name_error = registry.key; plan_adoption = registry.key; _name_number_error =

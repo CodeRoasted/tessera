@@ -276,7 +276,7 @@ def command(folder: str, key: str | None, prefix: str | None, title: str | None 
     """`tessr setup declare` for `folder` with its key and its prefix, each `<key>` or `<PREFIX>` for the reader to
     choose when None, and the title when one was given."""
     return declaration(folder, f"--key {operand(key) if key is not None else '<key>'}",
-                       f"--prefix {operand(prefix) if prefix is not None else '<PREFIX>'}",
+                       flagged("--prefix", prefix) if prefix is not None else "--prefix <PREFIX>",
                        *([flagged("--title", title)] if title is not None else []))
 
 
