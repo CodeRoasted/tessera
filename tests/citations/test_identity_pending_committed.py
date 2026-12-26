@@ -104,11 +104,14 @@ def test_a_question_lasts_through_a_commit_that_writes_the_rows_in_another_order
     assert len(scene.asked("HEAD")) == 3
 
 
-def test_what_is_asked_of_lines_alike_in_a_change_is_asked_of_its_commit(world):
+def test_what_is_said_of_lines_alike_in_a_change_is_said_of_its_commit(world):
     # refs: ADR-6.2, AC-draft-e3d8c0-1
-    """Every list of one to three rows in place of the rows 1, 2, over three changes of the items, one state in three,
-    each committed past the hook. A line with no other alike before and after is its author's word, and is left out."""
-    states = [(items, now) for items in (INSERTED, (BETA, ALPHA, GAMMA), (BETA, GAMMA)) for size in (1, 2, 3)
+    """Every list of one to three rows in place of the rows 1, 2, over nine changes of the items, one state in three,
+    each committed past the hook. An Address can hold another title than before it, or have held none. Of one row left
+    alone, only a question is compared: the commit can be its author's word (RUL-27)."""
+    changes = (INSERTED, (BETA, ALPHA, GAMMA), (BETA, GAMMA), (*INSERTED, "Last."), ("One.", BETA, GAMMA), ("One.", "Two.", GAMMA),
+               ("One.", "Two."), (ALPHA, "Two.", GAMMA), (BETA, "Two."))
+    states = [(items, now) for items in changes for size in (1, 2, 3)
               for now in itertools.product(range(1, len(items) + 1), repeat=size)][::3]
     scene = Scene(world)
 
@@ -124,20 +127,20 @@ def test_what_is_asked_of_lines_alike_in_a_change_is_asked_of_its_commit(world):
     for number, (items, now) in enumerate(states, 3):
         put(number, items, now)
 
-    def asked(tree: str) -> dict[tuple[str, tuple[int, ...]], list[int]]:
+    def said(tree: str) -> dict[tuple[tuple[str, ...], tuple[int, ...]], list[tuple[int, str, str]]]:
         out: dict = {}
         for one in scene.found(tree):
-            if one.asks:
-                items, now = states[int(one.file[6:-3]) - 3]
-                out.setdefault((items[0], now), []).append(one.line)
+            items, now = states[int(one.file[6:-3]) - 3]
+            if one.asks or len(now) > 1:
+                out.setdefault((items, now), []).append((one.line, one.code, one.expected))
         return out
 
-    before = asked("worktree")
-    assert len(before) > 10
+    before = said("worktree")
+    assert len(before) > 100
     scene.commit("each change, past the hook")
-    after = asked("HEAD")
-    lost = [state for state in before if after.get(state) != before[state]]
-    assert after == before, f"{len(lost)} of {len(before)} lists asked about, and not once committed: {lost[:8]}"
+    after = said("HEAD")
+    other = [state for state in {**before, **after} if after.get(state) != before.get(state)]
+    assert not other, f"{len(other)} of {len(before)} lists read otherwise once committed: {other[:8]}"
 
 
 @pytest.mark.parametrize("squash", [False, True], ids=["one after the other", "squashed into one"])
