@@ -510,7 +510,8 @@ def test_an_export_names_a_citing_file_outside_every_registry_only_where_nothing
 
 @BOTH
 @pytest.mark.parametrize("dangling", ["block", "redact"])
-def test_an_export_s_plan_reads_a_shown_path_that_holds_the_name_and_a_withheld_address(world, char, dangling):
+@pytest.mark.parametrize("form", ["text", "json"])
+def test_an_export_s_plan_reads_a_shown_path_that_holds_the_name_and_a_withheld_address(world, char, dangling, form):
     # refs: AC-draft-0815be-1
     repo = one_entry(world)
     ok(world.tessr(repo, "mint", "adr", "Two"), "mint")
@@ -519,5 +520,10 @@ def test_an_export_s_plan_reads_a_shown_path_that_holds_the_name_and_a_withheld_
              f'dangling = "{dangling}"\n')
     world.commit_all(repo, "moved")
     ok(world.tessr(repo, "system", "identity"), "identity")
-    planned = ok(world.tessr(repo, "kb", "export", "part", "--plan"), "the plan").out
-    assert f"docs/adr/a{char}-DOC-2.md  holds DOC-2".replace(BYTE, r"\udcff") in planned, planned
+    planned = answer(world, repo, "kb", "export", "part", "--plan", *(["--json"] if form == "json" else []))
+    assert planned is not None, "the byte is printed raw"
+    said, path = ok(planned, "the plan").out, f"docs/adr/a{char}-DOC-2.md".replace(BYTE, r"\udcff")
+    if form == "text":
+        assert f"{path}  holds DOC-2" in said, said
+    else:
+        assert [place["path"] for place in json.loads(said)["residue"]] == [path], said
