@@ -26,7 +26,7 @@ wrote .git/hooks/pre-merge-commit
 wrote .git/hooks/post-merge
 wrote .git/hooks/post-rewrite
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
-next: git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init
+next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init
 ```
 
 ## 3. Create each Registry's Ledger, once the draft is on the Default branch

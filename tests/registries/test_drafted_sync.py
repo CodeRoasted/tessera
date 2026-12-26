@@ -71,7 +71,7 @@ def test_ac454_a_sync_that_wrote_the_moves_file_ends_with_its_commit_and_landing
     remote, a = drafted_fixture(world)
     landed(world, a)
     synced = ok(world.tessr(a, "sync", "--json"), "sync").json()
-    line = 'git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main'
+    line = 'git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push origin main'
     assert synced["next"] == line, f"the next of a sync that deleted {len(synced['deleted_lines'])} lines: {synced}"
     assert paste_defects(line) == [], line
     world.git(a, "checkout", "-q", "--", ".tessera/moves")

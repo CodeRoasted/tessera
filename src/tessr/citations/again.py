@@ -24,7 +24,7 @@ from typing import Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import TesseraError, fail
-from ..foundation.gitio import Found, Git, serve_apart
+from ..foundation.gitio import Found, Git, Pathspec, serve_apart
 from ..registries.trees import IndexTree
 from .citations import Citation
 from .rewritten import BY_HAND, Told, in_number, names_in, uncommitted_files
@@ -277,7 +277,7 @@ class WrittenAgain:
 
 
 def _literal(paths: Iterable[str]) -> list[str]:
-    return [f":(top,literal){path}" for path in paths]
+    return [Pathspec(f":(top,literal){path}") for path in paths]
 
 
 def _records(raw: bytes) -> Iterator[tuple[str, str, str | None, str | None]]:

@@ -459,15 +459,29 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   - **A file of the git directory**, `MERGE_HEAD` or `shallow` for one, is absent only where the system says that there
     is no such file. Another failure to read it is `E-GIT`, and each id in `MERGE_HEAD` names an object that must be
     there.
+  - **A damaged `MERGE_HEAD`**, which is empty or holds a word that is no id, is `E-GIT`. Over an empty one, git makes
+    the next commit with one parent and says nothing. The `next:` keeps the merge a merge:
+    `write in .git/MERGE_HEAD, one on a line, the id of each commit that you were merging, which .git/MERGE_MSG names;
+    to read an id, where that branch has not moved since: git rev-parse <the branch merged>; if you cannot find it, keep
+    every file and let the next commit be no merge: git merge --quit`. Each of the two paths is written in full, the
+    worktree's own.
+    - **The reader names the commit**, since no other file of git's is sure to hold its id: `ORIG_HEAD` is the commit of
+      `HEAD` before the merge, and `MERGE_MSG` most often names a branch. The commit made then has its two parents.
+    - **Why the line warns of a branch that moved.** With the id of its new tip in the file, git counts the later
+      commits as merged, and their changes never come: the next `git merge` says `Already up to date.`
+    - **`git merge --quit` is the last way.** It takes `MERGE_HEAD` away and keeps the index and every file, a conflict
+      resolved or not, a staged edit and a new file included. The next commit then holds the other side's changes with
+      one parent, so the next merge of that branch stops on the same conflicts.
+    - **Rejected:** `git merge --abort`. It deleted a new staged file and wiped a staged edit (2.56.1). Rejected too:
+      the file moved aside, which has the effect of `--quit` and does not say it.
   - **A broken ref**, as a crash leaves it with an empty file, is `E-GIT`, and so is any listing in which git calls a
     ref broken. `symbolic-ref` that exits with another status than 0 or 1 is `E-GIT` too. `next:` moves the ref's
-    file, whose path `git rev-parse --git-path` gives, to `<git dir>/<ref>.aside`, with a `-` for each `/` of the ref
-    and a number where that name is taken (below).
-    Then it gives the command that writes the ref again: `git fetch <remote>` under `refs/remotes/`, `tessr system
-    fetch` for a fetched ref of Tessera's and for a Scope's, and `git update-ref <ref> <id>` for any other. That id is
-    the last of the ref's reflog, else of `HEAD`'s for its branch, or that of the High-water mark for a Ledger. Where
-    there is none, `<id>` stands there, and the line says that `git fsck --no-reflogs` lists the lost commit as
-    `dangling commit`.
+    file, whose path `git rev-parse --git-path` gives, into the folder `<git dir>/<ref>.aside`, with a `-` for each `/`
+    of the ref and a number where that name is taken (below). Then it gives the command that writes the ref again: `git
+    fetch <remote>` under `refs/remotes/`, `tessr system fetch` for a fetched ref of Tessera's and for a Scope's, and
+    `git update-ref <ref> <id>` for any other. That id is the last of the ref's reflog, else of `HEAD`'s for its branch,
+    or that of the High-water mark for a Ledger. Where there is none, `<id>` stands there, and the line says that `git
+    fsck --no-reflogs` lists the lost commit as `dangling commit`.
   - **Where `symbolic-ref` fails**, git does not name the broken ref. The engine reads the file of `HEAD`, then the file
     of the ref that its `ref:` line names, and so on, five refs at most, as git does. The last one is the broken ref.
     The engine follows a line only to a name that starts with `refs/` and that `git check-ref-format` accepts: `ref:
@@ -548,10 +562,22 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   as printed, with git 2.34.1 or later. It deletes only what git or Tessera makes again: the index of a whole pack, and
   a Scope's store. Every other file that is in the way is moved into `<git dir>`, the git directory that all worktrees
   share, so what it still holds is kept. Each line runs in bash, zsh and fish, save the `unset` below:
-  - **A line moves a file to a name that is free when the line is printed**: `<name>.aside`, else the first of
-    `<name>.aside-2`, `<name>.aside-3` and so on that nothing in `<git dir>` has. So a second repair keeps what the
-    first one kept. It also keeps apart `refs/heads/a/b` and `refs/heads/a-b`, whose `<name>` is the same. The folder
-    of a pack's repair is chosen in the same way (below).
+  - **A line moves a file into a folder that it makes**: `mkdir <git dir>/<name>.aside && mv <file> <git
+    dir>/<name>.aside/`. The name is free when the line is printed: `<name>.aside`, else the first of `<name>.aside-2`,
+    `<name>.aside-3` and so on that nothing in `<git dir>` has. So a second repair keeps what the first one kept, and
+    `mkdir`, which has no `-p`, stops a line that is pasted a second time. It also keeps apart `refs/heads/a/b` and
+    `refs/heads/a-b`, whose `<name>` is the same. The folder of a pack's repair is chosen in the same way (below).
+    - **What breaks without it.** A plain `mv <file> <name>.aside`, pasted again after a commit, replaced the file that
+      the first run kept. `git update-ref` then set the branch back to the commit before, with exit 0.
+    - **`mv -n` is no guard here.** Where the target exists, coreutils 8.32 and busybox move nothing and exit 0, so the
+      line goes on over a file that is still in the way.
+    - **A move into the folder of a pack's repair is a plain `mv`.** That folder is new or empty when the line is
+      printed. Pasted a second time, `mv` refuses a folder `pack` that is not empty, and the line stops with the store
+      whole. With a silent `mv -n`, the last move would put the new pack inside the damaged store's folder, where git
+      does not read it.
+    - **The limit:** a line pasted once its ref is healthy again, and with no folder of that name, sets the branch back
+      to the id that it holds. So does one whose ref has no file of its own. The commit that the branch had is in its
+      reflog.
   - **A line that runs `git init`, `git update-ref`, `git symbolic-ref`, `mv` or `rm` first unsets each variable that
     would lead it elsewhere.** These are `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE`,
     `GIT_OBJECT_DIRECTORY`, `GIT_QUARANTINE_PATH`, `GIT_REFERENCE_BACKEND` and `GIT_WORK_TREE`.
@@ -592,13 +618,13 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     repository that `--git-dir` names: from `<top>`, as the engine names one for itself (above). In a SHA-256 clone,
     `git init` also takes `--object-format=sha256`. The folder stays, and the next such line uses it again. Git's upkeep
     would find no ref there, and delete the clone's old packs.
-  - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it to `<git
-    dir>/multi-pack-index.aside`, or its numbered name, whatever git names. A damaged one can stop every git command,
-    the fetch and `git fsck` included, and git does not say which file it is. Nothing is in it alone: git can write it
-    again from the indexes of the packs. The folder `multi-pack-index.d`, which a newer git writes, is moved in the
-    same way.
-  - **Where the object's own file is there and git cannot read it**, the line first moves that file to `<git
-    dir>/<id>.aside`, or its numbered name: git refuses to write beside it.
+  - **Where the clone's store has a multi-pack-index**, each line here but a Scope's first moves it into the folder
+    `<git dir>/multi-pack-index.aside`, or its numbered name, whatever git names. A damaged one can stop every git
+    command, the fetch and `git fsck` included, and git does not say which file it is. Nothing is in it alone: git can
+    write it again from the indexes of the packs. The folder `multi-pack-index.d`, which a newer git writes, is moved in
+    the same way.
+  - **Where the object's own file is there and git cannot read it**, the line first moves that file into the folder
+    `<git dir>/<id>.aside`, or its numbered name: git refuses to write beside it.
   - **In a Scope's store**, the line says to delete the folder of the store, then `tessr system fetch`, which makes it
     again (ADR-33.2.3).
   - **Where a pack or its index is damaged**, `next:` is one of the four lines below, made of ordinary commands that a
@@ -680,7 +706,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
       new one in `.git/objects/repair`. Where both folders are there, the reader ends the repair by hand:
 
       ```sh
-      mv .git/objects/pack .git/objects/pack.aside && mv .git/objects/repair .git/objects/pack
+      mkdir .git/objects/pack.aside && mv .git/objects/pack .git/objects/pack.aside/ &&
+        mv .git/objects/repair .git/objects/pack
       ```
 
       Once `git fsck` finds no fault, `pack.aside` can be deleted with `.git/repair`.
