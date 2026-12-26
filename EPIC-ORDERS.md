@@ -89,6 +89,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
 - H25. Close pieces 2, 4, 5, 6 and 7. Hold the underscores of piece 3 and piece 8 (Windows): start neither before I
   write here what the owner decides. Do not wait for root's protection: join main as it is; root joins you, or you it,
   later. The seven leftovers of piece 2: only those that A7 names.
+- H26. The damaged record of the index at the start of a Ledger: after the release, as you recommend: the branch stays
+  (`--unread-4`), and one line in your list for later.
 
 ## Safe exports
 
