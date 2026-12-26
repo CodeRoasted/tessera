@@ -409,9 +409,10 @@ class SchemaValidator:
                              f"at most {quantity(node['maxItems'], 'element', 'elements')}",
                              quantity(len(value), "element", "elements"), f"remove elements from {dotted(path)}")
         if node.get("uniqueItems"):
+            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash.
             for index, element in enumerate(value):
-                if element in value[:index]:
-                    first = value.index(element)
+                first = firsts.setdefault(repr(element), index)
+                if first != index:
                     yield self._diag(path + (index,), "uniqueItems", "duplicate element",
                                      f"an element unlike every other of {dotted(path)}",
                                      f"{describe(element)}, already at {dotted(path + (first,))}",
@@ -566,7 +567,8 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and registries is not None:
         prefix = glob.get("prefix", GLOBAL_PREFIX)
         key = glob.get("key", GLOBAL_KEY)
-        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items()) if isinstance(decl, dict)}
+        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items())
+                  if isinstance(decl, dict) and isinstance(decl.get("prefix"), str)}
         if isinstance(prefix, str) and prefix in owners and f"{REGISTRIES_FILE}#global.prefix" not in flagged:
             sem(REGISTRIES_FILE, ("global", "prefix"), "S1", "prefix already used by a registry",
                 "a prefix unique across the registries and the global registry",
@@ -997,7 +999,7 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
                             f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
-        if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
+        if isinstance(rows, dict) and isinstance(rows.get("on"), str) and rows["on"] in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
                 if name != "on" and name not in ROW_KEYS[on]:
@@ -1173,7 +1175,7 @@ def _heading_label_shapes(document: Any) -> set[str]:
     if not isinstance(labels, list):
         return set()
     return {rule["shape"] for rule in labels if isinstance(rule, dict) and rule.get("on") == "heading"
-            and rule.get("shape") in SHAPES}
+            and isinstance(rule.get("shape"), str) and rule["shape"] in SHAPES}
 
 
 def _sort_key(diag: Diagnostic) -> tuple:
