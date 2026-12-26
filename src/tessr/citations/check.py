@@ -3903,7 +3903,7 @@ class Withheld:
         """The `next:` that offers `address` as a choice: the Entry read first, then written knowing its state."""
         if self.chooses(address):
             return (f"if it means the retired {address}, write {address}; if it means its successor, write "
-                    f"{self.successor}; read them first: tessr brief {self.entry_id}")
+                    f"{in_next(self.successor, 'the successor named above')}; read them first: tessr brief {self.entry_id}")
         state = "removed" if self.state == REMOVED else "retired"
         return f"if it means the {state} {address}, read it first, then write {address}: tessr brief {self.entry_id}"
 
