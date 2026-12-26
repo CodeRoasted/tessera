@@ -13,8 +13,8 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `dce1fe83d`, frozen |
-| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `3541af2e2` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `606a6a210`, frozen |
+| 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f0ffd8ab9` |
 | 3. Code of the gate | **accepted by its judge** at `cb4486c3e` with three small repairs in the new list; 2,881 tests green, one stored file to write again; these and three narrowed rules are the last commit | `--gate-repair` | `cb4486c3e` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `492796839` |
@@ -59,7 +59,7 @@ Nothing is open.
 
 A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
-2026-12-26 06:35 UTC: the three pieces are accepted by their judges; each has its last small commit under way. Then: the last join, the words \"Decided, not built\", the whole suite, the commits grouped.
+2026-12-26 07:12 UTC: the three pieces are accepted by their judges; each has its last small commit under way. Then: the last join, the words \"Decided, not built\", the whole suite, the commits grouped.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
