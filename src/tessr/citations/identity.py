@@ -406,6 +406,8 @@ class Attributor:
         self._roots: dict[str, bool] = {}
         self._roots_lock = threading.Lock()
         self._tip: str | None = None
+        self.taken_out = True
+        """Whether the judged tree can lack a file that `HEAD` holds: False once `at_tree` found that it lacks none."""
 
     def _key(self, **extra: Any) -> dict[str, Any]:
         bounded = ({"adopted" if self.bound.adopted else "baseline": self.bound.commit} if self.bound is not None
@@ -659,9 +661,10 @@ class Attributor:
         self._tip = tree.commit
         cached = "--cached" if tree.kind == "index" else None
         # note: plumbing, so the index is never refreshed (porcelain `git diff` rewrites a stat-dirty index).
-        out = self.git.check("diff-index", "--name-only", "--no-renames", "-z", *([cached] if cached else []),
-                             tree.commit).stdout
-        changed = {raw.decode("utf-8", "surrogateescape") for raw in out.split(b"\0") if raw}
+        out = self.git.check("diff-index", "--name-status", "--no-renames", "-z", *([cached] if cached else []),
+                             tree.commit).stdout.split(b"\0")
+        changed = {raw.decode("utf-8", "surrogateescape") for raw in out[1::2]}
+        self.taken_out = b"D" in out[::2]
         buffers = tree.overlay if tree.kind == "worktree" else {}
         changed |= set(buffers)
         result: dict[str, dict[int, str]] = {}
@@ -3123,6 +3126,8 @@ class _Sections:
                    and self.beneath(other).read(path) is not None] if self.merging else []
         if holders and (former := self.graph(path).former(holders, commit)) is not None:
             return former
+        if commit == self.tree.commit and not all(one.taken_out for one in self._attributors.values()):
+            return path
         if commit not in self._renamed:
             cached = ["--cached"] if self.tree.kind == "index" else []
             fields = self.judge.git.check("diff-index", *cached, *pending.RENAMES, commit).stdout.split(b"\0")

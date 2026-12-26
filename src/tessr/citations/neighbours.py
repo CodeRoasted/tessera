@@ -3,10 +3,12 @@ bytes. The history of a file decides what its rows mean (`pending`), and blame i
 
 It can differ for a line only where both hold:
 
-- a commit that the one blame names does not reach rewrote rows alike to it that cite the same Entry: the neighbour is such
-  a row, or, on the other side of a merge, the same bytes written for another section;
+- a commit rewrote rows alike to it that cite the same Entry: one that the commit blame names does not reach, where the
+  neighbour is such a row, or, on the other side of a merge, the same bytes written for another section; or that commit
+  itself, where it found such rows there (`Neighbours._remade`): the row can be one of these, repaired, moved or ended by
+  another mark, or asked about;
 - its Address was another section's, one that nothing leads to, or none, in a version of the Entry that one of the two
-  commits reaches and the other does not.
+  commits reaches and the other does not, or, where the commit that blame names found such rows, in any that it reaches.
   A commit that rewrites no such row hands each its meaning on, so what the Entry became later moves both answers alike.
 
 A merge that wrote the line itself read it against its parents: it stands there for what all of them reach.
@@ -96,6 +98,8 @@ class Written:
         self._out: dict[str, list[tuple[str, str]]] = {}
         self._without: set[tuple[str, str]] = set()
         """Each parent and commit between which a file is taken out."""
+        self._wrote: dict[tuple[str, str], Write] = {}
+        """The version of a file that a commit wrote, by both."""
         self._joined: dict[str, list[str]] = {}
         """The merges that hold a file and one of whose sides does not, by the file's name."""
         self._first: dict[str, list[Step]] = {}
@@ -147,7 +151,8 @@ class Written:
         for path, blobs in before.items():
             blob, older = self.held[path][commit], tuple(blob for blob in blobs if blob is not None)
             if len(blobs) == len(parents) and (older or blob is not None):
-                self.files.setdefault(path, []).append(Write(commit, older, blob))
+                self._wrote[(path, commit)] = Write(commit, older, blob)
+                self.files.setdefault(path, []).append(self._wrote[(path, commit)])
                 if blob is None:
                     self._out.setdefault(commit, []).extend((path, oid) for oid in older)
 
@@ -180,6 +185,22 @@ class Written:
         for parent in parents:
             held &= self.reached.get(parent, 0)
         return held
+
+    def over(self, names: Iterable[str], commit: str) -> list[Write]:
+        """The versions of the files `names` that `commit`, no merge, wrote over an older one, of this name or of a file it
+        takes out."""
+        if len(self.parents.get(commit, ())) != 1:
+            return []
+        return [write for name in names if (write := self._wrote.get((name, commit))) is not None and write.blob is not None
+                and (write.before or commit in self._out)]
+
+    def lived(self, path: str, commit: str) -> int:
+        """The commits that `commit` reaches and that the author of some version of `path` before it, under any of its names,
+        had not read."""
+        roots = [one for one, parents in self.parents.items() if not parents]
+        writes = [write for name in self.names([path], roots) for write in self.files.get(name, ())
+                  if self.behind(write.commit, commit)]
+        return self.reached.get(commit, 0) & ~self._read_by({write.commit for write in writes})
 
     def apart(self, paths: Iterable[str], commits: list[str]) -> bool:
         """Whether one of `paths` was written by a commit that some of `commits` reach and others do not."""
@@ -284,10 +305,11 @@ class Neighbours:
                  sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[list[tuple[str, tuple[Any, ...]]]]]) -> None:
         self.git, self.index, self.tips, self.listed, self.declares, self.view = git, index, tips, listed, declares, view
         self.texts, self.reformed, self.sections = texts, reformed, sections
-        self._rewritten: dict[Change, frozenset[Alike]] = {}
+        self._rewritten: dict[Change, dict[Alike, bool]] = {}
+        """By change, the rows alike that differ, and whether the older version held some."""
         self._kept: dict[str, Any] | None = None
         self._ends: dict[tuple[str, Alike, str], frozenset[str]] = {}
-        self._moved: dict[tuple[Row, frozenset[str]], frozenset[str]] = {}
+        self._moved: dict[tuple[Row, frozenset[str], int], frozenset[str]] = {}
         self._forms: dict[str, list[str]] = {}
         self._graphs: dict[str, Graph] = {}
         self._answers: dict[Row, bool] = {}
@@ -319,7 +341,8 @@ class Neighbours:
     def _among(self, cited: list[tuple[str, int, str, str, frozenset[str]]], former: dict[str, str],
                texts: Callable[[list[str]], dict[str, bytes | None]]) -> list[int]:
         """The places of those lines in `cited`. A citing file is read only for the lines whose Entry was written by a commit
-        that one side alone reaches: the line's credit, or a commit that wrote the file since."""
+        that one side alone reaches: the line's credit, or a commit that wrote the file since; or was written twice before the
+        credit wrote over an older version of the file."""
         written = self.written
         credits: dict[str, set[str]] = {}
         for path, _, _, credit, _ in cited:
@@ -327,6 +350,7 @@ class Neighbours:
         entries: dict[tuple[frozenset[str], str], int] = {}
         reach: dict[tuple[str, str], tuple[int, int]] = {}
         asked = []
+        own: dict[str, set[Write]] = {}
         found: dict[str, dict[str, list[Write]]] = {}
         for at, (path, _, address, credit, files) in enumerate(cited):
             if path not in found:
@@ -341,9 +365,14 @@ class Neighbours:
                     for write in written.files.get(name, ()):
                         entries[slot] |= written.bits[write.commit]
             stands, (some, every) = written.stands(credit), reach[(path, credit)]
-            if entries[slot] & (some & ~stands | stands & ~every):
-                asked.append(at)
-        writes = {path: found[path] for path in {cited[at][0] for at in asked}}
+            before = entries[slot] & written.reached.get(credit, 0)
+            if before & before - 1 and (over := written.over(found[path], credit)):
+                own.setdefault(path, set()).update(over)
+            elif not entries[slot] & (some & ~stands | stands & ~every):
+                continue
+            asked.append(at)
+        writes = {path: {**found[path], "": sorted(own.get(path, ()), key=lambda write: write.commit)}
+                  for path in {cited[at][0] for at in asked}}
         self._read_changes(writes.values())
         rewritten = {path: rows for path, by_name in writes.items() if (rows := {
             alike for held in by_name.values() for write in held for alike in self._rewrites(write)})}
@@ -386,7 +415,16 @@ class Neighbours:
         can be those of another name."""
         if write.blob is None:
             return frozenset()
-        return frozenset.intersection(*(self._rewritten[change] for change in _changes(write)))
+        return frozenset.intersection(*(frozenset(self._rewritten[change]) for change in _changes(write)))
+
+    def _remade(self, path: str, alike: Alike, credit: str) -> int:
+        """Where `credit`, no merge, rewrote the rows `alike` of `path` and found some, or renamed the file: the commits it
+        reaches that the author of one of these can have not read."""
+        over = self.written.over(self.written.names([path], [credit]), credit)
+        self._read_changes([{path: over}])
+        found = any(alike in self._rewrites(write) and (not write.before or self._rewritten[(write.before[0], write.blob)][alike])
+                    for write in over)
+        return self.written.lived(path, credit) if found else 0
 
     def _ends_of(self, path: str, alike: Alike, credit: str) -> frozenset[str]:
         """The commits since `credit` that rewrote the rows `alike` of `path`."""
@@ -399,15 +437,18 @@ class Neighbours:
         return self._ends[slot]
 
     def _shifted(self, row: Row, alike: Alike) -> bool:
-        ends = self._ends_of(row.path, alike, row.credit)
-        return bool(ends) and row.address in self._others(replace(row, path="", shape="", address=_entry_id(row.address)), ends)
+        ends, remade = self._ends_of(row.path, alike, row.credit), self._remade(row.path, alike, row.credit)
+        return bool(ends or remade) and row.address in self._others(
+            replace(row, path="", shape="", address=_entry_id(row.address)), ends, remade)
 
-    def _others(self, row: Row, ends: frozenset[str]) -> frozenset[str]:
+    def _others(self, row: Row, ends: frozenset[str], remade: int) -> frozenset[str]:
         """The Addresses of the Entry `row.address` that were another section's, one that nothing leads to from another version,
-        or none, in a version that one of `row.credit` and `ends` reaches and the other does not."""
-        if (row, ends) in self._moved:
-            return self._moved[(row, ends)]
-        written, between = self.written, 0
+        or none, in a version that one of `row.credit` and `ends` reaches and the other does not, or, with `remade`, in one
+        of `remade`."""
+        if (row, ends, remade) in self._moved:
+            return self._moved[(row, ends, remade)]
+        written = self.written
+        between = remade
         for end in ends:
             between |= written.stands(row.credit) ^ written.reached[end]
 
@@ -433,7 +474,7 @@ class Neighbours:
         found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses) | {
             address for address, held in texts.items()
             if address not in always or any(one.isdisjoint(other) for one, other in combinations(held, 2))}
-        self._moved[(row, ends)] = found
+        self._moved[(row, ends, remade)] = found
         return found
 
     def _read_changes(self, files: Iterable[dict[str, list[Write]]]) -> None:
@@ -441,7 +482,7 @@ class Neighbours:
         blobs, so that no version is read twice."""
         if self._kept is None:
             self._kept = self.index.get("rewritten", {}) or {}
-        found: dict[str, list[Alike]] = {}
+        found: dict[str, list[list[str | bool]]] = {}
         for by_name in files:
             changes = [change for held in by_name.values() for write in held for change in _changes(write)]
             wanted = []
@@ -449,7 +490,7 @@ class Neighbours:
                 if change in self._rewritten:
                     continue
                 if (kept := self._kept.get(" ".join(change))) is not None:
-                    self._rewritten[change] = frozenset((shape, entry) for shape, entry in kept)
+                    self._rewritten[change] = {(shape, entry): there for shape, entry, there in kept}
                 else:
                     wanted.append(change)
             parts: dict[str, list[bytes]] = {"": []}
@@ -462,7 +503,7 @@ class Neighbours:
                              for blob, data in self.texts(sorted(blobs - parts.keys())).items())
                 for change in batch:
                     self._rewritten[change] = _rewritten(*(parts[blob] for blob in change), read)
-                    found[" ".join(change)] = sorted(self._rewritten[change])
+                    found[" ".join(change)] = [[*alike, there] for alike, there in sorted(self._rewritten[change].items())]
         if found:
             self._kept = {**self._kept, **found}
             self.index.put("rewritten", {}, self._kept)
@@ -476,8 +517,9 @@ def _changes(write: Write) -> list[Change]:
     return [] if write.blob is None else [(before, write.blob) for before in write.before or ("",)]
 
 
-def _rewritten(old: list[bytes], new: list[bytes], read: dict[bytes, list[tuple[Alike, str]]]) -> frozenset[Alike]:
-    """The rows alike that differ between two texts, each cut at its blank lines: what both begin and end with is not read.
+def _rewritten(old: list[bytes], new: list[bytes], read: dict[bytes, list[tuple[Alike, str]]]) -> dict[Alike, bool]:
+    """The rows alike that differ between two texts, each cut at its blank lines: what both begin and end with is not read; and
+    whether the older one holds some.
     `read`: the rows of the parts read before, which the next versions hold too."""
     first, most = 0, min(len(old), len(new))
     while first < most and old[first] == new[first]:
@@ -493,7 +535,7 @@ def _rewritten(old: list[bytes], new: list[bytes], read: dict[bytes, list[tuple[
                 read[part] = _rows_in(part) if WRITES.search(part) else []
             for alike, cited in read[part]:
                 found.setdefault(alike, []).append(cited)
-    return frozenset(alike for alike in was.keys() | now.keys() if was.get(alike) != now.get(alike))
+    return {alike: alike in was for alike in was.keys() | now.keys() if was.get(alike) != now.get(alike)}
 
 
 def _rows_in(text: bytes) -> list[tuple[Alike, str]]:
