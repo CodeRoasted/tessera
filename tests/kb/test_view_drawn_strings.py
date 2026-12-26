@@ -28,16 +28,17 @@ WORDS = (*NAMES, ENDED, "Acquire Initech", "See the plan", "Clôture d'usine", "
          "Wedgewood", "Public decision", "買収計画", "計画", "Secret deals", "Secret deals archive", "Registry far",
          "PRIV-1", "PRIV-001", "PRIV-11", f"{FORMER}-2", "FORGE-2", "ADR-1.2", "BARE-2", "HOME-2", "HOME-9", "SEC-3", "deals",
          "far", "near", "archive", "docs/deals", "cloture-d-usine", "clôture-dusine", "decision-d-achat", "hidden-terms",
-         "falcon-wing", "acquire-initech", "nodejs", "node-js", "secret-deals")
+         "falcon-wing", "acquire-initech", "nodejs", "node-js", "secret-deals", "security-audit.md",
+         "security/audit", "2-hidden-terms", "3-décision-dachat")
 PARTS = ("-", "_", " ", "/", "\\", "#", "::", "  ", ".", ":", "—", "-1", "-02", "é", "x", "9", "の", "[withheld]", "|", ">")
 APART = (" ", "  ", "*", "**", "<b>", "<br>", "</i> ", "\\n", "&#32;", "%20", "_", "-", "/", "\u200b", "&shy;", "](x) [", "`",
-         "&nbsp;", "")
+         "&nbsp;", "", ". ", ": ", " | ", "\n", "\n> ")
 BESIDE = ("", " ", "", " ", "-", "_", "/", "\\", "#", "lib::", "catalogue::", "old-", "の", "(", "../", "x", "`", "/#", "[")
 
 
 def spelled(chooser: random.Random, text: str) -> str:
     """`text` written another way, or as it is."""
-    way = chooser.randrange(12)
+    way = chooser.randrange(14)
     if way == 0:
         return text.upper()
     if way == 1:
@@ -56,6 +57,9 @@ def spelled(chooser: random.Random, text: str) -> str:
     if way == 8:
         at = chooser.randrange(len(text) + 1)
         return text[:at] + chooser.choice(APART) + text[at:]
+    if way in (10, 11):
+        apart = chooser.choice(APART)
+        return "".join(apart if char in " -/_" else char for char in text)
     if way == 9:
         return "/".join(text.split("/")[-2:])
     return text
@@ -66,7 +70,7 @@ def line(chooser: random.Random) -> str:
     for _ in range(chooser.randrange(1, 4)):
         out += [spelled(chooser, chooser.choice(PATHS if chooser.random() < 0.5 else WORDS)),
                 chooser.choice(PARTS if chooser.random() < 0.7 else BESIDE)]
-    return "".join(out).replace("\n", " ")
+    return "".join(out)
 
 
 def drawn(graph: dict, seed: int) -> dict:
