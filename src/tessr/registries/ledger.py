@@ -478,7 +478,7 @@ def parse_map(data: bytes) -> tuple[DraftPair, ...] | None:
     drafts: list[DraftPair] = []
     for line in lines[:-1]:
         parts = line.split("\t")
-        if parts[0] != DRAFT or len(parts) != 3 or not parts[1] or not parts[2]:
+        if parts[0] != DRAFT or len(parts) != 3 or not parts[1] or counted(parts[2].rpartition("-")[2].encode()) is None:
             return None
         drafts.append((parts[1], parts[2]))
     return tuple(drafts)
