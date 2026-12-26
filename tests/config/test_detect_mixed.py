@@ -210,7 +210,7 @@ def test_ac348_detect_chains_setup_agents_while_its_part_leaves_a_file_stale(wor
     first = world.tessr(repo, "setup", "detect", "adr")
     assert first.code == 0, shown(first)
     assert first.out.splitlines()[-1] == "next: tessr setup agents && " + PART_NEXT.replace(
-        "git add .tessera/registries.toml", "git add .tessera/registries.toml CLAUDE.md") + land, shown(first)
+        ".tessera/registries.toml", ".tessera/registries.toml CLAUDE.md") + land, shown(first)
     second = run_printed(world, repo, tmp_path, first.out)
     assert "`docs/adr`" in world.git(repo, "show", "HEAD:CLAUDE.md"), "the part's commit holds the rewritten file"
     assert second.splitlines()[-1] == f"next: {PART_NEXT}{land}", second

@@ -66,7 +66,9 @@ Registry to, so they are moved into it."""
 ROUTE = ("number those records in dec, each under the number its name states: mkdir -p docs/dec && git mv "
          "dec-001-use-git.md dec-002-use-markdown.md notes/dec-003-cache.md notes/dec-004-queue.md docs/dec/ && tessr "
          "setup detect dec && git add "
-         '.tessera/registries.toml && git commit -m "Number the DEC records in dec" && git push origin main && '
+         '.tessera/registries.toml && git commit -m "Number the DEC records in dec" -- .tessera/registries.toml docs/dec/dec-001-use-git.md '
+         "docs/dec/dec-002-use-markdown.md docs/dec/dec-003-cache.md docs/dec/dec-004-queue.md dec-001-use-git.md "
+         "dec-002-use-markdown.md notes/dec-003-cache.md notes/dec-004-queue.md && git push origin main && "
          "tessr setup converge")
 
 

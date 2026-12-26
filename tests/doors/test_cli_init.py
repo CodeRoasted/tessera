@@ -676,7 +676,8 @@ def test_ac299_a_hook_tessera_did_not_write_still_ends_the_route_with_tessr_init
 UNTRACKED_DOCS = {"technical_docs/adr/001-a.md": "# A\n", "technical_docs/adr/002-b.md": "# B\n",
                   "notes/todo.md": "# Todo\n", "build/adr/001-x.md": "# X\n", ".gitignore": "build/\n"}
 FIRST_COMMIT_NEXT = ("next: git add .tessera/registries.toml technical_docs/adr/001-a.md technical_docs/adr/002-b.md && "
-                     'git commit -m "Declare Tessera registries" && tessr init')
+                     'git commit -m "Declare Tessera registries" -- .tessera/registries.toml technical_docs/adr/001-a.md '
+                     "technical_docs/adr/002-b.md && tessr init")
 
 
 def untracked_repo(world, name: str, files: dict[str, str]) -> Path:

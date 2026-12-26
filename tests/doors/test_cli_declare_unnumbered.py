@@ -121,7 +121,7 @@ def test_a_folder_that_mixes_numbered_and_unnumbered_documents_lands_whole(world
         world.git(repo, "switch", "-q", "-c", branch)
     drafts(repo, {"docs/specs/SPEC-4.md": "# Retry budget\n"})
     line = declare(world, repo, tmp_path)
-    assert line.startswith("git add docs/specs/SPEC-4.md " + ADD.removeprefix("git add ")), line
+    assert line.startswith(ADD.replace("docs/specs/auth", "docs/specs/SPEC-4.md docs/specs/auth")), line
     reader = Reader(world, tmp_path, repo, True, False)
     reader.follow(line)
     ended(world, tmp_path, reader, ["4", "5", "6"])
