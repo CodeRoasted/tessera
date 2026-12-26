@@ -15,7 +15,7 @@ import pytest
 
 from support.hint import HINT_DEADLINE_SHIM
 from support.kbaccounts import PYTHON, ROOT, Accounts, Said
-from support.kbfolders import FILE, OTHER, OURS, PRIVATE, TRUST, Files, answers, calls, refusal
+from support.kbfolders import FILE, OTHER, OURS, PRIVATE, SWAP, TRUST, Files, answers, calls, refusal
 from support.world import WAIT_SECONDS
 
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -218,32 +218,12 @@ def test_the_prompt_hint_says_that_the_prompt_was_refused_and_nothing_at_the_ses
     assert (began.code, began.out, began.err) == (0, "", ""), began
 
 
-SWAP = """import os as _os, sys as _sys
-_kb, _moment = {kb!r}, {moment!r}
-def _swap():
-    try:
-        _os.rename(_kb, _kb + ".was")
-    except OSError:
-        return  # swapped before
-    _os.rename(_kb + ".theirs", _kb)
-def _opens(event, args):
-    if event == "open" and isinstance(args[0], (str, bytes)) and _os.fsdecode(args[0]).endswith(_moment):
-        _swap()
-if _moment:
-    _sys.addaudithook(_opens)
-elif "tessr.engine.engine" in _sys.orig_argv:
-    _swap()
-"""
-"""A `sitecustomize` that puts the other account's folder at the path of the user's, once: as the engine starts, or just
-before the system opens the first file whose name ends with the moment, by whatever path."""
-
-
 @pytest.mark.parametrize("moment", ["", TRUST, ".kb.zip"], ids=["as-the-engine-starts", "before-the-trust-file", "before-the-file"])
 def test_a_folder_put_in_the_place_of_the_judged_one_is_not_read(three, here, moment):
     # refs: AC-draft-bcb275-1
     kb = three.held(here, OURS, three.user)
-    three.filled(Path(f"{kb}.theirs"), PRIVATE, three.other)
-    env = shim(three, SWAP.format(kb=str(kb), moment=moment))
+    three.filled(Path(f"{kb}.next"), PRIVATE, three.other)
+    env = shim(three, SWAP.format(at=str(kb), moment=moment, where=(True, False) if moment else (True,)))
     said = [three.tessr(three.user, here, *BRIEF, env=env) for _ in range(2)]
     assert f"{kb}.was" in three.tree(here), f"the premise: the folders were swapped: {said[0]}"
     assert PRIVATE not in f"{said[0]}{said[1]}", f"the other account's text: {said[0]}\n{said[1]}"
@@ -377,3 +357,29 @@ def test_an_engine_that_runs_does_not_answer_for_a_folder_of_another_account_put
     assert (said.code, said.out, parts["code"], parts["location"], parts["found"]) == \
         (2, "", UNREACHABLE, str(kb), f"{kb}, which belongs to {three.other}"), said
     assert PRIVATE not in str(said) and three.written(PRIVATE) == [], said
+
+
+@pytest.mark.parametrize("where", [False, True], ids=["the-door", "the-engine"])
+def test_nothing_is_written_in_a_folder_put_in_the_place_of_the_judged_cache(three, here, where):
+    # refs: AC-draft-bcb275-1
+    """The folder that comes is the other account's, in which all may write, laid out as the cache is. It comes as the
+    process opens its first file there, a file that it opens to write or to lock."""
+    three.held(here, OURS, three.user)
+    cache = three.folder(three.root / "cache", three.user)
+    env = three.environment(three.user, XDG_CACHE_HOME=str(cache))
+    first = three.tessr(three.user, here, *BRIEF, env=env)
+    assert prints(first, OURS), first
+    three.sweep()
+    [kept] = [Path(path) for path in three.tree(cache) if Path(path).parent.name == "kb"]
+    theirs = cache / "tessera.next"
+    for folder in (theirs, theirs / "kb", theirs / "kb" / kept.name):
+        three.folder(folder, three.other, 0o777)
+    env = {**shim(three, SWAP.format(at=str(cache / "tessera"), moment="engine.lock" if where else "engine.log", where=(where,))),
+           "XDG_CACHE_HOME": str(cache)}
+    three.tessr(three.user, here, *BRIEF, env=env)
+    after = three.tree(cache)
+    assert str(cache / "tessera.was") in after, "the premise: the folders were swapped"
+    assert sorted(path for path in after if path.startswith(f"{cache / 'tessera'}/")) == \
+        [str(cache / "tessera/kb"), str(cache / "tessera/kb" / kept.name)], "a file in the other account's folder"
+    parts = refusal((said := three.tessr(three.user, here, *BRIEF, env=env)).err or str(said))
+    assert (said.code, parts["code"], parts["location"]) == (2, UNREACHABLE, str(cache / "tessera")), said

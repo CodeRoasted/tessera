@@ -107,22 +107,22 @@ def _cut_line(record: dict[str, Any], next_line: Callable[[str], str]) -> list[s
     return [said if record["next_offset"] is None else f"{said}; --offset {record['next_offset']} reads on"]
 
 
-def find_text(payload: dict[str, Any], next_line: Callable[[str], str], stamp: str) -> str:
+def find_text(payload: dict[str, Any], next_line: Callable[[str], str], stamp: str | None) -> str:
     """The answer of `tessr find` as text: under `--plan` the Registry's line and its declarations, or with no
     Registry every Registry's with its count of entries, then a query's rows when it has words; the rows of the
-    stages; each hit and its text; each cut; the stamp; then the `next:` line where the answer gives one."""
+    stages; each hit and its text; each cut; the stamp, if any; then the `next:` line where the answer gives one."""
     if "registries" in payload:
         lines = []
         for row in payload["registries"]:
             lines += [f"{head_line(row)} · {quantity(row['entries'], 'entry', 'entries')}", *declared_lines(row)]
-        return "\n".join([*lines, *(stage_lines(payload["stages"]) if "stages" in payload else ()), stamp])
+        return "\n".join([*lines, *(stage_lines(payload["stages"]) if "stages" in payload else ()), *([stamp] if stamp else ())])
     lines = [head_line(payload["kind"]), *declared_lines(payload["kind"])] if "declared" in payload else []
     lines += stage_lines(payload["stages"])
     for hit in payload.get("hits", ()):
         lines += _hit_lines(hit)
     for record in payload["bounds"]["truncated"] if "bounds" in payload else ():
         lines += _cut_line(record, next_line)
-    lines.append(stamp)
+    lines += [stamp] if stamp else []
     if payload.get("next") is not None:
         lines.append(next_line(payload["next"]))
     return "\n".join(lines)

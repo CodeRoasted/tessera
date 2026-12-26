@@ -253,7 +253,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-IGNORE-DUPLICATE` | two items name one (`code`, `path`, `address`) (UGD-7.3) | 1 |
 | `E-IGNORE-UNUSED` | a directive, `tessr:ignore` or `tessr:ignore-next-line`, whose line holds no Citation, name or link it would take out, or a `tessr:ignore-next-line` on the last line of its file (UG-8.7); location = the directive; a token in its own reason is never taken out; `next:` `remove the directive and its reason`; never ignored | 1 |
 | `E-IGNORE-REASON` | a directive that takes something out and states no reason: after its word, on its line, nothing holds a letter or a digit (UG-8.7); location = the directive; `next:` `write the reason after the directive, on its line`; never ignored | 1 |
-| `E-HOOK-TESSR` | a commit hook Tessera wrote finds no `tessr` on the PATH git gave it; printed by the hook itself, the commit or the merge refused, or, from `post-merge`, the merge made and not checked (UGD-7.3) | 1 |
+| `E-HOOK-TESSR` | a commit hook Tessera wrote finds no `tessr` on the PATH git gave it; printed by the hook itself, the commit or the merge refused, or, from `post-merge` and `post-rewrite`, the merge or the rebase made and not checked (UGD-7.3) | 1 |
 
 ### 3.9. Entry shapes
 

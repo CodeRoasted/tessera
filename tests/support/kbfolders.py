@@ -34,14 +34,15 @@ class Files:
     def __init__(self, folder: Path, monkeypatch, capsys):
         self.folder, self.monkeypatch, self.capsys = folder, monkeypatch, capsys
 
-    def of(self, word: str) -> Path:
-        """The file whose `ADR-1` holds `word`."""
-        made = self.folder / word
+    def of(self, word: str, apart: bool = False) -> Path:
+        """The file whose `ADR-1` holds `word`; `apart`, one of another repository than the others are."""
+        made = self.folder / (f"{word}-apart" if apart else word)
+        view = graph("view")
         if not made.is_dir():
             made.mkdir(parents=True)
             with self.monkeypatch.context() as patched:
                 ran = Exporter(made, patched, self.capsys).run(public("remove"), "public", answer=rewritten(
-                    graph("view"), {"sentence": word}), out=FILE)
+                    view, {"sentence": word, **({view["identity"]: "f" * 40} if apart else {})}), out=FILE)
             assert ran.code == 0, ran.err
         return made / FILE
 
@@ -96,6 +97,24 @@ def refusal(text: str) -> dict[str, str]:
     return found[0]
 
 
+SWAP = """import os as _os, sys as _sys
+_at, _moment, _where = {at!r}, {moment!r}, {where!r}
+def _swap():
+    if _os.path.lexists(_at + ".was"):
+        return
+    _os.rename(_at, _at + ".was")
+    _os.rename(_at + ".next", _at)
+def _opens(event, args):
+    if event == "open" and isinstance(args[0], (str, bytes)) and _os.fsdecode(args[0]).endswith(_moment):
+        _swap()
+if ("tessr.engine.engine" in _sys.orig_argv) in _where:
+    _sys.addaudithook(_opens) if _moment else _swap()
+"""
+"""A `sitecustomize` that puts `<at>.next` at the path `at`, once, what stood there kept at `<at>.was`: as the process starts,
+or just before the system opens the first file whose name ends with the moment, by whatever path. `where` holds True for
+the engine's process, False for the door's."""
+
+
 HANDSHAKE = ({"id": 0, "method": "initialize", "params": {
     "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
              {"method": "notifications/initialized"})
@@ -131,7 +150,7 @@ def ended(world) -> None:
         left = knowledge_engines_left(world.root)
         for engine in left:
             try:
-                os.kill(json.loads((engine / "engine.json").read_bytes())["pid"], signal.SIGTERM)
+                os.kill(json.loads((engine / "engine.json").read_bytes())["pid"], getattr(signal, "SIGKILL", signal.SIGTERM))
             except (OSError, ValueError):
                 pass  # it holds its lock and has not said yet where it serves
         if not starting and not left:

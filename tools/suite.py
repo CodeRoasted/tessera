@@ -4,8 +4,8 @@ one is too old or was red, so no change lands on a selection while the default b
 
 usage: python3 tools/suite.py --base REV [--workers N] [--scratch memory|disk] [--decide] [-- PYTEST_ARGS...]
        python3 tools/suite.py --full [--workers N] [--decide] [-- PYTEST_ARGS...]
-       python3 tools/suite.py --preflight [--part K/N] [--seconds N] [--workers N] [--scratch memory|disk]
-               [--decide] [-- PYTEST_ARGS...]
+       python3 tools/suite.py --preflight [--part K/N] [--seconds N] [--changed-seconds N] [--workers N]
+               [--scratch memory|disk] [--decide] [-- PYTEST_ARGS...]
 
 `--base` is the tree the change is measured against: for a landing, the main it lands on. The changed paths are
 `git diff --name-only --no-renames REV HEAD`.
@@ -68,7 +68,9 @@ A test marked `slow` is left to its own part, changed or not.
 
 It stops at `FAILURES` failures. `--part K/N` runs one of N parts of it. The list cannot go stale in
 silence: a listed test that is in by no mark, and that no file defines or that skipped, is a failure. So is a run longer than `--seconds`, as the tests workflow runs it, when it had
-no changed test to pay for: the preflight has outgrown its time.
+no changed test to pay for: the preflight has outgrown its time. `--changed-seconds`
+bounds what a large branch adds: past it, a changed test that is in for no other reason is left to its part, and the
+run says how many were.
 
 Exit 0 only when every run that ran passed. `--decide` prints the decisions and the paths behind them, and runs
 nothing."""
@@ -125,6 +127,8 @@ PREFLIGHT = ROOT / "tools" / "preflight.tsv"
 written by tools/preflight_select.py. A line that says `marked` adds no test: it gives the place and the seconds of a
 marked one that went red or is dear."""
 DEFAULT_BRANCH = "refs/remotes/origin/main"
+LEFT = "left to its part"
+"""How the reason of a skip begins that `--changed-seconds` causes (tests/support/preflight.py)."""
 FAILURES = 10
 """Of 142 red runs, 111 had this many red test functions or fewer: those show whole, and a broken build stops."""
 
@@ -314,6 +318,11 @@ def listed() -> tuple[list[str], dict[str, float], set[str]]:
     return [row[3] for row in rows], {row[3]: float(row[1]) for row in rows}, caught
 
 
+def left(report: Path) -> int:
+    """The tests of a JUnit report that `--changed-seconds` left to their parts."""
+    return sum(LEFT in (skip.get("message") or "") for skip in ElementTree.parse(report).getroot().iter("skipped"))
+
+
 def skipped(report: Path) -> set[str]:
     """The test functions of a JUnit report that skipped, every case of them."""
     ran, skips = set(), set()
@@ -323,7 +332,8 @@ def skipped(report: Path) -> set[str]:
     return skips - ran
 
 
-def preflight(args: list[str], workers: str, scratch: str, seconds: float | None, part: str, decide: bool) -> int:
+def preflight(args: list[str], workers: str, scratch: str, seconds: float | None, part: str, decide: bool,
+              changed_seconds: float | None = None) -> int:
     began = time.time()
     order, took, caught = listed()
     base = git("merge-base", "HEAD", DEFAULT_BRANCH).strip()
@@ -343,15 +353,21 @@ def preflight(args: list[str], workers: str, scratch: str, seconds: float | None
     idle: set[str] = set()
     with tempfile.TemporaryDirectory(prefix="tessera-preflight-") as folder:
         plan = Path(folder) / "plan.json"
-        plan.write_text(json.dumps({"named": [*changed, *caught], "order": order, "seconds": took}), "utf-8")
+        plan.write_text(json.dumps({"named": sorted(caught), "changed": changed, "order": order, "seconds": took}), "utf-8")
         common = ["--preflight", str(plan), "--preflight-part", part, "--maxfail", str(FAILURES), "-rfE",
                   "--durations=15"]
+        if changed_seconds is not None:
+            common += ["--preflight-changed", str(changed_seconds)]
         report = Path(folder) / "junit.xml"
         # The workers take the tests in the order given, where `worksteal` cuts it in slices.
         beside = parallel(args, workers, scratch, *common, "--dist", "loadgroup", "--no-loadscope-reorder",
                           "-m", "not slow", f"--junitxml={report}", *sorted(files))
         status = status or beside
         idle = skipped(report) & caught if report.exists() else set()
+        later = left(report) if report.exists() else 0
+    if later:
+        print(f"suite.py: this branch changes more tests than the preflight has time for: after {changed_seconds:.0f} s, "
+              f"{later} of them were left to the parts of a run of every test (one of `marks: slow` holds none)", flush=True)
     if idle:
         print("suite.py: tools/preflight.tsv lists tests that skip here, and prove nothing: " + ", ".join(sorted(idle))
               + "\n  next: delete their lines", flush=True)
@@ -373,13 +389,15 @@ def main() -> int:
     mode.add_argument("--preflight", action="store_true")
     parser.add_argument("--part", default="1/1")
     parser.add_argument("--seconds", type=float)
+    parser.add_argument("--changed-seconds", type=float)
     parser.add_argument("--workers", default=WORKERS)
     parser.add_argument("--scratch", choices=("memory", "disk"), default="memory")
     parser.add_argument("--decide", action="store_true")
     parser.add_argument("pytest_args", nargs="*")
     args = parser.parse_args()
     if args.preflight:
-        return preflight(args.pytest_args, args.workers, args.scratch, args.seconds, args.part, args.decide)
+        return preflight(args.pytest_args, args.workers, args.scratch, args.seconds, args.part, args.decide,
+                         args.changed_seconds)
     head = git("rev-parse", "--verify", "HEAD^{commit}").strip()
     if args.full:
         print(f"suite.py: full run at {head[:12]}, on disk", flush=True)

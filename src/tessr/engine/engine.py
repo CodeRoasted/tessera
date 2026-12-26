@@ -36,6 +36,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
+from ..foundation import runtime as places
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
@@ -1057,6 +1058,18 @@ FETCHED_FIRST = frozenset({("POST", "/v1/brief"), ("POST", "/v1/resolve"), ("POS
 """The MCP door's read rows a request waits on the session's fetch before (`_fetched_first`, ADR-22.2.5): those whose
 answer reads the ledgers; never `kinds`, `hint`, `validate`, the door's switch or its admission."""
 
+
+def _was(route: str, body: dict[str, Any], name: str = "was") -> list[str]:
+    """The old tips a request names in its field `name`, a list of commits, empty when absent; any other value is refused
+    `E-CLI-USAGE`."""
+    was = body.get(name, [])
+    if not (isinstance(was, list) and all(isinstance(commit, str) for commit in was)):
+        raise TesseraError(Diagnostic("E-CLI-USAGE", route, f"{name}, when sent, is a list of commits",
+                                      f'"{name}": a list of strings', json.dumps(was, ensure_ascii=False),
+                                      "send each old tip as a string"))
+    return was
+
+
 Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not
 yet run: a job, or the item the serial queue serves (a mint's `MintRequest`, the `Stop` a `shutdown` asks for)."""
@@ -1087,7 +1100,10 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         str(body.get("tree", engine.service.default_tree)), bool(body.get("changed", False)),
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
-        body.get("first") is True, body.get("hook") is True, body.get("history") is not False),
+        body.get("first") is True, body.get("hook") is True, body.get("history") is not False,
+        _was("/v1/check", body), _was("/v1/check", body, "left")),
+    ("POST", "/v1/rewritten"): lambda engine, body, door, build: lambda: engine.service.rewritten(
+        _was("/v1/rewritten", body), str(body.get("rewrite", ""))),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
         str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
@@ -1109,12 +1125,14 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/move"): lambda engine, body, door, build: lambda: engine.service.move(
         str(body.get("registry", "")), _optional(body, "path"), _optional(body, "template"), body["plan"]),
     ("POST", "/v1/renumber"): lambda engine, body, door, build: lambda: engine.service.renumber(
-        body["plan"], [(str(pair.get("from", "")), str(pair.get("to", ""))) for pair in body.get("pairs", [])]),
+        body["plan"], [(str(pair.get("from", "")), str(pair.get("to", ""))) for pair in body.get("pairs", [])],
+        *_was("/v1/renumber", body)),
     ("POST", "/v1/readdress"): lambda engine, body, door, build: lambda: engine.service.readdress(
         body["plan"], *_pair(body)),
     ("POST", "/v1/confirm"): lambda engine, body, door, build: lambda: engine.service.confirm(
         [str(address) for address in body.get("addresses", [])], body["plan"]),
-    ("POST", "/v1/fix"): lambda engine, body, door, build: lambda: engine.service.fix(body["plan"], body.get("paths")),
+    ("POST", "/v1/fix"): lambda engine, body, door, build: lambda: engine.service.fix(body["plan"], body.get("paths"),
+                                                                                     *_was("/v1/fix", body)),
     ("POST", "/v1/reset"): lambda engine, body, door, build: lambda: engine.service.reset(body, body["plan"]),
     ("POST", "/v1/purge"): lambda engine, body, door, build: lambda: engine.service.purge(body, body["plan"]),
     ("POST", "/v1/restore"): lambda engine, body, door, build: lambda: engine.service.restore(body, body["plan"]),
@@ -1833,7 +1851,8 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     if settings is None:
         return 1
     try:
-        opened, cache = folders.entered(folder, holder), folders.opened_cache(folder, dict(os.environ))
+        opened = folders.entered(folder, holder)
+        cache = folders.opened_cache(opened, dict(os.environ))
     except TesseraError as exc:
         _logged(exc)
         return 1
@@ -1980,6 +1999,7 @@ def main() -> int:
     served.add_argument("--repo", help="the clone to serve")
     served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
     parser.add_argument("--holder", help="the folder that the knowledge folder was found in; none for one that a person named")
+    parser.add_argument("--tree", help="the working tree that git gives the command, where no .git stands at its top")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
@@ -1987,6 +2007,7 @@ def main() -> int:
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
+        places.TREE[:] = [args.tree]
         return serve_knowledge(Path(os.path.abspath(args.kb)), args.ready, log.serving, args.holder and Path(args.holder))
     gitio.look_behind_launcher(log.write)
     return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
