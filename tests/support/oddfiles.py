@@ -163,30 +163,80 @@ def _written(world, repo: Path, kind: str, data: bytes) -> str:
 UNREADABLE = "unreadable-here"
 """The word whose presence in a markdown file makes its reader fail (`failing_reader`)."""
 FAILS_ENV = "TESSR_TEST_READER_FAILS"
-FAILING_READER = f"""import os
-from tessr.documents import markdown as _markdown
+PARSER = "tessr.documents.markdown:_BlockParser.parse"
+ROWS, ROW_KEYS = "tessr.documents.rows:read_rows", "tessr.documents.rows:row_keys"
+HEADINGS = "tessr.documents.markdown:top_headings"
+NODES = "tessr.documents.forms:node_table"
+"""The readers of a markdown file that a test makes fail, each `<module>:<name>`."""
+REASON = "a defect nobody has met"
+FAILING_READER = f"""import builtins, importlib, os, time, types
 
-_parse = _markdown._BlockParser.parse
+_kept = {{}}
 
 
-def _failing(self):
+def _holds(value):
+    if isinstance(value, (bytes, str)):
+        return "{UNREADABLE}" in (value if isinstance(value, str) else value.decode("utf-8", "replace"))
+    return any("{UNREADABLE}" in line.text for line in getattr(value, "source", ()))
+
+
+def _failing(name, given, named):
     flag = os.environ["{FAILS_ENV}"]
-    if os.path.exists(flag) and any("{UNREADABLE}" in line.text for line in self.source):
+    if os.path.exists(flag) and any(map(_holds, (*given, *named.values()))):
+        time.sleep(float(os.environ["{FAILS_ENV}_AFTER"]))
         with open(flag, encoding="utf-8") as held:
-            raise getattr(__import__("builtins"), held.read())("a defect nobody has met")
-    return _parse(self)
+            raise getattr(builtins, held.read())("{REASON}")
+    return _kept[name](*given, **named)
 
 
-_markdown._BlockParser.parse = _failing
+builtins._tessr_test_failing = _failing
+for _name in os.environ["{FAILS_ENV}_IN"].split():
+    _module, _, _path = _name.partition(":")
+    _found = importlib.import_module(_module)
+    for _part in _path.split("."):
+        _found = getattr(_found, _part)
+    _kept[_name] = types.FunctionType(_found.__code__, _found.__globals__, _found.__name__, _found.__defaults__)
+    _kept[_name].__kwdefaults__ = _found.__kwdefaults__
+    _space = {{}}
+    exec("def replaced(*given, **named):\\n    import builtins\\n"
+         "    return builtins._tessr_test_failing(%r, given, named)" % _name, _space)
+    _found.__code__, _found.__defaults__, _found.__kwdefaults__ = _space["replaced"].__code__, None, None
 """
+"""Each reader's code is replaced in the function itself, so a module that imported it by its name meets the failure
+too."""
+ERROR = f"RuntimeError: {REASON}"
+"""The failure in one line, as a notice and `unread_files` give it."""
 
 
-def failing_reader(world, error: str = "RuntimeError") -> Path:
+def left_out(path: str) -> str:
+    """The notice of a file of the judged tree."""
+    return f"tessr: notice[unread]: {path}: {ERROR}; this answer leaves it out"
+
+
+def unchecked(path: str, commit: str) -> str:
+    """The notice of an older version of a file."""
+    return f"tessr: notice[unread]: {path} at {commit[:12]}: {ERROR}; what it would have shown is not checked"
+
+
+def item(path: str, commit: str | None = None) -> dict:
+    """What `unread_files` holds of either."""
+    return {"path": path, "commit": commit, "reason": ERROR}
+
+
+def failing_reader(world, error: str = "RuntimeError", readers: tuple[str, ...] = (PARSER,), after: float = 0) -> Path:
     """From here on, each engine this world starts fails to read a markdown file that holds `UNREADABLE`, with the
-    builtin exception `error`, while the file this returns exists."""
+    builtin exception `error`, in each of `readers`, `after` seconds from its start, while the file this returns
+    exists."""
     flag = world.root / "reader-fails"
     write_sitecustomize(world.root / "failing-reader", FAILING_READER)
     world.env["PYTHONPATH"] = path_first(world.root / "failing-reader", str(SRC))
-    world.env[FAILS_ENV] = str(flag)
+    world.env.update({FAILS_ENV: str(flag), f"{FAILS_ENV}_IN": " ".join(readers), f"{FAILS_ENV}_AFTER": str(after)})
     write_lf(flag, error)
     return flag
+
+
+def committed(world, repo: Path, files: dict[str, str]) -> str:
+    """`files` committed past the hooks; the commit."""
+    put(world, repo, files)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "a change")
+    return world.git(repo, "rev-parse", "HEAD")
