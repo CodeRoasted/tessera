@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 07:02 UTC; read it every 30 minutes)
+Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 07:07 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, the second judge of the rule for four ways in which an old version is missed; a builder repairs both | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, the second judge of the rule for four ways in which an old version is missed; repaired (a0086ae1); the third judges refuse for a taken-away `relink` line and for five bounds of memory; a builder closes them | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -132,10 +132,25 @@ twice refuses where one of its rows holds the address; a path with a carriage re
 parse is a history not read whole; the 500 MB hold for the engine and for each git of the read. The contract states
 them, with every bound (90d01041).
 
+## The third judges on a0086ae1: refused
+
+**The rule.** No difference from the contract in 9,058 rewrites, and the folder comparison equals `diff-tree -r` in 3,972
+repositories. But the contract missed one case that ordinary acts reach: a `relink` line that a later commit reverted or
+deleted (as a `next:` of `tessr` tells to) is not in the tip's moves file, so the path it named was not read. **Decided**: the
+`relink` lines of every version of the moves file are read. Two rarer cases are limits, stated in `ADR-33.2.6.4`: a move
+that changed line endings or link destinations alone, never recorded, through which no citation was ever verified; and
+`tessr setup clear`, which ends the record.
+
+**The reading.** No attack writes a wrong rewrite. Five shapes still pass 500 MB. **Decided**: bounds on the input, no child
+process: 100,000 lines for a file, a key of a configuration, one thread for git's fetch, folder lists counted down to the
+deepest path, titles counted by their bytes. Measured here: 8 MB of `- a` take 34 s and 2,243 MB in the parser, on main and on
+`epic/hostile-files--markdown` (0358a4a4) alike; 100,000 lines of `a`, 0.5 s and 70 MB.
+
+**Beside**: `tessr init` after `tessr setup clear` ended twice in `E-ENGINE-INTERNAL` in a judge's trial; not looked into.
+29 tests of `test_check_damaged_*` failed in this container; two of them were run on main and fail there too.
+
 ## Next step
 
-1. The builder ended (`--build` a0086ae1): each attack under 500 MB, the four families refused, by his own runs. Running:
-   a third pair of fresh judges on a0086ae1 with the final contract (90d01041). The tests are
-   done and joined with the code (`--build` b844e171).
+1. Running: a builder (`--build`) and a tester (`--tests-read`) on the above. Then one last judge for each half.
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
