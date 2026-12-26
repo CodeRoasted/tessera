@@ -2693,6 +2693,12 @@ class Service:
                                "ledger": view.get(key) if head else None,
                                "provisional_pending": 0, "epoch": head.epoch if head else 0, "resets": [],
                                "global": True})
+        naming: dict[str, list[str]] = {}
+        for copy in listed.copies.values():
+            naming.setdefault(copy.of, []).append(copy.commit)
+        contained = {of: ledger.contained(self.git, listed.heads.get(of), commits) for of, commits in naming.items()}
+        copies = [{"registry": key, "ref": copy.ref, "ledger": copy.commit, "counter": copy.counter, "of": copy.of,
+                   "contained": copy.commit in contained[copy.of]} for key, copy in sorted(listed.copies.items())]
         undeclared = []
         for key, head in sorted(view.items()):
             if not state.declares_ledger(key):
@@ -2705,7 +2711,8 @@ class Service:
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
-                "registries": registries, "undeclared": undeclared, **({"debt": debt} if debt is not None else {}),
+                "registries": registries, "undeclared": undeclared, **({"copies": copies} if copies else {}),
+                **({"debt": debt} if debt is not None else {}),
                 "notices": (self._age_notices(state, view) + self._agents_notices(state)
                             + linking.links_notices(self.git, self.index, state)
                             + self._name_notices(state, heads) + self._shape_notices(state, view)
@@ -2740,10 +2747,11 @@ class Service:
     def _refuse_sync_floors(self, state: DesiredState) -> ledger.Floors:
         """Refuse `tessr sync`, its plan and the validation's, before anything is written, where a floor ref holding no
         floor commit of its prefix refuses a Registry it would grant in (`_pending`), or the Global registry while the
-        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2); else the view's floor refs, whose notices
-        its answer carries. Nothing more is read while the view holds no such ref."""
+        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2), or where a copy of a Ledger records the prefix
+        that such a Registry would take (`_copied_prefixes`); else the view's floor refs, whose notices its answer carries.
+        Nothing more is read while no ref is such a floor and no copy records such a prefix."""
         floors = self.allocator(state).floor_refs()
-        if not floors.unread:
+        if not floors.unread and not self._copied_prefixes(state):
             return floors
         view = self.allocator(state).local_view()
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if key in view])
@@ -5318,7 +5326,7 @@ class Service:
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         tracking = _tracking(remote, branch)
         tracked = self.git.resolve(tracking)
-        listed = self.git.run("ls-remote", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
+        listed = self.git.run("ls-remote", "--refs", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
                               *(f"{prefix}*" for prefix in sources.values()))
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
@@ -5332,7 +5340,7 @@ class Service:
                                    *sorted(found))
             if brought.returncode != 0:
                 raise _unreached(remote, "reading the default branch and the ledgers failed", brought, again)
-            moved = sorted(name for name, oid in found.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, found)
             if moved:
                 raise fail("E-ALLOC-REMOTE", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits git ls-remote listed", "other commits after the fetch",
@@ -5599,8 +5607,10 @@ class Service:
         view = allocator.fetched_view()
         allocator_advance(self.runtime, allocator_advances(self.git, self.runtime, state.remote, False, view))
         marks = self.runtime.high_water_read()
-        if marks is None or set(marks) != set(view) or any(marks[name]["ledger"] != head
-                                                            for name, head in view.items()):
+        if marks is None or any(view.get(name) != mark["ledger"] for name, mark in marks.items()):
+            return None
+        unmarked = [head for name, head in view.items() if name not in marks]
+        if unmarked and any(ledger.read_heads(self.git, unmarked).values()):  # a ref that holds no Ledger takes no mark
             return None
         if any(key not in view for key in state.ledger_keys()):  # it waits for a word, so no plan holds an action for it
             return None
@@ -8271,7 +8281,23 @@ class Service:
                                               read=floors)
             if blocked is not None:
                 raise blocked
+        taken = self._copied_prefixes(state, view)
+        for registry in registries:
+            if registry.key in taken:
+                raise taken[registry.key]
         return floors
+
+    def _copied_prefixes(self, state: DesiredState, view: dict[str, str] | None = None) -> dict[str, TesseraError]:
+        """The refusal of each declared Registry whose Ledger, in `view`, lacks its prefix while a copy records it (ADR-1.2):
+        convergence recorded no prefix there, so no number is given under it."""
+        allocator = self.allocator(state)
+        heads = allocator.local_view() if view is None else view
+        if not allocator.copies():
+            return {}
+        read = ledger.read_heads(self.git, [heads[key] for key in state.ledger_keys() if key in heads])
+        return {key: refused for key, prefix, table in converge.declarations(state)
+                if key in heads and (head := read[heads[key]]) is not None
+                and (refused := allocator.prefix_refusal(key, prefix, table, head)) is not None}
 
     def _refuse_config_in_flight(self, state: DesiredState, paths: list[str]) -> None:
         """Refuse `E-ADOPT-CONFIG`, before anything is written, each argument naming files of a registry, as the
@@ -8762,11 +8788,17 @@ class Service:
         if self._drafting() is not None:
             return
         allocator = self.allocator(state)
-        held = {**allocator.local_view(), **allocator.local_ledgers()}
-        missing = [key for key in keys if key not in held]
+        view, own = allocator.local_view(), {} if state.local_mode else allocator.own_refs()
+        waiting, unpublished = allocator.own_ledgers(own)
+        missing = [key for key in keys if key not in view and key not in waiting]
         if missing and not state.local_mode:
-            there = allocator.held_remotely(missing)
+            copied = allocator.copies().keys() | unpublished.keys()
+            there = allocator.held_remotely(missing) - copied
             missing = [key for key in missing if key not in there]
+        refused = converge.copy_refusals(allocator, state, view, own, missing, fetched=gitio.reads_overlaid())
+        for key in missing:
+            if key in refused:
+                raise refused[key]
         if missing:
             converge.require_word(self.git, self.index, state, allocator, missing, self._starting(state, frozenset(missing)))
 
@@ -10622,12 +10654,14 @@ class Service:
         return replace(outcome, errors=[*outcome.errors, *outcome.unfinished]), judging
 
     def _held_by_records(self, state: DesiredState) -> tuple[dict[str, str], dict[str, str]]:
-        """The keys and the prefixes a draft may not declare, each with why (ADR-26.2.23): each key a Ledger is kept
-        under and each prefix it records, and each prefix a floor holds, as last fetched for `state`'s remote."""
+        """The keys and the prefixes a draft may not declare, each with why (ADR-26.2.23): each key a Ledger, or a copy of
+        one (ADR-1.2), is kept under and each prefix it records, and each prefix a floor holds, as last fetched for `state`'s
+        remote."""
         allocator = self.allocator(state)
         keys: dict[str, str] = {}
         prefixes: dict[str, str] = {}
-        for key, recorded in sorted(ledger.recorded_prefixes(self.git, allocator.local_view()).items()):
+        held = {**allocator.local_view(), **{key: copy.commit for key, copy in allocator.copies().items()}}
+        for key, recorded in sorted(ledger.recorded_prefixes(self.git, held).items()):
             keys[key] = f"{key} recorded by the ledger {ledger.ledger_ref(key)}"
             for prefix in recorded:
                 prefixes.setdefault(prefix, f"{prefix} recorded by the ledger {ledger.ledger_ref(key)}")

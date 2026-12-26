@@ -2359,7 +2359,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     if state.names is not None:
         key = state.names.key
         if key in view.refs:
-            heads[key] = ledger.require_head(git, key, view.refs[key])
+            heads[key] = ledger.require_head(git, key, view.refs[key], state.remote)
         else:
             try:
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
@@ -2618,7 +2618,7 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
     every name a tree declares is then unregistered."""
     key = state.names.key
     if key in refs:
-        return ledger.require_head(git, key, refs[key])
+        return ledger.require_head(git, key, refs[key], state.remote)
     return ledger.LedgerHead("", 0, key, (), None, prefixes=(state.names.prefix,), granted=(), projected=True)
 
 
