@@ -45,7 +45,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 ## Next step
 
-2026-12-25 23:39 UTC: the builders of the stray copy and of the gate run the older tests; the tester completes the tests of the unwritable names.
+2026-12-26 00:29 UTC: the builder of the gate runs the tests around it on the finished code; the builder of the stray copy waits for its last file; the tester of the unwritable names runs the added tests.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
