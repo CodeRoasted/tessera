@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import html
 import re
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -41,6 +42,9 @@ CASED_LETTER = re.compile(f"[A-Za-z{character_class('L')}]")
 SEGMENT = rf"(?:[0-9]+|[{character_class('LdNo')}-]+)"
 """A section's part of an Address, a number read apart from the letters joined to it."""
 PARTS = re.compile(rf"\.{SEGMENT}")
+ANCHORED = re.compile(rf"(?<=#)[A-Za-z0-9_{character_class('LdNonce')}-]+")
+"""A whole anchor: the run of letters, marks, digits, `-` and `_` just after a `#`."""
+REPEATED = re.compile(r"-[0-9]+\Z")
 IN_SCOPE = re.compile(r"[A-Za-z0-9._-]")
 ASCII_WORD = re.compile(r"[0-9A-Za-z]+")
 BEYOND_ASCII = re.compile(r"[^\x00-\x7f]+")
@@ -239,6 +243,17 @@ class Words:
     def spans(self) -> list[tuple[int, int]]:
         return [match.span() for match in self.pattern.finditer(self.text)]
 
+    @cached_property
+    def anchors(self) -> list[tuple[int, int, frozenset[str]]]:
+        """Each whole anchor, where it starts and ends, in one case, as it is and without a repeated heading's number."""
+        return [(*match.span(), frozenset((anchor := folded(match[0]), REPEATED.sub("", anchor))))
+                for match in ANCHORED.finditer(self.text)]
+
+    def anchored(self, start: int, end: int, shown: frozenset[str]) -> bool:
+        """Whether `[start, end)` stands inside a whole anchor that is one of `shown`."""
+        at = bisect_right(self.anchors, start, key=lambda anchor: anchor[0]) - 1
+        return at >= 0 and end <= self.anchors[at][1] and not shown.isdisjoint(self.anchors[at][2])
+
     def between(self, at: int) -> str:
         """What parts the word `at` from the one before it; nothing where there is none before, or no word `at`."""
         return self.text[self.spans[at - 1][1]:self.spans[at][0]] if 0 < at < len(self.spans) else ""
@@ -304,9 +319,10 @@ class Thing:
     the thing as the repository writes it; its `words`, in one case but a name's and a title's; `kind`, how they must
     stand. Of a path: `blank`, whether it holds one; `whole`, whether a word tied to it makes it another name; `last`, the
     word its last name starts at, where it is a place only beside a slash, `edges` what that name writes before its first
-    word and after its last. `split`, the word of an Address before which a blank may stand; `starts`, whether a name is
-    also a prefix, and so may start an Address; `shown`, each anchor of a shown heading that has its words; `longer`, the
-    shown things it is no hit inside; `partings`, what must stand between its words, None where anything may."""
+    word and after its last; `page`, whether it is one, which a shown heading's anchor may hold. `split`, the word of an
+    Address before which a blank may stand; `starts`, whether a name is also a prefix, and so may start an Address;
+    `longer`, the shown things it is no hit inside; `partings`, what must stand between its words, None where anything
+    may."""
 
     node: str
     said: str
@@ -316,15 +332,15 @@ class Thing:
     whole: bool = False
     last: int | None = None
     edges: tuple[str, str] = ("", "")
+    page: bool = False
     split: int = 0
     starts: bool = False
-    shown: tuple[str, ...] = ()
     longer: tuple[Longer, ...] = ()
     partings: tuple[str, ...] | None = None
 
-    def stands(self, words: Words, first: int, scope: str | None) -> bool:
+    def stands(self, words: Words, first: int, scope: str | None, anchors: frozenset[str]) -> bool:
         """Step 4: whether the thing, whose words in one case are those of `words` from `first` on, stands there, `scope`
-        being this repository's."""
+        being this repository's and `anchors` the shown headings'."""
         end = first + len(self.words)
         own_case = self.kind in (NAME, TITLE)
         source = words.exact if own_case else words.lowered
@@ -338,12 +354,10 @@ class Thing:
         if self.kind in (NAME, ADDRESS) and words.text.endswith("::", 0, before) and not scoped(words.text, before - 2, scope) \
                 or self.starts and words.numbered(end):
             return False
-        closed = end + words.numbered(end)
-        anchor = words.text.endswith(("#", "#" + self.edges[0]), 0, before) and not words.tied(closed)
-        if self.kind == ANCHOR and not anchor:
+        if self.kind == ANCHOR and not (words.text.endswith(("#", "#" + self.edges[0]), 0, before)
+                                        and not words.tied(end + words.numbered(end))):
             return False
-        if anchor and (closed == len(words.spans) or words.between(closed)) and any(
-                folded(words.text[max(before - len(self.edges[0]) - 1, 0):after]).endswith("#" + shown) for shown in self.shown):
+        if (self.page or self.kind in (SLUG, ANCHOR)) and words.anchored(before, after, anchors):
             return False
         if self.whole and (words.tied(first) or words.tied(end)):
             return False
@@ -383,13 +397,13 @@ class Said:
 
 
 class Gate:
-    """Withheld things looked for in a string (`standing`), in this repository's `scope`: each is indexed by the one of
+    """Withheld things looked for in a string (`standing`), in this repository's `scope`, beside the shown `anchors`: each is indexed by the one of
     its words that the fewest things hold, so a word of a string is compared with the things it may be of and no other."""
 
-    def __init__(self, things: Iterable[Thing], scope: str | None):
+    def __init__(self, things: Iterable[Thing], scope: str | None, anchors: frozenset[str]):
         held = {thing: tuple(folded(" ".join(thing.words)).split()) for thing in things}
         shared = Counter(word for words in held.values() for word in {*words})
-        self.scope = scope
+        self.scope, self.anchors = scope, anchors
         self.by_word: dict[str, list[tuple[int, tuple[str, ...], Thing]]] = {}
         for thing, words in held.items():
             at = min(range(len(words)), key=lambda at: (shared[words[at]], at))
@@ -404,7 +418,8 @@ class Gate:
             for place, word in [(place, word) for place, word in enumerate(source) if word in self.by_word]:
                 for at, sought, thing in self.by_word[word]:
                     first = place - at
-                    if first >= 0 and source[first:first + len(sought)] == sought and thing.stands(words, first, self.scope):
+                    if first >= 0 and source[first:first + len(sought)] == sought \
+                            and thing.stands(words, first, self.scope, self.anchors):
                         line = said.traced[number].lines[words.spans[first][0]]
                         longest(found, (line, thing.node), thing)
         return found
