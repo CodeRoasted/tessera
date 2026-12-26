@@ -19,7 +19,7 @@ Status: running
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `a65ea646`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | refused by its judge, repaired: 1,161 tests green around it; he judges again | `--stray-repair` | `abc993812` |
-| 7. A file name that is no UTF-8: tests, then code | **accepted by its judge** at `7c40ed3a`; one commit since for a case he found beside it, 229 tests green; he looks at that commit | `--names-build` | `f8a7a512d` |
+| 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; one test is added, the code is frozen | `--names-build` | `f8a7a512d` |
 | 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
