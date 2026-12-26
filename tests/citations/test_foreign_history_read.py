@@ -426,6 +426,18 @@ def test_each_git_process_of_the_read_that_exits_0_with_no_whole_answer_leaves_t
     assert len(acted) > 1, f"the shim changed the answer of these alone: {acted}"
 
 
+def test_a_remote_that_knows_no_filter_and_fails_is_answered_by_the_error_of_git_and_not_its_warning(world):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    """The remote has lost the contents of a file, which it is then asked for with the rest."""
+    scopes = followed(world, [Step([SECOND, FOURTH]), moved(SECOND)])
+    world.git(scopes.pub_remote, *PARTIAL, "false")
+    fh.loses(world, scopes.pub_remote, world.git(scopes.pub, "rev-parse", spelled(f"HEAD~1:{fh.ENGINE_FILE}")))
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    why = found.err.partition(WHOLE)[2]
+    assert why.startswith(("error: ", "fatal: ", "remote: ")), found.err
+
+
 def test_a_ledger_whose_list_the_store_has_lost_proves_nothing(world):
     # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.1
     """The list of an earlier commit of `pub`'s Ledger, which may name a path where the document stood."""
