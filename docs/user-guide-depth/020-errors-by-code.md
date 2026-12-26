@@ -30,7 +30,7 @@ Locator, a Registry's title, a declared name, a remote, a ref or an operand you 
 | The operand | Written |
 |---|---|
 | No character of it is special to the shell | as it is |
-| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#` or `~`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
+| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#`, `~` or `=`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
 | A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
 | It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
 
