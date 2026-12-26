@@ -19,7 +19,7 @@ pytestmark = SYMLINKS
 
 CLIENTS = '\n[mcp]\nclients = ["claude-code"]\n'
 VIEWS = 'schema = 1\n\n[views.all]\ninclude = ["dec"]\n'
-HOOKS = ["post-merge", "pre-commit", "pre-merge-commit"]
+HOOKS = ["post-merge", "post-rewrite", "pre-commit", "pre-merge-commit"]
 
 
 def lacks(result: Result, link: str) -> list[str]:
