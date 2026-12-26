@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 05:13 UTC; read it every 30 minutes)
+Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 05:46 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -135,7 +135,7 @@ them, with every bound (90d01041).
 ## Next step
 
 1. The builder ended (`--build` a0086ae1): each attack under 500 MB, the four families refused, by his own runs. Running:
-   a third pair of fresh judges on a0086ae1 with the final contract (90d01041), and the tester of the missed versions
-   (`--tests-read`).
+   a third pair of fresh judges on a0086ae1 with the final contract (90d01041). The tests are
+   done and joined with the code (`--build` b844e171).
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
