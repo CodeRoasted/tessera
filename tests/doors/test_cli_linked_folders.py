@@ -4,6 +4,7 @@ is no link of a branch goes on as before: the account's own hooks folder, and a 
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -253,6 +254,9 @@ def test_a_grant_names_the_files_of_a_linked_folder_where_they_stand(world, comm
         ran = clone.run(*command.split(), "--digest", planned.get("digest") or planned["sync"]["digest"], *how)
     assert ran.code == 0, outcome(ran)
     said = named(ran.json()) if form == "json" else outcome(ran).splitlines()
+    rewrites = [line for line in said if "rewrite " in line] if form == "text" else \
+        [json.dumps(link) for link in (ran.json().get("sync") or ran.json()).get("links", [])]
+    assert len(rewrites) == len(set(rewrites)), f"a rewrite is told twice: {rewrites}"
     assert ([line for line in said if f"{PROSE}/" in line], any("docs/kept/cites.md" in line for line in said)) == \
         ([], True), outcome(ran)
 
