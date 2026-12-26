@@ -9984,9 +9984,11 @@ class Service:
                                "command again")
             if left and isinstance(refused, TesseraError):
                 told, places = refused.diagnostics[0], ", ".join(
-                    f"{move.source} is {f'at {place}' if place else 'nowhere in the working tree'}" for move, place in left.items())
+                    f"{escaped(move.source)} is {f'at {escaped(place)}' if place else 'nowhere in the working tree'}"
+                    for move, place in left.items())
                 refused = TesseraError(replace(told, found=f"{told.found}; and what could not be put back: {places}",
-                                               next=f"put back each file that found names; then {told.next}"))
+                                               next="put back each file that found names, never over a file that stands at its "
+                                                    f"old name now, which another program may have written; then {told.next}"))
             raise refused
 
     def _places(self) -> dict[int, str]:
