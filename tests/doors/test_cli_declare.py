@@ -301,9 +301,8 @@ def test_ac318_with_a_rename_proposed_the_next_runs_each_rename_line_first_and_t
     renames = [line.removeprefix("  rename: ") for line in result.out.splitlines() if line.startswith("  rename: ")]
     assert renames == ["git mv -- docs/specs/SPEC-4-retry-budget.md docs/specs/0004-retry-budget.md"], shown(result)
     lead = "next: run each rename: line above; then: "
-    renamed = COMMIT.replace(CONFIG, f"{CONFIG} docs/specs/0004-retry-budget.md", 1)
-    assert last_line(result) in [f"{lead}{commit} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan"
-                                 for commit in (COMMIT, renamed)], shown(result)  # git mv has staged the new name
+    renamed = COMMIT.replace(CONFIG, f"{CONFIG} docs/specs/0004-retry-budget.md") + " docs/specs/SPEC-4-retry-budget.md"
+    assert last_line(result) == f"{lead}{renamed} && {PUSH} && tessr setup converge && tessr adopt docs/specs --plan", shown(result)
     ran = run_next(world, repo, tmp_path, " && ".join([*renames, last_line(result).removeprefix(lead)]))
     assert numbers(world, repo, "specs") == ["1", "2", "4"], ran
     checked = world.tessr(repo, "check")
