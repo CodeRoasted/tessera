@@ -6,6 +6,7 @@ input, from git's own record alone (AC-641)."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 
 import pytest
@@ -107,7 +108,7 @@ def test_with_no_tessr_on_the_path_the_rest_of_the_projects_hook_runs(world, hoo
     else:
         done = here.git("rebase", "main")
     assert done.returncode == 0 and theirs(here) == "ran\n"
-    assert "tessr: not found" in done.stderr, done.stderr
+    assert re.search("tessr: (command )?not found", done.stderr), done.stderr  # dash's words, or bash's, the `sh` of Windows and macOS
 
 
 @pytest.mark.parametrize("finds", [True, False], ids=["moved", "nothing-moved"])
