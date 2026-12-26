@@ -8,7 +8,7 @@ import os
 
 import pytest
 
-from support.landedrepo import CONFIG, configure, unhooked
+from support.landedrepo import CONFIG, commit, configure, unhooked
 from support.leading import (CITES, DEC, NAMES_FILE, TASKS_FILE, landing_place, moved, standing)
 from support.linked import Clone, outcome
 from support.world import SYMLINKS, Result
@@ -19,8 +19,8 @@ PLAIN = {CITES: "# Prose\n\nSee DEC-1.1.\n"}
 
 
 def declare(path: str, key: str) -> str:
-    return (f'set path = "{path}" in [registries.{key}.storage] of {CONFIG}, land that change on main, then run the '
-            f"command again")
+    return (f'set path = "{path}" in [registries.{key}.storage] of {CONFIG}, commit it with every file of {path}, land that '
+            f"change on main, then run the command again")
 
 
 def relocated(world, link: str, to: str, true: str, landed: bool = True) -> Clone:
@@ -65,7 +65,8 @@ SHAPES = {"a-folder": (DEC, "kept", "docs/kept", "docs/kept"),
 def test_a_mint_through_a_link_to_a_folder_of_the_clone_names_the_folder_to_declare(world, link, to, true, declared, landed):
     # refs: AC-draft-32c1f8-7
     clone = relocated(world, link, to, true, landed)
-    for command in ("mint dec New", "mint dec New --provisional", "mint dec New --also Newer"):
+    for command in ("mint dec New", "mint dec New --provisional", "mint dec New --also Newer",
+                    "registry move dec --path new/dec"):
         result, error = refusal(clone, command, link, true)
         assert (result.code, error["code"], error["next"]) == (1, "E-CONVERGE-PATH", declare(declared, "dec")), command
 
@@ -79,15 +80,19 @@ def test_a_link_to_a_link_of_the_clone_names_the_folder_at_its_end(world):
     assert (result.code, error["code"], error["next"]) == (1, "E-CONVERGE-PATH", declare("docs/kept", "dec"))
 
 
+@pytest.mark.parametrize("landed", [True, False], ids=["landed", "on-the-disk"])
 @pytest.mark.parametrize("folder", ["kept", "kept here"])
-def test_the_line_done_as_printed_brings_every_number_back(world, folder):
+def test_the_line_done_as_printed_brings_every_number_back(world, folder, landed):
     # refs: AC-draft-32c1f8-7
-    clone = relocated(world, DEC, folder, f"docs/{folder}")
+    clone = relocated(world, DEC, folder, f"docs/{folder}", landed)
     _, error = refusal(clone, "mint dec New")
-    setting, _, rest = error["next"].partition(f" in [registries.dec.storage] of {CONFIG}, land that change on main, ")
-    assert rest == "then run the command again", error
+    setting, _, rest = error["next"].partition(f" in [registries.dec.storage] of {CONFIG}, ")
+    assert rest == f"commit it with every file of docs/{folder}, land that change on main, then run the command again", error
     configure(clone.path, f'path = "{DEC}"', setting.removeprefix("set "))
-    land(clone, "the true folder declared")
+    done = commit(world, clone.path, "the true folder declared")
+    assert done.returncode == 0, done.stdout
+    world.git(clone.path, "push", "-q", "--no-verify", "origin", "HEAD:main")
+    world.git(clone.path, "fetch", "-q")
     checked = clone.run("check")
     assert checked.code == 0, outcome(checked)
     bound = [clone.run("resolve", f"DEC-{number}", "--json").json()["path"] for number in (1, 2)]
@@ -97,8 +102,8 @@ def test_the_line_done_as_printed_brings_every_number_back(world, folder):
 
 
 FILES = {"rows": (TASKS_FILE, "docs/tasks/real.md", ("mint tasks New", "mint tasks New --provisional"),
-                  declare("docs/tasks/real.md", "tasks")),
-         "names": (NAMES_FILE, "docs/names/real.md", ("mint lexicon Widget",), None)}
+                  f"in [registries.tasks.storage] of {CONFIG}, "),
+         "names": (NAMES_FILE, "docs/names/real.md", ("mint lexicon Widget",), CONFIG)}
 
 
 @pytest.mark.parametrize("file, true, commands, line", FILES.values(), ids=FILES)
@@ -107,7 +112,7 @@ def test_a_file_of_rows_that_is_a_link_is_refused_and_its_true_file_declared(wor
     clone = relocated(world, file, "real.md", true)
     for command in commands:
         result, error = refusal(clone, command, file, true)
-        assert (result.code, error["code"], f'"{true}"' in error["next"], line in (None, error["next"])) == \
+        assert (result.code, error["code"], f'"{true}"' in error["next"], line in error["next"]) == \
             (1, "E-CONVERGE-PATH", True, True), error
     configure(clone.path, f'"{file}"', f'"{true}"')
     land(clone, "the true file declared")
