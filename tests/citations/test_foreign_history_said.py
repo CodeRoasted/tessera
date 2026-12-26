@@ -12,7 +12,8 @@ import shutil
 import pytest
 
 from support import foreign_history as fh
-from support.foreign_history import MOVED, REPLACED, SECOND, Kept, Section, Step, cited, counted, goes, unproved
+from support.foreign_history import (MOVED, REPLACED, SECOND, Kept, Section, Step, cited, counted, followed, goes, moved,
+                                     unproved)
 from support.paste import printed_nexts
 from support.scopes import CITING, spelled
 from support.view import ok
@@ -114,6 +115,37 @@ def test_once_the_person_writes_the_address_check_passes_and_fix_has_nothing_to_
     ok(world.tessr(scopes.priv, "check"), "check of the addresses written by hand")
     fixed = world.tessr(scopes.priv, "fix")
     assert (fixed.code, fixed.out) == (0, counted(0, 0) + "\n"), fixed.out + fixed.err
+
+
+PLANTED = "\x1b]0;planted\x07"
+
+
+@pytest.mark.parametrize("where", ["git's words", "the titles"])
+def test_no_byte_that_a_terminal_obeys_is_printed_of_a_history(world, where):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    first = Section(2, f"First{PLANTED}")
+    scopes = followed(world, [moved(SECOND)] if where == "git's words" else [
+        Step([Section(4, "Fourth")]), Step([first, Section(4, "Fourth")]), moved(first, beside=[Section(4, "Fourth")])])
+    if where == "git's words":
+        shim = fh.shimmed(world, scopes)
+        shim.acts(1, "fail", says=f"fatal: {PLANTED} no such history")
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    assert ("no such history" if where == "git's words" else "more than one section stood at ") in found.err, found.err
+    raw = sorted({letter for letter in found.out + found.err if ord(letter) < 32 and letter != "\n"})
+    assert not raw, f"printed raw: {raw} in {found.err!r}"
+
+
+def test_a_document_that_stood_at_a_path_with_a_line_feed_is_past_the_limits(world):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.2
+    """`pub` moved the document to such a path and back."""
+    odd, text = "docs/adr/odd\nname.md", fh.document(SECOND)
+    scopes = followed(world, [fh.commits({fh.ENGINE_FILE: None, odd: text}, {odd: None, fh.ENGINE_FILE: text}),
+                              moved(SECOND)])
+    found = world.tessr(scopes.priv, "fix")
+    unproved(found, 1)
+    assert "pub's history cannot be read whole (it is past the limits of fix)" in found.err, found.err
+    assert fh.notes_of(scopes) == spelled("See pub::@-1.2.\n")
 
 
 # -- why the history does not prove it, where it is not another section ---------------------------------------------
