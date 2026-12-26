@@ -310,7 +310,7 @@ and cite nothing. Headings, table cells and link text are in scope. A file read 
 | Rule | Condition |
 |---|---|
 | N1 | No match inside a token the Address lexer recognises (a Citation, a zero-padded lookalike, reported or exempt, or a Provisional id), so `AC-1` is no Citation of a name `AC`. |
-| N2 | The code points before and after the match are not word characters. An underscore that markdown shows as emphasis is none: `_Ledger_` cites `Ledger`, and `my_Ledger_file` does not. |
+| N2 | The code points before and after the match are not word characters. |
 | N3 | No match followed by `-` and an ASCII digit (`Engine-2`). |
 | N4 | No match with `/` or `\` just before or after it, or followed by `.` and a word character (`tools/Ledger.py`, `Ledger.md`). `Ledger.` ending a sentence and a name holding a dot (`Node.js`) match. |
 | N5 | Code points are compared exactly, so `ledger` is no Citation of `Ledger`. |

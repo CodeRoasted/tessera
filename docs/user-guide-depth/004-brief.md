@@ -266,9 +266,9 @@ The neighbours are the nodes the brief lists under `cites` and `cited by`.
   `.tessera/` and the files git deems binary.
 - A case-variant line inside a neighbour ends `(in <address>)`, the smallest neighbour that holds it. A line in a file
   outside the Citation scope ends `(excluded)`.
-- A whole word is one that no word character precedes or follows, an underscore of emphasis aside (UGD-12.6). A word
-  character is `_`, or a letter, a mark or a number of the Unicode 15.0 table, whatever your Python release. A mark
-  counts, so that a decomposed accent continues its word.
+- A whole word is one that no word character precedes or follows. A word character is `_`, or a letter, a mark or a
+  number of the Unicode 15.0 table, whatever your Python release. A mark counts, so that a decomposed accent continues
+  its word.
 - The text lists at most 50 locations per coverage line, sorted, then `and <k> more (--json lists every one)`.
 
 ## 5. A retired or removed node

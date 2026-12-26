@@ -17,8 +17,8 @@ there with no `--kb` serves the clone. `TESSR_KB_DIR` is not read inside a clone
 exports a file of no Scope: the engine serves it when it serves no other file of the folder, and `tessr kb merge`
 refuses it, as every part of a merged file needs a Scope.
 
-A `.tessera/kb/` that the engine finds must be yours or root's, and so must `.tessera/` and the folder that holds it.
-Otherwise the command is refused `E-ENGINE-UNREACHABLE`:
+On Linux and macOS, a `.tessera/kb/` that the engine finds must be yours or root's, and so must `.tessera/` and the
+folder that holds it. Otherwise the command is refused `E-ENGINE-UNREACHABLE`:
 
 - **If you trust its owner,** name the folder with `TESSR_KB_DIR` or `--kb`.
 - **To share one with every account of a machine,** have root own the three folders.
@@ -48,8 +48,9 @@ a merged file was left out, and its `code`, so no answer looks whole when someth
 each part served, then each refusal. A folder that serves no part refuses every question `E-KB-EMPTY`, naming each
 file with its code.
 
-The merge is cached under your cache directory, which must be yours or root's, keyed by the engine's build, the trust
-file's bytes and each file's Digest, so a second start reads no zip. Deleting the cache changes no answer.
+The merge is cached under your cache directory, which on Linux and macOS must be yours or root's, keyed by the engine's
+build, the trust file's bytes and each file's Digest, so a second start reads no zip. Deleting the cache changes no
+answer.
 
 The engine reads the folder once, when it starts. A change to the folder takes effect at its next start: a trust file
 placed or edited, a key removed, `not_before` raised, a file added, replaced or removed. Another folder put in its place

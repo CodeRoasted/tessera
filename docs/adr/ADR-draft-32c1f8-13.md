@@ -247,8 +247,9 @@ above the place where somebody works, as in `/tmp`.
   container without root's rights, is never taken for the account's own.
 - **For root**, that leaves root's own folders. Where ADR-3 says which folder root trusts, ADR-3 holds in the place of
   these rules.
-- **On Windows** the rule is the same (AC-draft-bcb275-2), with what the system has in the place of a number. Python
-  gives no owner there, so `tessr` asks the system through `ctypes`, with no new dependency.
+- **On Windows, decided and not built** (AC-draft-bcb275-2): no owner is asked there today, and KBG-3.1 says so. The
+  rule is to be the same, with what the system has in the place of a number. Python gives no owner there, so `tessr`
+  would ask the system through `ctypes`, with no new dependency.
   - **How.** `CreateFileW` opens the folder with the rights `READ_CONTROL` and `FILE_TRAVERSE` and the flag
     `FILE_FLAG_BACKUP_SEMANTICS`, and a link itself with `FILE_FLAG_OPEN_REPARSE_POINT` too. `GetSecurityInfo` then
     reads the owner from that handle, never from a path. A junction is a link, though `os.path.islink` says no.
@@ -472,9 +473,7 @@ read, an agent works from documents that this account wrote.
 - AC-draft-32c1f8-5 — A failure to read one file is said at that file, and other answers go on
 - AC-draft-32c1f8-6 — No command writes a file outside the clone through a link
 - AC-draft-32c1f8-7 — A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
-- AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
 - AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
-- AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
 - AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 - AC-draft-32c1f8-15 — A knowledge folder in a git working tree is read through no link
 - AC-draft-b5b3dd-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
