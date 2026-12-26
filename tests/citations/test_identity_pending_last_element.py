@@ -1,87 +1,217 @@
-"""The last element of a list whose other rows end with a separator, as in JSON: one author, one change by commit (ADR-6.2, "what
-it guarantees"). A row that becomes the last one, or stops being it, is still the row that it was."""
+"""A list whose rows end with a mark that its last row lacks, or has another one for (ADR-6.2, "Which line it is"): a
+JSON list, a list ending `;` … `.`, a table so written. A row that becomes the last one, or stops being it, is still the
+row that it was, so such a list is read as the same list with no mark, and a repair leaves each mark in its place."""
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
-from support.pending import ALPHA, BETA, GAMMA, NEW, Scene, at, numbers_of
+from support.pending import (ALPHA, BETA, GAMMA, MARKED, NEW, TWO, Scene, at, bare, json_list, next_of_rows, numbers_of,
+                             rules)
+from support.pendinghistories import Campaign
+from support.world import write_lf
 
-NAME = "rules.json"
-
-
-def listed(*numbers: int) -> str:
-    return "[\n" + ",\n".join(f'  "{at(number)}"' for number in numbers) + "\n]\n"
-
-
-def semicolons(*numbers: int) -> str:
-    return "# List\n\n" + ";\n".join(f"- {at(number)}" for number in numbers) + ".\n"
+START = (ALPHA, BETA, GAMMA)
+INSERTED = (NEW, *START)
+EXCHANGED = (BETA, ALPHA, GAMMA)
+SHAPES = pytest.mark.parametrize("shape", MARKED)
 
 
-def said(scene: Scene) -> list[object]:
-    return [one.verdict for one in scene.found()]
+def said(scene: Scene, tree: str = "worktree") -> list[object]:
+    return [one.verdict for one in scene.found(tree)]
 
 
-@pytest.mark.parametrize(("name", "text"), [(NAME, listed), ("list.md", semicolons)], ids=["json", "semicolons"])
-def test_an_item_taken_out_with_the_last_row_leaves_no_wrong_row_unasked(world, name, text):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
-    """Rows 2, 1: `Alpha.` and its row go in one edit. `Beta.` is the item 1 now, and its row still says 2."""
-    scene = Scene(world, {name: text(2, 1)})
-    scene.items(BETA, GAMMA)
-    scene.write(name, text(2))
-    scene.fix()
-    assert numbers_of(scene.text(name)) == (1,) or "asked" in said(scene)
+def listed(world, shape: str, old: tuple[int, ...], items: tuple[str, ...], now: tuple[int, ...]):
+    """A file of `old` rows in `HEAD`; the tree holds `items`, and the rows `now`: the scene, the file and its text."""
+    name, text = MARKED[shape]
+    scene = Scene(world, {name: text(*old)})
+    scene.items(*items)
+    scene.write(name, text(*now))
+    return scene, name, text
 
 
-def test_the_rows_of_an_item_taken_out_one_by_one_leave_no_wrong_row_unasked(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """Rows 2, 1, 1: `check` refuses the rows 1 and tells the row 2 to wait for them; both are taken out as it says."""
-    scene = Scene(world, {NAME: listed(2, 1, 1)})
-    scene.items(BETA, GAMMA)
-    assert not scene.fix() and said(scene) == ["waits for 1", "refused", "refused"]
-    scene.write(NAME, listed(2))
-    scene.fix()
-    assert numbers_of(scene.text(NAME)) == (1,) or "asked" in said(scene)
-
-
-def test_a_new_item_with_its_row_at_the_end_leaves_no_wrong_row_unasked(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """Rows 1, 3: `New.` comes above `Alpha.` with the row 1 at the end. `Gamma.` is the item 4 now, and its row says 3."""
-    scene = Scene(world, {NAME: listed(1, 3)})
-    scene.items(NEW, ALPHA, BETA, GAMMA)
-    scene.write(NAME, listed(1, 3, 1))
-    scene.fix()
-    row = scene.text(NAME).splitlines().index(f'  "{at(3)}",') + 1 if at(3) in scene.text(NAME) else None
-    assert row is None or row in {one.line for one in scene.found()}
-
-
-def test_the_last_row_whose_item_is_gone_comes_first_and_the_row_above_it_waits(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """Rows 2, 1: `Alpha.` alone goes. `tessr fix` writes nothing beside the refused row; the row taken out as its `next:`
-    says, the row left is the last one, and is repaired."""
-    scene = Scene(world, {NAME: listed(2, 1)})
-    scene.items(BETA, GAMMA)
-    assert not scene.fix() and said(scene) == ["waits for 1", "refused"]
-    waits, refused = scene.found()
-    assert (refused.line, waits.next) == (3, "answer line 3 first")
-    assert refused.next.endswith("; if it was taken out: take this citation out")
-    scene.write(NAME, listed(2))
-    assert scene.fix() and scene.text(NAME) == listed(1)
+def right_then_and_committed(scene: Scene) -> None:
     assert scene.found() == []
-    scene.commit("Alpha out, with its row")
+    assert not scene.fix()
+    scene.commit("a change")
     assert scene.found("HEAD") == []
 
 
-@pytest.mark.parametrize(("items", "rows", "now", "after"), [
-    ((BETA, GAMMA), (2, 1), (2,), (1,)), ((BETA, GAMMA), (2, 1, 1), (2,), (1,))], ids=["one row out", "two rows out"])
-def test_the_same_change_of_a_list_with_no_separator_is_repaired(world, items, rows, now, after):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
-    """The twin of the cases above, so that their reds are the separator's."""
-    def text(*numbers: int) -> str:
-        return "rules:\n" + "".join(f"  - {at(number)}\n" for number in numbers)
+@SHAPES
+@pytest.mark.parametrize("old, now", [((2, 1), (2,)), ((2, 1, 1), (2,)), ((1, 2), (2,))],
+                         ids=["the last row out", "the last two out", "the first out"])
+def test_an_item_taken_out_with_its_row_leaves_the_other_row_repaired(world, shape, old, now):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    """`Alpha.` and its rows go in one edit. `Beta.` is the item 1 now, and its row still says 2."""
+    scene, name, text = listed(world, shape, old, (BETA, GAMMA), now)
+    assert said(scene) == [1]
+    assert scene.fix() and scene.text(name) == text(1)
+    right_then_and_committed(scene)
 
-    scene = Scene(world, {"rules.yaml": text(*rows)})
-    scene.items(*items)
-    scene.write("rules.yaml", text(*now))
-    assert scene.fix() and numbers_of(scene.text("rules.yaml")) == after
-    assert scene.found() == []
+
+@SHAPES
+@pytest.mark.parametrize("old, owed", [
+    ((2, 1), ["waits for 1", "refused"]), ((1, 2), ["refused", "waits for 1"]),
+    ((2, 1, 1), ["waits for 1", "refused", "refused"])], ids=["the last", "the first", "the last two"])
+def test_the_row_whose_item_is_gone_comes_first_and_the_other_one_waits(world, shape, old, owed):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """`Alpha.` alone goes. `tessr fix` writes nothing beside a refused row; once the rows are out, as the `next:` of
+    each says, the row left is repaired."""
+    scene, name, text = listed(world, shape, old, (BETA, GAMMA), old)
+    assert said(scene) == owed
+    assert not scene.fix()
+    found = scene.found()
+    gone = [one for one in found if one.verdict == "refused"]
+    (waits,) = [one for one in found if one.waits]
+    assert waits.next in {f"answer line {one.line} first" for one in gone}
+    assert all(one.next.endswith("; if it was taken out: take this citation out") for one in gone)
+    scene.write(name, text(2))
+    assert scene.fix() and scene.text(name) == text(1)
+    right_then_and_committed(scene)
+
+
+@SHAPES
+@pytest.mark.parametrize("now", [(1, 3, 1), (1, 1, 3)], ids=["at the end", "on top"])
+def test_a_new_item_with_its_row_leaves_no_wrong_row_unasked(world, shape, now):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """Rows 1, 3; `New.` comes above `Alpha.`, with a row 1. `Alpha.`, `Gamma.` and `New.` are at 2, 4 and 1."""
+    scene, name, text = listed(world, shape, (1, 3), INSERTED, now)
+    scene.fix()
+    meant = (2, 4, 1) if now[-1] == 1 else (1, 2, 4)
+    asked = {one.line for one in scene.found() if one.asks}
+    lines = [number for number, line in enumerate(scene.text(name).splitlines(), 1) if "DEC-" in line]
+    wrong = [line for line, left, right in zip(lines, numbers_of(scene.text(name)), meant, strict=True)
+             if left != right and line not in asked]
+    assert not wrong, f"lines {wrong} of {scene.text(name)!r} are on another item, and nothing is asked"
+
+
+@SHAPES
+def test_a_mark_changed_on_a_row_tells_nothing(world, shape):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """Rows 1, 2 whose items are exchanged are both asked about. A row added below gives the last one the mark of the
+    others, and answers nothing: the three are asked about."""
+    scene, name, text = listed(world, shape, (1, 2), EXCHANGED, (1, 2))
+    assert [one.next for one in scene.asked()] == [next_of_rows(2)] * 2
+    scene.write(name, text(1, 2, 3))
+    assert [one.next for one in scene.asked()] == [next_of_rows(3)] * 3
+    assert not scene.fix()
+
+
+@pytest.mark.parametrize("was, now", [(".", ";"), ("", ","), (";", "")])
+def test_a_sentence_whose_last_mark_alone_changed_is_the_line_that_it_was(world, was, now):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """The repair writes the number, and keeps the mark that the author gave."""
+    scene = Scene(world, {"notes.md": f"See {at(1)} for the cache{was}\n"})
+    scene.items(*INSERTED)
+    scene.write("notes.md", f"See {at(1)} for the cache{now}\n")
+    assert said(scene) == [2]
+    assert scene.fix() and scene.text("notes.md") == f"See {at(2)} for the cache{now}\n"
+    right_then_and_committed(scene)
+
+
+def test_a_mark_inside_a_line_is_a_part_of_it(world):
+    # refs: ADR-6.2
+    """Two sentences that differ by a mark which does not end the line are two lines, each with no other alike."""
+    scene = Scene(world, {"notes.md": f"See {at(1)}, for it.\n\nSee {at(2)} for it.\n"})
+    scene.items(*EXCHANGED)
+    assert said(scene) == [2, 1]
+    assert scene.fix() and numbers_of(scene.text("notes.md")) == (2, 1)
+    right_then_and_committed(scene)
+
+
+def test_a_list_of_windows_lines_is_read_the_same(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    def written(scene: Scene, *numbers: int) -> bytes:
+        data = json_list(*numbers).replace("\n", "\r\n").encode()
+        (scene.repo / "rules.json").write_bytes(data)
+        return data
+
+    scene = Scene(world)
+    scene.git("config", "core.autocrlf", "false")
+    written(scene, 2, 1)
+    scene.commit("a list")
+    assert scene.found("HEAD") == []
+    scene.items(BETA, GAMMA)
+    written(scene, 2)
+    assert scene.fix()
+    left = (scene.repo / "rules.json").read_bytes()
+    assert left == written(scene, 1)
+    right_then_and_committed(scene)
+
+
+CHANGES = (INSERTED, (ALPHA, NEW, BETA, GAMMA), EXCHANGED, (BETA, GAMMA), (ALPHA, GAMMA), (NEW, TWO, *START), (GAMMA, ALPHA, BETA))
+
+
+def every_change():
+    """From four lists of `HEAD`, the items after one change, and the rows as they are now."""
+    for old in ((1, 2), (2, 1), (1, 3), (1, 1, 2)):
+        for items in CHANGES:
+            for size in (1, 2, 3):
+                for now in itertools.product(range(1, len(items) + 1), repeat=size):
+                    yield old, items, now
+
+
+def test_a_list_gets_the_same_verdicts_with_its_marks_and_without_them(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """One change in nine, each in an Entry of its own, cited by the same rows with each kind of mark and with none; and
+    `tessr fix` writes the same numbers in all of them, each mark in its place."""
+    scene, changes = Scene(world), list(every_change())[::9]
+    texts = {"bare": bare} | {shape: text for shape, (_, text) in MARKED.items()}
+
+    def put(number: int, items: tuple[str, ...], rows: tuple[int, ...]) -> None:
+        write_lf(scene.repo / f"docs/dec/DEC-{number}.md", rules(*items, number=number))
+        for shape, text in texts.items():
+            scene.write(file(shape, number), text(*rows).replace("DEC-1.", f"DEC-{number}."))
+
+    def file(shape: str, number: int) -> str:
+        return f"{shape.replace(' ', '-')}/{number}.md"
+
+    for number, (old, _, _) in enumerate(changes, 3):
+        put(number, START, old)
+    adopted = scene.tessr("adopt", "docs/dec", "--json")
+    assert adopted.code == 0, adopted.out
+    scene.commit("a list for each change, written four times")
+    for number, (_, items, now) in enumerate(changes, 3):
+        put(number, items, now)
+
+    def verdicts() -> dict[str, list]:
+        lines = {file(shape, number): [line for line, words in enumerate(text(*now).splitlines(), 1) if "DEC-" in words]
+                 for number, (*_, now) in enumerate(changes, 3) for shape, text in texts.items()}
+        out: dict[str, list] = {name: [] for name in lines}
+        for one in scene.found():
+            place = lines[one.file].index(one.line)
+            waited = lines[one.file].index(int(one.next.split()[2])) if one.waits else None
+            out[one.file].append((place, one.code, one.expected, one.message.replace(f"line {one.next.split()[2]}", "")
+                                  if one.waits else one.message, waited if one.waits else one.next))
+        return out
+
+    def differing(got: dict[str, object]) -> list[str]:
+        return [f"{changes[number - 3]}: {shape}: {got[file(shape, number)]}, with no mark: {got[file('bare', number)]}"
+                for number in range(3, 3 + len(changes)) for shape in MARKED
+                if got[file(shape, number)] != got[file("bare", number)]]
+
+    before = verdicts()
+    wrong = differing(before)
+    assert not wrong, f"{len(wrong)} lists of {len(changes) * len(MARKED)}, the first: {wrong[:3]}"
+    asked = sum(any(one[2] == "a line that tells" for one in found) for found in before.values())
+    assert asked > 50 and sum(not found for found in before.values()) > 50, "the changes prove too little"
+    scene.fix()
+    left = {file(shape, number): numbers_of(scene.text(file(shape, number)).replace(f"DEC-{number}.", "DEC-1."))
+            for number in range(3, 3 + len(changes)) for shape in texts}
+    assert not (wrong := differing(left)), wrong[:3]
+    moved = [name for name, rows in left.items() if scene.text(name) != texts[name.split("/")[0].replace("-", " ")](
+        *rows).replace("DEC-1.", f"DEC-{name.split('/')[1][:-3]}.")]
+    assert not moved, f"`tessr fix` changed more than a number in {moved[:3]}"
+    assert not scene.fix(), "`tessr fix`, run again, changed a file"
+
+
+@pytest.mark.parametrize("seed", [21])
+def test_an_author_of_one_change_by_commit_never_ends_on_a_wrong_item_unasked_in_such_a_list(world, seed):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    told = Campaign(world, seed, histories=80, steps=4, one=True, shapes=tuple(MARKED)).run()
+    assert told.shown == []
+    assert told.unread == [] and told.written_twice == []
+    assert told.asked_again == [] and told.red_once_committed == []
+    assert told.ends["right"] > 60 and told.answered > 5 and told.commits == 4, told
