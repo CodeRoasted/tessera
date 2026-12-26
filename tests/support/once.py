@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from support.kbrepos import SECONDS
+from support.world import write_lf
 
 
 def once(factory: pytest.TempPathFactory, name: str, build: Callable[[Path], Any]) -> Any:
@@ -34,8 +35,8 @@ def once(factory: pytest.TempPathFactory, name: str, build: Callable[[Path], Any
     try:
         answer = json.dumps(build(factory.mktemp(name)), ensure_ascii=False)
     except BaseException:
-        failed.write_text(traceback.format_exc(), "utf-8")
+        write_lf(failed, traceback.format_exc())
         raise
-    (held / "writing").write_text(answer, "utf-8")
+    write_lf(held / "writing", answer)
     (held / "writing").rename(done)
     return json.loads(answer)

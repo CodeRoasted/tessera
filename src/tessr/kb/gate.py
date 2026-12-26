@@ -31,6 +31,7 @@ ZEROS = re.compile(r"0(?<![0-9]0)0*(?=[0-9])")
 BLANK = re.compile(rf"[\t-\r\x1c-\x1f\x85{character_class('zs')}]")
 RUN, LETTER = re.compile(rf"[0-9A-Za-z{character_class('LdNo')}]+"), re.compile(f"[{character_class('Lo')}]")
 """A longest sequence of letters and digits; and a letter."""
+IN_SCOPE = re.compile(r"[A-Za-z0-9._-]")
 ASCII_WORD = re.compile(r"[0-9A-Za-z]+")
 BEYOND_ASCII = re.compile(r"[^\x00-\x7f]+")
 LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
@@ -140,12 +141,6 @@ class Words:
         """Whether the word `at` is a number written after the one before it and a `-`."""
         return self.between(at) == "-" and self.exact[at].isdecimal() and self.exact[at].isascii()
 
-    def scoped(self, at: int, scope: str | None) -> bool:
-        """Whether the word `at` is written after this repository's `scope` and `::`."""
-        said = Words(Traced(scope or "")).exact
-        return bool(said) and self.exact[max(at - len(said), 0):at] == said and self.between(at) == "::" \
-            and not self.tied(at - len(said)) and not self.blank(at - len(said), at)
-
     def blank(self, first: int, end: int, but: int = 0) -> bool:
         """Whether a blank stands between two of the words `[first, end)`, before the `but`-th aside."""
         return any(BLANK.search(self.between(at)) for at in range(first + 1, end) if at != first + but)
@@ -211,7 +206,7 @@ class Thing:
         if self.kind not in PARTED_BY_ANY and not self.blank and words.blank(first, end, self.split):
             return False
         before, after = words.spans[first][0], words.spans[end - 1][1]
-        if self.kind in (NAME, ADDRESS) and words.text.endswith("::", 0, before) and not words.scoped(first, scope) \
+        if self.kind in (NAME, ADDRESS) and words.text.endswith("::", 0, before) and not scoped(words.text, before - 2, scope) \
                 or self.starts and words.numbered(end):
             return False
         closed = end + words.numbered(end)
@@ -231,6 +226,12 @@ class Thing:
         return not any(offset <= first and source[first - offset:first - offset + len(other)] == other
                        and (own_case or blank or not words.blank(first - offset, first - offset + len(other)))
                        for offset, other, blank in ((one.offset, one.words, one.blank) for one in self.longer))
+
+
+def scoped(text: str, end: int, scope: str | None) -> bool:
+    """Whether the longest run of a scope's characters that ends at `end` is this repository's `scope`."""
+    start = end - len(scope or "")
+    return start >= 0 and text[start:end] == scope and (start == 0 or IN_SCOPE.match(text, start - 1) is None)
 
 
 class Said:

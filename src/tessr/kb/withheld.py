@@ -104,8 +104,10 @@ class Withheld:
         titles = {node["title"] for node in shown_nodes if node["title"]}
         read_titles = [read for title in titles for read in distinct(title)]
         self.anchors: dict[tuple[str, ...], tuple[str, ...]] = {}
-        """The anchors of the shown headings, by their words, each `_` in one read as a `-`."""
-        for text in {read.text for read in read_titles}:
+        """The anchors of the shown headings, and of the section titles that shown registries declare, by their words,
+        each `_` in one read as a `-`."""
+        declared = [read for kind in shown_kinds for title in _sections(kind) for read in distinct(title)]
+        for text in {read.text for read in (*read_titles, *declared)}:
             for words in self.slugs(text):
                 held = self.anchors.get(words.lowered, ())
                 self.anchors[words.lowered] = (*held, *({folded(words.text).replace("_", "-")} - {*held}))
@@ -239,10 +241,10 @@ class Withheld:
                 continue
             if len(read.exact) > 1:
                 yield Thing(node, title, read.exact, TITLE, longer=around(read.exact))
-                for words in self.slugs(read.text):
-                    if len(words.exact) > 1:
-                        yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""),
-                                    shown=self.anchors.get(words.lowered, ()))
+            for words in self.slugs(read.text):
+                if len(words.exact) > 1:
+                    yield Thing(node, title, words.lowered, SLUG, edges=(words.text[:words.spans[0][0]], ""),
+                                shown=self.anchors.get(words.lowered, ()))
             yield from self._anchors(node, title, read.text)
 
     def seen(self) -> Iterator[Thing]:
@@ -257,13 +259,15 @@ def _prefixes(kind: dict[str, Any]) -> list[str]:
     return [kind["prefix"], *((kind.get("declared") or {}).get("former") or ())]
 
 
+def _sections(kind: dict[str, Any]) -> list[str]:
+    return [section["title"] for section in (kind.get("declared") or {}).get("sections") or ()]
+
+
 def _declared(kind: dict[str, Any]) -> Iterator[str]:
     """What a shown Registry says of itself: its key, its title, its prefix and the former ones, and the section titles,
     field names and enum values it declares."""
-    declared = kind.get("declared") or {}
-    yield from (kind["registry"], kind["title"], *_prefixes(kind))
-    yield from (section["title"] for section in declared.get("sections") or ())
-    for rule in declared.get("fields") or ():
+    yield from (kind["registry"], kind["title"], *_prefixes(kind), *_sections(kind))
+    for rule in (kind.get("declared") or {}).get("fields") or ():
         yield from (rule["name"], *rule["values"])
 
 

@@ -282,7 +282,8 @@ CATALOGUE = (
     *said(NONE, "a title of one word", "The Wedgewood matter is over.", "We run nodejs there."),
     *said(REDACT, "the anchor of a title of one word", "It is at `#wedgewood`.", "It is at `#nodejs`."),
     *said(NONE, "a title that a shown node has too", "This is a Public decision of ours."),
-    *said(NONE, "a section's title that a shown Registry declares", "The Alternatives rejected are listed."),
+    *said(NONE, "a section's title that a shown Registry declares", "The Alternatives rejected are listed.",
+          "See `#alternatives-rejected` there."),
     *said(REDACT, "a Registry the view shows nothing of", "The Secret deals are many.", "See docs/deals/ there.",
           "See `deals/2026`.", "See `secret-deals`."),
     *said(NONE, "a withheld Registry's word, or a longer shown title", "Our deals are many.",
@@ -290,6 +291,12 @@ CATALOGUE = (
     *said(EVERY, "a path in a script with no case", "詳細は001-acquire-initech.mdを参照"),
     *said(REDACT, "a word in a script with no case", "`PRIV-1を参照`", "`PRIV-1를`", "`新しいFalcon Wingの`", "弊社の買収計画書",
           "事業計画と言う"),
+    *said(REDACT, "this repository's scope after a letter that is no ASCII one",
+          f"`計画catalogue{SEP}PRIV-1`", f"`計画catalogue{SEP}ADR-1.2`", f"`のcatalogue{SEP}Falcon Wing`",
+          f"`écatalogue{SEP}PRIV-1`"),
+    *said(NONE, "a longer scope that ends as this repository's", f"See `my-catalogue{SEP}PRIV-1`.",
+          f"See `acme.catalogue{SEP}PRIV-1`.",
+          f"See `my_catalogue{SEP}PRIV-1`.", f"See `mycatalogue{SEP}Falcon Wing`."),
     *said(NONE, "no slug of a title that gives none", "See `#section` there."),
 )
 FIRST = 10

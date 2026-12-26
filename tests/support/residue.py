@@ -299,6 +299,8 @@ class Shown:
     scope: str
 
 
+OWNER = re.compile(r"([A-Za-z0-9._-]+)::$")
+"""The scope written before a `::`: the longest run there of ASCII letters and digits, `.`, `_` and `-`."""
 NOTHING = Shown(Longer((), True), Longer((), False), Longer((), False), Longer((), True), frozenset(), frozenset(), "")
 TIES = ("-", "_")
 
@@ -321,7 +323,7 @@ def _placed(thing: Thing, reading: Reading, at: int, last: int, shown: Shown) ->
         if any(BLANK.search(reading.gap(one)) for one in range(first, last)):
             return False
     if thing.kind in (ADDRESS, NAME) and before.endswith("::"):
-        owner = re.search(r"([\w.-]+)::$", text[:reading.words[at].start])
+        owner = OWNER.search(text[:reading.words[at].start])
         if owner is None or owner.group(1) != shown.scope:
             return False
     if thing.kind == NAME:
@@ -441,8 +443,9 @@ class Viewed:
             Longer(sorted(kind["title"] for kind in shown_kinds), False),
             Longer(sorted({kind["registry"] for kind in shown_kinds}
                           | {kind["path"] for kind in shown_kinds if kind["storage"] == "directory"}), True),
-            frozenset(slug for address in self.shown for one in read(title(self.nodes[address]))
-                      for slug in slugs(one, self.graph["slugs"])),
+            frozenset(slug for heading in (*(title(self.nodes[address]) for address in self.shown), *(
+                section["title"] for kind in shown_kinds for section in kind["declared"]["sections"]))
+                for one in read(heading) for slug in slugs(one, self.graph["slugs"])),
             frozenset(self.prefixes), self.graph["scope"])
 
     @functools.cached_property
