@@ -3238,7 +3238,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return brief_text(payload, paint, verbose)
     if command == "find":
         from .found import find_text
-        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
+        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload))
+                         if "ledger_digest" in payload else None)  # several parts of a knowledge base share no stamp
     if command == "setup hooks":
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
