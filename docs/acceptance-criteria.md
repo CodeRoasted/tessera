@@ -18123,13 +18123,15 @@ otherwise.
   - of `E-ENTRY-UNREGISTERED` for a document that states a pending id (AC-30), the first half is `if it is <id>: `, and
     `found` ends `; <id> was granted as "<title>"`.
 - **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
-  now" now`. The old title is in the message, written so. Both are in the notice after a `git reset` as before, and a
+  now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
+  `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
   and any other plain name stands as before, a path of 200 characters too.
 - **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
-  AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. The `git diff` of the notice of
+  AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. Where a file's name begins with
+  `-`, it stands after `--`, with every option before that. The `git diff` of the notice of
   the lines alike, run as printed, compares the citing file alone among the files of its folder, whatever its name
   begins with and whatever pattern the name could be.
 - **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
