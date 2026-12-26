@@ -13,6 +13,7 @@ import pytest
 from support import countednames as names
 from support.mcp import Mcp
 from support.unfetched import FETCH, Traced, ok
+from tessr.engine.bounds import BARE, Bounds, bound
 
 IN_REACH = pytest.mark.parametrize("in_reach", [True, False], ids=["online", "offline"])
 ASKED = [("find", "words", "Quill"), ("find", "words", "--n", "4"), ("find", "--every-registry", "Quill"), names.STATUS]
@@ -150,6 +151,19 @@ def test_where_twenty_names_pass_the_door_s_bound_it_lists_fewer_and_counts_the_
         assert told["names"][0] == "Quill" and len(told["names"]) < 20, (tool, len(told["names"]))
         assert len(told["names"]) + told["more"] == 25, told["more"]
     assert door.close() == 0
+
+
+def test_no_page_holds_names_and_no_entry():
+    # refs: ADR-23.2.6, ADR-12.2
+    """Such a page gives no offset to go on from. At each bound of a range one name wide, the page keeps an entry."""
+    entries = [{"address": f"WORD-{number}", "title": "Keel", "path": names.LEXICON} for number in (1, 2)]
+    told = names.left_out(names.FETCH_OR_ADOPT, *(f"Reed {number:02} {'x' * 200}" for number in range(25)))
+    answer = {"registry": "words", "entries": entries, "unregistered": told, "coordinate": {}}
+    for most in range(3000, 3230):
+        page = bound("/v1/list", answer, Bounds(100, most, 0), BARE)
+        left = page["unregistered"]
+        assert page["entries"] and 0 < len(left["names"]) < 20, (most, page)
+        assert len(left["names"]) + left["more"] == 25, (most, left)
 
 
 def test_a_query_that_passes_its_budget_only_by_the_rows_left_out_answers(world):
