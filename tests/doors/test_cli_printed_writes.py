@@ -86,11 +86,14 @@ HELD = {
         "mv": (r'"\$\(git rev-parse --git-path SQUASH_MSG\)" "\$\(git rev-parse --git-path MERGE_MSG\)"',
                "two files of git's own: it replaces the list of the files in conflict alone: test_cli_squash_hook.py"),
     },
+    ("foundation/hooksfolder.py", "refusing"): {
+        "git config": (r"--show-origin core\.hooksPath", "a name with no value after it: git reads the setting and says which file holds it"),
+    },
     (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
                                                                               "no other file")},
     (GITIO, "merge_heads"): {"git merge": (r"--quit", "it keeps the index and every file: test_cli_printed_during_a_merge.py")},
 }
-"""The forms of the lines that repair git's own store (ADR-29.2.5), each admitted in its module, or its function,
+"""The forms of the lines about git's own files, those that repair its store among them (ADR-29.2.5), each admitted in its module, or its function,
 alone, where it replaces the general one."""
 
 JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line"}
@@ -236,6 +239,10 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
     ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" \"$(git rev-parse --git-path MERGE_MSG)\" && '"
                                    "'git commit --no-edit'"),
     ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" docs/kept.md'"),
+    ("foundation/hooksfolder.py", "refusing", 'f"git config core.hooksPath {folder}"'),
+    ("foundation/hooksfolder.py", "refusing", 'f"git config --show-origin core.hooksPath {folder}"'),
+    ("foundation/hooksfolder.py", "refusing", '"git config --unset core.hooksPath"'),
+    ("foundation/hooksfolder.py", "makeable", '"git config --show-origin core.hooksPath"'),
     (GITIO, "merge_heads", '"end the merge: git merge --abort"'),
 ])
 def test_a_form_of_the_repair_lines_is_admitted_in_its_own_place_alone(name, function, planted):
