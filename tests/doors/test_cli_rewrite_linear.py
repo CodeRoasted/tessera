@@ -11,10 +11,10 @@ import sys
 
 import pytest
 
-from support.recording_git import by_git, subcommands
+from support.recording_git import by_git
 from support.rewritten import CITING, NOTES, STALE, UNHOOKED, moved
 from support.spent import ON_LINUX, assert_linear, seconds_of
-from support.strangers import Bench, shown
+from support.strangers import Bench, processes, shown
 from support.world import run_bounded, write_lf
 
 HEADER = "Squashed commit of the following:\n"
@@ -35,10 +35,12 @@ def _commit(branch: str, message: str, start: str = "", files: str = "") -> str:
 
 
 def chain(bench: Bench, count: int) -> str:
-    """The branch `chain` of `count` commits from the fork of `topic`, whose last cites the first item: its tip."""
+    """The branch `chain` of `count` commits from the fork of `topic`, whose last cites the first item: its tip. No commit
+    is one of an earlier chain, which the engine may have read."""
+    turn = next(MARKS)
     root = bench.here.at("topic~")
     note = f"M 100644 inline {NOTES}\ndata {len(CITING)}\n{CITING}\n"
-    fed(bench, "".join(_commit("chain", f"work {number}", root if number == 0 else "", note if number == count - 1 else "")
+    fed(bench, "".join(_commit("chain", f"work {turn}.{number}", root if number == 0 else "", note if number == count - 1 else "")
                        for number in range(count)).encode("utf-8"))
     return bench.here.at("chain")
 
@@ -67,15 +69,16 @@ def test_a_check_of_a_squash_of_thousands_of_commits_starts_as_many_git_processe
     bench = Bench(world)
     bench.forked()
     log = by_git(bench.here)
-    counted = {}
-    for count in (5, 5000):
+    counted = []
+    for count in (5, 5, 5000, 5):  # what the engine keeps of the clone is written by the first, which is not counted
         old = squash_of(bench, count)
         bench.tessr("system", "engine", "stop", code=0)
         write_lf(log, "")
         assert shown(bench.tessr("check", "--tree", "staged", code=1))[0] == moved("squash", old)
-        counted[count] = subcommands(log)
-    print(counted)
-    assert sum(counted[5].values()) == sum(counted[5000].values()), counted[5000] - counted[5]
+        counted.append(processes(log))
+    totals = [sum(started.values()) for started in counted[1:]]
+    print(totals)
+    assert len(set(totals)) == 1, f"5, 5000 and 5 commits: {totals}, {counted[2] - counted[1]} more for 5000"
 
 
 @ON_LINUX

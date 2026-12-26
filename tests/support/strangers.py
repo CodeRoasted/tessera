@@ -9,9 +9,11 @@ import re
 import shutil
 import subprocess
 import unicodedata
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from support.recording_git import recorded, subcommands
 from support.rewritten import CITING, DEC_1, KEEP, UNHOOKED, desk, listing, said
 from support.world import World, run_bounded
 
@@ -168,6 +170,13 @@ class Bench:
 def shown(output: bytes) -> list[str]:
     """The lines Tessera printed in `output`, each byte that is no UTF-8 kept apart."""
     return said(output.decode("utf-8", "surrogateescape"))
+
+
+def processes(log: Path) -> Counter:
+    """The git processes recorded in `log`, by subcommand, but the question of how the clone is laid out: threads that need
+    it at the same moment each ask it, so its count goes with the load of the machine, never with what is read."""
+    layout = sum("--show-object-format" in argv for argv in recorded(log))
+    return subcommands(log) - Counter({"rev-parse": layout})
 
 
 def findings(lines: Iterable[str], code: str) -> list[tuple[str, str]]:
