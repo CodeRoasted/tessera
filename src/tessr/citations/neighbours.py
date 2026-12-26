@@ -7,9 +7,8 @@ It can differ for a line only where both hold:
   neighbour is such a row, or, on the other side of a merge, the same bytes written for another section; or that commit
   itself, where it found such rows there (`Neighbours._remade`): the row can be one of these, repaired, moved or ended by
   another mark, or asked about;
-- its Address was another section's, one that nothing leads to, or none, in a version of the Entry that one of the two
-  commits reaches and the other does not, or, where the commit that blame names found such rows, in any that it reaches.
-  A commit that rewrites no such row hands each its meaning on, so what the Entry became later moves both answers alike.
+- its Address held another title, or no section, in a version of the Entry that one of the two commits reaches and the
+  other does not, or, where the commit that blame names found such rows, in any that it reaches. A commit that rewrites no such row hands each its meaning on, so what the Entry became later moves both answers alike.
 
 A merge that wrote the line itself read it against its parents: it stands there for what all of them reach.
 
@@ -21,7 +20,6 @@ import hashlib
 import re
 from collections import deque
 from dataclasses import dataclass, replace
-from itertools import combinations
 from typing import Any, Callable, Iterable
 
 from ..foundation.gitio import Git
@@ -293,13 +291,13 @@ class Graph:
 
 class Neighbours:
     """Which of the lines blame credits can be another row's, under one or more `tips`, whose history `listed` lists.
-    `sections(row, blobs, commits)` gives what each Address of the row's Entry held, by title and by body, in each version
+    `sections(row, blobs, commits)` gives the title that each Address of the row's Entry held in each version
     `blobs`, by its file, in the form each of `commits` declares; `texts`, the bytes of blobs; `declares`, the file whose
     writes can change that form, and `reformed(address, commits)` whether `commits` declare the Entry of `address` in several."""
 
     def __init__(self, git: Git, index: DerivedIndex, tips: tuple[str, ...], listed: Callable[[tuple[str, ...]], Written],
                  declares: str, view: str, texts: Callable[[list[str]], dict[str, bytes]], reformed: Callable[[str, set[str]], bool],
-                 sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[list[tuple[str, tuple[Any, ...]]]]]) -> None:
+                 sections: Callable[[Row, set[tuple[str, str]], set[str]], Iterable[dict[str, str]]]) -> None:
         self.git, self.index, self.tips, self.listed, self.declares, self.view = git, index, tips, listed, declares, view
         self.texts, self.reformed, self.sections = texts, reformed, sections
         self._rewritten: dict[Change, dict[Alike, bool]] = {}
@@ -439,9 +437,8 @@ class Neighbours:
             replace(row, path="", shape="", address=_entry_id(row.address)), ends, remade)
 
     def _others(self, row: Row, ends: frozenset[str], remade: int) -> frozenset[str]:
-        """The Addresses of the Entry `row.address` that were another section's, one that nothing leads to from another version,
-        or none, in a version that one of `row.credit` and `ends` reaches and the other does not, or, with `remade`, in one
-        of `remade`."""
+        """The Addresses of the Entry `row.address` that held two titles, or none, in the versions that one of `row.credit` and
+        `ends` reaches and the other does not, and in those of `remade`."""
         if (row, ends, remade) in self._moved:
             return self._moved[(row, ends, remade)]
         written = self.written
@@ -459,18 +456,8 @@ class Neighbours:
         if declaring and not entry:
             versions = {(path, found[0]) for path in row.files
                         for found in self.git.read_objects([f"{row.credit}:{path}"]).values() if found is not None}
-        stood: dict[Any, set[str]] = {}
-        texts: dict[str, set[frozenset[Any]]] = {}
         read = list(self.sections(row, versions, {row.credit, *declaring})) if versions else []
-        for version in read:
-            for address, marks in version:
-                texts.setdefault(address, set()).add(frozenset(marks))
-                for mark in marks:
-                    stood.setdefault(mark, set()).add(address)
-        always = frozenset.intersection(*(frozenset(address for address, _ in version) for version in read)) if read else frozenset()
-        found = frozenset(address for addresses in stood.values() if len(addresses) > 1 for address in addresses) | {
-            address for address, held in texts.items()
-            if address not in always or any(one.isdisjoint(other) for one, other in combinations(held, 2))}
+        found = frozenset(address for version in read for address in version if len({one.get(address) for one in read}) > 1)
         self._moved[(row, ends, remade)] = found
         return found
 

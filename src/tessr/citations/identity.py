@@ -3329,7 +3329,7 @@ class _Sections:
         return len({form_key(reader.form, reader.slugs, row=reader.is_file) for reader in (entry.registry, *readers)}) > 1
 
     def _held(self, row: neighbours.Row, blobs: set[tuple[str, str]], commits: set[str]
-              ) -> list[list[tuple[str, tuple[Any, ...]]]]:
+              ) -> list[dict[str, str]]:
         entry_id = pending.entry_of(row.address)
         entry = self._entry(entry_id, TREE) or self._entry(entry_id, self.tree.commit)
         if entry is None:
@@ -3345,8 +3345,7 @@ class _Sections:
                 document = None if key is None else row_id(blob, key)
             readers = {form_key(reader.form, reader.slugs, row=reader.is_file): reader for reader in (
                 self.judge._reader(owner, self.judge._declared_by(entry, commit)) for commit in sorted(commits))}
-            out += [[(fact.address, (("title", fact.identity), *(() if fact.empty else (("body", fact.rooted_body),))))
-                     for fact in self.judge.read_facts(document, entry_id, reader) or []]
+            out += [{fact.address: fact.title for fact in self.judge.read_facts(document, entry_id, reader) or []}
                     for reader in readers.values() if document is not None]
         return out
 
