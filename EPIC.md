@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 00:53 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 01:09 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); both judges refuse, the repair is pushed (cc12f6c9) and not judged | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f), under two fresh judges | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -65,19 +65,20 @@ history shows that one section ever stood at that address. The smallest of three
 
 ## Changes outside this epic's files
 
-As of `epic/foreign-citations--build` b29b85ad. Our own file is `citations/foreign_history.py`.
+As of `epic/foreign-citations--build` 8b8ee42f, against main 805541ad. Our own file is `citations/foreign_history.py`, 722
+lines.
 
 | File | Lines | What |
 |---|---|---|
-| `citations/scopes.py` | +7 -6 | `section_move`: message, `expected`, `next:` |
-| `engine/engine.py` | +23 -4 | `fix` runs in three parts: judge, read beside the queue, judge again and write |
-| `engine/service.py` | +29 -8 | `fix` and `_fix_plan`: the one call, `unproved` |
+| `engine/engine.py` | +37 -7 | `fix` runs in three parts; a stop ends the read |
 | `doors/cli.py` | +31 -5 | the counts, the refusals, the exit code, one help line |
+| `engine/service.py` | +29 -8 | `fix` and `_fix_plan`: the one call, `unproved` |
+| `citations/scopes.py` | +20 -16 | `section_move`'s texts; `Foreign.body` parses a document once for a judgement, for `check` too |
+| `foundation/gitio.py` | +18 -7 | `run_watched` takes an input and an output file |
+| `citations/identity.py` | +9 -8 | `node_facts(every=True)`: each node of an address given twice. Merges on `heph/fix-knows-4` with no conflict |
+| `foundation/objectview.py` | +3 -3 | the environment of the history's gits |
 | `foundation/errors.py` | +2 -1 | the meaning of `E-CITE-STALE` |
 | `CONTRIBUTING.md` | +1 -1 | the module table |
-
-`identity.py`, `pending.py` and `gitio.py` are untouched. The signatures and fields we use of `identity.py` are the same on
-`heph/fix-knows-4` (read, not run).
 
 ## Found beside, not repaired
 
@@ -98,8 +99,12 @@ blocks the clone (`stop` fails at 15.9 s, a `mint` at 19.6 s). 22 of 27 planted 
 Held: 12 kinds of git failure at each process, a full disk, kill -9 at seven moments, no login printed, the same cost as
 main where nothing is to be proved.
 
-**Not proved yet**: Windows, git 2.34.1, a real ssh remote, https with TLS; `fix` over all the sections of this project at
-once (1,486 citations), whose answer was not understood.
+**The repair** (8b8ee42f, the builder's figures, before its judges): the same attacks peak at 52 MB for the engine and
+542 MB for its git; `stop` answers in 0.5 s. All 1,486 sections of this project cited at once, which gave
+`E-ENGINE-LOST` before, take 48.4 s: 1,474 rewritten, 12 refused. A run of the read alone took 55.5 s on a loaded machine:
+that size is near the bound.
+
+**Not proved yet**: Windows, git 2.34.1, a real ssh remote, https with TLS.
 
 ## Questions for the owner
 
@@ -107,7 +112,7 @@ None open. Questions 1 to 5 were answered by the orders F1 to F5.
 
 ## Next step
 
-1. Running: a designer (the sentences the judges ask for, main 805541ad joined), a builder (the repairs and the cuts), two
-   testers (`--tests`: the rule; `--tests-read`: the reading). The judges' trial repairs are only to be read.
-2. Two fresh judges on the result. Then the final branch: main merged, our three drafts after the last numbered criterion
-   (order A4), commits grouped, the whole suite, the owner's page.
+1. Running: two fresh judges on 8b8ee42f, and the tester of the reading (`--tests-read`). One sentence is owed in
+   `ADR-33.2.6.2`: git's 16 MB in one allocation, and 2^25 ids in the walk.
+2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
+   numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
