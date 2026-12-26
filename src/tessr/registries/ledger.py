@@ -1162,20 +1162,14 @@ def require_heads(git: Git, commits: dict[str, str]) -> dict[str, LedgerHead]:
 
 def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> TesseraError | None:
     """None when `head`, read at `commit` (`read_head`), is the ledger head of `registry`; else the refusal naming its
-    ref (`E-ALLOC-REGRESSION`). A commit that is no Tessera ledger commit, any of whose files does not parse
+    ref (`E-ALLOC-REGRESSION`): a commit that is no Tessera ledger commit, any of whose files does not parse
     or that holds rows and no `granted` file (ADR-1.2, ADR-34.2.5), names the reset's plan, which takes it as a parent
-    it reads no row from, so nothing is forced; another registry's ledger names the push of this one's last commit."""
+    it reads no row from, so nothing is forced. Another registry's ledger is a copy, which no caller is given (`copies`)."""
     if head is not None and head.registry == registry:
         return None
-    ref = ledger_ref(registry)
-    if head is None:
-        return fail("E-ALLOC-REGRESSION", ref, "the counter ref holds a commit that is not a Tessera ledger commit",
-                    f"a ledger commit whose `registry` file names {registry}",
-                    f"{commit}, which is not a Tessera ledger commit", f"tessr ledger reset {operand(registry)} --plan")
-    return fail("E-ALLOC-REGRESSION", ref, "the counter ref does not hold this registry's ledger",
+    return fail("E-ALLOC-REGRESSION", ledger_ref(registry), "the counter ref holds a commit that is not a Tessera ledger commit",
                 f"a ledger commit whose `registry` file names {registry}",
-                f'{commit}, the ledger of registry "{head.registry}"',
-                f"restore {ref} to the last ledger commit of {registry}, by a push")
+                f"{commit}, which is not a Tessera ledger commit", f"tessr ledger reset {operand(registry)} --plan")
 
 
 def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[int, str]:
