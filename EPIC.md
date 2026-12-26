@@ -1,4 +1,4 @@
-Status: running
+Status: done
 
 # Epic: safe exports
 
@@ -24,7 +24,7 @@ Status: running
 - Each of the three pieces was refused at least once by a judge who wrote none of it, repaired, and then accepted.
 - The gate: about 2,700 generated entries and 98,000 drawn texts in the first look, 72,000 in the second. The last search found nothing withheld in a file beyond the limits that the record states. Two independent computations of the rule agree, and a third check looks for the withheld words as plain text in the exported bytes.
 - The copy: 222 random histories of a team, about 15,000 steps, and 215 hostile values in the refs. No number was given twice.
-- The whole run on GitHub (51929905708) is under way.
+- The whole run on GitHub, 51929905708, on `1898814b7`: every job green; 15,539 tests, 15,476 passed, 63 skipped or expected to fail, none failed.
 
 **What was not**
 
@@ -50,7 +50,7 @@ Status: running
 | 6. Code of the stray copy | **closed: accepted by its judge** at `abc993812`, then its last commit `fff513920` | `--stray-repair` | `3f0a03f08` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
 | 8. The join of the three pieces | complete, main with #438 in it | `--join` | `8fb43a9c7` |
-| 9. The branch to land | two commits on main `51d66bde`, the same tree as the join without this file; the preflight is green in the container but for five tests that fail there on main too or cannot reach PyPI; the whole run on GitHub is under way | `--ready` | `1898814b7` |
+| 9. The branch to land | two commits on main `51d66bde`, the same tree as the join without this file; the whole run on GitHub is green (51929905708) | `--ready` | `1898814b7` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -98,7 +98,7 @@ Nothing is open.
 
 ## Next step
 
-The whole run on GitHub, 51929905708, is under way on `--ready`. When it is green: `Status: done`, and Claudia opens the pull request. If main moves first: merge it into `--join`, make `--ready` again as two commits on a branch of a new name, and run the tests again.
+Nothing is left to build here. Claudia opens the pull request of `--ready`; the owner validates its three drafted criteria. If main moves first: merge it into `--join`, make `--ready` again as two commits on a branch of a new name, and run the tests again.
 
 ## For a successor
 
