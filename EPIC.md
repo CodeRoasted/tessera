@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E10, A6** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E11, A7** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -20,7 +20,7 @@ Status: running
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
 | 6. Code of the stray copy | accepted at `abc993812`; its judge refuses one small commit made since: a part of it is taken out, a part repaired, then he looks again | `--stray-repair` | `9a148229a` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
-| 8. The join of the three pieces | all in but the last texts of the stray copy; the whole suite runs on it, folder by folder | `--join` | `e17405d91` |
+| 8. The join of the three pieces | all in but the last commit of the stray copy; the whole suite runs on it: kb 1,545 green, engine 975 green and one red, which that commit is thought to cause | `--join` | `bcd7492ab` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -49,11 +49,13 @@ Where a withheld thing may stand in the text and a refusal would hit honest name
 
 Nothing is open.
 
-## Found beside the pieces
+## Found beside the pieces, for after the release
 
 - `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
 
 - A ref that holds no Ledger, at a key that is declared, stops commands of other registries too, as on main. The record says so now. Recommendation: a small piece of its own, after dev7.
+
+- The second half of the last planted faults on the gate, 10 of 20, was not run, by order A7; of the first ten, eight were caught, one changes nothing, and one has its test now.
 
 ## Next step
 
