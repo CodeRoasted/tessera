@@ -398,9 +398,10 @@ Sections 13 to 15 give each endpoint's request and answer.
 ## 13. The read endpoints
 
 An answer that leaves out a file that Tessera failed to read has `"unread_files"`, one `{"path", "commit", "reason"}`
-for each, through the MCP door too. `commit` is null for a file of the Judged tree, and the commit's id for an older
-version of one. `check` gives a finding at a file of the Judged tree instead (UGD-20.2). It lists the older versions, as
-`/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
+for each, through the MCP door too. `commit` is null for a file of the Judged tree, the commit's id for an older version
+of one and for a file of a foreign Scope, whose path is `<scope>::<path>`, and `"the index"` for a staged version below
+the working tree. `check` gives a finding at a file of the Judged tree instead (UGD-20.2). It lists the older versions,
+as `/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
 
 In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
 number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.

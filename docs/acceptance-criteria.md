@@ -17764,6 +17764,9 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
   command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
   not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
   five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+- So it is with a file at the tip of a Scope that `check` reads, named `<scope>::<path>`; with an old tip that no branch
+  holds, by its own id; and with a staged version of a file that reads in the working tree, where `the index` stands for
+  the commit in the text and in `commit`.
 - **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
   file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
   converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
