@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | both halves refused by their judges, repaired and joined (`--unread-3`, 736395f3); second judge and the run of four whole test directories at work | `--unread-3` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3 (`--unread-3`); seven small leftovers being repaired apart (`--unread-4`); the run of four whole test directories at 25 % | `--unread-3`, `--unread-4` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
@@ -41,7 +41,8 @@ The short branch names above begin with `epic/hostile-files`.
   under a planted fault (`--linear-tests`, 4c38756b).
 - H21, a title of repeated link openers: linear on the new reader (`--markdown`, 217a450d). Processor time of the whole
   scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. The
-  judge measured it too: linear, 3.9 times for 4 times the bytes. The commit of the closed piece follows.
+  judge measured it too: linear, 3.9 times for 4 times the bytes. The piece is closed at 736395f3 (`--unread-3`): a
+  title of `[a](` repeated over 160 KB is linear there.
 - Images inside one another take the limit of 32 too.
 - H20: no text of a stranger stands in a `next:` unless it is plain. Root's branch lands first; piece 7 lands second and
   changes that line there, its tests, ADR-26.2.24.11 and UGD-20.1.
