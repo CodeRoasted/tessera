@@ -560,7 +560,7 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
         data = sources.data.get(path)
         if data is None and found.get(oid):
             data = found[oid][1]
-        with leftout.reading(path):
+        with leftout.reading(path, data):
             value: dict[str, list[list]] = {"names": [], "unread": []}
             if data is not None and b"\0" not in data[:BINARY_PROBE]:
                 record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))

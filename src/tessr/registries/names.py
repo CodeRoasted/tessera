@@ -148,9 +148,19 @@ def _aliases(cell: TableCell, path: str, line: int, offset: int) -> list[Declare
 
 def declaring_rows(path: str, data: bytes | None, registry: GlobalRegistry) -> tuple[list[DeclaringRow], list[Diagnostic]]:
     """The declaring rows of one declaring file, in file order, and the rows refused `E-FORM-ROWS` (an empty name
-    cell). An absent file declares nothing."""
+    cell). An absent file declares nothing, nor does one left out because it could not be read (`UNREAD_ROWS`)."""
     if data is None:
         return [], []
+    with leftout.reading(path, data):
+        return _declaring_rows(path, data, registry)
+    return UNREAD_ROWS
+
+
+UNREAD_ROWS: tuple[list[DeclaringRow], list[Diagnostic]] = ([], [])
+"""The declaring rows of a file no reader could read, told by its identity."""
+
+
+def _declaring_rows(path: str, data: bytes, registry: GlobalRegistry) -> tuple[list[DeclaringRow], list[Diagnostic]]:
     document = parse(data, tables=True)
     rows: list[DeclaringRow] = []
     errors: list[Diagnostic] = []
@@ -358,6 +368,7 @@ def _rows_as_recorded(path: str, head: LedgerHead | None, slugs: str) -> list[De
     return rows
 
 
+@leftout.of_tree(3)
 def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tree,
                 index: DerivedIndex) -> NamesJudgement:
     """The global registry of `state`, the configuration that judges `tree`, in `tree` against the ledger head `head`
@@ -370,11 +381,9 @@ def judge_names(git: Git, state: DesiredState, head: LedgerHead | None, tree: Tr
     contents = tree.read_many(list(registry.files))
     rows = registry_rows(state)
     for path in sorted(registry.files, key=lambda name: name.encode("utf-8", "surrogateescape")):
-        found = None
-        with leftout.reading(path):
-            found, errors = declaring_rows(path, contents.get(path), registry)
-            judgement.errors.extend(errors)
-        rows.extend(_rows_as_recorded(path, head, state.slugs) if found is None else found)
+        found = declaring_rows(path, contents.get(path), registry)
+        judgement.errors.extend(found[1])
+        rows.extend(_rows_as_recorded(path, head, state.slugs) if found is UNREAD_ROWS else found[0])
     judgement.rows = sorted(rows, key=_path_order)
     declared = set(judgement.declared())
     released = {bound.name for bound in (head.names if head is not None else ()) if bound.state == RELEASED}
@@ -481,15 +490,16 @@ def _tips(git: Git, tree: Tree) -> tuple[str, ...]:
     return (tree.commit, *(merge_heads(git) if tree.kind in ("index", "worktree") else ()))
 
 
-def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[bytes]:
-    """Every version of `path` a commit reachable from `tips` holds. `--full-history` keeps git from following one
+def _versions(git: Git, tips: tuple[str, ...], path: str) -> list[tuple[str, bytes]]:
+    """Every version of `path` a commit reachable from `tips` holds, each with a commit that wrote it. `--full-history` keeps git from following one
     parent of a merge whose file equals that parent's, the simplification that would drop the side a merge brought."""
     out = git.check("log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
                     "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", *tips, "--", path).stdout
-    blobs = sorted({record.new_blob for record in parse_raw(out)
-                    if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-    found = git.read_objects(blobs) if blobs else {}
-    return [found[blob][1] for blob in blobs if found.get(blob)]
+    wrote = {record.new_blob: token[:end].decode("ascii") for token in out.split(b"\x01")[1:]
+             for end in [token.index(b"\0")] for record in parse_raw(token[end:])
+             if record.status in ("A", "M", "T") and record.new_mode.startswith("100")}
+    found = git.read_objects(sorted(wrote)) if wrote else {}
+    return [(wrote[blob], found[blob][1]) for blob in sorted(wrote) if found.get(blob)]
 
 
 def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dict[str, list[tuple]]:
@@ -502,8 +512,8 @@ def _configurations(git: Git, tips: tuple[str, ...], index: DerivedIndex) -> dic
     cached = index.get("name-history", key)
     if cached is None:
         versions = _versions(git, tips, REGISTRIES_FILE)
-        cached = {"registries": sorted({item for data in versions for item in registry_declarations(data)}),
-                  "global": sorted({item for data in versions for item in global_declarations(data)},
+        cached = {"registries": sorted({item for _, data in versions for item in registry_declarations(data)}),
+                  "global": sorted({item for _, data in versions for item in global_declarations(data)},
                                    key=lambda item: (*item[:3], item[3] or ""))}
         index.put("name-history", key, {kind: [list(item) for item in items] for kind, items in cached.items()})
     return {kind: [tuple(item) for item in items] for kind, items in cached.items()}
@@ -531,15 +541,25 @@ def names_seen(git: Git, registry: GlobalRegistry, tree: Tree, index: DerivedInd
             key = {"tips": list(tips), "path": path, "column": column, "aliases": aliases}
             cached = index.get("name-history", key)
             if cached is None:
-                cached = sorted({declared.name for data in _versions(git, tips, path)
-                                 for row in declaring_rows(path, data, reader)[0] for declared in row.names})
-                index.put("name-history", key, cached)
+                whole = leftout.whole()
+                cached = sorted({declared.name for commit, data in _versions(git, tips, path)
+                                 for row in _rows_at(commit, path, data, reader) for declared in row.names})
+                if whole():
+                    index.put("name-history", key, cached)
             names.update(cached)
         if tree.kind in ("index", "worktree") and path in registry.files:
-            data = index_beneath(git, tree).read_many([path]).get(path)
-            names.update(declared.name for row in declaring_rows(path, data, registry)[0] for declared in row.names)
+            staged = index_beneath(git, tree)
+            with leftout.of(staged):
+                names.update(declared.name for row in declaring_rows(path, staged.read_many([path]).get(path), registry)[0]
+                             for declared in row.names)
         seen.update((name, path) for name in names)
     return seen
+
+
+def _rows_at(commit: str, path: str, data: bytes | None, reader: GlobalRegistry) -> list[DeclaringRow]:
+    """The declaring rows of the version `data` of the file at `path`, that of `commit`."""
+    with leftout.older(commit):
+        return declaring_rows(path, data, reader)[0]
 
 
 def registries_seen(git: Git, tree: Tree, index: DerivedIndex, head: LedgerHead | None) -> dict[str, str]:
@@ -925,8 +945,7 @@ def declared_at(git: Git, commit: str | None, registry: GlobalRegistry) -> froze
     readers = own or [(path, registry) for path in registry.files]
     files = CommitTree(git, DEFAULT, commit).read_many([path for path, _ in readers])
     for path, reader in readers:
-        rows, _ = declaring_rows(path, files.get(path), reader)
-        names.extend(declared.name for row in rows for declared in row.names)
+        names.extend(declared.name for row in _rows_at(commit, path, files.get(path), reader) for declared in row.names)
     return frozenset(names)
 
 

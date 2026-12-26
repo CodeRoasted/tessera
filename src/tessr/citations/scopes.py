@@ -25,7 +25,7 @@ from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
 from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState,
                                   Judgement, judge)
-from ..registries.index import DerivedIndex
+from ..registries.index import UNREAD_NODES, DerivedIndex
 from ..registries.names import NamesJudgement, default_declared, judge_names
 from ..registries.trees import CommitTree
 from . import identity, naming
@@ -618,7 +618,9 @@ class Foreign:
 
     @property
     def tree(self) -> CommitTree:
-        return CommitTree(self.git, self.scope, self.tip)
+        tree = CommitTree(self.git, self.scope, self.tip)
+        tree.scope = f"{self.scope}::"
+        return tree
 
     @property
     def line(self) -> str:
@@ -665,8 +667,7 @@ class Foreign:
         if registry.key not in self._judged:
             tree = self.tree
             tree.prepare([registry])
-            with leftout.within(self.scope):
-                self._judged[registry.key] = judge(self.git, registry, self.head(registry.key), tree, self.index)
+            self._judged[registry.key] = judge(self.git, registry, self.head(registry.key), tree, self.index)
         return self._judged[registry.key]
 
     def names(self) -> NamesJudgement | None:
@@ -674,9 +675,7 @@ class Foreign:
         if self.state is None or self.state.names is None:
             return None
         if not self._names:
-            with leftout.within(self.scope):
-                self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree,
-                                               self.index))
+            self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree, self.index))
         return self._names[0]
 
     def moves(self) -> moving.Moves:
@@ -706,12 +705,11 @@ class Foreign:
         data = judgement.data if registry.is_file else self.tree.read(path)
         if data is None:
             return None
-        with leftout.within(self.scope), leftout.reading(path):
+        with leftout.of(self.tree):
             table = self.index.entry_addresses(registry, path, data, entry_id, key)
-            if table["errors"]:
-                return None
-            return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
-        return None
+        if table["errors"] or table is UNREAD_NODES:
+            return None
+        return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
 
     def entry(self, address: str) -> tuple[Registry, EntryState] | None:
         """The Entry of `address` where a section of it can resolve at the tip: one whose document the tip holds."""
@@ -728,11 +726,13 @@ class Foreign:
             return None
         registry, entry = held
         data = self.judgement(registry).data if registry.is_file else self.tree.read(entry.path)
-        if data is not None and entry.key is not None:
-            row = self.index.rows(data, registry).find(entry.key)
-            data = data[row.start:row.end]
-        facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
-        return next((node.body for node in facts or () if node.address == address), None)
+        with leftout.of(self.tree), leftout.reading(entry.path, data):
+            if data is not None and entry.key is not None:
+                row = self.index.read_rows(data, registry).find(entry.key)
+                data = data[row.start:row.end]
+            facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
+            return next((node.body for node in facts or () if node.address == address), None)
+        return None
 
 
 @dataclass(frozen=True)
@@ -1027,7 +1027,7 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
             data = found[table.blobs[path]][1]
         if data is None or b"\0" in data[:BINARY_PROBE]:
             continue
-        with leftout.reading(path):
+        with leftout.reading(path, data):
             oid = table.blobs.get(path)
             record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
             if record is None:
@@ -1171,8 +1171,9 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                         f"cite {citation.scope}::{successor}, its successor, at the section you mean" if successor
                         else "write the words you mean, or cite the Entry alone")
     nodes = view.nodes(registry, parsed.entry_id, entry.path, entry.key)
-    if nodes is not None and str(parsed) in nodes or f"{citation.scope}::{entry.path}" in leftout.files():
-        return None
+    with leftout.of(view.tree):
+        if nodes is not None and str(parsed) in nodes or entry.path in leftout.files():
+            return None
     held = (f"{len(nodes)} addressable nodes in {entry.path}" if nodes is not None
             else f"a document of {entry.path} with no form error")
     if unlanded(view, registry, parsed, entry.path, entry.key):
@@ -1206,10 +1207,9 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
         data = (view.clone / path).read_bytes()
     except OSError:
         return False
-    with leftout.within(view.scope), leftout.reading(path):
+    with leftout.of(view.tree), leftout.older("its clone"):
         table = view.index.entry_addresses(registry, path, data, parsed.entry_id, key)
-        return str(parsed) in {node[0] for node in table["nodes"]}
-    return False
+    return str(parsed) in {node[0] for node in table["nodes"]}
 
 
 @dataclass(frozen=True)

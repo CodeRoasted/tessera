@@ -24,6 +24,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
+from ..foundation import leftout
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.numbers import number_of
@@ -35,7 +36,7 @@ from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
-from ..registries.converge import check_unaccepted
+from ..registries.converge import check_unaccepted, landed
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
 from ..registries.returning import gone_next
@@ -397,7 +398,8 @@ class Reset:
                 continue
             oid, kind = found
             if oid not in by_object:
-                by_object[oid] = stated_number(self.git, self.index, registry, oid, kind)
+                with leftout.older(tips[name]):
+                    by_object[oid] = stated_number(self.git, self.index, registry, oid, kind)
             value = by_object[oid]
             if value is not None and (best[0] is None or value > best[0]):
                 best = (value, f"{name}:{registry.path}")
@@ -430,6 +432,8 @@ class Reset:
             check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
+        if isinstance(registry, Registry) and registry.is_file and self.state.coordinate is not None:
+            landed(self.git, self.index, self.state, registry, self.state.coordinate)  # refused where it cannot be read
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
         read_from = [commit for commit, _, head in parents if head is not None] + list(dict.fromkeys(
             ancestor for commits in unread.values() for ancestor in commits))
@@ -563,6 +567,9 @@ class Reset:
 
         tips = {**self.git.refs("refs/heads/"), **self.git.refs("refs/remotes/")}
         declared = frozenset().union(*(declared_at(self.git, oid, registry) for oid in sorted(set(tips.values()))))
+        branches = {oid: name.split("/", 2 if name.startswith("refs/heads/") else 3)[-1] for name, oid in tips.items()}
+        leftout.needed([leftout.Place(path, oid) for oid in sorted(branches) for path in registry.files],
+                       lambda place: leftout.reads_on(place, branches[place.commit]))
         joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
                   else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}
@@ -629,7 +636,8 @@ class Reset:
                 continue
             if registry.is_file:
                 data = tree.read(registry.path)
-                found = self.index.rows(data, registry).find(row.locator[len(LOCATOR_MARK):]) if data else None
+                with leftout.of(tree):
+                    found = self.index.rows(data, registry).find(row.locator[len(LOCATOR_MARK):]) if data else None
                 out[row.locator] = Document(row.number, registry.path, data if found is not None else None, found)
                 continue
             path = registry.repo_path(row.locator)

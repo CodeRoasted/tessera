@@ -20,10 +20,13 @@ restarts the chain from it: the rule starts at the last first-parent commit hold
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable
 
 from ..documents.markdown import canonical_body, masked_form
+from ..foundation import leftout
 from ..foundation.gitio import Git
+from .trees import holder
 
 @dataclass
 class Track:
@@ -89,13 +92,17 @@ class BlobForms:
                     self._held[blob] = data
         return {blob: self._canonical[blob] for blob in blobs}
 
-    def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
-        """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
-        for blob in blobs:
+    def masked_ids(self, paths: dict[str, str]) -> dict[str, str | None]:
+        """The masked ids of the blobs of `paths`, each with its path, each known or held by the last `ids` call that kept
+        it; none for one that could not be read, which then shows no move."""
+        for blob in paths:
             if blob not in self._masked:
-                masked = masked_form(self._held[blob])
-                self._masked[blob] = None if masked is None else self.git.object_oid("blob", masked)
-        return {blob: self._masked[blob] for blob in blobs}
+                masked, self._masked[blob] = None, None
+                with leftout.reading(paths[blob], self._held[blob], partial(holder, self.git, blob, paths[blob])):
+                    masked = masked_form(self._held[blob])
+                if masked is not None:
+                    self._masked[blob] = self.git.object_oid("blob", masked)
+        return {blob: self._masked[blob] for blob in paths}
 
 
 def _utf8(data: bytes) -> bool:
@@ -126,7 +133,7 @@ def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str
         wanted = ids.get(blob, blob)
         targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
         if not targets and path.endswith(".md"):
-            masked = forms.masked_ids([blob, *candidates.values()])
+            masked = forms.masked_ids({**{added: name for name, added in candidates.items()}, blob: path})
             if masked[blob] is not None:
                 targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
         out[key] = targets[0] if len(targets) == 1 else None

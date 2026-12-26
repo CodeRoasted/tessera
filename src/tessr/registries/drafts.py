@@ -117,6 +117,7 @@ class Draft:
     Provisional id cites in the tree; None for a draft that writes its own id."""
 
 
+@leftout.of_tree(1)
 def stated(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Registry], RowTable]) -> list[Draft]:
     """Every draft `tree` states, in draft order (`order`). `rows` reads a file registry's rows (the derived index's
     cached parse)."""
@@ -130,11 +131,9 @@ def stated(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Regist
         data = tree.read(registry.path) if registry.path in tree.files(registry.path) else None
         if data is None:
             continue
-        with leftout.reading(registry.path):
-            table = rows(data, registry)
-            found.extend(Draft(registry.declared_form(written), registry, registry.path, row, title, written)
-                         for row in table.rows if (drafted := row_draft(registry, row)) is not None
-                         for written, title in [drafted])
+        found.extend(Draft(registry.declared_form(written), registry, registry.path, row, title, written)
+                     for row in rows(data, registry).rows if (drafted := row_draft(registry, row)) is not None
+                     for written, title in [drafted])
     found.extend(lined(state, tree, rows))
     return sorted(found, key=lambda draft: order(draft.entry_id))
 
@@ -158,9 +157,7 @@ def lined(state: DesiredState, tree: Tree, rows: Callable[[bytes | None, Registr
                                  member=member))
             continue
         data = tree.read(registry.path) if registry.path in tree.files(registry.path) else None
-        row = None
-        with leftout.reading(registry.path):
-            row = rows(data, registry).find(key) if data is not None else None
+        row = rows(data, registry).find(key) if data is not None else None
         if row is not None:
             out.append(Draft(registry.declared_form(provisional), registry, registry.path, row, row.title,
                              provisional, member))

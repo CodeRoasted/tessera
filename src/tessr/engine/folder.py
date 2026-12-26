@@ -8,7 +8,7 @@ field of its own, which `written_from` rewrites once the answer is built, by the
 
 - `path`, `target` and `resolved`, a string: a file or folder of the clone; a Global registry's row (`"global": true`)
   writes its declaring files joined by `, `, each rewritten;
-- `worktree_differs`, `untracked_judged`, `files` and `unread`, a list of strings: files of the clone;
+- `worktree_differs`, `untracked_judged` and `files`, a list of strings: files of the clone;
 - `label`, in an item whose `prefix` is null: a folder the Horizon frees numbers in.
 
 Two kinds of answer write paths that are not the clone's, and keep them as written. An item carrying `scope` describes
@@ -25,7 +25,7 @@ from ..foundation.errors import from_folder
 
 WHOLE = ("path", "target", "resolved")
 """The fields whose string value is a path of the clone."""
-LISTS = ("worktree_differs", "untracked_judged", "files", "unread")
+LISTS = ("worktree_differs", "untracked_judged", "files")
 """The fields whose list of strings are paths of the clone."""
 GLOBAL_FILES = ", "
 """What a Global registry's row writes between its declaring files, in its `path`."""

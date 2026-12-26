@@ -27,7 +27,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, measure, own_texts,
                                 section_name)
-from ..foundation import toml
+from ..foundation import leftout, toml
 from ..foundation.errors import TesseraError, fail
 from ..foundation.numbers import number_of
 from . import wildmatch
@@ -533,8 +533,9 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     for path, data in documents:
         parsed = registry.template.parse(registry.locator(path))
         entry_id = registry.entry_id(parsed.number) if parsed.kind == NUMBERED else None
-        read.append(_Document(path, data, entry_id,
-                              tuple((heading.line, heading.text) for heading in outline(data, None).headings)))
+        with leftout.refusing(path, data):
+            read.append(_Document(path, data, entry_id,
+                                  tuple((heading.line, heading.text) for heading in outline(data, None).headings)))
     current = [node_table(document.data, document.entry_id or placeholder, registry.form, registry.slugs)
                for document in read]
     nodes = [structure_nodes(data) for _, data in documents]

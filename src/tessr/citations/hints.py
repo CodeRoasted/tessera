@@ -998,7 +998,7 @@ class TokenSets:
         for (_, entry), (blob, data), sets in zip(corpus.located, corpus.documents, known):
             if sets is None:
                 between()
-                with leftout.reading(entry.path):
+                with leftout.reading(entry.path, data):
                     sets = sets_of(data, corpus.policy)
                     if record:
                         key = self.key(corpus.policy, blob)

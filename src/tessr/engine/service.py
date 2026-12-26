@@ -1978,13 +1978,14 @@ class WorktreeReading(NamedTuple):
 
 class Warm(NamedTuple):
     """The warm graph's slot (AC-225): the key, the graph and the reach its build returned, and the coordinate
-    that build read (`read` false where it read none)."""
+    that build read (`read` false where it read none); and what was not read for the graph since (`leftout.share`)."""
 
     key: bytes
     graph: briefing.Graph | None
     reach: checking.Reach
     read: bool
     coordinate: str | None
+    left: leftout.Left
 
 
 def _lstat_mode(full: bytes) -> int:
@@ -2243,8 +2244,6 @@ class Service:
         self._hint_prompts = threading.Condition()
         self._hint_answering = 0
         self._warm: Warm | None = None
-        self.left_out = False
-        """Whether a read left out a file since the last operation began (`leftout.files`): its engine says so."""
         self._warm_files: tuple[Path, ...] | None = None
 
     def renew_views(self) -> None:
@@ -2285,10 +2284,8 @@ class Service:
 
     def begin_operation(self) -> None:
         """Start recording the desired state an operation reads, on this thread; a deleted index reads as cold, and
-        drops the warm graph with the record cache (AC-225). A read that left out a file (`left_out`) drops the graph
-        too, which holds no more of that file, so this operation reads it again."""
-        left_out, self.left_out = self.left_out, False
-        if self.index.begin_request() or left_out:
+        drops the warm graph with the record cache (AC-225)."""
+        if self.index.begin_request():
             self._warm = None
         self._operation.coordinate = None
         self._operation.read = False
@@ -3471,7 +3468,7 @@ class Service:
                 self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
         except TesseraError as refusal:
             held = refusal
-        if failed() or leftout.files():
+        if failed() or not leftout.complete():
             return held
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
@@ -3534,7 +3531,7 @@ class Service:
             if creation is not None:
                 state, tree, view, key = creation
                 held = self._created(state, tree, view, canonical_json(key), self._after_prompts)
-                if failed() or leftout.files():
+                if failed() or not leftout.complete():
                     return
                 self.index.put(HINT_CREATION, key, True)
                 graph = briefing.Graph(self.git, self.index, state, tree, checking.project(
@@ -3551,7 +3548,7 @@ class Service:
 
         def run() -> None:
             try:
-                with leftout.gathering():
+                with leftout.request(leaves=True):
                     gitio.serve(build)
             finally:
                 with self._hint_lock:
@@ -3561,8 +3558,8 @@ class Service:
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has
-        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.files`)."""
-        if failed() or leftout.files():
+        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.complete`)."""
+        if failed() or not leftout.complete():
             return
         with self._hint_lock:
             self._hint_tables.pop(key, None)
@@ -3790,17 +3787,21 @@ class Service:
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
         computed now equals the kept one's, else built, and kept when the key computed again after the build equals
-        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and replaced whole, never under a lock."""
+        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and replaced whole, never under a lock.
+        Each request that reads the graph shares what is not read for it (`leftout.share`): a file that a later request
+        fails on, in what the graph computes lazily, is said by every one that holds it, and the graph is not read again."""
         buffers = _buffers(overlay)
         key = self._warm_key(buffers)
         kept = self._warm
-        if key is not None and kept is not None and kept.key == key:
+        if key is not None and kept is not None and kept.key == key and not kept.left.every():
+            leftout.share(kept.left)
             self._operation.read, self._operation.coordinate = kept.read, kept.coordinate
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
-        if key is not None and self._warm_key(buffers) == key and not failed() and not leftout.files():
+        if key is not None and self._warm_key(buffers) == key and not failed() and leftout.complete():
             self._warm = Warm(key, graph, reach, getattr(self._operation, "read", False),
-                              getattr(self._operation, "coordinate", None))
+                              getattr(self._operation, "coordinate", None), leftout.Left())
+            leftout.share(self._warm.left)
         return graph, reach
 
     def _warm_key(self, buffers: dict[str, bytes]) -> bytes | None:
@@ -4861,10 +4862,17 @@ class Service:
         in the scan pool, in the history's order, so each worker reads versions that share most of their headings."""
         inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
 
-        def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-            found = self.git.read_objects(blobs) if blobs else {}
+        def pooled(blobs: dict[str, str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+            found = self.git.read_objects(list(blobs)) if blobs else {}
             jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
-            return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
+            keys = {}
+            for blob, value in scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs):
+                if isinstance(value, leftout.Failure):
+                    with leftout.older(blobs[blob]):
+                        leftout.met({registry.path: (value, found[blob][1])})
+                else:
+                    keys[blob] = value
+            return keys
 
         keys_seen(self.git, registry, tip, self.index, pooled)
 
@@ -6400,7 +6408,8 @@ class Service:
         that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
         title."""
         def read(data: bytes | None) -> rowform.RowTable:
-            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+            with leftout.refusing(reg.path, data):
+                return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
 
         before = read(data)
         entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
@@ -6895,7 +6904,7 @@ class Service:
 
     def _scope_read(self, state: DesiredState) -> None:
         """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
-        one that a reader fails on refuses it here (`leftout.met`), since the command would leave a dead id in it
+        one that a reader fails on refuses it here (`leftout.Unread`), since the command would leave a dead id in it
         (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again."""
         citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), state, self.index, {},
                        list(state.former_prefixes()))
@@ -8823,7 +8832,7 @@ class Service:
         branch's commit, written nowhere."""
         floor = self.allocator(state).floor_counter(registry.prefix)
         return converge.initial(self.git, self.index, registry, CommitTree(self.git, DEFAULT, state.coordinate), floor,
-                                state.coordinate, state.horizon)
+                                state.coordinate, state.horizon, branch=state.default_branch)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
         """`tessr relink <id> <path>` (ADR-5.2): this unregistered file or row IS that unbound or pending entry,

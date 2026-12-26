@@ -106,7 +106,7 @@ def _target_record(index: DerivedIndex, tree: Tree, tracked: TrackedPaths, table
         return None
     if path.endswith(".md"):
         record: dict[str, Any] | None = None
-        with leftout.reading(path):
+        with leftout.reading(path, data):
             record = {"anchors": markdown_anchors(data)}
         if record is None:
             return None

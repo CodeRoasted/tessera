@@ -26,6 +26,7 @@ from ..documents.markdown import canonical_body
 from ..documents.rows import TABLE
 from ..documents.shapes import Sizes, measure, row_sizes
 from ..foundation.errors import TesseraError
+from ..foundation import leftout
 from ..foundation.gitio import Git, kept_property, recorded_parents
 from ..registries.entries import shallow_error
 from ..registries.index import DerivedIndex
@@ -119,7 +120,8 @@ class Held:
         if not registry.is_file or registry.path not in self.tree.files(registry.path):
             return []
         data = self.tree.read(registry.path)
-        table = self.index.rows(data, registry)
+        with leftout.of(self.tree):
+            table = self.index.rows(data, registry)
         return [(row.locator, row.number, data[row.start:row.end])
                 for row in sorted((*table.rows, *table.duplicates), key=lambda row: row.start)]
 
@@ -203,28 +205,31 @@ class Held:
         return place if place in self._places else None
 
     def sizes(self, locators: Iterable[str]) -> dict[str, Sizes]:
-        """The sizes of the documents at `locators`, read through the judging registry's form, so a section is followed
+        """The sizes of the documents at `locators`, less those that could not be read, read through the judging registry's form, so a section is followed
         as the judged tree reads it. A document's are kept by its blob, so a blob measured once is never read again."""
         wanted, form = set(locators), self.judging.form
         if self.registry.is_file:
             table = self.registry.rows.on == TABLE
-            return {locator: row_sizes(piece) if table else self._measured(
+            return {locator: size for locator, _, piece in reversed(self.rows) if locator in wanted
+                    if (size := row_sizes(piece) if table else self._measured(
                         {"bytes": hashlib.sha256(piece).hexdigest(), "form": form_key(form, self.judging.slugs, True)},
-                        piece, True)
-                    for locator, _, piece in reversed(self.rows) if locator in wanted}
+                        piece, True, self.registry.path)) is not None}
         keys = {locator: {"blob": self.files[locator], "form": form_key(form, self.judging.slugs)}
                 for locator in sorted(wanted)}
         out = {locator: found for locator, key in keys.items()
                if (found := self.index.get(SIZES, key, Sizes.from_json)) is not None}
         paths = {locator: self.registry.repo_path(locator) for locator in keys if locator not in out}
         read = self.tree.read_many(sorted(paths.values()))
-        return {**out, **{locator: self._measured(keys[locator], read[path], False) for locator, path in paths.items()}}
+        return {**out, **{locator: size for locator, path in paths.items()
+                          if (size := self._measured(keys[locator], read[path], False, path)) is not None}}
 
-    def _measured(self, key: dict[str, str], data: bytes, row: bool) -> Sizes:
+    def _measured(self, key: dict[str, str], data: bytes, row: bool, path: str) -> Sizes | None:
+        """The sizes of `data`, of the file at `path`; None where it was not read (`leftout.reading`)."""
         found = self.index.get(SIZES, key, Sizes.from_json)
         if found is None:
-            found = measure(outline(data, self.judging.form, row=row))
-            self.index.put(SIZES, key, found.to_json(), found)
+            with leftout.of(self.tree), leftout.reading(path, data):
+                found = measure(outline(data, self.judging.form, row=row))
+                self.index.put(SIZES, key, found.to_json(), found)
         return found
 
     def records(self) -> dict[int, list[Record]]:

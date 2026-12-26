@@ -1728,8 +1728,9 @@ HOOK_NOTICES = {"tessr: notice[squash]": 2, "tessr: notice[rewrite]": 2, ANCHOR_
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
 horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13); a ledger notice, two (ADR-2.2); a
 notice of a squash or of a rewritten work, two, but for `ONE_LINE_NOTICES`, and an Anchor's after it, one (ADR-6.2)."""
-ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}")
-"""The first words of the forms of a notice of two lines that name nothing to run, so have one."""
+ONE_LINE_NOTICES = ("tessr: notice[squash]: this squash lists", f"tessr: notice[rewrite]: {EACH_CHOICE}",
+                    "tessr: notice[unread]: ")
+"""The first words of the notices that name nothing to run, so have one line."""
 
 
 def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
@@ -1855,7 +1856,7 @@ def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int
     parents = read.text.split() if read.returncode == 0 else []
     if len(parents) != 3 or parents[0] != parents[2]:
         return EXIT_OK
-    captured = io.StringIO()
+    captured, payload = io.StringIO(), {}
     with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
         try:
             _, payload = reached().request("POST", "/v1/check", {"tree": "HEAD", "changed": False, "fetched": False,
@@ -1866,6 +1867,7 @@ def _post_merge(reached: Callable[[], Client], git: Git, colour: _Colour) -> int
             print(colour.errors(str(exc)), file=sys.stderr)
             code = exc.exit_code
     if code == EXIT_OK:
+        _notice_unread(payload, colour)
         return code
     print(captured.getvalue().rstrip("\n"))
     print(POST_MERGE_REFUSED)
@@ -1919,9 +1921,10 @@ def _judged_rewrite(reached: Callable[[], Client], tips: list[str], word: str, c
         judged = answer.get("judged") is True
     except (TesseraError, Uninstalled) as caught:
         exc = caught if isinstance(caught, TesseraError) else uninstalled(caught)
-        judged, errors, code = False, exc.to_json(), exc.exit_code
+        answer, judged, errors, code = {}, False, exc.to_json(), exc.exit_code
     if errors:
         print(colour.errors(rendered(errors, CHECK_SUGGESTS)))
+    _notice_unread(answer, colour)
     if judged:
         return answer, code
     for tip in tips:
@@ -5043,8 +5046,15 @@ def _reader_left(descriptor: int) -> None:
     os.close(devnull)
 
 
-def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, verbose: bool = False,
-           selection: _Selection | None = None, changed: bool = False, debt: bool = False) -> int:
+def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, *told: Any, **asked: Any) -> int:
+    """`_printed`, then what the answer says it leaves out (`_notice_unread`)."""
+    code = _printed(payload, command, as_json, colour, *told, **asked)
+    _notice_unread(payload, colour)
+    return code
+
+
+def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour, verbose: bool = False,
+             selection: _Selection | None = None, changed: bool = False, debt: bool = False) -> int:
     """`payload`, the answer to `command` (its path, `fix renumber`), printed: as JSON, a refusal on standard error, or
     its text, a stamped command's stamp in full under `verbose`, and `fix --plan`'s always (ADR-26.2.20); the exit
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
@@ -5377,14 +5387,25 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
 
 
 def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
-    """`notice[unread]` on standard error, one for each file a read's answer leaves out because a reader failed on it
-    (ADR-draft-32c1f8-13.2.5), after standard output is flushed."""
-    files = payload.get("unread", [])
+    """`notice[unread]` on standard error, after standard output is flushed (ADR-draft-32c1f8-13.2.5): one for each file
+    the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one, and the
+    count of the others."""
+    files = payload.get("unread_files", [])
     if files and not sys.stdout.closed:
         sys.stdout.flush()
-    for path in files:
-        print(f"tessr: {colour.err.notice('unread')}: {escaped(path)}: tessr failed to read this file, so this answer "
-              f"leaves it out\n{colour.err.next('tessr check', '  ')}", file=sys.stderr)
+    said = [f"{escaped(item['path'])}: {escaped(item['reason'])}; this answer leaves it out"
+            for item in files if item["commit"] is None]
+    older = [f"{escaped(item['path'])} at {item['commit'][:12]}: {escaped(item['reason'])}; what it would have shown is "
+             "not checked" for item in files if item["commit"] is not None]
+    said += older[:UNREAD_NAMED]
+    if len(older) > UNREAD_NAMED:
+        said.append(f"and {len(older) - UNREAD_NAMED} more (--json lists every one)")
+    for line in said:
+        print(f"tessr: {colour.err.notice('unread')}: {line}", file=sys.stderr)
+
+
+UNREAD_NAMED = 5
+"""How many older versions `notice[unread]` names."""
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
@@ -5713,7 +5734,6 @@ def _run(argv: list[str] | None) -> int:
         code = _print(payload, command, args.json, colour, command in (*STAMPED, *LISTED_BY_VERBOSE) and args.verbose,
                       _Selection.of(args, client.worktree, payload.get("clone")) if command == "check" else None,
                       changed=command == "check" and args.changed, debt=command == "check" and args.debt)
-        _notice_unread(payload, colour)
         _notice_hook(command, args, payload, client.worktree, colour)
         return code
     except (TesseraError, Uninstalled) as caught:

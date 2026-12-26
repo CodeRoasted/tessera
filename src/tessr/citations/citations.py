@@ -51,7 +51,7 @@ from ..foundation.numbers import number_of
 from ..foundation.scope import SCOPE
 from ..foundation.slug import DEFAULT_POLICY, slug_character
 from ..foundation.wire import canonical_json
-from ..registries.index import IN_FLIGHT
+from ..registries.index import IN_FLIGHT, UNREAD_NODES
 from . import directives as directing, scanpool
 from .directives import CITATION, LINK, Directive, Unread
 
@@ -989,7 +989,7 @@ def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str],
             continue
         data = full.read_bytes()
         if b"\0" not in data[:BINARY_PROBE]:
-            with leftout.refusing(path):
+            with leftout.refusing(path, data):
                 out.extend(scan_read(path, data, pattern))
     return out
 
@@ -1028,17 +1028,20 @@ line (0 without one), and each node label's declaration, `[address, line, first 
 line the span its label rule reads covers (ADR-4.2, ADR-7.2)."""
 
 
-def _declared_of(index, registry, path: str, data: bytes, entry_id: str, row) -> tuple[int, list[list]]:
+def _declared_of(index, registry, path: str, data: bytes, entry_id: str, row) -> tuple[int, list[list]] | None:
     """What the entry `entry_id` declares in `data`, its document's bytes or, given its heading `row`, the file's: the
     root title heading's line, and its node labels' spans under a declared form, located in the file. Under the default
-    form the line is read from the entry's address table, which the index keeps."""
+    form the line is read from the entry's address table, which the index keeps. None where the file was not read."""
     if registry.form is None:
-        return index.entry_addresses(registry, path, data, entry_id, None)["root"][7], []
+        read = index.entry_addresses(registry, path, data, entry_id, None)
+        return None if read is UNREAD_NODES else (read["root"][7], [])
     piece = data if row is None else data[row.start:row.end]
     shift = 0 if row is None else row.line - 1
-    table = node_table(piece, entry_id, registry.form, registry.slugs, row=row is not None)
-    labels = [[node.address, line + shift, start, end] for node in table.nodes for line, start, end in node.declared]
-    return (table.root.text_line + shift if table.root.text_line else 0), labels
+    with leftout.reading(path, piece):
+        table = node_table(piece, entry_id, registry.form, registry.slugs, row=row is not None)
+        labels = [[node.address, line + shift, start, end] for node in table.nodes for line, start, end in node.declared]
+        return (table.root.text_line + shift if table.root.text_line else 0), labels
+    return None
 
 
 def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str, Any]], objects: dict[str, str],
@@ -1057,12 +1060,10 @@ def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str,
         return path, entry_id, row.start if row is not None else 0
 
     def record(registry, path: str, entry_id: str, row, data: bytes) -> None:
-        with leftout.reading(path):
-            keep(registry, path, entry_id, row, *_declared_of(index, registry, path, data, entry_id, row))
-
-    def keep(registry, path: str, entry_id: str, row, line: int, labels: list[list]) -> None:
-        index.put("declarations", key(registry, path, entry_id, row), {"line": line, "labels": labels})
-        out[slot(path, entry_id, row)] = (line, labels)
+        found = _declared_of(index, registry, path, data, entry_id, row)
+        if found is not None:
+            index.put("declarations", key(registry, path, entry_id, row), {"line": found[0], "labels": found[1]})
+            out[slot(path, entry_id, row)] = found
 
     out: Declared = {}
     blob_misses: list[tuple[Any, str, str, Any]] = []
@@ -1086,9 +1087,9 @@ def _declaring_lines(git: Git, tree, index, documents: list[tuple[Any, str, str,
     read = tree.read_many(sorted({path for _, path, _, _ in unlisted})) if unlisted else {}
     for registry, path, entry_id, row in unlisted:
         data = read.get(path)
-        if data is not None:
-            with leftout.reading(path):
-                out[slot(path, entry_id, row)] = _declared_of(index, registry, path, data, entry_id, row)
+        found = _declared_of(index, registry, path, data, entry_id, row) if data is not None else None
+        if found is not None:
+            out[slot(path, entry_id, row)] = found
     return out
 
 
@@ -1217,6 +1218,7 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
     return kept, padded, sorted(removed.values(), key=lambda token: (token.path, token.line, token.start))
 
 
+@leftout.of_tree(1)
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
                    former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None,
                    between: Callable[[], None] | None = None, within: Collection[str] | None = None) -> CitationTable:
@@ -1312,7 +1314,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             if cached is not None:
                 records.update((path, cached) for path in sharing.pop(name))
 
-    left: dict[str, leftout.Failure] = {}
+    left: dict[str, tuple[leftout.Failure, bytes]] = {}
     while sharing:
         names = list(sharing)
         if between is not None:
@@ -1333,7 +1335,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             paths = sharing.pop(claimed)
             result = results[paths[0]]
             if isinstance(result, leftout.Failure):
-                left.update(dict.fromkeys(paths, result))
+                left.update((path, (result, unscanned[path])) for path in paths)
                 continue
             record, scope = result
             for path in paths:

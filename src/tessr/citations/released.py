@@ -13,11 +13,13 @@ choice (`choice_next`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable
 
 from ..config.config import DesiredState, Registry
 from ..documents.rows import LOCATOR_MARK
 from ..documents import address as grammar
+from ..foundation import leftout
 from ..foundation.errors import Diagnostic, fail
 from ..foundation.gitio import Git
 from ..registries import drafts, ledger
@@ -25,7 +27,7 @@ from ..registries import moves as moving
 from ..registries.entries import RELEASED, EntryState, Judgement, proven_path
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
-from ..registries.trees import Tree
+from ..registries.trees import Tree, holder
 from .citations import Citation, CitationTable, scan_bytes, token_pattern
 from .identity import STALE_NEXT, NodeFacts, node_facts
 
@@ -115,8 +117,11 @@ class Released:
             return None
         key = entry.row.blob
         if key not in self._nodes:
-            self._nodes[key] = {node.address: node for node in node_facts(self.git, self._blobs[key], entry.entry_id,
-                                                                            registry) or ()}
+            self._nodes[key] = {}
+            with leftout.reading(registry.repo_path(entry.row.locator), self._blobs[key], partial(
+                    holder, self.git, key, registry.path)):
+                self._nodes[key] = {node.address: node for node in node_facts(self.git, self._blobs[key], entry.entry_id,
+                                                                                registry) or ()}
         return self._nodes[key].get(address)
 
     def title(self, address: str) -> str | None:

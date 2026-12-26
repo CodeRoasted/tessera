@@ -21,7 +21,7 @@ from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDI
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
                                   unbound_error)
 from ..documents.markdown import split_lines
-from ..registries.index import DerivedIndex
+from ..registries.index import UNREAD_NODES, DerivedIndex
 from ..registries.names import NamesJudgement, entry_unbound, landed_global
 from ..registries.trees import WORKTREE, Tree
 
@@ -155,21 +155,22 @@ def root_title(entry_id: str, heading: str, former: tuple[str, ...] = ()) -> str
     return heading
 
 
+@leftout.of_tree(0)
 def hop_title(tree: Tree, index: DerivedIndex, registry: Registry, entry: EntryState, address: str) -> str | None:
     """The title of the node at `address` in the judged tree; None when the tree holds no document or row for it, or
     no node at that address."""
     data = tree.shown(entry.path) if entry.declares else None
     if data is None:
         return None
-    with leftout.reading(entry.path):
-        row = index.rows(data, registry).find(entry.key) if entry.key is not None else None
-        if entry.key is not None and row is None:
-            return None
-        table = index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
-        if address == entry.entry_id:
-            return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former)
-        return next((node[6] for node in table["nodes"] if node[0] == address), None)
-    return None
+    row = index.rows(data, registry).find(entry.key) if entry.key is not None else None
+    if entry.key is not None and row is None:
+        return None
+    table = index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
+    if table is UNREAD_NODES:
+        return None
+    if address == entry.entry_id:
+        return row.title if row is not None else root_title(entry.entry_id, table["root"][6], registry.former)
+    return next((node[6] for node in table["nodes"] if node[0] == address), None)
 
 
 def superseded_by(state: DesiredState, tree: Tree, index: DerivedIndex, judge: Callable[[Registry], Judgement],
@@ -572,6 +573,7 @@ def _resolve_global(state: DesiredState, tree: Tree, parsed: grammar.Address, ju
             "bytes": row["bytes"], "row": row["name"]}
 
 
+@leftout.of_tree(1)
 def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIndex,
             judge: Callable[[Registry], Judgement], reasons: Callable[[Any], dict[int, str]],
             releases: Callable[[Registry], dict[int, int]],
@@ -663,6 +665,8 @@ def _addressed(index: DerivedIndex, tree: Tree, registry: Registry, base: dict[s
     addressable node of the Entry, its own Address included."""
     entry_id, target = base["id"], base["address"]
     table = index.entry_addresses(registry, path, tree.shown(path), entry_id, key)
+    if table is UNREAD_NODES:
+        leftout.answering(path)
     if segmented and table["errors"]:
         errors = [Diagnostic(error["code"], f"{path}:{error['line']}:{error['column']}", error["message"],
                              error["expected"], error["found"], error["next"], path=path) for error in table["errors"]]
