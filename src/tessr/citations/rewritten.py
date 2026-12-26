@@ -330,38 +330,6 @@ class _Search:
     held: dict[tuple[str, Shape], list["_Held"]] = field(default_factory=dict)
     changed: dict[str, tuple[str, str, str]] = field(default_factory=dict)
     """By `_state`, each text O's own commits gave one of the files: the commit, the name and the path."""
-    whole: dict[tuple[str, str, Shape], list[_Line]] = field(default_factory=dict)
-    """By tip, name and shape, every line of the shape there, those older than O's own commits included."""
-
-    def credit_rows(self, names: dict[str, set[str]]) -> None:
-        """Credits to a merge of O's own the rows alike it wrote at their place (`_Works`), where blame gives them several
-        commits. A rebase drops that merge, so no commit of the judged tree's says what they meant. A row another commit
-        wrote keeps the commit blame names, as in the check of the merge, whose verdict this one is (ADR-6.2)."""
-        merges = {commit for commit, before in self.parents.items() if len(before) > 1}
-        due = [(place, at) for place, held in self.held.items() for at, item in enumerate(held)
-               if len({line.credited for line in item.lines}) > 1] if merges else []
-        if not due:
-            return
-        paths = {path for (path, _), _ in due}
-        states = {_state(commit, name): (commit, name, path)
-                  for commit, changed in self._changed(set().union(*(names[path] for path in paths)))
-                  for path in paths for name in sorted(names[path] & changed)}
-        read = self.git.read_objects([f"{commit}:{name}" for commit, name, _ in states.values()])
-        held_then = {state: found for state, (commit, name, _) in states.items()
-                     if (found := read[f"{commit}:{name}"]) is not None}
-        shaped = _shaped(self.table_of(BlobTree(self.git, {state: found[0] for state, found in held_then.items()}),
-                                       set(held_then)), {state: found[1] for state, found in held_then.items()}, held_then)
-        for (path, shape), at in due:
-            item = self.held[(path, shape)][at]
-            credited = {line.number: line.credited for line in item.lines}
-            works = _Works(self.git, self.parents, sorted(names[path]), {
-                **{state: shaped.get(state, {}).get(shape, []) for state, found in states.items() if found[2] == path},
-                item.state: [replace(line, credited=credited.get(line.number, ""))
-                             for line in self.whole[(item.tip, item.name, shape)]]})
-            wrote = {line.number: line.credited for line in works.written(item.state)}
-            self.held[(path, shape)][at] = replace(item, lines=[
-                replace(line, credited=wrote[line.number]) if wrote[line.number] in merges else line
-                for line in item.lines])
 
     def _named_before(self) -> None:
         """Adds the name each file has in each commit where O's own history leaves the judged tree's."""
@@ -627,8 +595,6 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
             out.names[path].add(name)
             for shape in ours[path].keys() & wrote.get(name, {}).keys():
                 search.held.setdefault((path, shape), []).append(_Held(tip, name, wrote[name][shape]))
-                search.whole[(tip, name, shape)] = shaped[name][shape]
-    search.credit_rows(out.names)
     cited: dict[tuple[str, int], list[Citation]] = {}
     for citation in table.citations:
         if citation.path in ours and _section(citation):
