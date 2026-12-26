@@ -15,7 +15,7 @@ Status: running
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `606a6a210`, frozen |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f0ffd8ab9` |
-| 3. Code of the gate | **accepted by its judge** at `cb4486c3e` with three small repairs in the new list; 2,881 tests green, one stored file to write again; these and three narrowed rules are the last commit | `--gate-repair` | `cb4486c3e` |
+| 3. Code of the gate | **accepted by its judge** at `cb4486c3e`; his three repairs and three narrowed rules built, 1,732 tests green; he looks at that one commit | `--gate-repair` | `e78a99b68` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
 | 6. Code of the stray copy | **accepted by its judge** at `abc993812`: 215 hostile values, 222 random histories in two looks, no number given twice; two printed lines and their tests are being closed | `--stray-repair` | `abc993812` |
