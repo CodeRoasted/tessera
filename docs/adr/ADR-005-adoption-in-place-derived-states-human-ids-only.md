@@ -618,7 +618,8 @@ guessing which file a vanished one became.
     never been given. Where that finding is a question, its adoption is never offered alone, since that would give the
     document a second number. A file that holds the recorded text of that number is offered the relink of the number in
     place of an adoption. In a tree that holds its document, moved or edited too, the number keeps its text and its
-    title.
+    title. The limits below name a page whose adoption is still offered alone there: one that no commit holds yet, moved
+    and changed too.
   - **Where a document should be.** An Entry's **home** is the path where the default branch's commit binds it, and its
     document is the text there. The place and the text of the record are read instead in three cases: another Entry's
     document stands at that home by the record, while the other's own home has lost it; the default branch does not hold
@@ -809,15 +810,34 @@ guessing which file a vanished one became.
     - a retired Entry's document adopted again under a new number, then exchanged and landed with no check: the branch
       is refused, and the default branch is not;
     - names changed again on a default branch that is red for a document renamed under a new text, its choice never
-      answered: the new text is taken for the Entry's document. So answer a red default branch first;
+      answered: the new text is taken for the Entry's document, and the document itself can be offered its adoption
+      alone, a second number. So answer a red default branch first, or run `tessr relink <id> <its document's path>`;
     - an exchange that lines of an earlier one answer, though nobody wrote them for it: the notice alone tells it;
     - an exchange made again while the landed lines of the first one are not recorded: the `next:` is to edit or delete
       them, and does not say that a new title in each file answers too;
     - an old line whose path holds a new text, while no file stands at its Entry's recorded path: the line takes that
       text for the Entry's document;
     - a new file at the path of a number given on a branch that has not landed, where nothing says that the file may be
-      another Entry's: it reads as that number's. A number given in this clone and retitled before its first commit
-      leaves the same tree. When both branches land, git's own merge conflicts at that path.
+      another Entry's: it reads as that number's, and a later change of names offers it that number's relink. Give the
+      file a name of its own, `git mv <path> <a new name>`, and adopt it there. A number given in this clone and
+      retitled before its first commit leaves the same tree. When both branches land, git's own merge conflicts at that
+      path;
+    - a page given a number, then moved and retitled before any commit holds it, or moved and edited where it has no
+      title or shares one. Nothing ties the file to its number, and its adoption is offered alone: it would give the
+      page a second number, and each Citation of the first would stay refused. Run `tessr relink <id> <path>` in its
+      place, or commit the page before it changes;
+    - two documents with no title, or with one title, exchanged with their lines, one of them edited, then exchanged
+      back with no line before `tessr sync` records those lines, the same one edited again. The branch is refused.
+      Landed all the same, the default branch passes with each number on the other document, and `sync` keeps it so.
+      Before the landing, delete the two lines. After it, exchange the two files on a branch and give each a new title;
+    - a move landed with no line, which git alone follows, then an exchange of that file with another, landed with no
+      check before `tessr sync` records the move. The two documents have no title, or one title, and one of them is
+      edited. The default branch is refused, but it can offer a `git mv` or a `tessr retire` in place of the two relinks
+      that the branch had. Run the `git mv`: the retirement would end a number whose document stands;
+    - a document with no title, or that shares one, whose names change twice, each change recorded by `tessr sync`, and
+      that is edited with the second. A branch that cited one of its sections before both, then merges the default
+      branch, can get one `E-CITE-IDENTITY` for a section that nobody edited. No number is wrong: `tessr fix confirm`
+      of that Address answers it.
   - **A File registry is outside this rule.** A row's key is its identity (UGD-9.5), so its `relink` lines are read one
     by one.
   - **The cost.** The record is read in one request for a Registry. It is kept in the Derived index under the Ledger's

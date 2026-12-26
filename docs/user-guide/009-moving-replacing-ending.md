@@ -71,6 +71,10 @@ tessr relink <id> <new path>
 The relink is a line of `.tessera/moves`, which you commit with your branch. Once the line is on your Default branch,
 `tessr sync` records it.
 
+Commit a page that you have just numbered before you move and retitle it. Until a commit holds the page, nothing ties
+the moved file to its number: `check` offers `tessr adopt` alone, which gives the page a second one. If you have moved
+it already, run the `tessr relink` above in its place. `tessr status <registry>` lists the first number as pending.
+
 To change a document's title, edit the title line of the file and keep its id. The file keeps its name; rename it too
 if you wish, in a commit of its own.
 
