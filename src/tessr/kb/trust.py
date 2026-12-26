@@ -22,7 +22,7 @@ from .refusal import quoted, refused
 from .container import Piece
 from .kbfolder import SUFFIX, files
 from .signature import fingerprint, public_key, verifies
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, in_next, key_in_next
 from ..foundation.scope import SCOPE_NAME
 
 SCHEMA = 1
@@ -103,12 +103,12 @@ class _Reading:
         for key in value:
             if key not in keys:
                 raise self.refuse(path + (key,), "the trust file's schema declares no such key",
-                                  "one of " + ", ".join(keys), f"key {key}", f"remove {key}")
+                                  "one of " + ", ".join(keys), f"key {key}", f"remove {in_next(key, 'the key named above')}")
         return value
 
     def wrong(self, path: tuple[str, ...], value: Any, expected: str) -> TesseraError:
         return self.refuse(path, "wrong type", expected, f"{type(value).__name__} {quoted(value)}"[:120],
-                           f"write {'.'.join(path)} as {expected}")
+                           f"write {'.'.join(map(key_in_next, path))} as {expected}")
 
     def typed(self, path: tuple[str, ...], value: Any, kind: type, expected: str) -> Any:
         if value is None:
@@ -130,7 +130,7 @@ def _team(reading: _Reading, name: str, value: Any) -> Team:
     table = reading.table(path, value, TEAM)
     if "key" not in table:
         raise reading.refuse(path, "the team pins no key", "key = \"ssh-ed25519 AAAA… <comment>\"", "no key",
-                             f"pin the team's OpenSSH Ed25519 public key under [teams.{name}]")
+                             f"pin the team's OpenSSH Ed25519 public key under [teams.{key_in_next(name)}]")
     line = reading.typed(path + ("key",), table["key"], str, "an OpenSSH public key line")
     try:
         key = public_key(line)
@@ -168,7 +168,7 @@ def _full_name(location: str, key: str) -> str:
         found = []
     exact = key + SUFFIX
     names = sorted(found, key=lambda name: (name != exact, name.encode("utf-8", "surrogateescape"))) or [exact]
-    return " or ".join(f'[files."{name}"]' for name in names)
+    return " or ".join(f'[files."{in_next(name, "<its name>", str)}"]' for name in names)
 
 
 def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
@@ -176,7 +176,7 @@ def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
     scope = reading.typed(path, value, str, "a string")
     if scope is not None and SCOPE_NAME.match(scope) is None:
         raise reading.refuse(path, "the rename is no scope", "lowercase letters and digits, with inner -, 1 to 64 "
-                             "characters", quoted(scope), f"write {'.'.join(path)} as a scope")
+                             "characters", quoted(scope), f"write {'.'.join(map(key_in_next, path))} as a scope")
     return scope
 
 
@@ -305,7 +305,7 @@ def publisher(trust: Trust, manifest_bytes: bytes, signature: bytes | None, scop
         scopes = trust.teams[verified[0]].scopes or ()
         raise refused("E-KB-SIGNATURE", where, f"the key of team {verified[0]} verifies the part, and its scopes leave "
                       "out the part's scope", "a scope among " + ", ".join(scopes), f"scope {scope}",
-                      f"add {scope} to teams.{verified[0]}.scopes, if that team may sign it")
+                      f"add {in_next(scope or '', 'its scope')} to teams.{key_in_next(verified[0])}.scopes, if that team may sign it")
     raise refused("E-KB-SIGNATURE", where, "no key the trust file pins verifies the part's signature", "a signature "
                   "of its manifest.json, namespace tessera-kb, by a pinned Ed25519 key", "a signature no pinned key "
                   "verifies", "pin the publisher's key in the trust file, or ask for the file signed again")

@@ -61,8 +61,9 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
-                                 declaration, escaped, fail, operand, from_folder, quoted, sent)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
+                                 branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next,
+                                 listed_in_next, literal, name_in_next, operand, quoted, sent, visible)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import hooksfolder, objectview, ownfiles
@@ -1130,10 +1131,10 @@ def _row_edit(judgement: naming_rows.NamesJudgement, name: str, by: str | None, 
         return None
     at = f"{declared.path}:{declared.line}"
     if not declared.primary:
-        return f'remove "{name}" from the aliases of its row at {at}'
+        return f'remove {name_in_next(name)} from the aliases of its row at {file_in_next(at)}'
     if by is not None:
-        return f'write "{by}" in place of "{name}" as the name of its row at {at}'
-    return f'write another active name of {entry_id} in place of "{name}" as the name of its row at {at}'
+        return f'write {name_in_next(by)} in place of {name_in_next(name)} as the name of its row at {file_in_next(at)}'
+    return f'write another active name of {entry_id} in place of {name_in_next(name)} as the name of its row at {file_in_next(at)}'
 
 
 def _keyed_prefixes(state: DesiredState) -> list[str]:
@@ -1152,10 +1153,10 @@ def _check_pairs(pairs: list[tuple[str, str]]) -> None:
         if source == target:
             raise fail("E-CLI-USAGE", source, "a pair to the same address renumbers nothing",
                        "a <to> other than <from>", f"{source}={target}",
-                       f"if the section at {source} is the same section renamed: tessr fix confirm {source}")
+                       f"if the section at {in_next(source, '<from>')} is the same section renamed: tessr fix confirm {operand(source)}")
         if source in seen:
             raise fail("E-CLI-USAGE", source, "two pairs name one <from>", "one pair per <from>", source,
-                       f"keep the one pair that says where {source} went")
+                       f"keep the one pair that says where {in_next(source, '<from>')} went")
         seen.add(source)
 
 
@@ -1219,9 +1220,9 @@ def _undelivered(entry_id: str, path: str, data: bytes, refused: OSError, row: b
     first = data.split(b"\n", 1)[0].decode("utf-8").rstrip("\r")
     return fail(
         "E-MINT-WRITE", path, f"{entry_id} is granted, and {path} could not be written",
-        f'in {path}, the row "{first}"' if row else f'a file at {path} whose first line is "{first}"', said(refused),
-        f"fix the cause, then write the row expected above in {path} by hand" if row
-        else f"fix the cause, then write {path} by hand with the first line expected above")
+        f"in {path}, the row {literal(first)}" if row else f"a file at {path} whose first line is {literal(first)}", said(refused),
+        f"fix the cause, then write the row expected above in {file_in_next(path)} by hand" if row
+        else f"fix the cause, then write {file_in_next(path)} by hand with the first line expected above")
 
 
 def _section_left(line: str, moved: dict[str, str]) -> str:
@@ -1433,7 +1434,7 @@ def _declaring_rows(viewed: ledger.LedgerHead, judgement: naming_rows.NamesJudge
                     and any(declared.name == written for declared in row.names)), None)
         if row is None:
             raise fail("E-ADOPT-MISSING", member, "no declaring row writes this name",
-                       f"a row of {path} whose name or aliases cell holds \"{written}\"", "no such row",
+                       f"a row of {path} whose name or aliases cell holds {literal(written)}", "no such row",
                        "name a row as <declaring file>#<one of its names>")
         out.append((member, row))
     return out
@@ -1877,7 +1878,7 @@ class _Landings:
                           {registry.key: {number}})
         if granted in found.stated[number]:
             return f"if it is a record written by hand, {entry} is its number: {brought(f'tessr resolve {entry}')}"
-        relink = f"tessr relink {entry} {operand(self._landed_at(registry, found, number))} --now"
+        relink = suggested("tessr relink", [entry, self._landed_at(registry, found, number)], "--now")
         return f"if it is a record written by hand, give it its number: {brought(relink)}"
 
 
@@ -2702,7 +2703,7 @@ class Service:
                 undeclared.append({"registry": key, "ref": ledger.ledger_ref(key), "ledger": head,
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
-                                   "next": f"tessr ledger purge {escaped(operand(key))}" if withdrawal == converge.EMPTY else None})
+                                   "next": f"tessr ledger purge {visible(operand(key))}" if withdrawal == converge.EMPTY else None})
         debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
@@ -4599,7 +4600,7 @@ class Service:
             except TesseraError as exc:
                 raise fail("E-CONFIRM-STATE", address, "the address does not resolve in the working tree",
                            "an address that resolves, with citations refused E-CITE-IDENTITY or E-CITE-HISTORY",
-                           exc.diagnostics[0].code, f"rewrite it to the section's new address: tessr fix renumber --plan {address}=<its new address>") from exc
+                           exc.diagnostics[0].code, f"rewrite it to the section's new address: tessr fix renumber --plan {operand(address)}=<its new address>") from exc
             report = report if report is not None else self._identity(state, heads, tree)
             records = sorted({movesfile.Confirmation(address, verdict.broken_from, verdict.broken_to,
                                                      verdict.broken_body)
@@ -4616,7 +4617,7 @@ class Service:
             for record in records:
                 clash = next((line for line, move in held.keyed_lines() if movesfile.clashes(record, move)), None)
                 if clash is not None:
-                    raise _moves_conflict(clash.number, address, f'{address} titled "{record.target_title}"',
+                    raise _moves_conflict(clash.number, address, f'{address} titled {literal(record.target_title)}',
                                           "confirm")
             taken.append((address, registry, records))
         lines = [record.line() for _, _, records in taken for record in records]
@@ -5080,7 +5081,7 @@ class Service:
         held = committed(head)
         if attributes.block_lines(current) != attributes.block_lines(held):
             if current != attributes.written(held, files)[0]:
-                return f"commit {name}, then land it on {state.default_branch}"
+                return f"commit {name}, then land it on {branch_in_next(state.default_branch)}"
             return self._named_next(state, [name], attributes.MESSAGE, landed=False, holding=name)
         landed = attributes.block_lines(committed(state.coordinate)) == attributes.block_lines(held)
         return self._named_next(state, [], attributes.MESSAGE, landed=landed, holding=name)
@@ -5713,7 +5714,7 @@ class Service:
         if not files:
             citing = sorted({item.path for item in padded}, key=lambda path: path.encode("utf-8", "surrogateescape"))
             return (f"if they cite another numbering kept elsewhere, add the files that cite them to citations.history "
-                    f"in {REGISTRIES_FILE} ({', '.join(citing)}), then mint again: {again}")
+                    f"in {REGISTRIES_FILE} ({listed_in_next(citing, 'file')}), then mint again: {again}")
         outside = [path for path in files if (posixpath.dirname(path) or ROOT) != reg.path]
         folders = {posixpath.dirname(path) or ROOT for path in outside}
         home = reg.path
@@ -5723,8 +5724,8 @@ class Service:
             home = folders.pop()
             steps = [f"tessr registry move {operand(reg.key)} {flagged('--path', home)}"]
         else:
-            move = renaming(all(path in indexed for path in outside), " ".join(operand(path) for path in outside))
-            steps = [f"mkdir -p {operand(reg.path)} && {move} {operand(reg.path)}/"] if outside else []
+            move = renaming(all(path in indexed for path in outside), [*outside, Blank(f"{operand(reg.path)}/")])
+            steps = [f"{suggested('mkdir -p', [reg.path])} && {move}"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         index = landings.changes(self.git)
         standing = {reg.repo_path(posixpath.basename(path)) if path in outside and home == reg.path else path: path
@@ -5873,7 +5874,7 @@ class Service:
             missing = registry.column if header is None else registry.aliases
             raise fail("E-MINT-NO-TABLE", target, "the declaring file holds no table to write the row into",
                        f"a table whose header holds the column {missing}", "no such table" if data else "no file",
-                       f"write the table's header row and delimiter row in {target}, then mint; no number was allocated")
+                       f"write the table's header row and delimiter row in {file_in_next(target)}, then mint; no number was allocated")
         previews, coordinate = self._previews(judging, reading.tree, judgement, wanted)
         if plan_only:
             self._refuse_floors(state, [registry])
@@ -5963,7 +5964,7 @@ class Service:
             if not unbound:
                 numbers = sorted({viewed.binding(declared.name).number for declared in row.names})
                 raise fail("E-ADOPT-KNOWN", member, f"every name of the row is bound to {registry.entry_id(numbers[0])}",
-                           "a row holding a name no ledger row binds", ", ".join(f'"{d.name}"' for d in row.names),
+                           "a row holding a name no ledger row binds", ", ".join(literal(d.name) for d in row.names),
                            "nothing to do: the row's names are bound")
             refusals = naming_rows.shape_refusals(unbound, judging.prefixes(), member)
             if refusals:
@@ -6094,7 +6095,7 @@ class Service:
             row = next((row for row in rows if any(declared.name == written for declared in row.names)), None)
             if row is None:
                 raise fail("E-ADOPT-MISSING", member, "no registry the configuration declares holds this name",
-                           f"a registry whose names hold \"{written}\"", "no such registry",
+                           f"a registry whose names hold {literal(written)}", "no such registry",
                            f"name a registry as {REGISTRIES_FILE}#<one of its names>")
             chosen.append((member, row))
         whole = any("#" not in member for member in members)
@@ -6262,7 +6263,7 @@ class Service:
         if header is None:
             raise fail("E-MINT-NO-TABLE", path, f"the declaring file holds no table{owned}",
                        f"a table whose header holds the column {registry.column}", "no such table",
-                       f"write the table's header row and delimiter row in {path}, then write the row by hand")
+                       f"write the table's header row and delimiter row in {file_in_next(path)}, then write the row by hand")
         _, line = header
         terminator = rowform.line_terminator(data, line)
         full = self.worktree / path
@@ -6364,7 +6365,7 @@ class Service:
             raise fail("E-MINT-NO-TABLE", reg.path, "the registry's file holds no row table",
                        f"a table whose header holds the column {form.column}",
                        "no file" if data is None else "no such table",
-                       f"write the table's header row and delimiter row in {reg.path}, then mint")
+                       f"write the table's header row and delimiter row in {file_in_next(reg.path)}, then mint")
         names, _ = header
         if form.key == rowform.TEXT_KEY:
             key = rowform.row_text_key(title, reg.slugs)
@@ -6405,7 +6406,7 @@ class Service:
         if reg.rows.on == rowform.HEADING and not reads("Title"):
             raise fail("E-FORM-ROWS", reg.path, "a row appended to the file would be read as no entry; nothing is granted",
                        "a file whose last block is closed", "a code fence, a comment or an HTML block still open at its "
-                       "end", f"close it at the end of {reg.path}, then mint again")
+                       "end", f"close it at the end of {file_in_next(reg.path)}, then mint again")
         raise fail("E-MINT-TITLE", "title", "the title is not acceptable",
                    f"a title whose row {reg.path} reads back as an entry", f"{sent(title)}, whose row states no title",
                    "write markup as code, or pass a title in plain words")
@@ -6479,7 +6480,7 @@ class Service:
         if header is None:
             raise fail("E-MINT-NO-TABLE", reg.path, f"the registry's file holds no row table{owned}",
                        f"a table whose header holds the column {form.column}", "no such table",
-                       f"write the table's header row and delimiter row in {reg.path}")
+                       f"write the table's header row and delimiter row in {file_in_next(reg.path)}")
         names, line = header
         key = entry_id if form.key == rowform.ID_KEY else rowform.row_text_key(title, reg.slugs)
         row = rowform.table_row_bytes(form, names, entry_id, title, rowform.line_terminator(data, line))
@@ -7360,7 +7361,7 @@ class Service:
                 other, record = clash
                 section = isinstance(record, movesfile.SectionMove)
                 raise _moves_conflict(other.number, record.source if section else record.address,
-                                      f'{record.target if section else record.address} titled "{record.target_title}"',
+                                      f'{record.target if section else record.address} titled {literal(record.target_title)}',
                                       verb)
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
@@ -7909,7 +7910,7 @@ class Service:
         if oversized is not None:
             raise oversized
         misread = None if grant.path is not None else _misread_error(grant.registry, path, number,
-                                 f"change the title in the first line of {grant.draft.path}, then sync again: tessr sync")
+                                 f"change the title in the first line of {file_in_next(grant.draft.path)}, then sync again: tessr sync")
         if misread is not None:
             raise misread
         others = [other for other in tree.folded(grant.registry.path).collisions(path) if other != grant.draft.path]
@@ -7917,13 +7918,13 @@ class Service:
             raise fail("E-SYNC-CONFLICT", path, f"a file equal to the final path of {grant.name}, {final}, under case "
                        f"folding and NFC holds it; nothing of {grant.registry.key} is granted",
                        "no file equal to the final path under full case folding and NFC (UGD-16.1)", ", ".join(others),
-                       f"move {others[0]} away, then sync again: tessr sync")
+                       f"move {file_in_next(others[0])} away, then sync again: tessr sync")
         full = self.worktree / path
         if path != grant.draft.path and os.path.lexists(full) \
                 and (fresh or self._left_by_a_stop(state, tree, grant.draft, final, path) is None):
             raise fail("E-SYNC-CONFLICT", path, f"another file holds the final path of {grant.name}, {final}; nothing "
                        f"of {grant.registry.key} is granted", "no file at the final path", "an existing file",
-                       f"move {path} away, then sync again: tessr sync")
+                       f"move {file_in_next(path)} away, then sync again: tessr sync")
 
     def _another_final_refusal(self, grant: _Grant, head: ledger.LedgerHead, tree: Tree) -> None:
         """Refuse `E-SYNC-CONFLICT` a new number for the draft file of `grant` where the `map` of `head` gives its id a
@@ -7949,9 +7950,10 @@ class Service:
             again = "validate again: tessr draft stop --plan" if movesfile.VALIDATING.get() else "sync again: tessr sync"
             raise fail("E-SYNC-CONFLICT", path, f"{grant.name} was given {registry.declared_form(final)} under another title, "
                        f"and no commit holds this file: it is that draft, retitled since, or another document; nothing of "
-                       f"{registry.key} is granted", f'this file committed, or {grant.draft.path} titled "{title}"',
-                       f'an uncommitted file, and the title "{grant.title}"',
-                       f"if {path} is another document, commit it; if it is the same one, give {grant.draft.path} back the "
+                       f"{registry.key} is granted", f'this file committed, or {grant.draft.path} titled {literal(title)}',
+                       f"an uncommitted file, and the title {literal(grant.title)}",
+                       f"if {file_in_next(path)} is another document, commit it; if it is the same one, give "
+                       f"{in_next(grant.draft.path, 'the draft named above')} back the "
                        f"title expected above, and change the title once it has its number; then {again}")
 
     def _left_by_a_stop(self, state: DesiredState, tree: Tree, draft: drafts.Draft, final: str, path: str) -> bytes | None:
@@ -8324,8 +8326,8 @@ class Service:
             what = "it" if changed else f"the commit that changes {REGISTRIES_FILE}"
             lead = f"commit the change to {REGISTRIES_FILE} and " if changed else ""
             return lead + landings.land(what, remote, branch, then, said)
-        landing = (f"push the commit that changes {REGISTRIES_FILE} to {remote} {branch}" if not changed else
-                   f"commit the change to {REGISTRIES_FILE}" + (f" and push it to {remote} {branch}" if remote else ""))
+        landing = (f"push the commit that changes {REGISTRIES_FILE} to {in_next(remote, 'the remote')} {branch_in_next(branch)}" if not changed else
+                   f"commit the change to {REGISTRIES_FILE}" + (f" and push it to {in_next(remote, 'the remote')} {branch_in_next(branch)}" if remote else ""))
         return f"{landing}, {said}: {then}"
 
     def _drafted_locators(self, state: DesiredState, registry: Registry) -> dict[str, str]:
@@ -8834,7 +8836,7 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, self._view(state), tree)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
-                                           f" {operand(path)}")
+                                           f" {file_operand(path)}")
         if former is not None:
             raise former
         registry, number = self._entry(state, entry_id)
@@ -8894,7 +8896,7 @@ class Service:
         row = head.row(number) if head is not None else None
         if row is not None and converge.landed_instead(self.git, self.index, state, registry, row, path):
             return STOP_PLAN
-        return f"tessr relink {operand(entry_id)} {operand(path)}"
+        return suggested("tessr relink", [entry_id, path])
 
     def _relink_bound(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead | None, number: int,
                       path: str) -> None:
@@ -8912,8 +8914,8 @@ class Service:
         raise fail("E-RELINK-BOUND", identifier, f"{state.default_ref} binds {identifier} at {at}, so a locator "
                    "recorded now would leave it pending there", f"an Entry {state.default_ref} binds at no file, or "
                    "the relink drafted", f"{identifier} bound at {at}",
-                   f"relink it without --now, and land its line with the move: tessr relink {identifier} "
-                   f"{operand(path)}")
+                   f"relink it without --now, and land its line with the move: "
+                   f"{suggested('tessr relink', [identifier, path])}")
 
     def retire(self, entry_id: str, reason: str, by: str | None = None, release: bool = False,
                plan_only: bool = False, force: bool = False, now: bool = False) -> dict[str, Any]:
@@ -9131,8 +9133,8 @@ class Service:
         if by is not None and release:
             raise fail("E-CLI-USAGE", "--by", "a release names no successor: a released span is never rewritten",
                        "--by or --release, not both", f'--by "{by}" beside --release',
-                       f"retire it by {quoted(by)} now: tessr retire --name {quoted(name)} --by {quoted(by)}; then "
-                       f'release it, once the working tree declares only "{by}": tessr retire --name {quoted(name)} '
+                       f"retire it by {name_in_next(by)} now: tessr retire --name {quoted(name)} --by {quoted(by)}; then "
+                       f'release it, once the working tree declares only {name_in_next(by)}: tessr retire --name {quoted(name)} '
                        "--release")
         if plan_only and now:
             raise fail("E-CLI-USAGE", "--now", "--plan writes nothing and --now writes the ledger at once",
@@ -9285,7 +9287,7 @@ class Service:
                            "meanwhile, so the validation binds nothing", f'"{line.successor}" bound by no Ledger row, '
                            f"or bound to {registry.entry_id(renamed.number)}",
                            f'"{line.successor}" bound to {registry.entry_id(successor.number)}',
-                           f'name another successor, in this line and in the row of "{line.key}"',
+                           f'name another successor, in this line and in the row of {name_in_next(line.key)}',
                            path=movesfile.MOVES_FILE)
             if successor is None:
                 wanted.append({"path": movesfile.MOVES_FILE, "row": line.line.number,
@@ -9373,7 +9375,7 @@ class Service:
                     f'the working tree still declares "{name}" at {where}: a release lands with the commit that '
                     "removes it", f'a working tree no declaring row or registry of which holds "{name}"',
                     f'"{name}" declared at {where}',
-                    f'delete "{name}" from its declaration at {where}, then release it, then commit')
+                    f'delete {name_in_next(name)} from its declaration at {file_in_next(where)}, then release it, then commit')
 
     def _release_plan(self, state: DesiredState, judgement: naming_rows.NamesJudgement, held: CitationTable,
                       left: CitationTable, name: str, successor: str, act: str) -> tuple[naming.Preview, dict[str, Any]]:
@@ -9862,7 +9864,9 @@ class Service:
                 full = self.worktree / relocated.get(path, path)
                 write_atomic(full, rewrite(full.read_bytes(), moving.edits(links, path)),
                              mode=stat.S_IMODE(full.stat().st_mode))
-            self.git.check("add", "--", *configs, *[relocated.get(path, path) for path in edited])
+            added = [*configs, *(relocated.get(path, path) for path in edited)]
+            self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
+                           input_bytes="\0".join(added).encode("utf-8", "surrogateescape"))
         written = [] if plan_only else [*[move.target for move in planned], *configs,
                                         *[path for path in edited if path not in moved_from]]
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
@@ -10110,10 +10114,13 @@ class Service:
                              dirty)
 
     def _dirty(self, paths: list[str]) -> set[str]:
-        """The paths among `paths` that git reports untracked, staged or changed in the working tree, as `git status`
-        names them."""
-        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *paths).stdout
-        return {record[3:].decode("utf-8", "surrogateescape") for record in out.split(b"\0") if len(record) > 3}
+        """The paths among `paths` that git reports untracked, staged or changed in the working tree."""
+        return self._stated().keys() & set(paths)
+
+    def _stated(self) -> dict[str, bytes]:
+        """The two letters of each path `git status` names. It is given no path (`Git.indexed`)."""
+        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").stdout
+        return {record[3:].decode("utf-8", "surrogateescape"): record[:2] for record in out.split(b"\0") if len(record) > 3}
 
     def _marked(self, paths: list[str]) -> dict[str, list[str]]:
         """The files among `paths` that stand in the working tree marked `--assume-unchanged`, which `git ls-files -v`
@@ -10133,10 +10140,8 @@ class Service:
         untracked, changed or deleted since they were staged; none when `paths` is empty."""
         if not paths:
             return set()
-        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--",
-                             *sorted(paths)).stdout
-        return {record[3:].decode("utf-8", "surrogateescape") for record in out.split(b"\0")
-                if len(record) > 3 and record[1:2] != b" "}
+        stated = self._stated()
+        return {path for path in paths if path in stated and stated[path][1:] != b" "}
 
     def _refuse_dirty(self, paths: list[str], then: str, plan_only: bool = False) -> TesseraError | None:
         """`E-REWRITE-DIRTY` when a file of `paths` that a write would change holds uncommitted changes, which `git
@@ -10613,8 +10618,7 @@ class Service:
         reports = []
         for found in groups:
             moved = declaring.numbered_names(found)
-            indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
-                "ls-files", "-z", "--cached", "--", *moved).stdout.split(b"\0") if record}
+            indexed = self.git.indexed(moved)
             reports.append({"path": "", "registry": None, "declared": False, "reason": ROOT_REASON,
                             "numbered": found.numbered, "prefix": found.prefix, "files": moved,
                             "command": declaring.move_command(found, all(name in indexed for name in moved))})
@@ -11776,7 +11780,7 @@ class Service:
         raise fail("E-DECLARE-PATH", path, "the file holds no column that names the global registry's rows", expected,
                    held, f"if a table there names its rows in another column: "
                    f"{declaration(path, '--global', '--column <header>')}; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
-                   f"to {path}")
+                   f"to {file_in_next(path)}")
 
     def _declare_debt(self, text: str, table: str, key: str, path: str, rerun: str, typed: str, plan_only: bool,
                       outcomes: dict[str, list[str]], answers: list[str] | None, held: bool, branch: str,
@@ -12165,7 +12169,7 @@ class Service:
         if commit is None:
             raise fail("E-CLI-USAGE", "<commit>", "the horizon names no commit of this clone", "a revision git resolves",
                        quoted(revision), "name a first-parent commit of the default branch: git log --first-parent "
-                       f"--format=%H {state.default_ref}")
+                       f"--format=%H {operand(state.default_ref)}")
         raw = ownfiles.held(self.worktree, REGISTRIES_FILE).decode("utf-8")
         ending = detect.line_ending(raw)
         text = detect.as_lf(raw, ending)
@@ -12558,7 +12562,7 @@ class Service:
             remedy = landings.after_operation(index, remedy)
         else:
             keeping = "" if free or registry.kind != "directory" else ", keeping the work that stands there"
-            remedy = f"commit {found.entry_id}'s document at {path}{keeping}, {landing}"
+            remedy = f"commit {found.entry_id}'s document at {file_in_next(path)}{keeping}, {landing}"
         raise fail("E-RESTORE-UNBOUND", found.entry_id, f"{state.default_ref} holds no document of {found.entry_id} at "
                    f"{path} or at a path it followed, so the restored entry would bind nothing",
                    f"its document at {path} on {state.default_branch}", "no such file", remedy)
@@ -12580,7 +12584,7 @@ class Service:
                      else f"tessr ledger restore {found.entry_id}")
             raise fail("E-RESTORE-TREE", f"{found.registry.key}#{first}", f'your working tree declares no row of '
                        f'"{first}", so the restored name would cite nowhere', f'a row declaring "{first}"',
-                       "no such row", f'put back the row that declares "{first}" in {where}, then plan the restore '
+                       "no such row", f'put back the row that declares {name_in_next(first)} in {file_in_next(where)}, then plan the restore '
                        f"again: {asked} --plan")
         after_head = replace(found.head, rows=tuple(found.rows()), superseded=found.superseded(),
                              names=found.bindings(default))
@@ -12738,7 +12742,7 @@ class Service:
         if landed.returncode not in (0, 1):
             raise fail("E-GIT", "git diff", "comparing the default branch's files with HEAD's failed",
                        "exit status 0 or 1", f"exit status {landed.returncode}: {landed.text.strip()}",
-                       f"check that {state.default_ref} and HEAD exist in this clone")
+                       f"check that {in_next(state.default_ref, 'the default branch')} and HEAD exist in this clone")
         return self._named_next(state, [], AGENTS_COMMIT, landed=landed.returncode == 0, holding="them")
 
     def _named_next(self, state: DesiredState, pending: list[str], message: str, landed: bool,

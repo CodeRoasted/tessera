@@ -251,10 +251,7 @@ class Clear:
         return states
 
     def _tracked(self, paths: list[str]) -> set[str]:
-        if not paths:
-            return set()
-        listed = self.git.check("ls-files", "-z", "--", *paths).stdout
-        return {name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name}
+        return self.git.indexed(paths) if paths else set()
 
     def _read(self, relative: str) -> str | None:
         return ownfiles.text(self.worktree, relative)
@@ -748,9 +745,9 @@ class Clear:
         if state.local_mode:
             steps = [f"git update-ref {operand(name)} {oid} ''" for name, oid in whole]
         else:
-            steps = [" ".join([f"git push {state.remote}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
+            steps = [" ".join([f"git push {operand(state.remote)}", *(operand(f"{oid}:{name}") for name, oid in whole)])] if whole else []
         if revert:
-            steps += [revert, *([] if state.local_mode else [f"git push {state.remote} {state.default_branch}"])]
+            steps += [revert, *([] if state.local_mode else [f"git push {operand(state.remote)} {operand(state.default_branch)}"])]
         return " && ".join([*steps, *(command for command in low.values() if command.isprintable())]) or None
 
     def _remote_part(self, plan: Plan) -> None:

@@ -21,7 +21,7 @@ from itertools import islice
 from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, branch_in_next, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
@@ -920,7 +920,7 @@ class Allocator:
                      f"a HEAD naming {target}, which the remote does not hold" if not resolved else
                      f"a HEAD naming {target}, which is no branch")
             raise fail("E-CONFIG-SOURCE", ref, f"the remote {remote} names no branch it holds as its default branch",
-                       expected, found, f"if the remote is on a hosting service: make {branch} its default branch in the service's "
+                       expected, found, f"if the remote is on a hosting service: make {branch_in_next(branch)} its default branch in the service's "
                        f"settings; if it is a bare repository: git -C <its path> symbolic-ref HEAD "
                        f"refs/heads/{operand(branch)}")
         named = target.removeprefix("refs/heads/")
@@ -1626,7 +1626,7 @@ class Allocator:
             return "converge again: tessr setup converge"
         prefix = f"{RESET_PREFIX}{registry}/"
         parts = ["the registry is published"]
-        pushes = [f"git push {operand(self.remote)} {mine[name]}:{name}" for name in mine if name in missing and read[name] is None]
+        pushes = [f"git push {operand(self.remote)} {operand(f'{mine[name]}:{name}')}" for name in mine if name in missing and read[name] is None]
         if pushes:
             parts.append("; to publish its reset refs too, run " + "; ".join(pushes))
         items: dict[str, tuple[str, str]] = {}

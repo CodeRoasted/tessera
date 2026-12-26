@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from .. import API_VERSION, product_version, quantity
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, in_next, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.runtime import (CLONE_ID_FILE, Runtime, lock_holder_step, log_holder_step,
@@ -454,7 +454,8 @@ def chosen(found: Located | Below, cwd: Path) -> Located:
         names = named_clones(found.clones)
         raise fail("E-ROOT-CLONES", str(cwd), f"this folder is no Tessera clone, and {len(found.clones)} lie below it: "
                    "none is chosen", "one Tessera clone below this folder", names,
-                   f"run the command inside the clone it is about, one of: {names}")
+                   "run the command inside the clone it is about, one of: "
+                   + named_clones([in_next(clone, "<its folder>", str) for clone in found.clones]))
     if found.top is None:
         raise _no_repository(cwd)
     return Located(found.top, git_dir=found.git_dir)

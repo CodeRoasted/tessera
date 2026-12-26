@@ -17,7 +17,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, key_in_next, operand, quoted
 from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, changes, commit as commit_line, after_operation, folder_documents, free, land,
                                   literal, uncommitted)
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
@@ -498,7 +498,7 @@ class SchemaValidator:
             return f"move {key} into [{dotted(path + ('storage',))}]: a registry's storage is its storage table"
         if path == () and key == "storage":
             return "move each storage.<key> entry to [registries.<key>.storage]"
-        return f"remove {key} from {self._section(path)}"
+        return f"remove {in_next(key, 'the key named above')} from {self._section(path)}"
 
 
 # -- parsing --------------------------------------------------------------------------
@@ -568,7 +568,8 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and registries is not None:
         prefix = glob.get("prefix", GLOBAL_PREFIX)
         key = glob.get("key", GLOBAL_KEY)
-        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items()) if isinstance(decl, dict)}
+        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items())
+                  if isinstance(decl, dict) and isinstance(decl.get("prefix"), str)}
         if isinstance(prefix, str) and prefix in owners and f"{REGISTRIES_FILE}#global.prefix" not in flagged:
             sem(REGISTRIES_FILE, ("global", "prefix"), "S1", "prefix already used by a registry",
                 "a prefix unique across the registries and the global registry",
@@ -614,7 +615,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "a storage at the repository root holds every markdown file of the repository",
                         'candidates = "named" beside path = ".", so that only the files the template names are '
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
-                        f'set candidates = "named" in [registries.{key}.storage]')
+                        f'set candidates = "named" in [registries.{key_in_next(key)}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
         for index, (key, path, kind) in enumerate(paths):
             for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
@@ -638,7 +639,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "a path disjoint from every other storage path",
                         f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
                         f"{describe(other_path)}",
-                        f"give each registry its own directory, or have {dotted(('registries', outer))} hold only the "
+                        f"give each registry its own directory, or have registries.{key_in_next(outer)} hold only the "
                         'files its template names: candidates = "named" in its storage table' if every
                         else "give each registry its own directory, neither inside the other")
 
@@ -722,7 +723,7 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
                        for other, where in folders.items() if other != key and _holds(path, written, where, holders[other])]
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
-                               f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
+                               f"{where}", f"remove it from include in [registries.{key_in_next(key)}.storage]", rule,
                                path=REGISTRIES_FILE)
                     for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
     return out
@@ -894,7 +895,7 @@ def _default_branch_rule(reg: dict[str, Any] | None, flagged: set[str]) -> list[
                            "no key default_branch beside a non-empty allocator.remote",
                            f"default_branch = {describe(project['default_branch'])}",
                            f"remove project.default_branch from [project]: in remote mode the default branch is the "
-                           f"branch {head_ref(remote)} names", "additionalProperties", path=REGISTRIES_FILE)]
+                           f"branch {head_in_next(remote)} names", "additionalProperties", path=REGISTRIES_FILE)]
     return []
 
 
@@ -926,18 +927,18 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
             elif kind == DIRECTORY and rows is not None:
                 sem(REGISTRIES_FILE, ("registries", key, "rows"), "S6", "a directory registry declares a row form",
                     "no rows table on a directory registry", "a rows table",
-                    f'remove [registries.{key}.rows], or set registries.{key}.storage.kind = "file"')
+                    f'remove [registries.{key_in_next(key)}.rows], or set registries.{key_in_next(key)}.storage.kind = "file"')
             if kind == FILE:
                 for name in ("file_name", "exclude", "candidates", "include"):
                     if name in where:
                         sem(REGISTRIES_FILE, _storage_path(key, name), "S5", f"`{name}` is set on a file storage",
                             "file_name, exclude, candidates and include on directory storages only", f"key `{name}`",
-                            f"remove `{name}` from [registries.{key}.storage]")
+                            f"remove `{name}` from [registries.{key_in_next(key)}.storage]")
                 if "reused" in decl:
                     sem(REGISTRIES_FILE, ("registries", key, "reused"), "S5",
                         "a reused table is set on a file registry, whose rows have no history read",
                         "reused on directory registries only", "a reused table",
-                        f"remove [registries.{key}.reused]")
+                        f"remove [registries.{key_in_next(key)}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
                 patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
                 for index, listed in enumerate(where["include"]):
@@ -948,21 +949,21 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                             "a path include lists is one exclude leaves out",
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
-                            f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
-        if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
+                            f"remove it from include, or the pattern from exclude, in [registries.{key_in_next(key)}.storage]")
+        if isinstance(rows, dict) and isinstance(rows.get("on"), str) and rows["on"] in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
                 if name != "on" and name not in ROW_KEYS[on]:
                     sem(REGISTRIES_FILE, ("registries", key, "rows", name), "S9",
                         f"`{name}` is not a key of a row form on {on}s",
                         "one of " + ", ".join(f"`{allowed}`" for allowed in ROW_KEYS[on]), f"key `{name}`",
-                        f"remove `{name}` from [registries.{key}.rows]")
+                        f"remove `{key_in_next(name)}` from [registries.{key_in_next(key)}.rows]")
             required = ("level",) if on == HEADING else ("column", "key")
             for name in required:
                 if name not in rows:
                     sem(REGISTRIES_FILE, ("registries", key, "rows", name), "S9",
                         f"a row form on {on}s lacks `{name}`", f"key `{name}`", "nothing",
-                        f"add `{name}` to [registries.{key}.rows]")
+                        f"add `{name}` to [registries.{key_in_next(key)}.rows]")
             if on == TABLE and rows.get("key") == ID_KEY and "title_column" not in rows:
                 sem(REGISTRIES_FILE, ("registries", key, "rows", "title_column"), "S9",
                     'a table row form keyed by id names no title column', "key `title_column`", "nothing",
@@ -974,7 +975,7 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
             if on == TABLE and "document" in decl:
                 sem(REGISTRIES_FILE, ("registries", key, "document"), "S9",
                     "a registry of table rows declares a document form", "no document table",
-                    "a document table", f"remove [registries.{key}.document]: nothing inside a table row is addressable")
+                    "a document table", f"remove [registries.{key_in_next(key)}.document]: nothing inside a table row is addressable")
     return out
 
 
@@ -1019,7 +1020,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
         if "max_age" in decl and not temporary and lifetime_known:
             sem(base + ("max_age",), "S11", "`max_age` is set on a durable registry", 'lifetime = "temporary"',
                 f"lifetime {describe(decl.get('lifetime', DURABLE))}",
-                f'remove `max_age`, or set registries.{key}.lifetime = "temporary": a durable entry is never closed')
+                f'remove `max_age`, or set registries.{key_in_next(key)}.lifetime = "temporary": a durable entry is never closed')
         shape = decl.get("shape")
         if not isinstance(shape, dict):
             continue
@@ -1034,7 +1035,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                        "additionalProperties" if name in SECTION_CAP_KEYS else "S12",
                        f"`{name}` is set on the shape of a registry of table rows",
                        "one of " + ", ".join(f"`{allowed}`" for allowed in TABLE_ROW_SHAPE_KEYS), f"key `{name}`",
-                       f"remove `{name}`: a table row is one node with no inside")
+                       f"remove `{key_in_next(name)}`: a table row is one node with no inside")
         cited_from = shape.get("cited_from")
         if isinstance(cited_from, list):
             for index, name in enumerate(cited_from):
@@ -1056,7 +1057,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                 if "title" not in section and "label" not in section:
                     report("E-CONFIG-SCHEMA", path, "required", "a section names neither a title nor a label",
                            "key title, key label, or both", "neither",
-                           f"add title or label to {dotted(path)}")
+                           f"add title or label to registries.{key_in_next(key)}.shape.sections[{index}]")
                 for name in ("title", "label"):
                     value = section.get(name)
                     if not isinstance(value, str):
@@ -1074,7 +1075,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                     sem(path + ("label",), "S13", "no heading label rule of the document form admits this label",
                         "a label a heading label rule of the registry's document form reads"
                         + (f" (shapes: {', '.join(sorted(labels))})" if labels else " (the form declares none)"),
-                        describe(label), f"declare a heading label rule under [registries.{key}.document] whose shape "
+                        describe(label), f"declare a heading label rule under [registries.{key_in_next(key)}.document] whose shape "
                         "admits it, or match the section by `title` alone")
         fields = shape.get("fields")
         if isinstance(fields, list):
@@ -1125,7 +1126,7 @@ def _heading_label_shapes(document: Any) -> set[str]:
     if not isinstance(labels, list):
         return set()
     return {rule["shape"] for rule in labels if isinstance(rule, dict) and rule.get("on") == "heading"
-            and rule.get("shape") in SHAPES}
+            and isinstance(rule.get("shape"), str) and rule["shape"] in SHAPES}
 
 
 def _sort_key(diag: Diagnostic) -> tuple:
@@ -1396,8 +1397,16 @@ class Registry:
     def _markdown(self, path: str) -> bool:
         """A markdown file under the storage path, not excluded, whose path the ledger's `entries` line can represent:
         no tab and no line break."""
-        return (self.contains(path) and path.endswith(CANDIDATE_SUFFIX) and not self.excluded(self.locator(path))
-                and not any(char in path for char in _UNREPRESENTABLE))
+        return self._judged(path) and not any(char in path for char in _UNREPRESENTABLE)
+
+    def _judged(self, path: str) -> bool:
+        return self.contains(path) and path.endswith(CANDIDATE_SUFFIX) and not self.excluded(self.locator(path))
+
+    def unrecordable(self, path: str) -> bool:
+        """Whether `path` would be a candidate but for its name, which no line of the ledger holds: `check` says so, since a
+        document that no reader takes would pass unseen."""
+        return (self._judged(path) and not self._markdown(path) and not self.never_entry(path)
+                and (not self.named or self.template_names(path) or self.included(path)))
 
     def _document(self, path: str) -> bool:
         """A candidate, a draft included: a markdown file under the storage path, not excluded,
@@ -1905,11 +1914,12 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     for error in errors:
         if error.location == f"{REGISTRIES_FILE}#project.default_branch" and remote:
             error = replace(error, next=f"remove project.default_branch from [project] in the same commit: in remote "
-                                        f"mode the default branch is the branch {head_ref(remote)} names")
+                                        f"mode the default branch is the branch {head_in_next(remote)} names")
         elif error.location == f"{REGISTRIES_FILE}#project" and "default_branch" in error.message and not remote:
             error = replace(error, location=f"{REGISTRIES_FILE}#project.default_branch",
-                            next=f'to move to remote {name}, set allocator.remote = "{name}" in the same commit; to '
-                                 f'stay in Local mode, restore default_branch = "{pointers[0]}" under [project]')
+                            next=f"to move to remote {_remote_in_next(name)}, set allocator.remote = "
+                                 f"{_remote_in_next(name, quoted)} in the same commit; to stay in Local mode, restore "
+                                 f"default_branch = {branch_in_next(str(pointers[0]), quoted)} under [project]")
         out.append(error)
     return out
 
@@ -1956,6 +1966,10 @@ def validate_worktree(git: Git) -> DesiredState:
 def head_ref(remote: str) -> str:
     """The ref where a clone records `remote`'s HEAD, which names the remote's default branch."""
     return f"refs/remotes/{remote}/HEAD"
+
+
+def head_in_next(remote: str) -> str:
+    return in_next(head_ref(remote), "the remote's HEAD")
 
 
 def set_head_next(remote: str) -> str:
@@ -2116,12 +2130,17 @@ def remote_empty(git: Git, remote: str) -> bool:
                                                                      read_as_cloned(git, remote))
 
 
+def _remote_in_next(remote: str, form: Callable[[str], str] | None = None) -> str:
+    return in_next(remote, "the remote named above", form)
+
+
 def missing_remote_next(remote: str, configured: tuple[str, ...]) -> str:
     """The `next:` of a clone that has no remote named `remote`, the one the configuration names: the configuration is
     the repository's, so the clone's remote takes that name, by a rename when the clone has one remote under another
     name, else by adding it; never an edit of `allocator.remote`, which every other clone reads."""
     if len(configured) == 1:
-        return (f"this clone names its remote {configured[0]}, and the configuration names it {remote}: git remote "
+        return (f"this clone names its remote {_remote_in_next(configured[0])}, and the configuration names it "
+                f"{_remote_in_next(remote)}: git remote "
                 f"rename {operand(configured[0])} {operand(remote)}")
     return f"add the remote the configuration names: git remote add {operand(remote)} <url>"
 
@@ -2203,8 +2222,8 @@ def asked_head(git: Git, remote: str) -> str | None:
         raise DefaultUnlocated(Diagnostic(
             "E-CONFIG-SOURCE", head_ref(remote), f"the clone records no HEAD for the remote {remote}, which names its "
             f"default branch{why}", f"a symbolic ref to a branch under refs/remotes/{remote}/", asked,
-            f"once {remote} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} <branch>, "
-            f"<branch> the branch {remote}'s HEAD names"), remote)
+            f"once {_remote_in_next(remote)} answers: {set_head_next(remote)}; offline: git remote set-head {operand(remote)} <branch>, "
+            f"<branch> the branch {_remote_in_next(remote)}'s HEAD names"), remote)
     if asked.head is None:
         return None
     target = source_ref(asked.head, remote)
@@ -2497,12 +2516,12 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
         # it since leaves the record stale.
         if remote != "" and remote_empty(git, remote):
             empty = fail("E-CONFIG-SOURCE", ref, "the remote holds no commit yet", "a commit", "nothing",
-                         first_landing(git, remote, branch) or f"commit the configuration on {branch}, then push it")
+                         first_landing(git, remote, branch) or f"commit the configuration on {branch_in_next(branch)}, then push it")
             raise DesiredAbsent(empty.diagnostics[0], branch, None)
         if remote != "":
             raise stale_record(remote, branch)
         absent = fail("E-CONFIG-SOURCE", ref, "the default branch is absent", "a commit", "nothing",
-                      first_landing(git, remote, branch) or f"commit the configuration on {branch}")
+                      first_landing(git, remote, branch) or f"commit the configuration on {branch_in_next(branch)}")
         unborn = git.run("symbolic-ref", "--quiet", "HEAD").text.strip() == ref and git.resolve("HEAD") is None
         raise DesiredAbsent(absent.diagnostics[0], branch, None) if unborn else absent
     return ref, commit, branch, remote
@@ -2649,10 +2668,10 @@ def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":
-        return (f"if you are moving to remote {remote}, change allocator.remote and remove project.default_branch in "
+        return (f"if you are moving to remote {_remote_in_next(remote)}, change allocator.remote and remove project.default_branch in "
                 f"one commit; to undo the change, {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
-            f"{describe(branch)} in one commit; to undo the change, {undo}")
+            f"{branch_in_next(branch, quoted)} in one commit; to undo the change, {undo}")
 
 
 def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,

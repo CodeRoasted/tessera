@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import heapq
 import mmap
 import ntpath
 import os
@@ -15,7 +16,7 @@ import struct
 import subprocess
 import threading
 import zlib
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, cached_property
@@ -23,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, NamedTuple, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal, operand
-from .runtime import Runtime, read_bytes, remove, remove_tree, write_atomic
+from .runtime import Runtime, read_bytes, read_regular, remove, remove_tree, write_atomic
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
@@ -1389,6 +1390,12 @@ class Git:
         with scratch_directory() as views:
             yield self._derived(views=Path(views))
 
+    def indexed(self, paths: Iterable[str]) -> set[str]:
+        """Those of `paths`, from the root, that the index holds. Git lists every file: names whose number a branch decides
+        never stand on a command line, whose length the system bounds, and none is a pattern."""
+        listed = self.check("ls-files", "-z", "--cached").stdout.split(b"\0")
+        return {path.decode("utf-8", "surrogateescape") for path in listed if path}.intersection(paths)
+
     def refs(self, prefix: str, *more: str) -> dict[str, str]:
         """Every ref under `prefix` and each of `more`, by full name, in one `git for-each-ref`; within a plan that
         reads the remote (`overlaid`), each ref it read in place of the clone's."""
@@ -1543,14 +1550,18 @@ class Git:
 
     def stored(self, names: list[str]) -> set[str]:
         """Those of the object names `names` whose object this store holds (ADR-29.2.5): a question of its own, whose no
-        is an answer. It fetches nothing, and serves the request alone. No object is read this way: a reader of one asks
+        is an answer. It fetches nothing, and serves the request alone. A reader of an object that must be there asks
         `objects`."""
+        return {name for name, item in zip(names, self.stored_objects(names)) if item is not None}
+
+    def stored_objects(self, names: list[str]) -> list[Found | None]:
+        """The object of each of `names`, None where this store does not hold it, as `stored` asks."""
         if not names:
-            return set()
+            return []
         scope = _SCOPE.get()
         if scope is None:
-            return serve(lambda: self.stored(names))
-        return {name for name, item in zip(names, scope.reader(self).ask(names)) if item is not None}
+            return serve(lambda: self.stored_objects(names))
+        return scope.reader(self).ask(names)
 
     def has_commit(self, oid: str) -> bool:
         """Whether this store holds the commit `oid` (`stored`)."""
@@ -1635,10 +1646,10 @@ class Git:
     def hashed(self, paths: list[str], read: Callable[[str], bytes], write: tuple[str, ...] = ()) -> dict[str, str]:
         """The blob id `hash-object` (with `write`, `("-w",)` or nothing) gives each working-tree file of `paths`: by its
         path in one `--stdin-paths` batch, or from its bytes, `read(path)`, by `--stdin --path=<path>`, for a path one
-        line of that batch cannot carry (`_path_line`), and for every path when git cannot open one of them
+        line of that batch cannot carry (`path_line`), and for every path when git cannot open one of them
         (`docs/nul.md` on Windows, whose git takes it for the device NUL; a file gone since its read)."""
         oids: dict[str, str] = {}
-        listed = [path for path in paths if _path_line(path)]
+        listed = [path for path in paths if path_line(path)]
         if listed:
             names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
             batch = self.run("hash-object", *write, "--stdin-paths", input_bytes=names)
@@ -1837,6 +1848,8 @@ class Git:
         return oid
 
 
+MOST_WORKS = 32
+"""The most heads of a squash that are judged, each at the cost of git processes of its own."""
 APPLYING = ("CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 """What stands in the git directory while git applies commits, and writes in `MERGE_MSG` the message of the one it
 applies."""
@@ -1846,97 +1859,145 @@ _LISTED = re.compile(rb"^commit ([0-9a-f]{40}|[0-9a-f]{64})$", re.MULTILINE)
 @dataclass(frozen=True)
 class Squash:
     """A squash git staged and nobody committed yet: `tips`, the heads of the commits it lists, `absent`, those the clone
-    does not hold, and `kept`, whether its author keeps the lines as written."""
+    does not hold, `kept`, whether its author keeps the lines as written, and `works`, how many heads it lists where they
+    are more than `MOST_WORKS`: `tips` is then empty."""
 
     tips: list[str]
     absent: list[str]
     kept: bool
+    works: int = 0
 
 
 def squash_waiting(git: Git) -> Squash | None:
     """The squash not yet committed in this worktree: `SQUASH_MSG`, which git removes at the commit, or the same text
     under `MERGE_MSG`, by which the author keeps the lines as written; None when no squash stands, a merge is in
     progress, or git itself writes `MERGE_MSG` (`APPLYING`). These files are the worktree's own, so no process asks git
-    where they are."""
+    where they are. A commit listed that is a parent of another is no head, so what git is asked for does not grow with the
+    commits of a branch."""
     folder = git.git_dir()
     if (folder / "MERGE_HEAD").is_file():
         return None
-    text = read_private(folder / "SQUASH_MSG")
+    text = read_message(folder / "SQUASH_MSG")
     kept = text is None
     if text is None:
-        text = None if any((folder / name).exists() for name in APPLYING) else read_private(folder / "MERGE_MSG")
+        text = None if any((folder / name).exists() for name in APPLYING) else read_message(folder / "MERGE_MSG")
     if text is None or text.split(b"\n", 1)[0] != SQUASHED:
         return None
-    listed = [commit.decode("ascii") for commit in _LISTED.findall(text)]
-    there = git.stored([f"{commit}^{{commit}}" for commit in listed])
-    held = [commit for commit in listed if f"{commit}^{{commit}}" in there]
-    return Squash(git.heads(held), [commit for commit in listed if commit not in set(held)], kept)
+    listed = [commit.decode("ascii") for commit in dict.fromkeys(_LISTED.findall(text))]
+    held, absent = serve(lambda: _listed_parents(git, listed))
+    parents = {parent for before in held.values() for parent in before}
+    heads = [commit for commit in held if commit not in parents]
+    if len(heads) > MOST_WORKS:
+        return Squash([], absent, kept, len(heads))
+    return Squash(git.heads(heads), absent, kept)
+
+
+def _listed_parents(git: Git, listed: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """The parents of each commit of `listed`, whose text a stranger may have written, and those the clone does not hold: from
+    its header, else from git, one commit at a time, so that no more than one message is ever held."""
+    files = StoredCommits(git.objects_dir().parent)
+    held, absent = {}, []
+    for commit in listed:
+        parents = files.parents(commit)
+        if parents is None:
+            [found] = git.stored_objects([f"{commit}^{{commit}}"])
+            if found is None:
+                absent.append(commit)
+                continue
+            commit, parents = found[0], git.parents(found)
+        held[commit] = parents
+    return held, absent
 
 
 class StoredCommits:
     """The commits of a clone read from its own files, with no process: a loose object, or one of a pack its version-2
     index names, whole or as a delta, all documented formats. What it cannot read so, a commit of an alternate or that
-    is absent, it does not know (None), and its caller asks git."""
+    is absent, it does not know (None), and its caller asks git. Of a commit it reads the header alone, whatever the size of
+    its message; a commit whose date says nothing has its parents all the same."""
 
     STEPS = 1000
     """The most commits `holds` reads."""
     SKEW = 86400
-    """How many seconds a commit may be dated before its parent, clocks differing, and `holds` still read past it."""
+    """How many seconds a commit may be dated before its parent, clocks differing, and a reading that dates end still go
+    past it."""
+    CHAIN = 50
+    """The longest chain of deltas read: the most that git writes unless it is told otherwise."""
     _COMMIT, _BY_OFFSET, _BY_NAME = 1, 6, 7
     _LARGE = 1 << 31
-    _PARENT = re.compile(rb"^parent ([0-9a-f]+)$", re.MULTILINE)
-    _DATE = re.compile(rb"^committer .*> (\d+) ", re.MULTILINE)
+    _PARENTS = re.compile(rb"tree [0-9a-f]+\n((?:parent [0-9a-f]+\n)*)")
+    _DATE = re.compile(rb"^committer .*> (\d{1,18}) ", re.MULTILINE)
 
     def __init__(self, common: Path):
         """`common`: the clone's git directory, which its worktrees share."""
         self.objects = common / "objects"
         self._packs: list[tuple[Path, mmap.mmap]] | None = None
-        self._known: dict[str, tuple[list[str], int] | None] = {}
+        self._known: dict[str, tuple[list[str], int | None] | None] = {}
 
     def parents(self, commit: str) -> list[str] | None:
         read = self._read(commit)
         return None if read is None else read[0]
 
-    def _read(self, commit: str) -> tuple[list[str], int] | None:
-        """The parents of a commit and the second it was made; None where it cannot be read."""
+    def _read(self, commit: str) -> tuple[list[str], int | None] | None:
+        """The parents of a commit and the second it was made, None where its date is no number a clock gives; None where the
+        commit cannot be read."""
         if commit not in self._known:
             try:
                 data = self._loose(commit) or self._packed(commit)
             except (OSError, ValueError, zlib.error, struct.error, IndexError):
                 data = None
-            head = b"" if data is None else data.split(b"\n\n", 1)[0]
-            made = self._DATE.search(head)
-            self._known[commit] = None if made is None else (
-                [parent.decode("ascii") for parent in self._PARENT.findall(head)], int(made.group(1)))
+            head = b"" if data is None else data.partition(b"\n\n")[0] + b"\n"
+            found, made = self._PARENTS.match(head), self._DATE.search(head)
+            self._known[commit] = None if found is None else (
+                found.group(1).decode("ascii").split()[1::2], None if made is None else int(made.group(1)))
         return self._known[commit]
 
-    def holds(self, commit: str, ancestor: str) -> bool | None:
-        """Whether `ancestor`, another commit, is an ancestor of `commit`: False where each commit back to the date of
-        `ancestor` is read and none is it; None where one cannot be read, or after `STEPS`."""
+    def holds(self, commit: str, ancestor: str, dated: bool = False) -> bool | None:
+        """Whether `ancestor`, another commit, is an ancestor of `commit`, the newest commits read first: False where every
+        ancestor is read and none is it; None where one cannot be read, or after `STEPS`. `dated`, for a caller to whom a
+        wrong False only adds a notice: False too where each commit back to the date of `ancestor` is read, though a date
+        proves nothing."""
         sought = self._read(ancestor)
         if sought is None:
             return None
-        seen, asked, unread = {commit}, [commit], False
-        for at in range(self.STEPS):
-            if at == len(asked):
+        since = sought[1] if dated else None
+        seen, asked, unread = {commit}, [(0, 0, commit)], False
+        while len(seen) <= self.STEPS:
+            if not asked:
                 return None if unread else False
-            read = self._read(asked[at])
+            read = self._read(heapq.heappop(asked)[2])
             if read is None:
                 unread = True
                 continue
             if ancestor in read[0]:
                 return True
-            if read[1] + self.SKEW < sought[1]:
+            if since is not None and read[1] is not None and read[1] + self.SKEW < since:
                 continue
             for parent in read[0]:
                 if parent not in seen:
                     seen.add(parent)
-                    asked.append(parent)
+                    of = self._read(parent)
+                    heapq.heappush(asked, (0 if of is None or of[1] is None else -of[1], len(seen), parent))
         return None
 
     def _loose(self, commit: str) -> bytes | None:
         path = self.objects / commit[:2] / commit[2:]
-        return zlib.decompress(path.read_bytes()) if path.is_file() else None
+        if not path.is_file():
+            return None
+        with path.open("rb") as file:
+            kind, _, data = self._inflated(file, header=True).partition(b"\0")
+        return data if kind.startswith(b"commit ") else None
+
+    @staticmethod
+    def _inflated(file: BinaryIO, header: bool) -> bytes:
+        """What the compressed bytes at the place of `file` hold; with `header`, no more than its first empty line needs."""
+        reader, parts, end = zlib.decompressobj(), [], b""
+        while not reader.eof and (read := file.read(4096)):
+            part = reader.decompress(read)
+            parts.append(part)
+            if header and b"\n\n" in end + part:
+                break
+            end = part[-1:] or end
+        return b"".join(parts)
 
     def _packed(self, commit: str) -> bytes | None:
         if self._packs is None:
@@ -1955,8 +2016,25 @@ class StoredCommits:
         return None
 
     def _entry(self, pack: BinaryIO, index: mmap.mmap, at: int, size: int) -> bytes | None:
-        """The commit a pack holds at the offset `at`, whose object names are of `size` bytes; None for another
-        object."""
+        """The commit a pack holds at the offset `at`, whose object names are of `size` bytes, its header at least; None for
+        another object, or past `CHAIN` deltas."""
+        deltas: list[bytes] = []
+        while len(deltas) <= self.CHAIN:
+            kind, base = self._opened(pack, index, at, size)
+            if kind == self._COMMIT:
+                data = self._inflated(pack, header=not deltas)
+                for delta in reversed(deltas):
+                    data = self._patched(data, delta)
+                return data
+            if base is None:
+                return None
+            deltas.append(self._inflated(pack, header=False))
+            at = base
+        return None
+
+    def _opened(self, pack: BinaryIO, index: mmap.mmap, at: int, size: int) -> tuple[int, int | None]:
+        """The kind of the entry at the offset `at`, and where the object stands that it is a delta of, None for no delta;
+        `pack` is then at its compressed bytes."""
         pack.seek(at)
         byte = pack.read(1)[0]
         kind = byte >> 4 & 7
@@ -1972,15 +2050,7 @@ class StoredCommits:
             base = at - back
         elif kind == self._BY_NAME:
             base = self._offset(index, pack.read(size))
-        if kind != self._COMMIT and base is None:
-            return None
-        reader, data = zlib.decompressobj(), b""
-        while not reader.eof and (read := pack.read(4096)):
-            data += reader.decompress(read)
-        if base is None:
-            return data
-        whole = self._entry(pack, index, base, size)
-        return None if whole is None else self._patched(whole, data)
+        return kind, base
 
     @staticmethod
     def _patched(base: bytes, delta: bytes) -> bytes:
@@ -2119,6 +2189,32 @@ def read_private(path: Path) -> bytes | None:
                                   str(exc), f"make it a file that you can read: {operand(str(path))}")) from exc
 
 
+def read_message(path: Path) -> bytes | None:
+    """The bytes of `path`, a file in which git keeps the text of a commit not made yet; None where nothing stands there. The
+    one reader of `SQUASH_MSG` and `MERGE_MSG`: it follows no link there and waits for no writer, and what is no ordinary
+    file is refused."""
+    found = ""
+    try:
+        data = read_regular(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        data, found = None, str(exc)
+    if data is not None:
+        return data
+    try:
+        found = _STANDING.get(stat.S_IFMT(os.lstat(path).st_mode), found or "a device")
+    except OSError as exc:
+        found = found or str(exc)
+    raise _refused(Diagnostic("E-GIT", str(path), "a file of the git directory cannot be read", "its bytes", found,
+                              f"make it a file that you can read: {operand(str(path))}"))
+
+
+_STANDING = {stat.S_IFLNK: "a symbolic link", stat.S_IFDIR: "a folder", stat.S_IFIFO: "a named pipe",
+             stat.S_IFSOCK: "a socket", stat.S_IFBLK: "a device", stat.S_IFCHR: "a device"}
+"""What stands in the place of an ordinary file, as a refusal names it."""
+
+
 @contextmanager
 def scratch_directory() -> Iterator[str]:
     """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
@@ -2186,7 +2282,7 @@ def _batchable(question: str) -> bool:
     return "\n" not in question and not question.endswith("\r")
 
 
-def _path_line(path: str) -> bool:
+def path_line(path: str) -> bool:
     """Whether one line of `git hash-object --stdin-paths` carries `path`: it reads a line up to its line feed, drops a
     trailing carriage return and C-unquotes a line that opens with `"`, so such a path would name another file, whose
     bytes it would hash. A path it cannot carry is hashed by its own `hash-object --stdin --path=<path>`."""

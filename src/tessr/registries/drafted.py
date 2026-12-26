@@ -32,7 +32,7 @@ from dataclasses import dataclass, field, replace
 
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents.address import parse as parse_address
-from ..foundation.errors import Diagnostic
+from ..foundation.errors import Diagnostic, literal, name_in_next
 from ..foundation.gitio import Git
 from ..foundation.wire import FETCH_NEXT, above_view
 from . import ledger
@@ -143,7 +143,7 @@ class Overlay:
                 "E-MOVES-CONFLICT", movesfile.located(line.line.number),
                 f"{_named(line)} is given two acts at generation {line.generation} by two lines, so neither is read",
                 "one act per generation", f"{_act_text(line)} here, another at line {numbers}",
-                f"keep the one line that says what becomes of {_named(line)}: {movesfile.MOVES_NEXT}",
+                f"keep the one line that says what becomes of {line.key if line.scope == 'entry' else name_in_next(line.key)}: {movesfile.MOVES_NEXT}",
                 path=movesfile.MOVES_FILE)))
         for line in self.unknown:
             out.append((line.line.number, Diagnostic(
@@ -177,7 +177,7 @@ def _never(entry_id: str, whose: str = "") -> Refusal:
 
 
 def _named(line: Drafted) -> str:
-    return line.key if line.scope == "entry" else f'"{line.key}"'
+    return line.key if line.scope == "entry" else literal(line.key)
 
 
 def _act_text(line: Drafted) -> str:

@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, fail, in_next, operand, renaming
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -96,8 +96,8 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         second = sorted(duplicates.items())[0][1][1]
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
-                                 "if both are records, rename one to a name stating no number: git mv "
-                                 f"{operand(second)} <new path>; if one is not: exclude it in "
+                                 "if both are records, rename one to a name stating no number: "
+                                 f"{renaming(True, [second, Blank('<new path>')])}; if one is not: exclude it in "
                                  f"registries.{registry.key}.storage.exclude"))
     if errors:
         raise TesseraError(errors if len(errors) > 1 else errors[0])
@@ -772,8 +772,8 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
                     f"the registry {owner}, no longer declared, whose ledger {ledger.ledger_ref(owner)} granted its ids")
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
-                    f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
-                    f"tessr ledger purge {owner} --plan; if something does: choose another prefix", path=NOWHERE)
+                    f"if it is that registry: declare it again in {in_next(owner, 'its table', lambda _: str(guard.table))}; if nothing cites that ledger's ids: "
+                    f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "
                 f"{ledger.ledger_ref(owner)} granted its ids under it",

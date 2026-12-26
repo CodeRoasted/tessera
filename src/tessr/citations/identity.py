@@ -45,7 +45,7 @@ from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
 from ..documents.rows import LOCATOR_MARK, TABLE
-from ..foundation.errors import NOWHERE, Diagnostic, fail
+from ..foundation.errors import NOWHERE, Diagnostic, fail, literal, title_in_next
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
 from ..registries.entries import EntryState, Judgement, judge
@@ -631,10 +631,9 @@ class Attributor:
 
     def _touched(self, last: str, tip: str) -> set[str]:
         """Files touched by any commit of the range, against any parent, both sides of a rename."""
-        out = self.git.check("log", "--diff-merges=separate", "--name-only", "--no-renames", "-z", "--format=",
+        out = self.git.check("log", "--diff-merges=separate", "--raw", "--no-renames", "-z", "--format=",
                              f"{last}..{tip}").stdout
-        return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
-                if token.strip(b"\n")}
+        return {record.path for record in parse_raw(out)}
 
     def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None, tips: tuple[str, ...],
                 keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
@@ -1730,7 +1729,7 @@ def _in_bytes(paths: set[str]) -> list[str]:
 
 
 def _quote(title: str | None) -> str:
-    return f'"{title}"'
+    return literal(str(title))
 
 
 class CitationJudge:
@@ -2757,7 +2756,7 @@ class CitationJudge:
                 return Verdict(citation, RESOLVES, held.title, held.title)
             return self._verdict(citation, boundary, entry, origin, sections)
         holds = f"{address} holds {_quote(held.title)}" if held is not None else f"{address} holds no section"
-        choice = (f"if it meant {_quote(held.title)}: tessr fix confirm {address}; else cite the section it meant"
+        choice = (f"if it meant {title_in_next(held.title, f'what {address} holds there')}: tessr fix confirm {address}; else cite the section it meant"
                   if held is not None else "cite the section it meant")
         written = f"{address} was written at commit {attribution[:12]}"
         if boundary == TREE:

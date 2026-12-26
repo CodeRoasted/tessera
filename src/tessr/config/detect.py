@@ -28,7 +28,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, measure, own_texts,
                                 section_name)
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError, fail, literal
 from . import wildmatch
 from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
                      states_foreign)
@@ -1502,7 +1502,7 @@ def _shared(entries: list[ShapeEntry], sections: tuple[SectionRule, ...]) -> str
             if not heading.direct or nfc(heading.title) not in titles:
                 continue
             if nfc(heading.title) in held:
-                return f'two sections share the title "{heading.title}"'
+                return f'two sections share the title {literal(heading.title)}'
             held.add(nfc(heading.title))
     return None
 

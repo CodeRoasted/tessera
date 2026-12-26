@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .errors import visible
 from .wire import NAMED_CLONES, SEARCHED
 
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
@@ -113,7 +114,7 @@ def item_line(item: dict[str, Any]) -> str:
         parts.append(f'"{item["title"]}"')
     if item.get("why"):
         parts.append(f"({item['why']})")
-    return "- " + " ".join(part for part in parts if part)
+    return "- " + visible(" ".join(part for part in parts if part))
 
 
 def _not_shown(count: int) -> str:
@@ -210,7 +211,7 @@ def _line(matches: list[dict[str, Any]], shown: dict[int, str], groups: dict[str
         parts.append("not resolved: " + ", ".join(unresolved))
     if partial is not None:
         parts.append(PARTIAL_PARTS[partial])
-    return "tessr: " + "; ".join(parts)
+    return "tessr: " + visible("; ".join(parts))
 
 
 def declared_unresolved(items: list[dict[str, Any]]) -> list[str]:
@@ -308,6 +309,8 @@ def session_output(clones: list[str] | None, remote: str | None = None) -> dict[
     named, so the note stays within `MAX_BYTES`; the notice holds at most `NOTICE_BYTES`, the one clone's name cut
     further until it fits. `remote`, given for the one clone, names the remote its session's fetch fetches from
     (ADR-22.2.5): the fetch's note follows the folder's after one space, and the notice joins both (`_reading`)."""
+    clones = None if clones is None else [visible(clone) for clone in clones]
+    remote = None if remote is None else visible(remote)
     if clones is None:
         context = ("tessr: this folder is no Tessera clone, and the search for one below it stopped at "
                    f"{SEARCHED} entries. tessr and its MCP door read none here: run tessr inside the project's clone.")
