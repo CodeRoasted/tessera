@@ -44,9 +44,9 @@ with no setting; it changes by a measurement (RUL-201)."""
 MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
+"""The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
 DRAFTS: ContextVar[bool] = ContextVar("drafts", default=False)
 """Whether the command that runs takes `--provisional`, which the refusal of a remote that does not answer then names."""
-"""The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
 
 
 def nobody_told() -> None:
