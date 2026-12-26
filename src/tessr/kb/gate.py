@@ -9,7 +9,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from functools import cached_property, lru_cache
+from functools import cached_property
 from string import ascii_lowercase, ascii_uppercase
 from typing import Any
 from urllib.parse import unquote
@@ -34,7 +34,6 @@ RUN, LETTER = re.compile(rf"[0-9A-Za-z{character_class('LdNo')}]+"), re.compile(
 ASCII_WORD = re.compile(r"[0-9A-Za-z]+")
 BEYOND_ASCII = re.compile(r"[^\x00-\x7f]+")
 LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
-composed = lru_cache(4096)(nfc)
 
 
 @dataclass(frozen=True)
@@ -75,7 +74,11 @@ def decoded(read: Traced) -> Traced:
         if after.text == read.text:
             break
         read = after
-    return read if read.text.isascii() else read.sub(FORMAT, "").sub(COMPOSED, composed)
+    if read.text.isascii():
+        return read
+    read = read.sub(FORMAT, "")
+    composed = {run: nfc(run) for run in {*COMPOSED.findall(read.text)}}
+    return read if all(run == after for run, after in composed.items()) else read.sub(COMPOSED, composed.__getitem__)
 
 
 def bare(read: Traced, tag: str) -> Traced:
@@ -95,7 +98,6 @@ def folded(text: str) -> str:
     return BEYOND_ASCII.sub(lambda run: casefold(run[0]), text.translate(LOWER))
 
 
-@lru_cache(1024)
 def word_pattern(beyond: str) -> re.Pattern[str]:
     """A word, in a text whose characters outside ASCII are those of `beyond`: a class of the few a text holds is read
     many times faster than one of every letter."""

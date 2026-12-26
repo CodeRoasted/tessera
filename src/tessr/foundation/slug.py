@@ -309,7 +309,6 @@ def _words(text: str, policy: str) -> list[tuple[str, int, int]]:
     return out
 
 
-@cache
 def character_class(codes: str) -> str:
     """The inside of a regular-expression class: every character whose code in the pinned Unicode 15.0 table
     (`unicode15.CATEGORY_CODES`) is one of `codes`."""
@@ -326,6 +325,7 @@ def character_class(codes: str) -> str:
                    for low, high in ranges)
 
 
+@cache
 def word_class() -> str:
     """A regular-expression class of the word characters of the pinned Unicode 15.0 table (`word_character`):
     `_`, and every letter, mark and number."""
