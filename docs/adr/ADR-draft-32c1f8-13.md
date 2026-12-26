@@ -183,8 +183,12 @@ rules the folders that a command writes in, wherever their names come from.
   - **Below the storage's folder**, `next` is `make <link> a folder of the clone, not a link, then run the command
     again`. So it is where no `path` can declare the true folder: the clone's root, a folder of another repository, a
     name that the configuration refuses.
+  - **A draft stands in the storage's own folder**, so a link below it does not refuse `mint --provisional`. The grant
+    of its number is judged.
 - **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
   replace the link, and leave the rows in two files, one of them without the new row.
+- **A command so refused creates and moves no Ledger.** Where a move is refused after it began, it puts each file back,
+  and names each that it could not, with the place where it stands.
 - **A refusal names the link**, and no file that is not there.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
