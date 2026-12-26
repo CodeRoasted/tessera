@@ -2618,14 +2618,12 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
 def _path_from_cwd(path: str, worktree: Path) -> str:
     """A command-line path, relative to the current directory, as git names it, relative to the repository root
     (`_as_listed`); a path on another drive than the repository's (Windows) is a usage error."""
+    from ..foundation.listedname import from_top
     try:
-        relative = os.path.relpath(os.path.abspath(path), worktree)
+        relative = from_top(worktree, path)
     except ValueError:
         raise fail("E-CLI-USAGE", path, "the path is on another drive than the repository",
                    f"a path inside {worktree.as_posix()}", path, "name a path inside the repository's working tree") from None
-    if Path(relative).parts[:1] == (os.pardir,):
-        from ..foundation.listedname import spelled_below
-        relative = spelled_below(worktree, os.path.abspath(path)) or relative
     return _as_listed(PurePosixPath(*Path(relative).parts).as_posix(), worktree) if relative != "." else ""
 
 
@@ -3771,11 +3769,10 @@ def _path_from_root(path: str, worktree: Path) -> str:
     when it is an absolute path inside the working tree."""
     if not os.path.isabs(path):
         return _as_listed(path, worktree)
-    resolved = Path(os.path.normpath(path))
-    try:
-        return _as_listed(resolved.relative_to(worktree.resolve()).as_posix(), worktree)
-    except ValueError:
-        return path
+    from ..foundation.listedname import spelled_below
+    resolved, top = Path(os.path.normpath(path)), worktree.resolve()
+    relative = str(resolved.relative_to(top)) if resolved.is_relative_to(top) else spelled_below(top, str(resolved))
+    return path if relative is None else _as_listed(Path(relative).as_posix(), worktree)
 
 
 BRIEF_LISTED = 50
