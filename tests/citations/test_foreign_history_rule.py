@@ -9,11 +9,12 @@ prefix (`support.scopes.spelled`)."""
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 
 import pytest
 
 from support import foreign_history as fh, foreign_rule as rule
-from support.foreign_history import (BESIDE, ENGINE_FILE, FIRST, REPLACED, SECOND, Section, Step, book,
+from support.foreign_history import (BESIDE, ENGINE_FILE, FIRST, REPLACED, SECOND, Kind, Section, Step, book, commits,
                                      configures, confirms, document, followed, goes, land, merges, moved, replaces,
                                      restores, row, synced)
 from support.ledgerstates import set_ref
@@ -343,6 +344,89 @@ def test_a_section_is_read_at_a_path_that_only_a_line_left_behind_names(world):
     judged(world, scopes, several("First", "Second"))
 
 
+@pytest.mark.parametrize("side", [0, 1, None], ids=["the first branch", "the second branch", "neither"])
+def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_document_to(world, side):
+    # refs: ADR-33.2.6.1
+    """Each branch moves the document from one path to one of its own that nothing records. Where the document stood
+    before, both make the same change: only the commit of each tells where it went."""
+    b, c = place("b"), place("c")
+    ours, theirs = ([Step(files={ENGINE_FILE: None, path: document(SECOND)}), *(stood(path, SECOND) if at == side else ())]
+                    for at, path in enumerate((b, c)))
+    scopes = followed(world, [merges(ours, theirs, Step(files={b: None, ENGINE_FILE: document(SECOND, FIFTH)})),
+                              moved(SECOND, beside=[FIFTH])])
+    assert places_recorded(world, scopes) == {spelled("@-1.md")}
+    judged(world, scopes, None if side is None else several("First", "Second"))
+
+
+@pytest.mark.parametrize("left", [None, Kind(fh.LINK, "b/@-1.md"), Kind(fh.MODULE, "1" * 40)],
+                         ids=["nothing", "a symbolic link", "a submodule"])
+@pytest.mark.parametrize("back", [False, True], ids=["where it left", "where it came back"])
+def test_a_section_is_read_at_a_path_that_an_exact_move_links_whatever_stood_at_the_other_end(world, left, back):
+    # refs: ADR-33.2.6.1
+    """The document went from its one recorded path to b/ and back, one way as it was and the other edited. What stood at
+    the recorded path meanwhile, a link or a submodule in the document's place, is no file: the document was gone."""
+    b, came, went = place("b"), document(SECOND), document(SECOND, FOURTH)
+    if back:
+        came, went = went, came
+    scopes = followed(world, [
+        commits({ENGINE_FILE: left, b: came}, {b: document(FIRST, FOURTH)}, {b: went},
+                {b: None, ENGINE_FILE: document(SECOND)}), moved(SECOND)])
+    assert places_recorded(world, scopes) == {spelled("@-1.md")}
+    judged(world, scopes, several("First", "Second"))
+
+
+KINDS = {"an executable file, another section in it": (fh.EXECUTABLE, several("First", "Second")),
+         "a symbolic link whose target reads as another section": (fh.LINK, None)}
+
+
+@pytest.mark.parametrize("mode, why", KINDS.values(), ids=KINDS)
+def test_a_document_is_read_in_a_file_whether_or_not_it_can_be_run_and_in_no_link(world, mode, why):
+    # refs: ADR-33.2.6.1
+    judged(world, followed(world, [commits({ENGINE_FILE: Kind(mode, document(FIRST))}, {ENGINE_FILE: None},
+                                           {ENGINE_FILE: document(SECOND)}), moved(SECOND)]), why)
+
+
+@pytest.mark.parametrize("name, why", [
+    ("odd.md\r", "pub's history cannot be read whole (it is past the limits of fix)"),
+    ("odd\r.md", "pub's history cannot be read whole (it is past the limits of fix)"),
+    ("odd.md", several("First", "Second"))], ids=["at its end", "within it", "nowhere"])
+def test_a_document_that_stood_at_a_path_with_a_carriage_return_is_past_the_limits(world, name, why):
+    # refs: ADR-33.2.6.2, ADR-33.2.6.3
+    """`pub` moved the document to such a path, wrote another section there and then the first again, and moved it back."""
+    odd, text = f"docs/adr/{name}", document(SECOND)
+    judged(world, followed(world, [
+        commits({ENGINE_FILE: None, odd: text}, {odd: document(FIRST)}, {odd: text}, {odd: None, ENGINE_FILE: text}),
+        moved(SECOND)]), why)
+
+
+DAMAGE = {"a line with no locator": lambda rows: rows + "9\tactive\n", "its last line cut": lambda rows: rows[:-1],
+          "whole": lambda rows: rows}
+
+
+@pytest.mark.parametrize("damage", DAMAGE.values(), ids=DAMAGE)
+def test_a_list_of_the_ledger_that_does_not_parse_is_a_history_not_read_whole(world, damage):
+    # refs: ADR-33.2.6.1, ADR-33.2.6.3
+    """The list of a former commit of `pub`'s Ledger is alone to record b/, where another section stood."""
+    b = place("b")
+
+    def recorded(world, pub):
+        land(world, pub, relinks(ENGINE_FILE, b, FIRST, FOURTH), "pub: to b/")
+        land(world, pub, Step(files={b: None, ENGINE_FILE: document(SECOND), fh.MOVES: ""}), "pub: back")
+        rows = world.ledger_file(world.root / "pub.git", ALLOC, "entries").rstrip("\n") + "\n"
+        fh.lists(world, ALLOC, damage(rows.replace(spelled("\t@-1.md\t"), spelled("\tb/@-1.md\t"))), rows)
+
+    scopes = followed(world, [recorded, moved(SECOND)])
+    if damage is DAMAGE["whole"]:
+        assert places_recorded(world, scopes) == {spelled("@-1.md"), spelled("b/@-1.md")}
+        judged(world, scopes, several("First", "Second"))
+        return
+    assert world.tessr(scopes.priv, "check").code == 1, "priv cites no moved section"
+    found = world.tessr(scopes.priv, "fix")
+    assert fh.notes_of(scopes) == spelled("See pub::@-1.2.\n"), "tessr fix wrote a rewrite its history refutes"
+    fh.unproved(found, 1)
+    assert "pub's history cannot be read whole (" in found.err, found.err
+
+
 NOTES = """
 [registries.note]
 prefix = "NOTE"
@@ -478,7 +562,15 @@ BOOK_STORAGE = "BOOK-1 stood under another storage or form"
 NEXT = "BOOK-2 — Beside"
 MOTOR = "Motor"
 """The heading of a row that states no id: its key is `motor`."""
-RENAMED = [Step(files=book(row(SECOND, entry=MOTOR), BESIDE), lines=[f"relink\tBOOK-1\t{fh.BOOK_FILE}#motor\n"])]
+
+
+def renames(*held: Section, entry: str, key: str, number: int = 1, beside: Sequence[str] = (BESIDE,)) -> Step:
+    """The row `BOOK-<number>` headed `entry`, of the Row key `key`, with the line that says so."""
+    return Step(files=book(row(*held, entry=entry), *beside),
+                lines=[f"relink\tBOOK-{number}\t{fh.BOOK_FILE}#{key}\n"])
+
+
+RENAMED = [renames(SECOND, entry=MOTOR, key="motor")]
 DEEP = Section(2, "Second", "The second section.\n\n#### 2.1. Below\n\nSome words.")
 DEEPER = Section(2, "Deux", "Another text.\n\n#### 2.1. Below\n\nSome words.")
 IN_ROWS = {
@@ -494,6 +586,15 @@ IN_ROWS = {
          leaves(ANEW)], several("Second", at="BOOK-1.2")),
     "two rows of its key": (
         [Step(files=book(row(SECOND), row(FIRST), BESIDE)), Step(files=MINE), leaves(SECOND)],
+        several("First", "Second", at="BOOK-1.2")),
+    "two rows of its key, one without the Address": (
+        [Step(files=book(row(SECOND), row(FIFTH), BESIDE)), Step(files=MINE), leaves(SECOND)],
+        several("Second", at="BOOK-1.2")),
+    "two rows of its key, the other with the section that takes its number": (
+        [Step(files=book(row(SECOND), row(LOWER._replace(number=3)), BESIDE)), Step(files=book(row(LOWER), BESIDE)),
+         leaves(LOWER)], several("Second", "a second title", at="BOOK-1.2")),
+    "another section under a key that a line left behind alone names": (
+        [renames(FIRST, entry=MOTOR, key="motor"), Step(files=MINE), leaves(SECOND)],
         several("First", "Second", at="BOOK-1.2")),
     "one section under each key its row had": ([*RENAMED, leaves(SECOND, MOTOR)], None),
     "another section under the key its row had before": (
@@ -516,6 +617,36 @@ IN_ROWS = {
 def test_a_section_of_a_row_is_read_in_its_own_row_alone(world, steps, why):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1
     judged(world, followed(world, steps, "BOOK-1.2"), why, "BOOK-1.2", "BOOK-1.3")
+
+
+@pytest.mark.parametrize("declared", [False, True], ids=["no such prefix", "a prefix declared later"])
+def test_a_section_is_read_in_its_row_whose_heading_a_later_prefix_would_read_as_an_id(world, declared):
+    # refs: ADR-33.2.6.1
+    """`pub` adopts the row headed `HTTP-2 support`, then declares the prefix `HTTP`, is refused that heading by `tessr
+    check`, and heads the row otherwise, as told."""
+    old, new = "HTTP-2 support", "Support of requests"
+
+    def holds(section: Section, entry: str) -> dict[str, str]:
+        return book(row(SECOND), BESIDE, row(section, entry=entry))
+
+    def adopted(world, pub):
+        world.git(pub, "push", "-q", "origin", "main")
+        said = ok(world.tessr(pub, "adopt", fh.BOOK_FILE), "adopt")
+        assert "BOOK-3" in said.out and "#http-2-support" in said.out, said.out
+        if world.git(pub, "status", "--porcelain"):
+            world.commit_all(pub, "pub: what tessr adopt wrote")
+
+    def declares(world, pub):
+        configured(world, pub, fh.HTTP, "pub: a Registry of requests")
+        ok(world.tessr(pub, "setup", "converge"), "converge")
+        told = world.tessr(pub, "check")
+        assert told.code == 1 and "HTTP-2 was never allocated in registry http" in told.err, told.out + told.err
+
+    judged(world, followed(world, [
+        Step(files=holds(FIRST, old)), adopted, Step(files=holds(SECOND, old)), *([declares] if declared else []),
+        renames(SECOND, entry=new, key="support-of-requests", number=3, beside=[row(SECOND), BESIDE]), synced,
+        Step(files=holds(SECOND._replace(number=3), new), lines=[goes(SECOND, 3, entry="BOOK-3")])], "BOOK-3.2"),
+        several("First", "Second", at="BOOK-3.2"), "BOOK-3.2", "BOOK-3.3")
 
 
 # -- a former prefix -----------------------------------------------------------------------------------------------
@@ -552,40 +683,85 @@ def test_a_section_that_stood_under_another_form_and_a_former_prefix_is_left_as_
            "REC-1 stood under another storage or form", "REC-1.2", "REC-1.3")
 
 
+def tomes(section: Section) -> dict[str, str]:
+    return book(row(section, entry="TOME-1 — Engine"), row(Section(2, "Another"), entry="TOME-2 — Beside"))
+
+
+TO_TOME = [configures(replaces('prefix = "BOOK"', 'prefix = "TOME"'), files=tomes(SECOND)), synced,
+           Step(files=tomes(SECOND._replace(number=3)), lines=[goes(SECOND, 3, entry="TOME-1")])]
+
+
 def test_a_section_is_read_in_its_row_headed_in_a_former_prefix(world):
     # refs: ADR-33.2.6.1
-    def tomes(section: Section) -> dict[str, str]:
-        return book(row(section, entry="TOME-1 — Engine"), row(Section(2, "Another"), entry="TOME-2 — Beside"))
+    judged(world, followed(world, [Step(files=book(row(FIRST), BESIDE)), Step(files=MINE), *TO_TOME], "TOME-1.2"),
+           several("First", "Second", at="TOME-1.2"), "TOME-1.2", "TOME-1.3")
 
-    judged(world, followed(world, [
-        Step(files=book(row(FIRST), BESIDE)), Step(files=MINE),
-        configures(replaces('prefix = "BOOK"', 'prefix = "TOME"'), files=tomes(SECOND)), synced,
-        Step(files=tomes(SECOND._replace(number=3)), lines=[goes(SECOND, 3, entry="TOME-1")])], "TOME-1.2"),
-        several("First", "Second", at="TOME-1.2"), "TOME-1.2", "TOME-1.3")
+
+@pytest.mark.parametrize("changed", [False, True], ids=["the prefix kept", "the prefix changed to it"])
+def test_a_section_is_read_in_its_row_whose_heading_its_own_later_prefix_would_read_as_an_id(world, changed):
+    # refs: ADR-33.2.6.1
+    """The row was headed `TOME-7 — support`, a text while the prefix was `BOOK`."""
+    text = "TOME-7 — support"
+    steps = [renames(SECOND, entry=text, key="tome-7-support"), synced, Step(files=book(row(FIRST, entry=text), BESIDE)),
+             Step(files=book(row(SECOND, entry=text), BESIDE)),
+             renames(SECOND, entry="BOOK-1 — Engine", key="BOOK-1"), synced]
+    entry = "TOME-1" if changed else "BOOK-1"
+    judged(world, followed(world, [*steps, *(TO_TOME if changed else [leaves(SECOND)])], f"{entry}.2"),
+           several("First", "Second", at=f"{entry}.2"), f"{entry}.2", f"{entry}.3")
+
+
+@pytest.mark.parametrize("taken", [False, True], ids=["a confirm line", "a section line"])
+def test_a_line_written_in_a_former_prefix_still_speaks_of_its_section(world, taken):
+    # refs: ADR-33.2.6.1
+    """The section was renamed and edited under the first prefix, with its `confirm` line; or replaced by another of its
+    title, its `section` line saying that it was dropped. The Moves file still holds the line as it was written."""
+    now, line = (ANEW, goes(SECOND, "-", "")) if taken else (OTHER, confirms(SECOND, "Deux"))
+    in_rec = {ENGINE_FILE: document(now, entry=REC)}
+    scopes = followed(world, [
+        Step([now], [line]), configures(replaces(ADR_PREFIX, REC_PREFIX), files=in_rec), synced,
+        Step(files={ENGINE_FILE: document(now._replace(number=3), entry=REC),
+                    fh.MOVES: line + goes(now, 3, entry="REC-1")})], "REC-1.2")
+    judged(world, scopes, several("Second", at="REC-1.2") if taken else None, "REC-1.2", "REC-1.3")
+
+
+def test_a_section_is_read_at_a_path_that_only_a_relink_line_written_in_a_former_prefix_names(world):
+    # refs: ADR-33.2.6.1
+    """The line was left behind, as `tessr sync` had not recorded it, and is there again after the prefix changed."""
+    b = place("b")
+    line = f"relink\t@-1\t{b}\n"
+    scopes = followed(world, [
+        relinks(ENGINE_FILE, b, FIRST, FOURTH), Step(files={b: None, ENGINE_FILE: document(SECOND), fh.MOVES: ""}),
+        *TO_REC, REC_LEAVES._replace(lines=[line, *REC_LEAVES.lines])], "REC-1.2")
+    assert places_recorded(world, scopes) == {spelled("@-1.md")}
+    judged(world, scopes, several("First", "Second", at="REC-1.2"), "REC-1.2", "REC-1.3")
 
 
 # -- random histories, against an oracle ---------------------------------------------------------------------------
 
-ENTRIES, COMMITS = 300, 9
+FILES, ROWS, COMMITS = 200, 100, 9
 
 
-@pytest.mark.parametrize("seed", [1, 2])
-def test_fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories(world, seed):
+@pytest.mark.parametrize("seed, former", [(1, ()), (2, (3, 4))], ids=["one prefix", "a former prefix between"])
+def test_fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories(world, seed, former):
     # refs: ADR-33.2.6.1
-    """One `pub` whose Entries each have a history of their own in the same commits, and one `tessr fix` over a file
-    that cites the section `.2` of each: `ENTRIES` histories judged by one read."""
+    """One `pub` whose Entries, `FILES` with a file and `ROWS` in rows of one, each have a history of their own in the
+    same commits, and one `tessr fix` over a file that cites the section `.2` of each: all judged by one read."""
     rng = random.Random(seed)
     parents = rule.graph(rng, COMMITS)
-    histories = {number: rule.drawn(rng, parents, Section(2, rng.choice(rule.TITLES), rng.choice(rule.BODIES)))
-                 for number in range(3, 3 + ENTRIES)}
-    scopes = fh.many(world, parents, {f"@-{number}": history for number, history in histories.items()})
-    cited = {f"pub::{spelled('@')}-{number}.2": history for number, history in histories.items()}
+    histories = {entry: rule.drawn(rng, parents, Section(2, rng.choice(rule.TITLES), rng.choice(rule.BODIES)), row,
+                                   bool(former) and not row)
+                 for prefix, count, row in (("@", FILES, False), ("BOOK", ROWS, True))
+                 for entry in (f"{prefix}-{number}" for number in range(3, 3 + count))}
+    scopes = rule.many(world, parents, histories, former)
+    cited = {spelled(f"pub::{entry}.2"): history for entry, history in histories.items()}
     refused = world.tessr(scopes.priv, "check", "--json").json()["errors"]
     offered = {error["found"]: error["location"] for error in refused
                if error["code"] == "E-CITE-STALE" and error["next"].endswith("tessr fix")}
     expected = {address for address in offered if rule.unproved(cited[address]) is None}
-    assert len(offered) > ENTRIES / 2 and len(offered) / 5 < len(expected) < len(offered) * 4 / 5, \
-        f"{len(offered)} rewrites offered, {len(expected)} proved: the histories do not tell a rule from another"
+    for rows, count in ((False, FILES), (True, ROWS)):
+        part = {address for address in offered if cited[address].row is rows}
+        assert len(part) / 5 < len(part & expected) < len(part) * 4 / 5 and len(part) > count / 3, \
+            f"{len(part)} rewrites offered, {len(part & expected)} proved: the histories do not tell a rule from another"
     plan = world.tessr(scopes.priv, "fix", "--plan", "--json").json()["fix_plan"]
     planned = {address for address in offered for rewrite in plan["rewrites"]
                if rewrite["planned"] and rewrite["location"] == offered[address]}
