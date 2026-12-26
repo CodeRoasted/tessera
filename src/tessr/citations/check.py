@@ -3440,7 +3440,7 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
         route = f"land the change to registries.{key}.storage alone"
         return f"{route} first, then adopt again: {after_fetch(where.remote, adoption(*adopted))}" if adopted else route
     restore = "git restore --staged -- " + " ".join(operand(literal(path)) for path in restored) + " && " if restored else ""
-    commit = restore + commit_staged(f"Change the storage of {key}")
+    commit = f"{restore}{commit_staged(f'Change the storage of {key}')} -- {REGISTRIES_FILE}"
     adopt = adoption(*adopted) if adopted else None
     if carried:
         route = (f"{commit}; land the change to registries.{key}.storage without "
