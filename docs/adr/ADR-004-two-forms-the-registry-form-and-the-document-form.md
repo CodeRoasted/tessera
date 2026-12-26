@@ -58,7 +58,7 @@ Tessera must work on their documents as they are, without guessing.
   number is allocated, as the title `10-year plan` in `{n}-{title}.md` at 2026, whose `2026-10-year-plan.md` reads as a
   date; a candidate or a bound Entry whose locator is not portable, `E-FORM-PORTABLE`, refused by convergence, adoption
   and `check` as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
-  - **A name that holds a byte that is no UTF-8 is not portable** (AC-draft-0815be-1; decided, not built): macOS refuses
+  - **A name that holds a byte that is no UTF-8 is not portable** (AC-draft-0815be-1): macOS refuses
     to create it, and a Ledger's row and the configuration, which are UTF-8, cannot hold it. So a folder or a document
     so named is refused to `tessr setup declare` too, `E-DECLARE-PATH`, to `tessr registry move --path`,
     `E-CONFIG-SCHEMA`, and to `tessr relink`, `E-RELINK-TARGET`.

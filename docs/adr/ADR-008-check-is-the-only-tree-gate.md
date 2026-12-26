@@ -571,7 +571,7 @@ with, including on the commits that change the configuration itself.
   anchor suffixed `-1`, `-2` in document order) or an HTML `id` or `name`, else `E-LINK-ANCHOR`; on any
   other text file, `#L<n>` and `#L<n>-L<m>` must name existing lines, and any other fragment is not
   judged. A link is a Citation of a path, so it is judged as citations are: always, in every tree.
-  - **A percent-escape is a byte of the path** (AC-draft-0815be-1; decided, not built): `a%FFb.txt` names the file whose
+  - **A percent-escape is a byte of the path** (AC-draft-0815be-1): `a%FFb.txt` names the file whose
     name holds the byte 0xFF.
   - **A target git ignores says so** (built on 2026-11-18; RUL-166.1). When the resolved path, existing or not, is
     matched by a `.gitignore` file of the Judged tree, the finding is still `E-LINK-TARGET`, its message `the link to
