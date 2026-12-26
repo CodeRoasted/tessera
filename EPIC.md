@@ -14,7 +14,7 @@ or makes a command write outside the clone.
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers came in after it, with its test | `--unread-3` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: held by order H25, 37 red tests written, no code | `--underscore-tests` |
-| 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
+| 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; repaired (`--names-2`), its tests green but for the last runs; second judge at work | `--names-tests`, `--names-2` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
@@ -94,6 +94,11 @@ documents.
 
 - Section 2.5 says that nothing is concluded from an older version that fails; yet `check` can then show no finding for an
   Entry whose row is gone. It names the version that it could not read.
+- An odd knowledge file that Tessera accepts can still end one command (the hint, `status` of its registry, `brief`,
+  `kb verify`), against AC-draft-32c1f8-15: it stops no `tessr check`. Some small files still cost the engine's load, or
+  `find`, the square of their size. Main has both.
+- A knowledge file named through a relative link, below a folder closed to the account and outside git, is refused as a
+  link of a working tree; main reads it. What the system does not tell counts as a tree.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
