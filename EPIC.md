@@ -17,7 +17,7 @@ Status: running
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f0ffd8ab9` |
 | 3. Code of the gate | **accepted by its judge** at `cb4486c3e` with three small repairs in the new list; 2,881 tests green, one stored file to write again; these and three narrowed rules are the last commit | `--gate-repair` | `cb4486c3e` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
-| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `492796839` |
+| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
 | 6. Code of the stray copy | **accepted by its judge** at `abc993812`: 215 hostile values, 222 random histories in two looks, no number given twice; two printed lines and their tests are being closed | `--stray-repair` | `abc993812` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; one test is added, the code is frozen | `--names-build` | `f8a7a512d` |
 | 8. Judges: one per piece | | `--judges` | |
