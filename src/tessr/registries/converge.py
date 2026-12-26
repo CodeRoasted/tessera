@@ -721,16 +721,17 @@ def prefix_guards(git: Git, state: DesiredState, heads: dict[str, str]) -> dict[
     """Every prefix a ledger records, with every ledger that records it, in key order: a declared ledger's prefixes,
     its former ones included, and every undeclared ledger's, one that owns no number included. Where two
     ledgers record a prefix, each says whether it owns it (ADR-1.2). The `prefixes` records are those `check` reads
-    (`ledger.recorded_prefixes`); only an undeclared ledger's whole head is read, by one batch."""
+    (`ledger.recorded_prefixes`); only the whole head of a ledger that records another prefix than the one its key is
+    declared under is read, by one batch, and a ref that holds no ledger records none."""
+    declared = _prefixes(state)
     recorded = {key: prefixes for key, prefixes in ledger.recorded_prefixes(git, heads).items() if prefixes}
+    others = [key for key in sorted(recorded) if recorded[key] != (declared.get(key),)]
+    read = ledger.read_heads(git, [heads[key] for key in others]) if others else {}
+    recorded = {key: prefixes for key, prefixes in recorded.items() if key not in others or read[heads[key]] is not None}
     owners = ledger.prefix_owners(git, heads, recorded)
-    undeclared = [key for key in sorted(recorded) if not state.declares_ledger(key)]
-    read = ledger.read_heads(git, [heads[key] for key in undeclared]) if undeclared else {}
     guarded: dict[str, list[Guard]] = {}
     for key in sorted(recorded):
-        head = read.get(heads[key]) if key in undeclared else None
-        if key in undeclared and head is None:
-            continue
+        head = read[heads[key]] if not state.declares_ledger(key) else None
         empty = head is not None and granted_nothing(git, state, key, head)
         table = declaring_table(key, head) if head is not None else None
         for prefix in recorded[key]:
