@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, repaired (`--readers-2`), being tested; one file's failure refused by its judge too, a fresh builder (`--unread-2`) and a tester at work; the wide run of the older tests waits for a quieter machine | `--unread` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects, all repaired (`--kb-2`); one honest export and three tests corrected (a5c64029); second judge at work | `--kb-tests`, `--kb`, `--kb-2` |
-| 5 | Writes through links | built (`--writes`), refused by its judge for eight defects; fresh builder, tester and designer at work | `--writes-tests`, `--writes-2` |
+| 5 | Writes through links | built (`--writes`), refused by its judge for eight defects, repaired (`--writes-2`), being tested; then a second judge | `--writes-tests`, `--writes-2` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | built (`--rewritten-build`, 12d5c822), the two defects of security first; 13 tests with a baseline in doubt at their tester; judge at work | `--rewritten-tests`, `--rewritten-build` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
@@ -83,6 +83,8 @@ None.
   link that stands there alone is not judged as in a git working tree. Only the account's own configuration makes it.
 - On a slow machine, `tessr system engine stop` can say stopped while a second engine, asked for when the first did not
   answer in 2 s, is on its way and then serves. Main does it; the harness of clones already waits for it.
+- Where `.tessera` is a link to a folder of the clone, a drafted act and three other places print `.tessera/moves`, and
+  not the true path. Main does it. The file is written at the right place.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
