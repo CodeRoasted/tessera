@@ -135,8 +135,20 @@ reader fail refuses no command and changes no exit code.
   notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
   item, `commit` the whole id. The text names five at most, the newest first, then `tessr: notice[unread]: and <k> more
   (--json lists every one)`.
-- **Nothing is concluded from it**, neither a finding nor that one is old. A command that starts or resets a Ledger
-  prints it before it asks its question, since a number that this version alone states could be given again.
+- **Nothing is concluded from it**, neither a finding nor that one is old.
+- **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
+  asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
+  refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
+  <commit12>`, exit 2. `tessr init` prints that refusal as `notice[ledger]` and does the rest (ADR-2.2).
+  - **Which versions.** To start a Ledger: those of a File registry's file since its declaration, and the two documents
+    on the sides of a number's gap (ADR-5.2). To give a number in a File registry: the file at the Default branch's tip.
+    To reset one: that file, and for the Global registry the names file at the tip of each branch. Any other document
+    of a directory Registry states its number in its name, which is always read.
+  - **The way out.** `next` is `move the horizon past it: tessr setup horizon <sha40>`, the commit of the Default branch
+    that replaced or deleted the newest version that fails. No read looks behind the Horizon (ADR-6.2), and the version
+    that stands at it reads. A number that a version behind it alone states is then free: `found` ends with `; to keep
+    the numbers that it states, raise counter_start above them`. For a version at the tip of a branch, `next` is `commit
+    a version of <path> that reads on <branch>, then run the command again`.
 
 A file's name is no such failure. Each name that git gives is read whole, whatever bytes it holds, and the file is
 judged as any other.

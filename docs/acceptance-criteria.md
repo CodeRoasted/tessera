@@ -17760,10 +17760,22 @@ and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` 
 - **An older version.** The reader fails on a version of a file that the Judged tree does not hold: of `citer.md` in the
   old tip of a rebase, an amend or a squash; of `citer.md` in the base; of the names file, and of a File registry's
   file, in a landed commit. `check`, with `--was` too, `brief`, `status`, `find` and `mint` have the exit code, the
-  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`. Each command that reads it
-  prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is not checked`, and its
-  `--json` has the item, with the commit's whole id. With seven such versions, the text names five, then `and 2 more`.
-  It is the same from an empty Derived index and from a full one.
+  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the next clause. Each
+  command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
+  not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
+  five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+- **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
+  file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
+  converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
+  nothing, and `next:` is `move the horizon past it: tessr setup horizon <C>`. `tessr init` exits 0 with that refusal as
+  `notice[ledger]`. Once that line is run and landed, `tessr setup converge` starts the Ledger. With `counter_start = 8`
+  landed too, the first `tessr mint jobs` gives `JOB-8`.
+  - It is so for a directory Registry where one of the two documents that stated a number, before and after its gap,
+    fails. Where any other deleted document fails, the Ledger starts, and its number stays taken.
+  - With the Ledger there and the file failing at the Default branch's tip, `tessr mint jobs` and `tessr ledger reset
+    jobs --plan` are refused so on a branch where the file reads. `next:` is `commit a version of docs/jobs.md that reads
+    on main, then run the command again`. A mint in another Registry goes on. So it is with the names file and `tessr
+    ledger reset` of the Global registry, at the tip of any branch.
 - **The hooks.** After a rebase, a squash and a merge, each hook prints the notice for `bad.md`, and for the old version
   of it.
 - With `bad.md` in `citations.debt` and in an item of the ignore list, `check` gives neither `E-DEBT-STALE` nor
