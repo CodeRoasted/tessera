@@ -773,7 +773,7 @@ class Allocator:
         self.runtime.high_water()
         self.move_marks()
         own = None if self.state.local_mode else self.settle_published()
-        address = None if self.state.local_mode else self._address()
+        address = None if self.state.local_mode else self._begun()
 
         def brought() -> dict[str, str]:
             if not self.state.local_mode:
@@ -993,7 +993,7 @@ class Allocator:
         self.runtime.high_water()
         deadline = time.monotonic() + seconds
         own = self.settle_published()
-        address = self._address()
+        address = self._begun()
 
         def brought() -> tuple[dict[str, str], dict[str, ConvergenceRefusal]] | None:
             left = deadline - time.monotonic()
@@ -1186,11 +1186,14 @@ class Allocator:
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
 
-    def _address(self) -> str | None:
-        """The address the fetch about to begin reads (`Git.fetch_address`), for the memory of what it answers for; None,
-        with no git started (AC-625), where the view it follows (`settle_published`) lacked no declared Ledger: there is
-        none to answer for, and one this fetch finds gone is asked again."""
-        return self.git.fetch_address(self.remote) if self._lacked else None
+    def _begun(self) -> str | None:
+        """The address the fetch about to begin reads (`Git.fetch_address`), told to the memory of what the last one
+        answered (`Runtime.fetch_begins`); None, with no git started (AC-625), where the view it follows
+        (`settle_published`) lacked no declared Ledger: there is none to answer for, and one this fetch finds gone is
+        asked again."""
+        address = self.git.fetch_address(self.remote) if self._lacked else None
+        self.runtime.fetch_begins(self.remote, address)
+        return address
 
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that

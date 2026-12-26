@@ -293,6 +293,9 @@ STATED = "stated"
 """`Outcome.fetched` of a run told the ledgers were just fetched (`check --fetched`)."""
 FETCHED_BY_RUN = "run"
 """`Outcome.fetched` of a second judgement, after the lazy fetch of the run (ADR-26.2.8)."""
+FETCHED_EARLIER = "earlier"
+"""`Outcome.fetched` of a run whose view lacks a declared Ledger for which the clone's last fetch answers
+(`Reach.earlier`, ADR-22.2.5)."""
 
 
 @dataclass
@@ -346,7 +349,8 @@ class Outcome:
     C4 did not run, or ran on the changed paths alone."""
     fetched: str | None = None
     """How fresh the ledgers judged against were, as the stamp says (ADR-26.2.8): `STATED` under `check --fetched`,
-    `FETCHED_BY_RUN` after the run's own lazy fetch, None for the ledgers as last fetched."""
+    `FETCHED_BY_RUN` after the run's own lazy fetch, `FETCHED_EARLIER` where the clone's last fetch answers for a
+    Ledger the view lacks, None for the ledgers as last fetched."""
     snapshot: Snapshot | None = None
     """The tree this judgement read, its stamp and its configuration, for a second judgement after a lazy fetch; None
     when the run read no configuration (a shallow clone's refusal, an unreadable configuration), and never on the
@@ -2027,9 +2031,10 @@ scope never fetched."""
 
 
 def asks_fetch(diagnostics: Iterable[Diagnostic]) -> bool:
-    """Whether a judgement holds a finding whose `next:` names the refresh (`FETCH_NEXT`) among `REFRESHED`: the
-    one test that starts a lazy fetch (ADR-26.2.8). Under `--fetched`, or once fetched, no such `next:` is written."""
-    return any(item.code in REFRESHED and FETCH_NEXT in item.next for item in diagnostics)
+    """Whether a judgement holds a finding among `REFRESHED` whose `next:` names the refresh (`FETCH_NEXT`), or that rests
+    on what an earlier fetch answered (`Diagnostic.earlier`): the one test that starts a lazy fetch (ADR-26.2.8). Under
+    `--fetched`, or once fetched, there is none."""
+    return any(item.code in REFRESHED and (item.earlier or FETCH_NEXT in item.next) for item in diagnostics)
 
 
 def only_asks_fetch(diagnostics: list[Diagnostic]) -> bool:
@@ -2126,8 +2131,8 @@ class LedgerView:
     """For each declared registry whose ledger the view lacks, the way back from the purge of it this clone can put
     back (`ledger.held_purge`, ADR-34.2.6), which its refusals name first."""
     answered: bool = False
-    """Whether the engine's last fetch of the ledgers answers for this view (`Runtime.answers`, ADR-22.2.5): a Ledger absent
-    from it is absent on the remote. Never for a run that makes its own fetch."""
+    """Whether the clone's last fetch of the ledgers answers for this view (`Runtime.answered`, ADR-22.2.5): a Ledger
+    absent from it was absent on the remote."""
 
 
 @dataclass
@@ -2331,7 +2336,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     None and undecided by nothing (the Prompt hint's, ADR-22.2.4); and each absent ledger
     judged as its initialisation, once the clone shows the ledgers were fetched (another declared registry's
     ledger is present, or local mode) or a fetch of the ledgers found it absent, the run's own (`observed`, ADR-8.2) or
-    the engine's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
+    the clone's last (`LedgerView.answered`): the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
     `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
@@ -2623,8 +2628,9 @@ def names_head(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Le
 
 
 def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None = None,
-                    bumping: bool = False) -> Diagnostic:
-    """`E-CHECK-LEDGER` for an absent ledger whose initialisation does not decide the judged tree; `declared`, whether
+                    bumping: bool = False, earlier: bool = False) -> Diagnostic:
+    """`E-CHECK-LEDGER` for an absent ledger whose initialisation does not decide the judged tree; `earlier`, whether an
+    earlier fetch alone says that it is absent (`Reach.earlier`); `declared`, whether
     the judged tree's own declaration of the registry is what judges it (AC-135), not the default branch's (AC-134); `bumping`, whether it
     is a schema bump that waits to land."""
     remedy = item.branch if declared else item.bump if bumping and item.bump is not None else item.landed
@@ -2632,7 +2638,7 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
                       ledger.undo_first(key, undo, remedy), path=NOWHERE,
-                      after=item.after, wrapped=item.wrapped)
+                      after=item.after, wrapped=item.wrapped, earlier=earlier)
 
 
 STOP_SHALLOW = "shallow"
@@ -2657,7 +2663,7 @@ class Reach:
         `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
         judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
         view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`); so does the
-        engine's last fetch where it answers for the view (`LedgerView.answered`), and
+        clone's last fetch where it answers for the view (`LedgerView.answered`), and
         `--fetched` where Tessera ever fetched in this clone. `read`, a read verb's reading, which judges the tree by its
         own configuration where the default branch cannot be located (`configuration`). `base`, the base of
         `--changed` (`configuration`)."""
@@ -2723,8 +2729,15 @@ class Reach:
     @property
     def observed(self) -> bool:
         """Whether a fetch shows that a Ledger absent from the view is absent on the remote: the run's own, or the
-        engine's last where it answers for the view (`LedgerView.answered`)."""
+        clone's last where it answers for the view (`LedgerView.answered`)."""
         return self._observed or self.ledgers.answered
+
+    @property
+    def earlier(self) -> bool:
+        """Whether the view lacks a declared Ledger for which the clone's last fetch answers, and no fetch of the run's own:
+        the run's fetch may still bring it, so a refusal that rests on it asks for that fetch (ADR-26.2.8)."""
+        return (self.ledgers.answered and not self._observed
+                and any(key not in self.ledgers.refs for key in self.configured[1].ledger_keys()))
 
     @kept_property
     def projection(self) -> Projection:
@@ -2782,7 +2795,7 @@ class Reach:
         if item is None:
             return None
         return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo,
-                               isinstance(bump, Bump))
+                               isinstance(bump, Bump), self.earlier)
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -5298,6 +5311,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     judged = {**selected_configuration(git, state, bump, ignore_list=True),
               "baseline": located.to_json() if located is not None else None}
     refs = reach.ledgers.refs
+    if said is None and reach.earlier:
+        said = FETCHED_EARLIER
     taken = replace(taken, view=reach.ledgers.view) if taken is not None else None
     ledgers = {key: refs.get(key) for key in sorted(state.ledger_keys())}
     if reach.stop == STOP_UNFETCHED:
@@ -5307,8 +5322,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()
-        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump))
-                   for key, item in projection.undecided.items()]
+        refused = [undecided_error(key, item, key in declares, reach.ledgers.undo.get(key), isinstance(bump, Bump),
+                                   reach.earlier) for key, item in projection.undecided.items()]
         return Outcome(coordinate, ledgers, _sorted(errors + refused), arms, judged, fetched=said, snapshot=taken,
                        unobserved=projection.lacks)
     heads = projection.heads

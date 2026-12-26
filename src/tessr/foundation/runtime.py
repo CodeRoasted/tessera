@@ -13,9 +13,9 @@ import time
 from contextlib import nullcontext, suppress
 from contextvars import ContextVar
 from pathlib import Path, PurePath
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
-from . import clonefiles, environment as environments, opened
+from . import clonefiles, opened
 from .errors import TesseraError, fail
 from .wire import is_hex
 
@@ -649,7 +649,25 @@ def held_clone_id(git_dir: Path) -> str | None:
     return recorded[0] if None not in (recorded, at) and recorded[1] == f"{at.st_dev} {at.st_ino}" else None
 
 
+class Answer(NamedTuple):
+    """What a fetch of the ledgers that succeeded was read with (ADR-22.2.5): the remote's name, its address as a digest,
+    and the commit of the default branch, None where the clone locates none. No remote where no fetch answers."""
+
+    turn: int = 0
+    """How many answers ended before this one: two of one fetch's source with another's between them are not equal."""
+    remote: str | None = None
+    address: str | None = None
+    commit: str | None = None
+
+    def holds(self, remote: str, address: str | None, commit: str | None) -> bool:
+        """Whether it answers for `remote` at `address` and a default branch at `commit`: a Ledger it did not bring does
+        not exist yet. The remote's name counts too, since the clone holds one view per name."""
+        return address is not None and (self.remote, self.address, self.commit) == (remote, address, commit)
+
+
 class Runtime:
+    _answered = Answer()
+
     def __init__(self, git_dir: Path):
         self.dir = git_dir / "tessera"
         opened.make_folder(self.dir)
@@ -833,29 +851,24 @@ class Runtime:
                 self._write_marks({}, None)
 
     @property
-    def _answered_name(self) -> str:
-        return f"answered {self.git_dir}"
+    def answered(self) -> Answer:
+        """What the clone's last fetch of the ledgers answered, in memory alone (ADR-22.2.5): one for the clone, whichever
+        environment fetched, since it belongs to the view that the same fetch wrote."""
+        return self._answered
 
-    @property
-    def answered(self) -> tuple[str, str, str | None] | None:
-        """In memory alone, of the environment that asks (ADR-22.2.5, ADR-3.2.2): the remote of its last fetch of the
-        ledgers that succeeded, its address, and the commit of the default branch it was read with, None where the clone
-        locates none."""
-        return environments.current().kept.get(self._answered_name)
+    def fetch_begins(self, remote: str, address: str | None) -> None:
+        """A fetch of the ledgers of `remote`, at `address` (`Git.fetch_address`), None where that is not known, is about to
+        begin: an answer it is not known to read again ends, since the view it stands for may change."""
+        if address is None or (remote, address) != (self._answered.remote, self._answered.address):
+            self._answered = Answer(self._answered.turn + 1)
 
     def fetch_answered(self, remote: str, address: str | None, commit: str | None) -> None:
-        """A fetch of the ledgers of `remote` succeeded, read with the default branch at `commit`; `address`, the one the
-        remote had before that fetch began (`Git.fetch_address`), so that one moved meanwhile is asked again. Not kept
-        without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+        """The fetch that `fetch_begins` told of succeeded, read with the default branch at `commit`. Not kept without an
+        address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
         if address is not None and not failed():
-            environments.current().kept[self._answered_name] = remote, address, commit
-
-    def answers(self, remote: str, address: str | None, commit: str | None) -> bool:
-        """Whether that fetch still answers for `remote` at `address`, and a default branch at `commit`: a Ledger it did not
-        bring does not exist yet (ADR-22.2.5). The remote's name counts too, since the clone holds one view per name."""
-        return self.answered == (remote, address, commit)
+            self._answered = Answer(self._answered.turn, remote, address, commit)
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""
