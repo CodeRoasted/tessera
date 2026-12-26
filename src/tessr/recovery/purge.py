@@ -25,7 +25,7 @@ from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
 from ..config.declare import PREFIX, command as declaring
-from ..foundation.errors import TesseraError, command, fail, in_next, sent
+from ..foundation.errors import TesseraError, command, fail, flagged, in_next, literal, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
@@ -121,7 +121,7 @@ class Purge:
             if moved:
                 raise fail("E-PURGE-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
-                           f"plan it again: tessr ledger purge {request.registry} --plan")
+                           f"plan it again: {command('tessr ledger purge', [request.registry], '--plan')}")
         return refs
 
     def _stands(self, ref: str) -> bool:
@@ -281,11 +281,11 @@ class Purge:
 
     def apply(self, request: Request, confirm: str | None, digest: str | None) -> dict[str, Any]:
         name = request.registry
-        again = (f"read the plan: tessr ledger purge {name} --plan; then confirm it with its digest: "
-                 f"tessr ledger purge {name} --confirm {name} --digest <its digest>")
+        again = (f"read the plan: {command('tessr ledger purge', [name], '--plan')}; then confirm it with its digest: "
+                 f"{command('tessr ledger purge', [name], flagged('--confirm', name), '--digest <its digest>')}")
         if confirm != name:
             raise fail("E-PURGE-CONFIRM", "confirm", "a purge is applied only when the registry's key is typed",
-                       f'"{name}"', "no key" if confirm is None else f'"{confirm}"', again)
+                       literal(name), "no key" if confirm is None else literal(confirm), again)
         if digest is None:
             raise fail("E-PURGE-CONFIRM", "digest", "a purge is applied only with the digest of the plan it confirms",
                        "the digest tessr ledger purge --plan printed", "no digest", again)
