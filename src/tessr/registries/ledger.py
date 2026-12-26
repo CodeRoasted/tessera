@@ -71,7 +71,6 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from functools import cached_property
 from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
@@ -387,16 +386,8 @@ class LedgerHead:
         number it grants binds a name, so a global ledger that owns a number holds one."""
         return bool(self.names)
 
-    @cached_property
-    def _rows(self) -> dict[int, Row]:
-        return {row.number: row for row in reversed(self.rows)}
-
-    @cached_property
-    def _names(self) -> dict[str, NameBinding]:
-        return {bound.name: bound for bound in reversed(self.names)}
-
     def row(self, number: int) -> Row | None:
-        return self._rows.get(number)
+        return next((row for row in self.rows if row.number == number), None)
 
     def by_number(self) -> dict[int, Row]:
         return {row.number: row for row in self.rows}
@@ -406,7 +397,7 @@ class LedgerHead:
 
     def binding(self, name: str) -> NameBinding | None:
         """The names record's row of `name`, None when no ledger act bound it."""
-        return self._names.get(name)
+        return next((bound for bound in self.names if bound.name == name), None)
 
     def acts_of(self, scope: str, key: str) -> list[Generation]:
         """The generations of the Entry numbered `key` (`scope` `entry`) or of the name `key` (`scope` `name`), in
