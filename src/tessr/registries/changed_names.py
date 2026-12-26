@@ -327,10 +327,7 @@ class ChangedNames:
         here = {path: reading.blobs[path] for path in judgement.unregistered if path not in self.documents
                 and path not in judgement.stated_pending and path not in judgement.earlier_files
                 and path not in self.inherited}
-        if not here or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate \
-                and not _untold(judgement):
-            return {}
-        return {**self._recorded_beside(here), **self._landed_beside(here)}
+        return {} if not here else {**self._recorded_beside(here), **self._landed_beside(here)}
 
     def _recorded_beside(self, here: dict[str, str]) -> dict[str, int]:
         """Those of the files `here` whose text is recorded for one entry that stands at another document, where the
@@ -340,8 +337,7 @@ class ChangedNames:
             number = recorded.of_text(blob)
             entry = judgement.entries.get(number)
             if entry is None or entry.row.state != ACTIVE or entry.path is None or number in self.members \
-                    or judgement.owner(entry.path) == number \
-                    or _title(judgement, entry.path) == recorded.title(blob):
+                    or judgement.owner(entry.path) == number:
                 continue
             landed = self._landed_at(blob)
             if landed == [path] or len(landed) == 1 and landed[0] in self.reading.files \
@@ -829,7 +825,8 @@ def _by_elimination(reading: Reading, base: Base, stands: dict[int, list[str]], 
     left = {_name_left(judgement, base, number, path) for number, path in moved.items()} - set(moved.values())
     fits = {number: [path for path in left & others.keys() if path != base.homes[number]
                      and not judgement.recorded.knows(others[path]) and _title(judgement, path) == titles[number]]
-            for number, paths in stands.items() if not paths and base.homes[number] in moved.values()}
+            for number, paths in stands.items() if not paths
+            and not {base.homes[number], judgement.entries[number].path}.isdisjoint(moved.values())}
     claimed = Counter(path for paths in fits.values() for path in paths)
     return {number: paths for number, paths in fits.items() if len(paths) == 1 and claimed[paths[0]] == 1}
 
