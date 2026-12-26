@@ -86,8 +86,14 @@ documents.
    (`--unread-4`, b6c27297), 69 lines in five files of the core, with a red test, and no judge has read it.
    Recommendation: after the release, since a record must be damaged first and the owner is warned; it stops nothing.
 
+3. **RUL-212 on Windows.** Its sentence says that a found knowledge folder is refused where it belongs neither to the
+   account nor to root. While piece 8 is held, no owner is asked on Windows; the guides say so, the ruling does not.
+   Recommendation: add "on Linux and macOS" to that sentence if piece 8 stays out of the release.
+
 ## Found beside the pieces, for after the release
 
+- Section 2.5 says that nothing is concluded from an older version that fails; yet `check` can then show no finding for an
+  Entry whose row is gone. It names the version that it could not read.
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
