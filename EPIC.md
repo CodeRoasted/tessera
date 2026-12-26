@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 23:54 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 00:28 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); both judges refuse, a repair is running | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); both judges refuse, the repair is pushed (cc12f6c9) and not judged | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
