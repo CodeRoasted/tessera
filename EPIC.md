@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 04:50 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 04:55 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -128,14 +128,14 @@ The seven steps hold: 7,110,458 small histories, no difference. Of the 12 refusa
 are of another section, and 6 of a section retitled and rewritten in one commit with no `confirm` line, as the rule asks.
 
 **Decided for the repair**: a row is found by its recorded keys, whatever prefixes a configuration declares; a key given
-twice refuses; a path with a carriage return is past the limits; a link holds no document; a Ledger list that does not
-parse is a history not read whole; the 500 MB hold for the engine and for each git of the read. The contract owes these
-sentences, and the bounds that the builder ends with.
+twice refuses where one of its rows holds the address; a path with a carriage return is past the limits; a link holds no document; a Ledger list that does not
+parse is a history not read whole; the 500 MB hold for the engine and for each git of the read. The contract states
+them, with every bound (90d01041).
 
 ## Next step
 
 1. The builder ended (`--build` a0086ae1): each attack under 500 MB, the four families refused, by his own runs. Running:
-   the tester of the missed versions (`--tests-read`), a designer on the sentences the contract owes. Then a third pair of
-   fresh judges.
+   a third pair of fresh judges on a0086ae1 with the final contract (90d01041), and the tester of the missed versions
+   (`--tests-read`).
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
