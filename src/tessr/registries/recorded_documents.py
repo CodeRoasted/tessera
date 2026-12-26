@@ -149,7 +149,7 @@ class RecordedDocuments:
         line of text; empty where this clone lacks the text and the entry was given under no title."""
         if title := self.title_of_entry(number, blob):
             return f"was {quoted(title)}"
-        data = self._texts([blob]).get(blob)
+        data = self.text(blob)
         if data is None:
             return ""
         lines = parse(data).source
@@ -170,6 +170,10 @@ class RecordedDocuments:
     def held(self, blob: str) -> bool:
         """Whether this clone holds the text: a mint records one that no commit may ever hold."""
         return self._stored([blob]) == [blob]
+
+    def text(self, blob: str) -> bytes | None:
+        """The bytes of `blob`, None where this clone lacks it."""
+        return self._texts([blob]).get(blob)
 
     def _texts(self, blobs: list[str]) -> dict[str, bytes]:
         """The bytes of those of `blobs` that this clone holds."""

@@ -27,7 +27,7 @@ from ..foundation.errors import Diagnostic, adoption, operand, quoted, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
-from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, holding, judge
+from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, first_line_number, holding, judge
 from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
@@ -268,7 +268,16 @@ class ChangedNames:
         if found is not None:
             return found
         owner = self.judgement.owner(path)
-        return owner if owner in lost and lost[owner].state == PENDING else None
+        if owner not in lost or lost[owner].state != PENDING:
+            return None
+        return None if owner not in self.reading.base.known and self._disowned(owner, path) else owner
+
+    def _disowned(self, number: int, path: str) -> bool:
+        """Whether the entry's recorded text states its id, as `tessr mint` writes it, and the file at `path` does not: its
+        author took the id out, and the file keeps the adoption (AC-30). An adopted text never stated one."""
+        judgement = self.judgement
+        written = first_line_number(judgement.registry, judgement.recorded.text(judgement.entries[number].row.blob))
+        return written == number and first_line_number(judgement.registry, judgement.tree.read(path)) != number
 
     def again(self, number: int, path: str) -> bool:
         """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
