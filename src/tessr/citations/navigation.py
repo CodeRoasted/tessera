@@ -1093,10 +1093,10 @@ def rename(graph: Graph, path: str, line: int, column: int, new_name: str | None
 
 def term_at(graph: Graph, path: str, line: int, column: int) -> str | None:
     """The brief's argument at a position: the address at it, else the word (letters, digits, `_`, `-`) under
-    the cursor."""
+    the cursor. A name whose number only counts is asked as written: the Ledger may give it another (ADR-23.2.6)."""
     target = at(graph, path, line, column)
     if target is not None:
-        return target.address
+        return target.citation.name if isinstance(target.citation, NameCitation) and graph.names.counted else target.address
     text = Lines(graph.tree).text(path, line)
     for match in re.finditer(r"[\w-]+", text):
         if match.start() <= column <= match.end():
