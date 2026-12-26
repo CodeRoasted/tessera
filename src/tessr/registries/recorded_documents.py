@@ -7,6 +7,7 @@ The rows are those of every commit of the Ledger, a join's every parent followed
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from copy import copy
 from functools import cached_property
 from typing import Any
 
@@ -45,8 +46,25 @@ class RecordedDocuments:
 
     def __init__(self, git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead):
         self.git, self.index, self.registry, self.head = git, index, registry, head
+        self.elsewhere: frozenset[int] = frozenset()
+        """The numbers given on a branch that has not landed (ADR-5.2): no text and no title of theirs says whose a
+        document is."""
+        self._whole = self
         self._read: dict[str, str] = {}
         self._obtained: dict[str, bool] = {}
+
+    def leaving(self, numbers: frozenset[int]) -> RecordedDocuments:
+        """This record, read where `numbers` are given on a branch that has not landed."""
+        if not numbers:
+            return self
+        left = copy(self)
+        left.elsewhere = numbers
+        return left
+
+    @property
+    def coordinate(self) -> list[Any]:
+        """What every answer of the record is a function of: the head it was read at, and the numbers it leaves out."""
+        return [self.head.commit, sorted(self.elsewhere)]
 
     # -- what is recorded ------------------------------------------------------------------------------------------------
 
@@ -90,7 +108,7 @@ class RecordedDocuments:
 
     def places(self, number: int) -> frozenset[str]:
         """Every locator the Ledger recorded for the entry, the current one included."""
-        return frozenset(locator for locator, _ in self._records.get(number, ()))
+        return frozenset(locator for locator, _ in self._whole._records.get(number, ()))
 
     # -- the title of a text ---------------------------------------------------------------------------------------------
 
@@ -114,7 +132,7 @@ class RecordedDocuments:
     def title_of_entry(self, number: int, blob: str) -> str:
         """The title of the entry's document, whose text is `blob`: the one it was given under last where this clone lacks
         that text."""
-        return self.title(blob) or ("" if self.held(blob) else next(iter(self._given.get(number, ())), ""))
+        return self.title(blob) or ("" if self.held(blob) else next(iter(self._whole._given.get(number, ())), ""))
 
     def said(self, number: int, blob: str) -> str:
         """What a person can know the entry's recorded document `blob` by, said of the entry: its title, else its first
@@ -158,49 +176,55 @@ class RecordedDocuments:
 
     def has_title(self, number: int, title: str) -> bool:
         """Whether `title` is one that the entry was given under, or the title of a text recorded for it."""
-        return bool(title) and (title in self._given.get(number, ()) or any(
-            title == self.title(blob) for blob in dict.fromkeys(blob for _, blob in self._records.get(number, ()))))
+        return bool(title) and (title in self._whole._given.get(number, ()) or any(
+            title == self.title(blob) for blob in dict.fromkeys(blob for _, blob in self._whole._records.get(number, ()))))
 
     # -- whose a document is ---------------------------------------------------------------------------------------------
 
+    def _with_text(self, blob: str) -> frozenset[int]:
+        return self._whole._by_text.get(blob, frozenset()) - self.elsewhere
+
+    def _with_title(self, title: str) -> frozenset[int]:
+        return self._whole._by_title.get(title, frozenset()) - self.elsewhere
+
     def holds(self, number: int, blob: str | None) -> bool:
-        """Whether the text is recorded for the entry, for another too or not."""
-        return blob is not None and number in self._by_text.get(blob, ())
+        """Whether the text is recorded for the entry, for another too or not, wherever the number was given."""
+        return blob is not None and number in self._whole._by_text.get(blob, ())
 
     def knows(self, blob: str) -> bool:
         """Whether the text is recorded for an entry, one or more."""
-        return blob in self._by_text
+        return bool(self._with_text(blob))
 
     def knows_title(self, title: str) -> bool:
         """Whether an entry was given under the title, or a text of that title is recorded for one."""
-        return title in self._by_title
+        return bool(self._with_title(title))
 
     def of_text(self, blob: str) -> int | None:
         """The one entry that the text is recorded for; None for none, or for two."""
-        return _alone(self._by_text.get(blob, frozenset()))
+        return _alone(self._with_text(blob))
 
     def owner(self, blob: str, read: Bytes | None = None) -> int | None:
         """The one entry whose document it is, by its text, else by its title; None where nothing says one."""
-        if blob in self._by_text:
+        if self.knows(blob):
             return self.of_text(blob)
         title = self.title(blob, read)
-        return _alone(self._by_title.get(title, frozenset())) if title else None
+        return _alone(self._with_title(title)) if title else None
 
     def of_another(self, number: int, blob: str, read: Bytes | None = None) -> bool:
         """Whether the document is recorded for others, one or more, and not for entry `number`. The entry's own title is
         asked first: a document that keeps it needs no title of any other."""
-        if blob in self._by_text:
-            return number not in self._by_text[blob]
+        if self.knows(blob):
+            return not self.holds(number, blob)
         title = self.title(blob, read)
-        return bool(title) and not self.has_title(number, title) and title in self._by_title
+        return bool(title) and not self.has_title(number, title) and self.knows_title(title)
 
     def untold(self, blob: str, read: Bytes | None = None) -> bool:
         """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""
-        return blob not in self._by_text and not self.title(blob, read)
+        return not self.knows(blob) and not self.title(blob, read)
 
     def text_of_another(self, number: int, blob: str) -> bool:
         """`of_another`, by the text alone."""
-        return blob in self._by_text and number not in self._by_text[blob]
+        return self.knows(blob) and not self.holds(number, blob)
 
 
 def recorded_documents(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead) -> RecordedDocuments:

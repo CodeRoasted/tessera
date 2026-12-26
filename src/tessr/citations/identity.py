@@ -51,6 +51,7 @@ from ..foundation.wire import canonical_json
 from ..registries.entries import EntryState, Judgement, judge
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
+from ..registries.recorded_documents import RecordedDocuments
 from ..registries.kept_places import document_title
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
@@ -990,10 +991,39 @@ def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_c
 @dataclass(frozen=True)
 class RelinkedEntry:
     """An entry whose steps are read, `judged` the paths that the judged tree's `relink` lines take it to: what the lines
-    of the history are asked of, where names changed hands (`History.taken`)."""
+    of the history are asked of, where names changed hands (`History.taken`), and `documents` the record of its registry,
+    asked before them (`stood`); None where no Ledger tells one."""
 
     number: int
     judged: frozenset[str] = frozenset()
+    documents: RecordedDocuments | None = None
+
+    @property
+    def key(self) -> dict[str, Any]:
+        """What the entry's steps are a function of beside the history, for a `timelines` key."""
+        return {"entry": self.number, "judged": sorted(self.judged),
+                "record": self.documents.coordinate if self.documents is not None else None}
+
+    def stood(self, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], taken: Callable[[str], bool]
+              ) -> tuple[str, str] | None:
+        """The entry's (path, blob) before a step where names changed hands, by the record (ADR-5.2, *Its sections follow
+        it*): `path` itself where its own document stood there, or the one other file of the step that was its document,
+        where the entry moved with it: its document stands at `path` after the step, or `taken` says so. None where the
+        record does not say, and at any other step: a move to a free name that leaves its own free is the move rule's."""
+        if self.documents is None or path not in records or records[path][0] not in ("M", "A"):
+            return None
+        before = {name: old for name, (kind, mode, _, old, _) in records.items()
+                  if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
+        if not before.keys() - {path}:
+            return None
+        whose = self.documents.owner(before[path]) if path in before else None
+        if whose == self.number:
+            return path, before[path]
+        own = [name for name, old in before.items() if name != path and self.documents.owner(old) == self.number]
+        if len(own) != 1 or path not in before and records[own[0]][0] == "D" or path in before and whose is None:
+            return None
+        moved = self.documents.owner(records[path][4]) == self.number or taken(own[0])
+        return (own[0], before[own[0]]) if moved else None
 
 
 @dataclass(frozen=True)
@@ -1270,7 +1300,7 @@ class History:
         entry = locators.entry
         key = {"tip": tip, "storage": registry.path, "path": path, "locators": locators.digest,
                "view": self.shallow.digest,
-               **({"entry": entry.number, "judged": sorted(entry.judged)} if entry is not None else {})}
+               **(entry.key if entry is not None else {})}
         cached = self.index.get("timelines", key)
         if cached is not None:
             return [Change(commit, tuple(before) if before else None, tuple(after)) for commit, before, after in cached]
@@ -1283,7 +1313,8 @@ class History:
         while position is not None:
             commit = log.commits[position]
             taken = self.taken(tip, registry, entry, commit, newer, current[0]) if entry is not None else _always
-            before = back_step(log.records[position], current[0], others, registry.follows, self.forms, taken)
+            before = entry.stood(log.records[position], current[0], registry.follows, taken) if entry is not None else None
+            before = before or back_step(log.records[position], current[0], others, registry.follows, self.forms, taken)
             changes.append(Change(commit, before, current))
             if before is None:
                 break
@@ -2408,7 +2439,8 @@ class CitationJudge:
     def _entry(self, registry: Registry, number: int, tree: Tree, judgements: dict[str, Judgement]) -> _Entry:
         entry_id = registry.entry_id(number)
         relinked = RelinkedEntry(number, frozenset(
-            to for _, named, to in self._relink_lines(tree) if registry.id_number(named) == number))
+            to for _, named, to in self._relink_lines(tree) if registry.id_number(named) == number),
+            judgements[registry.key].recorded)
         current = judgements[registry.key].entries[number]
         path = current.path
         tree_blob = self._tree_blob(registry, current, tree)

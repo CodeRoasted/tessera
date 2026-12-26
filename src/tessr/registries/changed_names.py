@@ -27,7 +27,7 @@ from ..foundation.errors import Diagnostic, adoption, operand, quoted, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
-from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, EntryState, Judgement, borne_out, holding, judge
+from .entries import BOUND, FOLLOWED, PENDING, RELINKED, UNBOUND, Judgement, borne_out, holding, judge
 from .index import DerivedIndex
 from .kept_places import Retitled
 from .ledger import ACTIVE, RETIRED, VACATED
@@ -38,13 +38,15 @@ from .trees import DEFAULT, CommitTree, WorktreeTree, merge_heads
 class Base:
     """Where each entry's document should be: the home of each, by number, the blob of its document, and the numbers that
     the default branch's commit holds. `names`: the file that commit binds each entry to, whosever document stands there;
-    of an entry it binds to none, or that git alone follows, the path its line there names, else its home."""
+    of an entry it binds to none, or that git alone follows, its home. `places`: the one place of each entry by the record, the
+    path of the line of that commit that holds, else the Ledger's."""
 
     commit: str
     homes: dict[int, str]
     texts: dict[int, str]
     known: frozenset[int]
     names: dict[int, str]
+    places: dict[int, str]
 
 
 @dataclass(frozen=True)
@@ -391,7 +393,7 @@ class ChangedNames:
                     if entry.row.state == ACTIVE and entry.path in reading.blobs and number not in self.members
                     and (landed or reading.files.get(entry.path) != reading.blobs[entry.path]
                          or any(path in reading.files for path in here))
-                    and not self._as_recorded(entry)] if here else []
+                    and not judgement.as_recorded(number, entry.path)] if here else []
         if not doubtful:
             return {}
         known = {path: self._recorded_title(path) for path in here if not recorded.knows(reading.blobs[path])}
@@ -409,13 +411,6 @@ class ChangedNames:
     def _blank(self, blob: str) -> bool:
         """Whether a text says nothing of whose it is: an empty one, or one that the default branch holds at two paths."""
         return blob == self.judgement.recorded.empty or len(self._landed_at(blob)) > 1
-
-    def _as_recorded(self, entry: EntryState) -> bool:
-        """Whether the entry's file has the text or the title of its row, told with no read of the Ledger's history."""
-        if self.reading.blobs[entry.path] == entry.row.blob:
-            return True
-        title = _title(self.judgement, entry.path)
-        return bool(title) and title == self.judgement.recorded.title(entry.row.blob)
 
     def _recorded_title(self, path: str) -> bool:
         """Whether the file has a title recorded for an entry, one or more."""
@@ -674,7 +669,7 @@ def _own_documents(reading: Reading) -> Base:
     judgement, recorded = reading.judgement, reading.judgement.recorded
     landed = judge(reading.git, judgement.registry, judgement.head, reading.default, reading.index)
     entries = landed.entries
-    places = _recorded(judgement)
+    places = _recorded(judgement) | {number: entry.path for number, entry in entries.items() if entry.state == RELINKED}
     bound = {number: path for number, path in places.items() if entries[number].state == RETIRED}
     bound.update((number, entry.path) for number, entry in entries.items() if entry.path in reading.files)
     owners = {}
@@ -701,8 +696,8 @@ def _own_documents(reading: Reading) -> Base:
                 and (number in known or judgement.entries[number].state in (UNBOUND, RETIRED, BOUND, RELINKED, FOLLOWED)):
             homes[number], texts[number] = path, row.blob
             known.add(number)
-    names = {**homes, **landed.lines, **{number: path for number, path in bound.items() if entries[number].state != FOLLOWED}}
-    return Base(reading.coordinate, homes, texts, frozenset(known), names)
+    names = {**homes, **{number: path for number, path in bound.items() if entries[number].state != FOLLOWED}}
+    return Base(reading.coordinate, homes, texts, frozenset(known), names, places)
 
 
 def _ordered(paths: Iterable[str]) -> list[str]:
@@ -849,8 +844,7 @@ def _recorded_at(judgement: Judgement, number: int, files: dict[str, str]) -> li
 
 def _anothers(judgement: Judgement, base: Base, number: int, path: str, blob: str) -> bool:
     """Whether the file at `path` holds a text recorded for the entry whose place that is, and not for entry `number`."""
-    places = {**{home: other for other, home in base.homes.items()},
-              **{place: other for other, place in _recorded(judgement).items()}}
+    places = {path: other for table in (base.homes, base.places) for other, path in table.items()}
     return path in places and judgement.recorded.holds(places[path], blob) and not judgement.recorded.holds(number, blob)
 
 
@@ -891,7 +885,7 @@ def _changing(judgement: Judgement, base: Base, moved: dict[int, str], names: di
     """The entries of `moved` that may be of a change of names, by the name each left (`names`): one that is absent, or
     holds the document of another of them; or any, where the document took the home or the recorded path of another of
     them. At any other name the entry stays, its file rewritten."""
-    present, recorded = judgement.tree.files(judgement.registry.path), _recorded(judgement)
+    present, recorded = judgement.tree.files(judgement.registry.path), base.places
 
     def stays(number: int) -> bool:
         others = [other for other in moved if other != number]
