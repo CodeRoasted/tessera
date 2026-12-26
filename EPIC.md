@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H18 and A6
+Orders read: up to H21 and A6
 
 # Epic: hostile files, for dev7
 
@@ -16,8 +16,8 @@ or makes a command write outside the clone.
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects; fresh builder and tester at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | red tests written (70 red, 28 guards, one harness for every writer); builder at work | `--writes-tests`, `--writes` |
-| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; tester at work | `--names-contract` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; designer at work, waits for a permission in the session | `--rewritten-contract` |
+| 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (105 red, 33 guards); its builder starts when piece 2 is joined | `--names-contract` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6) | in this release (H18), the two defects of security first, one reader that other branches can call; contract written from reading (9ac76c96), reviewed and corrected, merged here; red tests of the two defects of security pushed (33 red), the rest being written; builder at work; H19: the reader of root for every account | `--rewritten-tests`, `--rewritten-build` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -37,8 +37,14 @@ The short branch names above begin with `epic/hostile-files`.
   accepted, each refusal naming both ways out; RUL-174.2 and the commands that print a name's number stay as they are.
 - H12, the older measure of a paragraph's links that turned red twice on GitHub: the test is at fault, not the reader.
   Processor time from 1,000 to 64,000 lines grows 3.7 to 4.6 times for 4 times the lines, on main and on the new reader.
-  The test times the two sizes one after the other; it is being changed to the criterion's measure.
+  The test timed the two sizes one after the other. It now times them in turn, in processor time, and still turns red
+  under a planted fault (`--linear-tests`, 4c38756b).
+- H21, a title of repeated link openers: linear on the new reader (`--markdown`, 217a450d). Processor time of the whole
+  scan of the file: 0.51 s at 40 KB, 2.05 s at 160 KB, 7.96 s at 640 KB, one run each on a loaded machine. Not judged yet:
+  the commit of the closed piece follows.
 - Images inside one another take the limit of 32 too.
+- H20: no text of a stranger stands in a `next:` unless it is plain. Root's branch lands first; piece 7 lands second and
+  changes that line there, its tests, ADR-26.2.24.11 and UGD-20.1.
 - RUL-212, point 3, first sentence, is changed in the words that the owner agreed to (H10).
 - Tests run as an ordinary account, never as root, since root has rules of its own in the product.
 
@@ -51,6 +57,10 @@ None.
 - Every other Registry has the silence of H14. With an Entry landed that the clone's older Ledger does not hold, `find`,
   `status <key>` and the MCP door's `list` leave it out, exit 0, and say nothing. `brief` and `resolve` name the fetch.
 - A knowledge file whose member stays under the limit of 256 MB is read whole into memory, about 1 GB at the worst.
+- ADR-22.2.5 says that `cites` and `citers` take a declared name. They take an id only: `cites` refuses the name, and
+  `citers` answers nothing. The record or the commands should change.
+- A commit whose false date is not in the future can still silence the notice after a `git reset`. To close it would
+  cost a git process at ordinary commits, which AC-642 forbids.
 - `tessr mint` of a name such as `__init__` writes a table cell that is not escaped. It reads back as `init`, and
   `check` refuses it.
 - `tessr system fetch` of a Ledger commit that is none exits 0 and prints `ledger unchanged`; `check`, `brief` and
