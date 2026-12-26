@@ -26,8 +26,10 @@ FIELDS = frozenset({"next", "apply"})
 """The keys of an answer, and the attributes and options of a finding, that hold a `next:` built elsewhere."""
 CARRIED = frozenset({*FIELDS, "next_action"})
 """The names under which a class or a function is given a `next:`: whatever declares one of them carries one."""
-PRINTED = re.compile(r"next: \Z")
-"""The end of the words that write a `next:` in a text: the value after them is one."""
+PRINTED = re.compile(r"next: [^\n]*\Z")
+"""The end of the words that write a `next:` in a text: each value after them, up to a line feed, stands in one."""
+OTHERWISE = {"in_next": 1, "title_in_next": 1, "toml_in_next": 1, "listed_in_next": 1, "pattern_in_next": 2}
+"""By helper, the place of the words it gives where its text is not plain: they are ours."""
 KNOWN = frozenset({*dir(str), *dir(dict), *dir(list), *dir(Path), "line"})
 """The methods of a text, a mapping, a list, a path and a record, which a method of the same name in the source says nothing of."""
 NUMBERS = frozenset({"len", "int", "sum", "round", "ord"})
@@ -625,17 +627,23 @@ class Sources:
                    and not self._holds(value.id, scope)
                    and (hasattr(builtins, value.id) or self._function(value, scope) is not None) for value in given):
                 return (self._leak(node, scope),)
-            told = {"command": [node.args[0], *node.args[2:]], "valued": node.args[:1]}.get(name, [])
+            if name == "pattern_in_next" and len(node.args) > 1 and isinstance(node.args[1], (ast.List, ast.Tuple)) and not node.args[1].elts:
+                return (self._leak(node, scope),)
+            told = [node.args[0], *node.args[2:]] if name == "command" else [
+                *node.args[OTHERWISE[name]:OTHERWISE[name] + 1], *(each.value for each in node.keywords if each.arg == "otherwise")] \
+                if name in OTHERWISE else []
             blanks = [each for each in ast.walk(node) if isinstance(each, ast.Call) and isinstance(each.func, ast.Name)
                       and each.func.id == "Blank"] if name == "command" else []
-            return self._all([*told, *(arg for blank in blanks for arg in blank.args)], scope)
+            return written(self._all([*told, *(arg for blank in blanks for arg in blank.args)], scope))
         if isinstance(found, tuple):
             return self._called(node, *found, scope)
         if isinstance(func, ast.Attribute):
             if func.attr == "join" and len(node.args) == 1:
                 return written(self._all((func.value, node.args[0]), scope))
-            if func.attr in KEEPING or func.attr in ("replace", "format", "ljust"):
-                return self._all((func.value, *(given if func.attr in ("replace", "format") else ())), scope)
+            if func.attr in ("replace", "format"):
+                return (*self.leaks(func.value, scope), *written(self._all(given, scope)))
+            if func.attr in KEEPING or func.attr == "ljust":
+                return self.leaks(func.value, scope)
             if func.attr == "get" and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value in FIELDS:
                 return ()
             if func.attr in ("get", "pop", "setdefault") and isinstance(func.value, (ast.Name, ast.Dict)):
@@ -726,12 +734,31 @@ class Sources:
         named = named[1:] if named[:1] in (["self"], ["cls"]) else named
         return [at for at, each in enumerate(named) if each in CARRIED]
 
-    def _written(self, value: ast.FormattedValue, node: ast.AST) -> ast.JoinedStr:
-        """A value as a text of its own, since what is printed after `next: ` is written there, whoever built it."""
-        text = ast.copy_location(ast.JoinedStr([value]), node)
+    def _printed(self, node: ast.JoinedStr | ast.BinOp) -> Iterator[ast.JoinedStr]:
+        """The values of a text after its `next: `, as a text of their own, since they are written there, whoever built them."""
+        around = self.parents.get(id(node))
+        if isinstance(around, ast.BinOp) and isinstance(around.op, ast.Add):
+            return
+        todo, parts, values, on = [node], [], [], False
+        while todo:
+            each = todo.pop()
+            if isinstance(each, ast.BinOp) and isinstance(each.op, ast.Add):
+                todo += [each.right, each.left]
+            elif isinstance(each, ast.JoinedStr):
+                parts += each.values
+            else:
+                parts.append(each)
+        for part in parts:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                on = PRINTED.search(part.value) is not None or on and "\n" not in part.value
+            elif on:
+                values.append(part if isinstance(part, ast.FormattedValue) else ast.copy_location(ast.FormattedValue(part, -1), part))
+        if not values:
+            return
+        text = ast.copy_location(ast.JoinedStr(values), node)
         self.parents[id(text)] = node
         self.made.append(text)
-        return text
+        yield text
 
     def places(self) -> Iterator[tuple[Module, ast.expr]]:
         """Each expression that becomes a `next:`: what is given to a class or a function that carries one, a field of an
@@ -748,16 +775,9 @@ class Sources:
                     for keyword in node.keywords:
                         if keyword.arg in CARRIED:
                             yield module, keyword.value
-                elif isinstance(node, ast.JoinedStr):
-                    for before, value in zip(node.values, node.values[1:]):
-                        if isinstance(before, ast.Constant) and isinstance(value, ast.FormattedValue) and PRINTED.search(before.value):
-                            yield module, self._written(value, node)
-                elif isinstance(node, ast.BinOp):
-                    before = node.left.right if isinstance(node.left, ast.BinOp) else node.left
-                    before = before.values[-1] if isinstance(before, ast.JoinedStr) and before.values else before
-                    if isinstance(node.op, ast.Add) and isinstance(before, ast.Constant) and isinstance(before.value, str) \
-                            and PRINTED.search(before.value):
-                        yield module, self._written(ast.copy_location(ast.FormattedValue(node.right, -1), node.right), node)
+                elif isinstance(node, (ast.JoinedStr, ast.BinOp)):
+                    for text in self._printed(node):
+                        yield module, text
                 elif isinstance(node, ast.Dict):
                     for key, value in zip(node.keys, node.values):
                         if isinstance(key, ast.Constant) and key.value in FIELDS:

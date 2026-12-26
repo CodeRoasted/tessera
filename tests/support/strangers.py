@@ -237,3 +237,14 @@ def loose(step: str) -> bool:
                 return True
         rest, at = rest + "_", quote.end()
     return MARK in rest + step[at:]
+
+
+def amended(world: World, repo, commit: str, **files: str) -> str:
+    """The Ledger `commit` with `files` in the place of its own, as a commit after it: what anybody who can push writes."""
+    held = dict(reversed(line.split("\t")) for line in world.git(repo, "ls-tree", commit).split("\n"))
+    for name, text in files.items():
+        done = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=repo, env=world.env, input=text.encode("utf-8"), capture_output=True)
+        held[name] = f"100644 blob {done.stdout.decode('ascii').strip()}"
+    tree = "".join(f"{meta}\t{file}\n" for file, meta in sorted(held.items()))
+    made = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=tree.encode("ascii"), capture_output=True)
+    return world.git(repo, "commit-tree", made.stdout.decode("ascii").strip(), "-p", commit, "-m", "a ledger")
