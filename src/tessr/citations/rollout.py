@@ -25,13 +25,14 @@
 
 from __future__ import annotations
 
-import tomllib
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
+from ..foundation import toml
 from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
@@ -58,8 +59,8 @@ def _declares_new(data: bytes | None, key: str) -> bool:
     if data is None:
         return False
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return False
     registries = document.get("registries")
     declaration = registries.get(key) if isinstance(registries, dict) else None
@@ -73,8 +74,8 @@ def _declares(data: bytes | None, key: str) -> bool:
     if data is None:
         return False
     try:
-        registries = tomllib.loads(data.decode("utf-8")).get("registries")
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        registries = toml.loads(data.decode("utf-8")).get("registries")
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return True
     return isinstance(registries, dict) and key in registries
 
@@ -263,17 +264,22 @@ def _unedited(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[st
     out = {citation for citation in citations if table.blobs[citation.path] in blobs}
     files = {registry.path: registry for registry in state.registries.values() if registry.is_file}
     helds: dict[str, Held] = {}
+    kept: dict[tuple[str, int], bool] = {}
     for citation in citations:
         registry = files.get(citation.path)
         if registry is None or citation in out:
             continue
         judgement = judge_tree(registry, tree)
-        row = next((row for row in judgement.rows.rows if row.line <= citation.line <= row.last_line), None)
-        if row is None:
+        rows = judgement.rows.rows
+        at = bisect_right(rows, citation.line, key=lambda row: row.line) - 1
+        if at < 0 or citation.line > rows[at].last_line:
             continue
+        row = rows[at]
         if registry.key not in helds:
             helds[registry.key] = held_at(git, index, registry, heads.get(registry.key), base)
-        if helds[registry.key].unchanged(judgement.data[row.start:row.end]):
+        if (registry.key, row.line) not in kept:
+            kept[registry.key, row.line] = helds[registry.key].unchanged(judgement.data[row.start:row.end])
+        if kept[registry.key, row.line]:
             out.add(citation)
     left = {citation.path for citation in citations if citation not in out}
     if left:

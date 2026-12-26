@@ -13,19 +13,21 @@ choice (`choice_next`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable
 
 from ..config.config import DesiredState, Registry
 from ..documents.rows import LOCATOR_MARK
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, fail
+from ..foundation import leftout
+from ..foundation.errors import Diagnostic, adoption, fail
 from ..foundation.gitio import Git
 from ..registries import drafts, ledger
 from ..registries import moves as moving
 from ..registries.entries import RELEASED, EntryState, Judgement, proven_path
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
-from ..registries.trees import Tree
+from ..registries.trees import Tree, holder
 from .citations import Citation, CitationTable, scan_bytes, token_pattern
 from .identity import STALE_NEXT, NodeFacts, node_facts
 
@@ -115,8 +117,11 @@ class Released:
             return None
         key = entry.row.blob
         if key not in self._nodes:
-            self._nodes[key] = {node.address: node for node in node_facts(self.git, self._blobs[key], entry.entry_id,
-                                                                            registry) or ()}
+            self._nodes[key] = {}
+            with leftout.reading(registry.repo_path(entry.row.locator), self._blobs[key], partial(
+                    holder, self.git, key, registry.path)):
+                self._nodes[key] = {node.address: node for node in node_facts(self.git, self._blobs[key], entry.entry_id,
+                                                                                registry) or ()}
         return self._nodes[key].get(address)
 
     def title(self, address: str) -> str | None:
@@ -128,7 +133,7 @@ class Released:
                           if draft.entry_id == head), None)
             if draft is None:
                 return None
-            table = self.index.entry_addresses(draft.registry, self.tree.read(draft.path), head,
+            table = self.index.entry_addresses(draft.registry, draft.path, self.tree.read(draft.path), head,
                                                draft.row.key if draft.row is not None else None)
             return _title(table, address)
         parsed = grammar.parse(address)
@@ -143,7 +148,7 @@ class Released:
         data = judgement.data if registry.is_file else self.tree.read(entry.path)
         if data is None:
             return None
-        return _title(self.index.entry_addresses(registry, data, entry.entry_id, entry.key), address)
+        return _title(self.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key), address)
 
     def reading(self, address: str, mapped: dict[str, str], sections: tuple[moving.SectionMove, ...]) -> Reading | None:
         """What a Citation of `address`, whose entry is released, reads as under the `released` lines `mapped` and the
@@ -292,7 +297,7 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
         key = entry.row.locator[len(LOCATOR_MARK):]
         if key == entry.entry_id:
             return f"rewrite each citation of {entry.entry_id} by hand, or remove it"
-        return (f"adopt the row: tessr adopt {registry.path}#{key} --plan; then, once adopted, rewrite its citations "
+        return (f"adopt the row: {adoption(f'{registry.path}#{key}')}; then, once adopted, rewrite its citations "
                 f"to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
     return (f"adopt the file of {_last_document(registry, entry)}: tessr adopt <that file> --plan; then, once adopted, "
             f"rewrite its citations to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")

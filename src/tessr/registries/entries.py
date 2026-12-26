@@ -27,12 +27,13 @@ from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
-from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
-from ..foundation import wire
+from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
+from ..foundation import leftout, wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
+from ..foundation.landing import changes, commit_staged, free, literal
 from . import history
-from .index import IN_FLIGHT, DerivedIndex
+from .index import IN_FLIGHT, UNREAD_ROWS, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
 from .ledger import recorded_locators as ledger_history
 from .ledger import recorded_removals as ledger_removals
@@ -191,6 +192,7 @@ def _untracked_bytes(tree: WorktreeTree, step: history.Step) -> Callable[[list[s
     return read
 
 
+@leftout.of_tree(3)
 def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
     """The registry judged in `tree` against `head`, its former prefixes read from that head's `prefixes` record
     but for those it is inert for (ADR-1.2, `Registry.inert`): the judgement's registry reads them as it numbers."""
@@ -315,9 +317,11 @@ def relinks(registry: Registry, tree: Tree, head: LedgerHead | None) -> dict[int
 def recorded_at(registry: Registry, head: LedgerHead | None) -> Callable[[str], str | None]:
     """What a `relink` line names for an id of `registry` when it names the entry's recorded locator in `head`: its
     repository path, `<file>#<key>` for a row; None for an id of another registry or an entry `head` does not hold."""
+    rows = head.by_number() if head is not None else {}  # Asked for each line of the Moves file.
+
     def recorded(entry_id: str) -> str | None:
         number = registry.id_number(entry_id) if entry_id.startswith(f"{registry.prefix}-") else None
-        row = head.row(number) if head is not None and number is not None else None
+        row = rows.get(number)
         return None if row is None else relink_path(registry, row.locator)
     return recorded
 
@@ -329,28 +333,31 @@ def relink_path(registry: Registry, locator: str) -> str:
     return registry.repo_path(locator)
 
 
-def stated_number(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> int | None:
-    """The greatest number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states
+def stated_number(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str) -> int | None:
+    """The greatest number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states
     (`stated_numbers`); None when it states none (UGD-18's W4)."""
-    return max(stated_numbers(git, index, registry, oid, kind), default=None)
+    return max(stated_numbers(git, index, registry, commit, oid, kind), default=None)
 
 
-def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> set[int]:
-    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states
+def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str) -> set[int]:
+    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states
     (`stated_places`)."""
-    return set(stated_places(git, index, registry, oid, kind))
+    return set(stated_places(git, index, registry, commit, oid, kind))
 
 
-def stated_places(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> dict[int, tuple[str, ...]]:
-    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states, with the locators
-    that state it, read from that object alone, no history: ids of numbered rows (file registry), file names the
+def stated_places(git: Git, index: DerivedIndex, registry: Registry, commit: str, oid: str, kind: str
+                  ) -> dict[int, tuple[str, ...]]:
+    """Every number the registry's storage object `oid` (of `kind`, as `object_ids` names it) of `commit` states, with the
+    locators that state it, read from that object alone, no history: ids of numbered rows (file registry), file names the
     template numbers (directory registry); none when it is not the kind of object the registry stores in. One git process
     for a tree."""
     found: dict[int, list[str]] = {}
     if registry.is_file:
         if kind != "blob":
             return {}
-        for row in index.rows(git.read_paths([oid])[oid], registry).rows:
+        with leftout.older(commit):
+            rows = index.rows(git.read_paths([oid])[oid], registry).rows
+        for row in rows:
             if row.number is not None:
                 found.setdefault(row.number, []).append(f"{LOCATOR_MARK}{row.key}")
         return {number: tuple(places) for number, places in found.items()}
@@ -635,6 +642,15 @@ def history_gap(git: Git, tip: str | None = None, start: str | None = None) -> s
     return history_cut(git, tip, start)
 
 
+def _rows_as_recorded(registry: Registry, head: LedgerHead | None) -> RowTable:
+    """The rows the Ledger records in the file of `registry`: what stands for its rows where a reader failed on the file
+    (ADR-draft-32c1f8-13.2.5), so that no Citation of an Entry, and no Entry, is refused for want of reading it. Each
+    is at the file's first line, untitled."""
+    return RowTable(tuple(FileRow(key, registry.id_number(key), "", 1, 1, 0, 0, 1, 1, registry.rows.on)
+                          for row in (head.rows if head is not None else ()) if row.state not in VACATED
+                          if (key := row.locator.partition(LOCATOR_MARK)[2])), (), ())
+
+
 def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
     """A file registry judged in `tree`. A locator of the other storage kind binds by the number the former directory
     declaration's template reads in it (bound, other kind); a clone whose history does not reach that
@@ -643,6 +659,8 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
     judgement = Judgement(registry, head, tree)
     judgement.data = tree.read(registry.path) if registry.path in files else None
     judgement.rows = index.rows(judgement.data, registry)
+    if judgement.rows is UNREAD_ROWS:
+        judgement.rows = _rows_as_recorded(registry, head)
     keys = _row_keys(registry, table_keys(judgement.rows))
     judgement.candidates = [registry.repo_path(row.locator) for row in judgement.rows.rows
                             if row_draft(registry, row) is None]
@@ -728,8 +746,10 @@ def _id_forms(registry: Registry, key: str) -> list[str]:
 
 def _version_rows(registry: Registry, data: bytes) -> dict[str, str]:
     """Each key a version `data` of the registry's file holds, in each of its forms (`_row_keys`), with the row's own."""
-    return _row_keys(registry, row_keys(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
-                                        registry.former))
+    with leftout.reading(registry.path, data):
+        return _row_keys(registry, row_keys(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                            registry.former))
+    return {}
 
 
 def _row_keys(registry: Registry, keys: Iterable[tuple[str, int | None]]) -> dict[str, str]:
@@ -752,18 +772,24 @@ def table_keys(table: RowTable) -> list[tuple[str, int | None]]:
     return [(row.key, row.number) for row in table.rows]
 
 
-VersionKeys = Callable[[list[str]], dict[str, tuple[tuple[str, int | None], ...]]]
-"""What reads the keys of versions of a file registry's file: each blob's rows as `row_keys` gives them."""
+VersionKeys = Callable[[dict[str, str]], dict[str, tuple[tuple[str, int | None], ...]]]
+"""What reads the keys of versions of a file registry's file, each blob with a commit that holds it: each blob's rows as
+`row_keys` gives them, less those of a version left out because it could not be read, which shows nothing."""
 
 
 def version_keys(git: Git, registry: Registry) -> VersionKeys:
     """The keys of each version, by blob, read on this thread: every blob in one batch, each version's keys by
     `row_keys`, the reading `read_rows` builds its rows from; no `rows` record is written for a version a walk reads."""
-    def read(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-        found = git.read_objects(blobs) if blobs else {}
-        return {blob: row_keys(found[blob][1], registry.rows, registry.prefix, list(registry.peers), registry.slugs,
-                               registry.former)
-                for blob in blobs if found.get(blob)}
+    def read(blobs: dict[str, str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+        found = git.read_objects(list(blobs)) if blobs else {}
+        out = {}
+        for blob, commit in blobs.items():
+            if found.get(blob):
+                data = found[blob][1]
+                with leftout.older(commit), leftout.reading(registry.path, data):
+                    out[blob] = row_keys(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                         registry.former)
+        return out
     return read
 
 
@@ -801,7 +827,8 @@ def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex
     if isinstance(tree, WorktreeTree):
         staged = index_beneath(git, tree)
         if registry.path in staged.files(registry.path):
-            seen.update(index.rows(staged.read(registry.path), registry).keys())
+            with leftout.of(staged):
+                seen.update(index.rows(staged.read(registry.path), registry).keys())
     return seen
 
 
@@ -822,7 +849,7 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
         held = index.row_history(tip, registry.path, registry, cut)
         if held is not None:
             return list(held)
-        own, others = IN_FLIGHT.claim("row-history", [key])
+        own, others = IN_FLIGHT.claim("row-history", [key], lambda taken: index.get("row-history", taken) is not None)
         if own:
             break
         for running in others:
@@ -831,8 +858,10 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
         out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
                         "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
                         registry.path).stdout
+        whole = leftout.whole()
         found = keys_folded(git, registry, changes_by_commit(out, registry.path), cut, index, read)
-        index.save_row_history(tip, registry.path, registry, cut, found)
+        if whole():
+            index.save_row_history(tip, registry.path, registry, cut, found)
     finally:
         IN_FLIGHT.release("row-history", [key])
     return found
@@ -854,10 +883,11 @@ def keys_folded(git: Git, registry: Registry, changes: list[tuple[str, str | Non
             found.update(held)
             newer = changes[:at]
             break
-    blobs = list(dict.fromkeys(blob for _, blob in newer if blob is not None))
+    whole = leftout.whole()
+    blobs = {blob: commit for commit, blob in newer if blob is not None}
     for keys in (read or version_keys(git, registry))(blobs).values():
         found.update(key for key, _ in keys)
-    if newer:
+    if newer and whole():
         index.save_row_history(changes[0][0], registry.path, registry, cut, sorted(found))
     return sorted(found)
 
@@ -1050,7 +1080,7 @@ def _absences(git: Git, registry: Registry, tip: str, index: DerivedIndex,
     else:
         key["locators"] = locators
     stored = index.get("final-removals", key)
-    since = None
+    since, whole = None, leftout.whole()
     if stored is not None and (stored["tip"] == tip or history.first_parent_reaches(git, stored["tip"], tip)):
         since = stored["tip"]
     state = _thawed(stored, registry) if since is not None else _fresh(registry, locators)
@@ -1061,7 +1091,8 @@ def _absences(git: Git, registry: Registry, tip: str, index: DerivedIndex,
         else:
             _fold_files(git, registry, revisions, state)
         state["tip"] = tip
-        index.put("final-removals", key, state)
+        if whole():
+            index.put("final-removals", key, state)
     return dict(state["removed"])
 
 
@@ -1086,10 +1117,12 @@ def _fold_rows(git: Git, registry: Registry, revisions: str, state: dict[str, An
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", revisions, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
-    keys = version_keys(git, registry)(list(dict.fromkeys(blob for _, blob in versions if blob is not None)))
+    keys = version_keys(git, registry)({blob: commit for commit, blob in versions if blob is not None})
     present = set(state["present"])
     removed = state["removed"]
     for commit, blob in versions:
+        if blob is not None and blob not in keys:
+            continue
         now = set(_row_keys(registry, keys[blob])) if blob in keys else set()
         for gone in sorted(present - now):
             removed.setdefault(gone, commit)
@@ -1163,10 +1196,13 @@ def _row_removals(git: Git, registry: Registry, tip: str, index: DerivedIndex) -
                     "--reverse", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--",
                     registry.path).stdout
     versions = _file_versions(out, registry.path)
-    keys = version_keys(git, registry)(list(dict.fromkeys(blob for _, blob in versions if blob is not None)))
+    whole = leftout.whole()
+    keys = version_keys(git, registry)({blob: commit for commit, blob in versions if blob is not None})
     walked: dict[str, list] = {}
     present: set[str] = set()
     for commit, blob in versions:
+        if blob is not None and blob not in keys:
+            continue
         now = {key for key, _ in keys[blob]} if blob in keys else set()
         for gone in present - now:
             walked[gone][1] = walked[gone][2] = commit
@@ -1178,7 +1214,8 @@ def _row_removals(git: Git, registry: Registry, tip: str, index: DerivedIndex) -
         present = now
     for held, track in walked.items():
         track[0] = held in present
-    index.put("row-removals", key, {"keys": walked})
+    if whole():
+        index.put("row-removals", key, {"keys": walked})
     return walked
 
 
@@ -1230,7 +1267,9 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     tree = CommitTree(git, DEFAULT, coordinate)
     if registry.is_file:
         data = tree.read(registry.path)
-        return data is not None and row.locator[len(LOCATOR_MARK):] in _row_keys(registry, table_keys(index.rows(data, registry)))
+        with leftout.of(tree):
+            keys = table_keys(index.rows(data, registry))
+        return row.locator[len(LOCATOR_MARK):] in _row_keys(registry, keys)
     return registry.repo_path(row.locator) in tree.files(registry.path)
 
 
@@ -1340,15 +1379,16 @@ def _ending(entry_id: str) -> str:
             f"for good: tessr retire {entry_id} --force")
 
 
-def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,
+def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,
                   landed: str | None = None, staged: str | None = None):
     """`E-ENTRY-UNBOUND` for `entry`, its `next:` naming `candidate` when the judged tree holds exactly one file or row
     that could be it (`sole_candidate`), else a placeholder for it. `landed`: the default branch's ref when that branch,
     as last fetched, binds a directory registry's entry at its recorded file (`landed_pending`); its `next:` is then the
-    file's restore from that ref, or its relink, or its retirement with `--by` or `--force`, which `E-RETIRE-BOUND`
+    file's restore from that ref, in words where work stands at its path (`free`), or its relink, or its retirement with `--by` or `--force`, which `E-RETIRE-BOUND`
     asks of an Entry the default branch binds (ADR-5.2), drafted: a line reviewed with the branch, deleted to undo it
     (ADR-34.2.9). `staged`: the path the index alone moves the working tree's unbound entry to, exactly; its
-    `next:` is then the order that passes, that move committed alone, then the edit, or the relink (ADR-8.2). A File
+    `next:` is then the order that passes, that move committed alone, then the edit, or the relink (ADR-8.2), the commit
+    in words where the index holds more than the move or a git operation is under way (ADR-26.2.24.2). A File
     registry's row names none either way, and its retirement is offered with `--by` or `--force`, which every
     retirement of an Entry accepts whether or not the default branch binds it."""
     if registry.is_file != entry.row.locator.startswith(LOCATOR_MARK):
@@ -1372,16 +1412,21 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     path=registry.path)
     relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate else '<its file>'}"
     if staged is not None:
-        remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
-                  f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
+        index = changes(git)
+        commit = f": {commit_staged(f'Move {entry.entry_id}')}" \
+            if index.staged == {index.renamed.get(staged, path), staged} and not index.operation else ""
+        remedy = (f"to keep the move git proves, commit it alone, then the edit{commit}; to bind it to the new path "
+                  f"instead: tessr relink "
                   f"{entry.entry_id} {operand(staged)}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
-    remedy = (f"{landed} binds {entry.entry_id} at {path}: git checkout {operand(landed)} -- {operand(path)}; to bind "
-              f"it to another file: {relink}; {_ending(entry.entry_id)}"
-              if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "
+    if landed is not None:
+        back = f"git checkout {operand(landed)} -- {operand(literal(path))}" if free(git, path) else \
+            "put its document there and stage it, keeping the work that stands there"
+    remedy = (f"{landed} binds {entry.entry_id} at {path}: {back}; to bind it to another file: {relink}; "
+              f"{_ending(entry.entry_id)}" if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}")
     return fail("E-ENTRY-UNBOUND", path,
                 f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "

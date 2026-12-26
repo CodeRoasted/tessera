@@ -20,13 +20,17 @@ import argparse
 import hashlib
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any
+from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any, utf8
 from .export import sidecar
+from .records import stamped
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
+from ..foundation.errors import escaped
+from ..foundation.walk import TEXT, given
 
 
 def signature_path(file: Path) -> Path:
@@ -34,6 +38,18 @@ def signature_path(file: Path) -> Path:
     sign, `.sig` after it."""
     manifest = sidecar(file)
     return manifest.with_name(manifest.name + ".sig")
+
+
+def beside(file: Path, read: Callable[[Path], bytes] = given) -> bytes | None:
+    """The bytes of the signature beside `file`, None where nothing stands there."""
+    sig = signature_path(file)
+    try:
+        return read(sig)
+    except FileNotFoundError:
+        return None
+    except OSError as cause:
+        raise refused("E-KB-SIGNATURE", escaped(str(sig)), "the part's signature cannot be read", "a readable signature "
+                      "file", cause.strerror or type(cause).__name__, "make the signature file readable") from cause
 
 
 def record_text(record: dict[str, Any]) -> str:
@@ -59,13 +75,14 @@ def verify(args: argparse.Namespace) -> int:
     trust = None
     if args.trust is not None:
         try:
-            trust_bytes = Path(args.trust).read_bytes()
+            trust_bytes = given(args.trust, TEXT)
         except OSError as cause:
             raise refused("E-KB-TRUST", args.trust, "the trust file cannot be read", "a readable trust.toml",
                           cause.strerror or type(cause).__name__, "name the trust file with --trust") from None
         trust = load(trust_bytes, args.trust)
     bound = args.max_load_bytes if args.max_load_bytes is not None else \
         trust.max_load_bytes if trust is not None and trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
+    utf8(args.file)  # the record names it
     data = opened(args.file)
     digest = hashlib.sha256(data).hexdigest()
     if args.expect is not None and args.expect.lower() != digest:
@@ -79,19 +96,10 @@ def verify(args: argparse.Namespace) -> int:
         sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                          else merged_text(record))
         return 0
-    stamp = held.manifest.get("stamp") if isinstance(held.manifest.get("stamp"), dict) else {}
+    stamp = stamped(held.manifest, args.file)
     named = None
     if trust is not None:
-        sig = signature_path(file)
-        try:
-            signature = sig.read_bytes()
-        except FileNotFoundError:
-            signature = None
-        except OSError as cause:
-            raise refused("E-KB-SIGNATURE", str(sig), "the part's signature cannot be read", "a readable signature "
-                          "file", cause.strerror or type(cause).__name__, "make the signature file readable") \
-                from None
-        named = publisher(trust, held.manifest_bytes, signature, stamp.get("scope"),
+        named = publisher(trust, held.manifest_bytes, beside(file), stamp.get("scope"),
                           file.name if of_folder else None)
         old = stale(trust, stamp.get("committed"), args.file)
         if old is not None:
@@ -110,7 +118,7 @@ def merged_record(name: str, held: Merged, trust: Trust | None, file_name: str |
     member order, its publisher under `trust` (`trust.vouched`, as a merge reads it), None without one."""
     parts = []
     for item, piece in zip(held.merge["parts"], held.parts):
-        stamp = piece.manifest["stamp"]
+        stamp = stamped(piece.manifest, f"{name}, part {piece.scope}")
         team = vouched(trust, piece, file_name, True, f"{name}, part {piece.scope}")[0] if trust is not None else None
         parts.append({"scope": piece.scope, "exported_as": item["exported_as"], "identity": piece.identity,
                       "commit": stamp["commit"], "committed": stamp["committed"], "view": stamp["view"]["name"],

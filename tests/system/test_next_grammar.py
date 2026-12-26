@@ -18,7 +18,8 @@ ALTERNATIVE = "an alternative before its command"
 @pytest.mark.parametrize("line, typed, rule", [
     ("tessr setup converge && tessr adopt docs/tasks.md", None, "an adoption with no plan"),
     ("read its last text with git show 8c329f8a8354^:docs/tasks.md", None, "a command in its prose"),
-    ('git add .tessera/moves && git commit -m "Record"; then land that commit on main (merge or pull request)', None,
+    ('git add .tessera/moves && git commit -m "Record"'
+     ' -- .tessera/moves; then land that commit on main (merge or pull request)', None,
      "a then clause that ends on words"),
     ("move the file away, or rename it: git mv a.md b.md", None, ALTERNATIVE),
     ("tessr sync, then tessr check", None, "prose after its command"),
@@ -47,11 +48,12 @@ def test_the_judge_refuses_each_rule_broken(line, typed, rule):
     ('declare it first: tessr mint decisions "Cache: reads; and writes"', None),
     ("tessr sync; nothing else is needed", None),
     ("tessr adopt docs/decisions", "tessr adopt docs/decisions --plan"),
-    ('git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr '
+    ('git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+     ' -- .tessera/registries.toml && git push origin main && tessr '
      "adopt docs/adr --plan; then, once adopted: tessr init", None),
     ("DEC-3 was never allocated, though the ledgers were just fetched: claim it: git merge --ff-only origin/main && "
      "tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan", None),
-    ('git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on '
+    ('git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves; land that commit on '
      "main (merge or pull request)", None),
 ])
 def test_the_judge_passes_a_quoted_title_words_after_a_command_line_and_a_plan_s_last_line(line, typed):

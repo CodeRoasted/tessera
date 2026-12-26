@@ -24,8 +24,10 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation import leftout
+from ..foundation.errors import TesseraError, adoption, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
@@ -34,7 +36,7 @@ from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, stated_number
 from ..registries.granted import committer_day, stamped_days
 from ..registries.index import DerivedIndex
-from ..registries.converge import check_unaccepted
+from ..registries.converge import check_unaccepted, landed
 from ..registries.ledger import (FETCHED_RESET_PREFIX, RELEASED, REMOVED, RESET_PREFIX, RETIRED, LedgerHead, Row,
                                  ref_epoch)
 from ..registries.returning import gone_next
@@ -212,7 +214,7 @@ def numbered_by(registry: Registry, locator: str, number: int) -> bool:
 def _stated_counter(git: Git, commit: str) -> int | None:
     """The `counter` a commit that is no ledger commit states, when that file is a number (ADR-34.2.5)."""
     stated = git.read_paths([f"{commit}:counter"])[f"{commit}:counter"]
-    return int(stated) if stated is not None and stated.strip().isdigit() else None
+    return number_of(stated.strip()) if stated is not None else None
 
 
 class Reset:
@@ -374,13 +376,13 @@ class Reset:
                 found = ids[f"{commit}:{name}"]
                 return (found[0], data[found[0]]) if found is not None and data.get(found[0]) is not None else None
             counter, epoch, entries = blob("counter"), blob("epoch"), blob("entries")
-            if counter is None or not counter[1].strip().isdigit():
+            given = number_of(counter[1].strip()) if counter is not None else None
+            if given is None:
                 continue
             if entries is not None and entries[0] not in parsed:
                 parsed[entries[0]] = ledger.parse_entries(entries[1]) or ()
             rows = parsed[entries[0]] if entries is not None else ()
-            out[commit] = (int(counter[1]), int(epoch[1]) if epoch is not None and epoch[1].strip().isdigit() else 0,
-                           rows)
+            out[commit] = (given, (number_of(epoch[1].strip()) or 0) if epoch is not None else 0, rows)
         return out
 
     def _tips(self, registry: Registry) -> tuple[int | None, str | None]:
@@ -396,7 +398,7 @@ class Reset:
                 continue
             oid, kind = found
             if oid not in by_object:
-                by_object[oid] = stated_number(self.git, self.index, registry, oid, kind)
+                by_object[oid] = stated_number(self.git, self.index, registry, tips[name], oid, kind)
             value = by_object[oid]
             if value is not None and (best[0] is None or value > best[0]):
                 best = (value, f"{name}:{registry.path}")
@@ -429,6 +431,9 @@ class Reset:
             check_unaccepted(self.git, self.state, key, remote_head)
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
+        if isinstance(registry, Registry) and registry.is_file and self.state.coordinate is not None:
+            with leftout.giving():
+                landed(self.git, self.index, self.state, registry, self.state.coordinate)
         parents, unread = self._parents(key, remote_head, None if seen_missing else seen, request.include)
         read_from = [commit for commit, _, head in parents if head is not None] + list(dict.fromkeys(
             ancestor for commits in unread.values() for ancestor in commits))
@@ -533,7 +538,7 @@ class Reset:
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
             "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
-                     ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
+                     ([adoption(registry.path)] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
             "steps": self._steps(registry, documents,
@@ -562,6 +567,10 @@ class Reset:
 
         tips = {**self.git.refs("refs/heads/"), **self.git.refs("refs/remotes/")}
         declared = frozenset().union(*(declared_at(self.git, oid, registry) for oid in sorted(set(tips.values()))))
+        branches = {oid: name.split("/", 2 if name.startswith("refs/heads/") else 3)[-1] for name, oid in tips.items()}
+        with leftout.giving():
+            leftout.needed([leftout.Place(path, oid) for oid in sorted(branches) for path in registry.files],
+                           lambda place: leftout.reads_on(place, branches[place.commit]))
         joined = (joining.recorded(heads[0], declared) if _only_deleted(remote_head, parents, floor)
                   else joining.join(registry, heads, floor, declared))
         rows = {row.number: row for row in joined.rows}
@@ -628,7 +637,8 @@ class Reset:
                 continue
             if registry.is_file:
                 data = tree.read(registry.path)
-                found = self.index.rows(data, registry).find(row.locator[len(LOCATOR_MARK):]) if data else None
+                with leftout.of(tree):
+                    found = self.index.rows(data, registry).find(row.locator[len(LOCATOR_MARK):]) if data else None
                 out[row.locator] = Document(row.number, registry.path, data if found is not None else None, found)
                 continue
             path = registry.repo_path(row.locator)
@@ -784,8 +794,8 @@ class Reset:
         prefix = f"{registry.prefix}-"
 
         def given(entry_id: str) -> bool:
-            number = entry_id.removeprefix(prefix)
-            return entry_id.startswith(prefix) and number.isdigit() and int(number) <= floor and int(number) not in rows
+            number = number_of(entry_id.removeprefix(prefix)) if entry_id.startswith(prefix) else None
+            return number is not None and number <= floor and number not in rows
 
         return {"last": registry.entry_id(max(head.counter for head in heads)), "unseen": self._cited(given)}
 

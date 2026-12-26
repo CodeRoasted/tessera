@@ -32,7 +32,6 @@ import hashlib
 import os
 import re
 import threading
-import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -44,7 +43,9 @@ from ..config.template import NUMBERED
 from ..documents import address as grammar
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
+from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation import leftout, toml
 from ..foundation.errors import NOWHERE, Diagnostic, fail
 from ..foundation.gitio import Git, failed
 from ..foundation.wire import canonical_json
@@ -54,7 +55,7 @@ from ..registries.index import DerivedIndex
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
-from ..registries.trees import BlobTree, CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
+from ..registries.trees import INDEX, BlobTree, CommitTree, IndexTree, Tree, has_grafts, holder, merge_heads, parse_raw
 from . import baseline as baselines
 from .citations import Citation, CitationTable, citation_table
 from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, Version, old_lines
@@ -781,8 +782,8 @@ def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shall
             ended = True
             break
         try:
-            registries = tomllib.loads(data.decode("utf-8")).get("registries")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            registries = toml.loads(data.decode("utf-8")).get("registries")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             adopted = commit
             continue
         if not isinstance(registries, dict) or key not in registries:
@@ -1172,7 +1173,8 @@ class History:
         position = log.next_touch(path, 0)
         others = locators.paths - {path}
         while position is not None:
-            before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
+            with leftout.older(log.commits[position]):
+                before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
             changes.append(Change(log.commits[position], before, current))
             if before is None:
                 break
@@ -1767,6 +1769,10 @@ class CitationJudge:
         """The `MERGE_HEAD` commits of the tree judged during a merge: a step of the judged tree is then the merge's
         (ADR-6.2)."""
         self._at_commit: dict[str, tuple[str, bytes] | None] = {}
+        self._tips: tuple[str, ...] = ()
+        """The commits whose history the judgement reads: the judged tree's, those of a merge, and the old tips."""
+        self._staged: dict[str, str] = {}
+        """The path of each document read in the index beneath a working tree, by its blob."""
         self._located: dict[tuple[str, str | None], baselines.Baseline | None] = {}
         self._uncovered = False
         """Whether the judged tree's read point is a commit whose configuration this build does not read (RUL-213.8):
@@ -1906,8 +1912,20 @@ class CitationJudge:
             return self._bytes[blob]
         file_blob, key = split_row_id(blob)
         self._read([file_blob])
-        row = self.index.rows(self._bytes[file_blob], self._reading(registry)).find(key)
+        row = self._rows(file_blob, registry).find(key)
         return None if row is None else self._bytes[file_blob][row.start:row.end]
+
+    def _rows(self, file_blob: str, registry: Registry) -> rowform.RowTable:
+        """The rows of a version of a File registry's file, read as `_reading` reads them; raised as `read_facts` raises."""
+        data = self._bytes[file_blob]
+        with leftout.refusing(registry.path, data, partial(self._held, file_blob, registry)):
+            return self.index.read_rows(data, self._reading(registry))
+
+    def _held(self, blob: str, registry: Registry) -> tuple[str, str]:
+        """The path and the commit of an older version by its blob: those of a commit that wrote it, found from each tip
+        the judgement reads, one that no branch holds among them; else it stands in the index alone."""
+        return holder(self.git, blob, registry.path, *self._tips) or holder(self.git, blob, ".", *self._tips) \
+            or (self._staged.get(blob, registry.path), INDEX)
 
     def _row_key(self, file_blob: str, registry: Registry, key: str, number: int | None) -> str | None:
         """The key of the Entry's row in the file `file_blob` read under `registry`'s Row form: `key` when a row holds
@@ -1915,7 +1933,7 @@ class CitationJudge:
         none or several do. A row is the Entry's by its number, never by its key's text alone (rows read as
         `_reading` reads them)."""
         self._read([file_blob])
-        rows = self.index.rows(self._bytes[file_blob], self._reading(registry))
+        rows = self._rows(file_blob, registry)
         if rows.find(key) is not None:
             return key
         numbered = [row for row in rows.rows if number is not None and row.number == number]
@@ -1982,8 +2000,11 @@ class CitationJudge:
             self.index.put("row-facts", content, cached)
         return cached
 
-    def read_facts(self, blob: str, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
-        """The nodes of a document id read under `registry`'s Document form and Row form."""
+    def read_facts(self, blob: str, entry_id: str, registry: Registry, path: str | None = None
+                   ) -> list[NodeFacts] | None:
+        """The nodes of a document id read under `registry`'s Document form and Row form. Raised `leftout.Unread` where a
+        reader fails on it, for whoever asks to conclude nothing: at the file at `path` for the judged tree's, else at the
+        commit that wrote it (`_held`)."""
         slot = (blob, entry_id, form_key(registry.form, registry.slugs, row=registry.is_file),
                 registry.rows.key_text() if registry.rows is not None else None)
         if slot not in self._facts:
@@ -1992,7 +2013,10 @@ class CitationJudge:
             if cached is None:
                 cached = self.index.get("node-facts", key)
             if cached is None:
-                cached = self._computed_facts(self._content(blob, registry), entry_id, registry)
+                data = self._content(blob, registry)
+                with leftout.refusing(path or entry_id, data, None if path is not None else partial(
+                        self._held, split_row_id(blob)[0] if registry.is_file else blob, registry)):
+                    cached = self._computed_facts(data, entry_id, registry)
                 self.index.put("node-facts", key, cached)
             nodes = cached["nodes"]
             self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
@@ -2018,6 +2042,8 @@ class CitationJudge:
         if merging is None:
             merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
+        told = self.rewriting.told.tips if self.rewriting is not None else ()
+        self._tips = tuple(commit for commit in (tree.commit, *merging, *told) if commit is not None)
         self._uncovered = self._unread_point(tree)
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
@@ -2033,39 +2059,44 @@ class CitationJudge:
             carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
         self._prefetch(tree, cited, judgements)
         entries: dict[str, _Entry] = {}
-        attributed: list[tuple[Citation, str, _Entry]] = []
+        attributed: list[tuple[Citation, str, _Entry, str]] = []
         origins: dict[tuple[str, str], _Origin] = {}
         for citation in cited:
             parsed = grammar.parse(citation.address)
             registry = self.prefixes[parsed.prefix]
-            if parsed.entry_id not in entries:
-                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
-            entry = entries[parsed.entry_id]
             floor = floors[citation]
             attribution = (TREE if floor == TREE else carried[floor].get(citation)
                            or attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
-            attributed.append((citation, attribution, entry))
-            meeting = (entry.entry_id, attribution)
-            if _is_commit(attribution) and meeting not in origins:
-                origins[meeting] = self._origin(entry, introducing(attribution), merging)
+            path = judgements[registry.key].entries[parsed.number].path
+            with leftout.passing():
+                if parsed.entry_id not in entries:
+                    entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+                entry = entries[parsed.entry_id]
+                meeting = (entry.entry_id, attribution)
+                if _is_commit(attribution) and meeting not in origins:
+                    origins[meeting] = self._origin(entry, introducing(attribution), merging)
+                attributed.append((citation, attribution, entry, path))
         rewriting = self.rewriting
         old = self._old_lines(tree, cited, rewriting) if rewriting is not None else OldLines()
         if any(len(line.versions) > 1 for line in old.lines.values()):
             self._settle(old, tree, table, judgements, entries, rewriting, moved)
-        entered = {(entry.entry_id, line): self._entered_from(entry, line, rewriting.told)
-                   for citation, _, entry in attributed
-                   if (line := old.lines.get((citation.path, citation.line))) is not None
-                   and self._reaches(tree, floors[citation], line.wrote)}
+        entered: dict[tuple[str, OldLine], _Origin] = {}
+        for citation, _, entry, path in attributed:
+            line = old.lines.get((citation.path, citation.line))
+            if line is not None and self._reaches(tree, floors[citation], line.wrote):
+                with leftout.passing():
+                    entered[(entry.entry_id, line)] = self._entered_from(entry, line, rewriting.told)
         self._read_origins([*origins.values(), *entered.values()])
         verdicts = []
-        for citation, attribution, entry in attributed:
-            verdict = self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
-            line = old.lines.get((citation.path, citation.line))
-            origin = entered.get((entry.entry_id, line)) if line is not None else None
-            if origin is not None:
-                verdict = self._chosen(verdict, self._verdict(citation, line.wrote, entry, origin, moved), entry, line,
-                                       rewriting)
-            verdicts.append(verdict)
+        for citation, attribution, entry, path in attributed:
+            with leftout.passing():
+                verdict = self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)), moved)
+                line = old.lines.get((citation.path, citation.line))
+                origin = entered.get((entry.entry_id, line)) if line is not None else None
+                if origin is not None:
+                    verdict = self._chosen(verdict, self._verdict(citation, line.wrote, entry, origin, moved), entry,
+                                           line, rewriting)
+                verdicts.append(verdict)
         if old.alike:
             self._say_alike(old.alike, judgements, entries, rewriting)
         return Report(verdicts, [])
@@ -2127,17 +2158,21 @@ class CitationJudge:
         current = judgements[registry.key].entries.get(parsed.number)
         if current is None or not current.resolves or not self._reaches(tree, self.floor(tree, registry), line.wrote):
             return None
-        if parsed.entry_id not in entries:
-            entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
-        entry = entries[parsed.entry_id]
-        return citation, entry, self._entered_from(entry, line, told)
+        with leftout.passing():
+            if parsed.entry_id not in entries:
+                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+            entry = entries[parsed.entry_id]
+            return citation, entry, self._entered_from(entry, line, told)
+        return None
 
     def _lead(self, citation: Citation, entry: _Entry, origin: _Origin, wrote: str,
               moved: tuple[SectionMove | Confirmation, ...]) -> str | None:
         """The Address the section that `citation` named in the commit `wrote` has in the judged tree, None where none is
         proven."""
-        verdict = self._verdict(citation, wrote, entry, origin, moved)
-        return {RESOLVES: citation.address, STALE: verdict.target}.get(verdict.kind)
+        with leftout.passing():
+            verdict = self._verdict(citation, wrote, entry, origin, moved)
+            return {RESOLVES: citation.address, STALE: verdict.target}.get(verdict.kind)
+        return None
 
     def _table_within(self, tree: Tree, paths: set[str]) -> CitationTable:
         """The Citations of `paths` alone in `tree`; in texts of several commits (`BlobTree`) no Entry declares."""
@@ -2235,7 +2270,7 @@ class CitationJudge:
                 titles.add(self._title_in(registry, number, self._tip_tree(commit), address)[1])
             elif document != self._at_commit[specs[tip][0]]:
                 _, owner = self._state_in(registry, number, self._tip_tree(tip))
-                titles.add(self._title_of(document[0], registry.entry_id(number), owner, address))
+                titles.add(self._title_of(document[0], registry.entry_id(number), owner, address, (path, commit)))
         return titles
 
     def _tip_tree(self, tip: str) -> Tree:
@@ -2247,11 +2282,15 @@ class CitationJudge:
         state, owner = self._state_in(registry, number, tree)
         if state is None:
             return None, None
-        return state[0], self._title_of(state[1], registry.entry_id(number), owner, address)
+        return state[0], self._title_of(state[1], registry.entry_id(number), owner, address, (state[0], tree.commit))
 
-    def _title_of(self, document: str, entry_id: str, owner: Registry, address: str) -> str | None:
-        nodes = self.read_facts(document, entry_id, owner) or []
-        return next((fact.title for fact in nodes if fact.address == address), None)
+    def _title_of(self, document: str, entry_id: str, owner: Registry, address: str, place: tuple[str, str]
+                  ) -> str | None:
+        path, commit = place
+        with leftout.passing(), leftout.older(commit):
+            nodes = self.read_facts(document, entry_id, owner, path) or []
+            return next((fact.title for fact in nodes if fact.address == address), None)
+        return None
 
     def _unread_point(self, tree: Tree) -> bool:
         """Whether `tree`'s read point (`baseline.read_point`) is a commit whose configuration this build does not read,
@@ -2327,7 +2366,7 @@ class CitationJudge:
             if tip_state is not None:
                 changes, owners = self._timeline(tip, tip_owner, tip_state, registry, number)
         timeline = Timeline(tip, position, changes, tip_state, extra, owners, tip_owner, extra_owners)
-        return _Entry(registry, entry_id, timeline, self.read_facts(tree_blob, entry_id, registry), tree_blob,
+        return _Entry(registry, entry_id, timeline, self.read_facts(tree_blob, entry_id, registry, path), tree_blob,
                       index_state, index_owner)
 
     def _beneath_tree(self, kind: type[CommitTree] | type[IndexTree], commit: str) -> Tree:
@@ -2335,7 +2374,8 @@ class CitationJudge:
         each of its listings, reads and judgements is made once for every entry it is asked about."""
         slot = (kind.kind, commit)
         if slot not in self._beneath:
-            self._beneath[slot] = kind(self.git, "HEAD" if kind is CommitTree else "staged", commit)
+            self._beneath[slot] = beneath = kind(self.git, "HEAD" if kind is CommitTree else "staged", commit)
+            beneath.older = beneath.older or INDEX
             self._beneath[slot].prepare(self.state.registries.values())
         return self._beneath[slot]
 
@@ -2369,6 +2409,8 @@ class CitationJudge:
         if entry is None or not entry.resolves:
             return None, None
         owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
+        if tree.kind == IndexTree.kind:
+            self._staged[tree.files(declared.path)[entry.path]] = entry.path
         return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
 
     def _locators(self, ledger: Registry, declaration: Registry) -> Locators:
@@ -2435,7 +2477,7 @@ class CitationJudge:
             if former.path not in files:
                 return None
             self._read([files[former.path]])
-            rows = [row for row in self.index.rows(self._bytes[files[former.path]], self._reading(former)).rows
+            rows = [row for row in self._rows(files[former.path], former).rows
                     if row.number == number]
             if len(rows) != 1:
                 return None
@@ -2561,8 +2603,9 @@ class CitationJudge:
                              owner.path).stdout
         records = {record.path: (record.status, record.old_mode, record.new_mode, record.old_blob, record.new_blob)
                    for record in parse_raw(out)}
-        before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
-                           owner.follows, self.history.forms)
+        with leftout.older(origin.introduced):
+            before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
+                               owner.follows, self.history.forms)
         return before if before else None
 
     def _verdict(self, citation: Citation, attribution: str, entry: _Entry, origin: _Origin | None,

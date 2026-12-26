@@ -25,15 +25,15 @@ them plans the clone's part alone. A run that finds nothing plans `nothing to cl
 from __future__ import annotations
 
 import re
-import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, GlobalRegistry, checked_out, cleared_on, format_context,
                              recorded_head, source_ref, state_from, validate_documents, validate_worktree)
-from ..foundation import objectview
-from ..foundation.errors import TesseraError, fail, operand, quoted
+from ..foundation import hooksfolder, landing as landings, objectview, toml
+from ..foundation.errors import TesseraError, adoption, fail, operand, quoted
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation import ownfiles
 from ..foundation.wire import HOOK_CHECKS, hook_exec, hook_guards
@@ -101,6 +101,11 @@ class Plan:
     @property
     def digest(self) -> str:
         return self.json["digest"]
+
+    @property
+    def tracked(self) -> list[Edit]:
+        """The files git holds that the run writes or removes, and stages."""
+        return [edit for edit in self.edits if edit.tracked]
 
 
 @dataclass(frozen=True)
@@ -227,8 +232,8 @@ class Clear:
         if self.state is not None and self.phase == TREE:
             return self.state.project
         try:
-            name = tomllib.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
-        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            name = toml.loads(self._read(REGISTRIES_FILE) or "").get("project", {}).get("name")
+        except (UnicodeDecodeError, toml.TOMLDecodeError):
             name = None
         return name if isinstance(name, str) and name else self.worktree.name
 
@@ -336,25 +341,21 @@ class Clear:
                 kept.append({"path": path, "why": "edited since tessr setup agents wrote it"})
         return blocks, whole, changes
 
-    def _hook_path(self, hook: str) -> Path:
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return (folder if folder.is_absolute() else self.worktree / folder) / hook
-
-    def _shown(self, path: Path) -> str:
-        return path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
-
     def _hooks(self, kept: list[dict[str, Any]]) -> list[Path]:
+        """The hooks to delete. Refused where the account may not read one, or not delete one from its folder
+        (`hooksfolder.refusing`), so before the clear writes anything."""
         removed = []
         for hook in HOOKS:
-            path = self._hook_path(hook)
-            held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
-            if held is None:
-                continue
-            text = held.decode("utf-8", "replace")
-            if hook_script(hook).fullmatch(text):
-                removed.append(path)
-            else:
-                kept.append({"path": self._shown(path), "why": "not the hook tessr setup hooks writes"})
+            path = hooksfolder.hook_path(self.git, hook)
+            with hooksfolder.refusing(self.worktree, path.parent):
+                held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+                if held is None:
+                    continue
+                if hook_script(hook).fullmatch(held.decode("utf-8", "replace")):
+                    hooksfolder.writable(path.parent)
+                    removed.append(path)
+                else:
+                    kept.append({"path": hooksfolder.shown(self.worktree, path), "why": "not the hook tessr setup hooks writes"})
         return removed
 
     def _runtime(self) -> bool:
@@ -497,7 +498,7 @@ class Clear:
                 out.extend(self._ended(key, head, tree))
                 continue
             what = "row" if registry.is_file else "file"
-            standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
+            standing = (stated_numbers(self.git, self.index, registry, state.coordinate, *stored[specs[key]])
                         if stored[specs[key]] is not None else set())
             for row in head.rows:
                 if row.state not in (ledger.RETIRED, ledger.RELEASED):
@@ -513,8 +514,8 @@ class Clear:
                 if entry.state == PENDING:
                     out.append({"id": registry.entry_id(number), "state": PENDING,
                                 "after": f"its {what} never on {state.default_branch}: the number stays taken; once "
-                                         f"its {what} lands after a reinstall: tessr adopt "
-                                         f"{operand(registry.repo_path(entry.row.locator))} --plan"})
+                                         f"its {what} lands after a reinstall: "
+                                         f"{adoption(registry.repo_path(entry.row.locator))}"})
         return out
 
     def _ended(self, key: str, head: ledger.LedgerHead, tree: CommitTree) -> list[dict[str, Any]]:
@@ -562,8 +563,8 @@ class Clear:
             path = row.locator.rpartition("#")[0]
             out.append({"id": registry.entry_id(row.number), "state": PENDING,
                         "after": f"its name {quoted(name)} never on {self.state.default_branch}: the number stays taken; "
-                                 "once its row lands after a reinstall, it takes a new number: tessr adopt "
-                                 f"{operand(f'{path}#{name}')} --plan"})
+                                 "once its row lands after a reinstall, it takes a new number: "
+                                 f"{adoption(f'{path}#{name}')}"})
         return out
 
     # -- the plan ----------------------------------------------------------------------------------------------
@@ -622,9 +623,9 @@ class Clear:
             "files": files,
             "blocks": [*attribute_blocks, *agent_blocks],
             "whole": whole,
-            "hooks": [self._shown(path) for path in hooks],
+            "hooks": [hooksfolder.shown(self.worktree, path) for path in hooks],
             "fetch": [line.to_json() for line in lines],
-            "runtime": (self._shown(self.runtime_dir) + "/") if runtime else None,
+            "runtime": (hooksfolder.shown(self.worktree, self.runtime_dir) + "/") if runtime else None,
             "refs": [{"ref": name, "head": oid} for name, oid in sorted(local.items())],
             "remote_refs": [{"ref": name, "head": oid} for name, oid in sorted(remote_refs.items())],
             "witness": witness,
@@ -644,14 +645,15 @@ class Clear:
 
     # -- the apply ---------------------------------------------------------------------------------------------
 
-    def apply(self, confirm: str | None, digest: str | None) -> dict[str, Any]:
+    def apply(self, confirm: str | None, digest: str | None, refuse: Callable[[Plan], Any]) -> dict[str, Any]:
         """The confirmed clear (ADR-13.2). A plan that finds nothing to clear is answered so, with nothing to confirm
         and nothing written, unless a digest is given and the default branch declares a Registry: the ledgers a plan
         listed for deletion are live again, so another plan's digest is refused `E-CLEAR-MOVED`, before the name, which
         the two runs may read apart. The first run stages the tree part and removes the hooks, its way back the restore of the
         tree and the hooks, its `next:` the landing then the second plan; the second deletes the ledgers, leased, then
         the clone's part, its way back the push that puts every ref back before the configuration lands again, then
-        the move of the horizon that frees the numbers it recorded (ADR-34.2.6)."""
+        the move of the horizon that frees the numbers it recorded (ADR-34.2.6). `refuse`, given the confirmed plan,
+        raises before anything is written where a file of it may not be (ADR-26.2.24.2)."""
         plan = self.plan()
         moved = fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
                      plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
@@ -671,6 +673,7 @@ class Clear:
                        "the digest tessr setup clear --plan printed", "no digest", again)
         if digest != plan.digest:
             raise moved
+        refuse(plan)
         body = plan.json
         fetchlines.remove(self.git, list(plan.fetch))
         if plan.remote_refs or plan.witness is not None:
@@ -683,15 +686,13 @@ class Clear:
             path.unlink()
         state = self.state
         then = None
-        if any(edit.tracked for edit in plan.edits):
-            then = f'git commit -m "{COMMIT_MESSAGE}"'
-            if state is not None and not state.local_mode:
-                then += f" && git push {state.remote} {state.default_branch}"
-            if plan.phase == TREE:
-                then += " && tessr setup clear --plan"
+        tracked = plan.tracked
+        if tracked:
+            again = "tessr setup clear --plan" if plan.phase == TREE else ""
+            then = self._landed(tracked, state, again)
         return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
                 "branch": body["branch"],
-                "returns": body["returns"], "undo": self._undo(plan),
+                "returns": body["returns"], "undo": self._tree_undo(plan) if plan.phase == TREE else self._undo(plan),
                 "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
                          f"configuration: tessr setup horizon {state.coordinate}"
                          if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
@@ -704,18 +705,38 @@ class Clear:
                 "runtime": self.runtime_dir.as_posix() if body["runtime"] is not None else None,
                 "next": then, "digest": plan.digest}
 
+    def _landed(self, tracked: list[Edit], state: DesiredState | None, again: str) -> str:
+        """The commit of the `tracked` files the clear staged, its landing on the default branch, then `again`."""
+        index = landings.changes(self.git)
+        paths = [edit.path for edit in tracked if edit.path in index.changed]
+        line = landings.commit(COMMIT_MESSAGE, [], index,
+                               held=landings.Files(tuple(map(landings.literal, paths)), frozenset(paths)))
+        if state is None or state.local_mode or checked_out(self.git) == state.default_branch:
+            push = f"git push {operand(state.remote)} {operand(state.default_branch)}" \
+                if state is not None and not state.local_mode else ""
+            return " && ".join(command for command in (line, push, again) if command)
+        landing = landings.land("that commit", state.remote, state.default_branch, again, "and plan the rest")
+        return f"{line}; then {landing}" if again else f"{line}; {landing}"
+
+    def _tree_undo(self, plan: Plan) -> str | None:
+        """The way back from the first run (ADR-34.2.6): nothing on the remote moved, so what the run wrote or removed in
+        each tracked file, by its name, is applied in reverse, which git refuses over later work (`landings.undone`), then
+        the hooks it removed are written again. None when it did neither."""
+        steps = []
+        if plan.tracked:
+            tree, commit = (self.git.check(*asked).text.strip() for asked in (("write-tree",), ("rev-parse", "HEAD")))
+            steps.append(landings.undone((edit.path for edit in plan.tracked), tree, commit))
+        return " && ".join([*steps, *(["tessr setup hooks"] if plan.hooks else [])]) or None
+
     def _undo(self, plan: Plan) -> str | None:
-        """The way back from a clear made by mistake (ADR-34.2.6). After the first run nothing on the remote moved:
-        the working tree and the index restored from `HEAD`, and the hooks written again. After the second, every
+        """The way back from the second run of a clear made by mistake (ADR-34.2.6): every
         Ledger, reset ref and floor it deleted is pushed back at the head the plan read, by one plain push git refuses
         for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
         ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
         update-ref`, which refuses a ref that exists, then the revert. A Ledger that stands below its recorded counter
         is in neither: the line ends on its reset (`Return`), once the configuration has landed. A ref whose name
         holds a character that is not printable is in none of them, since no command would name it as printed; what
-        prints the line says so. None when the run deleted no ref and staged nothing, or leaves nothing to run."""
-        if plan.phase == TREE:
-            return "git restore --staged --worktree . && tessr setup hooks"
+        prints the line says so. None when the run deleted no ref, or leaves nothing to run."""
         if not plan.remote_refs:
             return None
         state = self.state

@@ -19,11 +19,15 @@ restarts the chain from it: the rule starts at the last first-parent commit hold
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable
 
 from ..documents.markdown import canonical_body, masked_form
+from ..foundation import leftout
 from ..foundation.gitio import Git
+from .trees import holder
 
 @dataclass
 class Track:
@@ -44,6 +48,8 @@ class Step:
 
     deleted: dict[str, str]
     added: dict[str, str]
+    commit: str | None = None
+    """The commit that makes it, None for a step to the index or to the working tree."""
 
 
 class BlobForms:
@@ -89,13 +95,17 @@ class BlobForms:
                     self._held[blob] = data
         return {blob: self._canonical[blob] for blob in blobs}
 
-    def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
-        """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
-        for blob in blobs:
+    def masked_ids(self, paths: dict[str, str]) -> dict[str, str | None]:
+        """The masked ids of the blobs of `paths`, each with its path, each known or held by the last `ids` call that kept
+        it; none for one that could not be read, which then shows no move."""
+        for blob in paths:
             if blob not in self._masked:
-                masked = masked_form(self._held[blob])
-                self._masked[blob] = None if masked is None else self.git.object_oid("blob", masked)
-        return {blob: self._masked[blob] for blob in blobs}
+                masked, self._masked[blob] = None, None
+                with leftout.reading(paths[blob], self._held[blob], partial(holder, self.git, blob, paths[blob])):
+                    masked = masked_form(self._held[blob])
+                if masked is not None:
+                    self._masked[blob] = self.git.object_oid("blob", masked)
+        return {blob: self._masked[blob] for blob in paths}
 
 
 def _utf8(data: bytes) -> bool:
@@ -126,7 +136,7 @@ def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str
         wanted = ids.get(blob, blob)
         targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
         if not targets and path.endswith(".md"):
-            masked = forms.masked_ids([blob, *candidates.values()])
+            masked = forms.masked_ids({**{added: name for name, added in candidates.items()}, blob: path})
             if masked[blob] is not None:
                 targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
         out[key] = targets[0] if len(targets) == 1 else None
@@ -140,7 +150,8 @@ def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str
     candidates = {path: step.added[path] for path in step.added if is_candidate(path) and path not in locators}
     moving = {locator: (track.current, step.deleted[track.current]) for locator, track in tracks.items()
               if locator not in step.added and track.current is not None and track.current in step.deleted}
-    targets = follow_targets(moving, candidates, forms)
+    with leftout.older(step.commit) if step.commit is not None else nullcontext():
+        targets = follow_targets(moving, candidates, forms)
     for locator, track in tracks.items():
         if locator in step.added:
             track.seen = True
@@ -162,7 +173,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
         index += 1
         if token.startswith(b"\x01"):
             if header is not None:
-                out.append((header[0], header[1], Step(deleted, added)))
+                out.append((header[0], header[1], Step(deleted, added, header[0])))
             fields = token[1:].decode("ascii").split()
             header = (fields[0], fields[1] if len(fields) > 1 else None)
             deleted, added = {}, {}
@@ -177,7 +188,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
             if status in ("A", "T") and new_mode.startswith("100"):
                 added[path] = new_blob
     if header is not None:
-        out.append((header[0], header[1], Step(deleted, added)))
+        out.append((header[0], header[1], Step(deleted, added, header[0])))
     return out
 
 

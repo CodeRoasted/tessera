@@ -35,11 +35,12 @@ import hashlib
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Iterator
 
 from .. import quantity
 from ..config.config import DesiredState
 from ..documents.markdown import line_texts
+from ..foundation import leftout
 from ..foundation.gitio import Git
 from ..foundation.slug import casefold
 from ..foundation.spelling import distance
@@ -51,7 +52,7 @@ from ..registries.names import (Creation, NamesJudgement, creation_bindings, cre
                                 shape_refusal)
 from .citations import (BINARY_PROBE, HEAD_ONLY, MATCHED, UNMATCHED, CitationTable, ForeignName, NameCitation,
                         citation_table, markdown_scope, scope_key)
-from .directives import NAME, Directive, Unread
+from .directives import NAME, Ranges, Unread, taking
 
 GAP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
 JOINED = "\n"
@@ -64,6 +65,10 @@ PATH_CHARACTERS = "/\\"
 """The code points that refuse a name next to them on either side (N4): a match there is a path's part."""
 PATH_DOT = "."
 """The code point that refuses a name it follows when a word character follows it (N4): a file's extension."""
+
+
+ForeignTree = tuple[dict[str, Any], re.Pattern[str]]
+"""The names of a scope as a folded text is matched against them (`_foreign_patterns`)."""
 
 
 def _name_pattern(name: str) -> str:
@@ -110,16 +115,25 @@ def _trie(names: Iterable[str]) -> str:
 
 class Matcher:
     """Every name of a name set compiled once: the prefix tree with N2 to N4 read after the match, the code point
-    before it read apart (`before`), and each name's own pattern, longest first by first code point, for the fallback
-    after a refused overlap (N7)."""
+    before it read apart (`before`), and, for the fallback after a refused overlap (N7), the lengths of the names,
+    longest first, and N2 to N4 alone (`after`), compiled once, since their class of characters is long to compile."""
 
     def __init__(self, names: Iterable[str]):
         self.names = sorted(set(names))
         self.pattern = re.compile("(?:" + _trie(self.names) + ")" + _after()) if self.names else None
         self.before = _before()
-        self.single: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
-        for name in sorted(self.names, key=lambda name: (-len(name), name)):
-            self.single.setdefault(name[0], []).append((name, re.compile(_name_pattern(name) + _after())))
+        self.after = re.compile(_after())
+        self.known = frozenset(self.names)
+        self.lengths = sorted({len(name) for name in self.names}, reverse=True)
+
+    def shorter(self, text: str, start: int, written: str) -> Iterator[tuple[str, int]]:
+        """Each name shorter than `written`, the longest that `text` writes at `start`, that it writes there too, with
+        where it ends, longest first: all are the start of `written`."""
+        for length in self.lengths:
+            if length < len(written) and written[:length] in self.known:
+                end = re.compile(_name_pattern(written[:length])).match(text, start).end()
+                if self.after.match(text, end):
+                    yield written[:length], end
 
 
 @dataclass(frozen=True)
@@ -162,7 +176,7 @@ class _Lines:
     starts: list[int]
     numbers: list[int]
     lines: list[str]
-    blocked: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    blocked: dict[int, Ranges] = field(default_factory=dict)
 
     def at(self, offset: int) -> int:
         return bisect.bisect_right(self.starts, offset) - 1
@@ -173,7 +187,8 @@ class _Lines:
         while index < len(self.starts) and self.starts[index] < end:
             low = max(start, self.starts[index]) - self.starts[index]
             high = min(end, self.starts[index] + len(self.lines[index])) - self.starts[index]
-            if any(first < high and low < last for first, last in self.blocked.get(self.numbers[index], ())):
+            blocked = self.blocked.get(self.numbers[index])
+            if blocked is not None and blocked.overlap(low, high):
                 return True
             index += 1
         return False
@@ -188,7 +203,7 @@ def _joined(data: bytes, scope: NameScope, claimed: dict[int, list[tuple[int, in
         if text:
             blocked = scope.excluded.get(number, []) + claimed.get(number, [])
             if blocked:
-                joined.blocked[number] = blocked
+                joined.blocked[number] = Ranges(blocked)
         separator = JOINED if number in scope.joined else SEPARATED
         joined.starts.append(offset)
         parts.append(text)
@@ -222,24 +237,26 @@ def claimed_spans(record: dict[str, Any], scopes: tuple[str, ...] = (),
 class ForeignNames:
     """The names of one fetched foreign scope a foreign name may end at (ADR-33.2.11): the names and aliases its
     declaring files declare at its fetched tip and the retired and released names its Global registry's Ledger
-    records, each compiled once, folded."""
+    records, by their folding."""
 
     names: tuple[str, ...]
 
     @property
-    def compiled(self) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
+    def compiled(self) -> ForeignTree:
         return _foreign_patterns(self.names)
 
 
 @lru_cache(maxsize=MATCHERS)
-def _foreign_patterns(names: tuple[str, ...]) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
-    """Each name's pattern under full case folding (`foundation`'s `casefold`), matched against a folded text
-    (`Folded`), with N2 to N4 after it, and without them; longest first."""
-    out = []
-    for name in sorted(names, key=lambda name: (-len(name), name)):
-        bare = _name_pattern(casefold(name))
-        out.append((name, re.compile(bare + _after()), re.compile(bare)))
-    return out
+def _foreign_patterns(names: tuple[str, ...]) -> ForeignTree:
+    """The names under full case folding (`foundation`'s `casefold`), looked up in a folded text (`Folded`): a prefix
+    tree by code point, the names that end at a node under `""`, so a text is read no further than some name goes; and N2 to N4 alone."""
+    out: dict[str, Any] = {}
+    for name in sorted(names):
+        node = out
+        for char in casefold(name):
+            node = node.setdefault(char, {})
+        node.setdefault("", []).append(name)
+    return out, re.compile(_after())
 
 
 class Folded:
@@ -272,20 +289,22 @@ class Folded:
         """The text's offset of the folded text's `offset`; None inside the folding of one code point."""
         return offset if self._back is None else self._back.get(offset)
 
-    def matches(self, offset: int, patterns: list[tuple[str, re.Pattern[str], re.Pattern[str]]]
-                ) -> tuple[list[tuple[str, int]], bool]:
-        """Each name of `patterns` matching at the text's `offset`, with the text's offset its match ends at, and
-        whether a name's folded code points stand there whose N2 to N4 refuse every such match. A match ending inside
-        one code point's folding is none."""
+    def matches(self, offset: int, patterns: ForeignTree) -> tuple[list[tuple[str, int]], bool]:
+        """Each name of `patterns` (`_foreign_patterns`) matching at the text's `offset`, with the text's offset its
+        match ends at, and whether a name's folded code points stand there whose N2 to N4 refuse every such match. A
+        match ending inside one code point's folding is none."""
         at = self.folded(offset)
-        found, refused = [], False
-        for name, pattern, bare in patterns:
-            matched = pattern.match(self.text, at)
-            end = self.original(matched.end()) if matched is not None else None
-            if end is None:
-                refused = refused or bare.match(self.text, at) is not None
-                continue
-            found.append((name, end))
+        found, refused, (node, after) = [], False, patterns
+        while at < len(self.text):
+            gap = _GAPS.match(self.text, at)
+            node = node.get(self.text[at] if gap is None else " ")
+            if node is None:
+                break
+            at = at + 1 if gap is None else gap.end()
+            if "" in node:
+                end = self.original(at) if after.match(self.text, at) else None
+                refused = refused or end is None
+                found += [(name, end) for name in node[""] if end is not None]
         return found, refused
 
 
@@ -344,7 +363,7 @@ def own_scope_names(path: str, data: bytes, scope: NameScope, heads: list[list],
     only when a head after the own scope is left to read."""
     starts = {(item.line, item.start) for item in found}
     wanted = [(line, start + len(own) + 2) for line, start, _, head_scope in heads
-              if head_scope == own and (line, start + len(own) + 2) not in starts]
+              if head_scope == own and (line, start + len(own) + 2) not in starts and not scope.outside(line)]
     if not wanted:
         return []
     lines = _joined(data, scope, {})
@@ -391,13 +410,13 @@ def scan_names(path: str, data: bytes, matcher: Matcher, scope: NameScope,
         if start > 0 and matcher.before.match(text, start - 1):
             position = start + 1
             continue
+        written = _written_name(text[start:end])
         if not lines.blocked_span(start, end):
-            name = _written_name(text[start:end])
+            name = written
         else:
-            for candidate, single in matcher.single.get(text[start], ()):
-                shorter = single.match(text, start)
-                if shorter is not None and not lines.blocked_span(start, shorter.end()):
-                    end, name = shorter.end(), candidate
+            for candidate, ended in matcher.shorter(text, start, written):
+                if not lines.blocked_span(start, ended):
+                    end, name = ended, candidate
                     break
         if name is None:
             position = start + 1
@@ -424,17 +443,28 @@ def _first(text: str, start: int, end: int, number: int, column: int, lines: _Li
     if number in scope.headings:
         return True
     index = lines.at(start)
-    before = lines.lines[index][:column].rstrip(" \t")
-    while before == "" and index > 0 and lines.numbers[index - 1] in scope.joined:
+    before, last = lines.lines[index], _back(lines.lines[index], column, " \t".__contains__)
+    while last == 0 and index > 0 and lines.numbers[index - 1] in scope.joined:
         index -= 1
-        before = lines.lines[index].rstrip(" \t")
-    stripped = before.lstrip(" \t")
-    return stripped == "" or stripped[-1] in SENTENCE_ENDS or _list_marker(stripped)
+        before, last = lines.lines[index], _back(lines.lines[index], len(lines.lines[index]), " \t".__contains__)
+    if last == 0 or before[last - 1] in SENTENCE_ENDS:
+        return True
+    marker = last - 1
+    if before[marker] == ")":
+        marker = _back(before, marker, str.isdigit)
+        if marker == last - 1:
+            return False
+    elif before[marker] not in "-*+":
+        return False
+    return _back(before, marker, " \t".__contains__) == 0
 
 
-def _list_marker(text: str) -> bool:
-    """Whether a line's text before a name is only a list item's marker (`-`, `*`, `+`, or digits then `.` or `)`)."""
-    return text in ("-", "*", "+") or (len(text) > 1 and text[:-1].isdigit() and text[-1] in ".)")
+def _back(text: str, end: int, holds: Callable[[str], bool]) -> int:
+    """Where the run of characters that `holds` takes and that ends before `end` starts: read from its end, so that a
+    long line is not read again for each name on it."""
+    while end > 0 and holds(text[end - 1]):
+        end -= 1
+    return end
 
 
 # -- the name set and the table's name rows -------------------------------------------------------------------------
@@ -547,35 +577,35 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
         data = sources.data.get(path)
         if data is None and found.get(oid):
             data = found[oid][1]
-        value: dict[str, list[list]] = {"names": [], "unread": []}
-        if data is not None and b"\0" not in data[:BINARY_PROBE]:
-            record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
-            if record is None:
-                record = markdown_scope(data)
-                index.put("scope", scope_key(oid), record)
-            scope = NameScope.of(record)
-            claimed = claimed_spans(sources.records[path], table.scopes, foreign.get(path, ()))
-            value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
-                                             table.own, names.names))
-            if scope.unread:
-                read = claimed_spans(sources.records[path], table.scopes,
-                                     [*foreign.get(path, ()), *unread_foreign.get(path, ())])
-                value["unread"] = _rows(
-                    item for item in _names_of(path, data, compiled, scope.as_if_read(), read,
-                                               sources.records[path]["heads"], table.own, names.names)
-                    if any(line in scope.unread for line, _, _ in item.pieces))
-        index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
-        rows[path] = value
+        with leftout.reading(path, data):
+            value: dict[str, list[list]] = {"names": [], "unread": []}
+            if data is not None and b"\0" not in data[:BINARY_PROBE]:
+                record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
+                if record is None:
+                    record = markdown_scope(data)
+                    index.put("scope", scope_key(oid), record)
+                scope = NameScope.of(record)
+                claimed = claimed_spans(sources.records[path], table.scopes, foreign.get(path, ()))
+                value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
+                                                 table.own, names.names))
+                if scope.unread:
+                    read = claimed_spans(sources.records[path], table.scopes,
+                                         [*foreign.get(path, ()), *unread_foreign.get(path, ())])
+                    value["unread"] = _rows(
+                        item for item in _names_of(path, data, compiled, scope.as_if_read(), read,
+                                                   sources.records[path]["heads"], table.own, names.names)
+                        if any(line in scope.unread for line, _, _ in item.pieces))
+            index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
+            rows[path] = value
     out = []
-    taken: dict[str, list[NameCitation]] = {}
-    for path in paths:
-        for listed, kind in ((out, "names"), (taken.setdefault(path, []), "unread")):
+    taken: list[NameCitation] = []
+    for path in filter(rows.__contains__, paths):
+        for listed, kind in ((out, "names"), (taken, "unread")):
             for line, start, name, span, first in rows[path][kind]:
                 citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))
                 if not names.declares(citation):
                     listed.append(citation)
-    return replace(table, names=out, directives=[taking(directive, NAME, taken.get(directive.path, ()))
-                                                 for directive in table.directives])
+    return replace(table, names=out, directives=taking(table.directives, taken_by_line(taken)))
 
 
 def _names_of(path: str, data: bytes, compiled: Matcher, scope: NameScope, claimed: dict[int, list[tuple[int, int]]],
@@ -593,15 +623,14 @@ def _rows(found: Iterable[NameCitation]) -> list[list]:
     return [[item.line, item.start, item.name, item.span, item.first] for item in found]
 
 
-def taking(directive: Directive, kind: str, taken: Iterable[NameCitation | ForeignName]) -> Directive:
-    """`directive` with the names, local or foreign, it takes out (ADR-8.2): each of `taken` a piece of which stands in
-    its file on the line it names, listed as `kind` with its span as written."""
-    named = [Unread(kind, item.line, item.start, item.span) for item in taken
-             if directive.target is not None and item.path == directive.path
-             and any(line == directive.target for line, _, _ in item.pieces)]
-    if not named:
-        return directive
-    return replace(directive, unread=tuple(sorted([*directive.unread, *named], key=lambda item: (item.line, item.start))))
+def taken_by_line(taken: Iterable[NameCitation | ForeignName]) -> dict[tuple[str, int], list[Unread]]:
+    """The names, local or foreign, that directives take out (ADR-8.2, `directives.taking`): each with its span as
+    written, at every line a piece of it stands on."""
+    out: dict[tuple[str, int], list[Unread]] = {}
+    for item in taken:
+        for line, _, _ in item.pieces:
+            out.setdefault((item.path, line), []).append(Unread(NAME, item.line, item.start, item.span))
+    return out
 
 
 @dataclass(frozen=True)
@@ -623,6 +652,26 @@ class Preview:
         return {"name": self.name, "citations": len(self.citations), "files": self.files,
                 "lines": [{"path": item.path, "line": item.line, "column": item.column, "text": text,
                            "first": item.first} for item, text in self.citations]}
+
+
+def texts_once(previews: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The `previews` of one answer (`Preview.to_json`, a release's plan among them), each line's text given once
+    (ADR-draft-32c1f8-13.2.2): by the first citation of the line in column order, whatever its name. Each other one has
+    `text` null and `same_as`, the line and column of that one, or many names on a long line would each carry it."""
+    listed = list(previews)
+    lines = [line for item in listed for line in item["lines"]]
+    first: dict[tuple[str, int], int] = {}
+    for line in lines:
+        slot = line["path"], line["line"]
+        first[slot] = min(first.get(slot, line["column"]), line["column"])
+    given = set()
+    for line in lines:
+        slot = line["path"], line["line"]
+        if line["column"] == first[slot] and slot not in given:
+            given.add(slot)
+        else:
+            line.update(text=None, same_as=f"{line['line']}:{first[slot]}")
+    return listed
 
 
 def preview(git: Git, table: CitationTable, wanted: list[str]) -> list[Preview]:

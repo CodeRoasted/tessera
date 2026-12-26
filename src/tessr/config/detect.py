@@ -15,7 +15,6 @@ import difflib
 import json
 import posixpath
 import re
-import tomllib
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -28,7 +27,9 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, measure, own_texts,
                                 section_name)
+from ..foundation import leftout, toml
 from ..foundation.errors import TesseraError, fail
+from ..foundation.numbers import number_of
 from . import wildmatch
 from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
                      states_foreign)
@@ -156,8 +157,8 @@ def statement(template: BoundTemplate, locator: str) -> Statement | None:
     if outcome.kind == NUMBERED or dated(template, locator):
         return None
     if outcome.kind == REFUSED:
-        number = int(outcome.digits)
-        return Statement(number, outcome.digits, template.title_text(locator)) if number >= 1 else None
+        number = number_of(outcome.digits)
+        return Statement(number, outcome.digits, template.title_text(locator)) if number else None
     stated = stated_number(template.source, template.prefix, locator)
     if stated is None:
         return None
@@ -167,7 +168,7 @@ def statement(template: BoundTemplate, locator: str) -> Statement | None:
 
 @dataclass(frozen=True)
 class Rename:
-    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv`), and
+    """One runnable rename (UGD-2): `tracked` when the git index holds the source (`git mv`, else `mv -n`), and
     `mkdir` the target's directory the command creates first, None when it exists."""
 
     source: str
@@ -532,8 +533,9 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     for path, data in documents:
         parsed = registry.template.parse(registry.locator(path))
         entry_id = registry.entry_id(parsed.number) if parsed.kind == NUMBERED else None
-        read.append(_Document(path, data, entry_id,
-                              tuple((heading.line, heading.text) for heading in outline(data, None).headings)))
+        with leftout.refusing(path, data):
+            read.append(_Document(path, data, entry_id,
+                                  tuple((heading.line, heading.text) for heading in outline(data, None).headings)))
     current = [node_table(document.data, document.entry_id or placeholder, registry.form, registry.slugs)
                for document in read]
     nodes = [structure_nodes(data) for _, data in documents]
@@ -895,8 +897,8 @@ def _refuse_inline_registry(text: str, statements: list[_Statement], key: str) -
 def _read_back(label: str, location: str, result: str, expected: dict[str, Any], planned: str, next_action: str) -> str:
     """`result`, once it reads as `expected`; a result that differs or no longer parses is a defect."""
     try:
-        matches = tomllib.loads(result) == expected
-    except tomllib.TOMLDecodeError:
+        matches = toml.loads(result) == expected
+    except toml.TOMLDecodeError:
         matches = False
     if not matches:
         raise fail("E-ENGINE-INTERNAL", f"{label}#{location}", "the declaration edit did not produce the planned value",
@@ -941,7 +943,7 @@ def set_storage_key(text: str, key: str, name: str, value: str | list[str] | Non
         line = f"{_format_keys(prefix + (name,))} = {_toml_value(value)}\n"
         edit = at, at, ("" if at == 0 or text[at - 1] == "\n" else "\n") + line
     result = text if edit is None else text[:edit[0]] + edit[2] + text[edit[1]:]
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     if value is None:
         expected["registries"][key][STORAGE_TABLE].pop(name, None)
     else:
@@ -956,7 +958,7 @@ def rewrite_patterns(text: str, name: str, old: str, new: str) -> str:
     re-rooted at `new`: that pattern's string, and only it, replaced by its new value as a basic string,
     whatever its spelling; every other byte kept, the other patterns, commas, line breaks and comments included. The
     list is found in the `[citations]` table, a dotted `citations.<name>` line or the inline `citations = { ... }`."""
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     patterns = expected.get("citations", {}).get(name, [])
     if all(rewrite_prefix(pattern, old, new) == pattern for pattern in patterns):
         return text
@@ -966,7 +968,7 @@ def rewrite_patterns(text: str, name: str, old: str, new: str) -> str:
         for start, end in _array_items(text, open_bracket)[0]:
             if text[start] not in "\"'":
                 continue
-            was = tomllib.loads(f"v = {text[start:end]}")["v"]
+            was = toml.loads(f"v = {text[start:end]}")["v"]
             now = rewrite_prefix(was, old, new)
             if now != was:
                 edits.append((start, end, toml_string(now)))
@@ -999,7 +1001,7 @@ def drop_citation_entries(text: str, name: str, dropped: set[str]) -> str:
     in a list on one line, the list written again with the entries kept, each as written, `, `-joined; in a list on
     several lines, each entry's line, which holds it alone; every other byte kept, comments included. Read back as
     the list less those values."""
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     listed = expected.get("citations", {}).get(name, [])
     if not any(value in dropped for value in listed):
         return text
@@ -1009,7 +1011,7 @@ def drop_citation_entries(text: str, name: str, dropped: set[str]) -> str:
         items, close = _array_items(text, open_bracket)
 
         def value(start: int, end: int) -> str | None:
-            return tomllib.loads(f"v = {text[start:end]}")["v"] if text[start] in "\"'" else None
+            return toml.loads(f"v = {text[start:end]}")["v"] if text[start] in "\"'" else None
 
         if "\n" not in text[open_bracket:close]:
             kept = [text[start:end] for start, end in items if value(start, end) not in dropped]
@@ -1037,10 +1039,11 @@ def citation_strings(text: str, name: str) -> list[tuple[str, int, int]]:
     column, in characters, where it is written: the location a finding about one entry names (ADR-8.2)."""
     out = []
     for open_bracket in _citation_lists(text, name):
+        line, counted = text.count("\n", 0, open_bracket) + 1, open_bracket
         for start, end in _array_items(text, open_bracket)[0]:
             if text[start] in "\"'":
-                line = text.count("\n", 0, start) + 1
-                out.append((tomllib.loads(f"v = {text[start:end]}")["v"], line, start - text.rfind("\n", 0, start)))
+                line, counted = line + text.count("\n", counted, start), start
+                out.append((toml.loads(f"v = {text[start:end]}")["v"], line, start - text.rfind("\n", 0, start)))
     return out
 
 
@@ -1087,7 +1090,7 @@ def set_registry_key(text: str, key: str, name: str, value: bool | str) -> str:
     written = toml_string(value) if isinstance(value, str) else "true" if value else "false"
     line = f"{_format_keys(prefix + (name,))} = {written}\n"
     result = text[:at] + ("" if at == 0 or text[at - 1] == "\n" else "\n") + line + text[at:]
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected["registries"][key][name] = value
     return _read_back(REGISTRIES_FILE, f"registries.{key}.{name}", result, expected, f"{name} = {written}",
                       f"write {name} by hand; report this defect")
@@ -1106,7 +1109,7 @@ def append_registry(text: str, key: str, prefix: str, title: str, path: str, can
              f'[{table}.{STORAGE_TABLE}]\nkind = "directory"\n{PATH_KEY} = {toml_string(path)}\n'
              + (f"{CANDIDATES_KEY} = {toml_string(candidates)}\n" if candidates is not None else ""))
     result = text + ("" if text == "" or text.endswith("\n") else "\n") + block
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected.setdefault("registries", {})[key] = {"prefix": prefix, "title": title, "counter_start": 1,
                                                   STORAGE_TABLE: {"kind": "directory", PATH_KEY: path,
                                                                   **({CANDIDATES_KEY: candidates}
@@ -1124,7 +1127,7 @@ def append_global(text: str, key: str, prefix: str, title: str, path: str, colum
              f"files = [{toml_string(path)}]\n\n[global.rows]\non = \"table\"\ncolumn = {toml_string(column)}\n"
              + (f"aliases = {toml_string(aliases)}\n" if aliases is not None else ""))
     result = text + ("" if text == "" or text.endswith("\n") else "\n") + block
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected["global"] = {"key": key, "prefix": prefix, "title": title, "files": [path],
                           "rows": {"on": "table", "column": column, **({"aliases": aliases} if aliases is not None else {})}}
     return _read_back(REGISTRIES_FILE, "global", result, expected, f"global at {path}",
@@ -1143,7 +1146,7 @@ def set_registry_string(text: str, key: str, name: str, value: str) -> str:
     if held is None:
         raise _layout(REGISTRIES_FILE, f"registries.{key}.{name}", REGISTRY_LAYOUTS)
     result = text[:held.value_start] + toml_string(value) + text[held.value_end:]
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected["registries"][key][name] = value
     return _read_back(REGISTRIES_FILE, f"registries.{key}.{name}", result, expected, f"{name} = {toml_string(value)}",
                       f"write {name} by hand; report this defect")
@@ -1157,7 +1160,7 @@ def append_citation_excludes(text: str, patterns: list[str]) -> str:
         return text
     result = (text + ("" if text == "" or text.endswith("\n") else "\n")
               + f"\n[citations]\nexclude = {_toml_value(patterns)}\n")
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected["citations"] = {"exclude": list(patterns)}
     return _read_back(REGISTRIES_FILE, "citations.exclude", result, expected, "the excluded folders' patterns",
                       "write citations.exclude by hand; report this defect")
@@ -1191,7 +1194,7 @@ def add_citation_entries(text: str, added: dict[str, list[str]], comments: dict[
     names = [name for name in CITATION_LISTS if added.get(name)]
     if not names:
         return text
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     lists = expected.setdefault("citations", {})
     values: dict[str, list[str]] = {}
     for name in names:
@@ -1296,7 +1299,7 @@ def _set_registry_table(text: str, key: str, name: str, block: str | None, value
                 at = statement.end
         lead = "" if at == 0 or kept[at - 1] == "\n" else "\n"
         result = kept[:at] + lead + "\n" + block + kept[at:]
-    expected = tomllib.loads(text)
+    expected = toml.loads(text)
     expected["registries"][key].pop(name, None)
     if value is not None:
         expected["registries"][key][name] = value

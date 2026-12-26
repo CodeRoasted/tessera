@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 import threading
 import time
-import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
@@ -18,7 +17,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
-from ..foundation import gitio
+from ..foundation import gitio, leftout, toml
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
 from ..foundation.slug import casefold
@@ -26,12 +25,12 @@ from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
 from ..registries import drafted, drafts, ledger, moves as moving
 from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, EntryState,
                                   Judgement, judge)
-from ..registries.index import DerivedIndex
+from ..registries.index import UNREAD_NODES, DerivedIndex
 from ..registries.names import NamesJudgement, default_declared, judge_names
 from ..registries.trees import CommitTree
 from . import identity, naming
 from .resolution import SKIPPED, skipped, unknown_expected
-from .directives import NAME
+from .directives import taking
 from ..foundation.scope import SCOPE
 from .citations import (BINARY_PROBE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
                         NameCitation, markdown_scope, scope_key)
@@ -477,8 +476,8 @@ def _configuration(held: Git, tip: str) -> bytes | None:
 def _schema_unread(data: bytes | None) -> int | None:
     """`unread_schema` of a configuration's bytes."""
     try:
-        plain = tomllib.loads(data.decode("utf-8")) if data is not None else {}
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = toml.loads(data.decode("utf-8")) if data is not None else {}
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     schema = plain.get("schema")
     return schema if type(schema) is int and not reads_schema(schema) else None
@@ -619,7 +618,9 @@ class Foreign:
 
     @property
     def tree(self) -> CommitTree:
-        return CommitTree(self.git, self.scope, self.tip)
+        tree = CommitTree(self.git, self.scope, self.tip)
+        tree.scope = f"{self.scope}::"
+        return tree
 
     @property
     def line(self) -> str:
@@ -674,8 +675,7 @@ class Foreign:
         if self.state is None or self.state.names is None:
             return None
         if not self._names:
-            self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree,
-                                           self.index))
+            self._names.append(judge_names(self.git, self.state, self.head(self.state.names.key), self.tree, self.index))
         return self._names[0]
 
     def moves(self) -> moving.Moves:
@@ -705,8 +705,9 @@ class Foreign:
         data = judgement.data if registry.is_file else self.tree.read(path)
         if data is None:
             return None
-        table = self.index.entry_addresses(registry, data, entry_id, key)
-        if table["errors"]:
+        with leftout.of(self.tree):
+            table = self.index.entry_addresses(registry, path, data, entry_id, key)
+        if table["errors"] or table is UNREAD_NODES:
             return None
         return {entry_id: table["root"][6], **{node[0]: node[6] for node in table["nodes"]}}
 
@@ -725,11 +726,13 @@ class Foreign:
             return None
         registry, entry = held
         data = self.judgement(registry).data if registry.is_file else self.tree.read(entry.path)
-        if data is not None and entry.key is not None:
-            row = self.index.rows(data, registry).find(entry.key)
-            data = data[row.start:row.end]
-        facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
-        return next((node.body for node in facts or () if node.address == address), None)
+        with leftout.of(self.tree), leftout.reading(entry.path, data):
+            if data is not None and entry.key is not None:
+                row = self.index.read_rows(data, registry).find(entry.key)
+                data = data[row.start:row.end]
+            facts = identity.node_facts(self.git, data, entry.entry_id, registry) if data is not None else None
+            return next((node.body for node in facts or () if node.address == address), None)
+        return None
 
 
 @dataclass(frozen=True)
@@ -913,8 +916,8 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
         found.problem = f"{scope} holds no {REGISTRIES_FILE} at its tip"
         return found
     try:
-        plain = current_spelling(tomllib.loads(data.decode("utf-8")))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = current_spelling(toml.loads(data.decode("utf-8")))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         found.problem = f"{scope}'s {REGISTRIES_FILE} does not parse at its tip"
         return found
     remote = plain.get("allocator", {}).get("remote", "") if isinstance(plain.get("allocator"), dict) else ""
@@ -1024,19 +1027,20 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
             data = found[table.blobs[path]][1]
         if data is None or b"\0" in data[:BINARY_PROBE]:
             continue
-        oid = table.blobs.get(path)
-        record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
-        if record is None:
-            record = markdown_scope(data)
-        addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
-        scope = naming.NameScope.of(record)
-        out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
-        if scope.unread:
-            taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
-                                                             sources.records[path]["heads"], addresses, tables)
-                      if any(line in scope.unread for line, _, _ in named.pieces)]
+        with leftout.reading(path, data):
+            oid = table.blobs.get(path)
+            record = (sources.scopes.get(oid) or index.get("scope", scope_key(oid))) if oid is not None else None
+            if record is None:
+                record = markdown_scope(data)
+            addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
+            scope = naming.NameScope.of(record)
+            out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
+            if scope.unread:
+                taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
+                                                                 sources.records[path]["heads"], addresses, tables)
+                          if any(line in scope.unread for line, _, _ in named.pieces)]
     return replace(table, foreign_names=out, scope_keys=keys, unread_foreign_names=taken,
-                   directives=[naming.taking(directive, NAME, taken) for directive in table.directives])
+                   directives=taking(table.directives, naming.taken_by_line(taken)))
 
 
 def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStatus]) -> Diagnostic | None:
@@ -1167,8 +1171,9 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
                         f"cite {citation.scope}::{successor}, its successor, at the section you mean" if successor
                         else "write the words you mean, or cite the Entry alone")
     nodes = view.nodes(registry, parsed.entry_id, entry.path, entry.key)
-    if nodes is not None and str(parsed) in nodes:
-        return None
+    with leftout.of(view.tree):
+        if nodes is not None and str(parsed) in nodes or entry.path in leftout.files():
+            return None
     held = (f"{len(nodes)} addressable nodes in {entry.path}" if nodes is not None
             else f"a document of {entry.path} with no form error")
     if unlanded(view, registry, parsed, entry.path, entry.key):
@@ -1202,7 +1207,8 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
         data = (view.clone / path).read_bytes()
     except OSError:
         return False
-    table = view.index.entry_addresses(registry, data, parsed.entry_id, key)
+    with leftout.of(view.tree), leftout.older("its clone"):
+        table = view.index.entry_addresses(registry, path, data, parsed.entry_id, key)
     return str(parsed) in {node[0] for node in table["nodes"]}
 
 

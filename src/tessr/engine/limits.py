@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from .. import quantity
 from ..foundation.gitio import SpawnRefused
+from ..foundation.leftout import NO_THREAD
 
 if os.name != "nt":
     import resource
@@ -29,7 +30,6 @@ _DESCRIPTOR_ERRNOS = {errno.EMFILE, errno.ENFILE}
 _PROCESS_ERRNOS = {errno.EAGAIN, errno.ENOMEM}
 _WINDOWS_DESCRIPTORS = {4: "ERROR_TOO_MANY_OPEN_FILES", 10024: "WSAEMFILE"}
 _WINDOWS_PROCESSES = {1450: "ERROR_NO_SYSTEM_RESOURCES", 8: "ERROR_NOT_ENOUGH_MEMORY"}
-_NO_THREAD = "can't start new thread"
 
 
 @dataclass(frozen=True)
@@ -71,8 +71,8 @@ def refusal(exc: BaseException | None) -> Refusal | None:
             found = _of_os_error(exc, spawning=False)
             if found is not None:
                 return found
-        elif isinstance(exc, RuntimeError) and str(exc) == _NO_THREAD:
-            return Refusal(THREADS, str(exc), _NO_THREAD)
+        elif isinstance(exc, RuntimeError) and str(exc) == NO_THREAD:
+            return Refusal(THREADS, str(exc), NO_THREAD)
         exc = exc.__cause__ or exc.__context__
     return None
 

@@ -85,6 +85,7 @@ from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, rename, write_atomic
+from ..foundation.leftout import reading
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -255,6 +256,12 @@ class RecordCache:
             self._entries.clear()
             self._requested.clear()
             self.held = 0
+
+
+UNREAD_ROWS = RowTable((), (), ())
+"""The row table of a file no reader could read, told by its identity (`DerivedIndex.rows`)."""
+UNREAD_NODES: dict[str, Any] = {"root": ["", "root", 1, 1, 0, 0, "", 0], "nodes": [], "errors": []}
+"""The address table of a file no reader could read, told by its identity (`DerivedIndex.entry_addresses`)."""
 
 
 class DerivedIndex:
@@ -518,12 +525,18 @@ class DerivedIndex:
         self.put("nodes", key, value)
         return value
 
-    def entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
+    def entry_addresses(self, registry, path: str, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         """The address table of an entry: its document's, or for a file registry its row's (UGD-12), with
-        lines and bytes counted in the file; a table row is one node and holds no address inside it."""
+        lines and bytes counted in the file; a table row is one node and holds no address inside it. `UNREAD_NODES` for a
+        file left out because it could not be read (`leftout.reading`)."""
+        with reading(path, data):
+            return self._entry_addresses(registry, data, entry_id, key)
+        return UNREAD_NODES
+
+    def _entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         if key is None:
             return self.addresses(data, entry_id, registry.form, registry.slugs)
-        row = self.rows(data, registry).find(key)
+        row = self.read_rows(data, registry).find(key)
         if row.kind == "table":
             return {"root": [entry_id, "root", row.line, row.last_line, row.start, row.end, row.title, row.line],
                     "nodes": [], "errors": []}
@@ -551,7 +564,14 @@ class DerivedIndex:
 
     def rows(self, data: bytes | None, registry) -> RowTable:
         """The file's row table, cached as its objects (AC-197); a record another derivation is making is waited for
-        (`IN_FLIGHT`), never made twice."""
+        (`IN_FLIGHT`), never made twice. `UNREAD_ROWS` for a file left out because it could not be read
+        (`leftout.reading`)."""
+        with reading(registry.path, data):
+            return self.read_rows(data, registry)
+        return UNREAD_ROWS
+
+    def read_rows(self, data: bytes | None, registry) -> RowTable:
+        """`rows`, a failure to read the file left to whoever knows whose it is."""
         if data is None:
             return RowTable((), (), ())
         key = {**self._rows_key(registry), "bytes": _content_digest(data)}
@@ -563,6 +583,7 @@ class DerivedIndex:
                               registry.former)
             value = {"rows": [_row_json(row) for row in table.rows],
                      "duplicates": [_row_json(row) for row in table.duplicates],
+                     "headers": _headers([*table.rows, *table.duplicates]),
                      "errors": [_error_json(error) for error in table.errors], "tables": table.tables}
             self.put("rows", key, value, table)
         return table
@@ -672,8 +693,10 @@ class InFlight:
         self._lock = threading.Lock()
         self._running: dict[tuple[str, bytes], threading.Event] = {}
 
-    def claim(self, kind: str, keys: list[dict[str, Any]]) -> tuple[list[int], list[threading.Event]]:
-        """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives."""
+    def claim(self, kind: str, keys: list[dict[str, Any]], made: Callable[[dict[str, Any]], bool]
+              ) -> tuple[list[int], list[threading.Event]]:
+        """Of `keys`, the positions now this caller's to derive, and the ends of those another caller derives. A key whose
+        record is `made` once it is taken, by a derivation that ended since the caller looked, is in neither."""
         own: list[int] = []
         others: list[threading.Event] = []
         with self._lock:
@@ -685,7 +708,12 @@ class InFlight:
                     own.append(at)
                 else:
                     others.append(running)
-        return own, others
+        ended = own
+        try:
+            ended = [at for at in own if made(keys[at])]
+        finally:
+            self.release(kind, [keys[at] for at in ended])
+        return sorted(set(own).difference(ended)), others
 
     def release(self, kind: str, keys: list[dict[str, Any]]) -> None:
         """`keys`, claimed by this caller, derived or given up: whoever waits on them reads the index again."""
@@ -708,21 +736,31 @@ IN_FLIGHT = InFlight()
 """The records being derived in this process, of every index."""
 
 
+def _headers(rows: list[FileRow]) -> dict[str, list[str]]:
+    """The names of the columns of each table of a file, by its header's line, as many as its longest row fills: kept
+    once, since a header repeated for each row would make the record grow as the square of the file."""
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        if len(row.fields) > len(out.get(str(row.header_line), ())):
+            out[str(row.header_line)] = [name for name, _ in row.fields]
+    return out
+
+
 def _row_json(row: FileRow) -> list:
     return [row.key, row.number, row.title, row.line, row.last_line, row.start, row.end, row.key_line,
-            row.key_column, row.kind, [list(pair) for pair in row.fields], row.key_end, row.header_line]
+            row.key_column, row.kind, [value for _, value in row.fields], row.key_end, row.header_line]
 
 
-def _row_from(item: list) -> FileRow:
-    return FileRow(*item[:10], tuple(tuple(pair) for pair in item[10]), *item[11:])
+def _row_from(item: list, headers: dict[str, list[str]]) -> FileRow:
+    return FileRow(*item[:10], tuple(zip(headers.get(str(item[12]), ()), item[10])), *item[11:])
 
 
 def _table_from(value: dict[str, Any]) -> RowTable:
     """A `rows` record's table as its objects, the form the cache holds it in."""
     errors = tuple(FormError(**{name: error[name] for name in ("code", "line", "column", "message", "expected", "found",
                                                                "next")}) for error in value["errors"])
-    return RowTable(tuple(_row_from(item) for item in value["rows"]),
-                    tuple(_row_from(item) for item in value["duplicates"]), errors, value["tables"])
+    return RowTable(tuple(_row_from(item, value["headers"]) for item in value["rows"]),
+                    tuple(_row_from(item, value["headers"]) for item in value["duplicates"]), errors, value["tables"])
 
 
 def _error_json(error: FormError) -> dict[str, Any]:

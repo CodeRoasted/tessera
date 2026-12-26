@@ -15,18 +15,18 @@ Every value is a function of D, the Desired state's commit and the Judged tree, 
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..config.config import REGISTRIES_FILE, DesiredState
-from ..foundation.gitio import Git
+from ..foundation import toml
+from ..foundation.gitio import Git, Pathspec
 from ..registries.trees import Tree
 
 TABLE = "identity"
 LOCATION = f"{REGISTRIES_FILE}#identity.baseline"
 TESSERA_DIR = ".tessera"
-ATTRIBUTES = ":(top,glob)**/.gitattributes"
+ATTRIBUTES = Pathspec(":(top,glob)**/.gitattributes")
 LITERAL = ":(top,literal)"
 STAGED = "staged"
 WORKTREE = "worktree"
@@ -55,8 +55,8 @@ def plain(data: bytes | None) -> dict[str, Any]:
     if data is None:
         return {}
     try:
-        return tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return {}
 
 
@@ -114,7 +114,7 @@ def judged_paths(git: Git, commit: str) -> tuple[str, ...]:
     files = _table(registries, "global").get("files")
     if isinstance(files, list):
         paths |= {path for path in files if isinstance(path, str)}
-    return (*(f"{LITERAL}{path}" for path in sorted(paths)), f"{LITERAL}{TESSERA_DIR}", ATTRIBUTES)
+    return (*(Pathspec(f"{LITERAL}{path}") for path in (*sorted(paths), TESSERA_DIR)), ATTRIBUTES)
 
 
 def _chain_after(git: Git, start: str, tip: str) -> list[str] | None:

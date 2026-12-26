@@ -37,6 +37,7 @@ from ..documents.markdown import SourceLine
 from ..documents.passages import Passage, Weights, terms, text_of
 from ..documents.shapes import ADDRESSES, DATE, ENUM, GRANTED, HEADINGS_CLOSED, TEXT, is_date
 from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.numbers import number_of
 from ..foundation.pattern import DIALECT, SIZE_MAX, Pattern, PatternError, compiled
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import nfc, slug
@@ -219,9 +220,10 @@ def _ranges(text: str, option: str) -> Ranges:
                         f"write {option} as numbers and ranges: {option} 10..20,35,40..")
 
     def number(digits: str) -> int:
-        if not digits or not digits.isascii() or not digits.isdigit():
+        read = number_of(digits)
+        if read is None:
             raise refusal()
-        return int(digits)
+        return read
 
     out = []
     for piece in text.split(","):
@@ -249,7 +251,7 @@ def _count(value: Any, option: str, low: int, high: int | None, default: int) ->
     if value is None:
         return default
     read = value if isinstance(value, int) and not isinstance(value, bool) else (
-        int(value) if isinstance(value, str) and value.isascii() and value.isdigit() else None)
+        number_of(value) if isinstance(value, str) else None)
     if read is None or read < low or (high is not None and read > high):
         bound = f"a whole number from {low} to {high}" if high is not None else f"a whole number, {low} or more"
         raise _refused("E-FIND-RANGE", f"{option} is out of range", bound, sent(value),

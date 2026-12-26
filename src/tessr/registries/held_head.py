@@ -17,6 +17,7 @@ from ..config.config import GlobalRegistry, Registry
 from ..foundation import gitio
 from ..foundation.errors import operand
 from ..foundation.gitio import Git
+from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from . import fetchlines, ledger
 from .granting import following
@@ -192,8 +193,9 @@ def said_by(git: Git, commits: Collection[str], known: gitio.Memo[str, Said | No
         read = git.read_paths([f"{commit}:{name}" for commit in part for name in names])
         for commit in part:
             registry, counter, minter = (read[f"{commit}:{name}"] for name in names)
-            out[commit] = known.keep(commit, None if registry is None or counter is None or not counter.strip().isdigit() else Said(
-                registry.decode("utf-8", "replace").strip(), int(counter),
+            given = number_of(counter.strip()) if counter is not None else None
+            out[commit] = known.keep(commit, None if registry is None or given is None else Said(
+                registry.decode("utf-8", "replace").strip(), given,
                 minter.decode("ascii", "replace").split(" ", 1)[0] if minter is not None else None))
     return out
 

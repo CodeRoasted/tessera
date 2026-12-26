@@ -116,7 +116,7 @@ DRAFTS = {f"docs/adr/PROP-00{n}-x{n}.md": f"# P{n}\n\n## 1. Topic {n}\n\nText.\n
 TITLED = "{PREFIX}-{n:03}-{title}.md"
 DOCUMENT = ('{"kind": "markdown", "labels": [{"on": "heading", "shape": "number", "syntax": "{label}. ", '
             '"required": true}]}')
-PART_NEXT = 'git add .tessera/registries.toml && git commit -m "Land a part of tessr setup detect adr"'
+PART_NEXT = 'git add .tessera/registries.toml && git commit -m "Land a part of tessr setup detect adr" -- .tessera/registries.toml'
 
 
 def parts_repo(world, tmp_path: Path, remote: bool) -> Path:
@@ -210,7 +210,7 @@ def test_ac348_detect_chains_setup_agents_while_its_part_leaves_a_file_stale(wor
     first = world.tessr(repo, "setup", "detect", "adr")
     assert first.code == 0, shown(first)
     assert first.out.splitlines()[-1] == "next: tessr setup agents && " + PART_NEXT.replace(
-        "git add .tessera/registries.toml", "git add .tessera/registries.toml CLAUDE.md") + land, shown(first)
+        ".tessera/registries.toml", ".tessera/registries.toml CLAUDE.md") + land, shown(first)
     second = run_printed(world, repo, tmp_path, first.out)
     assert "`docs/adr`" in world.git(repo, "show", "HEAD:CLAUDE.md"), "the part's commit holds the rewritten file"
     assert second.splitlines()[-1] == f"next: {PART_NEXT}{land}", second

@@ -92,7 +92,7 @@ class Places:
     def line(self, *commands: str) -> str:
         """`commands` as one line, each run once the one before it succeeded; a multi-pack-index is moved first."""
         first = [f"cd {operand(str(self.top))}"] if self.within else []
-        moves = [f"mv {self.path(f'objects/pack/{name}')} {self.path(free(self.git_dir, name))}" for name in self.listings()]
+        moves = [into_new(self.path(f"objects/pack/{name}"), self.path(free(self.git_dir, name))) for name in self.listings()]
         return " && ".join([*first, *moves, *commands])
 
     def folder(self) -> str:
@@ -116,9 +116,15 @@ class Places:
 
 
 def aside(git: Git, path: Path, name: str) -> str:
-    """The command that moves `path` out of git's way, into the shared git directory, where what it holds is kept."""
+    """The commands that move `path` out of git's way, into the shared git directory, where what it holds is kept."""
     kept = git.shared_dir()
-    return f"mv {operand(str(path))} {operand(str(kept / free(kept, name)))}"
+    return into_new(operand(str(path)), operand(str(kept / free(kept, name))))
+
+
+def into_new(path: str, folder: str) -> str:
+    """The commands that move `path` into `folder`, which they make, both written as operands: `mkdir`, with no `-p`,
+    stops a line pasted again before its move takes the place of what the first one kept (ADR-29.2.5)."""
+    return f"mkdir {folder} && mv {path} {folder}/"
 
 
 def free(folder: Path, name: str) -> str:
@@ -316,10 +322,10 @@ def bringing(git: Git) -> str | None:
 
 
 def _allocator_remote(git: Git) -> str | None:
-    import tomllib
+    from . import toml
 
     try:
-        allocator = tomllib.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
+        allocator = toml.loads((Path(git.worktree) / REGISTRIES_FILE).read_text("utf-8")).get("allocator")
     except (OSError, ValueError):
         return None
     return allocator.get("remote") if isinstance(allocator, dict) else None

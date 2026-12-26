@@ -140,14 +140,23 @@ IMPORTED = ("This door serves an imported knowledge base, not a clone: every ans
 over every knowledge folder, so the handshake needs nothing of the import and never waits for it."""
 
 
-def instructions(found: Located | Below) -> str:
+FROM_TOP = "Run every command its answers name from {top}."
+"""The paragraph the instructions gain last when the door's folder is not the top of the clone it reads: the answers
+write each command from there (ADR-26.2.24.2)."""
+
+
+def instructions(found: Located | Below, cwd: Path) -> str:
     """The door's `instructions`: `INSTRUCTIONS`, then `IMPORTED` when `found` (`client.survey`) is a knowledge folder,
-    or `ABOVE` naming the clone when it is one clone below the folder."""
+    or `ABOVE` naming the clone when it is one clone below the folder, then `FROM_TOP` when `cwd`, the door's folder, is
+    not the clone's top."""
     if isinstance(found, Located) and found.kb is not None:
         return f"{INSTRUCTIONS}\n\n{IMPORTED}"
+    said = [INSTRUCTIONS]
     if isinstance(found, Located) and found.clone is not None:
-        return f"{INSTRUCTIONS}\n\n{ABOVE.format(clone=found.clone)}"
-    return INSTRUCTIONS
+        said.append(ABOVE.format(clone=found.clone))
+    if isinstance(found, Located) and cwd.resolve() != found.worktree.resolve():
+        said.append(FROM_TOP.format(top=found.worktree.as_posix()))
+    return "\n\n".join(said)
 
 
 _TREE = {"type": "string", "minLength": 1,
@@ -512,7 +521,7 @@ class Server:
         # `found`, what the launch already searched (`main`, which names a knowledge folder with `--kb`,
         # ADR-30.2.7).
         self.found = found if found is not None or refusal is not None else survey(cwd)
-        self.instructions = "" if self.found is None else instructions(self.found)
+        self.instructions = "" if self.found is None else instructions(self.found, cwd)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None
@@ -666,15 +675,18 @@ class Server:
             reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
+    def _client(self) -> Client:
+        """A client of what the door reads; a knowledge folder is judged by each one made (`Client`)."""
+        located = chosen(self.found, self.cwd)
+        return Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name, **clone_header(located.clone)},
+                      located.kb, git_dir=located.git_dir)
+
     def _admit(self, era: str, info: Any) -> Admission:
         """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
-            located = chosen(self.found, self.cwd)
-            client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
-                                               **clone_header(located.clone)}, located.kb,
-                            git_dir=located.git_dir)
+            client = self._client()
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
@@ -799,7 +811,8 @@ class Server:
                 return _error_result(refusal.to_json()), False
             method, path, body = _request(name, arguments, admission.bounds)
             try:
-                status, payload = admission.client.request(method, path, body)
+                client = admission.client if self.admission is None or admission.client.kb is None else self._client()
+                status, payload = client.request(method, path, body)
             except TesseraError as exc:
                 status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
             if "error" in payload:

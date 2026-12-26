@@ -59,6 +59,7 @@ from urllib.request import url2pathname
 from .. import product_version, quantity
 from ..foundation.errors import TesseraError, fail, rendered
 from ..foundation.gitio import Git
+from ..foundation.numbers import number_of
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text
@@ -263,11 +264,11 @@ class Frames:
                 name, _, value = line.partition(b":")
                 if name.strip().lower() == b"content-length":
                     written = value.strip()
-                    if not (written.isdigit() and written.isascii()):
+                    length = number_of(written)
+                    if length is None:
                         self.lost = f"a Content-Length of {quoted(written.decode('utf-8', 'replace'))}, " \
                             "not a non-negative integer"
                         return out
-                    length = int(written)
             if length is None:
                 self.lost = "a header block with no Content-Length"
                 return out
@@ -407,6 +408,7 @@ class Server:
         self.initialized = False
         self.folders: list[Path] = []
         self.toplevels: dict[Path, Path | None] = {}
+        self.names: dict[tuple[Path, str], str] = {}
         self.clients: dict[Path, Client] = {}
         self.units = "utf-16"
         self.documents: dict[str, str] = {}
@@ -813,7 +815,21 @@ class Server:
             relative = full.relative_to(clone)
         except ValueError:
             return None
-        return clone, PurePosixPath(*relative.parts).as_posix()
+        return clone, self.listed(clone, PurePosixPath(*relative.parts).as_posix())
+
+    def listed(self, clone: Path, path: str) -> str:
+        """`path` as git names it, asked once for each path: an editor spells an ASCII name as the disk does, and may
+        spell an accented one otherwise (`listed_name`)."""
+        if path.isascii():
+            return path
+        from ..foundation.listedname import listed_name
+        with self.state_lock:
+            held = self.names.get((clone, path))
+        if held is None:
+            held = listed_name(Git(clone), path)
+            with self.state_lock:
+                self.names[clone, path] = held
+        return held
 
     def path_of(self, uri: str) -> tuple[Path, str] | None:
         """A document's served clone and its repository path there; None for a document of any other clone, which

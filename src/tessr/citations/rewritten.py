@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail
-from ..foundation.gitio import Git, squash_waiting
+from ..foundation.gitio import Git, Pathspec, squash_waiting
 from ..registries.trees import BlobTree, CommitTree, Tree
 from .citations import Citation, CitationTable
 from .uncommitted import committed
@@ -32,9 +32,10 @@ if TYPE_CHECKING:
 
 REBASE, AMEND, SQUASH, BY_HAND = "rebase", "amend", "squash", "rewrite"
 """What git did, as a step names it: `your rebase of <O>`; `rewrite` where a person gave `--was`."""
-KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" '
-                 "&& git commit --no-edit")
-"""What keeps the lines of a squash as written: git's text under the name of a prepared message."""
+KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"'
+                 "; then commit the squash")
+"""What keeps the lines of a squash as written: git's text under the name of a prepared message. The commit is the
+reader's, in words, since it takes the whole index (ADR-26.2.24.2)."""
 KEEP_REWRITTEN = "nothing to do"
 NEW_ADDRESS = "<its new address>"
 """What the reader fills in the command that moves the Citations of a section no rewrite is proven for."""
@@ -379,7 +380,7 @@ class _Search:
         of its parents holds."""
         read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--name-only",
                               "--no-renames", "-z", "--format=%x01%H%x01", *self.tips, f"^{self.tree.commit}", "--",
-                              *(f":(top,literal){name}" for name in sorted(names))).stdout
+                              *(Pathspec(f":(top,literal){name}") for name in sorted(names))).stdout
         differs: dict[str, Counter[str]] = {}
         fields = read.split(b"\x01")
         for at in range(1, len(fields) - 1, 2):

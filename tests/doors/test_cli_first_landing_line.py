@@ -12,7 +12,7 @@ from support.world import run_bounded, write_lf
 CONFIG = ".tessera/registries.toml"
 SPECS = {"docs/specs/SPEC-1-wire-format.md": "# Wire format\n", "docs/specs/SPEC-2-retry-budget.md": "# Retry budget\n",
          "docs/specs/auth-handshake.md": "# Auth handshake\n"}
-COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+COMMIT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml'
 FIRST = f"{COMMIT} && git push origin main && tessr init"
 NOT_ADOPTED = ("not adopted: 1 file of docs/specs is not numbered (docs/specs/auth-handshake.md); if it is not a "
                'record, declare candidates = "named"')

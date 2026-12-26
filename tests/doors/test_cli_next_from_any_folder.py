@@ -1,0 +1,330 @@
+"""A command that `tessr` prints runs from the folder where its reader stands: below the top each command line opens
+with `cd <top> && `, at the top none does. Each line is run as printed, from the folder it was printed in, by a shell
+that comes back there before each command."""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+from pathlib import Path
+
+import pytest
+
+from support.check import shim
+from support.declaring import CONFIG, project
+from support.drafted import drafted_fixture
+from support.mcp import Mcp
+from support.printed import commands, printed, with_agents
+from support.restore import land
+from support.view import ok
+from support.world import run_bounded, write_lf
+
+SPECS = ('\n[registries.specs]\nprefix = "SPEC"\ntitle = "Specs"\ncounter_start = 1\n\n[registries.specs.storage]\n'
+         'kind = "directory"\npath = "{path}"\n')
+
+
+def sh(world, tmp_path, at: Path, line: str):
+    return run_bounded(["sh", "-c", line], cwd=at, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                       encoding="utf-8")
+
+
+def specs(world, tmp_path, *names: str, folder: str = "docs/specs") -> Path:
+    """A clone whose landed configuration declares `folder`, which holds the documents `names`, landed and not
+    adopted."""
+    repo = project(world, tmp_path, True, True)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + SPECS.format(path=folder))
+    world.git(repo, "add", CONFIG)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "declare specs")
+    (repo / folder).mkdir(parents=True)
+    (repo / "docs").mkdir(exist_ok=True)
+    for name in names:
+        write_lf(repo / folder / name, f"# {name.removesuffix('.md')}\n")
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "documents")
+    world.git(repo, "push", "-q", "origin", "main")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    return repo
+
+
+def adopted(world, repo: Path) -> list[str]:
+    listed = ok(world.tessr(repo, "status", "specs", "--json"), "status").json()
+    return sorted(row["path"] for row in listed["entries"])
+
+
+# -- the paths of a line ------------------------------------------------------------------------------------------------
+
+def test_a_declaration_made_below_the_top_ends_on_a_line_that_runs_there(world, tmp_path):
+    # refs: AC-39, AC-318, ADR-26.2.24.2
+    repo = project(world, tmp_path, True, True)
+    (repo / "docs/specs").mkdir(parents=True)
+    for name in ("a.md", "b c.md"):
+        write_lf(repo / "docs/specs" / name, f"# {name}\n")
+    line = printed(ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare"))
+    assert line.startswith(f'cd {repo} && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents"'
+                           ' -- docs/specs/a.md "docs/specs/b c.md" '
+                           "&& "), line
+    assert line.count("cd ") == 1, line
+    ran = sh(world, tmp_path, repo / "docs", line)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert world.git(repo, "status", "--porcelain") == "", ran.stdout
+
+
+def test_an_adoptions_plan_made_below_the_top_ends_on_the_apply_that_runs_there(world, tmp_path):
+    # refs: AC-39, ADR-26.2.24.2, ADR-26.2.24.7
+    repo = specs(world, tmp_path, "a.md", "b c.md")
+    line = printed(ok(world.tessr(repo / "docs", "adopt", "specs", "--plan"), "plan"))
+    assert line == f"cd {repo} && tessr adopt docs/specs", line
+    ran = sh(world, tmp_path, repo / "docs", line)
+    assert ran.returncode == 0 and adopted(world, repo) == ["docs/specs/a.md", "docs/specs/b c.md"], ran.stderr
+
+
+@pytest.mark.parametrize("name", ["b c.md", "it's.md", "été.md", "-draft.md", "cost $5 & more.md"],
+                         ids=["a-space", "a-quote", "an-accent", "a-leading-dash", "a-dollar"])
+def test_one_document_named_in_its_folder_is_adopted_from_there(world, tmp_path, name):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, name, "other.md")
+    at = repo / "docs/specs"
+    line = printed(ok(world.tessr(at, "adopt", "--plan", "--", name), "plan"))
+    assert shlex.split(line)[-1] == f"docs/specs/{name}" and line.startswith(f"cd {repo} && tessr adopt "), line
+    ran = sh(world, tmp_path, at, line)
+    assert ran.returncode == 0 and adopted(world, repo) == [f"docs/specs/{name}"], line + ran.stderr
+
+
+@pytest.mark.parametrize("at", ["", "docs"], ids=["top", "subfolder"])
+def test_a_folder_whose_path_starts_with_a_dash_is_adopted_by_its_plans_line(world, tmp_path, at):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md", folder="-specs")
+    typed = os.path.relpath(repo / "-specs", repo / at)
+    line = printed(ok(world.tessr(repo / at, "adopt", "--plan", "--", typed), "plan"))
+    ran = sh(world, tmp_path, repo / at, line)
+    assert ran.returncode == 0 and adopted(world, repo) == ["-specs/a.md"], line + ran.stderr
+
+
+def test_an_adoptions_json_names_the_top_from_every_folder(world, tmp_path):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    below = ok(world.tessr(repo / "docs", "adopt", "specs", "--plan", "--json"), "plan below")
+    top = ok(world.tessr(repo, "adopt", "docs/specs", "--plan", "--json"), "plan at the top")
+    assert below.out == top.out
+    assert below.json()["apply"] == "tessr adopt docs/specs", below.out
+    assert sh(world, tmp_path, repo, below.json()["apply"]).returncode == 0
+    assert adopted(world, repo) == ["docs/specs/a.md"]
+
+
+# -- the lines that show, and the lines that rename ---------------------------------------------------------------------
+
+def in_flight(world, tmp_path) -> Path:
+    """A change of the configuration in flight, and a folder to declare beside it."""
+    repo = project(world, tmp_path, True, True)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('title = "Decisions"', 'title = "Choices"'))
+    (repo / "docs/specs").mkdir(parents=True)
+    write_lf(repo / "docs/specs/a.md", "# A\n")
+    return repo
+
+
+def test_the_diff_that_a_refusal_names_shows_the_change_from_below_the_top(world, tmp_path):
+    # refs: AC-39, AC-318, ADR-26.2.24.2
+    repo = in_flight(world, tmp_path)
+    refused = world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC")
+    assert refused.code == 1 and "E-DECLARE-MIXED" in refused.err, refused.err
+    line = refused.err.splitlines()[-1].removeprefix("  next: ")
+    assert line.startswith(f"see the configuration change in flight: cd {repo} && git diff origin/main -- {CONFIG}; "), line
+    shows, again = commands(line)
+    for _ in range(2):
+        ran = sh(world, tmp_path, repo / "docs", shows)
+        assert ran.returncode == 0 and '+title = "Choices"' in ran.stdout, "a change in flight is shown as none"
+    assert again == f"cd {repo} && tessr setup declare docs/specs --prefix SPEC", line
+    world.git(repo, "checkout", "-q", "--", CONFIG)
+    ran = sh(world, tmp_path, repo / "docs", again)
+    assert ran.returncode == 0 and 'path = "docs/specs"' in (repo / CONFIG).read_text("utf-8"), ran.stderr
+
+
+@pytest.mark.parametrize("tracked", [True, False], ids=["git-mv", "mv"])
+def test_a_rename_line_runs_where_it_is_printed(world, tmp_path, tracked):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = project(world, tmp_path, True, True)
+    third = f"SPEC-{4}-it's.md"
+    (repo / "docs/specs").mkdir(parents=True)
+    for name in ("0001-wire.md", "0002-auth.md", third):
+        write_lf(repo / "docs/specs" / name, f"# {name}\n")
+    if tracked:
+        world.commit_all(repo, "documents")
+    done = ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare")
+    [rename] = [text.removeprefix("  rename: ") for text in done.out.splitlines() if text.startswith("  rename: ")]
+    assert rename.startswith(f"cd {repo} && {'git mv' if tracked else 'mv -n'} -- "), rename
+    ran = sh(world, tmp_path, repo / "docs", rename)
+    assert ran.returncode == 0, ran.stderr
+    assert (repo / "docs/specs/0004-it's.md").is_file() and not (repo / "docs/specs" / third).exists()
+
+
+def test_the_lines_that_load_the_plugin_name_the_top(world, tmp_path):
+    # refs: AC-39, AC-296, ADR-26.2.24.2
+    repo = with_agents(world)
+
+    def loads(at: Path) -> list[str]:
+        out = ok(world.tessr(at, "setup", "agents"), "setup agents").out.splitlines()
+        return [line for line in out if "claude --plugin-dir" in line or "claude plugin" in line]
+
+    at_the_top = loads(repo)
+    assert len(at_the_top) == 3 and all(line.startswith("  claude ") for line in at_the_top), at_the_top
+    assert loads(repo / "docs") == [f"  cd {repo} && {line.strip()}" for line in at_the_top]
+
+
+# -- where the reader stands --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("top", ["a b", "it's", "a $HOME b", "l'été $1", "-x"])
+def test_a_top_that_a_shell_reads_otherwise_is_one_operand(world, tmp_path, top):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    moved = world.root / "of" / top
+    moved.parent.mkdir()
+    ok(world.tessr(repo, "system", "engine", "stop"), "stop")
+    repo.rename(moved)
+    world.clones.append(moved)
+    line = printed(ok(world.tessr(moved / "docs", "adopt", "specs", "--plan"), "plan"))
+    assert shlex.split(line)[:3] == ["cd", str(moved), "&&"], line
+    ran = sh(world, tmp_path, moved / "docs", line)
+    assert ran.returncode == 0 and adopted(world, moved) == ["docs/specs/a.md"], line + ran.stderr
+
+
+def test_at_the_top_reached_by_a_link_no_line_opens_with_a_cd(world, tmp_path):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    link = world.root / "link"
+    link.symlink_to(repo, target_is_directory=True)
+    planned = ok(world.tessr(link, "adopt", "docs/specs", "--plan", env={"PWD": str(link)}), "plan")
+    assert printed(planned) == "tessr adopt docs/specs", planned.out
+    below = printed(ok(world.tessr(link / "docs", "adopt", "specs", "--plan", env={"PWD": str(link / "docs")}), "plan"))
+    ran = sh(world, tmp_path, link / "docs", below)
+    assert below.startswith("cd /") and ran.returncode == 0 and adopted(world, repo) == ["docs/specs/a.md"], below
+
+
+def test_in_a_linked_worktree_a_line_names_that_worktree(world, tmp_path):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = specs(world, tmp_path, "a.md")
+    linked = world.root / "linked"
+    world.git(repo, "worktree", "add", "-q", "-b", "topic", str(linked))
+    assert printed(ok(world.tessr(linked / "docs", "adopt", "specs", "--plan"), "plan")) == \
+        f"cd {linked} && tessr adopt docs/specs"
+
+
+def test_from_the_folder_above_the_clone_a_line_runs_in_the_clone(world, tmp_path):
+    # refs: AC-39, AC-552, ADR-26.2.24.2, ADR-37.2.3
+    repo = with_agents(world)
+    above = world.root / "above"
+    above.mkdir()
+    ok(world.tessr(repo, "system", "engine", "stop"), "stop")
+    repo = repo.rename(above / "widget")
+    world.clones.append(repo)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('"docs/decisions"', '"docs/other"'))
+    (repo / "docs/decisions").rename(repo / "docs/other")
+    status = world.tessr(above, "status")
+    named = [line.strip() for line in status.out.splitlines() if "tessr setup agents" in line and "next: " in line]
+    assert named == [f"next: cd {repo} && tessr setup agents"], status.out + status.err
+    ran = sh(world, tmp_path, above, named[0].removeprefix("next: "))
+    assert ran.returncode == 0 and "docs/other" in (repo / "AGENTS.md").read_text("utf-8"), ran.stderr
+    write_lf(repo / "docs/other/draft.md", "# A draft\n")
+    world.git(repo, "add", "docs/other/draft.md")
+    checked = world.tessr(above, "check")
+    lines = [line.strip().removeprefix("next: ") for line in (checked.out + checked.err).splitlines() if "next: " in line]
+    assert checked.code == 1 and any(map(commands, lines)), checked.out + checked.err
+    assert all(command.startswith(f"cd {repo} && ") for line in lines for command in commands(line)), lines
+    refused = world.tessr(above, "mint", "decisions", "Next step")
+    assert refused.err.splitlines()[-1] == '  next: cd widget && tessr mint decisions "Next step"', refused.err
+
+
+@pytest.mark.parametrize("argv", [("status",), ("adopt", "docs/none.md"), ("resolve", "DEC-99"), ("setup", "agents")],
+                         ids=["notice", "refusal", "suggestion", "answer"])
+def test_colour_and_folder_change_nothing_but_the_opening(world, tmp_path, argv):
+    # refs: AC-39, ADR-26.2.24.2
+    repo = with_agents(world)
+    write_lf(repo / "llms.txt", "stale\n")
+    below = tuple(word.removeprefix("docs/") for word in argv)
+
+    def shown(at: Path, words: tuple[str, ...]) -> list[str]:
+        done = sh(world, tmp_path, at, shlex.join(["tessr", *words, "--color=always"]))
+        if argv == ("setup", "agents"):
+            write_lf(repo / "llms.txt", "stale\n")
+        return [line for line in re.sub("\x1b\\[[0-9]*m", "", done.stdout + done.stderr).splitlines() if "next: " in line]
+
+    top, under = shown(repo, argv), shown(repo / "docs", below)
+    assert top and not any("cd " in line for line in top), top
+    assert [line.replace(f"cd {repo} && ", "") for line in under] == top, under
+    assert [len(commands(line.strip().removeprefix("next: "))) for line in under] == \
+        [line.count(f"cd {repo} && ") for line in under], under
+
+
+# -- in a hook ----------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("linked", [False, True], ids=["clone", "linked-worktree"])
+def test_a_commit_refused_below_the_top_prints_lines_that_run_there(world, tmp_path, linked):
+    # refs: AC-39, ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    ok(world.tessr(repo, "setup", "hooks"), "hooks")
+    if linked:
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
+        world.clones.append(tree)
+        repo = tree
+    world.git(repo, "mv", "docs/decisions/DEC-1.md", "docs/decisions/DEC-1-kept.md")
+    write_lf(repo / "docs/decisions/DEC-1-kept.md", "# DEC-1 — Decision 1\n\nEvery word of it is another.\n" * 9)
+    world.git(repo, "add", "-A")
+
+    def nexts(at: Path, *words: str) -> list[str]:
+        ran = sh(world, tmp_path, at, shlex.join(["git", *words, "commit", "-m", "both"]))
+        assert ran.returncode == 1 and "tessr: error[E-" in ran.stdout + ran.stderr, ran.stdout + ran.stderr
+        return [line for line in (ran.stdout + ran.stderr).splitlines() if line.startswith("  next: ")]
+
+    top = nexts(repo)
+    assert any(commands(line.removeprefix("  next: ")) for line in top) and not any("cd " in line for line in top), top
+    for below in (nexts(repo / "docs"), nexts(repo, "-C", "docs")):
+        assert [line.replace(f"cd {repo} && ", "") for line in below] == top, below
+        assert all(command.startswith(f"cd {repo} && ") for line in below
+                   for command in commands(line.removeprefix("  next: "))), below
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["clone", "linked-worktree"])
+def test_an_alias_of_git_prints_lines_that_run_where_it_was_typed(world, tmp_path, linked):
+    # refs: AC-39, ADR-26.2.24.2
+    """Git runs `!tessr status` at the top, wherever the alias is typed."""
+    repo = with_agents(world)
+    if linked:
+        tree = world.root / "linked"
+        world.git(repo, "worktree", "add", "-q", "-b", "topic", str(tree))
+        world.clones.append(tree)
+        repo = tree
+    world.git(repo, "config", "alias.st", "!tessr status")
+    world.git(repo, "config", "alias.ag", "!tessr setup agents")
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('"docs/decisions"', '"docs/other"'))
+    (repo / "docs/decisions").rename(repo / "docs/other")
+
+    def nexts(at: Path, *words: str) -> list[str]:
+        ran = sh(world, tmp_path, at, shlex.join(["git", *words, "st"]))
+        return [line.strip().removeprefix("next: ") for line in (ran.stdout + ran.stderr).splitlines()
+                if line.strip().startswith("next: ")]
+
+    top = nexts(repo)
+    assert "tessr setup agents" in top and not any("cd " in line for line in top), top
+    for below in (nexts(repo / "docs"), nexts(repo, "-C", "docs"), nexts(repo.parent, "-C", str(repo / "docs"))):
+        assert [line.replace(f"cd {repo} && ", "") for line in below] == top, below
+        assert f"cd {repo} && tessr setup agents" in below, below
+    line = sh(world, tmp_path, repo / "docs", "git ag").stdout.splitlines()[-1].removeprefix("next: ")
+    assert commands(line) == [line] and line.startswith(f"cd {repo} && git add "), line
+    done = sh(world, tmp_path, repo / "docs", line)
+    assert done.returncode == 0 and "llms.txt" in world.git(repo, "diff", "--cached", "--name-only"), line + done.stderr
+
+
+# -- the MCP door -------------------------------------------------------------------------------------------------------
+
+def test_the_doors_instructions_name_the_top_where_its_folder_is_another(world, tmp_path):
+    # refs: ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + '\n[mcp]\nclients = ["claude-code"]\n')
+    land(world, repo, "admit the door")
+    said = f"Run every command its answers name from {repo}."
+    for at, named in ((repo / "docs", True), (repo, False)):
+        session = Mcp(world, at)
+        told = session.initialized["result"]["instructions"]
+        assert session.close() == 0
+        assert (said in told) is named and ("Run every command its answers name from" in told) is named, told

@@ -101,7 +101,7 @@ class Overlay:
     applied: list[tuple[Drafted, str, str, tuple[Recorded, ...]]] = field(default_factory=list)
     inert: list[Drafted] = field(default_factory=list)
     contradicted: list[tuple[Drafted, str, str]] = field(default_factory=list)
-    conflicts: list[tuple[Drafted, list[Drafted]]] = field(default_factory=list)
+    conflicts: list[tuple[Drafted, str]] = field(default_factory=list)
     unknown: list[Drafted] = field(default_factory=list)
     above: dict[Drafted, tuple[str, str, int]] = field(default_factory=dict)
 
@@ -138,11 +138,10 @@ class Overlay:
                 f"a {line.kind} the Ledger's acts on {_named(line)} leave to be made at generation {line.generation}",
                 f"{line.text.replace(chr(9), ' ')} at line {line.line.number}", remedy, path=movesfile.MOVES_FILE)))
         for line, others in self.conflicts:
-            numbers = ", ".join(str(other.line.number) for other in others)
             out.append((line.line.number, Diagnostic(
                 "E-MOVES-CONFLICT", movesfile.located(line.line.number),
                 f"{_named(line)} is given two acts at generation {line.generation} by two lines, so neither is read",
-                "one act per generation", f"{_act_text(line)} here, another at line {numbers}",
+                "one act per generation", f"{_act_text(line)} here, another at line {others}",
                 f"keep the one line that says what becomes of {_named(line)}: {movesfile.MOVES_NEXT}",
                 path=movesfile.MOVES_FILE)))
         for line in self.unknown:
@@ -252,33 +251,54 @@ def apply(heads: dict[str, LedgerHead | None], moves: movesfile.Moves, reading: 
     clashing = _conflicts(pending, recorded, reading)
     overlay.conflicts = [(line, clashing[line]) for line in pending if line in clashing]
     pending = [line for line in pending if line not in clashing]
+    subjects = [(key, line.scope, str(number) if line.scope == "entry" else line.key)
+                for line in pending for key, number in [_key(line, reading)]]
+    now = {subject: generation(recorded.get(subject[0]), *subject[1:]) for subject in dict.fromkeys(subjects)}
+    due: dict[tuple[tuple[str, str, str], int], int] = {}
+    for at, (line, subject) in enumerate(zip(pending, subjects)):
+        due.setdefault((subject, line.generation), at)
+    held = {(key, *subject) for key, head in recorded.items() if head is not None
+            for subject in (*(("entry", str(row.number)) for row in head.rows), *(("name", bound.name) for bound in head.names))}
+    # The one line of each Entry or name that its generation has reached, by place in the file: no act adds an Entry, so
+    # these are never more than what the Ledger holds and the names the lines bind, however many lines there are.
+    ready = sorted(due[subject, at] for subject, at in now.items() if subject in held and (subject, at) in due)
     reasons: dict[Drafted, str | Refusal] = {}
+    applied: set[int] = set()
     progressed = True
     while progressed:
         progressed = False
-        for line in pending:
-            key, number = _key(line, reading)
-            head = overlay.heads.get(key)
-            if line.generation != generation(head, line.scope, str(number) if line.scope == "entry" else line.key):
-                continue
-            made = _transition(line, number, head, overlay.heads, reading)
+        for at in ready:
+            line, key = pending[at], subjects[at][0]
+            made = _transition(line, _key(line, reading)[1], overlay.heads.get(key), overlay.heads, reading)
             if isinstance(made, (str, Refusal)):
                 reasons[line] = made
                 continue
-            after, op, acts = made
-            overlay.heads[key] = after
+            overlay.heads[key], op, acts = made
             overlay.applied.append((line, key, op, acts))
-            pending.remove(line)
+            applied.add(at)
+            touched = [(key, act.scope, act.key) for act in acts]
+            if line.kind == movesfile.RETIRE_NAME and line.successor:
+                held.add((key, "name", line.successor))
+                touched.append((key, "name", line.successor))
+            gone = {due.get((subject, now.get(subject, 0))) for subject in touched}
+            for act in acts:
+                now[key, act.scope, act.key] = now.get((key, act.scope, act.key), 0) + 1
+            reached = {due.get((subject, now.get(subject, 0))) for subject in touched if subject in held}
+            ready = sorted(({*ready} - gone | reached) - {None})
             progressed = True
             break
-    for line in pending:
-        key, number = _key(line, reading)
-        subject = str(number) if line.scope == "entry" else line.key
+    for at, line in enumerate(pending):
+        if at in applied:
+            continue
+        key, _, subject = subjects[at]
+        number = _key(line, reading)[1]
+        if subjects[at] not in held:
+            reasons[line] = _transition(line, number, overlay.heads.get(key), overlay.heads, reading)
         acts = recorded[key].acts_of(line.scope, subject) if recorded.get(key) is not None else []
         if line.generation < len(acts) and line.act in acts[line.generation]:
             overlay.inert.append(line)
             continue
-        now = generation(overlay.heads.get(key), line.scope, subject)
+        reached_now = now[key, line.scope, subject]
         remedy = DRAFT_NEXT
         head = overlay.heads.get(key)
         unheld = line.scope == "entry" and head is not None and head.row(number) is None
@@ -286,7 +306,7 @@ def apply(heads: dict[str, LedgerHead | None], moves: movesfile.Moves, reading: 
             reasons[line] = _never(line.key)
         if line.generation < len(acts):
             why = _recorded_text(acts[line.generation], line.generation)
-        elif unheld or line.generation == now and line in reasons:
+        elif unheld or line.generation == reached_now and line in reasons:
             why = reasons[line]
             if isinstance(why, Refusal):
                 if why.unheld:
@@ -296,7 +316,7 @@ def apply(heads: dict[str, LedgerHead | None], moves: movesfile.Moves, reading: 
                         overlay.above[line] = (why.unheld, owner.key, read.counter)
                 why, remedy = why.why, why.remedy
         else:
-            why = f"{_named(line)} is at generation {now}, and the line was written against {line.generation}"
+            why = f"{_named(line)} is at generation {reached_now}, and the line was written against {line.generation}"
         overlay.contradicted.append((line, why, remedy))
     return overlay
 
@@ -319,18 +339,20 @@ def _key(line: Drafted, reading: Reading) -> tuple[str, int | None] | None:
 
 
 def _conflicts(pending: list[Drafted], heads: dict[str, LedgerHead | None], reading: Reading
-               ) -> dict[Drafted, list[Drafted]]:
+               ) -> dict[Drafted, str]:
     """Each line that another line of the same Entry or name and the same generation, not yet recorded by the Ledger,
     gives another act, with those lines (`E-MOVES-CONFLICT`): a generation the Ledger recorded settles which line is
     right, each then inert or contradicted."""
-    out: dict[Drafted, list[Drafted]] = {}
+    out: dict[Drafted, str] = {}
+    apart = movesfile.Apart()
+    for line in pending:
+        apart.add(line.line.number, line.act, (line.scope, line.key, line.generation))
     for line in pending:
         key, number = _key(line, reading)
         subject = str(number) if line.scope == "entry" else line.key
         if line.generation < generation(heads.get(key), line.scope, subject):
             continue
-        others = [other for other in pending if other is not line and other.scope == line.scope
-                  and other.key == line.key and other.generation == line.generation and other.act != line.act]
+        others = apart.others(line.act, (line.scope, line.key, line.generation))
         if others:
             out[line] = others
     return out
@@ -456,8 +478,8 @@ def names_retired_with(head: LedgerHead, number: int) -> list[str] | None:
     `retire-name` acts recorded with that retirement, which follow its `retire` act; None when the acts record no
     retirement of it, one made before the Ledger kept its acts, which its commit's `op` alone records."""
     acts = head.acts
-    last = max((index for index, act in enumerate(acts) if act.kind == ledger.RETIRE_ACT and act.key == str(number)),
-               default=None)
+    last = next((index for index in range(len(acts) - 1, -1, -1)
+                 if acts[index].kind == ledger.RETIRE_ACT and acts[index].key == str(number)), None)
     if last is None:
         return None
     out = []

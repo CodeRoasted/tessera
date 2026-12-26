@@ -47,7 +47,7 @@ notes: file_name {PREFIX}-{n}.md (unchanged)
   1 numbered, NOTE-1
   document form: the default (no document table)
 configuration: working tree (detect proposes against it); declared set from default branch at 203da6d45812
-next: git add .tessera/registries.toml docs/notes/NOTE-1.md && git commit -m "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/notes --plan
+next: git add .tessera/registries.toml docs/notes/NOTE-1.md && git commit -m "Declare Tessera registries" -- .tessera/registries.toml docs/notes/NOTE-1.md && git push origin main && tessr setup converge && tessr adopt docs/notes --plan
 ```
 
 ## 3. See the Global registry a glossary file would declare, writing nothing

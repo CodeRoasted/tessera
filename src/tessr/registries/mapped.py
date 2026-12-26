@@ -8,7 +8,8 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 
 from ..config.config import DesiredState, Registry
-from ..foundation.gitio import Git
+from ..foundation import leftout
+from ..foundation.gitio import Git, Pathspec
 from . import converge, drafts, ledger
 from . import moves as movesfile
 from .entries import judge
@@ -160,8 +161,8 @@ class _Judge:
             return bool(places)
         if given.place in places and given.title is None:
             return False
-        had = any(given.title is None or given.title in self._titles(number, data)
-                  for data in self.versions.contents(self.state.coordinate, self._file(given.place)))
+        had = any(given.title is None or given.title in self._titles(number, *version)
+                  for version in self.versions.contents(self.state.coordinate, self._file(given.place)))
         return not had or given.place not in places and not self._moved_to(number, given.place).intersection(places)
 
     def _moved_to(self, number: int, place: str) -> set[str]:
@@ -178,10 +179,11 @@ class _Judge:
     def _file(self, place: str) -> str:
         return self.registry.path if self.registry.is_file else self.registry.repo_path(place)
 
-    def _titles(self, number: int, data: bytes) -> list[str]:
-        """The titles a version of the file that states `number` gives it."""
+    def _titles(self, number: int, commit: str, data: bytes) -> list[str]:
+        """The titles a version of the file that states `number`, that of `commit`, gives it."""
         if self.registry.is_file:
-            return [row.title for row in self.index.rows(data, self.registry).rows if row.number == number]
+            with leftout.older(commit):
+                return [row.title for row in self.index.rows(data, self.registry).rows if row.number == number]
         titles = (drafts.file_title(f"{prefix}-{number}", data) for prefix in self.registry.prefixes)
         return [title for title in titles if title is not None]
 
@@ -194,11 +196,12 @@ class _Versions:
         self._links: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, ...]]]] = {}
         self._read: dict[tuple[str, str], bytes | None] = {}
 
-    def contents(self, tip: str, path: str) -> Iterator[bytes]:
-        """The version of the file at `path` that `tip` holds, then each earlier one, the newest first."""
-        yield from (data for data in self._held([tip], path).values() if data is not None)
+    def contents(self, tip: str, path: str) -> Iterator[tuple[str, bytes]]:
+        """The version of the file at `path` that `tip` holds, then each earlier one, the newest first, each with its
+        commit."""
+        yield from ((commit, data) for commit, data in self._held([tip], path).items() if data is not None)
         for commit in self._listed(tip, path):
-            yield from (data for data in self._held([commit], path).values() if data is not None)
+            yield from ((commit, data) for commit, data in self._held([commit], path).items() if data is not None)
 
     def values(self, statement: _Statement) -> Iterator[str]:
         """The title or the place of `statement`'s line, now and then in each earlier state, followed back from `HEAD`, and
@@ -210,7 +213,11 @@ class _Versions:
         following, parents = self._history(statement.path)
         while following:
             held = self._held(following, statement.path)
-            stated = [(commit, statement.read(data)) for commit in following if (data := held[commit]) is not None]
+            stated = []
+            for commit in following:
+                if held[commit] is not None:
+                    with leftout.older(commit):
+                        stated.append((commit, statement.read(held[commit])))
             at = next((commit for commit, values in stated if now in values), None)
             if at is None:
                 at, now = next(((commit, value) for commit, values in stated for value in values if value not in beside),
@@ -235,7 +242,7 @@ class _Versions:
         return self._links[path]
 
     def _listed(self, tip: str, path: str, *options: str) -> list[str]:
-        return self.git.check("rev-list", *options, tip, "--", f":(literal){path}").text.splitlines()
+        return self.git.check("rev-list", *options, tip, "--", Pathspec(f":(literal){path}")).text.splitlines()
 
     def _held(self, commits: Iterable[str], path: str) -> dict[str, bytes | None]:
         missing = [commit for commit in commits if (commit, path) not in self._read]

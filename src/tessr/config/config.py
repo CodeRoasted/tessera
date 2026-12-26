@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextvars
 import json
 import re
-import tomllib
 import unicodedata
 from dataclasses import dataclass, field, replace
 from importlib import resources
@@ -18,13 +17,16 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.landing import Files, commit as commit_line, land
-from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
-from ..foundation import ownfiles
+from ..foundation.landing import (NAMED_DOCUMENTS, Changes, Files, after_operation, changes, commit as commit_line,
+                                  folder_documents, free, land, literal, uncommitted)
+from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
+from ..foundation.numbers import number_of
+from ..foundation import ownfiles, toml
+from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
-from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, check as check_name_template, fold_key,
+from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, Folded, check as check_name_template, fold_key,
                        parse_template, unportable)
 
 STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
@@ -57,6 +59,15 @@ DIRECTORY = "directory"
 FILE = "file"
 ROOT = "."
 """The storage path of a directory Registry at the repository root (ADR-5.2), which declares `candidates = "named"`."""
+LIST_MAX = 128_000
+"""The most characters that a list of patterns holds in all, its strings alone, since each is matched against many
+paths; and that the two lists of a storage (`PAIRED_LISTS`) hold together, since the paths of the one are matched against
+the patterns of the other."""
+MATCHED_FORMATS = {"tessera-exclude-pattern", "tessera-citation-pattern", "tessera-include-path"}
+"""The formats of the strings of such a list. A list of paths that no pattern is matched against, as `citations.debt`, is
+looked up and has no such limit."""
+PAIRED_LISTS = ("include", "exclude")
+LIST_RULE = "maxCharacters"
 RESERVED_FOLDERS = (".git", ".tessera")
 """The folders whose content is no document a registry may hold: git's, and Tessera's configuration."""
 CANDIDATES_ALL = "all"
@@ -112,6 +123,11 @@ def dotted(path: tuple[str | int, ...]) -> str:
         else:
             out += ("." if out else "") + (part if _BARE_KEY.match(part) else json.dumps(part))
     return out
+
+
+def _characters(listed: list[Any]) -> int:
+    """The characters that the strings of `listed` hold."""
+    return sum(len(element) for element in listed if isinstance(element, str))
 
 
 def describe(value: Any) -> str:
@@ -399,6 +415,9 @@ class SchemaValidator:
             yield from self._validate_array(node, value, path)
 
     def _validate_array(self, node: dict[str, Any], value: list[Any], path: tuple[str | int, ...]) -> Iterator[Diagnostic]:
+        if node.get("items", {}).get("format") in MATCHED_FORMATS and _characters(value) > LIST_MAX:
+            yield self._too_long([path], _characters(value))
+            return
         if "minItems" in node and len(value) < node["minItems"]:
             yield self._diag(path, "minItems", "array has too few elements",
                              f"at least {quantity(node['minItems'], 'element', 'elements')}",
@@ -409,9 +428,10 @@ class SchemaValidator:
                              f"at most {quantity(node['maxItems'], 'element', 'elements')}",
                              quantity(len(value), "element", "elements"), f"remove elements from {dotted(path)}")
         if node.get("uniqueItems"):
+            firsts: dict[str, int] = {}  # By what each writes: a list or a table has no hash.
             for index, element in enumerate(value):
-                if element in value[:index]:
-                    first = value.index(element)
+                first = firsts.setdefault(repr(element), index)
+                if first != index:
                     yield self._diag(path + (index,), "uniqueItems", "duplicate element",
                                      f"an element unlike every other of {dotted(path)}",
                                      f"{describe(element)}, already at {dotted(path + (first,))}",
@@ -419,6 +439,21 @@ class SchemaValidator:
         if "items" in node:
             for index, element in enumerate(value):
                 yield from self.validate(node["items"], element, path + (index,))
+
+    def _too_long(self, lists: list[tuple[str | int, ...]], held: int) -> Diagnostic:
+        """The finding of `lists`, whose strings hold `held` characters, more than `LIST_MAX`, at the first of them.
+        Nothing in them is read: neither each pattern, nor what the rules compare it with."""
+        named = " and ".join(map(dotted, lists))
+        shorter = {key[-1]: f"shorten {dotted(key)}: one pattern can stand for many files, or remove what matches none"
+                   for key in lists}
+        if "include" in shorter:
+            shorter["include"] = (f"shorten {dotted(next(key for key in lists if key[-1] == 'include'))}: it names each "
+                                  "file by its path, so remove those that are gone and those that are records without it")
+        return self._diag(lists[0], LIST_RULE,
+                          f"the list {named} is too long" if len(lists) == 1 else f"the lists {named} are too long together",
+                          f"at most {quantity(LIST_MAX, 'character', 'characters')} in all "
+                          f"{'its' if len(lists) == 1 else 'their'} strings", quantity(held, "character", "characters"),
+                          shorter[lists[0][-1]])
 
     def _validate_string(self, node: dict[str, Any], value: str, path: tuple[str, ...],
                          name: str | None) -> Iterator[Diagnostic]:
@@ -462,7 +497,15 @@ class SchemaValidator:
                              f"[{dotted(path)}]")
         names = node.get("propertyNames")
         additional = node.get("additionalProperties", True)
+        paired = [key for key in PAIRED_LISTS if key in properties and isinstance(value.get(key), list)]
+        paired.sort(key=lambda key: -_characters(value[key]))
+        held = sum(_characters(value[key]) for key in paired)
+        unread = paired if len(paired) == 2 and held > LIST_MAX else []
+        if unread:
+            yield self._too_long([path + (key,) for key in unread], held)
         for key, child in value.items():
+            if key in unread:
+                continue
             child_path = path + (key,)
             if names is not None:
                 names_node = self._resolve(names)
@@ -509,8 +552,8 @@ def parse_toml(file_label: str, data: bytes) -> tuple[dict[str, Any] | None, lis
                                  "UTF-8 text", f"an undecodable byte at offset {exc.start}",
                                  "save the file as UTF-8", "syntax", path=file_label)]
     try:
-        return tomllib.loads(text), []
-    except tomllib.TOMLDecodeError as exc:
+        return toml.loads(text), []
+    except toml.TOMLDecodeError as exc:
         reason = str(exc)
         position = _TOML_POSITION.search(reason)
         if position:
@@ -566,7 +609,8 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and registries is not None:
         prefix = glob.get("prefix", GLOBAL_PREFIX)
         key = glob.get("key", GLOBAL_KEY)
-        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items()) if isinstance(decl, dict)}
+        owners = {decl.get("prefix"): name for name, decl in sorted(registries.items())
+                  if isinstance(decl, dict) and isinstance(decl.get("prefix"), str)}
         if isinstance(prefix, str) and prefix in owners and f"{REGISTRIES_FILE}#global.prefix" not in flagged:
             sem(REGISTRIES_FILE, ("global", "prefix"), "S1", "prefix already used by a registry",
                 "a prefix unique across the registries and the global registry",
@@ -614,9 +658,22 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
                         f'set candidates = "named" in [registries.{key}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
+        # A path that several registries hold is compared with the others once, by the first of them, which each of the
+        # rest is refused against alone: the file is refused for each as it is, and its findings grow as it does.
+        first: dict[str, int] = {}
+        for index, folded in enumerate(keys):
+            first.setdefault(folded, index)
+        alone = list(first.values())
+        folders = _Folders(first)
+        within: list[set[int]] = [{first[folded]} - {index} for index, folded in enumerate(keys)]
+        for index in alone:
+            for at in folders.holding(keys[index]):
+                if alone[at] != index:
+                    within[max(index, alone[at])].add(min(index, alone[at]))
         for index, (key, path, kind) in enumerate(paths):
-            for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
-                folded = keys[index]
+            folded = keys[index]
+            for at in sorted(within[index]):
+                (other_key, other_path, other_kind), other_folded = paths[at], keys[at]
                 if _overlap(folded, other_folded, naming.get(key), naming.get(other_key)):
                     relation = ("equals" if path == other_path else "equals under case folding and NFC"
                                 if folded == other_folded else
@@ -643,6 +700,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
     if isinstance(glob, dict) and isinstance(glob.get("files"), list):
         stored = [(key, entry.get("path"), entry.get("kind")) for key, entry in sorted(storage.items())
                   if isinstance(entry.get("path"), str)]
+        folders = _Folders(fold_key(path) for _, path, _ in stored)
         seen: dict[str, int] = {}
         for index, path in enumerate(glob["files"]):
             location = ("global", "files", index)
@@ -658,7 +716,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                     f"{describe(path)}, also global.files[{seen[folded]}]", "name each declaring file once")
             else:
                 seen[folded] = index
-                for key, other, kind in stored:
+                for key, other, kind in (stored[at] for at in folders.holding(folded)):
                     other_folded = fold_key(other)
                     if folded == other_folded or _below(folded, other_folded) and _among(
                             folded, other_folded, _named_template(registries.get(key) if isinstance(registries, dict)
@@ -686,27 +744,39 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
     """S3, S8 and S14 on the paths a directory storage's `include` lists, each a candidate whatever the template names
     (ADR-26.2.26.3): none is a candidate of another directory registry (`_holds`), a File registry's file nor a
     declaring file, compared as S3 compares two storage paths. Each break is located at its entry of `include`, whose
-    `next:` removes it from there."""
-    held: list[tuple[str, str, str, str]] = []
+    `next:` removes it from there, and names the first that holds the file (ADR-draft-32c1f8-13.2.2): of those that list
+    it, each after the first is refused; of those on one path, which S3 refuses, the first alone is asked."""
+    held: dict[str, dict[str, tuple[str, str, str]]] = {}
     for key, entry in sorted(storage.items()):
         location = _storage_path(key, "path")
         if entry.get("kind") == FILE and isinstance(entry.get("path"), str) \
                 and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(entry["path"]), "S8", "the file of a file registry",
-                         f"{dotted(location)} {describe(entry['path'])}"))
+            held.setdefault(fold_key(entry["path"]), {}).setdefault(
+                "S8", ("S8", "the file of a file registry", f"{dotted(location)} {describe(entry['path'])}"))
     files = glob.get("files") if isinstance(glob, dict) else None
     for index, path in enumerate(files if isinstance(files, list) else ()):
         location = ("global", "files", index)
         if isinstance(path, str) and f"{REGISTRIES_FILE}#{dotted(location)}" not in flagged:
-            held.append((fold_key(path), "S14", "a declaring file of the global registry",
-                         f"{dotted(location)} {describe(path)}"))
+            held.setdefault(fold_key(path), {}).setdefault(
+                "S14", ("S14", "a declaring file of the global registry", f"{dotted(location)} {describe(path)}"))
     folders = {key: entry for key, entry in sorted(storage.items()) if entry.get("kind") != FILE
                and isinstance(entry.get("path"), str)
                and f"{REGISTRIES_FILE}#{dotted(_storage_path(key, 'path'))}" not in flagged}
     holders = {key: _candidate_reader(registries.get(key) if isinstance(registries, dict) else None, entry, flagged, key)
                for key, entry in folders.items()}
+    order = list(folders)
+    first: dict[str, int] = {}
+    for at, entry in enumerate(folders.values()):
+        first.setdefault(fold_key(entry["path"]), at)
+    alone, above = list(first.values()), _Folders(first)
+    listing: dict[str, int] = {}
+    for at, entry in enumerate(folders.values()):
+        include = entry.get("include")
+        for listed in include if isinstance(include, list) else ():
+            if isinstance(listed, str):
+                listing.setdefault(_listed_path(entry["path"], listed), at)
     out: list[Diagnostic] = []
-    for key, entry in folders.items():
+    for own, (key, entry) in enumerate(folders.items()):
         under, include = entry["path"], entry.get("include")
         if not isinstance(include, list):
             continue
@@ -715,14 +785,17 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
             if not isinstance(listed, str) or location in flagged:
                 continue
             path, written = _listed_path(under, listed), listed if under == ROOT else f"{under}/{listed}"
+            lister = listing[path]
+            holder = next((order[at] for at in sorted({lister, *(alone[found] for found in above.holding(path))})
+                           if at != own and (at == lister < own
+                                             or _holds(path, written, folders[order[at]], holders[order[at]]))), None)
             holding = [("S3", "a file another directory registry holds",
-                        f"{dotted(_storage_path(other, 'path'))} {describe(where['path'])}")
-                       for other, where in folders.items() if other != key and _holds(path, written, where, holders[other])]
+                        f"{dotted(_storage_path(holder, 'path'))} {describe(folders[holder]['path'])}")] if holder else []
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
                                f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
                                path=REGISTRIES_FILE)
-                    for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
+                    for rule, what, where in [*holding, *held.get(path, {}).values()]]
     return out
 
 
@@ -745,16 +818,37 @@ def _candidate_reader(decl: Any, storage: dict[str, Any], flagged: set[str], key
 
 
 def _holds(folded: str, path: str, storage: dict[str, Any], holder: Registry | None) -> bool:
-    """Whether the file at `path`, folded `folded`, is a candidate of the directory storage `storage` (ADR-5.2): one its
-    `include` lists, or one below its path, the folders compared as S3 compares them, that `holder` reads as one."""
-    include, under = storage.get("include"), storage["path"]
-    if isinstance(include, list) and any(isinstance(listed, str) and _listed_path(under, listed) == folded
-                                         for listed in include):
-        return True
+    """Whether the file at `path`, folded `folded`, which its `include` does not list, is a candidate of the directory
+    storage `storage` (ADR-5.2): one below its path, the folders compared as S3 compares them, that `holder` reads as
+    one."""
+    under = storage["path"]
     if holder is None or not _below(folded, fold_key(under)):
         return False
     below = path if under == ROOT else "/".join(path.split("/")[under.count("/") + 1:])
     return holder.is_candidate(holder.repo_path(below))
+
+
+class _Folders:
+    """The folded paths `paths`, by place, asked which of them hold another, with no comparison of each to each
+    (ADR-draft-32c1f8-13.2.2): a tree of their components, the root's at its head."""
+
+    def __init__(self, paths: Iterable[str]):
+        self._head: tuple[dict[str, Any], list[int]] = ({}, [])
+        for at, path in enumerate(paths):
+            node = self._head
+            for part in path.split("/") if path != ROOT else ():
+                node = node[0].setdefault(part, ({}, []))
+            node[1].append(at)
+
+    def holding(self, folded: str) -> list[int]:
+        """The places of the paths that `folded` equals or lies under (`_below`), in order."""
+        node, found = self._head, [*self._head[1]]
+        for part in folded.split("/") if folded != ROOT else ():
+            node = node[0].get(part)
+            if node is None:
+                break
+            found += node[1]
+        return sorted(found)
 
 
 def _below(folded: str, outer: str) -> bool:
@@ -937,17 +1031,17 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         "reused on directory registries only", "a reused table",
                         f"remove [registries.{key}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
-                patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
+                patterns = tuple(pattern for pattern in where["exclude"]
+                                 if isinstance(pattern, str) and wildmatch.check(pattern) is None)
                 for index, listed in enumerate(where["include"]):
-                    covering = next((pattern for pattern in patterns
-                                     if isinstance(listed, str) and wildmatch.matches(pattern, listed)), None)
+                    covering = wildmatch.first(patterns, listed) if isinstance(listed, str) else None
                     if covering is not None:
                         sem(REGISTRIES_FILE, (*_storage_path(key, "include"), index), "S21",
                             "a path include lists is one exclude leaves out",
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
                             f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
-        if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
+        if isinstance(rows, dict) and isinstance(rows.get("on"), str) and rows["on"] in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
                 if name != "on" and name not in ROW_KEYS[on]:
@@ -1123,7 +1217,7 @@ def _heading_label_shapes(document: Any) -> set[str]:
     if not isinstance(labels, list):
         return set()
     return {rule["shape"] for rule in labels if isinstance(rule, dict) and rule.get("on") == "heading"
-            and rule.get("shape") in SHAPES}
+            and isinstance(rule.get("shape"), str) and rule["shape"] in SHAPES}
 
 
 def _sort_key(diag: Diagnostic) -> tuple:
@@ -1159,7 +1253,8 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     (file, key path, rule). A file whose `schema` is another value than this tool's gets that one defect, at its
     `schema` key (ADR-1): no other key is read against a shape the file does not declare. In a context of the history
     or of a foreign tip (`FormatContext.released`), a file of a released schema is read as this build spells it
-    (`current_spelling`), then validated as any other (ADR-6.2)."""
+    (`current_spelling`), then validated as any other (ADR-6.2). Where a list is longer than `LIST_MAX`, the rules that
+    compare the keys with one another are not read."""
     schema = load_schema()
     documents: dict[str, dict[str, Any]] = {}
     diagnostics: list[Diagnostic] = []
@@ -1175,6 +1270,8 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
                                                       document["schema"], ("schema",)))
         schema_errors.extend(validator.validate(schema["$defs"]["registries"], document, ()))
     diagnostics.extend(schema_errors)
+    if any(diag.rule == LIST_RULE for diag in schema_errors):
+        return documents, sorted(diagnostics, key=_sort_key)
     flagged = {diag.location for diag in schema_errors}
     diagnostics.extend(_label_rules(documents.get(REGISTRIES_FILE), flagged))
     diagnostics.extend(_default_branch_rule(documents.get(REGISTRIES_FILE), flagged))
@@ -1293,13 +1390,18 @@ class Registry:
         """The prefix, then the former prefixes: every prefix an id the tool numbers by may be written in."""
         return (self.prefix, *self.former)
 
+    @kept_property
+    def _read_prefixes(self) -> frozenset[str]:
+        """`prefixes`, to look one up: a Ledger that a stranger writes can record thousands."""
+        return frozenset(self.prefixes)
+
     def id_number(self, text: str) -> int | None:
         """The number `text` states when it is an id of this registry, `<P>-<n>` with P its prefix or a former one
         and n a number without leading zero; else None."""
         prefix, dash, digits = text.rpartition("-")
-        if not dash or prefix not in self.prefixes or not digits.isascii() or not digits.isdigit() or digits[0] == "0":
+        if not dash or prefix not in self._read_prefixes or digits.startswith("0"):
             return None
-        return int(digits)
+        return number_of(digits)
 
     @property
     def is_file(self) -> bool:
@@ -1369,7 +1471,7 @@ class Registry:
                                         or self.included(path))
 
     def excluded(self, locator: str) -> bool:
-        return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
+        return wildmatch.first(self.exclude, locator) is not None
 
     def is_candidate(self, path: str) -> bool:
         """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
@@ -1415,15 +1517,15 @@ class Registry:
         `sync` makes it an entry."""
         head, _, name = path.rpartition("/")
         match = DRAFT_NAME.fullmatch(name) if head == ("" if self.at_root else self.path) else None
-        if match is None or match.group("prefix") not in self.prefixes:
+        if match is None or match.group("prefix") not in self._read_prefixes:
             return None
         return self.declared_form(match.group("id"))
 
     def declared_form(self, text: str) -> str:
         """`text`, an id or an address, with a former prefix of this registry read as its declared one (ADR-1.2): the
         map and the moves file are read so, and every name the tool numbers; any other text as it is."""
-        prefix = next((former for former in self.former if text.startswith(f"{former}-")), None)
-        return text if prefix is None else self.prefix + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        return self.prefix + text[len(prefix):] if prefix != text and prefix in self._read_prefixes else text
 
     def entry_path(self, number: int, title: str) -> str:
         """The repository path of entry `number`: the file-name template rendered under the storage path."""
@@ -1454,8 +1556,8 @@ def states_foreign(registry: Registry, path: str) -> str | None:
     match = _FOREIGN_ID.fullmatch(path.rsplit("/", 1)[-1])
     if match is None:
         return None
-    letters, number = match.group("letters"), int(match.group("digits"))
-    if letters not in (letters.upper(), letters.lower()) or number < 1 \
+    letters, number = match.group("letters"), number_of(match.group("digits"))
+    if number is None or letters not in (letters.upper(), letters.lower()) or number < 1 \
             or letters.upper() in {prefix.upper() for prefix in registry.prefixes}:
         return None
     return f"{letters.upper()}-{number}"
@@ -1608,6 +1710,8 @@ class DesiredState:
     """`identity.vouched` (ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
     citation_debt: tuple[str, ...] = ()
     """`citations.debt` (ADR-7.2): the repository paths of the files that hold debt, each one file exactly."""
+    debt_paths: frozenset[str] = field(init=False, repr=False, compare=False)
+    """Those paths, asked for each finding (`in_debt`)."""
     carried: "DesiredState | None" = None
     """A declaration's own outcomes (ADR-8.2): the judged tree's configuration, whose three outcome lists judge the
     findings of the registries the declaration adds, while this state's, the Desired state's, judge every other
@@ -1703,11 +1807,13 @@ class DesiredState:
         """`text`, an id or an address, with a former prefix of exactly one declared ledger read as that ledger's
         declared prefix (ADR-1.2, ADR-6.2): how the moves file's addresses are read. A prefix two ledgers own offers no
         one reading, and stays as written."""
-        owners = self.former_prefixes()
-        prefix = next((former for former in owners if text.startswith(f"{former}-")), None)
-        if prefix is None or len(owners[prefix]) != 1:
-            return text
-        return owners[prefix][0][1] + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        owners = self._former_owners.get(prefix, ())
+        return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
+
+    @kept_property
+    def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
+        return self.former_prefixes()
 
     def prefixes(self) -> list[str]:
         """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""
@@ -1730,7 +1836,7 @@ class DesiredState:
 
     def citation_excluded(self, path: str) -> bool:
         """Whether `citations.exclude` puts a repository path outside the citation scope."""
-        return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
+        return wildmatch.first(self.citation_exclude, path) is not None
 
     @property
     def declares_history(self) -> bool:
@@ -1739,13 +1845,15 @@ class DesiredState:
     def untracked_pattern(self, path: str) -> str | None:
         """The first pattern of `links.untracked`, in the order written, that matches a repository path; None when
         none does (UGD-7.1)."""
-        return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
+        return wildmatch.first(self.links_untracked or (), path)
 
     def in_history(self, path: str) -> bool:
         """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
-        return (not self.citation_excluded(path)
-                and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
+        return not self.citation_excluded(path) and wildmatch.first(self.citation_history, path) is not None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "debt_paths", frozenset(self.citation_debt))
 
     @property
     def declares_debt(self) -> bool:
@@ -1754,7 +1862,7 @@ class DesiredState:
     def in_debt(self, path: str) -> bool:
         """Whether `citations.debt` lists a repository path, byte for byte (ADR-7.2). Precedence needs no test here: an
         excluded path is never read and a history path is never judged, so neither has a finding to count."""
-        return path in self.citation_debt
+        return path in self.debt_paths
 
 
 def _checked_operand(remote: str) -> str:
@@ -1825,7 +1933,12 @@ def source_ref(default_branch: str, remote: str) -> str:
 
 RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
 """`E-CONFIG-SOURCE`'s `next:` for a configuration file deleted from a working tree whose `HEAD` commit holds it
-(ADR-37.2.1)."""
+(ADR-37.2.1), where nothing stands at its path (`free`)."""
+RESTAGE_NEXT = f"restore the file: put {REGISTRIES_FILE} back as you staged it"
+"""That `next:` where the index holds a change of the file that no commit holds (ADR-26.2.24.2)."""
+ASIDE_NEXT = f"restore the file: move the folder at its path aside, then put {REGISTRIES_FILE} back as "
+"""That `next:` where a folder stands at the file's path, before what the file is put back as: words alone, since `git
+checkout` would delete a folder not moved yet (ADR-26.2.24.2)."""
 UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
                    "if this repository is the project: tessr init")
 """`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
@@ -1843,9 +1956,14 @@ def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     if data is None:
         head = git.resolve("HEAD")
         spec = f"{head}:{REGISTRIES_FILE}"
-        held = head is not None and git.object_ids([spec])[spec] is not None
+        if head is None or git.object_ids([spec])[spec] is None:
+            following = UNDECLARED_NEXT
+        elif (git.worktree / REGISTRIES_FILE).is_dir():
+            following = ASIDE_NEXT + ("you staged it" if uncommitted(git, REGISTRIES_FILE) else "HEAD holds it")
+        else:
+            following = RESTORE_NEXT if free(git, REGISTRIES_FILE) else RESTAGE_NEXT
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", RESTORE_NEXT if held else UNDECLARED_NEXT, path=REGISTRIES_FILE)
+                   "a file", "nothing", following, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 
@@ -1880,8 +1998,8 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     if pointers is None or pointers[1] != "":
         return errors
     try:
-        plain = tomllib.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        plain = toml.loads((contents.get(REGISTRIES_FILE) or b"").decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return errors
     allocator = plain.get("allocator")
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
@@ -2238,6 +2356,7 @@ def recorded_head(git: Git, remote: str) -> str:
                next_action)
 
 
+INIT = "tessr init"
 SET_UP = "and set up this clone"
 """The words of a landing line off the default branch before the `tessr init` it names (ADR-26.2.3): what `tessr init`
 does there, whichever command printed the line, none of which is the command it names."""
@@ -2256,16 +2375,9 @@ def landing_next(remote: str, branch: str, checked_out: str | None, commit: str,
     if checked_out == branch:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
         recorded = f"git remote set-head {operand(remote)} --auto" if remote and empty else ""
-        return merge + documents + " && ".join(command for command in (commit, push, recorded, "tessr init") if command)
-    landing = land("that commit" if commit else "the commit of .tessera", remote, branch, "tessr init", SET_UP)
+        return merge + documents + " && ".join(command for command in (commit, push, recorded, INIT) if command)
+    landing = land("that commit" if commit else "the commit of .tessera", remote, branch, INIT, SET_UP)
     return f"{commit}; then {landing}" if commit else landing
-
-
-def first_commit(to_commit: bool, folders: list[str]) -> str:
-    """The commit of the draft's configuration, when `git add .tessera` has a change to stage (`to_commit`), and of
-    `folders`, each declared folder holding an untracked document before a first commit, so the first adoption finds
-    them (ADR-26.2.21); empty with neither."""
-    return commit_line("Declare Tessera registries", [], Files((".tessera", *folders))) if to_commit or folders else ""
 
 
 def merge_first(git: Git, remote: str, branch: str) -> str:
@@ -2285,30 +2397,149 @@ def merge_first(git: Git, remote: str, branch: str) -> str:
             f"{operand(f'{remote}/{branch}')} && ")
 
 
-def tessera_to_commit(git: Git) -> bool:
-    """Whether `git add .tessera` has a change to stage, which the landing `next` then commits (ADR-26.2.3): a
-    configuration already committed on the checked-out branch needs only its landing on the default branch."""
-    return git.check("status", "--porcelain=v1", "--untracked-files=all", "--", ".tessera").stdout != b""
-
-
 def checked_out(git: Git) -> str | None:
     """The branch checked out, None on a detached `HEAD`."""
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
     return current.text.strip() if current.returncode == 0 else None
 
 
-def untracked_folders(git: Git, text: str, remote: str, branch: str) -> list[str]:
-    """The folders the landing `next` adds with the configuration (ADR-26.2.21): while the default branch `branch`, or
-    the branch checked out, has no commit, the storage path of each directory registry the configuration `text`
-    declares that holds an untracked markdown file git does not ignore, in byte order; none once both have one."""
-    if git.resolve(source_ref(branch, remote)) is not None and git.resolve("HEAD") is not None:
-        return []
-    paths = sorted({decl["storage"]["path"] for decl in tomllib.loads(text).get("registries", {}).values()
-                    if decl["storage"].get("kind") == "directory"},
-                   key=lambda path: path.encode("utf-8", "surrogateescape"))
-    return [path for path in paths if any(
-        record.endswith(b".md") for record in git.check(
-            "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
+Documents = list[tuple[Registry, list[str]]]
+"""Documents by the Registry they are candidates of, each by its path."""
+
+
+@dataclass(frozen=True)
+class Bringing:
+    """The documents a declaration brings (ADR-26.2.19), against what git shows (`index`): `first`, those that land
+    before it, each Registry's that brings one its template does not number, None for none; `beside`, those its own
+    commit holds; `unportable`, those whose name no Registry accepts (`E-FORM-PORTABLE`), which the commit hook refuses
+    with the declaration."""
+
+    index: Changes
+    first: Files | None
+    beside: Files
+    unportable: tuple[str, ...] = ()
+
+    def opening(self, remote: str, branch: str, here: str | None, again: str) -> tuple[str, bool]:
+        """What the declaration's line starts with, and whether it ends there, for `again`, the command that made it, to
+        be run again: a document to rename, before any commit is named, since the documents would be pushed and the
+        declaration refused; then the commit of `first` and its push, each ended with ` && `, on the default branch
+        `branch`; from another branch, that commit and its landing."""
+        if self.unportable:
+            names = " ".join(map(operand, self.unportable))
+            each = "to a portable name" if len(self.unportable) == 1 else "each to a portable name"
+            return (f"rename {names} {each}, which the commit hook asks of every document (E-FORM-PORTABLE), and run it "
+                    f"again: {again}"), True
+        if self.first is None:
+            return "", False
+        commit = commit_line("Add the documents", [], self.index, self.first) if self.first.paths else ""
+        if here != branch:
+            landing = land("that commit" if commit else "the commit of the documents", remote, branch, again)
+            return f"{commit}; then {landing}" if commit else landing, True
+        push = f"git push {operand(remote)} {operand(branch)}" if remote else ""
+        return "".join(f"{command} && " for command in (commit, push) if command), False
+
+    def after_the_operation(self, text: str) -> str:
+        """`text`, a whole line that commits, after the git operation under way (`after_operation`); as it is where
+        it asks for another name."""
+        return text if self.unportable else after_operation(self.index, text)
+
+    def configuration(self) -> str:
+        """The commit of the configuration with `beside`, empty with nothing to commit."""
+        if not self.beside.paths and REGISTRIES_FILE not in self.index.changed:
+            return ""
+        return commit_line("Declare Tessera registries", [REGISTRIES_FILE], self.index, self.beside)
+
+
+def bringing(git: Git, registries: Iterable[Registry], remote: str, branch: str,
+             renames: Iterable[dict[str, Any]] = (), files: Iterable[str] = ()) -> Bringing:
+    """What the declaration of `registries` brings (ADR-26.2.19): their candidates in the working tree, each by the
+    name its rename in `renames` gives it, that the default branch `branch`, as last fetched, does not hold, and those
+    of `files`, each the one file a registry is kept in. Before a first commit, which holds everything (ADR-8.2), none
+    lands first."""
+    index = changes(git)
+    renames = list(renames)
+    renamed = {rename["from"]: rename["to"] for rename in renames}
+    head = git.resolve("HEAD")
+    specs = {f"{head}:{rename['from']}": rename for rename in renames if head is not None and rename["tracked"]}
+    gone = {**index.renamed, **{specs[spec]["to"]: specs[spec]["from"]
+                                for spec, found in git.object_ids(list(specs)).items() if found is not None}}
+    first: Documents = []
+    beside: Documents = []
+    refused: list[str] = []
+    directories = sorted((registry for registry in registries if not registry.is_file),
+                         key=lambda registry: registry.path.encode("utf-8", "surrogateescape"))
+    single = [path for path in files if path in index.changed]
+    tip = git.resolve(source_ref(branch, remote)) if directories or single else None
+    held = set(_listed(git, "ls-tree", "-r", "-z", "--name-only", "--full-tree", tip)) if tip else set()
+    standing = {renamed.get(path, path): path for path in _listed(
+        git, "ls-files", "-z", "--cached", "--others", "--exclude-standard")} if directories else {}
+    names = sorted(standing.keys() - held, key=lambda path: path.encode("utf-8", "surrogateescape"))
+    for registry in directories:
+        own = [name for name in names if registry.is_candidate(name) and leads_to_file(git.worktree / standing[name])]
+        if not own:
+            continue
+        waits = any(registry.template.parse(registry.locator(name)).kind != NUMBERED for name in own)
+        (first if waits and head is not None else beside).append((registry, own))
+        files = Folded(path for path in standing if registry.at_root or path.startswith(f"{registry.path}/"))
+        refused += [name for name in own if unportable(registry.locator(name)) is not None
+                    or any(other in held or other < name for other in files.collisions(name))]
+    documents = _to_commit(beside, index, renamed, gone)
+    single = [path for path in single if path not in held]
+    return Bringing(index, _to_commit(first, index, renamed, gone) if first else None,
+                    replace(documents, named=(*documents.named, *map(literal, single)),
+                            paths=documents.paths | set(single)), tuple(refused))
+
+
+def _listed(git: Git, *command: str) -> list[str]:
+    return [record.decode("utf-8", "surrogateescape") for record in git.check(*command).stdout.split(b"\0") if record]
+
+
+def _to_commit(brought: Documents, index: Changes, renamed: dict[str, str], gone: dict[str, str]) -> Files:
+    """What a declaration's `git add` names of the documents `brought` (ADR-26.2.19): each one that git shows untracked
+    or changed in `index`, or that a rename still to run names; for a Registry that brings more than
+    `NAMED_DOCUMENTS`, the pattern of its folder's markdown files, less every other one git shows so, where that
+    takes fewer operands. `gone`, the name in `HEAD` of each document whose rename the index holds or will hold."""
+    targets = set(renamed.values())
+    pending = [(registry, names, [name for name in names if name in index.changed or name in targets])
+               for registry, names in brought]
+    paths = frozenset(name for _, _, changed in pending for name in changed)
+    left = paths | gone.keys() | set(gone.values()) | renamed.keys()
+    others = sorted((path for path in index.changed - left if path.endswith(CANDIDATE_SUFFIX)),
+                    key=lambda path: path.encode("utf-8", "surrogateescape"))
+    named: list[str] = []
+    for registry, names, changed in pending:
+        pattern = None
+        if len(names) > NAMED_DOCUMENTS:
+            folder = "" if registry.at_root else registry.path
+            pattern = folder_documents(folder, [path for path in others
+                                                if registry.at_root or path.startswith(f"{folder}/")])
+        named += pattern if pattern is not None and len(pattern) < len(changed) else map(literal, changed)
+    return Files(tuple(named), paths, tuple(gone[name] for name in sorted(paths & gone.keys())))
+
+
+def declared_line(git: Git, remote: str, branch: str, found: Bringing, again: str, lead: str = "") -> str:
+    """The line of a configuration in the working tree that the default branch `branch` does not hold yet, whichever
+    command prints it (ADR-26.2.3, ADR-26.2.19): the documents that land first (`Bringing.opening`, which names
+    `again`), then the configuration's commit, its landing and `tessr init` (`landing_next`); `lead` before them."""
+    here = checked_out(git)
+    opening, whole = found.opening(remote, branch, here, again)
+    if whole:
+        return found.after_the_operation(lead + opening)
+    commit, merge = found.configuration(), merge_first(git, remote, branch)
+    line = lead + landing_next(remote, branch, here, commit, remote_empty(git, remote), merge, opening)
+    return found.after_the_operation(line) if commit or opening or merge else line
+
+
+def drafted_line(git: Git, remote: str, branch: str) -> str:
+    """`declared_line` for every Registry the working tree's configuration declares, `tessr init` run again; a
+    configuration that does not validate names no document."""
+    try:
+        state = validate_worktree(git)
+    except TesseraError:
+        return declared_line(git, remote, branch, bringing(git, [], remote, branch), INIT)
+    files = [*(registry.path for registry in state.registries.values() if registry.is_file),
+             *(state.names.files if state.names is not None else ())]
+    return declared_line(git, remote, branch, bringing(git, state.registries.values(), remote, branch, files=files), INIT)
 
 
 def cleared_on(git: Git, remote: str, branch: str) -> str | None:
@@ -2352,9 +2583,7 @@ def first_landing(git: Git, remote: str, branch: str) -> str | None:
     text = ownfiles.text(git.worktree, REGISTRIES_FILE)
     if text is None:
         return None
-    commit = first_commit(tessera_to_commit(git), untracked_folders(git, text, remote, branch))
-    landing = landing_next(remote, branch, checked_out(git), commit, remote_empty(git, remote),
-                           merge_first(git, remote, branch))
+    landing = drafted_line(git, remote, branch)
     cleared = cleared_on(git, remote, branch)
     return clear_taken(remote, branch, cleared, landing) if cleared is not None else landing
 
@@ -2520,16 +2749,16 @@ class DesiredElsewhere(TesseraError):
 
 def mode_change_next(remote: str, branch: str, ref: str, moving: bool) -> str:
     """The `next:` of `DesiredElsewhere` (ADR-8.2): when the working tree names another mode than the default branch,
-    the move made whole in one commit first, the undo after it; else the undo alone. It never starts with the command
-    that undoes the user's change."""
-    undo = f"git checkout {operand(ref)} -- .tessera"
+    the move made whole in one commit first, the undo after it; else the undo alone. The undo is words, since a command
+    would write over the file's other changes (ADR-26.2.24.2)."""
+    undo = f"put allocator.remote and project.default_branch back as {ref} has them"
     if not moving:
         return f"align the working tree: {undo}"
     if remote != "":
         return (f"if you are moving to remote {remote}, change allocator.remote and remove project.default_branch in "
-                f"one commit; to undo the change: {undo}")
+                f"one commit; to undo the change, {undo}")
     return (f"if you are moving to Local mode, set allocator.remote to \"\" and project.default_branch to "
-            f"{describe(branch)} in one commit; to undo the change: {undo}")
+            f"{describe(branch)} in one commit; to undo the change, {undo}")
 
 
 def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
@@ -2589,8 +2818,8 @@ def bump_in_flight(git: Git) -> tuple[str, str, int, dict[str, Any]] | None:
     if data is None:
         return None
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError):
         return None
     schema = document.get("schema")
     if type(schema) is not int or schema >= SCHEMA_VERSION:

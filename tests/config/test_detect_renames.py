@@ -241,11 +241,11 @@ RUNNABLE = {
               "mkdir": "docs/run/RUN-2"}], []),
 }
 RUNNABLE_LINES = [
-    "  rename: mv -- docs/dec/DEC-006.md docs/dec/DEC-6-wire-format.md",
+    "  rename: mv -n -- docs/dec/DEC-006.md docs/dec/DEC-6-wire-format.md",
     "  rename: git mv -- docs/dec/DEC-3.md docs/dec/DEC-3-cache-policy.md",
-    "  rename: mv -- docs/dec/DEC-4.md docs/dec/DEC-4-retry-budget.md",
+    "  rename: mv -n -- docs/dec/DEC-4.md docs/dec/DEC-4-retry-budget.md",
     "  rename: docs/dec/DEC-5.md: states 5; no-title",
-    "  rename: mkdir -p -- docs/run/RUN-2 && mv -- docs/run/RUN-2.md docs/run/RUN-2/README.md",
+    "  rename: mkdir -p -- docs/run/RUN-2 && mv -n -- docs/run/RUN-2.md docs/run/RUN-2/README.md",
 ]
 STILL_WITHHELD = [RUNNABLE_LINES[3]]
 DATED_COVERAGE = "  docs/dec/2026-01-standup.md\tnot numbered (a date)"
@@ -305,6 +305,23 @@ def test_ac213_rename_lines_run_as_printed(world):
     again = world.tessr(repo, "setup", "detect", "--plan", "--verbose")
     assert again.code == 0 and rename_lines(again.out) == STILL_WITHHELD, "\n".join(
         ["actual:", *rename_lines(again.out), "expected:", *STILL_WITHHELD])
+
+
+def test_ac213_a_rename_line_of_an_untracked_document_replaces_no_file_come_since(world):
+    # refs: AC-213, ADR-26.2.24.2
+    _, repo = ledgered_remote(world)
+    draft(world, repo)
+    lines = [line.removeprefix("  rename: ") for line in rename_lines(
+        world.tessr(repo, "setup", "detect", "--plan", "--verbose").out) if " mv -n " in line]
+    assert len(lines) == 3, lines
+    write_lf(repo / ".git/info/exclude", "docs/dec/DEC-4-retry-budget.md\n")
+    kept = {"docs/dec/DEC-4-retry-budget.md": "# Mine, ignored\n", "docs/run/RUN-2/README.md": "# Mine, untracked\n",
+            "docs/dec/DEC-6-wire-format.md": "# Mine too\n"}
+    write(repo, kept)
+    before = snapshot(world, repo)
+    for line in lines:
+        run_bounded(["sh", "-c", line], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
+    assert snapshot(world, repo) == before, "a rename has replaced a file, or lost its own"
 
 
 def test_ac213_a_shallow_clone_withholds_every_file_in_scope(world):

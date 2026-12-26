@@ -20,6 +20,7 @@ from typing import Any, Callable
 from ..config.config import Registry
 from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
+from ..documents.markdown import line_bytes, line_texts, plain_text, split_row
 from ..documents.rows import TABLE
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
@@ -173,8 +174,11 @@ def card(graph: Graph, found: dict[str, Any], by_name: bool = False) -> dict[str
     span = graph.span_of(found["address"]) if found["state"] != RETIRED else None
     fields = None
     if span is not None and registry.is_file and registry.rows.on == TABLE:
-        row = graph.index.rows(graph.judgements[registry.key].data, registry).find(entry.key)
-        fields = [list(pair) for pair in row.fields]
+        data = graph.judgements[registry.key].data
+        row = graph.index.rows(data, registry).find(entry.key)
+        first, end = line_bytes(data, row.header_line, row.header_line)
+        header = [plain_text(cell.text, {}) for cell in split_row(line_texts(data[first:end])[0])]
+        fields = [*(list(pair) for pair in row.fields), *([name, ""] for name in header[len(row.fields):])]
     return {"address": found["address"], "title": span.title if span is not None else None,
             "registry": registry.key, "registry_title": registry.title, "state": found["state"],
             "path": found.get("path"), "line": span.line if span is not None else None,
@@ -240,7 +244,7 @@ class _FormErrors:
             registry, entry = _entry(self.graph, entry_id)
             data = (self.graph.judgements[registry.key].data if registry.is_file
                     else self.graph.tree.read(entry.path))
-            table = self.graph.index.entry_addresses(registry, data, entry.entry_id, entry.key)
+            table = self.graph.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
             first = table["errors"][0] if table["errors"] else None
             self._known[entry_id] = None if first is None else check.RefusedForm(
                 f"{entry.path}:{first['line']}:{first['column']}", first["code"],
@@ -570,10 +574,13 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
             found.extend((line, start, end, modifier, None) for line, start, end in item.pieces)
         else:
             found.append((item.line, item.start, item.end, modifier, None))
+    withdrawn: dict[str, bool] = {}  # One question a name, however often the file writes it.
     for named in graph.table.names:
         if named.path != path or named.address is None:
             continue
-        kind = RETIRED_GONE if graph.withdrawn(named) else classes.of(named)[0]
+        if named.name not in withdrawn:
+            withdrawn[named.name] = graph.withdrawn(named)
+        kind = RETIRED_GONE if withdrawn[named.name] else classes.of(named)[0]
         if kind not in (OPENS, RETIRED_GONE):
             continue
         for line, start, end in named.pieces:
@@ -672,8 +679,13 @@ def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
     if not alternatives:
         return items, -1
     number = re.search(rf"(?<![A-Za-z0-9_-])({alternatives})-([0-9]*)\Z", before)
-    segment = re.search(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z",
-                        before)
+    # Only the text's last run of segments is searched, or each id of a long line would be read to where the run breaks.
+    run = len(before)
+    while run > 0 and (before[run - 1] == "-" or before[run - 1].isalnum()
+                       or before[run - 1] == "." and before[run:run + 1] != "."):
+        run -= 1
+    segment = re.compile(rf"(?<![A-Za-z0-9_-])((?:{alternatives})-[1-9][0-9]*(?:\.{_SEGMENT}+)*)\.({_SEGMENT}*)\Z"
+                         ).search(before, run)
     if number is not None:
         registry = graph.prefixes[number.group(1)]
         judgement = graph.judgements[registry.key]

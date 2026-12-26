@@ -12,16 +12,17 @@ the part's date with the trust file's, never with a clock."""
 
 from __future__ import annotations
 
+import os
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .refusal import quoted, refused
 from .container import Piece
-from .kbfolder import SUFFIX, files
+from .kbfolder import SUFFIX
 from .signature import fingerprint, public_key, verifies
+from ..foundation import toml
 from ..foundation.errors import TesseraError
 from ..foundation.scope import SCOPE_NAME
 
@@ -163,7 +164,7 @@ def _full_name(location: str, key: str) -> str:
     """The `[files."…"]` key to write for `key`, which names no file by its full name: each file of the trust file's
     folder whose name begins with `key`, `<key>.kb.zip` itself first; `<key>.kb.zip` when none does."""
     try:
-        found = [entry.name for entry in files(Path(location).parent) if entry.name.startswith(key)]
+        found = [name for name in os.listdir(Path(location).parent) if name.startswith(key) and name.endswith(SUFFIX)]
     except OSError:
         found = []
     exact = key + SUFFIX
@@ -228,8 +229,8 @@ def _key_part(line: str) -> str | None:
 def _path(document: str) -> tuple[str, ...] | None:
     """The one key path a TOML document of one header or one key writes, None when it is not one."""
     try:
-        value: Any = tomllib.loads(document)
-    except tomllib.TOMLDecodeError:
+        value: Any = toml.loads(document)
+    except toml.TOMLDecodeError:
         return None
     path: tuple[str, ...] = ()
     while isinstance(value, dict) and len(value) == 1:
@@ -241,8 +242,8 @@ def _path(document: str) -> tuple[str, ...] | None:
 def load(data: bytes, location: str) -> Trust:
     """The trust file whose bytes are `data`, read from `location` (the module's docstring)."""
     try:
-        document = tomllib.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as cause:
+        document = toml.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, toml.TOMLDecodeError) as cause:
         raise refused("E-KB-TRUST", location, "the trust file is no UTF-8 TOML", "a TOML document", str(cause),
                       "correct the trust file's syntax") from None
     reading = _Reading(data, location, document)

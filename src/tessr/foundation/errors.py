@@ -9,7 +9,7 @@ import re
 import shlex
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 EXIT_OK = 0
 EXIT_REFUSED = 1
@@ -146,7 +146,9 @@ CATALOG: dict[str, Code] = {
     "E-CONVERGE-PATH": Code(
         EXIT_REFUSED,
         (
-         "A Registry's storage path exists as a file, or the folder cannot be created."),
+         "A Registry's storage path is taken: by a file, or by a folder where the Registry is one file; or its folder "
+         "cannot be made. Or the folder that git runs this clone's hooks from cannot be made, read or written, or a "
+         "hook in it cannot be read or is a folder."),
         "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-ALLOC-MARK": Code(
         EXIT_REFUSED,
@@ -649,8 +651,10 @@ CATALOG: dict[str, Code] = {
     "E-REWRITE-DIRTY": Code(
         EXIT_REFUSED,
         (
-         "tessr registry move or migrate would write a file that has an uncommitted change, which git restore "
-         "could not give back. Nothing is written; commit those changes first, then run it again."),
+         "tessr registry move, registry migrate or the first run of setup clear would write a file that has an "
+         "uncommitted change or that git is told to skip, or stage files during a merge, a rebase or another git "
+         "operation, whose commit would take them. Nothing is written; do what the next: line says, then run it "
+         "again."),
         "docs/user-guide/016-changing-a-registry.md#2-renaming-or-moving-every-file"),
     "E-MIGRATE-TARGET": Code(
         EXIT_REFUSED,
@@ -887,9 +891,22 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "A markdown file holds an unresolved git conflict, which no one code block shows whole. Resolve the "
-         "conflict. Before the first edit, git checkout --conflict=diff3 -- <file> shows each side whole; "
-         "after one, it would lose the resolution begun."),
+         "conflict. git show :2:<file> prints your side whole, and git show :3:<file> the other one; neither "
+         "writes anything."),
         "docs/user-guide-depth/007-check-and-the-commit-hook.md#1-check-arms-verdicts-and-the-configuration-that-judges"),
+    "E-CHECK-DEPTH": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file holds more than 32 block quotes and list items, images, or parentheses of a link "
+         "destination, inside one another. What passes that is read as plain text, not as a page shows it, so a "
+         "Citation could hide there. Nest it less."),
+        "docs/user-guide-depth/008-citing-in-depth.md#283-a-file-nested-very-deep"),
+    "E-CHECK-BINARY": Code(
+        EXIT_REFUSED,
+        (
+         "A markdown file holds a NUL byte in its first 8,000 bytes, so git calls it binary and its citations are "
+         "not read. Save it as UTF-8 text with no NUL byte."),
+        "docs/user-guide-depth/008-citing-in-depth.md#284-a-markdown-file-with-a-nul-byte"),
     "E-DEBT-STALE": Code(
         EXIT_REFUSED,
         (
@@ -1484,9 +1501,10 @@ def one_line(text: str) -> str:
     return text if len(lines) == 1 else " ".join(line.strip() for line in lines if line.strip())
 
 
-_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~]|^$")
+_SHELL_SPECIAL = re.compile(r"[\s|&;<>()$`\\\"'*?\[\]{}!]|^[#~=]|^$")
 """What a POSIX shell reads as more than one literal word: a blank, an operator, a quote, an expansion, a glob, a brace,
-bash's history `!`, a word-initial `#` (a comment) or `~` (the home directory), and the empty word."""
+bash's history `!`, a word-initial `#` (a comment), `~` (the home directory) or `=` (the file of a command, to zsh), and
+the empty word."""
 _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 """What stays special between double quotes: the quote itself, an expansion, the escape and bash's history `!`."""
 
@@ -1500,10 +1518,36 @@ def operand(word: str) -> str:
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
     """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
     `-`, which `tessr` else reads as an option."""
+    return _ordered(verb, operands, options)
+
+
+def flagged(flag: str, value: str, write: Callable[[str], str] = operand) -> str:
+    """`flag` with `value`, as `write` quotes it: joined by `=` where the value starts with `-`, which `tessr` else reads
+    as an option of its own."""
+    return f"{flag}{'=' if value.startswith('-') else ' '}{write(value)}"
+
+
+def _ordered(verb: str, operands: Iterable[str], options: Iterable[str]) -> str:
     named = list(operands)
     words = [operand(word) for word in named]
     return " ".join([verb, *options, "--", *words] if any(word.startswith("-") for word in named) else
                     [verb, *words, *options])
+
+
+def adoption(*operands: str) -> str:
+    """The plan of the adoption of `operands`, which every line names in place of the adoption (ADR-26.2.24.7)."""
+    return _ordered("tessr adopt", operands, ["--plan"])
+
+
+def renaming(tracked: bool, files: str) -> str:
+    """The command that renames `files`, its operands as the line prints them: `git mv` for files the index holds
+    (`tracked`), which refuses a taken name by itself, else `mv -n`, which replaces no file (ADR-26.2.24.2)."""
+    return f"git mv {files}" if tracked else f"mv -n {files}"
+
+
+def declaration(folder: str, *options: str) -> str:
+    """`tessr setup declare` for `folder`, with `options`, each written as the line prints it."""
+    return _ordered("tessr setup declare", [folder], options)
 
 
 def quoted(word: str) -> str:

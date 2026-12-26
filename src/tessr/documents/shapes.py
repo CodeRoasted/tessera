@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
@@ -279,15 +280,15 @@ def field_names(outline: Outline) -> list[str]:
     """The names of every `**<Name>:**` line of the lead that a field name could be, in line
     order, each once: what `detect` observes before any field is declared."""
     first_line, lead_end = outline.root_end_line + 1, outline.lead_end
-    out: list[str] = []
+    out: dict[str, None] = {}
     for block in outline.document.root.children:
         if block.kind != "paragraph" or not first_line <= block.start_line <= lead_end:
             continue
         for content in block.lines:
             match = _ANY_MARKER.match(content.text.lstrip(" \t")) if content.line <= lead_end else None
-            if match is not None and match.group(1) not in out:
-                out.append(match.group(1))
-    return out
+            if match is not None:
+                out[match.group(1)] = None
+    return list(out)
 
 
 def fields_of(outline: Outline, names: list[str]) -> list[FieldLine]:
@@ -322,12 +323,14 @@ def fields_of(outline: Outline, names: list[str]) -> list[FieldLine]:
             rest = stripped[match.end():]
             written = rest.strip(" \t")
             if not written:
-                last = next((boundary - 1 for boundary in boundaries if boundary > line), lead_end)
+                below = bisect_right(boundaries, line)
+                last = boundaries[below] - 1 if below < len(boundaries) else lead_end
                 text = "\n".join(source.text for source in outline.document.source[line:last])
                 out.append(FieldLine(name, line, offset + 1, text, True, line + 1, last))
                 continue
             continued = []
-            for following in lines[index + 1:]:
+            for at in range(index + 1, len(lines)):
+                following = lines[at]
                 if shaped(following.text):
                     break
                 continued.append(following)
@@ -368,7 +371,7 @@ DRAFT_ADOPTED = "adopted"
 @dataclass(frozen=True)
 class EntryFacts:
     """What judging an entry needs besides its bytes: its id, its registry key, the grant day its ledger records
-    (None when it records none), the citations of its bytes as (line, start, end, address), each declared
+    (None when it records none), the citations of its bytes as (line, start, end, address), in order, each declared
     prefix's registry key (`owners`), and, for a draft judged as the entry its grant makes it (ADR-34.2.11.1), what its
     grant does to its `granted` field lines (`drafted`): `DRAFT_FILLED`, a draft its validation grants writes the day
     on each empty one (UGD-14.4); `DRAFT_ADOPTED`, a drafted adoption's file is never edited and its day is recorded
@@ -441,8 +444,13 @@ def _token(address: str, width: int) -> str:
 
 def _value_error(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> tuple[str, str] | None:
     """(expected, found) when the field's value does not fit its kind or its `cites`, else None."""
-    cited = [(address, _token(address, end - start)) for line, start, end, address in facts.citations
-             if field.holds(line, start, end)]
+    cited = []
+    for at in range(bisect_left(facts.citations, (field.line,)), len(facts.citations)):
+        line, start, end, address = facts.citations[at]
+        if line > field.last:
+            break
+        if field.holds(line, start, end):
+            cited.append((address, _token(address, end - start)))
     if rule.value == DATE and not is_date(field.value):
         return KINDS[DATE], _quoted(field.value)
     if rule.value == GRANTED and field.value != facts.granted:
