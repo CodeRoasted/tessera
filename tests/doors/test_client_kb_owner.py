@@ -9,14 +9,15 @@ that holds everything was made or changed."""
 from __future__ import annotations
 
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
 
 from support.hint import HINT_DEADLINE_SHIM
-from support.kbaccounts import PYTHON, ROOT, Accounts, Said
+from support.kbaccounts import ROOT, Accounts, Said
 from support.kbfolders import FILE, OTHER, OURS, PRIVATE, SWAP, TRUST, Files, answers, calls, refusal
-from support.world import WAIT_SECONDS
+from support.world import WAIT_SECONDS, write_sitecustomize
 
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
 EXPECTED = "a knowledge folder that you or root own, with the folders that hold it, or one that you name"
@@ -195,9 +196,10 @@ def test_the_mcp_door_refuses_each_call(three, here):
 def shim(three, source: str) -> dict[str, str]:
     """The user's environment, whose `python` runs `source` as it starts."""
     folder = three.root / "shim"
-    three.as_root("mkdir", "-p", str(folder))
-    three.as_root(PYTHON, "-I", "-c", "import sys; open(sys.argv[1], 'w', encoding='utf-8').write(sys.argv[2])",
-                  str(folder / "sitecustomize.py"), source)
+    with tempfile.TemporaryDirectory() as made:
+        write_sitecustomize(Path(made), source)
+        three.as_root("mkdir", "-p", str(folder))
+        three.as_root("cp", "-r", "--no-preserve=mode", f"{made}/.", str(folder))
     return three.environment(three.user, PYTHONPATH=f"{folder}:{three.package}")
 
 

@@ -5,6 +5,7 @@ sixteen; eight stands between them. Processor time alone is read, so another pro
 from __future__ import annotations
 
 import contextlib
+import gc
 import json
 import os
 import signal
@@ -28,8 +29,9 @@ FACTOR = 4
 MOST = 8
 """How many times as long `FACTOR` times the bytes may take."""
 PLAIN, HOPELESS = 5.5, 14
-"""Growths that no load turns a quadratic reader's into, nor a linear reader's: seen in one run of each length, they
-need no other."""
+"""Growths that no load turns a quadratic reader's into, nor a linear reader's. The first is seen in one run of each length;
+the second in one of the shorter and the least of two of the longer, since what happens once, an import or a table that is
+built at its first use, falls in one run alone."""
 FIRST_SECONDS = 0.05
 """The least processor time of the shorter of two texts compared: below it, the fixed work hides growth."""
 HERE_SECONDS = 0.01
@@ -213,11 +215,17 @@ def _capped() -> Iterator[None]:
 
 
 def seconds_of(work: Callable[[], object]) -> float:
-    """The processor time that one run of `work` takes this process, `Endless` past `CAP_SECONDS`."""
-    with _capped():
-        began = time.process_time()
-        work()
-        return time.process_time() - began
+    """The processor time that one run of `work` takes this process, `Endless` past `CAP_SECONDS`. What the process held
+    before is kept from the collector meanwhile: a test process that has run a thousand tests holds millions of objects, and
+    one collection of them takes longer than the read that it falls in. The objects of `work` are collected as ever."""
+    gc.freeze()
+    try:
+        with _capped():
+            began = time.process_time()
+            work()
+            return time.process_time() - began
+    finally:
+        gc.unfreeze()
 
 
 def used_here(read: Callable[[bytes], object], head: str = "", mark: str = "") -> Callable[[bytes], Callable[[], float]]:
@@ -245,6 +253,8 @@ def ratios(measured: Callable[[bytes], Callable[[], float]], text: Callable[[int
         size *= FACTOR
         longer = measured(text(size))
         now = longer() - empty
+        if before >= first and now >= HOPELESS * before:
+            now = min(now, longer() - empty)
         if before >= first and PLAIN * before < now < HOPELESS * before:
             before, now = least_of_each(shorter, longer, empty, PLAIN)
         if before >= first:

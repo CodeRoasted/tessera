@@ -18,8 +18,13 @@ pytestmark = SYMLINKS
 PLAIN = {CITES: "# Prose\n\nSee DEC-1.1.\n"}
 
 
+def named(path: str) -> str:
+    """`path` in the words of a `next:`: between double quotes where it holds a space (ADR-26.2.24.14)."""
+    return f'"{path}"' if " " in path else path
+
+
 def declare(path: str, key: str) -> str:
-    return (f'set path = "{path}" in [registries.{key}.storage] of {CONFIG}, commit it with every file of {path}, land that '
+    return (f'set path = "{path}" in [registries.{key}.storage] of {CONFIG}, commit it with every file of {named(path)}, land that '
             f"change on main, then run the command again")
 
 
@@ -87,7 +92,7 @@ def test_the_line_done_as_printed_brings_every_number_back(world, folder, landed
     clone = relocated(world, DEC, folder, f"docs/{folder}", landed)
     _, error = refusal(clone, "mint dec New")
     setting, _, rest = error["next"].partition(f" in [registries.dec.storage] of {CONFIG}, ")
-    assert rest == f"commit it with every file of docs/{folder}, land that change on main, then run the command again", error
+    assert rest == f"commit it with every file of {named(f'docs/{folder}')}, land that change on main, then run the command again", error
     configure(clone.path, f'path = "{DEC}"', setting.removeprefix("set "))
     done = commit(world, clone.path, "the true folder declared")
     assert done.returncode == 0, done.stdout
