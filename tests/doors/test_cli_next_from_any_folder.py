@@ -303,8 +303,8 @@ def test_a_link_of_the_clone_that_leads_outside_is_refused_by_whatever_name_its_
     ("", "docs/way/a.md", "OUTSIDE"), ("docs/specs", "../way/a.md", "OUTSIDE")],
     ids=["a link", "a link beside", "a link below", "through a link", "up and through a link"])
 def test_a_link_that_a_typed_path_names_is_met_and_not_followed(world, reached, folder, typed, code):
-    """The document that the link leads to is one that `tessr adopt` takes by its own path."""
     # refs: AC-187, ADR-5
+    """The document that the link leads to is one that `tessr adopt` takes by its own path."""
     repo, other = reached
     (repo / "docs/specs/named.md").symlink_to("a.md")
     linked(repo / "docs/way", repo / "docs/specs")
