@@ -57,6 +57,10 @@ DIRECTORY = "directory"
 FILE = "file"
 ROOT = "."
 """The storage path of a directory Registry at the repository root (ADR-5.2), which declares `candidates = "named"`."""
+LIST_MAX = 128_000
+"""The most characters that a list of patterns or paths holds in all, its strings alone: each of them is compared with
+many paths, and those of two lists with one another."""
+LIST_RULE = "maxCharacters"
 RESERVED_FOLDERS = (".git", ".tessera")
 """The folders whose content is no document a registry may hold: git's, and Tessera's configuration."""
 CANDIDATES_ALL = "all"
@@ -399,6 +403,13 @@ class SchemaValidator:
             yield from self._validate_array(node, value, path)
 
     def _validate_array(self, node: dict[str, Any], value: list[Any], path: tuple[str | int, ...]) -> Iterator[Diagnostic]:
+        held = sum(len(element) for element in value if isinstance(element, str)) if "format" in node.get("items", {}) else 0
+        if held > LIST_MAX:  # Nothing in it is read: neither each pattern, nor what the rules compare it with.
+            yield self._diag(path, LIST_RULE, f"the list {dotted(path)} is too long",
+                             f"at most {quantity(LIST_MAX, 'character', 'characters')} in all its strings",
+                             quantity(held, "character", "characters"),
+                             f"shorten {dotted(path)}: one pattern can stand for many files, or remove what matches none")
+            return
         if "minItems" in node and len(value) < node["minItems"]:
             yield self._diag(path, "minItems", "array has too few elements",
                              f"at least {quantity(node['minItems'], 'element', 'elements')}",
@@ -1211,7 +1222,8 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
     (file, key path, rule). A file whose `schema` is another value than this tool's gets that one defect, at its
     `schema` key (ADR-1): no other key is read against a shape the file does not declare. In a context of the history
     or of a foreign tip (`FormatContext.released`), a file of a released schema is read as this build spells it
-    (`current_spelling`), then validated as any other (ADR-6.2)."""
+    (`current_spelling`), then validated as any other (ADR-6.2). Where a list is longer than `LIST_MAX`, the rules that
+    compare the keys with one another are not read."""
     schema = load_schema()
     documents: dict[str, dict[str, Any]] = {}
     diagnostics: list[Diagnostic] = []
@@ -1227,6 +1239,8 @@ def validate_documents(contents: dict[str, bytes | None], ctx: FormatContext
                                                       document["schema"], ("schema",)))
         schema_errors.extend(validator.validate(schema["$defs"]["registries"], document, ()))
     diagnostics.extend(schema_errors)
+    if any(diag.rule == LIST_RULE for diag in schema_errors):
+        return documents, sorted(diagnostics, key=_sort_key)
     flagged = {diag.location for diag in schema_errors}
     diagnostics.extend(_label_rules(documents.get(REGISTRIES_FILE), flagged))
     diagnostics.extend(_default_branch_rule(documents.get(REGISTRIES_FILE), flagged))
