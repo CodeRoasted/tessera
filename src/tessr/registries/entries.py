@@ -307,7 +307,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
             absent.append(row)
     if head is not None and not head.projected and head.commit:
         judgement.index = index
-        judgement.elsewhere = _given_elsewhere(git, judgement, absent, default or landing_commit(tree))
+        judgement.elsewhere = _given_elsewhere(git, judgement, default or landing_commit(tree))
         for number in judgement.elsewhere:
             judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
     lines = relinks(git, index, registry, head, tree, judgement.recorded)
@@ -324,6 +324,11 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
                 judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), SHALLOW, None)
         else:
             _follow(git, registry, rows, absent, tree, index, judgement)
+            if judgement.index is not None:
+                others = _place_of_others(git, judgement, absent, default or landing_commit(tree))
+                judgement.elsewhere |= others
+                for number in others:
+                    judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
     keep(git, index, judgement, default, _keys_reader(git, index))
     resolved = {entry.path for entry in judgement.entries.values() if entry.path is not None}
     judgement.unregistered = [path for path in judgement.candidates if path not in resolved]
@@ -341,24 +346,22 @@ def landing_commit(tree: Tree) -> str | None:
     return tree.commit if tree.kind == "commit" else None
 
 
-def _given_elsewhere(git: Git, judgement: Judgement, absent: list[Row], default: str | None) -> frozenset[int]:
+def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> frozenset[int]:
     """The active entries given on a branch that has not landed (ADR-5.2, *A number given on a branch that has not
-    landed*), of those that their place alone binds and of the `absent`, whose document the tree is not known to hold. One
-    is at a file that may be another entry's document, by the record, or because the Ledger or a line has there another
-    whose document no file here is known to be, and no history here ever held its own there. One is absent from a place
-    that another had, whose history here holds documents of others alone."""
+    landed*), of those that their place alone binds, whose document the tree is not known to hold: the file there may be
+    another entry's document, by the record, or because the Ledger or a line has there another whose document no file here
+    is known to be, and no history here ever held its own there."""
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
     blobs = tree.blobs(judgement.candidates)
     bound = {number: entry.path for number, entry in judgement.entries.items() if entry.state == BOUND}
     strange = {number: path for number, path in judgement.edited(bound).items() if not judgement.as_recorded(number, path)
                and not recorded.holds(number, blobs[path]) and not recorded.has_title(number, recorded.title(blobs[path]))}
-    gone = {row.number: registry.repo_path(row.locator) for row in absent}
-    if not strange and not gone:
+    if not strange:
         return frozenset()
     trees = [tree, *([CommitTree(git, DEFAULT, default)] if default is not None else [])]
     lines = [[(registry.id_number(entry_id), path) for _, entry_id, path
               in moving.read(each, registry.declared_form).relink_lines] for each in trees]
-    claims: dict[str, set[int]] = {path: set() for path in (*strange.values(), *gone.values())}
+    claims: dict[str, set[int]] = {path: set() for path in strange.values()}
     for number, path in [*(line for said in lines for line in said), *(
             (row.number, registry.repo_path(place)) for row in judgement.head.rows for place in recorded.places(row.number)
             if row.state == ACTIVE and not place.startswith(LOCATOR_MARK))]:
@@ -366,7 +369,7 @@ def _given_elsewhere(git: Git, judgement: Judgement, absent: list[Row], default:
             claims[path].add(number)
     others = {number: owner for number, path in strange.items() if (owner := judgement.owner(path)) not in (None, number)
               or judgement.holds_another(number)}
-    doubtful = {number: path for number, path in {**strange, **gone}.items() if number in others or claims[path] - {number}}
+    doubtful = {number: path for number, path in strange.items() if number in others or claims[path] - {number}}
     if not doubtful:
         return frozenset()
     here = {judgement.owner(path) for path in judgement.candidates} | {number for number, path in lines[0] if path in blobs}
@@ -383,11 +386,24 @@ def _given_elsewhere(git: Git, judgement: Judgement, absent: list[Row], default:
             its_own(number, blob) for blob in _ever_at(git, bound[number], tips)))
 
     def given(number: int, path: str) -> bool:
-        if number in gone:
-            return number not in here and all(recorded.of_another(number, blob) for blob in _ever_at(git, path, tips))
         return not known(number) and (number in others or not all(map(known, claims[path] - {number})))
 
     return frozenset(number for number, path in doubtful.items() if given(number, path))
+
+
+def _place_of_others(git: Git, judgement: Judgement, absent: list[Row], default: str | None) -> frozenset[int]:
+    """Those of the `absent` that the history of their place alone calls unbound, or follows to another file, though it
+    held there documents of others alone: they were given on a branch that has not landed (ADR-5.2)."""
+    registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
+    lost = {row.number: registry.repo_path(row.locator) for row in absent
+            if judgement.entries[row.number].state in (UNBOUND, FOLLOWED)}
+    tips = [tip for tip in dict.fromkeys((default, tree.commit)) if tip is not None]
+    if not lost or any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
+        return frozenset()
+    tree.blobs(judgement.candidates)  # in one read, what each owner then asks
+    here = {judgement.owner(path) for path in judgement.candidates}
+    return frozenset(number for number, path in lost.items() if number not in here and (held := _ever_at(git, path, tips))
+                     and all(recorded.of_another(number, blob) for blob in held))
 
 
 def _ever_at(git: Git, path: str, tips: list[str]) -> list[str]:
