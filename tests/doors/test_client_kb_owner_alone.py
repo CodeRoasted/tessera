@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from support.kbfolders import FILE, OTHER, OURS, TRUST, Files, ended, holding, refusal
-from support.world import Result, run_bounded
+from support.kbfolders import FILE, OTHER, OURS, SWAP, TRUST, Files, ended, holding, refusal
+from support.world import Result, run_bounded, write_sitecustomize
 
 pytestmark = pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
                                 reason="one account that is not root proves this, on Linux and macOS")
@@ -126,6 +126,16 @@ def test_an_engine_does_not_answer_for_the_folder_that_took_the_place_of_its_own
     assert prints(then, OTHER), then
     again = world.tessr(above / "a", "brief", "ADR-1")
     assert prints(again, OTHER), again
+
+
+def test_an_engine_answers_for_the_folder_that_it_opened_and_not_for_one_put_there_before_it_serves(world, files, above):
+    # refs: AC-draft-bcb275-1
+    kb = files.put(above / "a/.tessera/kb", OURS)
+    files.put(kb.with_name("kb.next"), OTHER)
+    write_sitecustomize(world.root / "engine-starts-shim", SWAP.format(at=str(kb), moment="engine.lock", where=(True,)))
+    said = [world.tessr(above / "a", "brief", "ADR-1") for _ in range(2)]
+    assert kb.with_name("kb.was").exists(), "the premise: the folders were swapped"
+    assert prints(said[0], OTHER) and prints(said[1], OTHER), said
 
 
 def overflow() -> int:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import stat
 from collections.abc import Callable
 from pathlib import Path
@@ -28,6 +29,10 @@ _ABOVE = getattr(os, "O_PATH", 0) | _FOLDER
 """A folder that this account may pass through and not list: Linux opens it so. Elsewhere it is named by its path from the
 last that may be listed (`Folder.below`)."""
 _FILE = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+_UNWAITED = _FILE | getattr(os, "O_NONBLOCK", 0)
+"""Opens a file and waits for no pipe's writer."""
+_OF_A_PROCESS = re.compile(r"/dev/fd|/proc/[0-9]+/fd")
+"""The folder of what a process holds open. A name there is what a shell opened, whatever its text says (Linux)."""
 TEXT, FILE, FOLDER = "text", "file", "folder"
 """What a link stands in the place of: a text that a person writes, a file that another repository made, a folder."""
 
@@ -140,8 +145,14 @@ class Way(NamedTuple):
 
 
 def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
-    """The way `path` leads, from `start`, or else from the root. Raises the system's `OSError`, at the whole path, where it
-    does not say what stands at a name on it."""
+    """The way `path` leads, from `start`, or else from the root; what a process holds open, no folder, is the end of one.
+    Raises the system's `OSError`, at the whole path, where it does not say what stands at a name on it."""
+    try:
+        named = b"\0" not in os.fsencode(path)
+    except UnicodeEncodeError:
+        named = False
+    if not named:
+        raise OSError(errno.EINVAL, "no path of this system", os.fspath(path))
     if start is None:
         whole = Path(os.path.abspath(path) if os.name == "nt" else
                      path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
@@ -159,6 +170,10 @@ def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
         if found is None:
             return Way(asked, tuple(links), at, (name, *parts), None)
         if stat.S_ISLNK(found.st_mode):
+            if not parts and _OF_A_PROCESS.fullmatch(at.path):
+                held = os.stat(at.at(name), dir_fd=at.fd)
+                if not stat.S_ISDIR(held.st_mode):
+                    return Way(asked, tuple(links), at, (name,), held)
             try:
                 text = os.readlink(at.at(name), dir_fd=at.fd)
             except OSError as refusal:
@@ -185,18 +200,44 @@ def _top(anchor: str) -> Folder:
 # -- links in a git working tree -----------------------------------------------------------------------------------
 
 
+def git_tree() -> str | None:
+    """The working tree that git gives as this command is run (`GIT_DIR`, `GIT_WORK_TREE`, `core.worktree`), where no `.git`
+    stands at its top, which `Folder.trees` would hold. A door that finds its clone has asked git already (`runtime.TREE`);
+    else it is asked once, at the first link that no `.git` stands above."""
+    if not runtime.TREE:
+        from .gitio import Git
+
+        try:
+            top = Git(Path(os.curdir)).run("rev-parse", "--show-toplevel")
+            runtime.TREE.append(top.lines[0] if top.returncode == 0 and top.lines else None)
+        except TesseraError:  # this machine has no git, which gives no tree then
+            runtime.TREE.append(None)
+    top = runtime.TREE[0]
+    return None if top is None or os.path.lexists(os.path.join(top, GIT)) else top
+
+
+def _tree_of(folder: Folder) -> str | None:
+    """The git working tree that `folder` is in, the innermost that a `.git` tells, or the one that git gives."""
+    if folder.trees:
+        return folder.trees[-1]
+    top = git_tree()
+    try:
+        return None if top is None else next(
+            (str(above) for above in (Path(folder.path), *Path(folder.path).parents) if os.path.samefile(above, top)), None)
+    except OSError:
+        return top  # the system does not tell: it counts, as in `Folder.judged`
+
+
 def _shown(path: str, tree: str) -> str:
-    """`path` as its working tree names it, or whole outside it."""
-    inside = path.startswith(os.path.join(tree, ""))
-    return escaped((os.path.relpath(path, tree) if inside else path).replace(os.sep, "/"))
+    """`path` as its working tree names it, or whole outside it, with each `..` that it was given."""
+    return escaped(path.removeprefix(os.path.join(tree, "")).replace(os.sep, "/"))
 
 
 def refuse_links(way: Way, what: str) -> None:
     """Refused where a link met on the way stands in a git working tree, wherever it leads; `what` the way is of."""
-    link = next((link for link in way.links if link.folder.trees), None)
+    link, tree = next(((link, tree) for link in way.links if (tree := _tree_of(link.folder)) is not None), (None, None))
     if link is None:
         return
-    tree = link.folder.trees[-1]
     name, asked, leads = _shown(link.path, tree), _shown(way.asked, tree), f"a link to {escaped(link.text)}"
     found = f"{name} is {leads}" if name == asked else f"{asked} is reached through {name}, {leads}"
     if what == FOLDER or not link.last:
@@ -279,6 +320,8 @@ def found(holder: str, folder: str, name: str) -> Way | None:
         middle = walk(folder, top.at)
         last = walk(name, middle.at) if middle.folder is not None else None
     except OSError as refusal:
+        if not DESCRIPTORS:  # nobody's owner is asked there yet (AC-draft-bcb275-2)
+            return None
         raise _closed(refusal, holder) from None
     stands = last is not None and (last.stands or bool(last.links))
     if not stands and not middle.links:
@@ -380,17 +423,27 @@ def names(folder: Folder) -> list[str]:
 
 
 def read(way: Way) -> bytes:
-    """The bytes of the file that `way` ends at, from the folder it stands in, and through no link put there since."""
-    if way.at.fd is None:
-        return runtime.read_bytes(Path(way.path))
+    """The bytes of the file that `way` ends at, from the folder it stands in, and through no link put there since. What is no
+    ordinary file is refused, and not waited for, but for what a shell opened."""
+    opened = _OF_A_PROCESS.fullmatch(way.at.path) is not None
     try:
         if way.found is None:
             code = errno.ENOENT if way.left else errno.EISDIR
             raise OSError(code, os.strerror(code))
-        with open(way.at.at(way.left[0]), "rb", opener=lambda name, _: os.open(name, _FILE, dir_fd=way.at.fd)) as file:
+        _ordinary(way.found, opened)
+        if way.at.fd is None:
+            return runtime.read_bytes(Path(way.path))
+        flags = os.O_RDONLY | os.O_CLOEXEC if opened else _UNWAITED
+        with open(way.at.at(way.left[0]), "rb", opener=lambda name, _: os.open(name, flags, dir_fd=way.at.fd)) as file:
+            _ordinary(os.fstat(file.fileno()), opened)
             return file.read()
     except OSError as refusal:
         raise _of(refusal, way.path) from None
+
+
+def _ordinary(found: os.stat_result, opened: bool) -> None:
+    if not opened and not stat.S_ISREG(found.st_mode):
+        raise OSError(errno.EINVAL, "no ordinary file")
 
 
 def inside(folder: Folder, name: str, what: str) -> Way:
@@ -400,10 +453,11 @@ def inside(folder: Folder, name: str, what: str) -> Way:
     return way
 
 
-def given(path: str | os.PathLike[str], what: str = FILE) -> bytes:
+def given(path: str | os.PathLike[str], what: str = FILE, shell: bool = True) -> bytes:
     """The bytes of a knowledge file, a signature or a trust file that a caller gives by its path, through no link of a git
-    working tree. Where the walk ends at no file, the system opens the path: it gives its own refusal, or the pipe that a
-    shell names in `/dev/fd`, which no text of a link tells."""
+    working tree. `shell` False, for the engine: what a shell opened, the command that sent the path had, and no other."""
     way = walk(path)
     refuse_links(way, what)
-    return Path(path).read_bytes() if way.found is None else read(way)
+    if not shell and _OF_A_PROCESS.fullmatch(way.at.path):
+        raise OSError(errno.EINVAL, "what a shell opened for another process", os.fspath(path))
+    return read(way)

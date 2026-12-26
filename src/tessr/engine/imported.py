@@ -134,10 +134,14 @@ class Part:
 
 
 def part(piece: Piece) -> Part:
-    """The part `piece` (`container.read_any`, which checked its file whole and proved the part) as a `Part`."""
+    """The part `piece` (`container.read_any`, which checked its file whole and proved the part) as a `Part`, less the card of
+    a Registry that its manifest does not list, which an export writes where it shows nothing else of it: what cites the
+    card cites an Address that the file does not hold."""
     def lines(name: str) -> list[dict[str, Any]]:
         return [json.loads(line) for line in piece.members[name].splitlines() if line]
-    return Part(piece.manifest, lines(NODES), lines(CITATIONS), piece.members[TEXT], piece.identity)
+    shown = {row["registry"] for row in piece.manifest["registries"]}
+    return Part(piece.manifest, [node for node in lines(NODES) if node["registry"] in shown], lines(CITATIONS),
+                piece.members[TEXT], piece.identity)
 
 
 class Imported:
@@ -397,7 +401,7 @@ class Imported:
         out = []
         for item in found:
             edge = False
-            if item.kind == LINKED and item.to is not None and self.roots[item.to] != item.root:
+            if item.kind == LINKED and self.roots.get(item.to, item.root) != item.root:
                 target = self.roots[item.to]
                 edge = not any(_under(other.address, target) and item.within[0] <= other.within[0]
                                and other.within[1] <= item.within[1] for other in cited)
@@ -573,13 +577,13 @@ class Imported:
     # -- the prompt hint -------------------------------------------------------------------------------------------
 
     def _named(self) -> list[dict[str, Any]]:
-        """The Global entries' lines, in number order."""
+        """The Global entries' lines, in number order; a card's holds no names."""
         return [node for node in self.part.nodes if node["parent"] is None and self.is_global(node["address"])]
 
     def bound_names(self) -> list[tuple[str, str]]:
         """Each name or alias a Global entry's row declares that its Ledger binds to it and has not released, with
         that Entry's Address: the line's `names` (`hints.own_entries`)."""
-        return [(name, node["address"]) for node in self._named() for name in node["names"]]
+        return [(name, node["address"]) for node in self._named() for name in node.get("names") or ()]
 
     def name_keys(self) -> list[tuple[str, str, str | None]]:
         """Each name the hint's name class reads (ADR-22, ADR-23.2.1): a name of a bound Global entry's line that its
@@ -591,7 +595,7 @@ class Imported:
             if node["state"] != BOUND:
                 continue
             ended = {item["name"] for item in node.get("ended") or ()}
-            keys += [(name, node["address"], node["title"]) for name in node["names"]
+            keys += [(name, node["address"], node["title"]) for name in node.get("names") or ()
                      if name not in ended and shape_refusal(name, prefixes) is None]
         return keys
 
@@ -613,10 +617,10 @@ class Imported:
         return "error" not in stored and line["state"] not in (RETIRED, REMOVED)
 
     def brief_title(self, address: str) -> str | None:
-        """The `title` a brief of the node at `address` gives (`node_of`), None where the brief shows none; asked only
-        of an Address the file holds."""
-        line = self.nodes[address]
-        return line["title"] if self._shown(line, stored_resolve(line)) else None
+        """The `title` a brief of the node at `address` gives (`node_of`), None where the brief shows none, or where the
+        part reads no node there (`part`)."""
+        line = self.nodes.get(address)
+        return line["title"] if line is not None and self._shown(line, stored_resolve(line)) else None
 
     def title_of(self, address: str) -> str | None:
         """The title the line of the node at `address` holds, a card's included (ADR-30.2.6: a card is named by its
