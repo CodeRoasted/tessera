@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1 (`--writes-3`); one message gets a clause more before it joins | `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: product, tests and documents stand on main 51d66bde; the test that reads the source finds no place left in 866; before its judge since 09:50 UTC, at 4a4b4e05 | `--next-lines` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: product, tests and documents stand on main 51d66bde; the test that reads the source finds no place left in 866; refused by its judge at 4a4b4e05: of the sixteen earlier defects all but one are closed, and five kinds of places are left; one simpler rule is being built | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
