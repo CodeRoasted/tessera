@@ -5501,7 +5501,16 @@ class Service:
         its commit landed. A Registry a floor ref holding no floor commit of its prefix refuses (`Allocator.floor_refusal`,
         ADR-13.2) has every unit refused, before any number is granted, and so has one whose next number stands below one
         that landed (`Allocator.next_refused`)."""
-        _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
+        try:
+            _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
+        except converge.Waiting as waiting:
+            for key in groups.keys() & waiting.keys:
+                titles = {index: requests[index].title for index in groups[key]}
+                for index, refusal in self._led_away(state, key, titles, waiting).items():
+                    for member in groups[key]:
+                        if owners[member] == owners[index]:
+                            outcomes[member] = refusal
+            raise
         allocator.reread()
         heads, landed_above = allocator.next_refused(groups, heads)
         wanted: dict[str, Wanting] = {}
@@ -5538,6 +5547,20 @@ class Service:
         if wanted:
             allocator.mint(wanted, prefetched=heads, started=first.started if first is not None else None,
                            landing=first.landing if first is not None else None, landed=landed)
+
+    def _led_away(self, state: DesiredState, key: str, titles: dict[int, str], waiting: converge.Waiting
+                  ) -> dict[int, TesseraError]:
+        """The refusal of each of `titles` that a link would lead away on the numbers which the Ledger of `key` would give
+        first, told in the place of the question `waiting`: a word that leads to a refusal is not worth asking for."""
+        reg, refused = state.registries[key], {}
+        if waiting.question is None:
+            return refused
+        for index, number in zip(titles, self.allocator(state).numbers(reg, self._simulated_initial(state, reg))):
+            try:
+                converge.allow_documents(self.git, key, [] if reg.is_file else [reg.entry_path(number, titles[index])])
+            except TesseraError as refusal:
+                refused[index] = refusal
+        return refused
 
     def _grant_refusals(self, state: DesiredState, allocator: Allocator, reg: Registry, head: ledger.LedgerHead | None,
                         requests: list[MintRequest], owners: list[int], pending: list[int],
@@ -5799,7 +5822,11 @@ class Service:
             allocator = self.allocator(state)
             head = allocator.head(reg.key, allocator.local_view())
             if head is None:
-                self._planned_start(state, [reg.key])
+                try:
+                    self._planned_start(state, [reg.key])
+                except converge.Waiting as waiting:
+                    titles = {count: unit.title for count, unit in enumerate(units)}
+                    raise next(iter(self._led_away(state, reg.key, titles, waiting).values()), waiting)
                 head = self._simulated_initial(state, reg)
             drafting = self._drafts_every_act(state)
             above = None if drafting else allocator.next_landed(reg.key, head)
@@ -6902,7 +6929,8 @@ class Service:
         a drafted name (`_drafted_names`); refused here for want of a word, before the tree is judged and before anything
         is written. So is a grant below a number that landed (`Allocator.landed_refusal`): the tree holds that number too,
         unregistered, and a judgement would name it alone. So is a storage reached through a link, of any Registry: a draft
-        in it is one that no listing of the tree shows (`converge.allow_storage`)."""
+        in it is one that no listing of the tree shows (`converge.allow_storage`); and so is a link on the way to a
+        document, before anybody is asked to start a Ledger for it."""
         for key, registry in state.registries.items():
             converge.allow_storage(self.git, state, key, registry.path, registry.is_file)
         for path in state.names.files if state.names is not None else ():
@@ -6934,6 +6962,11 @@ class Service:
             written.add(state.names.key)
         starts = missing & written
         if starts:
+            try:
+                self._act_layout(state, view)
+            except TesseraError as refused:  # any other cause is told once the ledgers stand
+                if isinstance(refused, ownfiles.LeadsOut) or refused.diagnostics[0].code == "E-CONVERGE-PATH":
+                    raise
             self._converge(state, apply=False, fetched=True, starting=starts, word=word)
         return starts
 
