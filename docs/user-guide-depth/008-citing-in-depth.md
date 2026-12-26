@@ -46,7 +46,7 @@ A heading's slug is its text in lowercase and without accents. Each run of chara
 | `## ???` | `section` |
 | `## Notes` then `## Notes` | `notes`, `notes-2` |
 
-The exact rule is five steps, applied in this order:
+The exact rule is six steps, applied in this order:
 
 1. Take the heading's inline plain text, with its Anchor (UG-8.3) removed first. Text and the content of code spans
    are kept. Emphasis markers are removed. A link contributes its text, and an image its alt text. Inline HTML is
@@ -54,7 +54,9 @@ The exact rule is five steps, applied in this order:
 2. Apply Unicode NFKD, drop the combining marks (category Mn), then apply full case folding.
 3. Replace every maximal run of characters outside `[a-z0-9]` by one `-`, and trim `-` at both ends.
 4. If the result is empty, use `section`. If it is all digits, prefix `h`.
-5. Among siblings, which are the headings of one parent, go in document order. Each heading takes its slug if no
+5. Keep the first 255 characters, and drop a `-` at their end. Digits alone take an `h` in front, within the 255. Only
+   an Address is cut: a link's `#anchor` keeps the whole.
+6. Among siblings, which are the headings of one parent, go in document order. Each heading takes its slug if no
    earlier sibling's final slug equals it. Otherwise it takes the first of `<slug>-2`, `<slug>-3`, and so on, that
    none equals.
 
@@ -289,6 +291,8 @@ Tessera checks that every Address is unique. It does not check that `1.1` sits u
 | `"section"` | `[1-9][0-9]*[a-z]?(\.[1-9][0-9]*[a-z]?)*`, a numbering with at most one lowercase letter after each part, read as written | `7a`, `7a.1`, `5.4a`, `14a` |
 | `"code"` | `[A-Za-z]+[1-9][0-9]*` | `D4`, `AC12`, `Q3` |
 | `"token"` | `[A-Za-z][A-Za-z0-9-]{0,31}`, for a delimited syntax such as `{#…}` | `d4`, `decision-x` |
+
+A label has at most 255 characters. A longer one is no label.
 
 #### 1.8.3. How a rule matches a node
 
@@ -980,8 +984,8 @@ gone. Then remove its pattern, and land that change on your Default branch.
 Block quotes and list items are read up to 32 inside one another. Past that, the rest of the line is read as plain
 text, and `check` refuses the file, `E-CHECK-DEPTH`, at the first such line. Nest it less. A file that is test data, and
 should cite nothing, goes in `citations.exclude`, a change that lands on your Default branch first (UGD-7.1.10.1). A
-link destination holds at most 32 parentheses inside one another, unless `<` and `>` enclose it; past that it is no
-link. An image whose text holds 32 images inside one another is no image.
+link destination that `<` and `>` do not enclose holds at most 32 parentheses inside one another, and images
+stand at most 32 inside one another: past that it is no link or no image, and the file is refused in the same way.
 
 #### 2.8.4. A markdown file with a NUL byte
 
@@ -1334,11 +1338,14 @@ O is told in one of four ways:
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
 neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
 it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved is not checked.
+With more than 32 heads, none is read, and the notice gives the command that asks for each branch.
 `git restore` and `git checkout HEAD -- .` do not remove the file.
 
 The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
 written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
-says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
+says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself. Git can also
+leave there the message of a commit that was itself a squash. It is then read the same way, so the notice, or the
+finding of a number's document, can come for a squash that you did not make.
 
 The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_MSG` stands (UGD-7.3). A commit of a part
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new

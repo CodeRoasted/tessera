@@ -1927,7 +1927,7 @@ The object holds the same fields and bytes whatever the text layout, `--verbose`
 |---|---|
 | 0 | no defect |
 | 1 | at least one defect |
-| 2 | cannot judge: git missing, a shallow repository, a grafts boundary under a cited line, a Ledger ref absent and not judged as its initialisation, a file that Tessera failed to read; 2 also where there are other findings |
+| 2 | cannot judge: git missing, a shallow repository, a grafts boundary under a cited line, a Ledger ref absent and not judged as its initialisation, a file of the Judged tree that Tessera failed to read (an older version of a file changes no exit: `notice[unread]` names it); 2 also where there are other findings |
 
 #### 2.11.1. A shallow repository
 
