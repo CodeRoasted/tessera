@@ -175,9 +175,8 @@ def test_ac356_system_lists_completion_and_complete_and_its_line_names_shells(wo
     short = ok(world.tessr(tmp_path, "help"), "help").out.splitlines()
     assert "  system     what editors, agents, shells, the commit hook and CI run" in short, short
     every = ok(world.tessr(tmp_path, "help", "--all"), "help --all").out.splitlines()
-    at = every.index("    post-merge  " + table_line("system", "post-merge"))
-    assert every[at + 1:at + 3] == ["    completion  " + table_line("system", "completion"),
-                                    "    complete    " + table_line("system", "complete")], every
+    at = every.index("    completion  " + table_line("system", "completion"))
+    assert every[at + 1] == "    complete    " + table_line("system", "complete"), every
     assert all(len(line) <= 79 for line in every), [line for line in every if len(line) > 79]
     system = ok(world.tessr(tmp_path, "system", "-h"), "system -h").out.splitlines()
     assert "  completion  " + table_line("system", "completion") in system, system
@@ -308,7 +307,7 @@ STATIC = {
     ("sys",): ["system"],
     ("s",): ["setup", "status", "sync", "system"],
     ("system", ""): ["mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
-                     "pre-merge-commit", "post-merge", "completion", "complete"],
+                     "pre-merge-commit", "post-merge", "post-rewrite", "completion", "complete"],
     ("system", "engine", "s"): ["status", "stop"],
     ("fix", ""): ["renumber", "confirm", "name"],
     ("help", "sys"): ["system"],
@@ -324,9 +323,9 @@ STATIC = {
 }
 """AC-359's static positions, as the criterion writes them."""
 CHECK_OPTIONS = ["--changed", "--code", "--color", "--debt", "--fetched", "--help", "--json", "--path", "--propose",
-                 "--tree", "--verbose"]
-"""`check`'s options in byte order: AC-359's list, with `--code` and `--path`, which ADR-32.2.10 added after it, and
-`--debt`, which AC-390 added."""
+                 "--tree", "--verbose", "--was"]
+"""`check`'s options in byte order: AC-359's list, with `--code` and `--path`, which ADR-32.2.10 added after it,
+`--debt`, which AC-390 added, and `--was`, which ADR-8.2 added."""
 
 
 def test_ac359_groups_commands_and_options_complete_by_prefix_from_the_parser(world: World, tmp_path: Path) -> None:
@@ -378,7 +377,8 @@ def test_ac359_an_operand_or_valued_option_with_no_kind_fails_the_build() -> Non
 KINDS = {
     "choice": {"tessr init --preset", "tessr system completion shell", "tessr system mcp action",
                "tessr system hint --hook", "tessr ledger reset --unknown", "tessr brief --list", "--color",
-               "tessr setup declare --candidates", "tessr find --kind", "tessr find --order"},
+               "tessr setup declare --candidates", "tessr find --kind", "tessr find --order",
+               "tessr system post-rewrite word"},
     "code": {"tessr check --code"},
     "files": {"tessr adopt paths", "tessr relink path", "tessr check --propose", "tessr check --path", "tessr mint --in",
               "tessr registry move --path", "tessr setup agents --edit", "tessr setup agents --leave",
@@ -397,7 +397,7 @@ KINDS = {
     "name": {"tessr retire --name", "tessr fix name names", "tessr ledger restore --name"},
     "pair": {"tessr fix renumber pairs"},
     "tree": {"--tree"},
-    "revision": {"tessr setup horizon commit"},
+    "revision": {"tessr setup horizon commit", "tessr check --was", "tessr fix --was", "tessr fix renumber --was"},
     "explained": {"tessr explain word"},
 }
 """ADR-31.2.5's operands, kind by kind; `every --color` and `every --tree` written as the option alone. Every other
