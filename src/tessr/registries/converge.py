@@ -110,7 +110,7 @@ def _scan_rows(tree: Tree, registry: Registry) -> list[ledger.Row]:
     data = tree.read(registry.path)
     if data is None:
         return []
-    with leftout.refusing(registry.path):
+    with leftout.of(tree), leftout.refusing(registry.path, data):
         table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
     repeated = sorted({row.number for row in table.duplicates if row.number is not None})
     if repeated:
