@@ -216,3 +216,23 @@ def test_the_first_document_of_a_folder_of_an_odd_name_lands_alone_with_its_decl
     assert at.run(commands(line)[0].partition(" && git push ")[0]).returncode == 0, at.story()
     assert at.commits() == [sorted([document, CONFIG])], at.story()
     at.nothing_leaked()
+
+
+def test_a_folder_that_starts_with_an_equals_sign_is_quoted_for_zsh(world):
+    # refs: AC-318, ADR-26.2.24.2
+    """zsh reads a bare word that starts with `=` as the file of a command, and runs nothing."""
+    _, repo = drafted_fixture(world)
+    (repo / "=specs").mkdir()
+    write_lf(repo / "=specs/SPEC-1.md", "# SPEC-1 — Spec\n")
+    line = printed(ok(world.tessr(repo, "setup", "declare", "=specs", "--prefix", "SPEC"), "declare"))
+    assert line.count("=specs") == line.count('"=specs') >= 3, line
+
+
+def test_a_mint_with_no_network_advises_the_provisional_one(world):
+    # refs: ADR-26.2.24.2
+    remote, repo = drafted_fixture(world)
+    remote.rename(remote.with_name("away.git"))
+    argv = ("mint", "decisions", "Offline")
+    assert "if you work offline: run the command again with --provisional" in world.tessr(repo, *argv).err
+    ok(world.tessr(repo, *argv, "--provisional"), "mint --provisional")
+    assert "--provisional" not in world.tessr(repo, "setup", "converge").err, "the advice of the mint before it"
