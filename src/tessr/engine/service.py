@@ -62,7 +62,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
-                                 branch_in_next, fail, file_in_next, from_folder, in_next, literal, name_in_next, operand, quoted,
+                                 branch_in_next, fail, file_in_next, from_folder, in_next, literal, name_in_next, file_operand, operand, quoted,
                                  sent, visible)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
@@ -1878,7 +1878,7 @@ class _Landings:
                           {registry.key: {number}})
         if granted in found.stated[number]:
             return f"if it is a record written by hand, {entry} is its number: {brought(f'tessr resolve {entry}')}"
-        relink = f"tessr relink {entry} {operand(self._landed_at(registry, found, number))} --now"
+        relink = f"tessr relink {entry} {file_operand(self._landed_at(registry, found, number))} --now"
         return f"if it is a record written by hand, give it its number: {brought(relink)}"
 
 
@@ -5716,7 +5716,7 @@ class Service:
         else:
             indexed = self.git.indexed(outside) if outside else set()
             move = "git mv" if all(path in indexed for path in outside) else "mv"
-            steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
+            steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(file_operand(path) for path in outside)} "
                      f"{operand(reg.path)}/"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         if home == ROOT:
@@ -6311,7 +6311,7 @@ class Service:
                 refused[index] = fail("E-MINT-EXISTS", path, f"a file is already at the path of {reg.entry_id(number)}, "
                                       "the number this mint expects; nothing is granted", "no file at the entry path",
                                       "an existing file",
-                                      f"if it is a document of yours: tessr adopt {operand(path)} --plan; if it is not: "
+                                      f"if it is a document of yours: tessr adopt {file_operand(path)} --plan; if it is not: "
                                       "move it away, then mint again")
                 continue
             number = next(numbers)
@@ -8814,7 +8814,7 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, self._view(state), tree)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
-                                           f" {operand(path)}")
+                                           f" {file_operand(path)}")
         if former is not None:
             raise former
         registry, number = self._entry(state, entry_id)
@@ -8874,7 +8874,7 @@ class Service:
         row = head.row(number) if head is not None else None
         if row is not None and converge.landed_instead(self.git, self.index, state, registry, row, path):
             return STOP_PLAN
-        return f"tessr relink {operand(entry_id)} {operand(path)}"
+        return f"tessr relink {operand(entry_id)} {file_operand(path)}"
 
     def _relink_bound(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead | None, number: int,
                       path: str) -> None:
@@ -8893,7 +8893,7 @@ class Service:
                    "recorded now would leave it pending there", f"an Entry {state.default_ref} binds at no file, or "
                    "the relink drafted", f"{identifier} bound at {at}",
                    f"relink it without --now, and land its line with the move: tessr relink {identifier} "
-                   f"{operand(path)}")
+                   f"{file_operand(path)}")
 
     def retire(self, entry_id: str, reason: str, by: str | None = None, release: bool = False,
                plan_only: bool = False, force: bool = False, now: bool = False) -> dict[str, Any]:

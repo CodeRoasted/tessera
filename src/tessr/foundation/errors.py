@@ -1508,6 +1508,13 @@ def operand(word: str) -> str:
     return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
 
 
+def file_operand(path: str) -> str:
+    """The file `path`, from the root, as an operand that no command reads as an option, whichever takes it: `mv`, `git mv`
+    and `tessr` all read `./-x.md` as that file."""
+    path = as_written(path)
+    return operand(f"./{path}" if path.startswith("-") else path)
+
+
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
     """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
     `-`, which `tessr` else reads as an option."""

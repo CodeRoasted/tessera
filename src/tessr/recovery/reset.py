@@ -24,7 +24,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import TesseraError, fail, file_operand, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -662,7 +662,7 @@ class Reset:
             else:
                 outcome = registry.template.parse(registry.locator(document.path))
                 if outcome.kind == NUMBERED and outcome.number == document.number:
-                    steps.append(((place, 0), {"path": document.path, "rename": f"git mv {operand(document.path)} "
+                    steps.append(((place, 0), {"path": document.path, "rename": f"git mv {file_operand(document.path)} "
                                                                                 "<a name stating no number>"}))
                 lines = None
             if document.data is None:

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, fail, in_next, literal, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, fail, in_next, literal, file_operand, operand, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -3557,7 +3557,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if not payload["diff"]:
             return "nothing to move"
         lines = [payload["diff"].rstrip("\n")]
-        lines.extend([worded(f"git mv {operand(move['from'])} {operand(move['to'])}") for move in payload["moves"]]
+        lines.extend([worded(f"git mv {file_operand(move['from'])} {file_operand(move['to'])}") for move in payload["moves"]]
                      or ["no file to move"])
         lines.extend(f"pattern {item['list']} {item['pattern']} no longer matches {item['from']} -> {item['to']}"
                      for item in payload["patterns"])

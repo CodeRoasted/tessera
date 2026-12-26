@@ -78,7 +78,7 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, branch_in_next, command, file_in_next, files_in_next, in_next,
-                                 listed_in_next, literal, name_in_next, operand, quoted, title_in_next)
+                                 listed_in_next, literal, name_in_next, file_operand, operand, quoted, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, land, named_file
 from ..foundation.runtime import held_clone_id, regular
@@ -2925,7 +2925,7 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
                       f"the file of {entry.entry_id} has a name the template of registry {registry.key}, "
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
-                      posixpath.basename(entry.path), f"move it back: {move} {operand(entry.path)} {operand(recorded)}",
+                      posixpath.basename(entry.path), f"move it back: {move} {file_operand(entry.path)} {file_operand(recorded)}",
                       path=entry.path)
 
 
@@ -2989,7 +2989,7 @@ def stated_holder_next(git: Git, index: DerivedIndex, state: DesiredState, regis
     bound to another document (ADR-2.2, *The number then goes to the document that landed*), where the default branch
     states its number in `member` and not at its recorded place: the relink `--now`, alone where that branch lacks the
     document the Entry is bound to, else the choice."""
-    path = operand(member)
+    path = file_operand(member)
     pending = judgement.stated_pending.get(member)
     if pending is not None:
         given = ledger.granted_under(git, judgement.head.commit, {pending.row.number}).get(pending.row.number, []) \
@@ -3068,7 +3068,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     def remedy(member: str, stated: int | None) -> str:
         if member in drafted:
             return "tessr sync"
-        path = operand(member)
+        path = file_operand(member)
         earlier = judgement.earlier_files.get(member)
         if earlier is not None:
             return f"tessr relink {earlier.entry_id} {path}"
@@ -3162,7 +3162,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
         if moved is not None:
             add(member, Diagnostic("E-ENTRY-UNREGISTERED", member, message, "every candidate an entry",
                                    moved_file(moved.entry.entry_id, moved.recorded, moved.retired),
-                                   f"git mv {operand(member)} {operand(moved.recorded)}", path=member))
+                                   f"git mv {file_operand(member)} {file_operand(moved.recorded)}", path=member))
             continue
         foreign = states_foreign(registry, member)
         add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
