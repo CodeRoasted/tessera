@@ -332,7 +332,10 @@ working tree), and each read must answer the same question the same way whicheve
   - **The cold build starts with the session.** In a clone that never fetched its ledgers, the door's first admission
     (and the session hook's `POST /v1/session`) starts, beside the ledger fetch (ADR-22.2.5), the cold Citation scan
     of the working tree and every other record the first read derives without reading a Ledger, and waits for none
-    of them. A read that needs one joins its derivation in flight; it never starts a second one.
+    of them. A read that needs one joins its derivation in flight. A read that derives Citation scans, a File
+    registry's row history or the cold build's address tables first claims each record, then looks for it again, because
+    another derivation may have ended since it first looked: it does not derive again what that one wrote. The read of
+    one address table or one row table claims nothing, so it can derive that table a second time, to the same bytes.
   - **The scan runs in a pool of processes.** A file's scan record is a pure function of its bytes and of the
     configuration's scan inputs, its key in the Derived index (prefixes, slugs, the object's id). The engine scans
     the files no record holds in a pool of worker processes, as many as the attribution pool has workers, w (section

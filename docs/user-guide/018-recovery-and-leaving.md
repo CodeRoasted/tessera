@@ -123,9 +123,9 @@ the clear in their clone), the Claude Code plugin where it was loaded, your CI w
 your remote: a ref that records what it removed, and the ref of the repository's fingerprint, if `tessr system identity`
 created it.
 
-To change your mind, run the line the clear printed before its `next:`, before you commit. If you come back later, a
-new setup rebuilds each Ledger from the files your Default branch ever held. Retirements, successors and declared
-names are not rebuilt.
+To change your mind, run the line the clear printed before its `next:`. Where git stops it, UGD-18.14 says how to go on.
+If you come back later, a new setup rebuilds each Ledger from the files your Default branch ever held. Retirements,
+successors and declared names are not rebuilt.
 
 To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: it stages the removal of
 Tessera for the whole team, and lists the team's ledgers as waiting. Once that commit has landed, a second run deletes

@@ -31,6 +31,7 @@ from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, fail, operand
 from ..foundation.gitio import Git
+from ..foundation.landing import changes, commit_staged, free, literal
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -822,7 +823,7 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
         held = index.row_history(tip, registry.path, registry, cut)
         if held is not None:
             return list(held)
-        own, others = IN_FLIGHT.claim("row-history", [key])
+        own, others = IN_FLIGHT.claim("row-history", [key], lambda taken: index.get("row-history", taken) is not None)
         if own:
             break
         for running in others:
@@ -1340,15 +1341,16 @@ def _ending(entry_id: str) -> str:
             f"for good: tessr retire {entry_id} --force")
 
 
-def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,
+def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,
                   landed: str | None = None, staged: str | None = None):
     """`E-ENTRY-UNBOUND` for `entry`, its `next:` naming `candidate` when the judged tree holds exactly one file or row
     that could be it (`sole_candidate`), else a placeholder for it. `landed`: the default branch's ref when that branch,
     as last fetched, binds a directory registry's entry at its recorded file (`landed_pending`); its `next:` is then the
-    file's restore from that ref, or its relink, or its retirement with `--by` or `--force`, which `E-RETIRE-BOUND`
+    file's restore from that ref, in words where work stands at its path (`free`), or its relink, or its retirement with `--by` or `--force`, which `E-RETIRE-BOUND`
     asks of an Entry the default branch binds (ADR-5.2), drafted: a line reviewed with the branch, deleted to undo it
     (ADR-34.2.9). `staged`: the path the index alone moves the working tree's unbound entry to, exactly; its
-    `next:` is then the order that passes, that move committed alone, then the edit, or the relink (ADR-8.2). A File
+    `next:` is then the order that passes, that move committed alone, then the edit, or the relink (ADR-8.2), the commit
+    in words where the index holds more than the move or a git operation is under way (ADR-26.2.24.2). A File
     registry's row names none either way, and its retirement is offered with `--by` or `--force`, which every
     retirement of an Entry accepts whether or not the default branch binds it."""
     if registry.is_file != entry.row.locator.startswith(LOCATOR_MARK):
@@ -1372,16 +1374,21 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     path=registry.path)
     relink = f"tessr relink {entry.entry_id} {operand(candidate) if candidate else '<its file>'}"
     if staged is not None:
-        remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
-                  f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
+        index = changes(git)
+        commit = f": {commit_staged(f'Move {entry.entry_id}')}" \
+            if index.staged == {index.renamed.get(staged, path), staged} and not index.operation else ""
+        remedy = (f"to keep the move git proves, commit it alone, then the edit{commit}; to bind it to the new path "
+                  f"instead: tessr relink "
                   f"{entry.entry_id} {operand(staged)}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
-    remedy = (f"{landed} binds {entry.entry_id} at {path}: git checkout {operand(landed)} -- {operand(path)}; to bind "
-              f"it to another file: {relink}; {_ending(entry.entry_id)}"
-              if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "
+    if landed is not None:
+        back = f"git checkout {operand(landed)} -- {operand(literal(path))}" if free(git, path) else \
+            "put its document there and stage it, keeping the work that stands there"
+    remedy = (f"{landed} binds {entry.entry_id} at {path}: {back}; to bind it to another file: {relink}; "
+              f"{_ending(entry.entry_id)}" if landed is not None else f"to restore it: put {path} back; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}")
     return fail("E-ENTRY-UNBOUND", path,
                 f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "

@@ -45,6 +45,8 @@ MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
 """The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
+DRAFTS: ContextVar[bool] = ContextVar("drafts", default=False)
+"""Whether the command that runs takes `--provisional`, which the refusal of a remote that does not answer then names."""
 
 
 def nobody_told() -> None:
@@ -1005,7 +1007,9 @@ class Allocator:
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
                     stderr.decode("utf-8", "replace").strip() or "no output from git",
                     f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
-                    "run the command again with --provisional")
+                    "run the command again with --provisional" if DRAFTS.get() else
+                    f"check that this clone reaches the remote: git ls-remote {operand(self.remote)}; once it answers, run "
+                    "the command again")
 
     def accept(self, listed: dict[str, str], own: dict[str, str] | None = None) -> None:
         """Refuse any ledger of `listed`, the view as a fetch left it (`fetched_refs`), that is not the last-seen head or

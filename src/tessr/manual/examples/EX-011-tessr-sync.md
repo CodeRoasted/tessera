@@ -20,8 +20,9 @@ tessr init > /dev/null
 
 ## 2. Rewrite each Citation of a section renamed in place
 
-`tessr sync` stages nothing: its `next:` commits every file it wrote, and each file whose change a rewrite
-follows, here DEC-1, whose section you renamed, so that the commit's own tree resolves the rewritten Citation.
+`tessr sync` stages nothing: its `next:` stages every file it wrote, and each file whose change a rewrite follows,
+here DEC-1, whose section you renamed. Commit the two together, so that the commit's own tree resolves the rewritten
+Citation.
 
 ```sh
 printf '# DEC-1 — Use git\n\n## Outcome\n\nKeep every document in git.\n' > docs/decisions/DEC-1.md
@@ -33,7 +34,7 @@ fetched from origin: default branch main unchanged
   decisions  ledger unchanged
 configuration: default branch at 8faf2cf54204
 rewrote stale DEC-1.decision -> DEC-1.outcome at docs/decisions/DEC-2.md:3:14
-next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md && git commit -m "Record what tessr sync wrote" && git push origin main
+next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md; commit that with your change to docs/decisions/DEC-1.md
 ```
 
 ## 3. See the number each draft would get, writing nothing
@@ -60,5 +61,5 @@ fetched from origin: default branch main unchanged
   decisions  ledger unchanged
 configuration: default branch at 8faf2cf54204
 granted DEC-draft-a5bb76-1 -> DEC-3 docs/decisions/DEC-3.md
-next: git add docs/decisions/DEC-3.md && git commit -m "Record what tessr sync wrote" && git push origin main
+next: git add docs/decisions/DEC-3.md && git commit -m "Record what tessr sync wrote" -- docs/decisions/DEC-3.md && git push origin main
 ```

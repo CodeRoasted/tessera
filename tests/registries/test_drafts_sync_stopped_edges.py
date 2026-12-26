@@ -90,7 +90,7 @@ def test_the_next_line_of_the_run_that_finishes_commits_what_both_runs_wrote(sto
     site = stopped(command, at)
     again = site.run(*COMMANDS[command])
     assert again.code == 0, again.err
-    told = re.search(r"next: (git add .*?) && (git commit -m \"[^\"]*\")", again.out)
+    told = re.search(r"next: (git add .*?) && (git commit -m \"[^\"]*\" -- [^;&\n]+)", again.out)
     assert told, again.out
     for step in told.groups():
         site.world.git(site.clone, *shlex.split(step)[1:])

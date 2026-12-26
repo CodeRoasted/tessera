@@ -86,7 +86,8 @@ def test_with_no_commit_the_one_commit_holds_the_configuration_and_the_documents
     (repo / "notes").mkdir()
     write_lf(repo / "notes/a.md", "# A\n")
     line = declared(world, tmp_path, repo, "notes", "--prefix", "NOTE")
-    assert line.startswith(f'git add {CONFIG} notes/a.md && git commit -m "Declare Tessera registries" && '), line
+    assert line.startswith(f'git add {CONFIG} notes/a.md && git commit -m "Declare Tessera registries"'
+                           f' -- {CONFIG} notes/a.md && '), line
 
 
 @pytest.mark.parametrize("branch", ["main", "topic"])
