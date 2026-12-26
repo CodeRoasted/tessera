@@ -21,7 +21,6 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
-from ..foundation.landing import literal
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -4407,6 +4406,8 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
+    from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
+
     out = []
     for item in said.get("alike", ()):
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]

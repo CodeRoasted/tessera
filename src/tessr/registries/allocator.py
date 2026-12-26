@@ -44,6 +44,8 @@ with no setting; it changes by a measurement (RUL-201)."""
 MARK_NEXT = "fix the cause, then write the mark: tessr system fetch"
 """The `next:` of a mark that could not be written after a push (ADR-2.2), but for a sync's and a validation's."""
 MARK_AGAIN: ContextVar[str] = ContextVar("mark_again", default=MARK_NEXT)
+DRAFTS: ContextVar[bool] = ContextVar("drafts", default=False)
+"""Whether the command that runs takes `--provisional`, which the refusal of a remote that does not answer then names."""
 """The `next:` of that refusal in the running request, which each request starts at `MARK_NEXT`."""
 
 
@@ -410,14 +412,12 @@ class Allocator:
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
                  seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told,
-                 landings: Landings | None = None, known: Known | None = None, drafts: bool = False):
+                 landings: Landings | None = None, known: Known | None = None):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
         it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
         the write goes on, so the engine tells the clients waiting on it (ADR-3.4). `landings`, what landed on the default
         branch, which every grant is judged against (`child`). `known`, what the engine knows of the Ledger commits of
-        its clone. `drafts`, whether the command takes `--provisional`, which its refusal of a remote that does not
-        answer then names."""
-        self.drafts = drafts
+        its clone."""
         self.asks = False
         """Whether the command asks a person before it puts a Ledger back, and so looks for the newest head of it that git
         holds (`_absent`)."""
@@ -1007,7 +1007,7 @@ class Allocator:
         return fail("E-ALLOC-REMOTE", self.remote, message, "a reachable remote that accepts refs/tessera/*",
                     stderr.decode("utf-8", "replace").strip() or "no output from git",
                     f"if this clone should reach the remote: git ls-remote {operand(self.remote)}; if you work offline: "
-                    "run the command again with --provisional" if self.drafts else
+                    "run the command again with --provisional" if DRAFTS.get() else
                     f"check that this clone reaches the remote: git ls-remote {operand(self.remote)}; once it answers, run "
                     "the command again")
 
