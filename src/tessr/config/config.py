@@ -324,6 +324,10 @@ def _named(char: str, article: str) -> str:
     return f"U+{ord(char):04X}" + (f" {name}" if name else "")
 
 
+_NAMING = frozenset({"tessera-git-branch", "tessera-git-remote", "tessera-git-url", "tessera-storage-path",
+                     "tessera-name-template", "tessera-exclude-pattern", "tessera-citation-pattern", "tessera-debt-path",
+                     "tessera-include-path"})
+"""The formats of a string that names something for git or on the disk."""
 _CHARACTER_WORDS = {"\t": "tab", " ": "space"}
 
 
@@ -389,7 +393,7 @@ class SchemaValidator:
             found = list(self._validate_string(node, value, path, name))
             yield from found
             if not found and not self._ctx.released:
-                yield from self._validate_characters(value, path)
+                yield from self._validate_characters(node, value, path)
         if isinstance(value, int) and not isinstance(value, bool) and "minimum" in node and value < node["minimum"]:
             yield self._diag(path, "minimum", "value too small", f"an integer >= {node['minimum']}", describe(value),
                              f"set {dotted(path)} to at least {node['minimum']}")
@@ -424,10 +428,13 @@ class SchemaValidator:
             for index, element in enumerate(value):
                 yield from self.validate(node["items"], element, path + (index,))
 
-    def _validate_characters(self, value: str, path: tuple[str, ...]) -> Iterator[Diagnostic]:
-        """The one rule of every string (ADR-draft-32c1f8-13.2.4): no control character, Unicode's Cc, which no name of
-        git, no path and no line that Tessera prints holds. Not asked of a commit of the history, which nobody can edit."""
-        held = next(((at, char) for at, char in enumerate(value, start=1) if unicodedata.category(char) == "Cc"), None)
+    def _validate_characters(self, node: dict[str, Any], value: str, path: tuple[str, ...]) -> Iterator[Diagnostic]:
+        """The one rule of every string (ADR-draft-32c1f8-13.2.4): no control character, Unicode's Cc. A tab, a line feed
+        and a carriage return stand where the text is no name of git and no path (`_NAMING`). Not asked of a commit of the
+        history, which nobody can edit."""
+        kept = "" if node.get("format") in _NAMING else "\t\n\r"
+        held = next(((at, char) for at, char in enumerate(value, start=1)
+                     if unicodedata.category(char) == "Cc" and char not in kept), None)
         if held is not None:
             at, char = held
             yield self._diag(path, "control", "value holds a control character", "a string with no control character",
