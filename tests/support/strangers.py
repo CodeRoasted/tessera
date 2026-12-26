@@ -60,9 +60,10 @@ def unprinted(output: bytes) -> list[str]:
 
 SHELLS = [shell for shell in ("bash", "zsh", "sh") if shutil.which(shell)] if os.name != "nt" else []
 STUBS = r"""PATH=/nonexistent
-for each in tessr git mv; do eval "$each() { printf '%s\\0' $each \"\$@\"; printf '\\0'; }"; done
+for each in tessr git mv; do eval "$each() { printf '%s\\037' $each \"\$@\"; printf '\\036'; }"; done
 """
-"""Each program that a `next:` names, in the place of which its words are printed. No other program is found."""
+"""Each program that a `next:` names, in the place of which its words are printed, each before U+001F, and U+001E after the
+last: no command that Tessera prints holds either. No other program is found."""
 
 
 def words_in(shell: str, command: str, empty: Path) -> list[list[str]]:
@@ -72,7 +73,7 @@ def words_in(shell: str, command: str, empty: Path) -> list[list[str]]:
     assert done.returncode == 0 and not done.stderr, f"{shell}: {command!r}: {done.returncode} {done.stderr!r}"
     assert not list(empty.iterdir()), f"{shell}: {command!r} wrote {list(empty.iterdir())}"
     text = done.stdout.decode("utf-8", "surrogateescape")
-    return [one.split("\0") for one in text.removesuffix("\0\0").split("\0\0")] if text else []
+    return [one.removesuffix("\x1f").split("\x1f") for one in text.split("\x1e")[:-1]]
 
 
 # -- the words of the choice ---------------------------------------------------------------------------------------------------

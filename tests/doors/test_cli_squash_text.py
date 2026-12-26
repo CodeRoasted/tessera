@@ -152,6 +152,26 @@ def test_a_squash_committed_and_picked_without_a_commit_takes_no_finding_away(wo
     assert told >= code == 1 and set(plain) <= set(found), (plain, found)
 
 
+def test_a_line_whose_address_holds_nothing_stays_refused_beside_such_a_message(world):
+    # refs: AC-draft-b5b3dd-1, AC-642, ADR-draft-32c1f8-13.2.10
+    """The message lists the work that wrote the line, which the clone holds, and `main` has dropped the item since."""
+    bench = Bench(world)
+    bench.git("switch", "-q", "-c", "topic")
+    wrote = bench.commit({NOTES: "Beta is DEC-1.2.\n"})
+    bench.git("switch", "-q", "main")
+    bench.commit({DEC_1: listing("Beta.")})
+    bench.write(NOTES, "Beta is DEC-1.2.\n")
+    bench.git("add", "-A")
+    message = bench.here.repo / ".git/MERGE_MSG"
+    message.unlink(missing_ok=True)
+    code, plain = verdict(bench)
+    assert code == 1 and [place for _, place, *_ in plain] == ["notes.md:1:9"], plain
+    message.write_text(listed(wrote), "utf-8")
+    told, found = verdict(bench)
+    print(plain, found)
+    assert told >= code and [place for _, place, *_ in found] == ["notes.md:1:9"], found
+
+
 # -- what stands at the name -----------------------------------------------------------------------------------------------------------------------
 
 def _linked(path, bench) -> None:

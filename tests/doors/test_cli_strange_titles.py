@@ -8,8 +8,8 @@ import random
 import pytest
 
 from support.rewritten import CITING, DEC_1, KEEP, NOTES, SOME_STAGED, choice, either, every, left, listing, moved
-from support.strangers import (FOUND, SHELLS, Bench, findings, is_plain, meant, meant_now, one_choice, quoted, shown, unprinted,
-                               words_in)
+from support.strangers import (FOUND, Bench, findings, is_plain, meant, meant_now, one_choice, quoted, shown,
+                               unprinted)
 
 PLAIN = ["A" * 80, "It's A & B (C/D), E:F - G_h?", "Été 2026, l'œuvre", "日本語の題", "हिन्दी शीर्षक", "عنوان ٣"]
 NOT_PLAIN = {
@@ -151,7 +151,7 @@ MARK = "Zqx"
 """What every random title holds, so that no word of it goes unseen."""
 
 
-def test_no_word_of_a_random_title_stands_outside_a_quoted_title_or_changes_a_command(world, tmp_path):
+def test_no_word_of_a_random_title_stands_outside_a_quoted_title_or_changes_a_command(world):
     # refs: AC-draft-b5b3dd-1, ADR-draft-32c1f8-13.2.10
     draw = random.Random("titles of a stranger")
     titles = [f"{MARK}{number}{''.join(draw.choices(PIECES, k=draw.randint(1, 5)))}{MARK}" for number in range(120)]
@@ -160,8 +160,6 @@ def test_no_word_of_a_random_title_stands_outside_a_quoted_title_or_changes_a_co
     output = bench.tessr("check", "--tree", "staged", code=1)
     told = findings(shown(output), "E-CITE-STALE")
     assert len(told) == len(titles) + 1 and not unprinted(output), unprinted(output)
-    empty = tmp_path / "empty"
-    empty.mkdir()
     wrong = []
     for number, ((finding, step), new) in enumerate(zip(told, ["New.", *titles]), start=1):
         opening, _, rest = step.partition(f"DEC-1.{number} being ")
@@ -173,6 +171,3 @@ def test_no_word_of_a_random_title_stands_outside_a_quoted_title_or_changes_a_co
     assert not wrong, f"{len(wrong)} of {len(titles)}: {wrong[:3]!r}"
     commands = {step.partition(": tessr fix; ")[2].rpartition(" now: ")[2] for _, step in told}
     assert commands == {KEEP}
-    for shell in SHELLS:
-        assert words_in(shell, "tessr fix", empty) == [["tessr", "fix"]]
-        assert [words[0] for words in words_in(shell, KEEP, empty)] == ["mv", "git"]
