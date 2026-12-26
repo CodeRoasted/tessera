@@ -1111,8 +1111,9 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
     with leftout.older(last.source):
         table = graph.index.entry_addresses(registry, registry.path if registry.is_file else registry.repo_path(
             entry.row.locator), last.data, entry.entry_id, key)
-        graph.last_titles[entry.entry_id] = graph.index.rows(last.data, registry).find(key).title if key is not None else \
-            root_title(entry.entry_id, table["root"][6], registry.former)
+        row = graph.index.rows(last.data, registry).find(key) if key is not None else None
+        graph.last_titles[entry.entry_id] = root_title(entry.entry_id, table["root"][6], registry.former) if key is None \
+            else None if row is None else row.title
     found = next((node for node in [table["root"], *table["nodes"]] if node[0] == address), None)
     if found is not None:
         out["text"] = last.data[found[4]:found[5]].decode("utf-8", "replace")
