@@ -143,10 +143,11 @@ def strings(read: Read) -> Iterator[Written]:
         if node["parent"] is None:
             yield from _root(line, node, held.get(address, ""), paths, declared)
     for kind in read.registries:
-        key = f"registries.{kind['registry']}"
-        yield at_field(None, key, CONFIGURATION, kind["registry"])
+        key, keyed = ("global", {**KEYED, "path": "files"}) if kind.get("global") else \
+            (f"registries.{kind['registry']}", KEYED)
+        yield at_field(None, "global.key" if kind.get("global") else key, CONFIGURATION, kind["registry"])
         for name in ("title", "path", "forms", "declared"):
-            for field, text in leaves(kind.get(name), f"{key}.{KEYED.get(name, name)}"):
+            for field, text in leaves(kind.get(name), f"{key}.{keyed.get(name, name)}"):
                 yield at_field(None, field.replace(".declared.", "."), CONFIGURATION, text)
     view = f"views.{read.view.name}"
     for field, texts in (("project.name", [graph["project"]]), ("project.scope", [graph["scope"]]),

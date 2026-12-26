@@ -135,13 +135,12 @@ def way_out(place: Residue, view: View, args: argparse.Namespace, graph: dict[st
     if place.field is None:
         return f"rewrite {place.path}:{place.line} and land it {land}"
     declared, _, last = place.field.rpartition(".")
+    if place.field == "global.key":
+        declared, last = "registries", next(kind["registry"] for kind in graph["kinds"] if kind.get("global"))
     if declared == "registries":
         return f"add {literal(last)} {exclude}{again(view, args)}"
-    key = place.field.split(".")[1]
-    if any(kind["registry"] == key and kind.get("global") for kind in graph["kinds"]):
-        declared = "global"
-    elif declared == f"registries.{key}.storage":
-        return f"move the files of {key} to another folder and land the move {land}"
+    if declared.startswith("registries.") and declared.endswith(".storage"):
+        return f"move the files of {declared.split('.')[1]} to another folder and land the move {land}"
     return f"rewrite {declared} in {REGISTRIES_FILE} and land it {land}"
 
 
