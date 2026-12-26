@@ -2573,8 +2573,8 @@ Its `next:` names the order that passes:
 
 `to keep the move git proves, commit it alone, then the edit: git commit -m "Move DEC-1"; to bind it to the new path instead: tessr relink DEC-1 docs/decisions/DEC-1-one.md`
 
-Run that `git commit` before you stage anything else. It names no file, so that your edit stays out of it, and takes
-everything that is staged.
+Run that `git commit` before you stage anything else or begin a merge. It names no file, so that your edit stays out of
+it. So it takes everything that is staged, and would end that merge under its own message.
 
 #### 3.4.6. A commit that adds to a debt file passes and says so
 

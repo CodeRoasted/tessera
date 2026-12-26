@@ -2432,8 +2432,9 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
     - **The tables of section 2.24.7** rule the clauses of a line. The commits that they quote end so too.
     - **The limit: a pattern** takes a markdown file that is written in its folder before the line is pasted.
     - **The limit: an exact move.** `E-ENTRY-UNBOUND`'s `git commit -m "Move ADR-1"` names no file: with names, it would
-      take the edit of the moved file that is not staged, which is to be committed after it. It pushes nothing, and
-      the guide says to run it before anything else is staged (UGD-7.3.4.5).
+      take the edit of the moved file that is not staged, which is to be committed after it. So it takes what is staged
+      since, and ends a merge begun since, under its own message. It pushes nothing, and the commit can be undone. The
+      guide says to run it before anything else is staged (UGD-7.3.4.5).
     - **What breaks without it.** A line printed over a clean index and pasted after `git add keys.txt` published
       `keys.txt`. Pasted during a merge begun since, it ended that merge under its own message.
   - **`tessr init` prints a declaration's line** for all the registries it drafts, at each run before the landing. With
