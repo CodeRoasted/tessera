@@ -59,3 +59,26 @@ configuration: default branch at 8153904e7b9a
 ledgers:
   decisions 1b4d862030e33c5f68a118f1fdd44a37e50ad0ef
 ```
+
+## 4. Repair what a rebase moved, the branch's old tip named
+
+```sh
+tessr fix > /dev/null
+printf '# DEC-1 — Use git\n\n## Outcome\n\n- Tag every release.\n\n## Costs\n\nA clone holds them all.\n' > docs/decisions/DEC-1.md
+git add . && git commit -q -m "A rule"
+git switch -q -c topic
+printf 'We tag, see DEC-1.outcome.1.\n' > README.md
+git add README.md && git commit -q -m "Cite the rule"
+git switch -q main
+printf '# DEC-1 — Use git\n\n## Outcome\n\n- Test first.\n- Tag every release.\n\n## Costs\n\nA clone holds them all.\n' > docs/decisions/DEC-1.md
+git commit -q -a -m "A rule above the other"
+git switch -q topic
+git rebase -q main > /dev/null 2>&1
+```
+
+```console
+$ tessr fix --was topic@{1}
+wrote README.md (not committed)
+fixed: 1 rewritten, 0 left
+next: git add README.md
+```

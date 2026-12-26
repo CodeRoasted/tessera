@@ -442,6 +442,7 @@ class Allocator:
         self._releasing: dict[str, tuple[list[int], str]] = {}
         self._listing: dict[str, str] | None = None
         self._tip: str | None = None
+        self._lacked = True
         self._holder = Holder(git, runtime, state.remote, Known() if known is None else known, self._every)
         self._held: dict[tuple[str, str | None, int | None], Held] = {}
         self.before: dict[str, str] = {}
@@ -881,6 +882,7 @@ class Allocator:
         own = None
         if not self.state.local_mode:
             own = self.settle_published()
+            address = self._address()
             result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
                                   "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
                                   *ledger.branch_refspecs(self.remote, self.state.default_branch),
@@ -890,7 +892,7 @@ class Allocator:
         listed = self.reread()
         self.accept(listed, own)
         if not self.state.local_mode:
-            self.runtime.fetch_answered(self.remote, self._tip)
+            self.runtime.fetch_answered(self.remote, address, self._tip)
         heads = self._ledgers_of(listed)
         self.observe(heads)
         return heads
@@ -988,12 +990,13 @@ class Allocator:
             return None
         self.runtime.high_water()
         own = self.settle_published()
+        address = self._address()
         result = self.git.run_within(seconds, "fetch", "--atomic", "--quiet", "--no-tags", "--prune",
                                      "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph",
                                      self.remote, *ledger.fetch_refspecs(self.remote))
         if result is None or result.returncode != 0:
             return None
-        self.runtime.fetch_answered(self.remote, self.state.coordinate)
+        self.runtime.fetch_answered(self.remote, address, self.state.coordinate)
         listed = self.fetched_refs()
         refused = self.refusals(listed)
         if not refused:
@@ -1164,12 +1167,20 @@ class Allocator:
         own = {name: commit for name, commit in found.items() if not name.startswith(self._view_prefix())}
         waiting = self.own_ledgers(own)[0]
         view = self._ledgers_of(found)
+        declared = self.state.ledger_keys()
+        self._lacked = not declared or not view.keys() >= set(declared)
         published = [] if not waiting or fetchlines.foreign(self.git, self.remote) else self._published(waiting, view)
         gone = [ledger.ledger_ref(registry) for registry in published]
         if published and self.seen is not None:
             advance(self.runtime, advances(self.git, self.runtime, self.remote, False, {key: view[key] for key in published}))
         self._drop(own, gone)
         return {name: commit for name, commit in own.items() if name not in gone}
+
+    def _address(self) -> str | None:
+        """The address the fetch about to begin reads (`Git.fetch_address`), for the memory of what it answers for; None,
+        with no git started (AC-625), where the view it follows (`settle_published`) lacked no declared Ledger: there is
+        none to answer for, and one this fetch finds gone is asked again."""
+        return self.git.fetch_address(self.remote) if self._lacked else None
 
     def _published(self, own: dict[str, str], heads: dict[str, str]) -> list[str]:
         """The keys of the Ledger refs of this clone's own (`own`) that `heads`, those of the remote, hold: a Ledger that

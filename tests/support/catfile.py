@@ -119,7 +119,12 @@ for named in ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES") if len
                 beside = os.path.join(copy, folder, f"{name}.{pid}")
                 with open(beside, "wb") as made:
                     made.write(data)
-                os.replace(beside, os.path.join(copy, folder, name))
+                try:
+                    os.replace(beside, os.path.join(copy, folder, name))
+                except PermissionError:  # Windows: another relay puts the same object there now, one name and one content
+                    if not os.path.exists(os.path.join(copy, folder, name)):
+                        raise
+                    os.unlink(beside)
 inherit = {"pass_fds": (lock,)} if os.name != "nt" else {}
 if not ("cat-file" in argv and "--batch" in argv):
     sys.exit(subprocess.run([REAL, *argv], **inherit).returncode)

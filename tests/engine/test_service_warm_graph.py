@@ -1107,6 +1107,48 @@ def test_ac225_key_17_a_configuration_that_is_a_link_is_refused_whatever_its_tar
     assert door.answers(batch) == served
 
 
+def fetch_that_moves_nothing(clone: Path, git: Callable[..., str], door: Door) -> None:
+    """`tessr system fetch`, asked of `door`'s own engine, which moves no ref and changes no file the key reads."""
+    marks = Path(git("rev-parse", "--absolute-git-dir")) / "tessera" / "high-water.json"
+
+    def seen() -> tuple[str, str, bytes]:
+        return git("for-each-ref"), git("config", "--list", "-z"), marks.read_bytes()
+
+    before = seen()
+    assert door.post("/v1/fetch", {"plan": False}).startswith(b"200 "), "the fetch failed"
+    assert seen() == before, "the premise: the fetch moved no ref and changed no file the key reads"
+
+
+def test_ac225_key_18_a_fetch_that_moves_nothing_on_a_new_engine(world, doors):
+    # refs: AC-225, ADR-25.2.10, ADR-22.2.5
+    clone = Clone(world)
+    system_fetch(world, clone.path)
+    door = doors(clone.path)
+    batch = reads(BASE_OVERLAY)
+    before = door.answers(batch)
+    assert door.answers(batch) == before and door.builds == 1, "a repeat with nothing changed did not hit"
+    fetch_that_moves_nothing(clone.path, clone.git, door)
+    assert door.answers(batch) == before == fresh(doors, clone.path, batch)
+    assert door.builds == 2, f"the reads after the fetch built {door.builds - 1} graphs, one expected"
+
+
+def test_ac225_key_18_a_fetch_that_brings_no_ledger_opens_the_citations_it_answers_for(world, doors):
+    # refs: AC-225, ADR-22.2.5
+    """The remote holds no Ledger: before the fetch a citation opens nothing, since a fetch could bring one, and
+    after it the files answer, though no ref moved. Only the engine's memory of its fetch tells the two apart."""
+    remote = world.seeded_remote(REGISTRIES, {**FILES, "README.md": "# Readme\n\nSee DEC-1.\n"})
+    clone = world.clone(remote, "reader")
+    system_fetch(world, clone)
+    door = doors(clone)
+    asked = ("/v1/locate", {"path": "README.md", "line": 3, "character": 5})
+    before = door.post(*asked)
+    assert door.post(*asked) == before and door.builds == 1, "a repeat with nothing changed did not hit"
+    fetch_that_moves_nothing(clone, lambda *argv: world.git(clone, *argv), door)
+    after = door.post(*asked)
+    holds(b"Alpha")(before, after)
+    assert b'"definition":null' in before and b'"definition":null' not in after, (before, after)
+
+
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
     """A cited title changed from inside the build, before the build reads it: the request is answered, nothing is
     kept. The title is then put back, so that the next request's key equals the one computed before the torn build:

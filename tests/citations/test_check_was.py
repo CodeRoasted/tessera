@@ -1,0 +1,364 @@
+"""`check` told what the work was before git wrote it again (ADR-6.2, ADR-8.2, AC-640): `--was <O>` gives the
+rewritten commit the verdict of the merge that git did not write down. The expected value is always git's own merge of O,
+judged with nothing told, beside the literal finding. Random histories: test_check_was_property.py."""
+
+from __future__ import annotations
+
+import pytest
+
+from support.rewritten import (BEFORE, CITING, CONFIGURATION, DEC_1, JOBS, NOTES, ROWS, ROWS_STALE, SHIFTED, STALE, desk,
+                               either, forked, listing, moved, rebased)
+from support.world import run_bounded, write_lf
+from tessr.doors.client import Client
+
+UNHOOKED = ("-c", "core.hooksPath=/dev/null")
+
+
+def as_the_merge(here, old: str, base: str = "main") -> list:
+    """What `check` told `old` finds in `HEAD`: the codes, places and expected values that it finds in git's merge of `old`,
+    their trees equal. What a finding says it found can differ: the rebase meets each commit alone, the merge all at once."""
+    merge = here.merged(old, base)
+    assert here.must("rev-parse", f"{merge}^{{tree}}") == here.must("rev-parse", "HEAD^{tree}"), "the merge's tree"
+    found, told = here.verdict("--tree", merge), here.told(old)
+    assert [finding[:3] for finding in told] == [finding[:3] for finding in found], "the told verdict is the merge's"
+    return told
+
+
+# -- one verdict -------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("notes, expected", [(CITING, [STALE]), (ROWS, ROWS_STALE)], ids=["sentence", "rows"])
+def test_a_rebased_commit_told_its_old_tip_gets_the_verdict_of_the_merge(world, notes, expected):
+    # refs: AC-640, ADR-6.2
+    here, old = rebased(world, notes)
+    assert here.verdict("--tree", "HEAD") == [], "told nothing, the commit is read as it stands"
+    assert as_the_merge(here, old) == expected
+
+
+def test_the_finding_names_the_rewrite_and_each_of_the_two_meanings(world):
+    # refs: AC-640, ADR-6.2, ADR-26.2.24.7
+    here, old = rebased(world)
+    assert here.check_lines("--tree", "HEAD", "--was", old, code=1) == [moved("rewrite", old), either(old)]
+
+
+def test_a_section_reworded_on_main_gets_the_merges_finding(world):
+    # refs: AC-640, AC-243
+    here, old = rebased(world, after=listing("Alpha, at last.", "Beta."))
+    assert [code for code, *_ in as_the_merge(here, old)] == ["E-CITE-IDENTITY"]
+
+
+def test_an_address_that_holds_nothing_has_the_repair_alone(world):
+    # refs: AC-640, ADR-6.2
+    here = desk(world)
+    here.land({DEC_1: listing("Alpha.", "Beta.", "Gamma.")})
+    old = here.topic({NOTES: "Gamma is DEC-1.3.\n"})
+    here.land({DEC_1: BEFORE})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert len(as_the_merge(here, old)) == 1
+    _, step = here.check_lines("--tree", "HEAD", "--was", old, code=1)
+    assert step == f"  next: if the section moved: tessr fix renumber --was {old[:12]} --plan DEC-1.3=<its new address>"
+
+
+# -- the author's own line ---------------------------------------------------------------------------------------------------
+
+def test_a_line_the_author_reworded_in_the_new_commit_is_his_writing(world):
+    # refs: AC-640, RUL-27
+    here, old = rebased(world)
+    assert here.told(old) == [STALE]
+    here.write({NOTES: "The first is DEC-1.1.\n"})
+    here.must("commit", "-q", "--no-verify", "-a", "--amend", "--no-edit")
+    assert here.told(old) == []
+
+
+def test_a_line_the_solution_of_a_conflict_wrote_is_his_writing_and_the_one_it_kept_is_not(world):
+    # refs: AC-640, RUL-27
+    here = desk(world)
+    here.land({NOTES: "First.\n"})
+    old = here.topic({NOTES: "Alpha is DEC-1.1.\nBeta is DEC-1.2.\n"})
+    here.land({DEC_1: SHIFTED, NOTES: "First, as main says.\n"})
+    assert here.git(*UNHOOKED, "rebase", "main").returncode != 0, "the two sides conflict"
+    here.write({NOTES: "Now DEC-1.1 is new.\nBeta is DEC-1.2.\n"})
+    here.must("add", "-A")
+    here.env["GIT_EDITOR"] = "true"
+    here.must(*UNHOOKED, "rebase", "--continue")
+    assert here.told(old) == [("E-CITE-STALE", "notes.md:2:9", "DEC-1.3", "DEC-1.2")]
+
+
+def test_a_line_that_main_holds_itself_is_not_the_authors(world):
+    # refs: AC-640, ADR-6.2
+    """`main` wrote the same sentence once the item was inserted: it means the new item there."""
+    here = desk(world)
+    old = here.topic({NOTES: CITING, "own.md": "The first, DEC-1.1.\n"})
+    here.land({DEC_1: SHIFTED}, {NOTES: CITING})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert here.told(old) == [("E-CITE-STALE", "own.md:1:12", "DEC-1.2", "DEC-1.1")]
+
+
+# -- followed ----------------------------------------------------------------------------------------------------------------
+
+BODY = "# Notes\n\nOne line.\nAnother line.\nA third line.\nA fourth line.\n\n"
+
+
+@pytest.mark.parametrize("held", [pytest.param(BODY, marks=pytest.mark.slow), BODY.replace("Another", "A second")],
+                         ids=["unchanged", "edited"])
+@pytest.mark.parametrize("path", [pytest.param("renamed.md", marks=pytest.mark.slow), "docs/moved/notes.md"])
+def test_the_file_renamed_on_main_is_followed(world, held, path):
+    # refs: AC-640, ADR-6.2
+    here = desk(world)
+    here.land({NOTES: BODY})
+    old = here.topic({NOTES: BODY + CITING})
+    here.land({DEC_1: SHIFTED, NOTES: None, path: held})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert as_the_merge(here, old) == [("E-CITE-STALE", f"{path}:8:10", "DEC-1.2", "DEC-1.1")]
+
+
+@pytest.mark.slow
+def test_a_row_of_a_file_registry_of_headings_is_judged_too(world):
+    # refs: AC-640
+    here = desk(world, jobs=True)
+    text = here.read(JOBS)
+    old = here.topic({JOBS: text + "\nAlpha is DEC-1.1.\n"})
+    here.land({DEC_1: SHIFTED})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    [(code, place, expected, _)] = as_the_merge(here, old)
+    assert (code, expected) == ("E-CITE-STALE", "DEC-1.2") and place.startswith(f"{JOBS}:"), place
+
+
+@pytest.mark.slow
+def test_a_linked_worktree_gives_the_same_finding(world):
+    # refs: AC-640
+    here, old = forked(world)
+    here.must("switch", "-q", "main")
+    beside = here.repo.parent / "beside"
+    here.must("worktree", "add", "-q", str(beside), "topic")
+    world.clones.append(beside)
+    here.must(*UNHOOKED, "rebase", "-q", "main", cwd=beside)
+    assert here.told(old, cwd=beside) == [STALE]
+
+
+@pytest.mark.slow
+def test_in_local_mode_the_finding_is_given_before_the_branch_lands_and_after(world):
+    # refs: AC-640, ADR-6.2
+    here, old = forked(world, local=True)
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert here.told(old) == [STALE], "before it lands"
+    here.must("switch", "-q", "main")
+    here.must(*UNHOOKED, "merge", "-q", "--ff-only", "topic")
+    assert here.told(old) == [STALE], "the Default branch holds the rewritten commits: they are those O does not hold"
+
+
+def test_once_the_rebased_branch_is_pushed_to_main_the_finding_is_given_still(world):
+    # refs: AC-640, ADR-6.2
+    here, old = rebased(world)
+    here.must("push", "-q", "--no-verify", "origin", "topic:main")
+    here.must("fetch", "-q", "origin")
+    assert here.must("rev-parse", "origin/main") == here.at()
+    assert here.told(old) == [STALE]
+
+
+@pytest.mark.slow
+def test_a_rebase_onto_another_base_is_judged(world):
+    # refs: AC-640
+    here = desk(world)
+    here.topic({"other.md": "Not cited.\n"}, name="under")
+    old = here.topic({NOTES: CITING}, start="under")
+    here.land({DEC_1: SHIFTED})
+    here.must(*UNHOOKED, "rebase", "-q", "--onto", "main", "under", "topic")
+    assert not (here.repo / "other.md").exists(), "the branch under it was left behind"
+    assert here.told(old) == [STALE]
+
+
+@pytest.mark.slow
+def test_a_tree_that_drafts_gives_the_same_finding(world):
+    # refs: AC-640
+    here, old = forked(world)
+    started = here.tessr("draft", "start")
+    assert started.code == 0, started.out + started.err
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert "drafting: on" in here.tessr("status").out
+    assert here.told(old) == [STALE]
+
+
+@pytest.mark.parametrize("tree", ["staged", "worktree"])
+def test_the_lines_not_yet_committed_are_read_with_the_old_tip_too(world, tree):
+    # refs: AC-640, ADR-6.2
+    here, old = forked(world)
+    here.must("switch", "-q", "main")
+    here.must("checkout", old, "--", NOTES)
+    if tree == "worktree":
+        here.must("reset", "-q", "--", NOTES)
+        here.must("add", "-N", NOTES)
+    assert here.verdict("--tree", tree) == []
+    assert here.told(old, tree) == [STALE]
+    assert here.check_lines("--tree", tree, "--was", old, code=1)[0] == moved("rewrite", old), "`moved`: it is made"
+
+
+# -- what the contract states as a difference -----------------------------------------------------------------------------
+
+def test_a_line_older_than_the_fork_put_back_by_the_author_is_refused_by_the_merge_alone(world):
+    # refs: AC-640, AC-243, ADR-6.2
+    here = desk(world)
+    here.land({NOTES: CITING})
+    old = here.topic({"own.md": "A file.\n"})
+    here.land({NOTES: "Nothing cited.\n"}, {DEC_1: SHIFTED})
+    here.must("switch", "-q", "--detach", "main")
+    here.must("merge", "-q", "--no-ff", "--no-commit", "--no-verify", old)
+    here.write({NOTES: CITING})
+    here.must("add", "-A")
+    here.must("commit", "-q", "--no-verify", "-m", "the merge, the line put back")
+    assert here.verdict("--tree", "HEAD") == [STALE], "the merge knows the line's own commit"
+    tree = here.must("rev-parse", "HEAD^{tree}")
+    here.must("switch", "-q", "topic")
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    here.write({NOTES: CITING})
+    here.must("add", "-A")
+    here.must("commit", "-q", "--no-verify", "--amend", "--no-edit")
+    assert here.must("rev-parse", "HEAD^{tree}") == tree
+    assert here.told(old) == [], "in the rewritten commit the line is his writing"
+
+
+def test_a_section_edited_then_renamed_by_the_branch_is_followed_by_the_rebase_alone(world):
+    # refs: AC-640, ADR-6.2
+    """The one step of a merge meets a section with another title and another text; the rebase meets each alone."""
+    here = desk(world)
+    first = "# DEC-2 — Scope\n\n## Reach\n\nAll of it, and no more than that.\n"
+    here.land({"docs/dec/DEC-2.md": first})
+    edited = first.replace("All of it, and no more than that.", "Everything that a reader can open.")
+    old = here.topic({NOTES: "Reach is DEC-2.reach.\n"}, {"docs/dec/DEC-2.md": edited},
+                     {"docs/dec/DEC-2.md": edited.replace("## Reach", "## Extent"), NOTES: "Reach is DEC-2.extent.\n"},
+                     {"own.md": "Last.\n"})
+    here.land({DEC_1: SHIFTED})
+    here.must(*UNHOOKED, "rebase", "-q", "main")
+    assert here.told(old) == [], "each step is followed"
+
+
+def test_a_line_moved_to_another_file_in_the_same_work_is_read_as_new_writing(world):
+    # refs: ADR-6.2, UG-10.2
+    here, old = rebased(world, "Kept, DEC-2.\nAlpha is DEC-1.1.\n")
+    here.write({NOTES: "Kept, DEC-2.\n", "elsewhere.md": "# Elsewhere\n\nText.\n\n" + CITING})
+    here.must("add", "-A")
+    here.must("commit", "-q", "--no-verify", "--amend", "--no-edit")
+    assert here.check_lines("--tree", "HEAD", "--was", old) == [], "no finding, and no notice says so"
+
+
+PLACES = {"worktree": ("--tree", "worktree"), "staged": ("--tree", "staged")}
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n", ""], ids=["lf", "crlf", "no-last-newline"])
+@pytest.mark.parametrize("state", ["unstaged", "announced", "staged"])
+def test_text_not_committed_is_judged_line_by_line_as_it_stands(world, state, end):
+    # refs: AC-640, ADR-6.2
+    """O's line is written again by hand, between a line `main` holds and one of the author's own: that line alone is O's."""
+    here = desk(world)
+    here.land({"held.md": "Beta is DEC-1.2.\n"})
+    name = "loose.md" if state == "announced" else "held.md"
+    old = here.topic({name: "Beta is DEC-1.2.\n" + CITING})
+    here.land({DEC_1: SHIFTED, "held.md": "Beta is DEC-1.3.\n"})
+    here.must("switch", "-q", "-c", "again", "main")
+    text = (end or "\n").join(("Beta is DEC-1.3.", "Alpha is DEC-1.1.", "The first is DEC-1.1 now.")) + end
+    write_lf(here.repo / name, text)
+    if state != "unstaged":
+        here.must("add", *(["-N"] if state == "announced" else []), name)
+    assert here.verdict("--tree", "worktree", "--was", old) == [(STALE[0], f"{name}:2:10", *STALE[2:])]
+
+
+def test_the_staged_text_and_the_working_text_of_one_file_are_judged_each_as_it_stands(world):
+    # refs: AC-640, ADR-6.2
+    here = desk(world)
+    old = here.topic({NOTES: CITING})
+    here.land({DEC_1: SHIFTED})
+    here.must("switch", "-q", "-c", "again", "main")
+    here.write({NOTES: CITING})
+    here.must("add", "-A")
+    here.write({NOTES: "A line above.\n\nAlpha is DEC-1.1.\n"})
+    assert here.verdict(*PLACES["staged"], "--was", old) == [STALE]
+    assert here.verdict(*PLACES["worktree"], "--was", old) == [(STALE[0], "notes.md:3:10", *STALE[2:])]
+    here.write({NOTES: "Alpha is DEC-1.2.\n"})
+    assert here.verdict(*PLACES["worktree"], "--was", old) == []
+    assert here.verdict(*PLACES["staged"], "--was", old) == [STALE]
+
+
+# -- what `--was` takes ------------------------------------------------------------------------------------------------------
+
+def test_a_commit_the_work_was_not_rewritten_from_gives_the_plain_verdict(world):
+    # refs: AC-640, ADR-8.2
+    here, old = rebased(world)
+    assert here.told(old) == [STALE]
+    for told in ("main", "HEAD", "main~1"):
+        assert here.told(told) == [], told
+
+
+@pytest.mark.parametrize("told", ["nosuch", "unrelated", "0" * 39 + "1"])
+def test_a_commit_the_clone_does_not_hold_or_of_another_history_is_refused(world, told):
+    # refs: AC-640, ADR-8.2
+    here, _ = rebased(world)
+    if told == "unrelated":
+        here.must("branch", "unrelated", here.must("commit-tree", "-m", "alone", "HEAD^{tree}"))
+    for command in (("check",), ("fix",), ("fix", "--plan")):
+        result = here.tessr(*command, "--was", told)
+        assert result.code == 1 and "error[E-CLI-USAGE]" in result.err, f"{command}: {result.out}{result.err}"
+        assert "\n  next: find it in the branch's reflog: git reflog\n" in result.err, result.err
+
+
+@pytest.mark.parametrize("argv", [("--changed", "--tree", "staged"), ("--propose",), ("--was", "HEAD")],
+                         ids=["changed", "propose", "twice"])
+def test_was_is_refused_beside_what_compares_other_trees_and_a_second_time(world, argv):
+    # refs: AC-640, ADR-8.2
+    here, old = rebased(world)
+    result = here.tessr("check", "--was", old, *argv)
+    assert result.code == 1 and "error[E-CLI-USAGE]" in result.err, result.out + result.err
+    assert "--was is no option" not in result.err, result.err
+
+
+def test_the_stamp_says_which_question_was_asked(world):
+    # refs: AC-640, ADR-8.2, UGD-7
+    here, old = rebased(world)
+    told, plain = here.tessr("check", "--tree", "HEAD", "--was", old), here.tessr("check", "--tree", "HEAD")
+    assert f", was {old[:12]}" in told.out + told.err, told.out + told.err
+    assert ", was " not in plain.out + plain.err, plain.out + plain.err
+
+
+def test_fix_confirm_takes_no_old_tip(world):
+    # refs: ADR-8.2
+    here, old = rebased(world)
+    result = here.tessr("fix", "confirm", "--was", old)
+    assert result.code == 1 and "error[E-CLI-USAGE]" in result.err, result.out + result.err
+    planned = here.tessr("fix", "--plan", "--was", old)
+    assert "error[" not in planned.out + planned.err and "+Alpha is DEC-1.2." in planned.out, planned.out + planned.err
+
+
+def test_the_engine_takes_the_old_tips_in_a_field_of_the_request(world):
+    # refs: UGD-21, ADR-8.2
+    here, old = rebased(world)
+    body = {"tree": "HEAD", "changed": False, "index_file": None}
+
+    def asked(**more) -> dict:
+        return Client(here.repo).request("POST", "/v1/check", {**body, **more})[1]
+
+    assert asked()["errors"] == []
+    told = asked(was=[old])
+    assert "error" not in told, told["error"]
+    assert [(error["code"], error["location"], error["expected"]) for error in told["errors"]] == [STALE[:3]]
+    for refused in ({"was": ["f" * 40]}, {"was": [old], "tree": "staged", "changed": True}):
+        assert asked(**refused)["error"]["code"] == "E-CLI-USAGE", refused
+
+
+def test_no_command_leaves_a_trace_of_the_old_tip(world):
+    # refs: AC-640, ADR-6.2
+    here, old = rebased(world)
+
+    def state() -> tuple:
+        folder = {str(path.relative_to(here.repo)): path.read_bytes() for path in sorted((here.repo / ".tessera").rglob("*"))
+                  if path.is_file()}
+        return here.must("for-each-ref"), here.must("--git-dir", str(here.remote), "for-each-ref"), folder, \
+            (here.repo / ".git/config").read_bytes()
+
+    before = state()
+    assert before[2][CONFIGURATION], "the folder is read"
+    assert here.told(old) == [STALE]
+    here.tessr("fix", "--plan", "--was", old)
+    done = here.tessr("fix", "--was", old)
+    assert done.code == 0 and here.read() == "Alpha is DEC-1.2.\n", done.out + done.err
+    assert state() == before
+    kept = run_bounded(["grep", "-rlE", f"{old}|{old[:12]}", ".git/tessera"], cwd=here.repo, capture_output=True,
+                       encoding="utf-8").stdout.split()
+    assert [path for path in kept if "/index" not in path and not path.endswith(".log")] == [], "no clone state records O"
