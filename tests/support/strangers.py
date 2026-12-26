@@ -29,12 +29,32 @@ RENAME = "rename what is written above with an escape, then run the command agai
 
 # -- how a text is written -------------------------------------------------------------------------------------------------
 
+IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164"
+                       "\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+"""Unicode's default-ignorable characters, which a reader does not see."""
+JAPANESE = "\u30fc\u3005"
+"""The two modifier letters that a plain text can hold."""
+MOST_MARKS = 3
+"""The marks that one letter of a plain text can carry."""
+
+
 def is_plain(text: str, title: bool = True) -> bool:
     """Whether a `next:` may repeat `text`. Only a title has a length to keep."""
-    return (not (title and len(text) > TITLE_LENGTH)
-            and all(char == " " or char in MARKS or unicodedata.category(char)[0] in "LM" and not "\u02b0" <= char <= "\u02ff"
-                    or unicodedata.category(char) == "Nd" for char in text)
-            and not any(run in text for run in ("''", "&&", ": ")) and not text.endswith(":"))
+    if title and len(text) > TITLE_LENGTH or IGNORABLE.search(text) or text.endswith(":") \
+            or any(run in text for run in ("''", "&&", ": ")):
+        return False
+    room = 0
+    for char in text:
+        kind = unicodedata.category(char)
+        if kind[0] == "M" and room:
+            room -= 1
+        elif kind in ("Lu", "Ll", "Lt", "Lo") or char in JAPANESE:
+            room = MOST_MARKS
+        elif kind == "Nd" or char == " " or char in MARKS:
+            room = 0
+        else:
+            return False
+    return True
 
 
 def is_printed(char: str) -> bool:

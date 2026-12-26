@@ -11,11 +11,16 @@ from support.rewritten import CITING, DEC_1, KEEP, NOTES, SOME_STAGED, choice, e
 from support.strangers import (FOUND, Bench, findings, is_plain, meant, meant_now, one_choice, quoted, shown,
                                unprinted)
 
-PLAIN = ["A" * 80, "It's A & B (C/D), E:F - G_h?", "Été 2026, l'œuvre", "日本語の題", "हिन्दी शीर्षक", "عنوان ٣"]
+PLAIN = ["A" * 80, "It's A & B (C/D), E:F - G_h?", "Été 2026, l'œuvre", "عنوان ٣", "ที่นี่มีน้ำ", "हिन्दी में खोज", "שָׁלוֹם עוֹלָם", "サーバーの人々",
+         "e\u0301\u0302\u0323 with three marks"]
+"""Honest titles, those of other scripts among them, which stay in their `next:`."""
 NOT_PLAIN = {
     "81-code-points": "A" * 81, **{f"ascii-{ord(mark):02x}": f"One{mark}two" for mark in '!"#$%*+;<=>@[\\]^`{|}~'},
     "two-single-quotes": "One'' two", "and": "One && two", "colon-space": "One: two", "colon-last": "One two:",
-    "typographic-quote": "One\u201d two", "modifier-quote": "One\u02ba two", "modifier-colon": "One\u02d0 two",
+    "typographic-quote": "One\u201d two", "modifier-quote": "One\u02ba two", "modifier-colon": "One\u02d0 two", "mark-alone": "One \u0301two",
+    "mark-after-a-digit": "One 1\u0301", "four-marks": "e\u0301\u0302\u0323\u0304 two", "blank-letter": "One\u3164two",
+    "blank-jamo": "One \u115f\u1160", "selector": "One\ufe0f two", "joining-mark": "One:\u034f two",
+    "modifier-letter": "One\u10fc two",
     "full-width-semicolon": "One\uff1b two", "full-width-dollar": "One\uff04two", "full-width-quote": "One\uff02 two",
     "no-break-space": "One\u00a0two", "wide-space": "One\u3000two", "emoji": "One \U0001f600", "escape": "A\x1b[1mb",
     "bell": "A\x07b", "c1-control": "A\u009bb", "line-separator": "A\u2028b",
@@ -145,7 +150,7 @@ def test_the_words_for_plain_titles_are_those_of_the_criteria_before(world):
 # -- any title ---------------------------------------------------------------------------------------------------------------------------
 
 PIECES = ['"', "\\", "`", "$(", ")", "$HOME", ";", "; ", "&&", " && ", "||", " | ", ": ", '": ', "' ", "'", "#", " # ", ">owned", "<",
-          "tessr fix", "mv a b", 'if you meant "', "\x1b[2J", "\x07", "\u009b", "\u2028", "\u202e", "\u200b", "\u00a0", "\u201c", "\uff1b",
+          "tessr fix", "mv a b", 'if you meant "', "\x1b[2J", "\x07", "\u009b", "\u2028", "\u202e", "\u200b", "\u00a0", "\u201c", "\uff1b", "\u3164", "\ufe0f", "\u0301" * 4,
           "é", "日", "!", "!!", "%s", "~", "*", "?", "=", "\\n", "\\\""]
 MARK = "Zqx"
 """What every random title holds, so that no word of it goes unseen."""
