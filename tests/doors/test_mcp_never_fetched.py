@@ -14,7 +14,7 @@ import pytest
 
 from support.mcp import Mcp
 from support.unfetched import (FETCH, FILES, LEXICON, NAMES, REGISTRIES, cut_off, declared, names_that_lost_a_row,
-                               never_fetched, published, refusals, then_brief, then_status)
+                               never_fetched, or_start, published, refusals, then_brief, then_status)
 from support.world import local_repo_with, write_lf
 
 OF_AN_ADDRESS = [(tool, {"address": address}, "doc", then_brief(address))
@@ -134,15 +134,15 @@ def test_offline_the_reads_that_need_no_ledger_and_the_refusals_of_brief_and_res
 
 
 OF_THE_NAMES = {
-    "brief": ("brief", {"address": "Keel"}, "aaa", then_brief("Keel")),
-    "brief-by-number": ("brief", {"address": "WORD-2"}, "aaa", then_brief("WORD-2")),
-    "resolve": ("resolve", {"address": "WORD-2"}, "aaa", f"{FETCH} && tessr resolve WORD-2"),
-    "cites": ("cites", {"address": "Keel"}, "aaa", then_brief("Keel")),
-    "citers": ("citers", {"address": "Keel"}, "aaa", then_brief("Keel")),
-    "citers-by-number": ("citers", {"address": "WORD-2"}, "aaa", then_brief("WORD-2")),
-    "list": ("list", {"registry": "aaa"}, "aaa", then_status("aaa")),
-    "find": ("find", {"registry": "aaa"}, "aaa", then_status("aaa")),
-    "find-by-prefix": ("find", {"registry": "WORD", "words": "Keel"}, "aaa", then_status("aaa")),
+    "brief": ("brief", {"address": "Keel"}, "aaa", or_start(then_brief("Keel"))),
+    "brief-by-number": ("brief", {"address": "WORD-2"}, "aaa", or_start(then_brief("WORD-2"))),
+    "resolve": ("resolve", {"address": "WORD-2"}, "aaa", or_start(f"{FETCH} && tessr resolve WORD-2")),
+    "cites": ("cites", {"address": "Keel"}, "aaa", or_start(then_brief("Keel"))),
+    "citers": ("citers", {"address": "Keel"}, "aaa", or_start(then_brief("Keel"))),
+    "citers-by-number": ("citers", {"address": "WORD-2"}, "aaa", or_start(then_brief("WORD-2"))),
+    "list": ("list", {"registry": "aaa"}, "aaa", or_start(then_status("aaa"))),
+    "find": ("find", {"registry": "aaa"}, "aaa", or_start(then_status("aaa"))),
+    "find-by-prefix": ("find", {"registry": "WORD", "words": "Keel"}, "aaa", or_start(then_status("aaa"))),
 }
 
 
