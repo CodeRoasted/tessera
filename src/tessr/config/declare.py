@@ -11,12 +11,11 @@ from dataclasses import dataclass
 from importlib import resources
 
 from .. import quantity
-from ..foundation.errors import declaration, flagged, operand, renaming
+from ..foundation.errors import declaration, flagged, is_utf8, operand, renaming
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
 from .detect import stated_number
-from .template import is_utf8
 
 RECOGNISED_FOLDERS: tuple[tuple[str, tuple[str, str, str]], ...] = (
     ("acceptance", ("acceptance", "AC", "Acceptance criteria")),

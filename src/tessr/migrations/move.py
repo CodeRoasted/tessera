@@ -19,10 +19,10 @@ from typing import Any
 from ..documents.destinations import resolve
 from ..config import wildmatch
 from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
-from ..config.template import BoundTemplate, Field, is_utf8
+from ..config.template import BoundTemplate, Field
 from ..citations.citations import markdown_links, rewrite
 from ..documents.markdown import masked_form, split_lines
-from ..foundation.errors import Diagnostic, TesseraError, fail
+from ..foundation.errors import Diagnostic, TesseraError, fail, is_utf8
 
 
 @dataclass(frozen=True)

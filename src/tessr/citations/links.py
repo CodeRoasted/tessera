@@ -31,10 +31,9 @@ from typing import Any, Callable
 
 from .. import quantity
 from ..config.config import DesiredState, Registry
-from ..config.template import is_utf8
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
-from ..foundation.errors import Diagnostic
+from ..foundation.errors import Diagnostic, is_utf8
 from ..foundation.gitio import Git, ignored_paths
 from ..foundation.landing import stage
 from ..registries.index import DerivedIndex

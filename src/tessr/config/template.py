@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .. import quantity
-from ..foundation.errors import literal
+from ..foundation.errors import is_utf8, literal
 from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold, nfc, slug
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
@@ -378,11 +378,6 @@ def after_lead(rest: str, prefixed: bool) -> str | None:
     if prefixed and gap > 0:
         return rest[gap:]
     return None
-
-
-def is_utf8(name: str) -> bool:
-    """Whether `name`, as Python reads a path or an argument, holds no byte that is no UTF-8: a lone surrogate."""
-    return re.search("[\ud800-\udfff]", name) is None
 
 
 def oversized_component(locator: str) -> str | None:

@@ -1548,6 +1548,11 @@ def quoted(word: str) -> str:
     return f'"{word}"' if _DOUBLE_QUOTED_SPECIAL.search(word) is None else shlex.quote(word)
 
 
+def is_utf8(name: str) -> bool:
+    """Whether `name`, as Python reads a path or an argument, holds no byte that is no UTF-8: a lone surrogate."""
+    return re.search("[\ud800-\udfff]", name) is None
+
+
 def escaped(text: str) -> str:
     """`text` with each character that is not printable written as its escape, a byte of a name that is no UTF-8
     included."""

@@ -26,10 +26,10 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable
 
 from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_at_many, relocated
-from ..config.template import NUMBERED, REFUSED, BoundTemplate, is_utf8
+from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
-from ..foundation.errors import Diagnostic, fail, operand
+from ..foundation.errors import Diagnostic, fail, is_utf8, operand
 from ..foundation.gitio import Git
 from ..foundation.landing import changes, commit_staged, free, literal
 from . import history
