@@ -40,6 +40,10 @@ working directory among them (a module it then loads is opened, and that open is
 or listed by the standard library's walks over directory descriptors (`shutil.rmtree`, `os.fwalk`), relative to a
 directory the event does not name.
 
+A path named from an open folder (`os.open(…, dir_fd=…)`) is judged by the folder's own path, which the event does not
+carry: `os.open` is wrapped with the hook, to say it. Where the folder is not known, the path is judged from the working
+directory.
+
 The hook is Python's audit hook (PEP 578), installed once per process at configuration and never removed: outside a
 test, a fixture or a module's import it records nothing."""
 
@@ -48,8 +52,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import types
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from functools import wraps
 from pathlib import Path
 
 import pytest
@@ -290,6 +296,51 @@ def _walking(frame: types.FrameType | None) -> bool:
     return os.path.dirname(filename) == _STDLIB and os.path.basename(filename) in ("shutil.py", "os.py")
 
 
+class _Opening(threading.local):
+    """What this thread opens: the true path of the file that `os.open` is asked for from an open folder, None for any other;
+    and the last relative path that `open` was asked for, with the read recorded for it. Given an `opener`, `open` audits
+    that path before the opener names the folder."""
+
+    path: str | None = None
+    named: tuple[str, Read] | None = None
+
+
+_opening = _Opening()
+
+
+def _folder_path(folder: int) -> str | None:
+    """Where the open folder `folder` stands, None where the system does not say."""
+    try:
+        if sys.platform == "darwin":
+            import fcntl
+            return os.fsdecode(fcntl.fcntl(folder, fcntl.F_GETPATH, bytes(1024)).split(b"\0")[0])
+        return os.readlink(f"/proc/self/fd/{folder}")
+    except OSError:
+        return None
+
+
+def _telling(real: Callable[..., int]) -> Callable[..., int]:
+    """`os.open`, which tells the audit the true path of a file named from an open folder."""
+    @wraps(real)
+    def opened(path, flags, mode=0o777, *, dir_fd=None):
+        if _sink is None or dir_fd is None:
+            return real(path, flags, mode, dir_fd=dir_fd)
+        name, folder = _text(path), _folder_path(dir_fd)
+        if name is not None and folder is not None and not os.path.isabs(name):
+            _opening.path = os.path.normpath(os.path.join(folder, name))
+        try:
+            return real(path, flags, mode, dir_fd=dir_fd)
+        finally:
+            _opening.path = None
+    return opened
+
+
+def _caller() -> types.FrameType | None:
+    """The frame that made the audited call, that of `_telling` passed over."""
+    frame = sys._getframe(2)
+    return frame.f_back if frame.f_code.co_filename == __file__ else frame
+
+
 def _audit(event: str, args: tuple) -> None:
     sink = _sink
     if sink is None:
@@ -301,8 +352,14 @@ def _audit(event: str, args: tuple) -> None:
         path = _text(args[0]) if args else None
         if event != "open" and args and args[0] is None:
             path = "."
+        given, _opening.named = _opening.named, None
+        if event == "open" and _opening.path is not None:
+            if given is not None and given[0] == path and given[1] in sink:
+                sink.remove(given[1])  # judged from the working directory, before its opener named the folder
+            path = _opening.path
+        relative = path
         if path is not None and not os.path.isabs(path):
-            if _walking(sys._getframe(1)):
+            if _walking(_caller()):
                 return
             path = _absolute(path)
         elif path is not None and ".." in path:
@@ -310,6 +367,8 @@ def _audit(event: str, args: tuple) -> None:
         asked = None if path is None else _named(path)
         if asked is not None:
             found = Read(f"{'opened' if event == 'open' else 'listed'} {path}", asked)
+            if event == "open" and args[1] is not None and relative != path:
+                _opening.named = relative, found
     elif event == "subprocess.Popen":
         found = _process(args[2], windows_arguments(args[1]) if isinstance(args[1], str) else args[1], args[3])
     elif event == "os.posix_spawn":
@@ -359,6 +418,8 @@ def pytest_configure(config: pytest.Config) -> None:
     if not _entries:
         _entries = tracked_entries()
         sys.addaudithook(_audit)
+        os.open = _telling(os.open)
+        os.supports_dir_fd.add(os.open)
 
 
 def _imported(module: types.ModuleType) -> list[Read]:
