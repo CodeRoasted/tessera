@@ -241,7 +241,7 @@ class ChangedNames:
         held = self.reading.forked(asked)
         return frozenset(path for path, blob in held.items() if blob != self.reading.files.get(path)) \
             | {path for path in asked if (owner := self.homeless(path)) is not None
-               and self.judgement.entries[owner].state == PENDING}
+               and self.judgement.entries[owner].state == PENDING and owner in self.reading.base.known}
 
     def merges(self, number: int) -> bool:
         """Whether the document of the entry, which the tree binds nowhere, stands at a file that the branch did not create."""
@@ -257,7 +257,7 @@ class ChangedNames:
 
     def homeless(self, path: str) -> int | None:
         """The active entry that the tree binds nowhere, and whose document the file at `path` is: it holds a text recorded
-        for that entry, or has the title of one that the default branch binds and this tree lacks."""
+        for that entry, or has the title of a pending one."""
         lost = {number: entry for number, entry in sorted(self.judgement.entries.items())
                 if entry.row.state == ACTIVE and (entry.path is None or entry.state == PENDING)}
         blob = self.reading.blobs.get(path) if self.reading is not None else None
@@ -268,7 +268,7 @@ class ChangedNames:
         if found is not None:
             return found
         owner = self.judgement.owner(path)
-        return owner if owner in lost and lost[owner].state == PENDING and owner in self.reading.base.known else None
+        return owner if owner in lost and lost[owner].state == PENDING else None
 
     def again(self, number: int, path: str) -> bool:
         """Whether the Ledger had the entry at `path` before, and nothing says that it is there again
