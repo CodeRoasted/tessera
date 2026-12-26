@@ -2098,26 +2098,22 @@ def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[D
 def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "LedgerView",
                   undo: dict[str, str] | None = None, refreshed: bool = False,
                   declares: tuple[str, ...] = ()) -> list[Diagnostic]:
-    """`E-CHECK-LEDGER` for each declared ledger the clone lacks, the Global registry's that of every reader
-    (`Counted.refusal`, `declares` as `counted` reads it): its fetch, after the way back from a purge of it
+    """`E-CHECK-LEDGER` for each declared ledger the clone lacks, the Global registry's last, that of every
+    reader (`Counted.refusal`, `declares` as `counted` reads it): its fetch, after the way back from a purge of it
     this clone can put back (`undo`, ADR-34.2.6). For a Registry whose history shows a Ledger granted its numbers
     (`converge.absent_evidence`, ADR-2.2), the request's own fetch having brought no ref of it, the `next:` is
     `E-ALLOC-ABSENT`'s, which no fetch can replace: in a run that follows that fetch (`refreshed`), or as the
     after-fetch form a lazy fetch that moved nothing gives (`Diagnostic.after_fetch`). A `--fetched` that states the
     fetch alone keeps the fetch, since this clone may never have fetched the Ledger its remote holds."""
     out = []
-    names = counted(state, view.refs, declares)
-    for key in sorted(state.ledger_keys()):
+    for key in sorted(state.registries):
         if key in view.refs:
-            continue
-        if names is not None and key == names.names.key:
-            out.append(names.refusal(drafts_here(git, state)))
             continue
         held = (undo or {}).get(key)
         fetching = ledger.undo_first(key, held, fetch_next(state))
-        registry = state.registries.get(key)
-        evidence = (absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
-                                    cleared_counter(git, state, registry.prefix)) if registry is not None else None)
+        registry = state.registries[key]
+        evidence = absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                   cleared_counter(git, state, registry.prefix))
         absent = (ledger.undo_first(key, held, absent_refusal(git, state, registry, evidence).diagnostics[0].next)
                   if evidence is not None else None)
         message = f"the ledger of registry {key} is not in this clone"
@@ -2126,7 +2122,8 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
         out.append(Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
                               absent if absent is not None and refreshed else fetching, path=NOWHERE,
                               after_fetch=after))
-    return out
+    names = counted(state, view.refs, declares)
+    return out if names is None else [*out, names.refusal(drafts_here(git, state))]
 
 
 @dataclass(frozen=True)
@@ -5501,8 +5498,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     taken = replace(taken, view=reach.ledgers.view) if taken is not None else None
     ledgers = {key: refs.get(key) for key in sorted(state.ledger_keys())}
     if reach.stop == STOP_UNFETCHED:
-        return Outcome(coordinate, ledgers, _sorted(errors + ledger_errors(git, index, state, reach.ledgers,
-                                                                          reach.ledgers.undo, refreshed, reach.declares)), arms,
+        return Outcome(coordinate, ledgers, [*_sorted(errors), *ledger_errors(git, index, state, reach.ledgers, reach.ledgers.undo,
+                                                                         refreshed, reach.declares)], arms,
                        judged, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:

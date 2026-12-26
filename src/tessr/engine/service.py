@@ -2202,6 +2202,8 @@ def fitted_find(answer: dict[str, Any], outer: dict[str, Any] | None, measure: b
     fitting = finder.fitted(answer, outer["max_bytes"],
                             lambda payload: bounding.content_size({**payload, "engine_version": product_version()},
                                                                          measure))
+    if fitting is None and (fewer := bounding.fewer_names(answer)) is not None:
+        return fitted_find(fewer, outer, measure)
     if fitting is None:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
                    "the response less its stamp exceeds the byte bound with every hit but its first left out",
