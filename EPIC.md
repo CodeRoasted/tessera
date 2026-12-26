@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**. Its third verdict (021852a7) closed all but one value; that one is repaired and main 514e57c6 (#439) is merged, at 8261381e; before its judge since 13:50 UTC, on those two alone | `--next-lines` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**. Its third verdict closed all but one value; that one is repaired and #439 merged, at 8ef66c0e, before its judge since 13:50 UTC. #441 landed on main meanwhile and rewrote the same readers: that merge is at work on `--next-lines-main-2` | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -62,6 +62,12 @@ documents.
 - `recovery/clear.py`, `kb/export.py`, `kb/merge.py`: deletions, `--out` inside the tree, the path printed.
 
 ## Questions for the owner
+
+1. **Hold main until piece 7 lands?** Main received #439 and #441 while piece 7 was before its judge. Each met it: #439 in
+   ten files, #441 in the readers themselves, with 2,378 new lines in `src`. Each needs a merge, a reading and a judge
+   again, two to three hours each time.
+   - Recommendation: nothing else that touches `src/tessr` lands on main before piece 7 does. If something must, tell me
+     here before it lands.
 
 None is open. Decided (H27): the limit of 128,000 characters on a list of patterns, `include` and `exclude` of one
 storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
