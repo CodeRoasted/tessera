@@ -823,7 +823,7 @@ def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex, read:
         held = index.row_history(tip, registry.path, registry, cut)
         if held is not None:
             return list(held)
-        own, others = IN_FLIGHT.claim("row-history", [key])
+        own, others = IN_FLIGHT.claim("row-history", [key], lambda taken: index.get("row-history", taken) is not None)
         if own:
             break
         for running in others:

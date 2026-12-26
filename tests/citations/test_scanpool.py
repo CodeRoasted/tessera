@@ -26,7 +26,7 @@ from tessr.citations import scanpool
 from tessr.citations.identity import cpus
 from tessr.foundation import gitio
 from tessr.foundation.errors import TesseraError
-from tessr.registries.index import INDEX_DIR, DerivedIndex, canonical_json
+from tessr.registries.index import INDEX_DIR, DerivedIndex, InFlight, canonical_json
 
 FILES = 200
 RECORDS = ("citations", "scope")
@@ -308,6 +308,65 @@ def test_two_folds_of_one_history_at_once_read_each_version_once(world, monkeypa
     twice = sorted(count for count in reads.values() if count > 1)
     assert len(reads) >= VERSIONS and not twice, (f"{len(reads)} versions read, {len(twice)} of them more than once "
                                                   f"({twice}): the second fold did not join the first")
+
+
+def history(service) -> bytes:
+    from tessr.registries import entries
+
+    registry = next(registry for registry in service.desired().registries.values() if registry.is_file)
+    return canonical_json(gitio.serve(lambda: entries.keys_seen(
+        service.git, registry, service.git.resolve("HEAD"), service.index)))
+
+
+def address_tables(service) -> None:
+    gitio.serve(service.cold_scan)
+
+
+INTERLEAVED = {"citations": (fixture, table_of), "row-history": (versioned, history), "nodes": (versioned, address_tables)}
+
+
+@pytest.mark.parametrize("kind", INTERLEAVED)
+def test_a_read_that_ends_before_another_takes_its_records_leaves_it_none_to_derive(world, monkeypatch, kind):
+    """However two reads of one engine interleave (ADR-3.2): the second finds no record, the first ends, and only then the
+    second takes the record to derive."""
+    made, read = INTERLEAVED[kind]
+    repo = made(world)
+    cold(repo)
+    service = service_at(repo, 2)
+    writes: Counter = Counter()
+    put, claim = DerivedIndex.put, InFlight.claim
+    derived: Counter = Counter()
+    answers: list = []
+
+    def counted(self, named, key, value, decoded=None):
+        if named == kind:
+            writes[canonical_json(key)] += 1
+        put(self, named, key, value, decoded)
+
+    def late(self, named, *asked):
+        if named == kind and threading.current_thread() is second and not answers:
+            first = threading.Thread(target=lambda: answers.append(read(service)))
+            first.start()
+            first.join(120)
+            derived.update(writes)
+        return claim(self, named, *asked)
+
+    monkeypatch.setattr(DerivedIndex, "put", counted)
+    monkeypatch.setattr(InFlight, "claim", late)
+    second = threading.Thread(target=lambda: answers.append(read(service)))
+    second.start()
+    second.join(240)
+    assert not second.is_alive() and len(answers) == 2, "the second read gave no answer"
+    assert answers[0] == answers[1], "the two reads answer differently"
+    assert derived, "the first read derived nothing"
+    assert writes == derived, f"{len(writes - derived)} records of {len(derived)} were derived again"
+    cold(repo)
+    again = service_at(repo, 2)
+    third = threading.Thread(target=lambda: answers.append(read(again)), daemon=True)
+    third.start()
+    third.join(120)
+    assert not third.is_alive(), "a record that was found made is still held as one being made: a later read waits for ever"
+    assert answers[2] == answers[0]
 
 
 ORPHANED = """

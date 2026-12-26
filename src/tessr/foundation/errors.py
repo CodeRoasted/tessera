@@ -146,7 +146,9 @@ CATALOG: dict[str, Code] = {
     "E-CONVERGE-PATH": Code(
         EXIT_REFUSED,
         (
-         "A Registry's storage path exists as a file, or the folder cannot be created."),
+         "A Registry's storage path is taken: by a file, or by a folder where the Registry is one file; or its folder "
+         "cannot be made. Or the folder that git runs this clone's hooks from cannot be made, read or written, or a "
+         "hook in it cannot be read or is a folder."),
         "docs/user-guide/015-configuration.md#1-changing-it"),
     "E-ALLOC-MARK": Code(
         EXIT_REFUSED,

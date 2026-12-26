@@ -11,7 +11,6 @@ in any case and the rest in the case of an id, and one naming only public entrie
 
 from __future__ import annotations
 
-import os
 import importlib.util
 import json
 import re
@@ -163,8 +162,6 @@ def test_the_cut_drops_an_identity_table_its_declaration_lists_and_keeps_any_oth
 
 
 @pytest.mark.runs_scripts
-@pytest.mark.xfail(os.name == "nt", strict=True, raises=AssertionError, reason="tools/cut.py writes registries.toml through "
-                   "`write_text` with no `newline`, so with CRLF on Windows")
 def test_with_no_declaration_the_cut_is_the_commits_tree_byte_for_byte(world, tmp_path):
     # refs: AC-422
     """Its row, its field and its token of every registry included; what the commit does not hold is not in it."""
@@ -178,6 +175,18 @@ def test_with_no_declaration_the_cut_is_the_commits_tree_byte_for_byte(world, tm
     held_there = {path: run_bounded(["git", "cat-file", "blob", f"HEAD:{path}"], cwd=repo, capture_output=True).stdout
                   for path in paths}
     assert {path: (out / path).read_bytes() for path in paths} == held_there
+
+
+@pytest.mark.runs_scripts
+def test_a_declared_replacement_changes_its_text_and_no_other_byte_of_its_file(world, tmp_path):
+    # refs: AC-422
+    """A file whose lines end in CR LF keeps them."""
+    declared = DECLARATION + '[[replace]]\npath = "docs/readme.md"\nold = "ours"\nnew = "yours"\n'
+    repo = small(world, "cut-replaced", "# Readme\r\n\r\nIt is ours.\r\nAnd so on.\n", declared)
+    out = tmp_path / "public"
+    run = cut(repo, out, world.env)
+    assert run.returncode == 0, run.stderr
+    assert (out / "docs/readme.md").read_bytes() == b"# Readme\r\n\r\nIt is yours.\r\nAnd so on.\n"
 
 
 @pytest.mark.runs_scripts

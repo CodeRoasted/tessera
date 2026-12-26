@@ -4,9 +4,8 @@ directory; clones `a` and `b` are level with the remote unless a test says so.""
 
 from __future__ import annotations
 
-import re
 import os
-import sys
+import re
 from pathlib import Path
 
 import pytest
@@ -304,15 +303,16 @@ def takes(world, a: Path, key: str) -> None:
         assert mint(world, a, key, "fix login") == f"{TAKEN[key][0]}-1"
 
 
-def refused_after_a_plan_that_fetched_nothing(world, remote: Path, b: Path, ref: str, place: str) -> None:
+def refused_after_a_plan_that_fetched_nothing(world, remote: Path, b: Path, ref: str, place: str, listed: str = "") -> None:
     """`b` has not fetched since another clone took `place`: its adoption's plan judges the Ledger it names, the one last
-    fetched, and the act, which fetches, is refused (ADR-5.2)."""
+    fetched, and the act, which fetches, is refused (ADR-5.2). The plan prints `listed`, the name git lists `place` under
+    where a disk may hold it under another, as macOS composes a letter and its accent."""
     key, path = ref.rpartition("/")[2], place.partition("#")[0]
     viewed = world.git(b, "rev-parse", f"refs/tessera/fetched/origin/{key}")
     before, held_bytes, status = ledgers(world, remote), (b / path).read_bytes(), world.git(b, "status", "--porcelain")
     assert viewed != world.git(remote, "rev-parse", ref), "the premise: `b` is behind"
     planned = ok(world.tessr(b, "adopt", place, "--plan"), "the plan of a clone that is behind")
-    assert re.search(rf"^would adopt \S+\t{re.escape(place)}$", planned.out, re.M), planned.out
+    assert re.search(rf"^would adopt \S+\t{re.escape(listed or place)}$", planned.out, re.M), planned.out
     assert f"{key}: computed against ledger {viewed}" in planned.out.splitlines(), planned.out
     assert world.git(b, "rev-parse", f"refs/tessera/fetched/origin/{key}") == viewed, "the plan fetched"
     done = world.tessr(b, "adopt", place)
@@ -472,9 +472,7 @@ def test_two_files_of_one_commit_whose_paths_fold_alike_are_given_no_number(worl
     assert ledgers(world, remote) == before
 
 
-@pytest.mark.parametrize("paths", [FILES_ALIKE[0], pytest.param(FILES_ALIKE[1], marks=pytest.mark.xfail(
-    sys.platform == "darwin", strict=True, raises=AssertionError, reason="on macOS a name whose accent is a character of its "
-    "own is refused E-ADOPT-OUTSIDE as `ignored by git`, which it is not"))], ids=["case", "accents"])
+@pytest.mark.parametrize("paths", FILES_ALIKE, ids=["case", "accents"])
 def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number(world, paths):
     # refs: AC-626
     remote, a, b = two_clones(world)
@@ -482,7 +480,8 @@ def test_a_file_whose_path_folds_as_one_another_clone_adopted_is_given_no_number
     assert "adopted DEC-1\t" in ok(world.tessr(a, "adopt", paths[0]), "adopt").out
     before = ledgers(world, remote)
     write_lf(b / paths[1], "# Another document, of b\n")
-    refused_after_a_plan_that_fetched_nothing(world, remote, b, DEC, paths[1])
+    (listed,) = filter(None, world.git(b, "ls-files", "-z", "--others", "--", "docs/dec").split("\0"))
+    refused_after_a_plan_that_fetched_nothing(world, remote, b, DEC, paths[1], listed)
     planned, done = world.tessr(b, "adopt", paths[1], "--plan"), world.tessr(b, "adopt", paths[1])
     for said in (planned, done):
         assert said.code == 1 and "error[E-ADOPT-KNOWN]: " in said.err and "DEC-1" in said.err, said.out + said.err

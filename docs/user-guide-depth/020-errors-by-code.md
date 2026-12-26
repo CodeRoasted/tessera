@@ -55,7 +55,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-HISTORY-NUMBER` | the first adoption's history read finds a number stated by one document, deleted, then stated by another (UGD-9); one finding per number, ascending, then the `history:` line naming the Horizon that clears them all | 1 |
 | `E-HISTORY-REUSED` | `registries.<key>.reused` names for a number a commit that deletes no file stating it, or no first-parent commit of the Default branch; or `tessr setup declare --reused` names a number the history read gives to one document; location = `.tessera/registries.toml#registries.<key>.reused.<n>`, or the id given | 1 |
 | `E-CONVERGE-DUPLICATE` | two adopted files carry the same number (UGD-2) | 1 |
-| `E-CONVERGE-PATH` | a storage path exists as a file, or cannot be created | 1 |
+| `E-CONVERGE-PATH` | a storage path is taken, by a file, or by a folder where the Registry is one file; or its folder cannot be made; or the folder that git runs this clone's hooks from cannot be made, read or written, or a hook in it cannot be read or is a folder, location = that folder | 1 |
 | `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1), or states 0, which is no id's number; location = the path | 1 |
 | `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
 | `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |

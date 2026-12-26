@@ -2434,13 +2434,27 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
 
 def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Colour) -> int:
     """A clear's answer printed, after the clone's last part once it applied (ADR-13): the engine stopped, then
-    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted."""
+    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted. The clear has landed by then, so where that folder
+    cannot be deleted the answer, each Ledger's way back in it, is printed all the same, its `runtime` null, and a notice
+    on standard error names the folder; the exit stays the clear's."""
+    kept = None
     if "error" not in payload and not payload["plan"] and payload["runtime"] is not None:
-        from ..foundation.runtime import remove_tree
+        from ..foundation.runtime import remove_tree, said
 
-        client.request("POST", "/v1/shutdown", None, start=False)
-        remove_tree(Path(payload["runtime"]))
-    return _print(payload, "setup clear", as_json, colour)
+        folder = payload["runtime"]
+        try:
+            client.request("POST", "/v1/shutdown", None, start=False)
+            remove_tree(Path(folder))
+        except (OSError, TesseraError) as refusal:
+            why = said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].message
+            kept = (f"tessr: {colour.err.notice('clear')}: {escaped(folder)} could not be deleted: {why}\n"
+                    f"{colour.err.next('once this account can delete it, delete what is left: tessr setup clear --plan', '  ')}")
+            payload = {**payload, "runtime": None}
+    code = _print(payload, "setup clear", as_json, colour)
+    if kept is not None:
+        sys.stdout.flush()
+        print(kept, file=sys.stderr)
+    return code
 
 
 def _declared_again(payload: dict[str, Any]) -> list[str]:
@@ -2602,14 +2616,24 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 
 def _path_from_cwd(path: str, worktree: Path) -> str:
-    """A command-line path, relative to the current directory, as a path relative to the repository root; a path on
-    another drive than the repository's (Windows) is a usage error."""
+    """A command-line path, relative to the current directory, as git names it, relative to the repository root
+    (`_as_listed`); a path on another drive than the repository's (Windows) is a usage error."""
     try:
         relative = os.path.relpath(os.path.abspath(path), worktree)
     except ValueError:
         raise fail("E-CLI-USAGE", path, "the path is on another drive than the repository",
                    f"a path inside {worktree.as_posix()}", path, "name a path inside the repository's working tree") from None
-    return PurePosixPath(*Path(relative).parts).as_posix() if relative != "." else ""
+    if Path(relative).parts[:1] == (os.pardir,):
+        from ..foundation.listedname import spelled_below
+        relative = spelled_below(worktree, os.path.abspath(path)) or relative
+    return _as_listed(PurePosixPath(*Path(relative).parts).as_posix(), worktree) if relative != "." else ""
+
+
+def _as_listed(path: str, worktree: Path) -> str:
+    """`path`, a file, a folder or a row's Locator typed from the repository root, its file under the name git lists."""
+    from ..foundation.listedname import listed_name
+    file, mark, row = (path, "", "") if os.path.lexists(worktree / path) else path.partition("#")
+    return listed_name(Git(worktree), file) + mark + row
 
 
 def _configured(payload: dict[str, Any]) -> str:
@@ -3737,13 +3761,13 @@ def _stamp(coordinate: dict[str, Any]) -> str:
 
 
 def _path_from_root(path: str, worktree: Path) -> str:
-    """A `--propose` path as the repository names it: kept as written when relative (relative to the repository
-    root), made relative to the root when it is an absolute path inside the working tree."""
+    """A `--propose` path as git names it (`_as_listed`): from the repository root when relative, made relative to it
+    when it is an absolute path inside the working tree."""
     if not os.path.isabs(path):
-        return path
+        return _as_listed(path, worktree)
     resolved = Path(os.path.normpath(path))
     try:
-        return resolved.relative_to(worktree.resolve()).as_posix()
+        return _as_listed(resolved.relative_to(worktree.resolve()).as_posix(), worktree)
     except ValueError:
         return path
 
@@ -5400,17 +5424,18 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
         return None
     from ..foundation import ownfiles
 
-    try:
-        script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
-    except ownfiles.LeadsOut:
-        return None
+    script = ownfiles.configured(worktree, worktree / ownfiles.GIT, hook)
     return UNTOLD if script is not None and script.startswith(b"#!/bin/sh\n# Tessera pre-commit hook") else None
 
 
 def _notice_hook(command: str, args: argparse.Namespace, payload: dict[str, Any], worktree: Path,
                  colour: _Colour) -> None:
-    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it."""
-    said = _unhooked(command, args, payload, worktree)
+    """`notice[hook]` on standard error, after standard output is flushed, when `_unhooked` says this run names it. The
+    command has done its work: a hook or a clone that cannot be read gives no notice, and never another exit."""
+    try:
+        said = _unhooked(command, args, payload, worktree)
+    except (OSError, TesseraError):
+        return
     if said is not None:
         sys.stdout.flush()
         print(_hook_notice(said, colour.err), file=sys.stderr)

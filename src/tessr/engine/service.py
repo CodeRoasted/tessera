@@ -65,7 +65,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, 
                                  declaration, escaped, fail, operand, from_folder, quoted, sent)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
-from ..foundation import objectview, ownfiles
+from ..foundation import hooksfolder, objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
 from ..foundation.runtime import Runtime, Unwritten, read_regular, regular, said, write_atomic
 from ..foundation.runtime import write_new as _write_new
@@ -4160,8 +4160,10 @@ class Service:
         also listed under `lost`, `{"path", "line", "runs"}`, the line the door's notice names and the command it runs,
         from which alone the door prints that notice; one whose gate line ends it before the commands below, in the same
         shape, under `stops`; one git cannot run as written, under `crlf`. It refuses no hook that it finds, only a link
-        that leads one, or the configuration, out of the clone, before it writes any: it wrote what it may. Then the lines
-        of Tessera's in git's own fetch
+        that leads one, or the configuration, out of the clone, and a folder that cannot be made (`_allow_hooks`), before
+        it writes any: it wrote what it may. Every hook is read before one is written, so a hook that the account may not
+        read, and a folder at a hook's name, are refused before any too (`hooksfolder.refusing`). Then the lines of
+        Tessera's in git's own fetch
         configuration (`_fetch_lines`, ADR-2.2), under `fetch`, and, when the view then holds no Ledger of a Registry the
         working tree's configuration declares, `next`, the fetch that brings them. Under `plan` (`init --plan`,
         ADR-26.2.24.3) it writes nothing and answers what it would write, `changed` as the run would set it."""
@@ -4171,10 +4173,14 @@ class Service:
         stops: list[dict[str, Any]] = []
         crlf: list[str] = []
         self._allow_hooks()
+        found: list[tuple[str, Path, bytes | None]] = []
         for hook in HOOKS:
-            path = self._hook_path(hook)
-            before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
-            shown = path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
+            path = hooksfolder.hook_path(self.git, hook)
+            with hooksfolder.refusing(self.worktree, path.parent):
+                hooksfolder.replaceable(path)
+                found.append((hook, path, ownfiles.configured(self.worktree, self.git.git_dir(), path)))
+        for hook, path, before in found:
+            shown = hooksfolder.shown(self.worktree, path)
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
                 if gate.recognised:
@@ -4188,8 +4194,9 @@ class Service:
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                write_atomic(path, script, mode=0o755)
+                with hooksfolder.refusing(self.worktree, path.parent):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    write_atomic(path, script, mode=0o755)
             hooks.append({"path": shown, "changed": before != script})
         fetch, unfetched = self._fetch_lines(plan)
         return {"hooks": hooks, **({"plan": True} if plan else {}), **({"foreign": foreign} if foreign else {}),
@@ -4201,7 +4208,10 @@ class Service:
         """What `hooks_install` refuses, for it and for each act that writes a file before it."""
         ownfiles.allow(self.worktree, REGISTRIES_FILE)
         for hook in HOOKS:
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), self._hook_path(hook)))
+            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), hooksfolder.hook_path(self.git, hook)))
+        folder = hooksfolder.hook_path(self.git, HOOKS[0]).parent
+        with hooksfolder.refusing(self.worktree, folder):
+            hooksfolder.makeable(folder)
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
@@ -4222,18 +4232,13 @@ class Service:
         view = self.allocator(state).fetched_view()
         return repair.to_json(), any(key not in view for key in state.ledger_keys())
 
-    def _hook_path(self, hook: str) -> Path:
-        """Where git runs `hook` from in this clone: under `git rev-parse --git-path hooks`."""
-        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
-        return (folder if folder.is_absolute() else self.worktree / folder) / hook
-
     def _hooked(self) -> bool:
         """Whether this clone's `pre-commit` hook runs the gate: one Tessera wrote (ADR-26.2.11's marker), or another
         that carries its verdict (`_gate`). One that a link leads out of the clone does not: `tessr setup hooks`, which
-        this answer names, refuses it."""
+        this answer names, refuses it, as it refuses a folder that the account may not read."""
         try:
-            script = ownfiles.configured(self.worktree, self.git.git_dir(), self._hook_path(HOOKS[0]))
-        except ownfiles.LeadsOut:
+            script = ownfiles.configured(self.worktree, self.git.git_dir(), hooksfolder.hook_path(self.git, HOOKS[0]))
+        except (ownfiles.LeadsOut, PermissionError):
             return False
         return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised
 
@@ -4881,7 +4886,7 @@ class Service:
                 if self.index.get("nodes", key) is None and key not in keys:
                     jobs.append((str(len(keys)), (data, entry.entry_id, registry.form, registry.slugs, row)))
                     keys.append(key)
-        positions, _ = IN_FLIGHT.claim("nodes", keys)
+        positions, _ = IN_FLIGHT.claim("nodes", keys, lambda taken: self.index.get("nodes", taken) is not None)
         pending = {jobs[at][0]: keys[at] for at in positions}
         try:
             for name, value in scanpool.POOL.derive(scanpool._nodes_chunk, None, [jobs[at] for at in positions]):
@@ -5470,7 +5475,9 @@ class Service:
             except TesseraError as exc:
                 outcomes[index] = exc
         if any(isinstance(outcome, dict) for outcome in outcomes):
-            noticed = ledger.floor_notices(self.allocator(state).floor_refs())
+            noticed: dict[str, Any] = {}
+            with contextlib.suppress(TesseraError):  # the numbers are given: a notice that cannot be read takes none back
+                noticed = ledger.floor_notices(self.allocator(state).floor_refs())
             outcomes = [{**outcome, **noticed} if isinstance(outcome, dict) else outcome for outcome in outcomes]
         return outcomes
 
@@ -6533,7 +6540,7 @@ class Service:
             if directory.exists() and not directory.is_dir():
                 raise fail("E-CONVERGE-PATH", reg.key, "the storage path cannot be a directory",
                            f"a directory at {reg.path}", "a file", "move that file away or change the storage path")
-            directory.mkdir(parents=True, exist_ok=True)
+            converge.make_storage(self.worktree, reg.key, reg.path)
             path = reg.repo_path(f"{entry_id}.md")
             if not _write_new(self.worktree / path, provisional_text(entry_id, title, reg)):
                 raise fail("E-MINT-EXISTS", path, "the provisional entry file already exists",
@@ -10207,6 +10214,7 @@ class Service:
             ("draft", lambda: self._draft(preset, plan, defaults, answers)), ("validate", self._validate_landed),
             ("converge", converged),
             ("hooks", lambda: self.hooks_install(plan)))
+        waiting: converge.Waiting | None = None
         for step, run in chain:
             try:
                 answer = run()
@@ -10220,12 +10228,13 @@ class Service:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code}
             except TesseraError as exc:
                 return {"steps": steps, "refused": step, "error": exc.to_json(), "exit": exc.exit_code, **exc.extra}
+            if step == "converge":
+                waiting = answer.pop("waiting", None)
             steps.append({"step": step, "answer": answer})
             if step == "draft" and (answer.get("plan") or answer["drafted"] or answer.get("nothing_declared")):
                 if answer["drafted"] and self._unlanded():
                     steps.append({"step": "hooks", "answer": self.hooks_install()})
                 return {"steps": steps, "next": answer.get("next")}
-        waiting = steps[2]["answer"].pop("waiting", None)
         if plan:
             creation = self._init_creation()
             return _noticed({"steps": steps, "next": None, **({"creation": creation} if creation is not None else {})},
