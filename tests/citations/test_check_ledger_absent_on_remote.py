@@ -64,7 +64,8 @@ def test_ac134_a_runs_own_fetch_that_finds_no_ledger_judges_it_as_its_initialisa
         f"the stamp names the run's fetch and the projection:\n  actual: {(stamp.fetched, stamp.ledgers)!r}\n{result.out}"
     with remote.count() as served:
         payload = world.tessr(clone, "check", "--tree", "default", "--json")
-    assert (payload.code, payload.json()["errors"], payload.json()["fetched"]) == (0, [], "run"), payload.out
+    assert (payload.code, payload.json()["errors"], payload.json()["fetched"], served) == (0, [], "earlier", [0]), \
+        f"the next run reads what that fetch answered (ADR-22.2.5), served {served}: {payload.out}"
 
 
 def test_ac134_after_the_runs_own_fetch_an_undecided_item_names_its_own_next_never_the_fetch(world):
@@ -149,7 +150,7 @@ def refusal(result) -> dict:
     return errors[0]
 
 
-def test_ac134_resolve_and_brief_fetch_once_and_read_the_projection(world):
+def test_ac134_resolve_fetches_and_brief_reads_the_projection_of_that_fetch(world):
     remote, clone = one_registry(world)
     with remote.count() as served:
         resolved = read(world, clone, "resolve", "ERC-20")
@@ -160,7 +161,7 @@ def test_ac134_resolve_and_brief_fetch_once_and_read_the_projection(world):
     assert resolved.json()["fetched"] == "run", resolved.out
     with remote.count() as served:
         briefed = read(world, clone, "brief", "ERC-20")
-    assert served == [1], f"brief fetches once, served {served}:\n{briefed.out}{briefed.err}"
+    assert (served, briefed.json()["fetched"]) == ([0], "earlier"), f"brief reads what that fetch answered (ADR-22.2.5), served {served}:\n{briefed.out}{briefed.err}"
     assert briefed.code == 0, f"exit {briefed.code}:\n{briefed.out}{briefed.err}"
     node = briefed.json()["node"]
     assert (node["address"], node["path"], node["title"]) == ("ERC-20", "ERCS/erc-20.md", "Token"), \
@@ -319,6 +320,7 @@ def test_ac134_a_debt_citation_of_a_number_the_projection_does_not_adopt_is_debt
     assert (judged.code, judged.err) == (0, ""), f"exit {judged.code}:\n{judged.out}{judged.err}"
     assert stamp_block(judged.out).ledgers == {"ercs": PROJECTED}, f"the projection decides:\n{judged.out}"
     listed = world.tessr(clone, "check", "--tree", "default", "--debt", "--json")
+    assert "debt" in listed.json(), f"a second run, which reads the first one's fetch, is judged: {listed.out}{listed.err}"
     debt = [(item["code"], item["location"].split(":")[0], item["found"]) for item in listed.json()["debt"]]
     assert listed.code == 0 and [(code, path) for code, path, _ in debt] == [("E-CITE-UNKNOWN", "ERCS/erc-721.md")], \
         f"ERC-791 is listed as debt:\n  actual: {debt!r}\n{listed.out}"

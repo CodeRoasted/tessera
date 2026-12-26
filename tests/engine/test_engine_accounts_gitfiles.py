@@ -4,6 +4,9 @@ the command for ever."""
 
 from __future__ import annotations
 
+import secrets
+from pathlib import Path
+
 import pytest
 
 from support.accounts import ROOT, Accounts, refused
@@ -93,12 +96,85 @@ def test_a_linked_worktree_whose_commondir_is_a_link_is_refused_to_root(two):
     refused(two.tessr(ROOT, tree, *CHECK), found=str(place))
 
 
-def test_no_line_of_root_s_file_but_the_one_git_quotes_is_shown_through_packed_refs(two):
+QUOTED = ("packed-refs", "shallow", "info/grafts", "objects/info/alternates")
+"""The files whose lines git's own words quote where it cannot read them, all of them for the last two."""
+READS = {"status": ("status",), "check": CHECK, "brief": ("brief", "DEC-1"), "commit": COMMIT}
+
+
+def borrowing(work: Work, folder: Path, leads: str) -> None:
+    """`folder`, a folder of objects of the user's, whose `info/alternates` holds the line `leads`."""
+    work.two.ok(work.user, "mkdir", "-p", str(folder / "info"))
+    work.two.write(work.user, folder / "info/alternates", f"{leads}\n")
+
+
+def is_refused_each(work: Work, place: Path) -> None:
+    for name, argv in READS.items():
+        said = work.asked(argv)
+        refused(said, found=str(place))
+        assert said.code == 2 and work.held() == [], f"{name}: {said}"
+
+
+def is_answered(work: Work) -> None:
+    for name, argv in READS.items():
+        said = work.asked(argv)
+        assert b"E-ENGINE-UNREACHABLE" not in said.err and b"E-GIT" not in said.err, f"the premise: {name} is answered: {said}"
+
+
+@pytest.mark.parametrize("place", QUOTED)
+def test_no_line_of_root_s_file_is_shown_through_what_git_quotes(two, place):
     # refs: AC-draft-6aa761-1
-    """Root's git follows that link itself and quotes the first line it cannot read, which ADR-3.2.2 states as a limit."""
     work = Work(two)
-    work.stands(".git/packed-refs", "a link")
-    for argv in (CHECK, COMMIT):
-        said = two.tessr(ROOT, work.clone, *argv, seconds=30)
-        assert said.code == 2 and set(work.shown(said)) <= {work.told[0]}, said
-    assert work.held() == []
+    is_answered(work)
+    work.stands(f".git/{place}", "a link")
+    is_refused_each(work, work.clone / ".git" / place)
+
+
+@pytest.mark.parametrize(("deep", "written"), [(1, "its path"), (1, "a relative path"), (2, "its path"), (4, "its path")])
+def test_no_line_is_shown_through_a_folder_that_the_alternates_name(two, deep, written):
+    # refs: AC-draft-6aa761-1
+    """The clone borrows from a folder, which borrows from the next, and the last one's `info/alternates` is the link. Git goes
+    from one to the next five times at most."""
+    work = Work(two)
+    folders = [work.clones / f"borrowed-{at}" / "objects" for at in range(1, deep + 1)]
+    for one, following in zip([work.clone / ".git/objects", *folders], [*folders, None]):
+        if following is not None:
+            borrowing(work, one, f"../../../{following.relative_to(work.clones)}" if written != "its path" else str(following))
+    two.ok(two.user, "mkdir", "-p", str(folders[-1] / "info"))
+    is_answered(work)
+    link = folders[-1] / "info/alternates"
+    two.ok(two.user, "ln", "-s", str(work.file), str(link))
+    is_refused_each(work, link)
+
+
+@pytest.mark.parametrize("place", QUOTED)
+def test_no_line_is_shown_through_what_git_quotes_in_a_scope_s_store(two, place):
+    # refs: AC-draft-6aa761-1
+    """The document `docs/notes.md` cites an Entry of the Scope, so `check` reads its store."""
+    lines, clone = [secrets.token_hex(16) for _ in range(3)], two.scoped(two.user)
+    file = two.root / "of-root/secret"
+    two.write(ROOT, file, "".join(f"{line}\n" for line in lines))
+    two.as_root("chmod", "0600", str(file))
+    stores = [store for store in two.stores(clone) if "/scopes/" in f"/{store}"]
+    assert stores, f"the premise: a Scope's store: {two.stores(clone)}"
+    two.trusts(clone, clone.parent / "clone.git", clone.parent / "pub.git", *(clone / ".git/tessera" / store for store in stores))
+    served = two.tessr(ROOT, clone, *CHECK)
+    assert b"E-ENGINE-UNREACHABLE" not in served.err and b"E-GIT" not in served.err, f"the premise: {served}"
+    two.kill_engines()
+    link = clone / ".git/tessera" / stores[0] / place
+    two.ok(two.user, "sh", "-c", 'mkdir -p "$(dirname "$1")" && rm -f "$1" && ln -s "$2" "$1"', "sh", str(link), str(file))
+    said = two.tessr(ROOT, clone, *CHECK, seconds=30)
+    assert not [line for line in lines if line.encode() in said.out + said.err], f"a line of root's file is shown: {said}"
+    refused(said, found=str(link))
+
+
+def test_a_clone_of_root_s_that_shares_its_objects_is_served(two):
+    # refs: AC-draft-6aa761-1
+    """`git clone --shared` writes an `objects/info/alternates` of its own."""
+    clone = two.clone(ROOT)
+    shared = clone.with_name("shared")
+    two.ok(ROOT, two.git_program, "clone", "-q", "--shared", str(clone), str(shared))
+    two.ok(ROOT, two.git_program, "remote", "set-url", "origin", f"file://{clone.with_name('clone.git')}", cwd=shared)
+    assert (shared / ".git/objects/info/alternates").is_file(), "the premise: it borrows"
+    for argv in (("system", "fetch"), ("status",), ("check",), ("brief", "DEC-1"), ("mint", "dec", "Next")):
+        said = two.tessr(ROOT, shared, *argv)
+        assert said.code == 0, f"{argv}: {said}"

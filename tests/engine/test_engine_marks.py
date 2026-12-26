@@ -74,6 +74,20 @@ def test_a_read_answers_and_moves_its_mark_while_a_fetch_is_held(world, holder, 
         assert said == made.read(*argv), f"the read's own answer, with no fetch held, is another: {said}"
 
 
+@pytest.mark.parametrize("command", [FETCH, MINT, SYNC], ids=["fetch", "mint", "sync"])
+def test_a_head_that_git_brought_is_marked_before_a_fetch_takes_it_away(world, command):
+    # refs: AC-draft-6aa761-1, ADR-2.2
+    """No read of `tessr`'s stands between git's fetch and the command, whose own fetch asks a remote that was set back."""
+    made = Marks(world)
+    before = made.heads()["dec"]
+    head = made.lands()
+    assert made.marks()["dec"] == before != head, "the premise: the mark is behind the view"
+    world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", before)
+    said = made.read(*command)
+    assert said.code != 0 and b"E-ALLOC-REGRESSION" in said.out + said.err, said
+    assert (made.marks()["dec"], made.heads()["dec"]) == (head, before), f"the mark, and no number granted: {said}"
+
+
 def test_a_read_answers_while_a_push_is_held(world):
     # refs: AC-draft-6aa761-1
     """A mint holds the serial queue beyond its fetch."""

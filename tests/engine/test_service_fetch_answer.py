@@ -112,7 +112,7 @@ def test_one_fetch_answers_every_read_of_another_environment(team):
     assert (team.card("two") or {}).get("title") == "Quay", "a hover in another environment"
     hints = [team.asks(name, "/v1/hint", {"text": "see DOC-2"})["items"] for name in ("one", "two")]
     assert hints[0] and hints[0] == hints[1], hints
-    for argv in (("check",), ("brief", "DOC-2"), ("resolve", "DOC-2")):
+    for argv in (("check",), ("brief", "DOC-2"), ("resolve", "DOC-2"), ("status", "doc")):
         said = team.runs("two", *argv)
         stamp = next(line for line in said.out.decode().splitlines() if line.startswith("stamp: "))
         assert said.code == 0 and stamp.endswith(EARLIER), f"{argv}: {said}"
@@ -246,6 +246,43 @@ exec "{real_git(team.world)}" "$@"
     finally:
         release.touch()
     assert ended(held) is not None
+
+
+# -- a plain git that takes a Ledger away -------------------------------------------------------------------------------
+
+LEDGERS = "+refs/tessera/alloc/*:refs/tessera/fetched/origin/*"
+
+
+@pytest.mark.parametrize("brought", ["the engine's fetch", "a plain git, then a read of tessr's"])
+def test_a_ledger_that_a_plain_prune_took_away_is_not_said_never_to_have_existed(team, brought):
+    # refs: AC-draft-6aa761-1, ADR-22.2.5
+    """The prune is from an empty repository at another address, so the engine sees no fetch of its remote. `DOC-3` is granted
+    in the Ledger alone."""
+    empty = team.world.root / "empty.git"
+    team.world.git(team.world.root, "init", "-q", "--bare", str(empty))
+    if brought == "the engine's fetch":
+        team.starts_the_ledgers()
+        assert team.runs("one", "system", "fetch").code == 0
+    else:
+        assert team.runs("one", "check").code == 0
+        assert "doc" in team.projected("one"), "the premise: the engine's fetch found no Ledger"
+        team.starts_the_ledgers()
+        team.world.git(team.clone, "fetch", "-q", str(team.remote), LEDGERS)
+        assert team.runs("one", "status").code == 0
+    assert team.projected("one") == {}, "the premise: the view holds the Ledgers"
+    team.world.git(team.clone, "fetch", "-q", "--prune", str(empty), LEDGERS)
+    assert team.world.git(team.clone, "for-each-ref", "refs/tessera/fetched/") == "", "the premise: the Ledgers are gone"
+    team.forgets_the_marks()
+    for name in ("one", "two"):
+        assert team.projected(name) == {}, f"{name}: a Ledger that was started is judged as one that was not"
+        assert team.card(name) is None
+        said = [team.asks(name, "/v1/brief", {"term": address, "tree": "worktree"}) for address in ("DOC-2", "DOC-3")]
+        assert not [one for one in said if "never allocated" in json.dumps(one)], f"{name}: {said}"
+        assert [one["error"]["code"] for one in said if "error" in one] == ["E-CHECK-LEDGER"] * 2, f"{name}: {said}"
+    before = team.gate.fetches("two")
+    said = team.runs("two", "check")
+    assert said.code == 0 and team.gate.fetches("two") == before + 1, f"the next check fetches: {said}{team.gate.calls()}"
+    assert team.projected("two") == {}
 
 
 # -- a read that a fetch crosses ----------------------------------------------------------------------------------------

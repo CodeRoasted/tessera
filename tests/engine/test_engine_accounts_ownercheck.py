@@ -225,21 +225,39 @@ def test_a_git_with_half_the_check_is_refused(two, version, opens):
     is_refused(said, git.program, f"git {version}, which opened another account's clone")
 
 
-@pytest.mark.parametrize("version", ["", "no word of it"])
+@pytest.mark.parametrize(("version", "named"), [("", "git of an unknown version"), ("no word of it", "git of an unknown version"),
+                                                ("git version next", "git next"), ("git version v2.43.0", "git v2.43.0")])
 @pytest.mark.parametrize("opens", ["every", "none"])
-def test_a_git_that_gives_no_version_is_tried(two, version, opens):
+def test_a_git_that_gives_no_version_is_tried(two, version, named, opens):
     # refs: AC-draft-6aa761-1
+    """What it gives can also be no number: it proves nothing either."""
     clone, git = two.clone(ROOT), Git(two, "nameless", version, opens)
     if opens == "none":
         serves(two, clone, git.path)
         return
     said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, PATH=git.path))
-    is_refused(said, git.program, "git of an unknown version, which opened another account's clone")
+    is_refused(said, git.program, f"{named}, which opened another account's clone")
+
+
+TRANSLATED = """if [ "${LC_ALL:-$LANG}" != C ] || [ -n "$LANGUAGE" ]; then
+case "$told: $* " in */tmp-0/*" rev-parse "*) echo "Schwerwiegend: Zweifelhafte Besitzrechte im Repository" >&2; exit 128;; esac; fi"""
+"""The trial's clones lie in root's temporary folder."""
+
+
+@pytest.mark.parametrize("way", ["a language", "git's own directory", "safe.directory in the environment", "git -c"])
+def test_root_is_served_with_a_git_that_has_the_check_whatever_the_command_s_variables(two, way):
+    # refs: AC-draft-6aa761-1
+    """The trial reads git's own words, and tries clones of its own: neither is this command's language or clone."""
+    clone, git = two.clone(ROOT), Git(two, "translated", opens="none", first=TRANSLATED)
+    env = {name: str(clone / ".git") if value == "the clone's" else value for name, value in ROUNDS[way].items()}
+    said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, PATH=git.path, **env))
+    assert said.code == 1 and b"DEC-999" in said.err, f"its own answer: {said}"
 
 
 UNCLEAR = {"fails with another text": 'case " $* " in *" rev-parse "*) echo "fatal: no memory" >&2; exit 128;; esac',
            "ends otherwise": 'case " $* " in *" rev-parse "*) echo "safe.directory" >&2; exit 1;; esac',
            "never ends": 'case " $* " in *" rev-parse "*) exec sleep 97.31;; esac',
+           "never ends, waiting for a program of its own": 'case " $* " in *" rev-parse "*) sleep 97.33; exit 0;; esac',
            "never tells its version": 'case " $* " in *" --version "*) exec sleep 97.32;; esac'}
 FORBIDDEN = """import os, sys
 def refuse(event, args):
@@ -268,7 +286,7 @@ def test_root_is_refused_where_the_trial_tells_nothing(two, why):
     if "never" not in why:
         return
     left = two.as_root("sh", "-c", 'ps -A -o command= | grep -cxF "$1" || :', "sh",
-                       f"sleep {'97.32' if 'version' in why else '97.31'}")
+                       f"sleep {'97.32' if 'version' in why else '97.33' if 'waiting' in why else '97.31'}")
     assert left == "0", f"a process of that git goes on: {left}"
 
 
@@ -285,7 +303,7 @@ def test_an_engine_that_serves_refuses_once_the_git_of_a_request_checks_no_owner
     program = two.program("wrapper/git", text if "wrapper" in change else f'exec "{before}" "$@"\n')
     env = two.environment(ROOT, PATH=first(two, program))
     serves(two, clone, env["PATH"])
-    engine = two.engines()
+    engine = two.serving(clone)
     asked = ("GET", "/v1/status")
     told = two.posted(ROOT, clone, *asked, env)
     assert "E-GIT-VERSION" not in told and '"registries"' in told, f"the premise: the engine serves: {told}"
@@ -295,7 +313,7 @@ def test_an_engine_that_serves_refuses_once_the_git_of_a_request_checks_no_owner
         two.as_root("sh", "-c", 'printf "%s\\n" "#!/bin/sh -p" "$1" > "$2.new" && chmod 0755 "$2.new" && mv "$2.new" "$2"', "sh",
                     f'exec "{after}" "$@"', str(program))
     told = two.posted(ROOT, clone, *asked, env)
-    assert two.engines() == engine, "the premise: the same engine answers"
+    assert two.serving(clone) == engine, "the premise: the same engine answers"
     assert "E-GIT-VERSION" in told and OPENED in told and '"registries"' not in told, told
     is_refused(two.tessr(ROOT, clone, "check", env=env), program)
 
