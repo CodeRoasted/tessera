@@ -3073,7 +3073,7 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     """A name notice (ADR-5.2), of `tessr status`, and of `check` and the hook after `tessr: `: a file of a `"named"`
     storage whose name starts with a number its template does not name, and the rename that makes it a record, then
     the adoption's plan there; advisory, never a finding."""
-    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=notice["path"], template=notice["template"],
+    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=escaped(notice["path"]), template=notice["template"],
                                                              held=name_holder(notice["holder"])),
             paint.next(notice["next"], "  ")]
 
@@ -3212,6 +3212,12 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append(f"undeclared ledger {escaped(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
+    declared_keys = {reg["registry"] for reg in payload["registries"]}
+    for copy in payload.get("copies", ()):
+        beyond = "" if copy["contained"] or not copy["of"] else (
+            f" at counter {copy['counter']}, which {escaped(wire.LEDGER_PREFIX + copy['of'])} does not contain")
+        lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {escaped(copy['ref'])}: it holds the "
+                     f"ledger of {escaped(copy['of']) or 'no key'}{beyond}")
     if "debt" in payload:
         lines.append(status_debt_line(payload["debt"]))
     lines.extend(text for notice in payload["notices"] for text in STATUS_NOTICES[notice["kind"]](notice, paint))
@@ -4091,6 +4097,12 @@ def _bound_line(verb: str, row: dict[str, Any]) -> str:
     return f"{verb} {', '.join(chr(34) + item['name'] + chr(34) for item in row['names'])} to {row['id']}"
 
 
+def _waiting_lines(payload: dict[str, Any]) -> list[str]:
+    """One line for each move that a sync leaves unrecorded, its plan included, until the file has another name."""
+    return [f"not recorded: the move of {entry_id}, which waits for a file name in UTF-8"
+            for entry_id in payload.get("waiting", ())]
+
+
 def _synced_text(payload: dict[str, Any]) -> str:
     """`tessr sync`'s lines after its fetch: each grant and what it rewrote, the stale rewrites, the relink
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
@@ -4115,6 +4127,7 @@ def _synced_text(payload: dict[str, Any]) -> str:
     lines.extend(f"recorded nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
                  for item in payload.get("refused", ()))
     lines.extend(f"recorded move {move['id']} {move['from']} -> {move['to']}" for move in payload["moves"])
+    lines.extend(_waiting_lines(payload))
     lines.extend(f"recorded removal {item['id']} (removed by {item['commit'][:12]})" for item in payload["removed"])
     lines.extend(f"deleted drafted line {_drafted_text(item['line'])} (recorded)" if "line" in item
                  else f"deleted relink line {item['id']} {item['path']} (recorded)" for item in payload["deleted_lines"])
@@ -4216,6 +4229,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     lines += [f"would record nothing in its registry: {item['code']} at {item['location']}: {item['message']}"
               for item in payload["refused"]]
     lines += [f"would record move {item['id']} {item['from']} -> {item['to']}" for item in payload["moves"]]
+    lines += _waiting_lines(payload)
     lines += [f"would record removal {item['id']}" for item in payload["removed"]]
     lines += [f"would delete drafted line {_drafted_text(item['line'])} (recorded)" if "line" in item
               else f"would delete relink line {item['id']}" for item in payload["deleted_lines"]]
@@ -4527,7 +4541,7 @@ def passed_lines(payload: dict[str, Any], paint: _Paint) -> list[str]:
                     "joins the last commit before those, which this lists: git log --oneline "
                     f"{head}; if all were, nothing is left to do")
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: {passed} passed over: {head[:12]}, a ledger head this clone "
-                     f"holds, records {them}, and {item['remote']}'s ledger does not\n{paint.next(then, '  ')}")
+                     f"holds, records {them}, and {item['remote'] or 'this clone'}'s ledger does not\n{paint.next(then, '  ')}")
     return lines
 
 
@@ -4688,7 +4702,7 @@ def _findings_summary(payload: dict[str, Any]) -> list[str]:
 
     def block(heading: str, counted: list[tuple[str, int]]) -> list[str]:
         width = max(len(str(count)) for _, count in counted)
-        return [heading, *(f"  {count:>{width}}  {name}" for name, count in counted)]
+        return [heading, *(f"  {count:>{width}}  {escaped(name)}" for name, count in counted)]
 
     lines = [*block("by code:", by_code), *block("by folder:", shown)]
     if rest:
@@ -5781,7 +5795,8 @@ def _run(argv: list[str] | None) -> int:
             return _pre_commit(client, colour, history=False)
         if command == "kb export":
             from ..kb.export import export
-            return export(args, _graph_read(client), *([_own_policy(client)] if args.policy == POLICY_FILE else []))
+            return export(args, _graph_read(client), _own_policy(client) if args.policy == POLICY_FILE else Path.read_bytes,
+                          _typed_line)
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)

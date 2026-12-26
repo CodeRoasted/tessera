@@ -168,7 +168,11 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   red-button contract (explicit, `--plan`, the Registry's name typed; `E-PURGE-CONFIRM`,
   `E-PURGE-MOVED`), and refuses a declared Registry (`E-PURGE-DECLARED`: withdraw it first, or
   `ledger reset` it). Its plan lists every row it forgets, active ones included (the undeclared Ledger that
-  still owns active numbers is exactly the case a human would otherwise repair by hand).
+  still owns active numbers is exactly the case a human would otherwise repair by hand). A copy of a Ledger under
+  another name (ADR-1.2) is the one ref that a person deletes by git: the purge of its name, a key or not, is
+  refused `E-ALLOC-REGRESSION` unless the Default branch declares that name, and its `next:` prints that deletion, since
+  a floor would state numbers that the copy never gave. A clear deletes a copy, counts its numbers as any Ledger's, and
+  prints no reset for its name.
 - **A purge refuses a declared Global registry as it refuses any declared Registry** (decided and
   built on 2026-11-27). The exact lines, for a Global registry of key `lexicon`:
 

@@ -20,6 +20,8 @@ ssh-keygen -Y sign -n tessera-kb -f <key> <view>.kb.manifest.json
 
 Section 2 does this in CI.
 
+Before the first file leaves your hands, read what a file still tells of what its view withholds (KBG-1.4.1).
+
 A file for your own use stays unsigned. Put it in a knowledge folder with a `trust.toml` that marks it trusted, by the
 file's whole name (KBG-2, section 1):
 

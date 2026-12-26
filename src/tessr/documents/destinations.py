@@ -43,7 +43,7 @@ def resolve(source: str, destination: str) -> Resolved | None:
     if SCHEME.match(destination) or destination.startswith("//"):
         return None
     written, has_fragment, fragment = destination.partition("#")
-    written = unquote(written.split("?", 1)[0], errors="replace")
+    written = unquote(written.split("?", 1)[0], errors="surrogateescape")
     decoded = unquote(fragment, errors="replace") if has_fragment else None
     if written == "":
         return Resolved(source, decoded)
