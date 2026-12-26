@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H27 and A7
+Orders read: up to H28 and A7
 
 # Epic: hostile files, for dev7
 
@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | its second judge's defects are repaired (`--writes-3`, 54a7dfb1), 129,000 more swaps with nothing outside; before its judge, on what changed alone | `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | refused by its second judge for two places left (`brief --list`, the editor's brief); small repair at work, its red tests written | `--names-tests`, `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | rebuilt; the test that reads the source found seven causes left; repair at work, then its judge | `--rewritten-tests`, `--rewritten-3` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: being carried onto main 51d66bde with its last repairs, documents and tests; then its judge | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -135,6 +135,8 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-Order A7: consolidate. `--join-2` holds pieces 2 and 4 (their tests together: 247 passed), the limit on lists and main
-d0713eb1. Judges, one at a time, on what changed alone: 5, then 6 and 7. Each piece closed joins there; then the commits
-grouped, one whole run, the owner's page.
+1. **Piece 7 lands first, alone (H28)**: `--next-lines`, from main 51d66bde. Not ready. When its judge closes it: commits
+   grouped, one whole run, its own page, and a line here for the pull request that the Product Owner opens.
+2. The rest (A7): `--join-2` holds pieces 2 and 4 (their tests together: 247 passed), the limit on lists and main
+   d0713eb1. Judges after piece 7's, one at a time, on what changed alone: 5, then 6. Then the commits grouped, one whole
+   run, the owner's page.
