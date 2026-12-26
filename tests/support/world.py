@@ -919,8 +919,8 @@ REWRITE_HOOK_NOTICE = "tessr: notice[hook]: this clone has no post-rewrite hook:
 
 
 UNREAD_NOTICE = "tessr: notice[unread]: "
-"""A file that Tessera failed to read, named on standard error by a read that went on without it. `check` prints none:
-it gives the failure as a finding."""
+"""A file that Tessera failed to read, named on standard error by a read that went on without it. `check` prints it of an
+older version alone: a file of the tree it judges is a finding."""
 
 
 NAME_NOTICE = "tessr: notice[name]: "
@@ -981,7 +981,7 @@ def _gate(argv: tuple[str, ...]) -> bool:
 def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     """AC-2: stderr holds only error-shaped lines, from `check` on the working tree its unfinished notices (AC-350), and
     from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2),
-    and from any other command the file it left unread; standard output prints no diagnostic but an error (a finding the
+    and from any command the file it left unread; standard output prints no diagnostic but an error (a finding the
     ignore list waives stays one, `ignored[E-...]`, AC-122), from `tessr status` its notices, and from `tessr check
     --tree staged` and the commit hook their draft, move, held-shape and sync notices, `CHECK_NOTICES` (AC-277, AC-28,
     AC-160, AC-288, AC-2: the notices of another verb, printed by no other command or tree,
@@ -1000,7 +1000,7 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
                 or argv[:1] == ("check",) and DEBT_GROWN.match(line)
                 or any(argv[:len(words)] == words for words in GIVING) and PASSED_OVER.match(line)
-                or argv[:1] != ("check",) and line.startswith(UNREAD_NOTICE)), \
+                or line.startswith(UNREAD_NOTICE)), \
             f"{told}: non-error diagnostic on stderr: {line!r}"
     allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
     for line in result.out.splitlines():
