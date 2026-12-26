@@ -786,7 +786,7 @@ class Allocator:
             listed = self.reread()
             self.accept(listed, own)
             if not self.state.local_mode:
-                self.runtime.fetch_answered(self.remote, address, self._tip)
+                self.runtime.fetch_answered(self.remote, address, self._tip, self._ledgers_of(listed))
             return listed
 
         heads = self._ledgers_of(self.fetched(brought))
@@ -1002,8 +1002,8 @@ class Allocator:
                 "--no-auto-maintenance", "--no-write-commit-graph", self.remote, *ledger.fetch_refspecs(self.remote))
             if result is None or result.returncode != 0:
                 return None
-            self.runtime.fetch_answered(self.remote, address, self.state.coordinate)
             listed = self.fetched_refs()
+            self.runtime.fetch_answered(self.remote, address, self.state.coordinate, self._ledgers_of(listed))
             refused = self.refusals(listed, self.runtime.high_water())
             if not refused:
                 try:

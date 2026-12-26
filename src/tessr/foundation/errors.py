@@ -1431,20 +1431,21 @@ class Diagnostic:
 
     def to_json(self) -> dict[str, Any]:
         """The wire shape; a location in a file of the judged tree, which starts with its `path`, written from the
-        folder of the request served (`from_folder`)."""
+        folder of the request served (`from_folder`). Each value is as the text of the error shows it (ADR-26.2.24.11)."""
         located = bool(self.path) and self.location.startswith(self.path)
         out: dict[str, Any] = {
             "code": self.code,
-            "location": from_folder(self.location) if located else self.location,
-            "message": self.message,
-            "expected": self.expected,
-            "found": self.found,
-            "next": self.next,
+            "location": visible(from_folder(self.location) if located else self.location),
+            "message": visible(self.message),
+            "expected": visible(self.expected),
+            "found": visible(one_line(self.found)),
+            "next": visible(self.next),
         }
         if self.suggestions:
-            out["suggestions"] = [dict(item) for item in self.suggestions]
+            out["suggestions"] = [{name: visible(value) if isinstance(value, str) else value for name, value in item.items()}
+                                  for item in self.suggestions]
         if self.after:
-            out["after"] = self.after
+            out["after"] = visible(self.after, lines=True)
         return out
 
     @staticmethod
@@ -1479,7 +1480,7 @@ class Diagnostic:
         for item in self.suggestions:
             if item["why"] != COMMAND_SUGGESTION:
                 shown = item.get("name") or item["address"]
-                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown) else f"  did you mean: {visible(shown)}")
+                lines.append(f"  did you mean: {command} {operand(shown)}" if command and plain(shown) and _ESCAPE.search(shown) is None else f"  did you mean: {visible(shown)}")
                 named = visible(_named(item))
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
@@ -1531,6 +1532,8 @@ def quoted(word: str) -> str:
 _UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
 """What no value may put in a line that Tessera composes (ADR-26.2.24.11): a control character, a separator of lines, a mark
 that turns the direction of the text, and a byte that is no UTF-8, as Python holds it."""
+_ESCAPE = re.compile(r"\\(?:[nrt]|x[0-9a-f]{2}|u[0-9a-f]{4})")
+"""An escape that `visible` writes: a command that holds one names another thing than the value."""
 _NAMED = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
 _HELD, _HELD_END = "\x00\ufdd0", "\ufdd1\x00"
 """Around a value of `_UNSEEN` in a command, from the place that writes the operand to the one that ends the line (`worded`)."""
@@ -1567,6 +1570,12 @@ def told(text: str) -> str:
 _PROSE = frozenset({"message", "found", "expected", "location"})
 
 
+def json_escaped(text: str) -> str:
+    """`text`, JSON as `json.dumps` wrote it: each character of `_UNSEEN`, which a string of it alone can hold, in JSON's own
+    escape, so that it parses to the same value and no terminal obeys it."""
+    return _UNSEEN.sub(lambda found: f"\\u{ord(found[0]):04x}", text)
+
+
 def ended(answer: Any, field: str = "") -> Any:
     """An answer whose every command that holds such a value is words, as each door gives it."""
     if isinstance(answer, str):
@@ -1599,8 +1608,8 @@ def plain(text: str) -> bool:
     return not isinstance(text, _Shown) and visible(text) == text
 
 
-def _shown(text: str, lines: bool) -> str:
-    seen = visible(worded(text), lines)
+def _shown(text: str, field: str = "") -> str:
+    seen = _seen(worded(text), field)
     if seen == text:
         return text
     shown = _Shown(seen)
@@ -1613,24 +1622,35 @@ def as_written(text: str) -> str:
     return text.of if isinstance(text, _Shown) else text
 
 
-_ON_ONE_LINE = frozenset({"path", "paths", "worktree", "log", "folder", "folders", "file", "files", "clone", "locator", "location",
-                          "target", "source", "name", "title", "remote", "branch", "url", "prefix", "key", "registry", "id", "address",
-                          "next", "apply", "command"})
-"""The fields of an answer that hold a path, a name, an address or a command."""
+_WRITTEN_LINES = frozenset({"text", "table_header", "bytes", "diff", "asks", "question", "questions", "prompt", "before", "after", "lead"})
+"""The fields of an answer that hold a text of several lines: a document's, a diff, a paragraph, or a question of Tessera's."""
+_TABBED = frozenset({"line", "lines", "moves", "drafted"})
+"""The fields of an answer that hold a line of the Moves file, whose own fields a tab parts."""
+_JOINED = "found"
+"""The field of a refusal that can hold git's words, whose lines are joined (`one_line`)."""
 
 
 _DOCUMENT = ("text", "table_header")
 """The fields of a brief's node that hold the text of its document."""
 
 
+def _seen(text: str, field: str) -> str:
+    """The value `text` of `field` as a text of Tessera's holds it: on one line, unless its field is named above."""
+    if field in _WRITTEN_LINES:
+        return visible(text, lines=True)
+    if field in _TABBED:
+        return _columns(text)
+    return visible(one_line(text) if field == _JOINED else text)
+
+
 def shown_answer(answer: Any, field: str = "") -> Any:
-    """An answer of the engine as its text is made of it: each string `visible`, on one line in a field that holds a path, a
-    name or a command. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
+    """An answer of the engine as its text is made of it: each string, whatever its field, as its line shows it (`_seen`), so a
+    field that nobody thought of opens no line. The text of a document that a brief shows is as it is written, and the JSON form prints the answer
     itself."""
     if isinstance(answer, str):
-        return answer if isinstance(answer, _Shown) else _shown(answer, field not in _ON_ONE_LINE)
+        return answer if isinstance(answer, _Shown) else _shown(answer, field)
     if isinstance(answer, dict):
-        shown = {_shown(key, False) if isinstance(key, str) else key: shown_answer(value, key) for key, value in answer.items()}
+        shown = {_shown(key) if isinstance(key, str) else key: shown_answer(value, key) for key, value in answer.items()}
         if field == "node":
             shown.update((key, answer[key]) for key in _DOCUMENT if key in answer)
         return shown

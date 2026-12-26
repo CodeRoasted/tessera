@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .errors import visible
+from .errors import shown_answer, visible
 from .wire import NAMED_CLONES, SEARCHED
 
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
@@ -263,6 +263,7 @@ def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None =
     match, no near miss and no unresolved span of a declared prefix, the note alone, so the agent learns of the spans
     of an undeclared prefix and the user sees nothing (ADR-22.2). A partial answer, `partial` its reason, always has
     both, with no item too (ADR-22.2.4)."""
+    items, clone = shown_answer(items), None if clone is None else visible(clone)
     context = {"hookSpecificOutput": {"hookEventName": EVENT,
                                       "additionalContext": note(items, not_shown, clone, partial)}}
     if partial is None and all(item.get("class") == UNRESOLVED for item in items) and not declared_unresolved(items):
@@ -363,5 +364,6 @@ def _fetching_note(remote: str) -> str:
 def fetching_output(remote: str) -> dict[str, Any]:
     """Claude Code's `SessionStart` answer in a clone whose session's fetch the engine queued (ADR-22.2.5): one note
     for the agent and one notice for the user, the remote by its name cut at `REMOTE_BYTES`, never its URL."""
+    remote = visible(remote)
     return {"systemMessage": f"tessr: fetching this clone's ledgers from {cut_title(remote, REMOTE_BYTES)[0]}",
             "hookSpecificOutput": {"hookEventName": SESSION_EVENT, "additionalContext": _fetching_note(remote)}}

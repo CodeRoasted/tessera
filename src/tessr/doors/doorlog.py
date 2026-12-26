@@ -25,7 +25,7 @@ from typing import Any, Callable, NoReturn
 
 from .. import product_version, quantity
 from ..foundation import denied, cloneowner
-from ..foundation.errors import TesseraError, visible
+from ..foundation.errors import TesseraError, json_escaped, visible
 from ..foundation.gitio import Git
 from ..foundation.lock import exclusive, open_lock
 from ..foundation.logstamp import stamp
@@ -50,13 +50,13 @@ PIPE_READ = 4096
 
 def quoted(value: object) -> str:
     """A value the client chose, as a JSON string (or JSON value), so that no control character in it starts a line."""
-    return json.dumps(value, ensure_ascii=False)
+    return json_escaped(json.dumps(value, ensure_ascii=False))
 
 
 def bare(text: str) -> str:
     """`text` as it reads when it holds no control character, else as a JSON string: a path or a method the client's
     message carries, written as the person knows it while it cannot break a line."""
-    return visible(quoted(text)) if "\t" in text or visible(text) != text else text
+    return quoted(text) if "\t" in text or visible(text) != text else text
 
 
 def milliseconds(seconds: float) -> int:
@@ -73,7 +73,7 @@ def _of_clone(cwd: Path) -> tuple[Path, Path] | None:
     if is_root():
         return cloneowner.found(cwd)
     found = Git(cwd).run("rev-parse", "--absolute-git-dir", "--show-toplevel")
-    lines = found.text.splitlines() if found.returncode == 0 else []
+    lines = found.lines if found.returncode == 0 else []
     return (Path(lines[1]), Path(lines[0])) if len(lines) == 2 else None
 
 

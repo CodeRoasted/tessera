@@ -262,7 +262,7 @@ def _borrowed(folder: str) -> list[str]:
 
 
 def _lines_of(read: bytes) -> list[str]:
-    return [os.fsdecode(line) for line in read.splitlines() if line and not line.startswith(b"#")]
+    return [os.fsdecode(line) for line in read.split(b"\n") if line and not line.startswith(b"#")]
 
 
 def _lacking(git: Git, commits: Collection[str]) -> dict[str, frozenset[str]]:

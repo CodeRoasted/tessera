@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..config.config import DesiredState
-from ..foundation.errors import operand
+from ..foundation.errors import operand, visible
 from ..foundation.gitio import Git, stripped
 from . import ledger, moves
 from .forks import holder_next
@@ -81,9 +81,9 @@ def question(git: Git, state: DesiredState, absent: Sequence[Absent]) -> str:
     held = f"the {'ledgers' if several else 'ledger'} of {keys}, which this clone saw up to {last}"
     again = f"Put {'them' if several else 'it'} back as this clone saw {'them' if several else 'it'}?"
     if state.local_mode:
-        return f"this clone no longer holds {held}. {again} If a later number was given, {reset}. {ANSWERS}"
+        return visible(f"this clone no longer holds {held}. {again} If a later number was given, {reset}. {ANSWERS}")
     url = stripped(git.check("remote", "get-url", "--", state.remote).text.strip())
-    return (f"{state.remote} ({url}) no longer holds {held}. {again} Answer no in a fork or a copy, or where another "
+    return visible(f"{state.remote} ({url}) no longer holds {held}. {again} Answer no in a fork or a copy, or where another "
             f"clone saw a later number, as {ASKS} --plan prints it there: put it back from that clone. If the clone that "
             f"saw the last number is gone, {reset}. {ANSWERS}")
 

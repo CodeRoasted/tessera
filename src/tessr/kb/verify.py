@@ -27,7 +27,7 @@ from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any
 from .export import sidecar
 from .refusal import refused
 from .trust import Trust, load, publisher, stale, vouched
-from ..foundation.errors import visible
+from ..foundation.errors import json_escaped, shown_answer, visible
 
 
 def signature_path(file: Path) -> Path:
@@ -77,8 +77,8 @@ def verify(args: argparse.Namespace) -> int:
     of_folder = trust is not None and file.resolve().parent == Path(args.trust).resolve().parent
     if isinstance(held, Merged):
         record = merged_record(args.file, held, trust, file.name if of_folder else None)
-        sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else visible(merged_text(record), lines=True))
+        sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                         else visible(merged_text(shown_answer(record)), lines=True))
         return 0
     stamp = held.manifest.get("stamp") if isinstance(held.manifest.get("stamp"), dict) else {}
     named = None
@@ -101,8 +101,8 @@ def verify(args: argparse.Namespace) -> int:
               "format": held.manifest["format"], "requires": held.manifest["requires"],
               "commit": stamp.get("commit"), "committed": stamp.get("committed"), "view": stamp.get("view"),
               "publisher": named}
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else visible(record_text(record), lines=True))
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                     else visible(record_text(shown_answer(record)), lines=True))
     return 0
 
 

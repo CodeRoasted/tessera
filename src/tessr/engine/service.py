@@ -807,11 +807,12 @@ class _Answers:
         """Each question a default answered, as a terminal would ask it, in order: what `init --plan` shows."""
 
     def ask(self, prompt: str, default: str | None, problem: Callable[[str], str | None],
-            before: str | None = None, after: tuple[str, ...] = ()) -> str:
-        """The answer to `prompt`: under every default, `default`; else the next answer given, trimmed, `default`
+            before: str | None = None, after: tuple[str, ...] = (), listed: Iterable[str] = ()) -> str:
+        """The answer to `prompt`, `listed` the lines below it: under every default, `default`; else the next answer given, trimmed, `default`
         for an empty one (the empty string where the question has none), which `problem` refuses with its reason or
         takes (None). With no answer left, or the next one refused, the question is asked (`_Asking`, with the lines
         `before` and `after` it) and the answers after it are dropped."""
+        prompt = "\n".join(map(visible, (prompt, *listed)))
         if self.given is None and default is not None:
             self.taken.append(prompt)
             return default
@@ -2634,12 +2635,15 @@ class Service:
         a Ledger of `state` that `refs` lacks and still stands (`Runtime.answered`), a state read with no default branch
         located included, whose coordinate is none of a default branch's. A view that shows a fetch and lacks none has
         nothing to answer for: git is not asked for the address, nor where no fetch answered."""
-        if (state.local_mode or answer.remote is None
-                or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys())):
+        if state.local_mode or answer.remote is None:
+            return False
+        self.runtime.ledgers_met(answer, refs)
+        lacking = set(state.ledger_keys()) - refs.keys()
+        if checking.fetched(state, refs) and not lacking or lacking & set(answer.ledgers):
             return False
         return (answer.holds(state.remote, self.git.fetch_address(state.remote),
                              state.coordinate if state.default_branch else None)
-                and self.runtime.answered == answer)
+                and answer.stands(self.runtime.answered))
 
     def _answered_view(self, state: DesiredState) -> checking.LedgerView:
         """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the clone's last fetch answers for
@@ -5340,7 +5344,7 @@ class Service:
             listed = allocator.put_back(gone, lambda: allocator.fetched(accepted))
             gone = tuple(item for item in gone if listed.get(allocator.view_ref(item.registry)) == item.head)
         tip = self.git.resolve(_tracking(remote, branch)) if branch else None
-        self.runtime.fetch_answered(remote, address, tip)
+        self.runtime.fetch_answered(remote, address, tip, allocator.local_view(listed))
         self.pauses.end("lazy fetch")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         return FetchRead(remote, branch, held, now, tracked, tip, repaired, gone)
@@ -8778,7 +8782,7 @@ class Service:
                 if self._cloned_empty(remote):
                     continue
                 record = self.git.run("symbolic-ref", "--quiet", head_ref(remote))
-                target = record.text.strip() if record.returncode == 0 else ""
+                target = record.name if record.returncode == 0 else ""
                 if not target.startswith(f"refs/remotes/{remote}/") or self.git.resolve(target) is None:
                     raise self._unlocated(remote)
                 targets.append((target[len("refs/remotes/"):], target))
@@ -11293,8 +11297,7 @@ class Service:
                 out.append((item.number, chosen[item.number]))
                 continue
             redirects = self._redirects(registry, item)
-            listed = "\n".join(f"  {at} {marked(registry.repo_path(locator), redirects)}"
-                               for at, locator in enumerate(item.locators, 1))
+            listed = [f"  {at} {marked(registry.repo_path(locator), redirects)}" for at, locator in enumerate(item.locators, 1)]
             count = len(item.locators)
 
             def problem(value: str, count: int = count) -> str | None:
@@ -11302,7 +11305,7 @@ class Service:
                     return None
                 return f"answer a number from 1 to {count}, or {declaring.NEITHER}"
             answer = answers.ask(f"{registry.path}: {count} files state {registry.entry_id(item.number)}. Which one "
-                                 f"is the record? [{declaring.NEITHER}]\n{listed}", declaring.NEITHER, problem)
+                                 f"is the record? [{declaring.NEITHER}]", declaring.NEITHER, problem, listed=listed)
             if answer.lower() != declaring.NEITHER:
                 out.append((item.number, item.locators[int(answer) - 1]))
         return tuple(out)
@@ -12003,7 +12006,7 @@ class Service:
             if owed.covered(unit, answered.patterns()):
                 continue
             answer = given.ask(wire.debt_question(words), wire.DEBT_ANSWER, wire.debt_answer_problem,
-                               "\n".join([*lines, stake]) if first else None, wire.debt_candidate_lines(words)).lower()
+                               "\n".join(map(visible, [*lines, stake])) if first else None, wire.debt_candidate_lines(words)).lower()
             first = False
             pattern = None
             if answer in (wire.HISTORY_ANSWER, wire.EXCLUDE_ANSWER):

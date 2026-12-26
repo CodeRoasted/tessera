@@ -799,7 +799,7 @@ class Landing:
 def landing(git: Git, tree: Tree, remote: str, branch: str) -> Landing:
     """The `Landing` of a split configuration change judged in `tree`."""
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-    checked_out = current.text.strip() if current.returncode == 0 else None
+    checked_out = current.name if current.returncode == 0 else None
     beneath = tree.commit if tree.kind in ("index", "worktree") and tree.commit is not None else None
     head = _flat(plain_config(git, beneath)[REGISTRIES_FILE]) if beneath is not None else {}
     return Landing(remote, branch, checked_out == branch, head)
@@ -4558,7 +4558,7 @@ def checked_out_branch(git: Git, state: DesiredState) -> str | None:
     detached: the branch a staged tree is judged on (`branch_of`), and the working tree's unfinished findings with it
     (ADR-8.2)."""
     named = git.run("symbolic-ref", "--quiet", "HEAD")
-    branch = named.text.strip().removeprefix("refs/heads/")
+    branch = named.name.removeprefix("refs/heads/")
     return branch if named.returncode == 0 and branch and branch != state.default_branch else None
 
 

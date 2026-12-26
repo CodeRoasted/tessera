@@ -16,7 +16,7 @@ from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation import clonefiles
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand, visible
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.opened import make_folder
 from . import ledger
@@ -1051,9 +1051,9 @@ def _unworded(git: Git, state: DesiredState, keys: list[str], asks: str) -> Wait
         return Waiting(refused, keys)
     url = "" if state.local_mode else f" ({stripped(git.check('remote', 'get-url', '--', state.remote).text.strip())})"
     there = "here" if state.local_mode else "there"
-    return Waiting(refused, keys, f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
+    return Waiting(refused, keys, visible(f"{where}{url} holds no ledger of {named}. Start their numbers {there}? Answer no in a "
                     "fork or a copy, or while a clone may hold a lost ledger: a new one gives its numbers again. Only the owner "
-                    "of these numbers answers: an agent stops and asks its user. [y/N]")
+                    "of these numbers answers: an agent stops and asks its user. [y/N]"))
 
 
 def _prefixes(state: DesiredState) -> dict[str, str]:

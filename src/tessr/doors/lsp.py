@@ -56,7 +56,7 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from .. import product_version, quantity
-from ..foundation.errors import TesseraError, fail, recorded, rendered, shown_answer
+from ..foundation.errors import TesseraError, fail, recorded, rendered, shown_answer, visible
 from ..foundation.gitio import Git
 from ..foundation.logstamp import trace
 from ..foundation.runtime import is_terminal
@@ -304,6 +304,7 @@ def _item(item: dict[str, Any], position: int, replace: dict[str, Any], uri: str
     `labelDetails.description`, its `labelDetails.detail` and `detail` saying each fact once, a retired one tagged
     deprecated, and in `data` what its resolve reads."""
     kind, label = item["kind"], item["label"]
+    written, item = item, shown_answer(item)
     if kind == STEM_ITEM:
         shown, detail = f" {item['title']}", f"{MARK} registry · {item['title']}"
     elif kind == "alias":
@@ -317,8 +318,8 @@ def _item(item: dict[str, Any], position: int, replace: dict[str, Any], uri: str
             else f"{MARK} · {label} · {item['state']}"
     out = {"label": label, "kind": ITEM_KINDS[kind],
            "labelDetails": {**({"detail": shown} if shown is not None else {}), "description": MARK},
-           "detail": detail, "sortText": f"{position:05d}", "filterText": item["insert"],
-           "textEdit": {"range": replace, "newText": item["insert"]}, "data": {"uri": uri, "label": label}}
+           "detail": detail, "sortText": f"{position:05d}", "filterText": written["insert"],
+           "textEdit": {"range": replace, "newText": written["insert"]}, "data": {"uri": uri, "label": label}}
     if item.get("retired"):
         out["tags"] = [DEPRECATED_TAG]
     return out
@@ -711,7 +712,7 @@ class Server:
         position = params.get("position")
         at = f":{position['line'] + 1}:{position['character'] + 1}" if isinstance(position, dict) and \
             isinstance(position.get("line"), int) and isinstance(position.get("character"), int) else ""
-        return f"{named} {clone.as_posix()} {bare(path)}{at}"
+        return f"{named} {bare(clone.as_posix())} {bare(path)}{at}"
 
     def _respond(self, ident: Any, answer: dict[str, Any]) -> None:
         self._respond_all([(ident, answer)])
@@ -890,7 +891,7 @@ class Server:
     def _failure(self, clone: Path, error: ResponseError) -> None:
         """A failure of an engine, or of the client reaching it: recorded, and an `error` event of the clone."""
         self._record(FAILED, error)
-        self.log.event(f"error {clone.as_posix()}: {recorded(error.data)}", error=True)
+        self.log.event(f"error {bare(clone.as_posix())}: {recorded(error.data)}", error=True)
 
     def _engine_seen(self, clone: Path, client: Client) -> None:
         """The log's `engine` line, when the engine that answered a clone's client is not the one it last named: the
@@ -904,7 +905,7 @@ class Server:
                 return
             started = client.engines_started > (seen[1] if seen is not None else 0)
             self.engines[clone] = (pid, client.engines_started)
-        self.log.event(f"engine {clone.as_posix()}: {'started' if started else 'connected'}, pid {pid}")
+        self.log.event(f"engine {bare(clone.as_posix())}: {'started' if started else 'connected'}, pid {pid}")
 
     def read(self, clone: Path, path: str, body: dict[str, Any]) -> dict[str, Any] | None:
         """One of the five reads: the engine's answer, or None when it answers nothing (no configuration
@@ -931,7 +932,7 @@ class Server:
 
     def _prefixed(self, clone: Path, message: str) -> str:
         """A message about one clone, preceded by its path and a line break when more than one clone is served."""
-        return f"{clone}\n{message}" if len({*self.folder_clones(), *self.shown_clones()}) > 1 else message
+        return f"{visible(str(clone))}\n{message}" if len({*self.folder_clones(), *self.shown_clones()}) > 1 else message
 
     def _at(self, params: dict[str, Any]) -> tuple[Path, dict[str, Any]] | None:
         found = self.path_of(params["textDocument"]["uri"])
@@ -982,7 +983,7 @@ class Server:
             "textDocument/rename": self._rename, "textDocument/completion": self._completion,
         }
         if method not in handlers:
-            raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp does not serve {method}")
+            raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp does not serve {visible(str(method))}")
         found = self._at(params)
         return None if found is None else handlers[method](params, *found)
 
@@ -1185,7 +1186,7 @@ class Server:
         if not isinstance(params, dict):
             raise ResponseError(INVALID_REQUEST, "workspace/executeCommand takes an object of params")
         if params.get("command") != BRIEF_COMMAND:
-            raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp has no command {params.get('command')}")
+            raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp has no command {visible(str(params.get('command')))}")
         arguments = params.get("arguments") or []
         if _is_address(arguments):
             clone = self.sole_clone()
@@ -1257,7 +1258,7 @@ class Server:
         if isinstance(error, dict):
             with self.state_lock:
                 method = self.asked.get(message.get("id"), "an unknown request")
-            self.log.event(f"client refused {method}: {error.get('message')}")
+            self.log.event(f"client refused {method}: {visible(str(error.get('message')))}")
 
     def git_dirs_of(self, clone: Path) -> tuple[Path, Path]:
         """A clone's own git directory and its common one, as git names them (`rev-parse --absolute-git-dir
@@ -1429,14 +1430,14 @@ class Server:
                 outcome = self.engine(clone, "/v1/check", {"tree": "worktree", "changed": True, "index_file": None})
             except ResponseError as exc:
                 kind, codes = self.local.outcome or (FAILED, ",".join(sorted(_codes(exc.data))))
-                self.log.event(f"check {clone.as_posix()}: {outcome_text(kind, codes)}, "
+                self.log.event(f"check {bare(clone.as_posix())}: {outcome_text(kind, codes)}, "
                                f"{milliseconds(time.monotonic() - began)} ms")
                 self._failed(clone, exc)
                 return
             took = milliseconds(time.monotonic() - began)
             if took >= SLOW_MS:
                 found = len(outcome["errors"])
-                self.log.event(f"check {clone.as_posix()}: {quantity(found, 'finding', 'findings')}, {took} ms")
+                self.log.event(f"check {bare(clone.as_posix())}: {quantity(found, 'finding', 'findings')}, {took} ms")
             located = [(error, where, ERROR_SEVERITY) for error, where in zip(outcome["errors"], outcome["ranges"])]
             located += [(error, where, DEBT_SEVERITY)
                         for error, where in zip(outcome.get("debt", []), outcome.get("debt_ranges", []))]
@@ -1479,7 +1480,7 @@ def main() -> int:
         terminal = is_terminal(sys.stdin)
         cwd = Path.cwd()
         log, _ = DoorLog.opened(LSP_DOOR, cwd, terminal)
-        log.start(f"cwd {cwd.as_posix()}")
+        log.start(f"cwd {visible(cwd.as_posix())}")
         if terminal:
             log.notice(NOTICE)
         build_digest()  # the door's build, taken before its first message (a stale client)

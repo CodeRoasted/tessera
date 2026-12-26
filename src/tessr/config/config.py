@@ -1993,7 +1993,7 @@ def no_record(git: Git, remote: str) -> tuple[str, str]:
             if ref and ref != head_ref(remote)]
     if not held:
         checked_out = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-        own = operand(checked_out.text.strip()) if checked_out.returncode == 0 else "<branch>"
+        own = operand(checked_out.name) if checked_out.returncode == 0 else "<branch>"
         return (", and this clone holds no branch of it",
                 f"if the remote holds no branch yet: git push -u {operand(remote)} {own} && {set_head_next(remote)}; "
                 f"else: git fetch {operand(remote)} && {set_head_next(remote)}")
@@ -2216,7 +2216,7 @@ def recorded_head(git: Git, remote: str) -> str:
     it; an empty remote on a detached `HEAD` is refused so too."""
     ref = head_ref(remote)
     result = git.run("symbolic-ref", "--quiet", ref)
-    target = result.text.strip() if result.returncode == 0 else ""
+    target = result.name if result.returncode == 0 else ""
     prefix = f"refs/remotes/{remote}/"
     if target.startswith(prefix) and target != ref:
         branch = target[len(prefix):]
@@ -2295,7 +2295,7 @@ def tessera_to_commit(git: Git) -> bool:
 def checked_out(git: Git) -> str | None:
     """The branch checked out, None on a detached `HEAD`."""
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-    return current.text.strip() if current.returncode == 0 else None
+    return current.name if current.returncode == 0 else None
 
 
 def untracked_folders(git: Git, text: str, remote: str, branch: str) -> list[str]:
@@ -2381,7 +2381,7 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
             raise stale_record(remote, branch)
         absent = fail("E-CONFIG-SOURCE", ref, "the default branch is absent", "a commit", "nothing",
                       first_landing(git, remote, branch) or f"commit the configuration on {branch}")
-        unborn = git.run("symbolic-ref", "--quiet", "HEAD").text.strip() == ref and git.resolve("HEAD") is None
+        unborn = git.run("symbolic-ref", "--quiet", "HEAD").name == ref and git.resolve("HEAD") is None
         raise DesiredAbsent(absent.diagnostics[0], branch, None) if unborn else absent
     return ref, commit, branch, remote
 

@@ -45,7 +45,7 @@ from .refusal import refused
 from .trust import Trust, load, vouched
 from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError, visible
+from ..foundation.errors import TesseraError, json_escaped, shown_answer, visible
 from ..foundation.runtime import SIGNATURE_BYTES, TRUST_BYTES, read_knowledge
 
 OUT = "merged.kb.zip"
@@ -580,7 +580,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
     data = zipped(done.members)
     write(out, data)
     record = record_of(str(out), done, data)
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else visible(record_text(record), lines=True))
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                     else visible(record_text(shown_answer(record)), lines=True))
     return 0
 

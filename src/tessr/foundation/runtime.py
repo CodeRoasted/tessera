@@ -10,6 +10,7 @@ import stat
 import sys
 import threading
 import time
+from collections.abc import Iterable
 from contextlib import nullcontext, suppress
 from contextvars import ContextVar
 from pathlib import Path, PurePath
@@ -608,6 +609,7 @@ def _read_or_none(path: Path) -> bytes | None:
 
 
 _MARKS = threading.Lock()
+_ANSWERS = threading.Lock()
 """Held from the read of the High-water file to the write that follows from it, and never while a git runs (ADR-2.2): one
 engine serves a clone, and each of its environments has a `Runtime` of its own."""
 HIGH_WATER_FILE = "high-water.json"
@@ -658,11 +660,18 @@ class Answer(NamedTuple):
     remote: str | None = None
     address: str | None = None
     commit: str | None = None
+    ledgers: tuple[str, ...] = ()
+    """The Ledgers, in order, that the view held once that fetch had ended, or that a read met there since: it says of none
+    of them that it does not exist, whatever a plain `git fetch --prune` took from the view."""
 
     def holds(self, remote: str, address: str | None, commit: str | None) -> bool:
-        """Whether it answers for `remote` at `address` and a default branch at `commit`: a Ledger it did not bring does
+        """Whether it answers for `remote` at `address` and a default branch at `commit`: a Ledger it does not name does
         not exist yet. The remote's name counts too, since the clone holds one view per name."""
         return address is not None and (self.remote, self.address, self.commit) == (remote, address, commit)
+
+    def stands(self, now: Answer) -> bool:
+        """Whether `now`, the clone's answer at present, is still this one, whatever Ledger a read named since."""
+        return self._replace(ledgers=()) == now._replace(ledgers=())
 
 
 class Runtime:
@@ -859,16 +868,25 @@ class Runtime:
     def fetch_begins(self, remote: str, address: str | None) -> None:
         """A fetch of the ledgers of `remote`, at `address` (`Git.fetch_address`), None where that is not known, is about to
         begin: an answer it is not known to read again ends, since the view it stands for may change."""
-        if address is None or (remote, address) != (self._answered.remote, self._answered.address):
-            self._answered = Answer(self._answered.turn + 1)
+        with _ANSWERS:
+            if address is None or (remote, address) != (self._answered.remote, self._answered.address):
+                self._answered = Answer(self._answered.turn + 1)
 
-    def fetch_answered(self, remote: str, address: str | None, commit: str | None) -> None:
-        """The fetch that `fetch_begins` told of succeeded, read with the default branch at `commit`. Not kept without an
-        address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
+    def fetch_answered(self, remote: str, address: str | None, commit: str | None, ledgers: Iterable[str]) -> None:
+        """The fetch that `fetch_begins` told of succeeded, read with the default branch at `commit`, and left `ledgers` in
+        the view. Not kept without an address, nor once the request's reader has failed (ADR-29.2.2): one more fetch then answers."""
         from .gitio import failed  # gitio.py imports this module, so it is imported here
 
         if address is not None and not failed():
-            self._answered = Answer(self._answered.turn, remote, address, commit)
+            with _ANSWERS:
+                self._answered = Answer(self._answered.turn, remote, address, commit, tuple(sorted(ledgers)))
+
+    def ledgers_met(self, answer: Answer, ledgers: Iterable[str]) -> None:
+        """A read that took `answer` met `ledgers` in the view: the answer names them from here on."""
+        met = set(ledgers)
+        with _ANSWERS:
+            if self._answered.remote is not None and answer.stands(self._answered) and not met <= set(self._answered.ledgers):
+                self._answered = self._answered._replace(ledgers=tuple(sorted(met | set(self._answered.ledgers))))
 
     def has_fetched(self) -> bool:
         """Whether a fetch of the ledgers ever succeeded in this clone (ADR-8.2)."""

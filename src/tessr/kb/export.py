@@ -20,7 +20,7 @@ from .archive import members, zipped
 from .container import MANIFEST, TEXT, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
-from ..foundation.errors import literal, visible
+from ..foundation.errors import json_escaped, literal, shown_answer, visible
 from ..foundation.runtime import write_atomic
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -165,8 +165,8 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                        for name, data in files.items() if name != TEXT for start, _, token in named(data, result.tokens)]
     if args.plan:
         answer = plan(view, graph, result)
-        sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else visible(plan_text(answer), lines=True))
+        sys.stdout.write(json_escaped(json.dumps(answer, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                         else visible(plan_text(shown_answer(answer)), lines=True))
         return 0
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise refused("E-KB-TREE", args.tree, "a knowledge base file is exported at a commit", "a tree that names a "
@@ -204,6 +204,6 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
               "ledger_digest": the_stamp["ledger_digest"], "tessera_version": graph["engine_version"],
               "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
               "counts": json.loads(files[MANIFEST])["counts"]}
-    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                     else visible(record_text(record, sidecar(out)), lines=True))
+    sys.stdout.write(json_escaped(json.dumps(record, sort_keys=True, ensure_ascii=False)) + "\n" if args.json
+                     else visible(record_text(shown_answer(record), sidecar(out)), lines=True))
     return 0

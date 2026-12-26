@@ -355,7 +355,7 @@ class _Files:
 
     def _packed(self) -> Iterator[tuple[str, str]]:
         packed = clonefiles.held(self.common / "packed-refs") or b""
-        for line in packed.decode("utf-8", "surrogateescape").splitlines():
+        for line in packed.decode("utf-8", "surrogateescape").split("\n"):
             oid, _, name = line.partition(" ")
             yield oid, name
 
@@ -369,7 +369,7 @@ class _Reftable:
     """How many entries of a reflog one process is asked for."""
 
     def branch(self) -> str | None:
-        name = self.git.run("symbolic-ref", "--quiet", "HEAD").text.strip()
+        name = self.git.run("symbolic-ref", "--quiet", "HEAD").name
         return name if name.startswith(BRANCHES) else None
 
     def head(self, branch: str) -> str | None:

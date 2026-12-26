@@ -288,7 +288,7 @@ def brought(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str
         return f"git switch {operand(state.default_branch)} && {act}"
     merge = f"git merge --ff-only {operand(state.default_ref)} && {act}"
     current = git.run("symbolic-ref", "--quiet", "--short", "HEAD")
-    if current.returncode == 0 and current.text.strip() == state.default_branch:
+    if current.returncode == 0 and current.name == state.default_branch:
         return merge
     return f"git switch {operand(state.default_branch)} && {merge}"
 

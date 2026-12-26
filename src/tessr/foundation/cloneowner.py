@@ -20,7 +20,7 @@ from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
 _KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
-FOREIGN_REMOTE = "git refused a remote of this clone, whose repository another account owns"
+FOREIGN_REMOTE = "a remote of this clone is a repository that another account owns"
 OWN_REMOTE = "a remote that root owns, or one that root's own git configuration trusts"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
@@ -155,6 +155,46 @@ def enter(worktree: Path, git_dir: Path) -> None:
     _allowed(str(worktree), [(folder.path, folder.owner) for folder in folders] + _git_file(tree))
     _refuse_colon(folders)
     opened.hold(folders, own.owner)
+
+
+_QUOTED = ("packed-refs", "shallow", "info/grafts", "objects/info/alternates")
+"""The files of a git directory whose text git's words quote where it cannot read them, `commondir` beside them (`_shared`)."""
+_BORROWED = 5
+"""How many stores, each borrowed by the one before, git reads one after another."""
+
+
+def refuse_quoted(git_dir: Path) -> None:
+    """Root's command is refused where a link stands at a file of the git directory `git_dir` whose text git quotes, or one that
+    the clone's account may not read; and so for the list of stores of each store that it borrows from. Called before a git
+    that reads them."""
+    own = opened.open_folder(os.path.realpath(git_dir))
+    for folder in (own, *_shared(own)):
+        for name in _QUOTED:
+            told = _read_quoted(folder, name)
+            if name == _QUOTED[-1]:
+                _refuse_borrowed(f"{folder.path}/objects", told, own, _BORROWED)
+
+
+def _read_quoted(folder: Folder, name: str) -> bytes:
+    try:
+        with opened.spot_below(folder, f"{folder.path.rstrip('/')}/{name}") as at, opened.stream_at(at) as file:
+            return file.read()
+    except (FileNotFoundError, NotADirectoryError):
+        return b""
+
+
+def _refuse_borrowed(objects: str, told: bytes, clone: Folder, depth: int) -> None:
+    """The same for each store that `told`, the list of `objects`, names, as far as git follows them."""
+    for line in told.split(b"\n") if depth else ():
+        if not line or line.startswith(b"#"):
+            continue
+        path = os.path.realpath(os.path.join(objects, os.fsdecode(line).strip('"')))
+        try:
+            store = opened.open_folder(path)
+        except OSError:  # nothing there, which git passes over
+            continue
+        store.owner, store.group = clone.owner, clone.group
+        _refuse_borrowed(path, _read_quoted(store, "info/alternates"), clone, depth - 1)
 
 
 def open_tree(worktree: str) -> Folder | None:
@@ -292,7 +332,7 @@ def found(cwd: Path, checked: bool = False) -> tuple[Path, Path] | None:
                    "one that git finds from it", "the git directory of the working tree", "another one, or none",
                    "run it in the clone's working tree, with GIT_DIR and GIT_WORK_TREE unset")
     done = Git(tree, finding=True).run("rev-parse", "--show-toplevel", "--absolute-git-dir")
-    lines = os.fsdecode(done.stdout).splitlines() if done.returncode == 0 else []
+    lines = done.lines if done.returncode == 0 else []
     if len(lines) != 2:
         return None
     try:

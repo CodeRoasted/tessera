@@ -643,6 +643,11 @@ class Completed:
     def lines(self) -> list[str]:
         return named_lines(self.stdout)
 
+    @property
+    def name(self) -> str:
+        """The one ref or branch that git printed, whatever characters its name begins or ends with."""
+        return self.stdout.decode("utf-8", "surrogateescape").removesuffix("\n")
+
 
 NO_OUTPUT = "no output from git"
 SQUASHED = b"Squashed commit of the following:"
@@ -1231,6 +1236,7 @@ class Git:
         args = operands_marked(args)
         placed, env, folder = self._place(args)
         if opened.is_root():
+            self._refuse_quoted()
             self._refuse_remote(args, folder)
         path = env.get("PATH")
         program, env = started_by(path, args, env)
@@ -1248,6 +1254,24 @@ class Git:
             except OSError as exc:
                 raise SpawnRefused(exc) from exc
         return proc
+
+    def _refuse_quoted(self) -> None:
+        """Refuse root's git that would read, and quote, a file of its git directory which leads elsewhere, before it starts:
+        looked at once per request (`cloneowner.refuse_quoted`)."""
+        from . import cloneowner  # root's alone
+
+        def looked() -> bool:
+            place = None if self._of_scope else cloneowner.nearest(Path(self.worktree))
+            if place is not None or self._of_scope:
+                cloneowner.refuse_quoted(Path(self.worktree) if place is None else place.git_dir)
+            return True
+
+        try:
+            remembered(("quoted", str(self.worktree), self._of_scope), looked)
+        except TesseraError as refusal:
+            raise refused_read(refusal) from None
+        except OSError:  # no git directory there, or none that opens: git says which
+            return
 
     def _refuse_remote(self, args: tuple[str, ...], folder: str) -> None:
         """Refuse root's git that would contact a repository of this machine that another account holds (`remoteowner`), as
@@ -1298,7 +1322,8 @@ class Git:
         bare = ["-c", "safe.bareRepository=all"] if self._of_scope or own else []
         at = _subcommand_at(tuple(options))
         if options[at:at + 1] in (["fetch"], ["push"]):  # a submodule's remote is one that nobody judged (`remoteowner`)
-            options = [*options[:at + 1], "--recurse-submodules=no", *options[at + 1:]]
+            end = options.index(END_OF_OPTIONS)
+            options = [*options[:end], "--recurse-submodules=no", *options[end:]]
         return [*bare, *options], env, folder
 
     def _placed(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], Path, Path | None]:
@@ -1440,7 +1465,7 @@ class Git:
         """No id and the branch that `HEAD` names, where git gives no id for `HEAD`: proved to have no commit yet. The id
         of a commit made meanwhile."""
         branch = self.run("symbolic-ref", "--quiet", "HEAD")
-        name = branch.text.strip()
+        name = branch.name
         if branch.returncode != 0 or not self._ref_name(name):
             raise self._broken("HEAD", "")
         return self._listed(name).get(name), name
@@ -1450,7 +1475,7 @@ class Git:
         commit, None) with `HEAD` detached."""
         found = self.run("rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
         if found.returncode == 0:
-            oid, name = found.text.split()
+            oid, name = found.lines
             self._given("HEAD", oid)
         else:
             oid, name = self._unborn()
@@ -1501,7 +1526,7 @@ class Git:
             return None
         if oid.strip("0"):
             return oid
-        ref = self.run("rev-parse", "--symbolic-full-name", name).text.strip()
+        ref = self.run("rev-parse", "--symbolic-full-name", name).name
         return self._given(ref, oid) if ref and "@{" not in name else None
 
     def _walked(self, oid: str, way: str) -> str | None:

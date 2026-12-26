@@ -28,7 +28,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, measure, own_texts,
                                 section_name)
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError, fail, plain, visible
 from . import wildmatch
 from .config import (NEVER_ENTRIES, REGISTRIES_FILE, REWRITTEN_LISTS, Registry, make_registry, rewrite_prefix,
                      states_foreign)
@@ -1647,7 +1647,8 @@ def with_ending(text: str, ending: str) -> str:
 
 def unified_diff(path: str, before: str, after: str) -> str:
     """The unified diff of the file `path`, as git reads one: LF alone ends a line, and a last line without one is
-    followed by git's marker."""
+    followed by git's marker. A path that a line cannot show is between double quotes, as git writes one."""
+    old, new = (side if plain(side) else f'"{visible(side)}"' for side in (f"a/{path}", f"b/{path}"))
     lines = difflib.unified_diff(*(re.findall("[^\n]*\n|[^\n]+", text) for text in (before, after)),
-                                 f"a/{path}", f"b/{path}")
+                                 old, new)
     return "".join(line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n" for line in lines)
