@@ -61,5 +61,5 @@ fetched from origin: default branch main unchanged
   decisions  ledger unchanged
 configuration: default branch at 8faf2cf54204
 granted DEC-draft-a5bb76-1 -> DEC-3 docs/decisions/DEC-3.md
-next: git add docs/decisions/DEC-3.md && git commit -m "Record what tessr sync wrote" && git push origin main
+next: git add docs/decisions/DEC-3.md && git commit -m "Record what tessr sync wrote" -- docs/decisions/DEC-3.md && git push origin main
 ```

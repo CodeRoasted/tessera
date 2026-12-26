@@ -203,7 +203,7 @@ fetched from origin: default branch main unchanged
 configuration: default branch at bddcdc90a195
 relinked DEC-2 docs/decisions/DEC-2-cache-reads.md (line in .tessera/moves)
 next: git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/.gitattributes .tessera/moves; land that commit on main (merge or pull request)
-$ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote"
+$ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/.gitattributes .tessera/moves
 ```
 
 Until the line is on the branch, CI on `pull_request`, as the Action's documented workflow runs (UG-11), judges the
@@ -227,6 +227,7 @@ branch, relink there, and land the line it writes, through a pull request if you
 hosting service squashed a branch that renamed `DEC-1`'s file, then edited it:
 
 <!-- replay
+git commit -q -m "Cache reads for 30 seconds"
 git switch -q main
 git mv docs/decisions/api-versioning.md docs/decisions/DEC-3-api-versioning.md
 git commit -q -m "Rename DEC-3" && git push -q origin main
@@ -277,8 +278,8 @@ configuration: default branch at a14d8f132675
 recorded move DEC-1 docs/decisions/DEC-1-use-postgres.md -> docs/decisions/DEC-1-postgres.md
 recorded move DEC-3 docs/decisions/api-versioning.md -> docs/decisions/DEC-3-api-versioning.md
 deleted relink line DEC-1 docs/decisions/DEC-1-postgres.md (recorded)
-next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
-$ git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
+next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push origin main
+$ git add .tessera/moves && git commit -m "Record what tessr sync wrote" -- .tessera/moves && git push origin main
 ```
 
 The last line says that `tessr sync` changed your working tree: it deleted the relink line from `.tessera/moves`,

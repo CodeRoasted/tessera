@@ -620,7 +620,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     granted DEC-draft-a5bb76-1 -> DEC-3 docs/decisions/DEC-3.md
     drafting: validated; this branch drafts every act until the commit below
     wrote .tessera/moves (not committed)
-    next: git add .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request)
+    next: git add .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md && git commit -m "Validate the draft" -- .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request)
     ```
 
     `tessr draft stop --plan` writes nothing and prints `tessr sync --plan`'s lines, then, before its digest,
@@ -1135,7 +1135,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   --digest <digest>`. It is no `next:`. `--json` holds `"drafting": {"on", "by", "branch", "committed",
   "working_tree"}`, `by` one of `"line"`, `"policy"` and null.
 - **`tessr draft start` ends with its commit.** While `HEAD`'s tree does not hold the line, its last line is `next:
-  git add <path>… && git commit -m "Draft every act"`, the paths those it wrote that git reports untracked or
+  git add <path>… && git commit -m "Draft every act" -- <path>…`, the paths those it wrote that git reports untracked or
   changed, `.tessera/moves` and, when it created it, `.tessera/.gitattributes`; run again before the commit, it
   prints `drafting: .tessera/moves already holds the line "drafting"` and the same `next:`. Once `HEAD`'s tree holds
   the line, it prints no `next:`.

@@ -249,8 +249,9 @@ written by hand and no commit made by Tessera. `init`
 writes only `.tessera/registries.toml` and the four hooks (AC-421): after it, `git
 for-each-ref refs/tessera` is empty in the repository (and, with a remote, `git ls-remote <remote> 'refs/tessera/*'`
 is empty), no storage directory exists that did not exist before, its `--json` response has no
-`actions`, and its `next` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr
-init` in Local mode (`… && git push <remote> <branch> && tessr init` with a remote, run on the default branch).
+`actions`, and its `next` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" --
+.tessera/registries.toml && tessr init` in Local mode (`… && git push <remote> <branch> && tessr init` with a remote,
+run on the default branch).
 
 `init` drafts a Registry for every folder it recognises. With `tessr init --defaults --preset
 decisions`, whose preset declares `adr` at `docs/adr` and `design-notes` at `docs/design-notes`:
@@ -716,8 +717,9 @@ error result holds one item a line, each written as its tool call.
 
 **From any folder.** In a clone at `<top>`, run from `docs/`:
 - `tessr setup declare specs --prefix SPEC`, with `docs/specs/a.md` and `docs/specs/b c.md` untracked, ends `next: cd
-  <top> && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents" && …`, and `tessr adopt
-  specs --plan` ends `next: cd <top> && tessr adopt docs/specs`; each, run there as printed, exits 0;
+  <top> && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents" -- docs/specs/a.md
+  "docs/specs/b c.md" && …`, and `tessr adopt specs --plan` ends `next: cd <top> && tessr adopt docs/specs`; each, run
+  there as printed, exits 0;
 - the refusal of a second change of the configuration reads `see the configuration change in flight: cd <top> && git
   diff origin/main -- .tessera/registries.toml; …`, which shows the change;
 - `git commit` there, and `git -C docs commit` at the top, refused by the hook, print the same `cd`, and at the top the
@@ -5792,17 +5794,17 @@ Each clause starts from that fixture.
   set-head origin main`, each run writes no `default_branch` key and names `main`.
 - In A, `tessr init --defaults --preset decisions` run on `feature` writes no `default_branch` key; the second line of
   its text output is `default branch: main`; its `next` is `git add .tessera/registries.toml && git commit -m "Declare
-  Tessera registries"; then land that commit on main (merge or pull request), and set up this clone: git fetch origin &&
-  tessr init` (amended on 2026-12-07), and holds no `git push`. Run on a detached `HEAD`, its `next` is the same. Run on
-  `main`, its `next` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push
-  origin main && tessr init`.
+  Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or pull request), and set up
+  this clone: git fetch origin && tessr init` (amended on 2026-12-07), and holds no `git push`. Run on a detached
+  `HEAD`, its `next` is the same. Run on `main`, its `next` is `git add .tessera/registries.toml && git commit -m
+  "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init`.
 - In a repository with no remote that holds no branch `main`, `master`, or the one git's `init.defaultBranch` names,
   `tessr init --defaults --preset decisions` run on `feature` writes `default_branch = "feature"`, and the second line
   of its text output is `default branch: feature`. With `main` held, the same run on `feature` writes `default_branch =
   "main"`, the second line reads `default branch: main`, and its `next:` is `git add .tessera/registries.toml && git
-  commit -m "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone:
-  tessr init`; with `init.defaultBranch` set to `trunk` and both `trunk` and `main` held, it writes `trunk`; in a
-  repository with no commit, it writes the branch `HEAD` names.
+  commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or
+  cherry-pick), and set up this clone: tessr init`; with `init.defaultBranch` set to `trunk` and both `trunk` and `main`
+  held, it writes `trunk`; in a repository with no commit, it writes the branch `HEAD` names.
 - **Every verb reads the record.** In A, with a configuration naming no default branch and one Registry committed on
   `main`, pushed and converged, `tessr check --tree staged`, `tessr check --tree worktree`, `tessr status`, `tessr
   resolve <id>`, `tessr brief <id>`, `tessr mint <key> "<title>"`, `tessr adopt <path>`, `tessr setup converge
@@ -5982,9 +5984,9 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
     the path the Entry has after the sync, its file's for a row. Its text line is `granted <Provisional id> ->
     <final id> <path>` for a draft and `granted adopt <path>[#<key>] -> <final id> <path>` for an `adopt` line.
 - **Carried.** A later mint's Ledger commit of `adr` holds the same `map` file, byte-identical.
-- **Committed.** The sync's `next:` is `git add <path>… && git commit -m "Record what tessr sync wrote"`, then the
-  landing of that commit on the Default branch, its paths every path the sync wrote, in path order: each renamed
-  draft file by its old and its new path, and each file it rewrote. A sync that wrote no file prints no `next:`.
+- **Committed.** The sync's `next:` is `git add <path>… && git commit -m "Record what tessr sync wrote" -- <path>…`,
+  then the landing of that commit on the Default branch, its paths every path the sync wrote, in path order: each
+  renamed draft file by its old and its new path, and each file it rewrote. A sync that wrote no file prints no `next:`.
 - **Beside its reader's change.** In a repository with a remote, `main` checked out, `README.md` cites `ADR-1.2`. An
   edit of `docs/adr/ADR-1-one.md` renumbers that section `3`, and no commit holds the edit. Staged, `tessr sync` ends
   `next: git add README.md; commit that with your change to docs/adr/ADR-1-one.md`. Unstaged, the `git add` names both
@@ -6550,15 +6552,15 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
 
 In a repository with no remote, on a branch `main` with no commit yet, after `tessr init --defaults --preset decisions`, `tessr
 init` exits 1, creates no ref and writes no hook, prints the line `unchanged .tessera/registries.toml`, and its `next:`
-is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init`; once that commit is
-made, `tessr init` exits 0 and its second line is `valid (default)`.
+is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && tessr
+init`; once that commit is made, `tessr init` exits 0 and its second line is `valid (default)`.
 
 In a repository with no remote and one commit on `main`, after `tessr init --defaults --preset decisions` run on `main`
 and `git switch -c feature`, `tessr init` exits 1, and its `next:` is `git add .tessera/registries.toml && git commit -m
-"Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init`;
-once that commit is made on `feature`, its `next:` is `land the commit of .tessera on main (merge or cherry-pick), and
-set up this clone: tessr init`; in each, the `next` of its `--json` refusal is the same. Once `main` holds that commit,
-`tessr init` run on `feature` exits 0 and its second line is `valid (default)`.
+"Declare Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or cherry-pick), and set
+up this clone: tessr init`; once that commit is made on `feature`, its `next:` is `land the commit of .tessera on main
+(merge or cherry-pick), and set up this clone: tessr init`; in each, the `next` of its `--json` refusal is the same.
+Once `main` holds that commit, `tessr init` run on `feature` exits 0 and its second line is `valid (default)`.
 
 `tessr init --plan` says what `tessr init` would do from the same state. On a fixture whose
 Default branch declares `decisions` and whose `docs/lexicon.md` holds one row, `Ledger`, cited once, in three states:
@@ -6957,8 +6959,11 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
   .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md
   .claude/plugins/tessera/.claude-plugin/plugin.json .claude/plugins/tessera/skills/tessera-lookup/SKILL.md
   .claude/plugins/tessera/hooks/hooks.json .claude/plugins/.claude-plugin/marketplace.json .tessera/registries.toml
-  && git commit -m "Set up Tessera for agents" && git push origin main` (the paths in the order printed); its
-  `--json` holds `"mcp": "written"` and that command as `"next"`, and no `mcp_table`;
+  && git commit -m "Set up Tessera for agents" -- AGENTS.md llms.txt .claude/skills/tessera/SKILL.md
+  .claude/skills/tessera-map/SKILL.md .claude/plugins/tessera/.claude-plugin/plugin.json
+  .claude/plugins/tessera/skills/tessera-lookup/SKILL.md .claude/plugins/tessera/hooks/hooks.json
+  .claude/plugins/.claude-plugin/marketplace.json .tessera/registries.toml && git push origin main` (the paths in the
+  order printed); its `--json` holds `"mcp": "written"` and that command as `"next"`, and no `mcp_table`;
 - running the `next:` command, then `tessr system mcp --client claude-code` and an MCP `resolve` of `ADR-1`, answers
   the address;
 - run again before that commit is made, it prints every file `unchanged` and the same `next:`; once the commit is made
@@ -6971,13 +6976,15 @@ On a fixture cloned from a remote `origin`, default branch `main`, whose default
 - with a Registry `notes` declared in the working tree and not on `main`, it leaves the file byte-unchanged and prints
   `[mcp] not written: .tessera/registries.toml differs from main; run tessr setup agents again once that change
   lands`, `"mcp": "deferred"`;
-- on a branch `feature`, its `next:` is `git add <paths> && git commit -m "Set up Tessera for agents"; land that
-  commit on main (merge or pull request)`; in Local mode on `main`, `git add <paths> && git commit -m "Set up Tessera
-  for agents"`; in Local mode on `feature`, the landing reads `(merge or cherry-pick)`;
+- on a branch `feature`, its `next:` is `git add <paths> && git commit -m "Set up Tessera for agents" -- <paths>; land
+  that commit on main (merge or pull request)`; in Local mode on `main`, `git add <paths> && git commit -m "Set up
+  Tessera for agents" -- <paths>`; in Local mode on `feature`, the landing reads `(merge or cherry-pick)`;
 - no output of the command holds the line `add this table to .tessera/registries.toml on the default branch`;
-- with `keys.txt` staged, the `git commit` of its `next:` ends with ` -- ` and the files its `git add` names, and
-  `keys.txt` stays staged. The same holds of the `next:` of `tessr sync`, `tessr draft start`, `tessr draft stop`, a
-  drafted `tessr ledger restore`, `tessr setup converge`, `tessr setup horizon` and `tessr setup clear`;
+- the `git commit` of its `next:` ends with ` -- ` and the files its `git add` names. With `keys.txt` staged before the
+  line is printed, or once it is, the pasted line leaves `keys.txt` staged, and no commit that it pushes holds it. With
+  a merge begun once the line is printed, and not committed, the pasted line exits 128, `MERGE_HEAD` stands and nothing
+  is pushed. The same holds of the `next:` of `tessr sync`, `tessr draft start`, `tessr draft stop`, a drafted `tessr
+  ledger restore`, `tessr setup converge`, `tessr setup horizon` and `tessr setup clear`;
 - **a git operation under way.** Each of those commands that writes a file prints `finish the <operation> first; then:
   <that line>`, each of its commits naming its files after ` -- `. `setup clear` and `registry move` are refused
   `E-REWRITE-DIRTY` and write nothing, their `next:` `finish the <operation> first; then run it again: <the command>`:
@@ -7123,21 +7130,22 @@ amended on 2026-12-24, a Ledger that waits for a person's word (AC-627). On the 
   --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
   command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
-  declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
-  push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
-  `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
-  setup agents`. That declaration, which creates the configuration file, writes the four hooks, and its `next:` still
-  ends `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
-  further declaration's `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose hook
-  Tessera wrote, and `&& tessr setup converge && tessr adopt <path> --plan; then, once adopted: tessr init` in a clone
-  with no hook.
+  declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" --
+  .tessera/registries.toml && git push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it
+  exits 0, `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next:
+  tessr setup agents`. That declaration, which creates the configuration file, writes the four hooks, and its `next:`
+  still ends `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has
+  landed, a further declaration's `next:` ends `&& tessr setup converge && tessr adopt <path> --plan` in a clone whose
+  hook Tessera wrote, and `&& tessr setup converge && tessr adopt <path> --plan; then, once adopted: tessr init` in a
+  clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
   `technical_docs/adr/002-b.md` and `notes/todo.md`, and `build/adr/001-x.md` ignored by `.gitignore`'s `build/`,
   `tessr init --defaults` before any `git add` drafts `adr` at `technical_docs/adr`, prints `drafted adr at technical_docs/adr: 2
   files, {n:03}-{title}.md`, drafts nothing at `docs/adr` or `build/adr`, and prints `next: git add
-  .tessera technical_docs/adr && git commit -m "Declare Tessera registries" && tessr init`; run as printed, it exits 0
-  and the Ledger of `adr` adopts `ADR-1` and `ADR-2`; `notes/todo.md` stays untracked; a repository whose only
-  documents are ignored gets `adr` at `docs/adr`, as one holding no folder of documents.
+  .tessera/registries.toml technical_docs/adr/001-a.md technical_docs/adr/002-b.md && git commit -m "Declare Tessera
+  registries" -- .tessera/registries.toml technical_docs/adr/001-a.md technical_docs/adr/002-b.md && tessr init`; run as
+  printed, it exits 0 and the Ledger of `adr` adopts `ADR-1` and `ADR-2`; `notes/todo.md` stays untracked; a repository
+  whose only documents are ignored gets `adr` at `docs/adr`, as one holding no folder of documents.
 - `tessr init --defaults --preset decisions` in a repository holding no recognised folder drafts `adr` and `design-notes` and prints `drafted
   design-notes at docs/design-notes: 0 files, {PREFIX}-{n}.md` and the `adr` line; `--json`'s `proposals` holds one
   item per drafted Registry, `"files": []` for each of these.
@@ -7446,7 +7454,7 @@ ledgers created, with a remote:
 - with no `.gitattributes`, `tessr setup converge` creates it holding exactly these five lines, and prints `wrote union
   merge lex docs/glossary.md`, `wrote union merge risk docs/risks.md` and `wrote union merge lexicon docs/names.md`
   (the Global registry last), then the `next:` line `git add .gitattributes && git commit -m "Merge registry
-  rows by union" && git push origin main`:
+  rows by union" -- .gitattributes && git push origin main`:
 
   ```
   # tessera:begin (registry files whose rows git merges by union)
@@ -7506,21 +7514,23 @@ On a fixture whose default branch declares `adr` and holds `docs/specs/wire-form
   "Specifications"`, `counter_start = 1` and its storage table `kind = "directory"`, `path =
   "docs/specs"`, changes no other byte of any file, prints as its first line `declared specs at docs/specs: prefix
   SPEC, title "Specifications"` and as its last `next: git add .tessera/registries.toml && git commit -m "Declare
-  Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs --plan`;
+  Tessera registries" -- .tessera/registries.toml && git push origin main && tessr setup converge && tessr adopt
+  docs/specs --plan`;
 - that `next:` line, run as one shell command and followed by the apply its plan names, exits 0 and prints `adopted
   SPEC-1` and `adopted SPEC-2`, and `tessr check` then exits 0;
-- in Local mode the `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
-  tessr setup converge && tessr adopt docs/specs --plan`, and it runs the same way; on another branch it names the
-  landing on the default branch before `and adopt its documents: git fetch origin && tessr setup converge && tessr adopt
-  docs/specs --plan`, with no `git fetch` in Local mode;
+- in Local mode the `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" --
+  .tessera/registries.toml && tessr setup converge && tessr adopt docs/specs --plan`, and it runs the same way; on
+  another branch it names the landing on the default branch before `and adopt its documents: git fetch origin && tessr
+  setup converge && tessr adopt docs/specs --plan`, with no `git fetch` in Local mode;
 - on a variant where both documents are untracked, the commit hook installed, the `next:` on the default branch starts
-  `git add docs/specs/auth-handshake.md docs/specs/wire-format.md && git commit -m "Add the documents" && git push
-  origin main && ` and goes on with the line above; on another branch it is `git add docs/specs/auth-handshake.md
-  docs/specs/wire-format.md && git commit -m "Add the documents"; then land that commit on main (merge or pull
-  request), and run it again: git fetch origin && tessr setup declare docs/specs`, whose `next:` is the line
-  above for that branch. Followed to its last `next:`, each landing merged on the remote, in a commit or squashed, each
-  route ends with both documents adopted, `tessr check --tree default` exiting 0 and no file untracked. The same holds
-  in Local mode, and where the default branch holds no configuration, the line then ending on `tessr init`;
+  `git add docs/specs/auth-handshake.md docs/specs/wire-format.md && git commit -m "Add the documents" --
+  docs/specs/auth-handshake.md docs/specs/wire-format.md && git push origin main && ` and goes on with the line above;
+  on another branch it is `git add docs/specs/auth-handshake.md docs/specs/wire-format.md && git commit -m "Add the
+  documents" -- docs/specs/auth-handshake.md docs/specs/wire-format.md; then land that commit on main (merge or pull
+  request), and run it again: git fetch origin && tessr setup declare docs/specs`, whose `next:` is the line above for
+  that branch. Followed to its last `next:`, each landing merged on the remote, in a commit or squashed, each route ends
+  with both documents adopted, `tessr check --tree default` exiting 0 and no file untracked. The same holds in Local
+  mode, and where the default branch holds no configuration, the line then ending on `tessr init`;
 - on both branches, the commits of that route hold the configuration and the documents, and nothing else:
   - beside an untracked `docs/specs/.env`, `docs/specs/README.md` and `keys.txt`, a document `docs/specs/old.md` that
     has landed and is edited since, and for one document declared at the repository root, or numbered documents there,
@@ -8432,26 +8442,27 @@ to a missing file:
   `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
   `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
   check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
-  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook, since `HEAD`
-  already gives that finding, and plans the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
-  and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
-  && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
-  With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
-  says nothing of an adoption. Run as printed, it passes the commit hook, though the message `HEAD` gives for that file
-  names one. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
-  restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
+  storage of dec" -- .tessera/registries.toml && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes
+  the commit hook, since `HEAD` already gives that finding, and plans the adoption; with a remote, `git push origin
+  main` comes before the adoption. With `docs/dec/notes.md` also edited and staged, the `next:` is `git restore --staged
+  -- docs/dec/notes.md && git commit -m "Change the storage of dec" -- .tessera/registries.toml && tessr adopt
+  docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file. With `exclude =
+  ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec" -- .tessera/registries.toml` and the
+  message says nothing of an adoption. Run as printed, it passes the commit hook, though the message `HEAD` gives for
+  that file names one. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git restore
+  --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" -- .tessera/registries.toml && tessr adopt
   docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
   `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
-  the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
-  tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
-  staged bytes are `HEAD`'s. With `keys.txt` staged beside the first change, on `main`, the `next:` holds no command of
-  git: `land the change to registries.dec.storage alone first, then adopt again: tessr adopt docs/dec/notes.md --plan`,
-  with a remote `then adopt again: git fetch origin && tessr adopt docs/dec/notes.md --plan`; with nothing to adopt, it
-  ends at `alone`. So does the exact move of `DEC-1` that the index holds, edited since: beside `keys.txt`, its `next:`
-  starts `to keep the move git proves, commit it alone, then the edit; to bind it to the new path instead: `. During a
-  merge whose commit the hook refuses for either finding, with nothing else staged by hand, each `next:` is that same
-  line, with no command that commits or unstages and no `finish` words. `git commit --no-edit` then finishes the merge,
-  the move staged and the edit not, or the candidate adopted in a clone of `main`.
+  the storage of dec" -- .tessera/registries.toml; land the change to registries.dec.storage without docs/dec/new.md
+  first, then adopt again: tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore
+  --staged --` a path whose staged bytes are `HEAD`'s. With `keys.txt` staged beside the first change, on `main`, the
+  `next:` holds no command of git: `land the change to registries.dec.storage alone first, then adopt again: tessr adopt
+  docs/dec/notes.md --plan`, with a remote `then adopt again: git fetch origin && tessr adopt docs/dec/notes.md --plan`;
+  with nothing to adopt, it ends at `alone`. So does the exact move of `DEC-1` that the index holds, edited since:
+  beside `keys.txt`, its `next:` starts `to keep the move git proves, commit it alone, then the edit; to bind it to the
+  new path instead: `. During a merge whose commit the hook refuses for either finding, with nothing else staged by
+  hand, each `next:` is that same line, with no command that commits or unstages and no `finish` words. `git commit
+  --no-edit` then finishes the merge, the move staged and the edit not, or the candidate adopted in a clone of `main`.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -8548,9 +8559,10 @@ On a fixture with a remote, `main` checked out, where `tessr setup agents` has w
 `adr` at `docs/adr`, `adr` holding entries, a folder `technical_docs`, a folder `docs/specs` holding
 `wire-format.md`, the commit hook installed, and no `[mcp]` table in the committed configuration:
 - `tessr registry move adr --path technical_docs/adr` ends with `next: tessr setup agents && git add CLAUDE.md llms.txt
-  .claude/skills/tessera/SKILL.md && git commit -m "Move adr to technical_docs/adr" && git push origin main`, and `tessr
-  status` then prints `notice[agents]: CLAUDE.md, llms.txt, .claude/skills/tessera/SKILL.md name another configuration`,
-  then `next: tessr setup agents`;
+  .claude/skills/tessera/SKILL.md && git commit -m "Move adr to technical_docs/adr" -- CLAUDE.md llms.txt
+  .claude/skills/tessera/SKILL.md <each file it staged, then each old name> && git push origin main`, and `tessr status`
+  then prints `notice[agents]: CLAUDE.md, llms.txt, .claude/skills/tessera/SKILL.md name another configuration`, then
+  `next: tessr setup agents`;
 - `tessr setup agents`, run alone, rewrites those three files from the working tree's configuration, so each names
   `technical_docs/adr`, answers `[mcp]` `deferred`, since the configuration differs from the default branch's, and
   writes no `[mcp]` table, and ends with `next: git add CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md`; `tessr
@@ -8563,10 +8575,10 @@ On a fixture with a remote, `main` checked out, where `tessr setup agents` has w
   code and `next:`, and writes nothing;
 - `tessr setup declare docs/specs --prefix SPEC`, whose write leaves the three files stale, ends with `next: tessr setup
   agents && git add .tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git commit -m
-  "Declare Tessera registries" && git push origin main && tessr setup converge && tessr adopt docs/specs
-  --plan`; run as printed and followed by the apply its plan names, it makes one commit holding the declaration and the
-  three files, which passes the commit hook, and adopts `docs/specs`; at that commit, the files name `specs`; `tessr status` then prints no
-  `notice[agents]`;
+  "Declare Tessera registries" -- .tessera/registries.toml CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md && git
+  push origin main && tessr setup converge && tessr adopt docs/specs --plan`; run as printed and followed by the apply
+  its plan names, it makes one commit holding the declaration and the three files, which passes the commit hook, and
+  adopts `docs/specs`; at that commit, the files name `specs`; `tessr status` then prints no `notice[agents]`;
 - `tessr setup detect`, writing a change that leaves a file stale, starts its `next:` with `tessr setup agents && ` and
   adds the stale files after `.tessera/registries.toml` in its `git add`, the rest of its line unchanged; a write that
   leaves every file equal adds nothing;
@@ -8687,8 +8699,8 @@ the purge of a Registry `old` that no configuration declares any more; `docs/spe
   deleted files stated (2 to 2), for a registry declared there from now on`, no line for `notes`, whose Ledger keeps
   `NOTE-13`, and writes nothing; without `--plan` it writes `start = "<commit 5, 40 hex>"` under `[horizon]`, prints
   the same lines, then `wrote the working-tree configuration (not committed)` and `next: git add
-  .tessera/registries.toml && git commit -m "Move the horizon to <commit 5 sha12>" && git push origin main`,
-  which, run as printed, passes the commit hook, which prints the same notices;
+  .tessera/registries.toml && git commit -m "Move the horizon to <commit 5 sha12>" -- .tessera/registries.toml && git
+  push origin main`, which, run as printed, passes the commit hook, which prints the same notices;
 - once landed as commit 6, `tessr setup converge` writes one commit on each Ledger, its `op` `start <commit 5>` and its `start`
   file `<commit 5>`; a second `tessr setup converge` writes none;
 - refused `E-CHECK-START` (exit 1, at `.tessera/registries.toml#horizon.start`, before C2), and by `tessr setup horizon`
@@ -8785,7 +8797,7 @@ block:
   `refs/tessera/alloc/*`, `refs/tessera/reset/*` and `refs/tessera/floor/*` ref and creating `refs/tessera/cleared`,
   whose `start` file holds S1, read back by `ls-remote`, deletes the clone's `refs/tessera/` and `$GIT_DIR/tessera/`, removes the hooks it wrote,
   stages every change, leaves every document and the user's `CLAUDE.md` line byte-unchanged, and prints `next: git
-  commit -m "Clear Tessera" && git push origin main`, which runs as printed;
+  commit -m "Clear Tessera" -- <each file it changed> && git push origin main`, which runs as printed;
 - a second `tessr setup clear --plan` prints `nothing to clear`, exit 0, though its own engine wrote its start files
   into `$GIT_DIR/tessera/`, and `tessr setup clear` without `--confirm` prints `nothing to clear`, exit 0, asks
   nothing and writes nothing;
@@ -8829,8 +8841,8 @@ block:
   --reused PLN-1`, which, run as printed, writes `[registries.plan.reused]` with the key `1`; the `history:` line's
   command, run as printed instead, writes the move (amended on 2026-12-07);
 - in Local mode the remote part is one `git update-ref --stdin` transaction, the clone's `refs/tessera/cleared` is
-  kept and its `start` file holds S1, and the apply's last line is `next: git commit -m "Clear Tessera"`, which runs
-  as printed;
+  kept and its `start` file holds S1, and the apply's last line is `next: git commit -m "Clear Tessera" -- <each file it
+  changed>`, which runs as printed;
 - with a line added inside Tessera's block of `AGENTS.md`, a line other than a `merge=union` line inside the block of
   `.gitattributes`, and one byte changed in a file of `.claude/skills/tessera/`, the plan names each of those three
   files as kept, and the apply leaves each byte-unchanged;
@@ -9245,8 +9257,9 @@ On a fixture with a remote whose default branch holds no `.tessera/registries.to
 and `docs/rfc/RFC-1.md`:
 - `tessr setup declare docs/dn --key dn --prefix DN` exits 0 and writes the file; `tessr setup declare docs/rfc --key
   rfc --prefix RFC`, run next with the file untracked, exits 0, appends the `rfc` tables, changes no other byte, and
-  its `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin
-  main && tessr init` (amended on 2026-12-07); the same holds with the file staged;
+  its `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" --
+  .tessera/registries.toml && git push origin main && tessr init` (amended on 2026-12-07); the same holds with the file
+  staged;
 - that `next:`, run as one shell command, exits 0 and adopts `DN-1` and `RFC-1`;
 - on a fixture whose default branch declares `adr`, with `[project] name` changed in the working tree,
   `tessr setup declare docs/rfc --key rfc --prefix RFC` is refused `E-DECLARE-MIXED`, writes nothing, and its `next:`
@@ -10254,8 +10267,8 @@ On a fixture with a remote whose `main` holds three commits of `docs/adr/001-a.m
 `.tessera/`, in a clone of it, `main` checked out and no hook installed:
 - `tessr init --defaults` exits 0, writes `.tessera/registries.toml`, and writes `.git/hooks/pre-commit` and
   `.git/hooks/pre-merge-commit` with the bytes `tessr setup hooks` writes; its last line is `next: git add
-  .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init`, and
-  `--json` lists the steps `draft` then `hooks`;
+  .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin
+  main && tessr init`, and `--json` lists the steps `draft` then `hooks`;
 - before the configuration is committed, a commit of a new `other.txt` alone through that hook exits 0 and the hook
   prints nothing; so does the same commit in a second such clone whose `.tessera/` is deleted after the draft;
 - before the configuration is committed, `tessr mint adr "X"`, `tessr sync`, `tessr adopt docs/adr` and `tessr
@@ -10342,26 +10355,28 @@ its last `next:`, on `main` and on a branch, it leaves every document adopted, `
 
 In a repository with no remote and three commits on `main`, holding the same two documents:
 - `tessr init --defaults` writes the four hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git
-  add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init`;
+  add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && tessr init`;
 - with a branch `feature` checked out and `.tessera` not committed, its `next:` is `git add .tessera/registries.toml &&
-  git commit -m "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this
-  clone: tessr init`; once the configuration is committed on `feature` through the hook, which exits 0 and prints the
-  `notice[config]` line above with this same `next:`, its `next:` is `land the commit of .tessera on main (merge or
-  cherry-pick), and set up this clone: tessr init`.
+  git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit on main (merge or
+  cherry-pick), and set up this clone: tessr init`; once the configuration is committed on `feature` through the hook,
+  which exits 0 and prints the `notice[config]` line above with this same `next:`, its `next:` is `land the commit of
+  .tessera on main (merge or cherry-pick), and set up this clone: tessr init`.
 
 In an unborn Local-mode repository, the first commit keeps the judgement AC-19 proves: its own configuration, its
 absent Ledger projected with the day of the commit. In such a repository holding untracked `docs/adr/0001-a.md` and
 `docs/adr/notes.md`, `tessr init --defaults` writes the four hooks and prints `next: git add
-.tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" && tessr
-init`; run as printed, it exits 0, the hook refusing nothing, `adr` holds `ADR-1` bound, and `docs/adr/notes.md` is
-unregistered until `tessr adopt docs/adr/notes.md` numbers it `ADR-2`.
+.tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" --
+.tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && tessr init`; run as printed, it exits 0, the hook
+refusing nothing, `adr` holds `ADR-1` bound, and `docs/adr/notes.md` is unregistered until `tessr adopt
+docs/adr/notes.md` numbers it `ADR-2`.
 
 A clone of a remote created empty. With a bare remote whose `HEAD` names `refs/heads/main` and
 which holds no commit, cloned, then `docs/adr/0001-a.md` and `docs/adr/notes.md` written in the clone:
 - `tessr init --defaults` exits 0, writes the draft and the four hooks, and its last line is `next: git add
-  .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" && git
-  push origin main && git remote set-head origin --auto && tessr init`; run as printed, it exits 0, the hook refusing
-  nothing, `adr` holds `ADR-1` bound on the remote's Ledger, and `docs/adr/notes.md` is unregistered;
+  .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git commit -m "Declare Tessera registries" --
+  .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git push origin main && git remote set-head origin
+  --auto && tessr init`; run as printed, it exits 0, the hook refusing nothing, `adr` holds `ADR-1` bound on the
+  remote's Ledger, and `docs/adr/notes.md` is unregistered;
 - no command run in that clone before the push prints `git fetch origin && git remote set-head origin --auto`;
 - with `refs/remotes/origin/HEAD` deleted from a clone that holds `refs/remotes/origin/main`, `tessr init` is no empty
   remote: it asks the remote and reads `origin/main` (AC-272), and with the remote unreachable it is refused at
@@ -10941,16 +10956,20 @@ On a repository with a remote and a directory Registry `decisions`, where `DEC-3
   branch's tree holds neither at its recorded path nor at a path followed from it, `E-RESTORE-UNBOUND`, whose
   `next:` names the commit that puts the file back; and, once that commit has landed, the same restore passes. With a
   draft at that path, untracked, ignored or staged, the `next:` holds no `git checkout`: it starts `commit DEC-3's
-  document at <path>, keeping the work that stands there`, and the draft stays byte for byte;
+  document at <path>, keeping the work that stands there`, and the draft stays byte for byte. With `dec` at `docs/[ab]`
+  and an unsaved edit of `docs/a/DEC-3.md`, a file of no Registry, the `git checkout` of this line, and that of
+  `E-ENTRY-UNBOUND`, names `":(literal)docs/[ab]/DEC-3.md"`. Pasted, it puts that file back and leaves the edit byte for
+  byte;
 - `tessr retire DEC-3 --force` after the restore retires it again, and a second restore returns it again: the
   Ledger then holds four commits for the four acts.
 
 A drafted restore ends with its commit. `tessr ledger restore ADR-3`, without `--now`, on the
 Default branch `main` of a clone with the remote `origin`, prints after its `drafted in .tessera/moves (not committed):`
-line `next: git add .tessera/moves && git commit -m "Restore ADR-3" && git push origin main`; on another branch, `next:
-git add .tessera/moves && git commit -m "Restore ADR-3"; land that commit on main (merge or pull request)`. Pasted
-whole on `main`, the first commits and pushes the line, and `tessr status` then prints AC-265's `notice[moves]`. A
-restore of a name writes the message `Restore "<name>"`. With `--now`, no such line is printed.
+line `next: git add .tessera/moves && git commit -m "Restore ADR-3" -- .tessera/moves && git push origin main`; on
+another branch, `next: git add .tessera/moves && git commit -m "Restore ADR-3" -- .tessera/moves; land that commit on
+main (merge or pull request)`. Pasted whole on `main`, the first commits and pushes the line, and `tessr status` then
+prints AC-265's `notice[moves]`. A restore of a name writes the message `Restore "<name>"`. With `--now`, no such line
+is printed.
 
 ## AC-446 — tessr ledger restore --name returns a retired or released name to its Entry, and its plan lists every span that cites again
 
@@ -11403,7 +11422,7 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
   has landed, and its last lines are `if this clear was a mistake: git update-index -q --refresh && git
   diff-tree -p --binary --no-ext-diff <tree> <commit> -- ` with each tracked file it removed or edited, then ` | git
   apply --index --whitespace=nowarn && tessr setup hooks`, `<commit>` the commit it ran on, and `next: git commit -m
-  "Clear Tessera" && git push origin main && tessr setup clear --plan`;
+  "Clear Tessera" -- <each file it changed> && git push origin main && tessr setup clear --plan`;
 - before that commit lands, N's `tessr mint adr "Seven"` grants `ADR-7` on the Ledger that still stands, never
   `ADR-6`, and a second `tessr setup clear --plan` in A prints `nothing to clear until main declares no registry: the
   commit that removes .tessera/ has not landed`, exits 0 and writes nothing;
@@ -11432,9 +11451,9 @@ On the fixture of AC-354, with a clone B that minted `ADR-6` and never committed
 - with `new.txt` staged, that undo line stops at `git revert`, and loses nothing. Once `new.txt` is committed, or with
   nothing staged, the line run as printed puts every Ledger back at its head and the configuration on
   the default branch, and B's next mint grants a number above `ADR-7` with no `E-ALLOC-REGRESSION`;
-- in Local mode, the first run's last line is `next: git commit -m "Clear Tessera" && tessr setup clear --plan`, and
-  the second deletes the clone's ledgers in one `git update-ref --stdin` transaction, keeping `refs/tessera/cleared`
-  with its counters;
+- in Local mode, the first run's last line is `next: git commit -m "Clear Tessera" -- <each file it changed> && tessr
+  setup clear --plan`, and the second deletes the clone's ledgers in one `git update-ref --stdin` transaction, keeping
+  `refs/tessera/cleared` with its counters;
 - every clause of AC-354 this criterion does not rewrite holds; its clauses on the remote push at the first
   confirmation, on the clone's refs and on the plan's last line are replaced by these.
 
@@ -11485,10 +11504,10 @@ repository root, and `notes/dec-003-cache.md` and `notes/dec-004-queue.md`, reco
   (dec-001-use-git.md …); 1 padded id in 1 file (DEC-001 in dec-002-use-markdown.md).` and `  next: number those
   records in dec, each under the number its name states: mkdir -p docs/dec && git mv dec-001-use-git.md
   dec-002-use-markdown.md notes/dec-003-cache.md notes/dec-004-queue.md docs/dec/ && tessr setup detect dec && git add
-  .tessera/registries.toml && git commit -m "Number the DEC records in dec" && git push origin main && tessr
-  setup converge`, and no ref of the remote moves; with `keys.txt` staged, the `git commit` names
-  the configuration and each moved file, by its new name and its old one; records all in one folder, the root included,
-  are routed to the move of the Registry there (AC-465);
+  .tessera/registries.toml && git commit -m "Number the DEC records in dec" -- .tessera/registries.toml <each new name>
+  <each old name> && git push origin main && tessr setup converge`, and no ref of the remote moves; with `keys.txt`
+  staged, it stays staged; records all in one folder, the root included, are routed to the move of the Registry there
+  (AC-465);
 - that command, run as printed, exits 0: the move lands with `file_name = "dec-{n:03}-{title}.md"` and
   `citations.debt` naming `docs/dec/dec-002-use-markdown.md`, the convergence prints `adopted 4 in dec`, the existing
   records resolve as `DEC-1` to `DEC-4` at their new paths, and the next `tessr mint dec "Use Postgres"` grants `DEC-5`
@@ -12148,10 +12167,10 @@ On AC-469's repository, `cache` holding the line `drafting`, committed:
   `"drafting"`, an object with `"on"`, `"by"` (`"line"`, `"policy"` or null), `"branch"`, `"committed"` and
   `"working_tree"`;
 - `tessr draft start`, while `HEAD`'s tree does not hold the line, ends with `next: git add .tessera/moves
-  .tessera/.gitattributes && git commit -m "Draft every act"`, naming `.tessera/.gitattributes` only when git
-  reports it untracked or changed; run again before that commit, it prints `drafting: .tessera/moves already holds
-  the line "drafting"` and the same `next:`; that line, run as printed, commits the line, and `tessr draft start` then
-  prints no `next:`;
+  .tessera/.gitattributes && git commit -m "Draft every act" -- .tessera/moves .tessera/.gitattributes`, naming
+  `.tessera/.gitattributes` only when git reports it untracked or changed; run again before that commit, it prints
+  `drafting: .tessera/moves already holds the line "drafting"` and the same `next:`; that line, run as printed, commits
+  the line, and `tessr draft start` then prints no `next:`;
 - each `next:` above is a line of AC-467's grammar.
 
 ## AC-483 — An owner who lets an agent handle Tessera is told to have it draft, and no act of the agent reaches the others before the owner validates
@@ -13000,7 +13019,7 @@ holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-fo
 On a fixture with a remote `origin` whose Default branch `main` holds no configuration, with `main` checked out, where
 `docs/specs` holds `SPEC-1-wire-format.md`, `SPEC-2-retry-budget.md` and `auth-handshake.md`:
 - `tessr setup declare docs/specs --prefix SPEC` ends `next: git add .tessera/registries.toml && git commit -m
-  "Declare Tessera registries" && git push origin main && tessr init`;
+  "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init`;
 - the commit that line names, made through the hook, prints the `notice[config]` of a first configuration with
   `next: git push origin main && tessr init`;
 - the line, run as one shell command, exits 0; `tessr init` prints `adopted 2 in specs`, then `not adopted: 1 file of
@@ -13021,8 +13040,8 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan;
   then, once adopted: tessr init`;
 - in Local mode the declaration ends `next: git add .tessera/registries.toml && git commit -m "Declare Tessera
-  registries" && tessr init`; on another branch it ends `; then land that commit on main (merge or pull request), and
-  set up this clone: git fetch origin && tessr init`;
+  registries" -- .tessera/registries.toml && tessr init`; on another branch it ends `; then land that commit on main
+  (merge or pull request), and set up this clone: git fetch origin && tessr init`;
 - once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
   `docs/rfcs` ends `&& git push origin main && tessr setup converge && tessr adopt docs/rfcs --plan`;
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;

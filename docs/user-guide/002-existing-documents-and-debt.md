@@ -48,7 +48,7 @@ wrote .git/hooks/pre-merge-commit
 wrote .git/hooks/post-merge
 wrote .git/hooks/post-rewrite
 wrote remote.origin.fetch: 4 lines, so git fetch and git pull bring the ledgers
-next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init
+next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init
 ```
 
 The draft takes the naming your files already follow, here `{n:04}-{title}.md`. Keep the proposed prefix to keep the
