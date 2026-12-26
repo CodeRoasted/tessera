@@ -13,7 +13,7 @@ LONG = "".join(f"\nLine {place} of the text that follows the list.\n" for place 
 
 @pytest.mark.parametrize("shape", ["list", "table", "data"])
 def test_a_repaired_list_renamed_in_its_own_commit_is_left_as_it_is(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UG-8.4
+    # refs: AC-646, ADR-6.2, UG-8.4
     name, text = ROWS[shape]
     scene = Scene(world, {name: text(1, 2)})
     scene.items(NEW, ALPHA, BETA, GAMMA)
@@ -36,7 +36,7 @@ def test_a_list_never_repaired_can_be_renamed(world):
 
 
 def test_fix_run_again_changes_no_file_beside_a_rename(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26.2.2
+    # refs: AC-646, ADR-6.2, ADR-26.2.2
     scene = Scene(world, {"list.md": bare(1, 2) + LONG})
     scene.git("mv", "list.md", "list-2.md")
     scene.items(NEW, ALPHA, BETA, GAMMA)
@@ -52,7 +52,7 @@ def under_an_accent(*items: str) -> str:
 
 
 def test_a_row_that_blame_gives_to_its_neighbour_is_read_by_its_history_under_a_non_ascii_address(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.1.5
+    # refs: AC-646, ADR-6.2, UGD-8.1.5
     """From rows 1, 2: an item inserted and the rows repaired, 2, 3; the row 3 taken out; the item taken back."""
     def rows(*numbers: int) -> str:
         return "# List\n\n" + "".join(f"- DEC-1.решение.{number}\n" for number in numbers)
@@ -73,7 +73,7 @@ def test_a_row_that_blame_gives_to_its_neighbour_is_read_by_its_history_under_a_
 
 @pytest.mark.parametrize("written, asked", [(at(2, entry=2), []), (at(4), [True])], ids=["another Entry", "the same one"])
 def test_only_another_section_of_the_same_entry_is_asked_about(world, written, asked):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = Scene(world, {"notes.md": f"See {at(1)} for the cache.\n"})
     scene.items(NEW, ALPHA, BETA, GAMMA)
     scene.write("notes.md", f"See {written} for the cache.\n")
@@ -82,7 +82,7 @@ def test_only_another_section_of_the_same_entry_is_asked_about(world, written, a
 
 @pytest.mark.parametrize("then", [at(1), at(4)], ids=["as in HEAD", "a third section"])
 def test_a_check_in_between_changes_no_later_answer(world, then):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     """An item is inserted, and the one line that cites the Entry cites another one for a while. `check` runs there, or
     not; then the line cites the first Entry again."""
     answers = []

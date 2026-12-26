@@ -93,7 +93,7 @@ and whether `tessr fix` repairs it."""
 
 @pytest.mark.parametrize("steps", STEPS)
 def test_a_check_made_before_and_the_index_it_left_change_no_answer(world, steps):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     text, walk, owed = STEPS[steps]
     scene = Scene(world, {"notes.md": text})
     walk(scene)
@@ -108,7 +108,7 @@ LACKED = {"a version of the list": "notes.md", "a version of the items": RULES}
 
 @pytest.mark.parametrize("lacked", LACKED)
 def test_a_check_made_while_git_lacks_an_object_says_nothing_false_and_leaves_nothing_behind(world, lacked):
-    # refs: ADR-6.2, RUL-draft-8a5aff-1
+    # refs: ADR-6.2, RUL-217
     """An older version that the row's history needs is gone from the clone, then is there again. While it is gone,
     `check` gives the same answer or none: never a green tree."""
     scene = Scene(world, {"notes.md": bare(1, 2)})
@@ -130,7 +130,7 @@ def test_a_check_made_while_git_lacks_an_object_says_nothing_false_and_leaves_no
 
 
 def test_a_partial_clone_gives_the_answer_of_a_whole_one(world):
-    # refs: ADR-6.2, RUL-draft-8a5aff-1
+    # refs: ADR-6.2, RUL-217
     """A clone made with `--filter=blob:none` holds no older version of a file until git asks for it."""
     (whole,) = clones(world, {"notes.md": bare(1, 2)}, "whole", history=the_neighbour_s_bytes)
     truth = whole.found("HEAD")

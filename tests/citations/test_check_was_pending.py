@@ -1,4 +1,4 @@
-"""Where the rule of a rewritten work (AC-640) meets the rule of a pending change (AC-draft-e3d8c0-1), both of ADR-6.2: a
+"""Where the rule of a rewritten work (AC-640) meets the rule of a pending change (AC-646), both of ADR-6.2: a
 row that the merge asks about and the check told the old tip decides, a right row that every later check asks about, and
 the steps of one commit that a rewrite brings in two."""
 

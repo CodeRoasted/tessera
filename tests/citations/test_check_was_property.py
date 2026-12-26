@@ -32,7 +32,7 @@ def read(here: Desk, *argv: str) -> tuple[dict[str, dict], set[tuple[str, int]]]
 
 
 def asks(finding: dict | None) -> bool:
-    """Whether it is a question of the rule of a pending change (AC-draft-e3d8c0-1)."""
+    """Whether it is a question of the rule of a pending change (AC-646)."""
     return finding is not None and "where the file takes no word:" in finding["next"]
 
 

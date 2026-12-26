@@ -52,7 +52,7 @@ TOLD = [
 
 @pytest.mark.parametrize("old, items, now, fixed", TOLD, ids=lambda value: "".join(map(str, value))[:18])
 def test_a_list_that_reads_one_way_is_repaired_or_left(world, old, items, now, fixed):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene = listed(world, old, items, now)
     scene.fix()
     assert rows_of(scene) == fixed
@@ -96,7 +96,7 @@ def asked_together(scene: Scene, name: str, numbers: tuple[int, ...]) -> None:
 
 @pytest.mark.parametrize("old, items, now, asked", ASKED, ids=lambda value: "".join(map(str, value))[:18])
 def test_a_list_that_reads_two_ways_or_none_is_asked_about_together(world, old, items, now, asked):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     asked_together(listed(world, old, items, now), "list.md", asked)
 
 
@@ -107,7 +107,7 @@ def test_every_shape_of_lines_alike_is_asked_about(world, shape):
 
 
 def test_after_two_insertions_and_two_fixes_a_list_is_asked_about(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene = Scene(world, {"list.md": bare(1, 2)})
     scene.items(*INSERTED)
     scene.fix()
@@ -139,7 +139,7 @@ NOT_OWED = {
 
 @pytest.mark.parametrize("why", NOT_OWED)
 def test_a_line_whose_meaning_is_told_is_not_asked_about(world, why):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     items, line = NOT_OWED[why]
     scene = lone(world, items, line)
     assert scene.found() == []
@@ -148,7 +148,7 @@ def test_a_line_whose_meaning_is_told_is_not_asked_about(world, why):
 
 @pytest.mark.parametrize("number", [3, 4])
 def test_another_item_of_the_entry_is_asked_about_while_its_own_has_moved(world, number):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     (question,) = lone(world, INSERTED, sentence(at(number))).asked()
     assert (question.expected, question.found) == (at(2), at(number))
 
@@ -165,7 +165,7 @@ def test_the_question_of_a_line_says_both_meanings_and_what_to_do_for_each(world
 
 
 def test_the_question_of_a_row_says_what_it_cites_now_and_what_such_rows_cited(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
+    # refs: AC-646, ADR-6.2, ADR-26
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
     for question, number, item in zip(scene.asked(), (1, 2, 3), INSERTED):
         assert question.message == (f'{at(number)} is "{item}" now, and nothing tells whether these 3 lines were '
@@ -187,14 +187,14 @@ NAMED = {
 
 @pytest.mark.parametrize("why", NAMED)
 def test_the_question_of_rows_names_the_moved_sections_that_they_cited(world, why):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     old, items, now, *named = NAMED[why]
     asked = listed(world, old, items, now).asked()
     assert asked and [cited_in_head(one.message) for one in asked] == [tuple(named)] * len(asked)
 
 
 def test_the_question_of_rows_names_three_of_the_five_sections_that_moved(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     five = ("One.", "Two.", "Three.", "Four.", "Five.")
     scene = Scene(world)
     scene.items(*five)
@@ -210,7 +210,7 @@ def test_the_question_of_rows_names_three_of_the_five_sections_that_moved(world)
 
 
 def test_the_question_of_one_row_alone_speaks_of_one_line(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
+    # refs: AC-646, ADR-6.2, ADR-26
     (question,) = listed(world, (1, 2), INSERTED, (2,)).asked()
     assert question.message.startswith(
         f'{at(2)} is "{ALPHA}" now, and nothing tells whether this line was repaired'), question.message
@@ -220,7 +220,7 @@ def test_the_question_of_one_row_alone_speaks_of_one_line(world):
 
 @pytest.mark.parametrize("answer", [sentence(at(3)), "See DEC-1.2 for the cache, now.\n"], ids=["address", "word"])
 def test_each_answer_to_the_question_of_a_line_settles_it(world, answer):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene = lone(world, (NEW, TWO, *START), sentence(at(2)))
     assert len(scene.asked()) == 1
     scene.write("notes.md", answer)
@@ -258,7 +258,7 @@ def cited(scene: Scene, items: tuple[str, ...]) -> tuple[str, ...]:
 
 @pytest.mark.parametrize("why", MEANT)
 def test_the_rows_answered_in_one_edit_leave_every_row_on_its_item(world, why):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     old, items, now, meant = MEANT[why]
     scene = listed(world, old, items, now)
     text = scene.text("list.md")
@@ -275,7 +275,7 @@ def test_the_rows_answered_in_one_edit_leave_every_row_on_its_item(world, why):
 @pytest.mark.parametrize("why", ["repaired once, then moved again", "two items exchanged, no row repaired",
                                  "two items exchanged, both rows repaired", "one row of two repaired"])
 def test_of_two_rows_with_none_added_the_first_answered_alone_leaves_the_other_asked_about(world, why, order):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """After each answer the author runs `tessr fix`, as he would between two edits."""
     old, items, now, meant = MEANT[why]
     scene = listed(world, old, items, now)
@@ -291,7 +291,7 @@ def test_of_two_rows_with_none_added_the_first_answered_alone_leaves_the_other_a
 
 
 def test_a_word_on_the_second_row_leaves_the_two_others_asked_about(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene = listed(world, (1, 2), INSERTED, (1, 2, 3))
     scene.write("list.md", answered(scene.text("list.md"), 4, 2))
     assert [one.location for one in scene.asked()] == ["list.md:3:3", "list.md:5:3"]
@@ -364,7 +364,7 @@ def every_state():
 
 
 def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Each state in an Entry and a file of its own, so that one `check` reads them all."""
     states = list(every_state())[::2]
     scene, owed, text = Scene(world), Counter(), {}
@@ -399,7 +399,7 @@ def test_every_small_list_is_read_as_the_decision_says_and_one_edit_answers_it(w
 
 
 def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     """No word can be added there. The last row, whose item has not moved, is not asked about."""
     rows = json_list
     scene = Scene(world, {"rules.json": rows(1, 2, 3)})
@@ -419,7 +419,7 @@ def test_the_rows_of_a_json_list_are_answered_by_a_commit_without_them(world):
 
 
 def test_two_rows_of_a_json_list_whose_items_are_exchanged_are_both_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     """The last one has no comma, and is alike to the other all the same: the way out is a commit without them."""
     scene = Scene(world, {"rules.json": json_list(1, 2)})
     scene.items(*EXCHANGED)
@@ -440,7 +440,7 @@ def test_two_rows_of_a_json_list_whose_items_are_exchanged_are_both_asked_about(
 
 
 def test_a_line_alone_in_a_json_list_is_answered_by_a_commit_without_it(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     scene = Scene(world, {"rules.json": json_list(1)})
     scene.items(*INSERTED)
     scene.write("rules.json", json_list(3))
@@ -459,7 +459,7 @@ def test_a_line_alone_in_a_json_list_is_answered_by_a_commit_without_it(world):
 
 
 def test_the_way_out_of_a_file_that_takes_no_word_ends_green_from_every_list_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     """As the `next:` says, to its end: the rows asked about are out, and it is committed; they are written again with
     the addresses that their author means, whichever they are, and it is committed. Nothing more is asked, and the next
     insertion is repaired. Each list is in a file and an Entry of its own."""
@@ -505,7 +505,7 @@ def test_the_way_out_of_a_file_that_takes_no_word_ends_green_from_every_list_ask
 
 
 def test_a_row_and_its_copy_whose_item_is_gone_are_both_refused(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     """Nothing is at their address, so a question would have no address to offer."""
     scene = listed(world, (1, 2), (ALPHA,), (1, 2, 2))
     refused = [(one.line, one.code) for one in scene.found()]
@@ -516,7 +516,7 @@ def test_a_row_and_its_copy_whose_item_is_gone_are_both_refused(world):
 
 
 def test_no_two_rows_of_the_same_bytes_get_two_answers(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     """From rows 1, 2, 3, every list with one row written twice, over changes of the items: no reference is asked."""
     changes = (INSERTED, BETWEEN, EXCHANGED, (BETA, GAMMA), (ALPHA, GAMMA), (ALPHA, BETA, NEW), (NEW, BETA, GAMMA))
     states = [(items, rows) for items in changes for twice in range(1, len(items) + 1)
@@ -540,7 +540,7 @@ def test_no_two_rows_of_the_same_bytes_get_two_answers(world):
 
 @pytest.mark.parametrize("held", [True, False], ids=["another item holds the address", "none does"])
 def test_a_citation_whose_item_was_taken_out_is_taken_out_as_the_refusal_says(world, held):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, ADR-26
+    # refs: AC-646, ADR-6.2, ADR-26
     gone, left, items = (1, 2, (BETA, GAMMA)) if held else (3, 1, (ALPHA, BETA))
     scene = Scene(world, {"list.md": bare(1, 2) if held else bare(1, 3)})
     scene.items(*items)

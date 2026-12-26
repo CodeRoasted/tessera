@@ -56,7 +56,7 @@ TOLD = {
 
 
 def test_a_row_that_the_sides_tell_is_left_where_it_is(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     read_as_owed(world, TOLD)
 
 
@@ -82,7 +82,7 @@ TWO_MEANINGS = {
 
 
 def test_a_row_that_two_sides_mean_otherwise_is_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     read_as_owed(world, TWO_MEANINGS)
 
 
@@ -105,7 +105,7 @@ BY_THE_AUTHOR = {
 
 
 def test_a_line_joined_from_two_sides_is_asked_about_where_its_address_held_another_item(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     read_as_owed(world, BY_THE_AUTHOR)
 
 
@@ -130,7 +130,7 @@ ONE_PARENT_ALONE = {
 
 
 def test_what_one_parent_alone_says_of_a_row_is_heard_from_either_branch(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     read_as_owed(world, ONE_PARENT_ALONE)
 
 
@@ -178,7 +178,7 @@ def right_or_asked_about(world, taken: dict[str, tuple[Merge, tuple[int, ...]]])
 
 
 def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    # refs: AC-646, ADR-6.2, RUL-217
     """The other side's repair gave one of these rows the bytes of its neighbour, and neither side told the author."""
     merges = right_or_asked_about(world, OLD_ROWS)
     merges.begin(MAIN)
@@ -210,7 +210,7 @@ def marked(merge: Merge, text) -> Merge:
 
 
 def test_the_row_that_two_sides_hold_for_two_items_is_asked_about_when_one_list_is_taken_whole(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     read_as_owed(world, {"a list": TAKEN_OUT_THERE, "json": marked(TAKEN_OUT_THERE, json_list),
                          "semicolons": marked(TAKEN_OUT_THERE, semicolons)})
 
@@ -242,14 +242,14 @@ def every_list_taken_whole() -> dict[str, tuple[Merge, tuple[int, ...]]]:
 
 @pytest.mark.parametrize("step", [pytest.param(5, id="quick"), pytest.param(1, id="all", marks=pytest.mark.slow)])
 def test_no_list_of_one_side_taken_whole_is_wrong_in_silence(world, step):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """A pull request reads one in five, the slow part all of them."""
     right_or_asked_about(world, dict(list(every_list_taken_whole().items())[::step]))
 
 
 @pytest.mark.parametrize("text", [json_list, semicolons], ids=["json", "semicolons"])
 def test_a_list_whose_rows_end_with_a_mark_is_read_in_a_merge_as_one_with_none(world, text):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """Every scene above that is a list alone, its rows written by the merge's author."""
     lists = {name: scene for scenes in (TOLD, TWO_MEANINGS) for name, scene in scenes.items() if scene.merged.startswith(
         "# List\n\n- ") and "Text" not in scene.merged}
@@ -259,7 +259,7 @@ def test_a_list_whose_rows_end_with_a_mark_is_read_in_a_merge_as_one_with_none(w
 
 @pytest.mark.parametrize("text", [bare, json_list], ids=["a list", "json"])
 def test_the_question_of_a_merge_names_no_row_of_a_side_and_gives_a_way_out_to_a_file_that_takes_no_word(world, text):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    # refs: AC-646, ADR-6.2, UGD-8.3.2.8
     scenes = {"both kept": marked(TWO_MEANINGS["a repaired row and an added one, both kept"], text)}
     merges = Merges(world, scenes)
     merges.begin(MAIN)
@@ -302,14 +302,14 @@ def written_again(line: str) -> dict[str, Merge]:
 
 @pytest.mark.parametrize("line", [bare(1), sentences(1)], ids=["a list", "a sentence"])
 def test_a_line_that_one_side_writes_again_means_what_that_side_says(world, line):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The bytes are those of the old line, which the other side still holds: that side did not go on."""
     scenes = written_again(line)
     assert differing(scenes, Merges(world, scenes).everywhere()) == []
 
 
 def test_a_repair_that_would_ask_about_more_rows_of_a_merge_is_not_written(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """The list is asked about at once: what `tessr fix` writes gives no other row a question."""
     merges = Merges(world, {name: scene for name, (scene, _) in OLD_ROWS.items()})
     merges.begin(MAIN)
@@ -332,14 +332,14 @@ def renamed(merge: Merge, branch: str) -> Merge:
 
 @pytest.mark.parametrize("branch", [MAIN, SIDE])
 def test_a_file_that_one_side_renames_is_read_in_a_merge_as_under_its_old_name(world, branch):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     chosen = {name: scene for scenes in (TOLD, TWO_MEANINGS, BY_THE_AUTHOR) for name, scene in scenes.items()}
     read_as_owed(world, {name: renamed(scene, branch) for name, scene in chosen.items()})
 
 
 @pytest.mark.parametrize("onto", [MAIN, SIDE])
 def test_two_sides_that_hold_each_other_s_commit_both_speak(world, onto):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """One side means the third item and the other the second. Each merges the other's commit and keeps its own line;
     an item is inserted in the merge of the two. The line 3 is then the second item, and nothing tells which is meant."""
     scene = Scene(world, {"notes.md": cache(1)})
@@ -399,7 +399,7 @@ def test_a_merge_of_three_branches_hears_each_of_them(world):
 
 @pytest.mark.parametrize("onto, other", [("side", "main"), ("main", "side")])
 def test_a_row_of_two_addresses_gets_one_answer_staged_and_committed(world, onto, other):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     """`main` takes Beta out with the list; the branch adds the row of Beta and Beta, and the merge keeps that row alone.
     `DEC-1.2` is Gamma now."""
     def pairs(*rows: tuple[int, int]) -> str:

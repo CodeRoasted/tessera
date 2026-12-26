@@ -18,7 +18,7 @@ stopped for editing a section nobody cites.
   Git blames in the object view (ADR-29.2.5), text not yet committed included, where no setting and no replace ref of
   the clone reaches it. A line not yet committed means what its Address holds in the Judged tree, unless it is a line of
   `HEAD` in which Addresses alone changed, or a line of the old commits of a rebase, an amend or a squash (both below).
-- **A pending change is read against `HEAD`, never against a step in between** (AC-draft-e3d8c0-1). Nothing records what
+- **A pending change is read against `HEAD`, never against a step in between** (AC-646). Nothing records what
   stood between `HEAD` and the tree, so `check` and `tessr fix` give one answer for one state, whatever led to it.
   - **What it guarantees.**
     - `tessr fix`, run again, changes no file.
@@ -1595,7 +1595,7 @@ stopped for editing a section nobody cites.
 - AC-642 — A squash that moves a citation is refused, and its author has one line for each of the two meanings
 - AC-54 — Renamed in place, Address kept
 - AC-55 — Followed to a new Address
-- AC-draft-e3d8c0-1 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
+- AC-646 — A pending change is read against HEAD alone: tessr fix run again changes no file, and a line of HEAD that check cannot place is asked about
 - AC-56 — Unprovable change, named choice
 - AC-57 — Confirmations outlive history rewrites
 - AC-58 — Refusals of the new verbs

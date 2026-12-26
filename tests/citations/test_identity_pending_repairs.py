@@ -26,7 +26,7 @@ def moved_twice(world, shape: str, between=lambda scene: scene.fix()) -> tuple[S
 
 @ALONE
 def test_a_line_repaired_then_moved_again_is_asked_about_and_never_left_on_the_wrong_item(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene, name, text = moved_twice(world, shape)
     line = lines_of(scene.text(name), 2)
     for command in ("before the second fix", "after it"):
@@ -50,7 +50,7 @@ def staged(scene: Scene) -> None:
 
 @pytest.mark.parametrize("between", [by_hand, staged])
 def test_a_first_repair_by_hand_or_staged_leads_to_the_same_question(world, between):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     scene, _, _ = moved_twice(world, "sentence", between)
     scene.add()
     for tree in ("staged", "worktree"):
@@ -58,7 +58,7 @@ def test_a_first_repair_by_hand_or_staged_leads_to_the_same_question(world, betw
 
 
 def test_the_commit_hook_refuses_the_line_that_is_asked_about(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene, _, _ = moved_twice(world, "sentence")
     scene.add()
     hook = scene.tessr("system", "pre-commit")
@@ -66,7 +66,7 @@ def test_the_commit_hook_refuses_the_line_that_is_asked_about(world):
 
 
 def test_a_commit_between_the_two_insertions_leaves_nothing_to_ask(world):
-    # refs: AC-draft-e3d8c0-1
+    # refs: AC-646
     scene, name, text = moved_twice(world, "sentence", lambda scene: (scene.fix(), scene.commit()))
     assert [(one.expected, one.next) for one in scene.found()] == [(at(3), FIX)]
     assert scene.fix()
@@ -77,7 +77,7 @@ def test_a_commit_between_the_two_insertions_leaves_nothing_to_ask(world):
 @SHAPES
 @pytest.mark.parametrize("rows", [(1, 2), (1, 2, 3)], ids=["two rows", "three rows"])
 def test_lines_alike_are_repaired_once_and_stay_repaired(world, shape, rows):
-    # refs: AC-draft-e3d8c0-1, AC-55
+    # refs: AC-646, AC-55
     name, text = ROWS[shape]
     scene = Scene(world, {name: text(*rows)})
     scene.items(NEW, ALPHA, BETA, GAMMA)
@@ -90,7 +90,7 @@ def test_lines_alike_are_repaired_once_and_stay_repaired(world, shape, rows):
 
 @SHAPES
 def test_lines_alike_stay_repaired_once_the_repair_is_committed(world, shape):
-    # refs: AC-draft-e3d8c0-1, AC-55
+    # refs: AC-646, AC-55
     name, text = ROWS[shape]
     scene = Scene(world, {name: text(1, 2)})
     scene.items(NEW, ALPHA, BETA, GAMMA)
@@ -122,7 +122,7 @@ BOTH = {"sentence": ("notes.md", "See {} and {}.\n"), "row": ("list.md", "# List
 
 @pytest.mark.parametrize("shape", BOTH)
 def test_the_question_beside_a_repaired_citation_is_still_asked(world, shape):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    # refs: AC-646, ADR-6.2
     name, text = BOTH[shape]
     scene = Scene(world, {name: text.format(at(1), at(1, 2))})
     scene.items(NEW, ALPHA, BETA, GAMMA)
