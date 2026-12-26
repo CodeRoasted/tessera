@@ -537,6 +537,8 @@ def squashed_over(git: Git, attributor: "Attributor", tree: Tree, table: Citatio
     out: dict[tuple[str, int], list[tuple[OldLine, Version]]] = {}
     for tip in told.tips:
         own = set(git.check("rev-list", tip, f"^{tree.commit}").lines)
+        if not own:  # a commit that `HEAD` holds, which a message can list too: git blames no line of it
+            continue
         _, _, named, whole, wrote = _in_tip(git, attributor, tree, tip, own, lines, table_of)
         for path, name in named.items():
             for shape in shaped.get(path, {}).keys() & wrote.get(name, {}).keys():
