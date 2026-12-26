@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 02:16 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 02:41 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f), under two fresh judges | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, a builder repairs it; the second judge of the rule still reads | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -112,7 +112,10 @@ None open. Questions 1 to 5 were answered by the orders F1 to F5.
 
 ## Next step
 
-1. Running: two fresh judges on 8b8ee42f, and the tester of the reading (`--tests-read`). One sentence is owed in
+1. Running: a builder on memory (git's `diff-tree` queues every changed path: over 5 GB from a remote under 1 KB; the
+   printed reason has no bound; three lists in the engine). He first compares the folder lists in our own code, bounded on
+   every system; a limit on git's process works on Linux alone. The second judge of the rule on 8b8ee42f, and the tester
+   of the reading (`--tests-read`), are still at work. One sentence is owed in
    `ADR-33.2.6.2`: git's 16 MB in one allocation, and 2^25 ids in the walk.
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
