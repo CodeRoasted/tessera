@@ -3059,10 +3059,6 @@ class _Leads:
     def enters(self, address: str, credit: str) -> bool:
         return self.sections.introduced(address, credit, self.at) == self.at
 
-    def stood(self, address: str, commit: str) -> bool:
-        entry = self.sections._entry(pending.entry_of(address), commit)
-        return entry is not None and any(self(one, commit) == address for one in entry.nodes)
-
     def gone(self, address: str, credit: str) -> object:
         """Its Entry and the title it had where it was cited: the step that took it out is another one on each side of a
         merge."""

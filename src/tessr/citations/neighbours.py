@@ -26,7 +26,7 @@ from ..foundation.gitio import Git
 from ..foundation.wire import canonical_json
 from ..registries.index import DerivedIndex
 from ..registries.trees import under
-from .pending import BATCH, RENAMES, WRITES
+from .pending import BATCH, ENDS, RENAMES, WRITES
 
 LOG = ("log", "--topo-order", "--full-history", "--diff-merges=separate", "--ignore-submodules=none", "--root", "--raw",
        "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %T %P")
@@ -62,7 +62,7 @@ class Row:
 
 
 def shape_of(line: bytes) -> str:
-    return hashlib.sha256(WRITES.sub(b"\0", line)).hexdigest()[:16]
+    return hashlib.sha256(WRITES.sub(b"\0", line).rstrip(ENDS)).hexdigest()[:16]
 
 
 def shape_between(texts: Iterable[str]) -> str:
@@ -497,9 +497,11 @@ def _rewritten(old: list[bytes], new: list[bytes], read: dict[bytes, list[tuple[
 
 
 def _rows_in(text: bytes) -> list[tuple[Alike, str]]:
-    """The rows of a text, each by its rows alike, with its Addresses."""
+    """The rows of a text, each by its rows alike, with its Addresses and the marks that end it: blame names a commit that
+    changed these alone."""
     found = []
     for line in text.split(b"\n"):
         cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
-        found += [((shape_of(line), entry), " ".join(cited)) for entry in {_entry(address) for address in cited}]
+        written = " ".join(cited) + line[len(line.rstrip(ENDS)):].decode("ascii")
+        found += [((shape_of(line), entry), written) for entry in {_entry(address) for address in cited}]
     return found
