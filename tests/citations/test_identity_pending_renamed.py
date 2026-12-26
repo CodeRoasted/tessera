@@ -5,12 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, numbers_of
+from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, next_of_rows, numbers_of
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
 SHAPES = pytest.mark.parametrize("shape", ["list", "table", "data"])
-WORDS = "write the address you mean and a word that no such line holds"
 
 
 def staged(scene: Scene, old: str, new: str) -> None:
@@ -75,14 +74,14 @@ def test_a_renamed_list_that_reads_two_ways_is_asked_about_before_and_after_its_
     way(scene, "list.md", "list-2.md")
     scene.write("list-2.md", bare(1, 2, 3))
     assert [(one.location, one.next) for one in scene.asked()] == [
-        (f"list-2.md:{line}:3", f"on each of these 3 lines, {WORDS}") for line in (3, 4, 5)]
+        (f"list-2.md:{line}:3", next_of_rows(3)) for line in (3, 4, 5)]
     assert not scene.fix()
     folded = scene.commit("past the hook")[:12]
     scene.git("mv", "list-2.md", "list-3.md")
     scene.commit("renamed once more")
     after = scene.asked("HEAD")
     assert [(one.location, one.next) for one in after] == [
-        (f"list-3.md:{line}:3", f"on each of these 3 lines, {WORDS}, in a new commit") for line in (3, 4, 5)]
+        (f"list-3.md:{line}:3", next_of_rows(3, committed=True)) for line in (3, 4, 5)]
     assert all(f"commit {folded} " in one.message for one in after), "the commit that left the question is named"
 
 
