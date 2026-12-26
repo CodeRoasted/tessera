@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from support.accountremote import Gits, is_refused_the_remote, of_another, told
+from support.accountremote import COMMANDS, Gits, by_https, is_refused_the_remote, of_another, told
 from support.accounts import ROOT, UNREACHABLE, Accounts, lines
 
 ASKED = {"mint": ("mint", "dec", "Next"), "fetch": ("system", "fetch")}
@@ -209,3 +209,136 @@ exec "{two.git_program}" "$@"
     assert said.code == 2 and UNREACHABLE in told(said), said
     two.run(ROOT, two.git_program, "fetch", "-q", "origin", cwd=clone)
     assert set(lines(asked)) == {str(ROOT)}, "the premise: a fetch of root's own git opens it"
+
+
+# -- the protocols that each git may use -------------------------------------------------------------------------------------
+
+NETWORK = {"https", "http", "ssh", "git"}
+ALONE = {"--version", "--exec-path"}
+"""What git answers with no repository."""
+
+
+def noted(two, uid: int) -> tuple[Path, Path]:
+    """A git that writes, for each start, `none` or the list that it is given, then its words; and that log."""
+    log = two.open_log("lists")
+    return two.program(f"noted-{uid}/git", f"""printf '%s\\t%s\\n' "${{GIT_ALLOW_PROTOCOL-none}}" "$(echo "$*" | tr '\\n' ' ')" >> "{log}"
+exec "{two.git_program}" "$@"
+"""), log
+
+
+def starts(two, uid: int, clone: Path, **held: str) -> list[tuple[str, str]]:
+    """The list and the words of each git that the commands start, each command with an engine of its own."""
+    git, log = noted(two, uid)
+    for argv in COMMANDS:
+        two.kill_engines()
+        two.tessr(uid, clone, *argv, env=two.environment(uid, PATH=f"{git.parent}:{two.path}", **held),
+                  stdin=b"%s %s\n" % (b"1" * 40, b"2" * 40) if "post-rewrite" in argv else b"")
+    found = [(line.partition("\t")[0], line.partition("\t")[2]) for line in lines(log)]
+    assert len(found) > 100 and any(" fetch " in words for _, words in found), f"the premise: each git is noted: {found[:5]}"
+    return found
+
+
+WIDE = "'protocol.allow'='always' 'protocol.ext.allow'='always' 'protocol.file.allow'='always'"
+
+
+@pytest.mark.parametrize("held", [{}, {"GIT_ALLOW_PROTOCOL": "ext:file:https:ftp"}, {"GIT_CONFIG_PARAMETERS": WIDE}],
+                         ids=["nothing held", "GIT_ALLOW_PROTOCOL", "GIT_CONFIG_PARAMETERS"])
+def test_no_git_of_root_s_starts_with_a_protocol_beside_those_of_a_network(two, held):
+    # refs: AC-draft-6aa761-1
+    """The clone, its worktree and a file that it includes allow every one. The remote is by https, so no list holds `file`."""
+    clone = two.clone(ROOT)
+    remote = clone.with_name("clone.git")
+    two.write(ROOT, clone / ".git/included", '[protocol]\n\tallow = always\n[protocol "file"]\n\tallow = always\n')
+    for argv in (("include.path", "included"), ("protocol.ext.allow", "always"), ("extensions.worktreeConfig", "true"),
+                 ("--worktree", "protocol.file.allow", "always"), ("remote.origin.url", "https://far.invalid/kb")):
+        setting(two, clone, *argv)
+    two.trusts_no_longer(remote)
+    wide = [(listed, words) for listed, words in starts(two, ROOT, clone, **held)
+            if words.strip() not in ALONE and not set(listed.split(":")) <= NETWORK | {""}]
+    assert wide == [], f"{len(wide)}: {sorted(set(wide))[:5]}"
+
+
+@pytest.mark.parametrize("held", ["none", "https:file"])
+def test_a_git_of_another_account_s_has_the_list_that_its_command_holds_and_no_other(two, held):
+    # refs: AC-draft-6aa761-1
+    """The gits that an engine starts for no command of its account's have none."""
+    clone = two.clone(two.user)
+    found = starts(two, two.user, clone, **({} if held == "none" else {"GIT_ALLOW_PROTOCOL": held}))
+    lists = {listed for listed, _ in found}
+    assert held in lists and lists <= {held, "none"}, f"a list that nobody gave: {sorted(lists)}"
+
+
+@pytest.mark.parametrize("refuses", ["nothing", "protocol.https.allow", "protocol.allow", "GIT_ALLOW_PROTOCOL"])
+def test_a_protocol_that_root_himself_refuses_stays_refused(two, refuses):
+    # refs: AC-draft-6aa761-1
+    clone = two.clone(ROOT)
+    setting(two, clone, "remote.origin.url", "https://far.invalid/kb")
+    held = {"GIT_ALLOW_PROTOCOL": "ssh"} if refuses.isupper() else {}
+    if refuses.startswith("protocol"):
+        setting(two, clone, "--global", refuses, "never")
+    path = f"{by_https(two, str(clone.with_name('clone.git')))}:{two.path}"
+    said = two.tessr(ROOT, clone, *ASKED["fetch"], env=two.environment(ROOT, PATH=path, **held))
+    if refuses == "nothing":
+        assert said.code == 0, said
+    else:
+        assert said.code == 2 and "transport 'https' not allowed" in told(said), said
+
+
+def test_root_is_refused_where_git_does_not_list_the_protocols_that_its_settings_refuse(two):
+    # refs: AC-draft-6aa761-1
+    """A ban of root's own could be among them."""
+    clone = two.clone(ROOT)
+    mute = two.program("mute/git", f"""case "$*" in *config*protocol*allow*) echo "fatal: no list today" >&2; exit 128;; esac
+exec "{two.git_program}" "$@"
+""")
+    said = two.tessr(ROOT, clone, *ASKED["fetch"], env=two.environment(ROOT, PATH=f"{mute.parent}:{two.path}"))
+    assert said.code == 2 and UNREACHABLE in told(said) and "no list today" in told(said), said
+
+
+@pytest.mark.parametrize("beside", ["the address of a promisor is not told", "a member of a group, before a no-break space",
+                                    "a promisor whose name begins with a dash"])
+def test_what_git_would_contact_beside_a_named_remote_is_refused_where_it_is_not_known(two, beside):
+    # refs: AC-draft-6aa761-1
+    """Root named the clone's remote. The other is hers."""
+    clone, hers = two.clone(ROOT), two.root / f"clones-{two.user}/kb"
+    two.as_root("cp", "-R", str(clone.with_name("clone.git")), str(hers))
+    two.as_root("chown", "-R", f"{two.user}:{two.user}", str(hers))
+    name = "hers"
+    if "group" in beside:
+        name = "hers\u00a0kb"
+        setting(two, clone, "remotes.origin", f"origin {name}")
+    elif "dash" in beside:
+        name = "-hers"
+    setting(two, clone, f"remote.{name}.url", str(hers))
+    if "promisor" in beside:
+        setting(two, clone, f"remote.{name}.promisor", "true")
+    env = two.environment(ROOT)
+    if "not told" in beside:
+        mute = two.program("mute/git", f"""case " $* " in *" --get-url "*" {name} "*) echo "fatal: no address today" >&2; exit 128;; esac
+exec "{two.git_program}" "$@"
+""")
+        env = two.environment(ROOT, PATH=f"{mute.parent}:{two.path}")
+    opened = two.open_log("opened")
+    setting(two, clone, f"remote.{name}.uploadpack", str(two.program("opens/pack", f'id -u >> "{opened}"\nexec git-upload-pack "$@"\n')))
+    said = two.tessr(ROOT, clone, *ASKED["fetch"], env=env)
+    assert lines(opened) == [], f"her repository was opened: {said}"
+    assert said.code == 2 and f"error[{UNREACHABLE}]: {name}: " in (said.out + said.err).decode(), said
+
+
+@pytest.mark.parametrize("git", ["the newest", "2.43.0", "2.34.1"])
+def test_a_fetch_that_fails_in_a_clone_that_borrows_says_nothing_of_the_shell(two, git):
+    # refs: AC-draft-6aa761-1
+    """The word that has git start nothing where the clone borrows its objects is one of the shell's. No git starts there. The remote lacks
+    what it is to send, so the fetch fails once git has looked there."""
+    first = two.clone(ROOT)
+    remote, clone, asked = first.with_name("clone.git"), first.with_name("borrows"), two.open_log("asked")
+    two.ok(ROOT, two.git_program, "clone", "-q", "--shared", str(remote), str(clone))
+    setting(two, clone, "core.alternateRefsCommand", str(two.program("asks/refs", f'id -u >> "{asked}"\n')))
+    two.write(ROOT, first / "docs/more.md", "# More\n")
+    for argv in (("add", "docs/more.md"), ("commit", "-q", "-m", "more"), ("push", "-q", "origin", "main")):
+        two.ok(ROOT, two.git_program, *argv, cwd=first)
+    blob = two.ok(ROOT, two.git_program, "rev-parse", "HEAD:docs/more.md", cwd=first)
+    two.as_root("rm", str(remote / "objects" / blob[:2] / blob[2:]))
+    said = two.tessr(ROOT, clone, *ASKED["fetch"], env=Gits(two).environment(git))
+    assert said.code != 0 and "cannot run" not in told(said), said
+    assert lines(asked) == [], "the setting of the clone's own was read"
