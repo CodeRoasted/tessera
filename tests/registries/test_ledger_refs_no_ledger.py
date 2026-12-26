@@ -10,6 +10,7 @@ import pytest
 from support.recording_git import recorded, recording
 from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, nexts,
                                stray)
+from support.unfetched import declared
 from support.world import run_bounded
 
 SYNC, STATUS = ("sync", "--plan"), ("status",)
@@ -63,10 +64,11 @@ def test_an_object_of_another_kind_answers_as_a_commit(world, ref, what):
                          "a blob": lambda: world.git(s.remote, "rev-parse", f"{s.head}:registry")}[what]())
 
 
+BEYOND = {"counter": b"9\n", "entries": b"9\tactive\tDEC-9.md\t" + BLOB + b"\n", "granted": b"9\t2026-01-01\n"}
 LEDGERS = {"a counter of 4400 digits": {"counter": LONG + b"\n"},
            "a counter that is no UTF-8": {"counter": b"\xff\n"},
            "a row of 4400 digits": {"entries": LONG + b"\tactive\tDEC-4.md\t" + BLOB + b"\n"},
-           "rows that are no UTF-8": {"entries": b"4\tactive\t\xff.md\t" + BLOB + b"\n"},
+           "rows that are no UTF-8": {"entries": b"9\tactive\t\xff.md\t" + BLOB + b"\n"},
            "an epoch of 4400 digits": {"epoch": LONG + b"\n"},
            "a grant day of 4400 digits": {"granted": LONG + b"\t2026-01-01\n"},
            "prefixes that are no UTF-8": {"prefixes": b"\xff\n"},
@@ -78,9 +80,18 @@ LEDGERS = {"a counter of 4400 digits": {"counter": LONG + b"\n"},
 @pytest.mark.parametrize("what", LEDGERS)
 def test_a_ledger_whose_bytes_do_not_read_answers_as_a_commit(world, what):
     # refs: ADR-1.2, ADR-34.2.5
-    """The files are those of a Ledger at `DEC-4`, beyond the remote's, but for one."""
+    """The files are those of a Ledger that gave `DEC-9`, far beyond the remote's, but for one."""
     s = withdrawn(world)
-    as_a_commit(s, ALLOC + "dec-bak", written(s, s.set_back(), LEDGERS[what]))
+    as_a_commit(s, ALLOC + "dec-bak", written(s, s.head, {**BEYOND, **LEDGERS[what]}))
+
+
+def test_the_ledger_those_files_are_taken_from_reads(world):
+    # refs: ADR-2.2
+    """The control: with every file whole, it is a copy, and its number counts."""
+    s = withdrawn(world)
+    s.put("dec-bak", written(s, s.head, {**BEYOND, "map": b"draft\tDEC-draft-aaaaaa-1\tDEC-9\n"}))
+    s.ok(s.early, *FETCH)
+    assert [(one["of"], one["counter"], one["contained"]) for one in s.copies(s.early)] == [("dec", 9, False)]
 
 
 @pytest.mark.parametrize("files", [{"prefix": b"ZZZ\n", "counter": LONG + b"\n"}, {"prefix": b"\xff\n", "counter": b"3\n"},
@@ -96,12 +107,13 @@ def test_a_floor_whose_bytes_do_not_read_fails_no_command_for_a_defect(world, fi
 
 def test_a_commit_that_is_no_ledger_takes_no_prefix(world):
     # refs: ADR-1.2
-    """At the declared key `notes`, a commit whose `prefixes` file alone reads, and names the prefix of `dec`."""
+    """At the declared key `notes`, a commit whose `prefixes` file alone reads, and names the prefix of `plans`, which has no
+    Ledger yet."""
     s = stray(world)
-    s.land(BASE + NOTES, {}, "Declare the notes")
-    commands = (FETCH, CHECK, MINT, OTHER, ("mint", "notes", "x"), CONVERGE)
+    s.land(BASE + NOTES + declared("plans", "PLN"), {}, "Declare the notes and the plans")
+    commands = (FETCH, CHECK, MINT, OTHER, ("mint", "notes", "x"), ("mint", "plans", "x"), CONVERGE)
     answers = []
-    for held in (world.git(s.remote, "rev-parse", "main"), written(s, "", {"prefixes": b"DEC\n"})):
+    for held in (world.git(s.remote, "rev-parse", "main"), written(s, "", {"prefixes": b"PLN\n"})):
         s.put("notes", held)
         answers.append(s.answers(s.early, *commands))
     assert answers[1] == answers[0]
