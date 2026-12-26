@@ -18,7 +18,7 @@ Status: running
 | 3. Code of the gate | **closed: accepted by its judge**, its last commit included; 1,732 tests green on and around it | `--gate-repair` | `e78a99b68` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
-| 6. Code of the stray copy | accepted at `abc993812`; the small commit refused since is repaired (`fff513920`), 406 tests green after it; its judge reads that commit alone | `--stray-repair` | `3f0a03f08` |
+| 6. Code of the stray copy | **closed: accepted by its judge** at `abc993812`, then its last commit `fff513920` | `--stray-repair` | `3f0a03f08` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
 | 8. The join of the three pieces | holds everything, and main with #438; the tests nearest to the conflicts: 1,200 green, 6 red for two small reasons, being repaired | `--join` | `27616664c` |
 
