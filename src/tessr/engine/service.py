@@ -2159,6 +2159,11 @@ def _with_highest(rows: list[dict[str, Any]], graph: briefing.Graph) -> list[dic
     return [{**row, "highest": briefing.highest_entry(graph, row["registry"])} for row in rows]
 
 
+def _freshness(reach: checking.Reach, fetched: bool) -> str | None:
+    """What the stamp of an answer read by `reach` says of its ledgers (ADR-26.2.8): `fetched`, by the run's own fetch."""
+    return checking.FETCHED_BY_RUN if fetched else checking.FETCHED_EARLIER if reach.earlier else None
+
+
 def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
                 rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]],
                 scope: str | None, measure: bounding.Measure) -> dict[str, Any]:
@@ -3672,17 +3677,18 @@ class Service:
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
-        reach = self._reach(tree_label, read=True)
+        reach, refreshed = self._reach(tree_label, read=True), False
         if reach.readable and reach.never_fetched(key) and refresh is not None and refresh() is not None:
-            reach = self._reach(tree_label, observed=True, read=True)
+            reach, refreshed = self._reach(tree_label, observed=True, read=True), True
         tree, state, configuration = self._configured(reach)
         again = f"tessr status {operand(key)}"
+        stamped = self._ledger_stamp(state, _freshness(reach, refreshed))
         if reach.never_fetched(key):
             listed = self._entries(tree, state, configuration, key, offset, reach.projection.heads)
             kind = next(row for row in self._kind_rows_in(state, reach.projection.heads) if row["registry"] == key)
             return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "fetched": False,
                                                       "highest": None},
-                    "next": f"{FETCH_NEXT} && {again}", **self._ledger_digest(state)}
+                    "next": f"{FETCH_NEXT} && {again}", **stamped}
         projection = reach.projection
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
@@ -3692,9 +3698,9 @@ class Service:
         if key in state.registries and key not in reach.ledgers.refs:
             if key in projection.undecided:
                 return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "highest": None},
-                        "next": reach.ledger_refusal(key, again).next, **self._ledger_digest(state)}
+                        "next": reach.ledger_refusal(key, again).next, **stamped}
             kind = {**kind, "projected": True}
-        return {**listed, "kind": kind, **self._ledger_digest(state)}
+        return {**listed, "kind": kind, **stamped}
 
     def list_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
         """`POST /v1/list` (the MCP door's `list`): every allocated number of one registry, ascending, with its
@@ -3768,7 +3774,7 @@ class Service:
         return find_answer(body, declarations, state.slugs, source,
                            lambda: _with_highest(self._kind_rows_in(state, source.graph.heads), source.graph),
                            lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                                    **self._ledger_digest(state)}, state.scope, clone_measure(state))
+                                    **self._ledger_stamp(state, _freshness(reach, False))}, state.scope, clone_measure(state))
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 
@@ -4764,11 +4770,10 @@ class Service:
             return {**coordinate, **run.reading(again)}
         if refused is not None:
             raise refused
-        return {**coordinate, **found, **self._ledger_stamp(state, checking.FETCHED_BY_RUN if observed else
-                                                                checking.FETCHED_EARLIER if reach.earlier else None)}
+        return {**coordinate, **found, **self._ledger_stamp(state, _freshness(reach, observed))}
 
     def _ledger_stamp(self, state: DesiredState, fetched: str | None) -> dict[str, Any]:
-        """The ledger clause of `brief`'s and `resolve`'s stamp (ADR-26.2.8): `ledger_digest` (`_ledger_digest`); and
+        """The ledger clause of the stamp of `brief`, `resolve`, `find` and `status <registry>` (ADR-26.2.8): `ledger_digest` (`_ledger_digest`); and
         `fetched`, `FETCHED_BY_RUN`, `FETCHED_EARLIER` or None."""
         return {**self._ledger_digest(state), "fetched": fetched}
 

@@ -1,6 +1,6 @@
 """AC-319: `check`, `brief`, `resolve` and `status <registry>` print their stamp as one line, `stamp: <tree> ·
 <configuration> · ledgers <digest>`, where the block stood; `--verbose` prints the block, byte for byte, `status
-<registry>`'s with its `ledgers:` line added; `--json` keeps its bytes, but for `status <registry>`'s `ledger_digest`
+<registry>`'s with its `ledgers:` line added; `--json` keeps its bytes, but for `status <registry>`'s `ledger_digest` and `fetched`
 (ADR-26.2.20).
 
 The fixture is a bare remote declaring two File registries, `risk` and `chore`, and the Global registry, each with an
@@ -230,7 +230,8 @@ def test_ac319_verbose_prints_the_block_and_json_keeps_its_bytes(world):
         assert run(world, clone, *argv, "--json", "--verbose").out == plain, argv
     assert set(run(world, clone, "check", "--json").json()) == CHECK_KEYS
     status = run(world, clone, "status", "risk", "--json").json()
-    assert set(status) == STATUS_KEYS | {"ledger_digest"} and status["ledger_digest"] == judged, sorted(status)
+    assert set(status) == STATUS_KEYS | {"ledger_digest", "fetched"} and (status["ledger_digest"], status["fetched"]) == (judged, None), \
+        sorted(status)
 
 
 def test_ac319_a_mint_fetched_from_another_clone_moves_the_counter_and_the_digest(world):

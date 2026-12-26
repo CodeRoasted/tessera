@@ -1445,7 +1445,7 @@ class Diagnostic:
             out["suggestions"] = [{name: visible(value) if isinstance(value, str) else value for name, value in item.items()}
                                   for item in self.suggestions]
         if self.after:
-            out["after"] = visible(self.after, lines=True)
+            out["after"] = visible(self.after)
         return out
 
     @staticmethod
@@ -1486,7 +1486,7 @@ class Diagnostic:
                     lines.append(" " * SUGGESTION_INDENT + named)
         lines.append(f"  next: {visible(self.next)}")
         if self.after:
-            lines.append(visible(self.after, lines=True))
+            lines.append(visible(self.after))
         return "\n".join(lines)
 
 
@@ -1622,7 +1622,7 @@ def as_written(text: str) -> str:
     return text.of if isinstance(text, _Shown) else text
 
 
-_WRITTEN_LINES = frozenset({"text", "table_header", "bytes", "diff", "asks", "question", "questions", "prompt", "before", "after", "lead"})
+_WRITTEN_LINES = frozenset({"text", "table_header", "bytes", "diff", "asks", "question", "questions", "prompt", "before", "lead"})
 """The fields of an answer that hold a text of several lines: a document's, a diff, a paragraph, or a question of Tessera's."""
 _TABBED = frozenset({"line", "lines", "moves", "drafted"})
 """The fields of an answer that hold a line of the Moves file, whose own fields a tab parts."""

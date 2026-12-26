@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from . import environment as environments
 from . import opened
-from .errors import TesseraError, fail
+from .errors import TesseraError, fail, visible
 from .gitio import Git, remembered
 from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 
@@ -90,7 +90,7 @@ def untrusted(place: str, found: str, owner: int, message: str = "root's command
     """The refusal of the clone, the store or the knowledge folder `place`, whose folder `found` belongs to `owner`."""
     who = account(owner)
     return fail(UNREACHABLE, place, message, served,
-                f"{found}, which belongs to {who}", f"run it as {who}")
+                f"{visible(found)}, which belongs to {who}", f"run it as {who}")
 
 
 _TRUSTED_BY = re.compile(re.escape(SETTING) + r" ([^\r\n]+)")
@@ -113,7 +113,7 @@ def refused_by_git(folder: str, said: str) -> TesseraError | None:
         if owner != ROOT:
             who = account(owner)
             return fail(UNREACHABLE, place, FOREIGN_REMOTE, OWN_REMOTE,
-                        f"{place}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns")
+                        f"{visible(place)}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns")
     return None
 
 

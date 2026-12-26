@@ -2775,10 +2775,10 @@ def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool =
 
 
 def _ledger_line(payload: dict[str, Any]) -> str:
-    """The last line of `brief`'s and `resolve`'s stamp (ADR-26.2.8): the digest of the ledger heads the answer read,
+    """The last line of the stamp of `brief`, `resolve` and `status <registry>` in full (ADR-26.2.8): the digest of the ledger heads the answer read,
     then the clause of a run that fetched them."""
     return f"ledgers: {payload['ledger_digest']}" + (f" ({LEDGERS_FETCHED[payload['fetched']].strip()})"
-                                                      if payload["fetched"] else "")
+                                                      if payload.get("fetched") else "")
 
 
 def stamp_line(coordinate: dict[str, Any] | None, payload: dict[str, Any], ledgers: str) -> str:
@@ -2874,7 +2874,7 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
         lines.append(stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
     else:
         lines += [_stamp(payload["coordinate"]), f"configuration: {_configured(payload)}",
-                  f"ledgers: {payload['ledger_digest']}"]
+                  _ledger_line(payload)]
     if payload.get("next") is not None:
         lines.append(paint.next(payload["next"]))
     return "\n".join(lines)

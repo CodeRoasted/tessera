@@ -743,7 +743,8 @@ class KnowledgeService:
         self.tree(serving, tree_label)
         listed = self._entries(serving, bare, offset)
         kind = next(row for row in self._kind_rows(serving) if row["registry"] == bare)
-        return self._local(serving, {**listed, "kind": kind, "ledger_digest": serving.graph.stamp["ledger_digest"]},
+        return self._local(serving, {**listed, "kind": kind, "ledger_digest": serving.graph.stamp["ledger_digest"],
+                                      "fetched": None},
                            {"also": also})
 
     def _address(self, argument: str) -> tuple[Serving, str, list[str]]:

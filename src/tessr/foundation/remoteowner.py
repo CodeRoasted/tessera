@@ -11,7 +11,7 @@ from typing import NamedTuple
 from urllib.parse import unquote_to_bytes
 
 from . import cloneowner
-from .errors import TesseraError, fail
+from .errors import TesseraError, fail, one_line, visible
 from .gitio import Git, Repository
 from .opened import ROOT, UNREACHABLE, account
 
@@ -227,22 +227,23 @@ def judge_borrowed(objects: str, trust: Trust | None = None, depth: int = _BORRO
 def refused(folder: str, held: Held) -> TesseraError:
     """The refusal of the repository `folder`. No line gives root the command that trusts it (ADR-3.2.2)."""
     if held.owner is None:
-        found, following = f"{held.path}, where another account can write", "run it as an account that is not root"
+        found, following = f"{visible(held.path)}, where another account can write", "run it as an account that is not root"
     else:
         who = account(held.owner)
-        found, following = f"{held.path}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns"
+        found, following = f"{visible(held.path)}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns"
     return fail(UNREACHABLE, folder, cloneowner.FOREIGN_REMOTE, cloneowner.OWN_REMOTE, found, following)
 
 
 def refuse(git: Git, args: tuple[str, ...], subcommand: str, repository: Repository, folder: str, home: str | None) -> None:
-    """Refuse before `git`, which starts in `folder`, runs `subcommand` (`fetch`, `push`, `ls-remote`) on `repository`; `args`, the
-    settings it is started with. Git itself gives the addresses, its `insteadOf` rules applied, and starts nothing for it."""
-    asked = git.run(*args, "remote", "get-url", "--push", "--all", "--", repository) if subcommand == "push" else None
-    several = asked is not None and asked.returncode == 0
-    if not several:
-        asked = git.run(*args, "ls-remote", "--get-url", repository)
+    """Refuse before `git`, which starts in `folder`, runs `subcommand` on `repository`, by the addresses that it contacts: the
+    first `url` for a `fetch` or an `ls-remote`, each push address for a `push`; `args`, the settings it is started with. Git itself gives the addresses, its `insteadOf` rules applied, and starts nothing for it."""
+    several = subcommand == "push"
+    asking = ("remote", "get-url", "--push", "--all", "--") if several else ("ls-remote", "--get-url")
+    asked = git.run(*args, *asking, repository)
     if asked.returncode != 0:
-        return  # git reads no configuration there, and the command itself says why
+        said = one_line(asked.stderr.decode("utf-8", "replace").strip()) or f"exit status {asked.returncode}"
+        raise fail(UNREACHABLE, repository, "git does not say which repository it would contact, so its owner is not known",
+                   "the address of the remote", said, "repair the remote's address in git's configuration, then run the command again")
     for address in _addresses(os.fsdecode(asked.stdout).removesuffix("\n"), several, folder, home):
         path = local_path(address, home)
         if path is not None:

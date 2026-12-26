@@ -439,15 +439,16 @@ def unknown_message(state: DesiredState, registry: Registry | GlobalRegistry, he
                     number: int, fetched: bool, vacant: str | None = None) -> str:
     """The message of `E-CITE-UNKNOWN` (ADR-26.2.24.7): above the Ledger view with no fetch, the head this clone last
     fetched; above it once the ledgers were fetched, that the id was never granted; else that it was never allocated.
-    A Citation reaches the first with a fetched head only (`ABOVE_UNFETCHED`)."""
+    A Citation reaches the first with a fetched head only (`ABOVE_UNFETCHED`); a head projected from an initialisation
+    stands for a Ledger that an earlier fetch did not find, so nothing above it was ever allocated (ADR-22.2.5)."""
     entry_id = registry.entry_id(number)
-    if not unfetched_above(state, registry, head, number, vacant):
+    if not unfetched_above(state, registry, head, number, vacant) or not fetched and head is not None and head.projected:
         counter = head.counter if head is not None else registry.counter_start - 1
         return f"{entry_id} was never allocated in registry {registry.key}" + (
             SKIPPED if skipped(registry, counter, number) else "")
     if fetched:
         return fetched_unknown(entry_id)
-    if head is None or head.projected:
+    if head is None:
         raise RuntimeError(ABOVE_UNFETCHED.format(entry_id=entry_id, key=registry.key))
     return f"{entry_id} is above this clone's view of the {registry.key} ledger, last fetched at head {head.commit[:12]}"
 
@@ -471,7 +472,7 @@ ABOVE_UNFETCHED = ("{entry_id} is cited above the view of the {key} ledger, whic
                    "such a Registry E-CHECK-LEDGER at C1, before any citation verdict, so no E-CITE-UNKNOWN is built "
                    "for it; a change that judges citations first must give this case a message of its own")
 """The invariant `unknown_message` relies on (ADR-26.2.24.7): a Citation above the view of a Registry whose Ledger this
-clone holds no fetched head of (none, or one projected from its initialisation) never reaches it, since C1 refuses that
+clone holds no head of, not even one projected from its initialisation, never reaches it, since C1 refuses that
 Registry `E-CHECK-LEDGER` first (tests/citations/test_check.py's AC-69 ordering test). It fails loudly, never with a
 message that names no head."""
 
@@ -503,7 +504,8 @@ def unknown_next(state: DesiredState, registry: Registry | GlobalRegistry, head:
     correction: `tessr mint` is never offered, nor an exemption, which `tessr explain E-CITE-UNKNOWN` names."""
     if vacant is not None:
         return vacant
-    if fetched or not unfetched_above(state, registry, head, number):
+    if (fetched or not unfetched_above(state, registry, head, number)
+            or verb == "check" and head is not None and head.projected):
         return CORRECT_ID if verb == "check" else "correct the address"
     if verb == "check":
         return refetch(tree)

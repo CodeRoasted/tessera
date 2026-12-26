@@ -13,7 +13,7 @@ from typing import BinaryIO
 from types import TracebackType
 
 from . import environment as environments
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail, operand, visible
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -120,7 +120,7 @@ class Linked(Misplaced):
 
 def linked(path: str, kind: str) -> Misplaced:
     refused = fail(UNREACHABLE, path, f"a link stands in the place of a {kind} that root's command reads or writes",
-                   f"a {kind} of the clone", f"{path} is a symbolic link",
+                   f"a {kind} of the clone", f"{visible(path)} is a symbolic link",
                    repair(f"make {operand(path)} a {kind} of the clone, not a link, then run the command again"))
     return (Linked if kind == "file" else Misplaced)(refused.diagnostics[0])
 
@@ -128,7 +128,7 @@ def linked(path: str, kind: str) -> Misplaced:
 def _kept_from(path: str, owner: int, reader: int) -> Misplaced:
     who = account(reader)
     refused = fail(UNREACHABLE, path, f"root's command reads no file that {who}, whose clone it is, may not read",
-                   f"a file that {who} can read", f"{path}, which belongs to {account(owner)}", f"run it as {who}")
+                   f"a file that {who} can read", f"{visible(path)}, which belongs to {account(owner)}", f"run it as {who}")
     return Misplaced(refused.diagnostics[0])
 
 
@@ -141,14 +141,14 @@ def _readable_by_owner(root: Folder, found: os.stat_result) -> bool:
 
 def _no_file(path: str, mode: int) -> Misplaced:
     kind = _KINDS.get(stat.S_IFMT(mode), "no file")
-    refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{path} is {kind}",
+    refused = fail(UNREACHABLE, path, "root's command reads only a regular file", "a file of the clone", f"{visible(path)} is {kind}",
                    repair(f"move {operand(path)} out of the way, then run the command again"))
     return (Foldered if stat.S_ISDIR(mode) else Misplaced)(refused.diagnostics[0])
 
 
 def moved(path: str, left: str = "holds other text") -> Misplaced:
     refused = fail(UNREACHABLE, path, "the file changed after this command read it", "the text that the command read",
-                   f"{path}, which {left}", "run the command again")
+                   f"{visible(path)}, which {left}", "run the command again")
     return Misplaced(refused.diagnostics[0])
 
 
@@ -462,6 +462,6 @@ def open_private(path: str | os.PathLike[str], flags: int) -> int:
 
 def _no_log(path: str, kind: str) -> TesseraError:
     return fail(UNREACHABLE, path, "root's command writes a log or a lock only in a regular file with one name",
-                "a regular file with one name, or nothing", f"{path} is {kind}",
+                "a regular file with one name, or nothing", f"{visible(path)} is {kind}",
                 repair("once no tessr engine runs in this clone, by default 10 minutes after its last request: move "
                        f"{operand(path)} out of the way, then run the command again"))
