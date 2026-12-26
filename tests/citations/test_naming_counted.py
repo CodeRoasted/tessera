@@ -6,14 +6,16 @@ from __future__ import annotations
 import pytest
 
 from support import countednames as names
-from support.unfetched import Traced, ok
+from support.unfetched import FETCH, Traced, ok
 from support.world import write_lf
 
 WORDS = "write the words you mean: a name is never cited by a number"
 TREES = {"worktree": "staged", "staged": "staged", "HEAD": "committed", "default": "landed"}
 """How far the text went, by the tree that is judged."""
 HOOK = ("system", "pre-commit")
-PLACES = ["offline", "fork", "local", "unlanded"]
+NEXTS = {"offline": FETCH, "fork": names.EXPLAIN, "local": names.EXPLAIN, "unlanded": names.UNLANDED}
+"""The `next:` of the notice beside a count, by the clone that counts."""
+PLACES = list(NEXTS)
 
 
 def refusals(result) -> list[tuple[str, str]]:
@@ -44,11 +46,22 @@ def test_the_finding_names_no_name_for_a_number_that_only_counts(world, place, a
 
 @pytest.mark.parametrize("place", PLACES)
 def test_fix_writes_no_name_in_its_place(world, place):
-    # refs: ADR-23.2.6, ADR-23.2.10
+    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-23.2.10
+    """The plan prints the full stamp, which holds a count; the act prints no number."""
     me = names.numbered(world, place)
-    for argv in (("fix", "--plan"), ("fix",)):
-        assert "Keel" not in world.tessr(me, *argv).out
+    plan, act = world.tessr(me, "fix", "--plan"), world.tessr(me, "fix")
+    assert "adopted WORD-1" in plan.out and "Keel" not in plan.out + act.out, (plan, act)
+    assert names.notices(plan) == names.noticed(names.COUNTED, NEXTS[place]), plan
+    assert names.numbers(act.out + act.err) == set() and names.notices(act) == [], act
     assert (me / "n.md").read_text("utf-8") == names.NUMBERED
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_the_full_stamp_of_check_says_that_its_number_is_a_count(world, place):
+    # refs: AC-draft-636865-1, ADR-23.2.6
+    judged = world.tessr(names.numbered(world, place), "check", "--verbose")
+    assert "adopted WORD-1" in judged.out, judged
+    assert names.notices(judged).count(*names.noticed(names.COUNTED, NEXTS[place])) == 1, judged
 
 
 def test_with_the_ledger_the_finding_names_the_name(world):
