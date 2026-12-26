@@ -158,8 +158,19 @@ def read_regular(path: str | os.PathLike[str]) -> bytes | None:
         if refusal.errno in LINK_MET:
             return None
         raise
+    if not opened_regular(fd):
+        return None
     with open(fd, "rb") as file:
-        return file.read() if stat.S_ISREG(os.fstat(fd).st_mode) else None
+        return file.read()
+
+
+def opened_regular(fd: int) -> bool:
+    """Whether a regular file is open at `fd`, closed where it is not: `open` refuses the descriptor of a folder and leaves
+    it open."""
+    if stat.S_ISREG(os.fstat(fd).st_mode):
+        return True
+    os.close(fd)
+    return False
 
 
 def remove(path: Path) -> None:

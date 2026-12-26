@@ -28,7 +28,7 @@ from typing import NamedTuple
 
 from . import walk
 from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
-from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, rename, write_atomic, write_new
+from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, opened_regular, rename, write_atomic, write_new
 from .runtime import remove as _removed
 
 GIT = ".git"
@@ -331,9 +331,9 @@ def held(worktree: Path, path: str) -> bytes | None:
         if refusal.errno in LINK_MET:  # a link put there since `_end` looked
             raise _refusal(worktree, path) from None
         raise
+    if not opened_regular(fd):
+        return None
     with open(fd, "rb") as file:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return None
         opened = _opened(fd)
         if opened is None:
             _end(worktree, path)
