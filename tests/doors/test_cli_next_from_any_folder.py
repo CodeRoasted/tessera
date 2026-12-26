@@ -19,6 +19,7 @@ from support.printed import commands, printed, with_agents
 from support.restore import land
 from support.view import ok
 from support.world import run_bounded, write_lf
+from tessr.foundation.errors import in_next
 
 SPECS = ('\n[registries.specs]\nprefix = "SPEC"\ntitle = "Specs"\ncounter_start = 1\n\n[registries.specs.storage]\n'
          'kind = "directory"\npath = "{path}"\n')
@@ -325,7 +326,7 @@ def test_the_doors_instructions_name_the_top_where_its_folder_is_another(world, 
     _, repo = drafted_fixture(world)
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8") + '\n[mcp]\nclients = ["claude-code"]\n')
     land(world, repo, "admit the door")
-    said = f"Run every command its answers name from {repo.as_posix()}."
+    said = f"Run every command its answers name from {in_next(repo.as_posix(), '')}."  # a path of Windows holds a colon
     for at, named in ((repo / "docs", True), (repo, False)):
         session = Mcp(world, at)
         told = session.initialized["result"]["instructions"]

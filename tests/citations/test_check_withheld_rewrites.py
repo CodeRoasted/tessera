@@ -7,8 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from support.fixing import offered
 from support.paste import paste_defects
+from support.strangers import KINDS, WRITTEN, amended, loose
 from support.world import write_lf
 from tessr.config.config import SCHEMA_VERSION
 from tessr.citations.directives import IGNORE
@@ -153,3 +156,19 @@ def test_ac371_a_retired_entrys_own_heading_is_never_withheld(world):
     assert listed["docs/dn/DN-003.md:1:3"]["planned"] is True, listed
     world.tessr(repo, "fix")
     assert (repo / "docs/dn/DN-003.md").read_text("utf-8").startswith("# NOTE-3 — Note 3\n")
+
+
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_the_successor_that_a_pushed_ledger_records_is_a_word_of_a_next(world, text):
+    # refs: AC-draft-f3c4e1-1, AC-371, ADR-26.2.24.14
+    """A Ledger's line of a successor holds no blank, and nothing else is asked of it, since anybody who can push writes it.
+    It stops nothing: each command ends as it does with a successor of the usual kind."""
+    repo, _ = fixture(world)
+    written(world, repo, "notes.md", BODY)
+    ref, commands = "refs/tessera/alloc/dn", (("check",), ("status",), ("fix", "--plan"), ("brief", "DN-3"), ("resolve", "DN-3"))
+    codes = [world.tessr(repo, *argv).code for argv in commands]
+    odd = "".join(text.split())
+    world.git(repo, "update-ref", ref, amended(world, repo, world.git(repo, "rev-parse", ref), superseded=f"3\t{odd}\n"))
+    assert [world.tessr(repo, *argv).code for argv in commands] == codes
+    retired = offered(world, repo)[2]
+    assert retired["next"].startswith("if it means the retired DN-3, write DN-3; ") and not loose(retired["next"]), retired
