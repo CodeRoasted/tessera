@@ -702,6 +702,7 @@ def push_refusal(result: Completed, remote: str | None, ref: str | None = None) 
         return PushRefusal("E-ALLOC-REMOTE-RULESET", words, "ask a repository admin to let refs/tessera/* pushes pass")
     if "archived" in words and "read-only" in words:
         return PushRefusal("E-ALLOC-REMOTE-ARCHIVED", words, "unarchive the repository")
+    words += "" if in_next(remote, "") else f"; the remote: {literal(remote)}"
     return PushRefusal("E-ALLOC-REMOTE", words, f"check that the remote {in_next(remote, 'named above')} accepts refs/tessera/*")
 
 

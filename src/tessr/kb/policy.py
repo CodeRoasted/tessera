@@ -172,7 +172,7 @@ class Selection:
                 address = f"{match['prefix']}-{match['number']}"
                 said = named_by.get(address)
                 raise refused(view.name, f"{key} {literal(string)}", "a global entry is selected by its name, never by its "
-                              "number", "a declared name", found(string),
+                              "number", "a declared name", found(string) + (f"; its name: {literal(said)}" if said and not in_next(said, "") else ""),
                               f"write {name_in_next(said)} in its place" if said else "write the entry's name")
             if match["padding"]:
                 unpadded = f"{match['prefix']}-{match['number']}{match['section'] or ''}"
