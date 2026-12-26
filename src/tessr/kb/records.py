@@ -8,7 +8,6 @@ from __future__ import annotations
 from typing import Any
 
 from .container import TEXT, Held, Piece, member_refused, parsed
-from ..documents import address as grammar
 from ..foundation.errors import TesseraError, escaped
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import POLICIES
@@ -120,6 +119,8 @@ def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[st
     """Where the text of its root stands in `text.md` for each node of the part, by its Address, and whether the root has a
     path, as a retired one has none; None for one of no text. Each root's text is after the one before, and a node with a line
     has a path."""
+    from ..documents import address as grammar  # here: no door's start loads `documents`
+
     text, texts, end = held.members[TEXT], {}, 0
     text.decode("utf-8")
     for line in _lines(held, "nodes.jsonl"):
