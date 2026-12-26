@@ -9817,8 +9817,8 @@ class Service:
         documents, diagnostics = validate_documents(rewritten, format_context(self.git))
         if diagnostics:
             raise TesseraError(diagnostics)
-        converge.allow_storage(self.git, current, key, registry.path, registry.is_file)
-        converge.allow_storage(self.git, current, key, target, registry.is_file, lambda true: " ".join(
+        converge.allow_storage(self.git, state, key, registry.path, registry.is_file)
+        converge.allow_storage(self.git, state, key, target, registry.is_file, lambda true: " ".join(
             ["tessr registry move", operand(key), "--path", operand(true),
              *(["--template", operand(template)] if template is not None else [])]))
         moved = state_from(documents, None, rewritten[REGISTRIES_FILE]).registries[key]
