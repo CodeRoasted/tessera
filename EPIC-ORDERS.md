@@ -78,6 +78,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
   meanwhile as a commit of its own, that can go; its refusal names the list, the count, and the limit. Look at public
   projects that you can clone for the length of their real lists, `.gitignore` and `CODEOWNERS` included, since somebody
   copies those: a dozen is enough: give me the longest.
+- H23. The limit on one list: your measures are better than my number: 128,000 characters in one list, as you built it. I
+  bring that one to the owner; it stays a commit of its own until he answers. Nothing else waits for it.
 
 ## Safe exports
 
