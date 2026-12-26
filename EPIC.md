@@ -15,7 +15,7 @@ or makes a command write outside the clone.
 | 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; two lines came in after it, each with its test. A run of four whole test directories was stopped at 47 % (A8) with 13 failures whose names it did not give: the whole run at the end must give them | `--join-2` |
 | 3 | Underscores and `find` | `find`: **closed**. Underscores: after dev7 (H27); 37 red tests and the contract kept (`--underscore-contract`), no code | `--underscore-tests` |
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
-| 5 | Writes through links | **closed by its judge** at 54a7dfb1 (`--writes-3`); one message gets a clause more before it joins | `--writes-3` |
+| 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28) | **first of all, and lands alone from main**: product, tests and documents stand on main 51d66bde; the test that reads the source finds no place left in 866; refused by its judge at 4a4b4e05: of the sixteen earlier defects all but one are closed, and five kinds of places are left; one simpler rule is being built | `--next-lines` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
@@ -142,6 +142,9 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 1. **Piece 7 lands first, alone (H28)**: `--next-lines`. Not ready: its judge, then the commits grouped, one whole run,
    its own page, and a line here for the pull request that the Product Owner opens.
-2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-2` (c1140b97) holds pieces 2 and 4, the limit
-   on lists and main d0713eb1. To join: piece 5, by its builder, since it meets main's new hooks folder (`hooksfolder.py`)
-   in five files; piece 6, after its judge. Then the commits grouped, one whole run, the owner's page.
+2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-3` (be4c9139) holds pieces 2, 4 and 5, the
+   limit on lists and main d0713eb1. Half of the tests that main changed ran there: 1,313 passed, and five failures and
+   one error are left, all of them on `--join-2` before piece 5 too: `test_check_damaged_twice` (1),
+   `test_cli_next_paste` (2), `test_cli_init_asks` (2), `test_cli_next_from_any_folder` (the error; on main too). They
+   have no owner yet. To do: those, piece 6, a judge for what changed since the verdicts, the commits grouped, one whole
+   run, the owner's page.
