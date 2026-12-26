@@ -19,7 +19,7 @@ Status: running
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | built, main merged; its last run and its judge running | `--stray-build` | `34f6475e` |
-| 7. A file name that is no UTF-8: tests, then code | repaired: 69 tests green, 1,903 around them, none red; its judge looks again | `--names-build` | `7c40ed3a` |
+| 7. A file name that is no UTF-8: tests, then code | **accepted by its judge** at `7c40ed3a`; the tests he asked for, and one case of an export beside it, are being added | `--names-build` | `7c40ed3a` |
 | 8. Judges: one per piece | | `--judges` | |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
