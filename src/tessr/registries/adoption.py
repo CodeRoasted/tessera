@@ -16,6 +16,7 @@ from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
+from ..documents.forms import document_title
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand, quoted, renaming
 from .changed_names import ChangedNames
@@ -23,7 +24,7 @@ from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, En
 from .granting import Places, Taken
 from .held_head import Head, Held
 from .held_head import numbers as giving
-from .kept_places import document_title, entry_title
+from .kept_places import entry_title
 from .ledger import ACTIVE, RELEASED, REMOVED, RETIRED, LedgerHead, Row, undo_first
 from .trees import Tree, WorktreeTree, symlink
 

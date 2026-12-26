@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, Registry, registries_at_many
 from ..config.template import NUMBERED, Field
-from ..documents.forms import root_title
-from ..documents.markdown import parse, plain_text
+from ..documents.forms import document_title
+from ..documents.markdown import plain_text
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, read_rows
 from ..foundation.errors import Diagnostic, operand, quoted
 from ..foundation.gitio import Git, remembered
@@ -46,11 +46,6 @@ KeysSeen = Callable[[Registry, str], Iterable[str]]
 
 
 # -- a document and its title ---------------------------------------------------------------------------------------
-
-def document_title(data: bytes) -> str:
-    """The title of the document that a file's `data` holds, as every read gives it, an id before it included."""
-    return root_title(parse(data))
-
 
 def entry_title(registry: Registry, title: str) -> str:
     """`title` less the id of `registry` that `tessr mint` writes before it, whatever entry it names."""

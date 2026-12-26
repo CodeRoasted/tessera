@@ -1015,26 +1015,21 @@ class RelinkedEntry:
         """Whether the text is the entry's document by the record."""
         return self.documents is not None and self.documents.owner(blob) == self.number
 
-    def always_at(self, path: str) -> bool:
-        """Whether neither the Ledger nor a line of the judged tree ever had the entry at another place: no document is
-        then read to say where it stood."""
-        return {self.documents.registry.repo_path(place) for place in self.documents.places(self.number)} | self.judged == {path}
-
     def stood(self, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], taken: Callable[[str], bool]
               ) -> tuple[str, str] | None:
         """The entry's (path, blob) before a step where names changed hands, by the record (ADR-5.2, *Its sections follow
         it*): `path` itself where its own document stood there, or the one other file of the step that was its document,
         where the entry moved with it: its document stands at `path` after the step, or `taken` says so. None where the
         record does not say, and at any other step: a move to a free name that leaves its own free is the move rule's."""
-        if self.documents is None or path not in records or records[path][0] not in ("M", "A") or self.always_at(path):
+        if self.documents is None or path not in records or records[path][0] not in ("M", "A"):
             return None
         before = {name: old for name, (kind, mode, _, old, _) in records.items()
                   if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
         if not before.keys() - {path}:
             return None
-        own = [name for name, old in before.items() if self.owns(old)]
-        if path in own:
+        if path in before and self.owns(before[path]):  # first: at most steps no other document is read
             return path, before[path]
+        own = [name for name, old in before.items() if name != path and self.owns(old)]
         if len(own) != 1 or path not in before and records[own[0]][0] == "D":
             return None
         return (own[0], before[own[0]]) if self.owns(records[path][4]) or taken(own[0]) else None
@@ -1326,6 +1321,8 @@ class History:
         newer = None
         sides = [side for each in log.touching.get(path, ()) for side in _sides(log.records[each], path, registry.follows)]
         self.forms.outlines([blob for side in sides for blob in side.values()])  # in one read, what each step then asks
+        if entry is not None and entry.documents is not None:
+            entry.documents.read_titles([side[path] for side in sides if path in side])
         while position is not None:
             commit = log.commits[position]
             taken = self.taken(tip, registry, entry, commit, newer, current[0]) if entry is not None else _always

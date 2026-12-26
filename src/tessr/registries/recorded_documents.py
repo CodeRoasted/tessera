@@ -13,11 +13,12 @@ from typing import Any
 
 from ..config.config import Registry
 from ..documents.forms import body_text
+from ..documents.forms import document_title
 from ..documents.markdown import front_matter_end, parse
 from ..foundation.errors import literal, quoted
 from ..foundation.gitio import Git, remembered
 from .index import DerivedIndex
-from .kept_places import document_title, entry_title, given_titles
+from .kept_places import entry_title, given_titles
 from .ledger import VACATED, LedgerHead, ordered, read_heads, title_line
 
 RECORDS = "ledger-records"
