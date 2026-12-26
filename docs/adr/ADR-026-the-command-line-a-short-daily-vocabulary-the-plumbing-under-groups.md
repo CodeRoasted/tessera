@@ -4044,7 +4044,8 @@ inside its title is printed as a single one.
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
-  it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it.
+  it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
+  and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.
 - **An answer's text stands on one line**, a line feed in it escaped, but for a text whose lines are Tessera's or a
   document's own: a diff, a passage, a question with its choices.
 - **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
