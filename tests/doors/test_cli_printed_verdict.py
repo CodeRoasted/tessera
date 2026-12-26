@@ -1,7 +1,7 @@
 """A verdict on the printed lines: a path that git reads as a pattern, a path that starts with a dash, an advice that
 its command does not take. Then a file in the place of a folder, a series of reverts stopped between two, a file with
-both of the marks that hide its changes, a move staged alone in a merge that brings no file, and a clear run on another
-branch than the default one."""
+both of the marks that hide its changes, a move staged alone in a merge that brings no file, a clear run on another
+branch than the default one, and a declared folder of an odd name."""
 
 from __future__ import annotations
 
@@ -209,3 +209,21 @@ def test_a_clear_run_on_another_branch_prints_its_commit_and_pushes_nothing(worl
     assert at.run(first).returncode == 0, at.story()
     assert [CONFIG] == [path for paths in at.commits() for path in paths if path == CONFIG], at.story()
     assert world.git(repo, "ls-remote", "origin", "refs/heads/main") == remote, at.story()
+
+
+@pytest.mark.parametrize("folder", ["-specs", "[ab]"], ids=["dash", "pattern"])
+def test_the_first_document_of_a_folder_of_an_odd_name_lands_alone_with_its_declaration(world, tmp_path, folder):
+    # refs: AC-318, ADR-26.2.24.2
+    _, repo = drafted_fixture(world)
+    document, beside = f"{folder}/SPEC-1.md", "a/SPEC-1.md"
+    for path in (document, beside):
+        (repo / path).parent.mkdir()
+    write_lf(repo / beside, "A note.\n")
+    land(world, repo, "A note")
+    at = Scene(world, tmp_path, repo, strangers=False)
+    write_lf(repo / beside, f"{TOKEN}\n")
+    write_lf(repo / document, "# SPEC-1 — Spec\n")
+    line = printed(ok(at.tessr("setup", "declare", "--prefix", "SPEC", "--", folder), "declare"))
+    assert at.run(commands(line)[0].partition(" && git push ")[0]).returncode == 0, at.story()
+    assert at.commits() == [sorted([document, CONFIG])], at.story()
+    at.nothing_leaked()
