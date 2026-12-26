@@ -29,7 +29,7 @@ def _scope(value: Any) -> bool:
 
 
 _TEXT = (str, None)
-_HOP = {"address": str, "state?": str, "title?": _TEXT, "name?": _TEXT}
+_HOP = {"address": str, "state": str, "title": _TEXT, "name?": _TEXT}
 STAMP = {"commit": str, "committed": str, "ledger_digest": _TEXT, "tessera_version": str,
          "configuration": {"source": str, "commit": str, "worktree_differs": [str]}, "scope": (_scope, None),
          "project": str, "slugs": lambda value: value in list(POLICIES), "excluded_files?": (_place, None),
