@@ -2900,3 +2900,17 @@ The words used here:
 
 **Informs:** RUL-213; RUL-214; RUL-215; ADR-1.2; ADR-5.2; ADR-21.2; ADR-21.5; AC-439; AC-592; AC-593;
 AC-594; AC-595; AC-598; AC-612; AC-613.
+
+## RUL-draft-8a5aff-1 — Every answer of Tessera comes from the state a clone can show, and ambiguity is always resolved by the user
+
+**Date:** 2026-12-24.
+
+**Decision:**
+
+1. Every answer of Tessera comes from the Ledger, the commits and refs, the state git keeps, the pending changes and
+   the configuration, the Moves file included. No answer depends on what an earlier command of Tessera left in the
+   clone, except: the High-water marks, the clone's id and its draft counter, a door that a person closed, and a fetch
+   that has just failed, which is not tried again at once.
+2. Ambiguity is always resolved by the user: where one state can mean two things, Tessera asks, and changes nothing.
+
+**Informs:** ADR-2.2; ADR-6.2.

@@ -23,7 +23,7 @@ from typing import Iterable
 from ..config.config import ROOT
 from ..config.template import NUMBERED, REFUSED
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, adoption, operand, quoted, renaming
+from ..foundation.errors import Diagnostic, adoption, is_utf8, operand, quoted, renaming
 from ..foundation.gitio import Git, committed_at, remembered
 from . import history
 from . import moves as moving
@@ -525,6 +525,8 @@ class ChangedNames:
     def _way(self, turn: Turn, number: int, chosen: bool = False) -> str:
         """The `next:` that keeps each number of `turn` with its document; `chosen`, as an action of a choice, whose
         condition stands in place of the words before a command."""
+        if not all(map(is_utf8, turn.moved.values())):
+            return "rename the file to a portable name: git mv <file> <portable name>"  # no line holds such a name (ADR-4.2)
         if self._obstacle(turn) is None:
             if self._written(number):
                 number = next(other for other, its in self.misplaced.items() if its is turn and not self._written(other))

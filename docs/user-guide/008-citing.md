@@ -108,8 +108,16 @@ fixed: 1 rewritten, 0 left
 next: git add docs/decisions/DEC-1.md docs/decisions/DEC-2.md
 ```
 
-When it cannot, because you changed the heading and the text in one go, or deleted the section, you say what
-happened. Here the heading is reworded and its first item rewritten in the same change:
+Sometimes nothing tells which section a line means: a section moved twice before you commit, or, in a list of bare ids,
+a row added with a repair. `tessr check` then asks, and `tessr fix` leaves the line. Do what the `next:` line says, and
+answer all the rows it counts in one edit. Anchored items avoid the question.
+
+`tessr check` compares your files with your last commit, and sees nothing of what you did in between. So make one
+change, run `tessr fix`, and commit before the next one: two changes in one commit can read as another one, with nothing
+said.
+
+When Tessera cannot follow the change, because you changed the heading and the text in one go, or deleted the section,
+you say what happened. Here the heading is reworded and its first item rewritten in the same change:
 
 <!-- replay
 git checkout -q -- docs
@@ -120,7 +128,7 @@ sed -i.orig -e 's/^## Decision$/## Storage/' -e 's/^- Store jobs in Postgres.$/-
 ```
 $ tessr check 2>&1 | grep -A1 E-CITE-IDENTITY
 tessr: error[E-CITE-IDENTITY]: docs/decisions/DEC-2.md:3:48: DEC-1.decision cites "Decision"; your change removes it and no section is proven to be it; expected "Decision", found no section at DEC-1.decision.
-  next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>
+  next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
 ```
 
 | What happened | Command |

@@ -23,6 +23,7 @@ REPAIR_DROPPED = "limit: the commit that corrected the line, once told, was drop
 EXCHANGED = "limit: as many rows alike, and other bytes at this place"
 NEIGHBOUR = "limit: blame names the commit of a line alike"
 ROW_OF_MAIN = "limit: a row alike of the default branch"
+BESIDE = "stated: in `HEAD` this line cites another section, which moved, and the check is told no tip"
 SILENT, REFUSED, ASKED, ANOTHER = ("wrong, and nothing is said", "wrong, and refused by every check",
                                    "right, and asked about", "wrong, and told another address")
 ROW_REFUSED = "right, and refused by every check: a row alike"
@@ -363,11 +364,30 @@ class Life:
                     self.seen[REFUSED] += 1
                     continue
                 became = SILENT
-            limit = self._limit(line, tree)
+            limit = BESIDE if became == ASKED and self._beside_a_move(line, tree) else self._limit(line, tree)
             self.seen[f"{became}; {limit}" if limit else became] += 1
             if limit is None:
                 self.wrongs.append(f"seed {self.seed}, {' '.join(self.log)}: {line}: {became}; the commits left "
                                    f"{[tip[:12] for tip, _ in self.left]}; printed {printed}")
+
+    def _beside_a_move(self, line: Line, tree: str) -> bool:
+        """Whether the sentence `line` has the same words in the commit that the judged work stands on, with an Address that
+        names another item there; that item has another Address now, and `line` has neither. So it is once a `git reset`
+        takes back the commit that corrected a wrong sentence: a check that is told no tip sees the wrong one in `HEAD`,
+        and asks which section is meant (AC-draft-e3d8c0-1, "An author's choice")."""
+        if line.path != FILES["said"]:
+            return False
+        on = "HEAD" if tree == "staged" else "HEAD~"
+        words = CITED.sub("", self.here.read(line.path).split("\n")[line.line - 1])
+        was = [text for text in self._show(on, line.path).split("\n") if CITED.sub("", text) == words]
+        if len(was) != 1:
+            return False
+        cited = CITED.search(was[0])[0]
+        there = {address: item for item, (address, _) in _addresses(
+            {path: self._show(on, path) for path in (LISTED, HEADED)}).items()}
+        now = self._now().get(there.get(cited), (cited,))[0]
+        return (there.get(cited) != line.meant and now != cited and line.address not in (cited, now)
+                and line.address.split(".")[0] == cited.split(".")[0])
 
     def _limit(self, line: Line, tree: str) -> str | None:
         """The stated limit that holds of `line`, None where none does. A sentence is alone in its shape, so that only a

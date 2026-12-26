@@ -1167,7 +1167,7 @@ configuration, judge a tree that `check` judges otherwise.
 
 `tessr fix` writes the working tree only, and its `--plan` plans that write, so both judge with the selection of
 `check --tree worktree`. The plan lists a rewrite for exactly the citations that `check` reports `E-CITE-STALE`,
-under the configuration `check` names.
+under the configuration `check` names. A line that `check` asks about (UGD-8.3.2.8) has no rewrite.
 
 `fix renumber` and `fix confirm` write their lines into the tree's Moves file, which the same configuration judges,
 so they judge as `check` does in every case (`tessr help fix renumber`, `tessr help fix confirm`).

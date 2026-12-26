@@ -520,7 +520,8 @@ def test_ac126_a_section_renamed_and_rewritten_in_the_step_that_changes_the_kind
     assert [(error["code"], error["location"], error["message"], error["next"]) for error in found] == [
         ("E-CITE-IDENTITY", "notes.md:3:16",
          f'CRIT-14.beta cites "Beta"; commit {step[:12]} (Test) removes it and no section is proven to be it',
-         "if the section moved: tessr fix renumber --plan CRIT-14.beta=<its new address>")], found
+         "if the section moved: tessr fix renumber --plan CRIT-14.beta=<its new address>; "
+         "if it was taken out: take this citation out")], found
     refused = world.tessr(repo, "fix", "confirm", "CRIT-14.beta")
     assert refused.code == 1 and "E-CONFIRM-STATE" in refused.err, refused.err
     assert world.tessr(repo, "fix", "renumber", "CRIT-14.beta=CRIT-14.gamma").code == 0

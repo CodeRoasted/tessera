@@ -39,7 +39,7 @@ from .ledger import recorded_removals as ledger_removals
 from .ledger import RELEASED as RELEASED  # re-exported: the citations package reads every entry state from here
 from . import moves as moving
 from .drafts import row_draft
-from .kept_places import Retitled, SecondDocument, keep
+from .kept_places import Retitled, SecondDocument, keep, says_number_alone
 from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
@@ -352,12 +352,7 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
 
     def its_own(number: int, blob: str | None, read: Callable[[], bytes | None] | None = None) -> bool:
-        """The Ledger's head is asked first: its history is read for a text that the head's row does not tell."""
-        row = judgement.entries[number].row.blob
-        if blob is None or blob == row:
-            return blob is not None
-        title = recorded.title(blob, read)
-        return bool(title) and title == recorded.title(row) or recorded.holds(number, blob) or recorded.has_title(number, title)
+        return _its_own(recorded, judgement.entries[number].row, blob, read)
 
     def shown_own(number: int, path: str) -> bool:
         """Whether the file as the disk holds it is the entry's document, asked with no git process."""
@@ -441,6 +436,42 @@ def _pending_elsewhere(git: Git, judgement: Judgement, default: str | None) -> f
 def _keys_reader(git: Git, index: DerivedIndex) -> Callable[[Registry, str], list[str]]:
     """`keys_seen` of a registry and a commit, for the rule of places."""
     return lambda registry, tip: keys_seen(git, registry, tip, index)
+
+
+def recorded_file(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None, number: int, tree: Tree,
+                  default: str | None) -> str | None:
+    """The file that `judge` binds the Entry `number` of a directory registry to where it stands at its recorded path, told
+    with no judgement of the others: the document there is its own, and no line of the tree takes it elsewhere. None anywhere
+    else, and where the rule of places (`kept_places.keep`) has to be asked."""
+    row = next((row for row in head.rows if row.number == number), None) if head is not None and not registry.is_file else None
+    if row is None or row.state in VACATED or row.state == RETIRED or number in head.shielded \
+            or row.locator.startswith(LOCATOR_MARK):
+        return None
+    path = registry.repo_path(row.locator)
+    blob = tree.files(registry.path).get(path)
+    if blob is None:
+        return None
+    registry = registry.reading(former_of(registry.prefix, head.prefixes, registry.inert))
+    if any(registry.id_number(entry_id) == number and to != path
+           for _, entry_id, to in moving.read(tree, registry.declared_form).relink_lines):
+        return None
+    if blob == row.blob or head.projected or not head.commit:
+        return path
+    if default is not None and says_number_alone(registry, row):
+        return None
+    own = first_line_number(registry, tree.read(path)) == number or _its_own(
+        recorded_documents(git, index, registry, head), row, blob, lambda: tree.read(path))
+    return path if own else None
+
+
+def _its_own(recorded: RecordedDocuments, row: Row, blob: str | None, read: Callable[[], bytes | None] | None = None) -> bool:
+    """Whether the text `blob` is the document of the entry of `row`, by its text or its title. The Ledger's head is asked
+    first: its history is read for a text that the head's row does not tell."""
+    if blob is None or blob == row.blob:
+        return blob is not None
+    title = recorded.title(blob, read)
+    return bool(title) and title == recorded.title(row.blob) or recorded.holds(row.number, blob) \
+        or recorded.has_title(row.number, title)
 
 
 def _earlier_files(registry: Registry, judgement: Judgement) -> None:

@@ -384,6 +384,8 @@ may filter on and what each filter leaves, with no text.
   and exits 0 when `<m>` is 0, else 1. The parenthesis holds for every finding left: one whose `next:` offers a
   choice, and one whose `next:` names no rewrite of its text, as `E-CITE-UNKNOWN`'s. It plans no name rewrite: a name
   in prose carries grammar a rewrite can break, so `fix name` alone writes those.
+  - **Run again, it changes no file** (AC-draft-e3d8c0-1): it compares the working tree with `HEAD`, never with what an
+    earlier run left (ADR-6.2).
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix [<path>…]` leaves debt files unless a path names them,
     and its `fixed:` line counts what it left in debt**: `fixed: <n> rewritten, <m> left (…)`, then `, <o> outside the
     paths (each has one rewrite: tessr check lists them)` when paths are given and `<o>` is not 0, then `, <d> left
@@ -3150,6 +3152,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | `E-ENTRY-UNREGISTERED`, a file that may be the document of an Entry bound to another, the Ledger knowing neither that other file's text nor its title | the same two; where an active Entry is unbound beside them, its relink between the two | the document went back to a name or changed it, and was edited, or a page was written there: the same files, and a wrong answer gives the number to the page (ADR-5.2) |
   | `E-ENTRY-UNBOUND`, where names changed hands and the files can mean two things: an exchange or a turn, a shift whose first name holds another text, one document put over another's | the two of the table in ADR-5.2, *A number stays with its document when names change hands* | whether the files changed names, or a text was written where it stands, is the writer's knowledge; a wrong relink moves a number that was right, a wrong new title leaves it on the other document (ADR-5.2) |
   | `E-ENTRY-UNREGISTERED`, a landed candidate that states the number of an Entry bound to another landed file that does not state it | `tessr relink <id> <path> --now`, the id taken out and `tessr adopt <its path> --plan` | whether the number was written by hand before the other file was given it, or after, is the knowledge of who landed it (ADR-2.2) |
+  | `E-CITE-STALE`, a line of `HEAD` with no other alike that now cites another section of the Entry, where its own has moved (ADR-6.2) | the Address its section has now, a word added to the line | whether an earlier repair or the author wrote that Address is the writer's knowledge; a wrong rewrite moves a right Citation, and passes every check |
   | `E-CITE-STALE`, a Provisional id that has two final ids | the rewrite to one, the rewrite to the other | which document the Citation means is the writer's knowledge; a wrong rewrite names another document and passes every check (ADR-2.2) |
   | `E-CITE-STALE`, `E-CITE-IDENTITY` and `E-CITE-DROPPED`, of a line that a rebase, an amend or a squash rewrote (ADR-6.2) | the repair, `tessr fix` or `tessr fix renumber --plan <address>=<its new address>`, with `--was <O sha12>` but in a squash, or `correct or remove the citation` for a section that was dropped; what keeps the line, `nothing to do`, or in a squash the `mv` and the commit of ADR-6.2, where no finding of a number's document stands | the old commit held one section there and the new one holds another, and the author saw both: which he meant is his knowledge, and a wrong repair moves a Citation he placed. For one line the conditions name the two titles, `if you meant "<old title>"` and `if you meant "<new title>"`. For several, each says what it takes: `to repair all 3 lines`, `to repair each line that has a rewrite` or `to repair the citations of <address>`, then `to keep all 3 as written, <address> being "<new title>" now`. Where the Address holds nothing now, the first action stands alone, `if the section moved:` before a `tessr fix renumber` |
   | `E-ENTRY-UNREGISTERED`, a candidate listed in `citations.debt` | `tessr adopt <path> --plan`, the exclusion in `registries.<key>.storage.exclude` | the owner declared the file older material, kept as it is, and whether it is a record is his knowledge; each wrong answer is recorded: a page numbered for good, one retired row; or a record excluded, one line of the configuration's diff (the amendment below) |
@@ -3232,7 +3235,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     never `, `:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>
+      next: if the section moved: tessr fix renumber --plan DEC-1.decision=<its new address>; if it was taken out: take this citation out
     ```
 
   - **A named choice is two such clauses**, joined by `; `, each of the form `<prose>: <command>` or `<prose>` alone.
@@ -3244,10 +3247,13 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     line:
 
     ```
-      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision
+      next: if the section moved: tessr fix renumber --plan DEC-3.decision=<its new address>; if it is the same section renamed: tessr fix confirm --plan DEC-3.decision; if it was taken out: take this citation out
     ```
 
     The table's row reads `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm --plan <address>`.
+    *Amended*: its third clause is for a section taken out. The two others are false then, and an agent that obeyed one
+    confirmed another section in its place (ADR-6.2). It has no command: the edit is the author's, and nothing is
+    recorded.
   - **`E-BRIEF-TERM` never names a mint.** A `next:` that reads `if you meant Cache, tessr brief Cache; else
     tessr mint lexicon "Cahce"` offers, by its `else`, to declare the typo as a name, for good. A refused `brief` is
     answered by the brief the reader meant (the order above, item 4), and a grant is a decision above the refusal.
@@ -3263,12 +3269,12 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     The line with no Global registry declared, and the hand-over to `tessr explain` for a code or a word of
     `tessr`'s own output, are unchanged; the first is a pair of two forms of one request, decided with the other 155.
     This replaces ADR-10.2's sentence on the `next:` of a refusal with suggestions.
-  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the
-    error-code fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds
-    exactly one `; `, and each of its two clauses passes alone, by the clause's test of the amendment after this
-    one. The judge is proven first on planted texts: a command after a comma, and a title that holds `: `. And on
-    fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte for byte; no `next:` of `E-BRIEF-TERM`
-    holds `tessr mint`.
+  - **The test that proves it.** Over every `next:` text AC-39's collector reads, and over each `next:` the error-code
+    fixtures print, as rendered: no text holds `, tessr ` or `, git `; a text of the table above holds exactly one `; `,
+    that of `E-CITE-IDENTITY` two where a section holds the Address, and each clause passes alone, by the clause's test
+    of the amendment after this one. The judge is proven first on planted texts: a command after a comma, and a title
+    that holds `: `. And on fixtures, the three lines of `E-BRIEF-TERM` and the line of `E-CITE-IDENTITY` above, byte
+    for byte; no `next:` of `E-BRIEF-TERM` holds `tessr mint`.
   - **What breaks if this is wrong.** An agent that cuts a `next:` at its last `: ` runs half a title as a command,
     which is why a separator counts outside quotes (the amendment after this one). And a command after a comma is
     found by no rule: the same agent runs nothing, or the words before it.

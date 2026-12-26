@@ -28,6 +28,7 @@ DEFAULT = "default"
 WORKTREE = "worktree"
 STAGED = "staged"
 _REGULAR_MODES = ("100644", "100755")
+_FOLDER_MODE = "40000"
 _BLOB_MODES = (*_REGULAR_MODES, "120000")
 """The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
 MODIFIED = ("diff-files", "--name-only", "-z")
@@ -53,6 +54,12 @@ class RawRecord:
     new_mode: str
     old_blob: str
     new_blob: str
+
+
+def under(path: str, folder: str) -> bool:
+    """Whether `path` is `folder` or lies below it, as `by_prefix` matches one prefix."""
+    folder = folder.rstrip("/")
+    return folder == ROOT or path == folder or path.startswith(f"{folder}/")
 
 
 def by_prefix(prefixes: list[str], records: Iterable[tuple[str, str | None]]) -> dict[str, dict[str, str | None]]:
@@ -250,7 +257,7 @@ class CommitTree(StoredTree):
                 if held is None or held[1] != "tree":
                     continue
                 for mode, name, oid in tree_records(held[2], len(held[0]) // 2):
-                    if mode == "40000":
+                    if mode == _FOLDER_MODE:
                         beneath.append((f"{folder}{name}/", oid))
                     elif mode in _REGULAR_MODES:
                         found[folder + name] = oid
@@ -270,6 +277,26 @@ def tree_records(data: bytes, width: int) -> Iterator[tuple[str, str, str]]:
         yield (data[at:named].decode("ascii"), data[named + 1:ended].decode("utf-8", "surrogateescape"),
                data[ended + 1:ended + 1 + width].hex())
         at = ended + 1 + width
+
+
+class PastTree(CommitTree):
+    """The tree of one of the many commits of a history, whose folders are read as the objects they are: it starts no git
+    process of its own."""
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        files: dict[str, str | None] = {}
+        folders = {"": f"{self.commit}^{{tree}}"}
+        while folders:
+            read, below = self.git.objects(list(folders.values())), {}
+            for folder, found in zip(folders, read):
+                for mode, name, oid in tree_records(found[2], len(found[0]) // 2):
+                    path = folder + name
+                    if mode in _REGULAR_MODES:
+                        files[path] = oid
+                    elif mode == _FOLDER_MODE and any(under(path, prefix) or under(prefix, path) for prefix in prefixes):
+                        below[f"{path}/"] = oid
+            folders = below
+        return by_prefix(prefixes, files.items())
 
 
 class BlobTree(StoredTree):
