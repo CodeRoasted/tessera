@@ -193,17 +193,17 @@ if act.get("disobeys"):
     if argv[at:at + 1] == ["version"] or "--version" in argv[:1]:
         print("git version 2.34.1")
         sys.exit(0)
-if acts and act["does"] in ("err", "halve"):
+if acts and act["does"] in ("err", "halve", "clip"):
     import subprocess
 
     ran = subprocess.run([REAL, *argv], stdout=subprocess.PIPE)
     answer = ran.stdout
-    if ran.returncode == 0 and (act["does"] == "err" or len(answer) > 1):
+    if ran.returncode == 0 and (act["does"] == "err" or len(answer) > 16):
         _append(os.path.join(DIRECTORY, "acted"), "")
         if act["does"] == "err":
             sys.stderr.write(act["says"] + "\\n")
         else:
-            answer = answer[:len(answer) // 2]
+            answer = answer[:len(answer) // 2 if act["does"] == "halve" else -8]
     sys.stdout.buffer.write(answer)
     sys.stdout.flush()
     sys.exit(ran.returncode)
@@ -267,8 +267,9 @@ class Shim:
         """The record cleared. The `at`-th git process that reads a history from now on `does` one thing in place of its
         work: `fail`, `says` its line of error; `hang`, for ever, a child of it
         holding its pipes; `hold`, until `release`, then its work. Or it does its work, and where that exits 0, `err`
-        adds the line `says` to its words, and `halve` gives half of its answer, where it has one. `on`: so does each one after it. `lists`: each
-        fetch of a history is followed by a listing of the objects that repository then holds (`objects`).
+        adds the line `says` to its words, and of an answer longer than 16 bytes `halve` gives half and `clip` all but
+        the last 8. `on`: so does each one after it. `lists`: each fetch of a history is followed by a listing of the
+        objects that repository then holds (`objects`).
         `loses_after`, `loses`: after that many processes, a fetch among them, that object is no longer held.
         `disobeys`: git reads no `GIT_NO_LAZY_FETCH`, and says a version that knows none."""
         for path in self.directory.iterdir():
@@ -401,8 +402,12 @@ def written(result, scopes: Scopes, expected: str, when: str = "tessr fix") -> N
     assert result.code == 0 and notes_of(scopes) == spelled(expected), f"{told}\n{notes_of(scopes)}"
 
 
+def engine_pid_in(directory: Path) -> int:
+    return json.loads((directory / "tessera/engine.json").read_text("utf-8"))["pid"]
+
+
 def engine_pid(world, clone: Path) -> int:
-    return json.loads((git_dir(world, clone) / "tessera/engine.json").read_text("utf-8"))["pid"]
+    return engine_pid_in(git_dir(world, clone))
 
 
 def kill(pid: int) -> None:
@@ -443,14 +448,17 @@ def nothing_runs(world, shims: Sequence[Shim], when: str, sessions: set[int] = f
 
 
 class Memory:
-    """On Linux, the most memory that each engine of `clone` has held since it started (`VmHWM`), read while the block
-    runs: `peak`, in megabytes. An engine past `CAP` megabytes is ended, so that a failure does not fill the machine."""
+    """On Linux, the most memory that one process held while the block runs (`VmHWM`), in megabytes: `engine`, of an
+    engine of `clone` since it started; `git`, of a git that works in `clone`, `git_said` its arguments. A process past
+    `CAP` megabytes is ended, so that a failure does not fill the machine."""
 
     CAP = 2500.0
 
     def __init__(self, world, clone: Path):
         self.directory = git_dir(world, clone)
-        self.peak = 0.0
+        self.clone = clone.resolve()
+        self.engine = self.git = 0.0
+        self.git_said = ""
         self.over = threading.Event()
         self.thread = threading.Thread(target=self._watch)
 
@@ -467,16 +475,27 @@ class Memory:
         while not self.over.wait(0.02):
             self._look()
 
+    def _held(self, pid: int) -> float:
+        held = int(Path(f"/proc/{pid}/status").read_text("utf-8").partition("VmHWM:")[2].split()[0]) / 1024
+        if held > self.CAP:
+            kill(pid)
+        return held
+
     def _look(self) -> None:
         try:
-            pid = json.loads((self.directory / "tessera/engine.json").read_text("utf-8"))["pid"]
-            said = Path(f"/proc/{pid}/status").read_text("utf-8")
-            held = int(said.partition("VmHWM:")[2].split()[0]) / 1024
-            self.peak = max(self.peak, held)
-            if held > self.CAP:
-                kill(pid)
+            self.engine = max(self.engine, self._held(engine_pid_in(self.directory)))
         except (OSError, ValueError, IndexError):
             pass  # no engine, or one that starts or ends while it is read
+        for entry in Path("/proc").iterdir():
+            try:
+                if (entry.name.isdigit() and (entry / "comm").read_text("utf-8").startswith("git")
+                        and Path(os.readlink(entry / "cwd")).is_relative_to(self.clone)):
+                    held = self._held(int(entry.name))
+                    if held > self.git:
+                        self.git = held
+                        self.git_said = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+            except (OSError, ValueError, IndexError):
+                continue  # it ended while it was read
 
 
 # -- pub's remote, changed behind priv's back ----------------------------------------------------------------------
@@ -674,8 +693,8 @@ class Tree(NamedTuple):
 
     def made(self, world, pub: Path) -> str:
         def ran(*args: str, given: str) -> str:
-            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given, capture_output=True, check=True,
-                               encoding="utf-8").stdout.strip()
+            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given.encode("utf-8"), capture_output=True,
+                               check=True).stdout.decode("utf-8").strip()
 
         oid, kind = ran("hash-object", "-w", "--stdin", given="One text.\n"), "100644 blob"
         for _ in range(self.depth):
