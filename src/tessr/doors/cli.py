@@ -4248,15 +4248,18 @@ def offline_notice(remote: str, paint: _Paint) -> str:
             f"seen\n{paint.next(f'once {in_next(remote, "the remote named above")} answers, record it: git fetch {operand(remote)}', '  ')}")
 
 
-def first_config_notice(landing: str, cleared: str | None, paint: _Paint) -> str:
+def first_config_notice(first: dict[str, Any], paint: _Paint) -> str:
     """The configuration notice of `check` and of the commit hook on the first configuration (ADR-8.2): the default
     branch holds none, and the judged tree, whose own configuration validates, declares it; its `next:` the landing the
     commit leaves, ADR-26.2.3's row of `.tessera` committed. Where the default branch cleared Tessera at the commit
-    `cleared`, it says so, and its `next:` takes the clear first. It changes no exit code."""
+    `cleared`, it says so, and its `next:` takes the clear first. A `branch` that the `next:` does not repeat is named here. It
+    changes no exit code."""
+    landing, cleared = first["next"], first.get("cleared")
+    default = "the default branch" + (f" {literal(first['branch'])}" if "branch" in first else "")
     if cleared is not None:
-        return (f"tessr: {paint.notice('config')}: the default branch cleared Tessera at {cleared[:12]}, and this tree "
+        return (f"tessr: {paint.notice('config')}: {default} cleared Tessera at {cleared[:12]}, and this tree "
                 f"still declares it\n{paint.next(landing, '  ')}")
-    return (f"tessr: {paint.notice('config')}: the default branch holds no configuration, and this tree declares the "
+    return (f"tessr: {paint.notice('config')}: {default} holds no configuration, and this tree declares the "
             f"first one: land it\n{paint.next(landing, '  ')}")
 
 
@@ -4414,7 +4417,7 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
         more = len(said["absent"]) - LACKED_NAMED
         out.append(f"tessr: {paint.notice('squash')}: this squash lists "
                    f"{named}{f' and {more} more' if more > 0 else ''}, which this clone does not hold: what it "
-                   "moved in the citations of that work is not checked")
+                   f"moved in the citations of {'that work' if len(said['absent']) == 1 else 'those works'} is not checked")
     for item in said.get("kept", ()):
         out.append(f"tessr: {paint.notice('squash')}: {quantity(item['lines'], 'line', 'lines')} that this squash moved "
                    f"{'is' if item['lines'] == 1 else 'are'} kept as written\n" + paint.next(
@@ -5107,7 +5110,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if "repair" in payload:
                 print(config_notice(payload["repair"], colour.out))
             if "first" in payload and payload["exit"] == EXIT_OK:
-                print(first_config_notice(payload["first"]["next"], payload["first"].get("cleared"), colour.out))
+                print(first_config_notice(payload["first"], colour.out))
             for item in payload.get("horizon", []):
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):

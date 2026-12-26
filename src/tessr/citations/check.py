@@ -478,8 +478,9 @@ class Outcome:
             out["repair"] = {"code": repairing.code, "key": repairing.key, "next": repairing.next}
         first = self.snapshot.state.first if self.snapshot is not None else None
         if first is not None:
-            cleared = self.snapshot.state.cleared
-            out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {})}
+            cleared, branch = self.snapshot.state.cleared, self.snapshot.state.default_branch
+            out["first"] = {"next": first, **({"cleared": cleared} if cleared is not None else {}),
+                            **({} if branch_in_next(branch, str) == branch else {"branch": branch})}
         if self.unfinished:
             out["unfinished"] = [error.to_json() for error in self.unfinished]
         if self.adopts:
@@ -2874,6 +2875,10 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                                   error.expected, error.found, error.next, path=registry.path))
     else:
         files = tree.folded(registry.path)
+        for path in filter(registry.unrecordable, tree.files(registry.path)):
+            refused = portability_error(registry, path, files)
+            if refused is not None:
+                out.append(refused)
         for path in judgement.candidates:
             outcome = registry.template.parse(registry.locator(path))
             if outcome.kind == REFUSED:

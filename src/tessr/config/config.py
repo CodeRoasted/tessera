@@ -1394,8 +1394,16 @@ class Registry:
     def _markdown(self, path: str) -> bool:
         """A markdown file under the storage path, not excluded, whose path the ledger's `entries` line can represent:
         no tab and no line break."""
-        return (self.contains(path) and path.endswith(CANDIDATE_SUFFIX) and not self.excluded(self.locator(path))
-                and not any(char in path for char in _UNREPRESENTABLE))
+        return self._judged(path) and not any(char in path for char in _UNREPRESENTABLE)
+
+    def _judged(self, path: str) -> bool:
+        return self.contains(path) and path.endswith(CANDIDATE_SUFFIX) and not self.excluded(self.locator(path))
+
+    def unrecordable(self, path: str) -> bool:
+        """Whether `path` would be a candidate but for its name, which no line of the ledger holds: `check` says so, since a
+        document that no reader takes would pass unseen."""
+        return (self._judged(path) and not self._markdown(path) and not self.never_entry(path)
+                and (not self.named or self.template_names(path) or self.included(path)))
 
     def _document(self, path: str) -> bool:
         """A candidate, a draft included: a markdown file under the storage path, not excluded,
