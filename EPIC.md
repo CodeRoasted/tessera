@@ -14,7 +14,7 @@ or makes a command write outside the clone.
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
 | 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, repaired (`--readers-2`), being tested; one file's failure refused by its judge too, a fresh builder (`--unread-2`) and a tester at work; the wide run of the older tests waits for a quieter machine | `--unread` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
-| 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects, all repaired (`--kb-2`); one honest export and three tests corrected (a5c64029); second judge at work | `--kb-tests`, `--kb`, `--kb-2` |
+| 4 | The knowledge folder | the five defects of its first judge are closed (`--kb-2`); refused by a second judge, above all since the new check refused files that our exporter writes; fresh builder and tester at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | built (`--writes`), refused by its judge for eight defects, repaired (`--writes-2`), being tested; then a second judge | `--writes-tests`, `--writes-2` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | built (`--rewritten-build`, 12d5c822), the two defects of security first; 13 tests with a baseline in doubt at their tester; judge at work | `--rewritten-tests`, `--rewritten-build` |
@@ -79,8 +79,6 @@ None.
   grows as the square of a heading. It takes a small matcher, 40 to 60 lines, or a rule that refuses such a syntax.
 - The text that an adoption prints in the terminal still grows as the square: up to 50 lines for each name, each whole.
   Its JSON is linear.
-- `--kb` run from an ordinary clone whose `core.worktree` names another folder: the engine is not told that tree, so a
-  link that stands there alone is not judged as in a git working tree. Only the account's own configuration makes it.
 - On a slow machine, `tessr system engine stop` can say stopped while a second engine, asked for when the first did not
   answer in 2 s, is on its way and then serves. Main does it; the harness of clones already waits for it.
 - Where `.tessera` is a link to a folder of the clone, a drafted act and three other places print `.tessera/moves`, and
