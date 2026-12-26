@@ -718,6 +718,13 @@ class Tree(NamedTuple):
         return oid
 
 
+def written_as(world, pub: Path, kind: str, data: bytes) -> str:
+    """The id of the object of `kind` that holds `data`, written unread."""
+    done = run_bounded(["git", "hash-object", "--literally", "-w", "-t", kind, "--stdin"], cwd=pub, env=world.env,
+                       input=data, capture_output=True, check=True)
+    return done.stdout.decode("ascii").strip()
+
+
 class Deep(NamedTuple):
     """A folder that holds `text` at `path`, less its first folder, each folder on the way beside `count` files of names
     of `name` characters."""
@@ -728,16 +735,13 @@ class Deep(NamedTuple):
     text: str
 
     def made(self, world, pub: Path) -> str:
-        def ran(*args: str, given: str) -> str:
-            return run_bounded(["git", *args], cwd=pub, env=world.env, input=given.encode("utf-8"), capture_output=True,
-                               check=True).stdout.decode("utf-8").strip()
-
         *folders, file = self.path.split("/")
-        blob = ran("hash-object", "-w", "--stdin", given=spelled(self.text))
-        beside = "".join(f"100644 blob {blob}\tz{number:0{self.name - 1}}\n" for number in range(self.count))
-        oid = ran("mktree", given=f"100644 blob {blob}\t{file}\n{beside}")
+        blob = written_as(world, pub, "blob", spelled(self.text).encode("utf-8"))
+        beside = b"".join(b"100644 z%0*d\0%s" % (self.name - 1, number, bytes.fromhex(blob))
+                          for number in range(self.count))
+        oid = written_as(world, pub, "tree", f"100644 {file}\0".encode("utf-8") + bytes.fromhex(blob) + beside)
         for folder in reversed(folders[1:]):
-            oid = ran("mktree", given=f"040000 tree {oid}\t{folder}\n{beside}")
+            oid = written_as(world, pub, "tree", f"40000 {folder}\0".encode("utf-8") + bytes.fromhex(oid) + beside)
         return oid
 
 
@@ -796,13 +800,9 @@ class Listed(NamedTuple):
     files: dict[str, str]
 
     def made(self, world, pub: Path) -> str:
-        def ran(kind: str, given: bytes) -> str:
-            done = run_bounded(["git", "hash-object", "--literally", "-w", "-t", kind, "--stdin"], cwd=pub, env=world.env,
-                               input=given, capture_output=True, check=True)
-            return done.stdout.decode("ascii").strip()
-
-        blobs = {text: bytes.fromhex(ran("blob", spelled(text).encode("utf-8"))) for text in set(self.files.values())}
-        return ran("tree", b"".join(
+        blobs = {text: bytes.fromhex(written_as(world, pub, "blob", spelled(text).encode("utf-8")))
+                 for text in set(self.files.values())}
+        return written_as(world, pub, "tree", b"".join(
             f"{'100644' if number else self.mode} {spelled(name)}\0".encode("utf-8") + blobs[text]
             for number, (name, text) in enumerate(self.files.items())))
 

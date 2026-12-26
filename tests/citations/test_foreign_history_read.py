@@ -14,14 +14,14 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
 
 from support import foreign_history as fh
-from support.foreign_history import (MOVED, SECOND, Kept, Section, Shim, Step, cited, counted, followed, goes, moved,
-                                     unproved, written)
+from support.foreign_history import (MOVED, SECOND, Kept, Kind, Section, Shim, Step, cited, counted, followed, goes,
+                                     moved, unproved, written)
 from support.lsp import Session
 from support.mcp import Mcp, declare_mcp
 from support.recording_git import marked
@@ -576,6 +576,92 @@ def test_a_history_made_to_cost_proves_nothing_within_the_bounds_of_memory_and_t
     assert seconds < fh.READ_SECONDS, f"it answered after {seconds:.1f} s"
     assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
     kept.same("tessr fix")
+
+
+def dotted(parts: int) -> Callable:
+    """One commit whose configuration starts with a key of `parts` parts."""
+    def act(world, pub: Path) -> None:
+        now = (pub / fh.CONFIGURATION).read_text("utf-8")
+        fh.commits({fh.CONFIGURATION: ".".join(["a"] * parts) + " = 1\n" + now}, {fh.CONFIGURATION: now})(world, pub)
+    return act
+
+
+def whole(world, pub: Path) -> None:
+    """Every content comes with the first fetch, and `git` compares none on its way there."""
+    for repo in (pub, world.root / "pub.git"):
+        world.git(repo, "config", "pack.window", "0")
+        world.git(repo, "config", "core.compression", "1")
+        world.git(repo, "config", "receive.unpackLimit", "1")
+    world.git(world.root / "pub.git", *PARTIAL, "false")
+
+
+def along(places: Sequence[str]) -> Step:
+    """`SECOND` moved, beside a `relink` line for each of `places`."""
+    step = moved(SECOND)
+    return step._replace(lines=[*(f"relink\t@-1\t{place}\n" for place in places), *step.lines])
+
+
+COPIES = [f"docs/adr/x{number}.md" for number in range(16)]
+MANY = "docs/adr/many"
+
+
+def versions_of(count: int, commits: int) -> Callable:
+    """`COPIES`, then `commits` commits, no two of which hold the same: each changes one of them to the other of two
+    texts of the document, and `count` more in the folder `MANY`, all alike, to the other too."""
+    texts = [fh.document(SECOND, Section(4, "Fourth", words)) for words in ("One.", "Another.")]
+
+    def act(world, pub: Path) -> None:
+        many = [Kind(fh.FOLDER, fh.Listed("100644", {f"{number:03}.md": text for number in range(count)})
+                     .made(world, pub)) for text in texts]
+
+        def change(number: int) -> dict[str, str | Kind]:
+            at = (number & -number).bit_length() - 1
+            return {COPIES[at]: texts[1 - (number >> at + 1 & 1)], MANY: many[number % 2]}
+
+        fh.commits(dict.fromkeys(COPIES, texts[0]), *map(change, range(1, commits)),
+                   dict.fromkeys([*COPIES, MANY]))(world, pub)
+    return act
+
+
+UNDER = "d/" * 10 + "x.md"
+CHAINS = "4 chains of 6 files of 120 MB"
+"""The one whose rewrite is written: git reads it within the bound, one chain at a time."""
+SWOLLEN = {
+    CHAINS: lambda: [whole, fh.commits({"big": fh.Chains(4, 5, 120 << 20)}, {"big": None}), moved(SECOND)],
+    "a key of 22,000 parts in its configuration": lambda: [dotted(22_000), moved(SECOND)],
+    "lists of 31 MB in each of ten folders": lambda: [
+        whole, fh.commits(*({"d": fh.Deep(UNDER, 130_000, 215, fh.document(SECOND, Section(4, "Fourth", word)))}
+                            for word in ("One.", "Another.")), {"d": None}), along([UNDER])],
+    "12 titles of 7 MB, a character of 4 bytes in each": lambda: [
+        fh.commits(*({fh.ENGINE_FILE: fh.document(SECOND, Section(9, f"\U0001F600{number}" + "a" * (7 << 20), "x"))}
+                     for number in range(12)), {fh.ENGINE_FILE: fh.document(SECOND)}), moved(SECOND)],
+    "106 paths, 91 of them changed in each of 65,000 commits": lambda: [
+        versions_of(90, 65_000), along([*COPIES, *(f"{MANY}/{number:03}.md" for number in range(90))])],
+}
+"""Steps of a history whose size is within every limit that its commits, its folder lists and its files have, and which
+a read that counts no more than those keeps in more memory than it may."""
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory of an engine is read in /proc")
+@pytest.mark.parametrize("name", SWOLLEN)
+def test_a_history_that_swells_as_it_is_read_is_read_within_the_bound_of_memory_or_past_the_limits(world, name):
+    # refs: AC-draft-17c682-2, AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
+    scopes = followed(world, SWOLLEN[name]())
+    assert world.tessr(scopes.priv, "check").code == 1, "priv cites no moved section"
+    with fh.Memory(world, scopes.priv) as memory:
+        started = time.monotonic()
+        found = world.tessr(scopes.priv, "fix")
+        seconds = time.monotonic() - started
+    said = f"in {seconds:.1f} s: exit {found.code}: {found.out}{found.err[:2000]}"
+    assert memory.engine < 500, f"the engine held {memory.engine:.0f} MB, {said}"
+    assert memory.git < 500, f"{memory.git_said[:300]} held {memory.git:.0f} MB, {said}"
+    if name == CHAINS:
+        written(found, scopes, REWRITTEN)
+    else:
+        unproved(found, 1)
+        assert WHOLE + "it is past the limits of fix)" in found.err, said
+        assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
 
 
 def titled(versions: int, length: int) -> Callable:
