@@ -850,8 +850,10 @@ numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
-"column", "text", "first"}]}`, every Citation listed. With `"plan": true` the request is a read, and the answer is
-`{"plan": true, "registry", "path", "names", "configuration"}`.
+"column", "text", "first"}]}`, every Citation listed. Of the citations of one line, under any of the answer's names, the
+first in column order has the line in `text`. Each other has `text` null and `"same_as"`, the `<line>:<column>` of that
+one. So it is in each preview of `/v1/adopt` and `/v1/retire`. With `"plan": true` the request is a read, and the answer
+is `{"plan": true, "registry", "path", "names", "configuration"}`.
 
 ### 14.10. `POST /v1/retire`
 

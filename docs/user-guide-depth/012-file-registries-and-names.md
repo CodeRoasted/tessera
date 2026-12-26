@@ -115,7 +115,8 @@ Ledger commit, no file. Without `--plan` the act prints the same lines in the pr
 bound.
 
 For each name it prints the count, the number of files, and at most 50 of its lines,
-`<path>:<line>:<column>: <the line>`, then `and <k> more (--json lists every one)`. `--json` lists every Citation.
+`<path>:<line>:<column>: <the line>`, then `and <k> more (--json lists every one)`. `--json` lists every Citation, and
+gives the text of a line once (UGD-21.14.9).
 
 It lists three groups of lines first, then the others, each group in path, line and column order:
 

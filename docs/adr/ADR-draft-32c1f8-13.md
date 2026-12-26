@@ -46,10 +46,13 @@ since its Ledger was never fetched.
   most its length and its depth, which section 2.1 bounds.
 - **A pattern** of the configuration is matched against a path in time bounded by the product of their lengths, with no
   backtracking.
-- **The answer** is linear too. Several directives can take out one line. The first of them, in line and column order,
-  lists what the line holds in `unread`. Each later one has `unread` empty and `same_as`, the `<line>:<column>` of the
-  first. Its verdict is the one it would have alone (ADR-8.2). An `E-MOVES-CONFLICT` names five other lines at most
-  (ADR-6.2).
+- **The answer** is linear too. What several items of one answer would each say of one line, the first of them says, in
+  line and column order. Each later one has `same_as`, the `<line>:<column>` of the first in the same file.
+  - **The directives that take out one line**: the later ones have `unread` empty, and each has the verdict it would
+    have alone (ADR-8.2).
+  - **The names cited on one line**, in the previews of an act on names (ADR-23.2.2), whether they are of one name or of
+    several: the later ones have `text` null. The terminal prints each line as before.
+  - An `E-MOVES-CONFLICT` names five other lines at most (ADR-6.2).
 - **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
   (ADR-6.2), in its size and in the commits it names.
 - **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A

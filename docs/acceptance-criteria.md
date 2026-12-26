@@ -17669,6 +17669,11 @@ And:
   construct. On a line `ADR-1 <!-- tessr:ignore a --> <!-- tessr:ignore b -->`, `directives` holds two items: the first
   has one item in `unread`, and the second has `unread` empty and `same_as` the line and column of the first. Neither is
   `E-IGNORE-UNUSED`. On a line with two directives and nothing else, both are.
+- The same bound of 5 times holds the length of `tessr mint lexicon "Gate" --plan --json` where `Gate` fills one line of
+  the file, and of `tessr adopt <declaring file> --plan --json` where the file declares as many names as fill it and one
+  line cites them all. On a line `Gate, Gate`, the first item of `lines` has the line in `text`, and the second has
+  `text` null and `same_as` the line and column of the first. It is so in the act without `--plan`, and in `tessr retire
+  --name` with and without `--release`. What each prints without `--json` is as before.
 - With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
   `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
   1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
@@ -17876,13 +17881,13 @@ stands in a git working tree, no command prints `PRIVATE`, and no file it writes
 - In a git working tree, a folder with no link is served as before, its files ignored by git or not.
 - **An odd file.** Beside `y.kb.zip`, which is sound, `x.kb.zip` is of mode 0000; has a name that is not UTF-8; or holds
   a `manifest.json`, `merge.json`, `nodes.jsonl` or `citations.jsonl` that nests 33 deep, holds an integer of 5,000
-  digits, is not JSON or not UTF-8, lacks a key that it needs, or has a value of another type. `tessr brief` of an Entry of `y.kb.zip`
-  exits 0, and `knowledge_base.refused` names the other file with `E-KB-MEMBER`, or the `E-KB-` code that says more.
-  `tessr kb merge` of the folder, and `tessr kb import` of the file, exit 1 with such a code. So do `tessr kb text` and
-  `tessr kb verify` where they read what is odd. None prints a traceback or `E-ENGINE-INTERNAL`.
+  digits, is not JSON or not UTF-8, lacks a key that it needs, or has a value of another type. `tessr brief` of an Entry
+  of `y.kb.zip` exits 0, and `knowledge_base.refused` names the other file with `E-KB-MEMBER`, or the `E-KB-` code that
+  says more. `tessr kb merge` of the folder, and `tessr kb import` of the file, exit 1 with such a code. So do `tessr kb
+  text` and `tessr kb verify` where they read what is odd. None prints a traceback or `E-ENGINE-INTERNAL`.
 - **No ordinary file.** With nobody writing to it, a named pipe given to `tessr kb text`, `verify`, `import` and
-  `--trust`, or standing for `trust.toml` or a signature, is refused at once: `E-KB-MEMBER`, `E-KB-TRUST` or `E-KB-SIGNATURE`. The
-  door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
+  `--trust`, or standing for `trust.toml` or a signature, is refused at once: `E-KB-MEMBER`, `E-KB-TRUST` or
+  `E-KB-SIGNATURE`. The door's `import` of a path that holds a NUL is `E-KB-MEMBER`.
 - **What the shell opened.** `tessr kb text /dev/stdin` prints a file that the shell opened there, in a folder closed to
   the account too, and so does `/dev/fd/<n>`.
 - A refusal of `d/../x.kb.zip` names that path, `..` included.
