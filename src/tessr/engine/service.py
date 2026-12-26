@@ -8266,15 +8266,13 @@ class Service:
 
     def _plan_counting(self, desired: DesiredState, answer: dict[str, Any]) -> dict[str, Any]:
         """The plan of an adoption of names, which fetches nothing, with what it says of numbers only counted
-        (ADR-23.2.6), and, where a fetch could bring the Ledger, the `remote` it would ask."""
+        (ADR-23.2.6), and `missing_next`, the `next:` of that notice, which nothing else in a plan tells."""
         names = desired.names if desired.names is not None else self._worktree_global()
         refs = self.allocator(desired).local_view()
         if names is None or names.key in refs:
             return answer
         counted = checking.Counted(names, desired.names is not None, self._answered(desired, refs), desired.local_mode)
-        if not counted.held(answer):
-            return answer
-        return {**counted.told(answer), **({"remote": desired.remote} if counted.fetchable else {})}
+        return {**counted.told(answer), "missing_next": counted.next()} if counted.held(answer) else answer
 
     def adopt(self, paths: list[str], plan_only: bool, provisional: bool = False) -> dict[str, Any]:
         """`tessr adopt <path>… [--plan | --provisional]`: record files in place, in one ledger commit per

@@ -2198,12 +2198,17 @@ class Counted:
         """Its item of an answer's `missing`: the row of a name states no number, so none is known to have landed."""
         return {"registry": self.names.key, "landed": None, "commit": None}
 
+    def next(self) -> str:
+        """The `next:` of the notice beside a count."""
+        return (f"if the declaration has landed: {FETCH_NEXT}; if not, land it" if not self.landed else
+                FETCH_NEXT if self.fetchable else "tessr explain E-ALLOC-ABSENT")
+
     def refusal(self, read: str | None = None) -> Diagnostic:
         """`E-CHECK-LEDGER` where a count is no answer, its `next:` both ways out: the fetch, then `read`, the read as
         typed; and the start of the numbers by their owner."""
         key = self.names.key
         start = "whoever owns these numbers: tessr setup converge"
-        fetching = (f"if the declaration has landed: {FETCH_NEXT}; if not, land it" if not self.landed else
+        fetching = (self.next() if not self.landed else
                     f"with a network: {FETCH_NEXT}" + (f" && {read}" if read is not None else ""))
         return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), f"the ledger of registry {key} is not in this clone",
                           "a fetched ledger", "no ref",

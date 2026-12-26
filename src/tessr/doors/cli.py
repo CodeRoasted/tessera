@@ -4379,16 +4379,16 @@ def unread_names(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str]:
     """The `notice[ledger]` of a read of names whose `text` prints a number that is only counted, or finds none by
-    `--n` (ADR-23.2.6); and of one that leaves out names the Ledger does not hold (`unregistered`)."""
+    `--n` (ADR-23.2.6), its `next:` a plan's own, else that of a read, which fetched first; and of one that leaves out names the Ledger does not hold (`unregistered`)."""
     lines = []
     for key in _names_missing(payload):
         sought = any(stage["filter"].startswith("--n ") for stage in payload.get("stages", ()))
         if not (sought and not payload["total"]["entries"]
                 or not _uncertain(payload).isdisjoint(re.findall(r"[\w-]+", text))):
             continue
-        then = (f"if the declaration has landed: {FETCH_NEXT}; if not, land it"
-                if key in payload.get("configuration", {}).get("declares", ()) else
-                FETCH_NEXT if payload.get("remote") else "tessr explain E-ALLOC-ABSENT")
+        then = payload.get("missing_next") or (
+            f"if the declaration has landed: {FETCH_NEXT}; if not, land it"
+            if key in payload.get("configuration", {}).get("declares", ()) else "tessr explain E-ALLOC-ABSENT")
         lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: its numbers here only "
                      f"count the rows\n{paint.next(then, '  ')}")
     left = payload.get("unregistered")
