@@ -1,0 +1,236 @@
+"""Where the residue gate reads (ADR-30.2.5): every string of a view's file that a document, a Ledger, the configuration
+or the policy file wrote, and the places where a withheld thing stands in one, in four groups by what to do about them."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, replace
+from typing import Any
+
+from .edits import MARKER, Edit, applied
+from .gate import Gate, Said, Thing, longest
+from .policy import View
+from .withheld import Withheld
+from ..foundation.wire import REGISTRIES_FILE
+
+TEXT, HISTORY, NAME, CONFIGURATION = GROUPS = ("text", "history", "name", "configuration")
+"""The kinds of place, in the order they are listed: a line of a file the tree holds; what nobody can rewrite; the name of
+a shown thing; the configuration and the policy file."""
+
+
+@dataclass(frozen=True)
+class Residue:
+    """A withheld thing standing in the file where no cut reaches it (ADR-30.2.5): the shown `root` it stands in, None
+    for the configuration's and the policy file's; its file and `line`, or the `field` that has no line, `path` for a
+    shown file's path, which `path` then holds whole; `literal`, the
+    thing as the repository writes it, or a title that a cut stands in and that cannot be cut; and the `group` it is
+    listed under."""
+
+    root: str | None
+    path: str | None
+    line: int | None
+    field: str | None
+    literal: str
+    group: str
+
+
+@dataclass(frozen=True)
+class Read:
+    """The view as the gate reads it: what it withholds, and the lines of its file; each root's bytes; the edits the view
+    makes in each, and of those the ones a path is read after, `cuts`, which write over no Address and no name; the title
+    of a node with the edits given made in it; and the roots whose text is served."""
+
+    withheld: Withheld
+    view: View
+    nodes: list[dict[str, Any]]
+    registries: list[dict[str, Any]]
+    source: Callable[[str], bytes]
+    edits: dict[str, list[Edit]]
+    cuts: dict[str, list[Edit]]
+    titled: Callable[[dict[str, Any], list[Edit]], str | None]
+    served: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Written:
+    """A string of the file: the root it is of; its file and the line of its first character, or its `field`; its
+    group; as it is read for a word, and for a path; whether a Citation in it is listed, `cited`; and the line of each
+    character of either reading, from one where a string has none."""
+
+    root: str | None
+    path: str | None
+    field: str | None
+    group: str
+    words: str
+    paths: str
+    cited: bool = False
+    first: int = 1
+    made: tuple[bytes, list[Edit], list[Edit]] | None = None
+
+    def lines(self, paths: bool) -> list[int]:
+        """The line of each character: those an edit wrote are of the line it starts on."""
+        source, words, cuts = self.made or ((self.paths if paths else self.words).encode("utf-8"), [], [])
+        out: list[int] = []
+        line, at = self.first, 0
+        for edit in [*(cuts if paths else words), Edit(len(source), len(source), b"")]:
+            for piece in source[at:edit.start].decode("utf-8").splitlines(True) if edit.start > at else ():
+                out += [line] * len(piece)
+                line += piece.endswith("\n")
+            out += [line] * len(edit.new.decode("utf-8"))
+            line += source.count(b"\n", edit.start, edit.end)
+            at = edit.end
+        return out
+
+
+def parted(edits: list[Edit]) -> list[Edit]:
+    """The edits as the gate reads them: the marker the format writes parts two words and is none, where one that an
+    author wrote is a word."""
+    return [replace(edit, new=edit.new.replace(MARKER, b"\0")) for edit in edits]
+
+
+def at_field(root: str | None, field: str, group: str, text: str) -> Written:
+    return Written(root, None, field, group, text, text)
+
+
+# -- the strings read ----------------------------------------------------------------------------------------------
+
+HISTORIES = ("reason", "ended")
+"""The strings of a root's line that nobody can rewrite; every other that has no line names a shown thing."""
+OF_THE_FORMAT = frozenset({
+    "address", "registry", "kind", "parent", "state", "text_from", "removed_by", "id", "code", "restored_from",
+    "prefix", "former", "storage", "lifetime", "form", "on", "at", "scope", "shape", "headings", "cite_policy", "value",
+    "cites", "ledger"})
+"""The keys whose strings the format writes, or says elsewhere: an Address and its prefixes, a state, a kind, a code, a
+commit, a word of the configuration's own grammar; and a shown Registry's key, read once as that Registry's."""
+ELSEWHERE = frozenset({"title", "names", "declaration", "table_header", "superseded_by", "equal_titles", "fields"})
+"""The keys of a root's line that `strings` reads for themselves, and the copies of what other nodes and its own text
+say. Its `resolve` copies its path too."""
+KEYED = {"path": "storage.path", "file_name": "storage.file_name", "sections": "shape.sections",
+         "fields": "shape.fields", "forms": "document.labels"}
+"""Where `.tessera/registries.toml` declares what the graph gives of a Registry under another key."""
+
+
+def leaves(value: Any, key: str, but: frozenset[str] = OF_THE_FORMAT,
+           keyed: dict[str, str] = KEYED) -> Iterator[tuple[str, str]]:
+    """Each string of `value`, with its dotted key below `key`, a key of `keyed` written as it says."""
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, dict):
+        for name, item in value.items():
+            if name not in but:
+                yield from leaves(item, f"{key}.{keyed.get(name, name)}", but, keyed)
+    elif isinstance(value, list):
+        for item in value:
+            yield from leaves(item, key, but, keyed)
+
+
+def strings(read: Read) -> Iterator[Written]:
+    """Every string the gate reads, in the file's order."""
+    graph, roots_of = read.withheld.graph, read.withheld.roots_of
+    by_address = {node["address"]: node for node in graph["nodes"]}
+    declared = {item["address"]: item["declaration"]["lines"][0] for item in graph["names"]
+                if item.get("declaration")}
+    paths: set[str] = set()
+    held: dict[str, str] = {}
+    for line in read.nodes:
+        address = line["address"]
+        node, root = by_address[address], roots_of[address]
+        gone = by_address[root].get("text_from") is not None
+        if address in read.served:
+            yield (body := _body(read, node, gone))
+            held[address] = " ".join(body.words.split())
+        yield from _title(read, node, held.get(root), gone)
+        if node["parent"] is None:
+            yield from _root(line, node, held.get(address, ""), paths, declared)
+    for kind in read.registries:
+        key = f"registries.{kind['registry']}"
+        yield at_field(None, key, CONFIGURATION, kind["registry"])
+        for name in ("title", "path", "forms", "declared"):
+            for field, text in leaves(kind.get(name), f"{key}.{KEYED.get(name, name)}"):
+                yield at_field(None, field.replace(".declared.", "."), CONFIGURATION, text)
+    view = f"views.{read.view.name}"
+    for field, texts in (("project.name", [graph["project"]]), ("project.scope", [graph["scope"]]),
+                         (view, [read.view.name]), (f"{view}.repository", [read.view.repository]),
+                         (f"{view}.open", read.view.open)):
+        yield from (at_field(None, field, CONFIGURATION, text) for text in texts if text)
+
+
+def _body(read: Read, node: dict[str, Any], gone: bool) -> Written:
+    address = node["address"]
+    source, edits, cuts = read.source(address), *(parted(made.get(address, [])) for made in (read.edits, read.cuts))
+    words, paths = (applied(source, made)[0].decode("utf-8") for made in (edits, cuts))
+    return Written(address, None if gone else node["path"], "text" if gone else None, HISTORY if gone else TEXT, words,
+                   paths, not gone, node["line"] or 1, (source, edits, cuts))
+
+
+def _title(read: Read, node: dict[str, Any], held: str | None, gone: bool) -> Iterator[Written]:
+    """The title of a card, or one that its root's text does not hold as it is."""
+    root = read.withheld.roots_of[node["address"]]
+    words, paths = (read.titled(node, parted(made.get(root, []))) for made in (read.edits, read.cuts))
+    if words and not (held is not None and " ".join(words.split()) in held):
+        yield Written(root, None if gone else node["path"], "title" if gone else None, HISTORY if gone else TEXT, words,
+                      paths or "", held is not None and not gone, node["line"] or 1)
+
+
+def _root(line: dict[str, Any], node: dict[str, Any], held: str, paths: set[str],
+          declared: dict[str, int]) -> Iterator[Written]:
+    """What a root's line writes beside its text and its title, each path once."""
+    address = line["address"]
+    if line.get("table_header"):
+        header = node["table_header"]
+        yield Written(address, node["path"], None, TEXT, header["text"], header["text"], first=header["lines"][0])
+    if line.get("declaration"):
+        text = line["declaration"]["text"]
+        yield Written(None, REGISTRIES_FILE, None, CONFIGURATION, text, text, first=declared[address])
+    said = [("names", name) for name in line.get("names") or ()]
+    for name, value in line.items():
+        if name not in ELSEWHERE | OF_THE_FORMAT:
+            said += ((field.removeprefix("resolve."), text) for field, text in
+                     leaves(value, name, OF_THE_FORMAT | {"superseded_by", "path"}, {}))
+    for field, text in dict.fromkeys(said):
+        if text == line.get("path"):
+            if text not in paths:
+                paths.add(text)
+                yield Written(address, text, "path", NAME, text, text)
+        elif " ".join(text.split()) not in held:
+            yield at_field(address, field, HISTORY if field.partition(".")[0] in HISTORIES else NAME, text)
+
+
+# -- the places ----------------------------------------------------------------------------------------------------
+
+def residue(read: Read) -> tuple[list[Residue], list[dict[str, Any]]]:
+    """Each place where a withheld thing stands: the paths under every policy; the words under `redact`, and under
+    `block` where no Citation is listed. A withheld node is listed once a line, or once a field. Then, under `redact`,
+    each withheld title whose words stand in the served text on lines where nothing of its node does, with its count of
+    them."""
+    dangling, withheld = read.view.dangling, read.withheld
+    scope = withheld.graph["scope"]
+    places = Gate(withheld.places(), scope)
+    words = Gate(withheld.words() if dangling in ("redact", "block") else (), scope)
+    seen = Gate(withheld.seen() if dangling == "redact" else (), scope)
+    found: dict[Any, Thing] = {}
+    where: dict[Any, tuple[Written, int]] = {}
+    lines: dict[tuple[str, str], int] = {}
+    for written in strings(read):
+        paths = Said(written.paths, lambda: written.lines(True))
+        said = paths if written.words == written.paths else Said(written.words, lambda: written.lines(False))
+        hits = places.standing(paths)
+        if dangling == "redact" or not written.cited:
+            for place, thing in words.standing(said).items():
+                longest(hits, place, thing)
+        for (line, node), thing in sorted(hits.items(), key=lambda hit: (hit[0][0], hit[1].said, hit[0][1])):
+            place = (written.root, written.field, node) if written.field else (written.path, line, node)
+            longest(found, place, thing)
+            where.setdefault(place, (written, line))
+        if written.made is not None:
+            for (line, node), thing in seen.standing(said).items():
+                if (line, node) not in hits:
+                    lines[node, thing.said] = lines.get((node, thing.said), 0) + 1
+    listed = [Residue(written.root, written.path, None if written.field else line, written.field, found[place].said,
+                      written.group) for place, (written, line) in where.items()]
+    return ordered(listed), [{"address": address, "title": title, "lines": lines[address, title]}
+                             for address, title in withheld.withheld_titles() if (address, title) in lines]
+
+
+def ordered(places: Iterable[Residue]) -> list[Residue]:
+    return sorted(places, key=lambda place: GROUPS.index(place.group))

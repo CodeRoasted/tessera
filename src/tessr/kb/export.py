@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import re
 import sys
@@ -17,13 +18,17 @@ from typing import Any
 
 from .refusal import refused
 from .archive import members, zipped
-from .container import MANIFEST, TEXT, required
+from .container import MANIFEST, required
 from .policy import Selection, View, load
-from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
-from ..foundation.errors import literal
-from ..foundation.runtime import write_atomic
+from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
+from .view import NO_TARGET, Cut, Leaving, cut
+from ..foundation.errors import command, escaped, literal, operand
+from ..foundation.runtime import is_terminal, write_atomic
+from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
+INTERRUPTED = 130
+"""The exit status after an interrupt at the question, as at every one of `tessr`."""
 
 
 def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
@@ -66,13 +71,87 @@ def plan(view: View, graph: dict[str, Any], result: Cut) -> dict[str, Any]:
             "shown": [{"registry": key, "entries": counted["entries"], "sections": counted["sections"]}
                       for key, counted in sorted(result.shown.items(), key=lambda pair: pair[0].encode("utf-8"))],
             "leaving": len(result.leaving), "groups": groups(result.leaving),
-            "open": dict(sorted(result.open.items())), "residue": [asdict(place) for place in result.residue]}
+            "open": dict(sorted(result.open.items())), "residue": [asdict(place) for place in result.residue],
+            "unrefused": result.unrefused}
 
 
-def residue_text(places: list[Residue]) -> str:
-    """Each place, its root (or member) and where it stands: the file and line, or the member's line."""
-    return "".join(f"  {place.root}  {place.path + ':' if place.path else 'line '}{place.line}  {place.literal}\n"
-                   for place in places)
+WAYS_OUT = {
+    TEXT: "rewrite the line",
+    HISTORY: "leave it out with history = false, or exclude the Entry",
+    NAME: "rename it, or exclude the Entry",
+    CONFIGURATION: "rewrite it and land it, a Registry's path by tessr registry move, or leave the Registry out; in the "
+                   "policy file, rewrite the view",
+}
+"""What to do about each kind of place (ADR-30.2.5)."""
+WORDS_MAY_STAY = '; dangling = "remove" lets an address, a name and a title stay, never a path'
+
+
+def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
+    """The places in their groups, each group under its way out: a place's root, its file and line or its field, and
+    the withheld thing."""
+    out = []
+    for group, listed in itertools.groupby(places, key=lambda place: place["group"]):
+        out.append(f"{WAYS_OUT[group]}{WORDS_MAY_STAY if group == TEXT and dangling == 'redact' else ''}:\n")
+        for place in listed:
+            where = f"{place['path']}:{place['line']}  " if place["line"] is not None else \
+                f"{place['path']}  holds " if place["field"] == "path" else f"{place['field']}  "
+            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}{escaped(place['literal'])}\n")
+    return "".join(out)
+
+
+MAY_SHOW = "withheld titles the text may still show:"
+NOTICE = ('No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" '
+          "its title, written as words, may stay.",
+          "A published file cannot be called back: read it before you send it.")
+"""What who publishes is told before a file is written (ADR-30.2.8)."""
+
+
+def unrefused_text(titles: list[dict[str, Any]]) -> str:
+    return "".join([f"{MAY_SHOW}\n", *(f"  {item['address']}  {escaped(item['title'])}  {plural(item['lines'], 'line')}\n"
+                                       for item in titles)]) if titles else ""
+
+
+def again(view: View, args: argparse.Namespace, tree: str | None = None) -> str:
+    """The plan of the export as it was asked, of `tree` where the way out needs another one."""
+    named = [] if args.policy == POLICY_FILE else [f"--policy {operand(args.policy)}"]
+    named += [] if tree in (None, "default") else [f"--tree {operand(tree)}"]
+    return command("tessr kb export", [view.name], *named, "--plan")
+
+
+def way_out(place: Residue, view: View, args: argparse.Namespace, graph: dict[str, Any]) -> str:
+    """The `next:` of a place (ADR-30.2.5): the edit to make, then the command that lists what is left."""
+    table, policy = f"[views.{escaped(view.name)}]", escaped(args.policy)
+    exclude = f"to exclude under {table} in {policy}, then run: "
+    if place.group == TEXT:
+        return f"rewrite {escaped(place.path)}:{place.line}, then run: {again(view, args, 'worktree')}"
+    if place.group == HISTORY:
+        return f"write history = false under {table} in {policy}, then run: {again(view, args, args.tree)}"
+    if place.group == NAME:
+        return f"add {literal(excluded(place, graph))} {exclude}{again(view, args, args.tree)}"
+    if place.field is not None and place.field.startswith("views."):
+        return f"rename {table} in {policy}, then plan the view by its new name" if place.field == f"views.{view.name}" \
+            else f"rewrite {table} in {policy}, then run: {again(view, args)}"
+    land = f"on the default branch, then run: {again(view, args)}"
+    if place.field is None:
+        return f"rewrite {place.path}:{place.line} and land it {land}"
+    declared, _, last = place.field.rpartition(".")
+    if declared == "registries":
+        return f"add {literal(last)} {exclude}{again(view, args)}"
+    key = place.field.split(".")[1]
+    if any(kind["registry"] == key and kind.get("global") for kind in graph["kinds"]):
+        declared = "global"
+    elif declared == f"registries.{key}.storage":
+        return f"move the files of {key} to another folder and land the move {land}"
+    return f"rewrite {declared} in {REGISTRIES_FILE} and land it {land}"
+
+
+def excluded(place: Residue, graph: dict[str, Any]) -> str:
+    """What a view writes to leave out the shown thing whose name a place stands in: the Entry, by its name where it is a
+    Global one; the Registry, for the path of a file that holds several entries."""
+    node = next(node for node in graph["nodes"] if node["address"] == place.root)
+    if place.field == "path" and sum(other["parent"] is None and other["path"] == node["path"] for other in graph["nodes"]) > 1:
+        return node["registry"]
+    return next((item["names"][0] for item in graph["names"] if item["address"] == place.root and item["names"]), place.root)
 
 
 def plural(count: int, word: str, words: str | None = None) -> str:
@@ -95,7 +174,7 @@ def grouped_text(listed: list[dict[str, Any]]) -> str:
     return "".join(out)
 
 
-def plan_text(answer: dict[str, Any]) -> str:
+def plan_text(answer: dict[str, Any], dangling: str) -> str:
     out = [f"view {answer['view']} at {answer['commit']}\n", "shown:\n"]
     out += [f"  {item['registry']}  {plural(item['entries'], 'entry', 'entries')}, "
             f"{plural(item['sections'], 'section')}\n" for item in answer["shown"]] or ["  nothing\n"]
@@ -104,9 +183,10 @@ def plan_text(answer: dict[str, Any]) -> str:
     out.append(grouped_text(answer["groups"]))
     out += [f"open: {scope} {count}\n" for scope, count in answer["open"].items()]
     if answer["residue"]:
-        out.append(f"residue: {plural(len(answer['residue']), 'place')} where what the view withholds stands in shown "
-                   "text\n")
-        out.append(residue_text([Residue(**place) for place in answer["residue"]]))
+        out.append(f"residue: {plural(len(answer['residue']), 'place')} where what the view withholds stands in the "
+                   "file\n")
+        out.append(residue_text(answer["residue"], dangling))
+    out.append(unrefused_text(answer["unrefused"]))
     return "".join(out)
 
 
@@ -142,9 +222,9 @@ def sidecar(out: Path) -> Path:
 
 
 def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
-           policy_bytes: Callable[[Path], bytes] = Path.read_bytes) -> int:
-    """The export, the graph at `args.tree` read by `read` and the policy file by `policy_bytes`, which raises `OSError`
-    where it reads none; its exit status. Refused in ADR-30.2.8's order: the policy,
+           policy_bytes: Callable[[Path], bytes] = Path.read_bytes, typed: Callable[[], str | None] = str) -> int:
+    """The export, the graph at `args.tree` read by `read`, the policy file by `policy_bytes`, which raises `OSError`
+    where it reads none, and a person's answer by `typed`, None once interrupted; its exit status. Refused in ADR-30.2.8's order: the policy,
     then, past `--plan`, which reads every tree, a tree that names no commit, a commit `check` refuses, a repository
     with no fingerprint, an open scope never fetched, a Citation leaving a `block` view, and a residue."""
     policy_path = Path(args.policy)
@@ -161,12 +241,10 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
     the_stamp = stamp(graph, view, result)
     files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
                     result.citations, result.text)
-    result.residue += [Residue(name, None, data[:start].count(b"\n") + 1, token)
-                       for name, data in files.items() if name != TEXT for start, _, token in named(data, result.tokens)]
     if args.plan:
         answer = plan(view, graph, result)
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
-                         else plan_text(answer))
+                         else plan_text(answer, view.dangling))
         return 0
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise refused("E-KB-TREE", args.tree, "a knowledge base file is exported at a commit", "a tree that names a "
@@ -188,12 +266,29 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
                       "view and its policy is block", "no citation leaving the view",
                       plural(len(result.leaving), "citation"),
                       "include their targets or choose another dangling policy; to list them: "
-                      f"tessr kb export {view.name} --plan", {"groups": listed}, grouped_text(listed))
+                      f"{again(view, args, args.tree)}", {"groups": listed}, grouped_text(listed))
     if result.residue:
-        raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in shown text where no "
-                      "cut reaches it", "no residue", plural(len(result.residue), "place"),
-                      "rewrite those lines, or widen the view", {"residue": [asdict(place) for place in result.residue]},
-                      residue_text(result.residue))
+        places = [asdict(place) for place in result.residue]
+        raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in the file where no cut "
+                      "reaches it", "no residue", plural(len(places), "place"),
+                      way_out(result.residue[0], view, args, graph), {"residue": places},
+                      residue_text(places, view.dangling))
+    if result.withholds and not args.json:
+        asking = is_terminal(sys.stdin) and is_terminal(sys.stdout)
+        told = sys.stdout if asking else sys.stderr
+        told.write(f"tessr: notice[export]: {NOTICE[0]}\n  {NOTICE[1]}\n{unrefused_text(result.unrefused)}")
+        if asking and result.unrefused:
+            try:
+                print("write the file? [y/N] ", end="", flush=True)
+                answer = typed()
+            except KeyboardInterrupt:
+                print()
+                answer = None
+            if answer is None:
+                return INTERRUPTED
+            if not answered_yes(answer):
+                raise refused("E-KB-CONFIRM", f"view {view.name}", "nobody said yes to the file, so none is written",
+                              "y or yes", literal(answer), again(view, args, args.tree))
     data = zipped(files)
     out = Path(args.out or f"{view.name}.kb.zip")
     write(out, data)
@@ -203,7 +298,8 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]],
               "committed": graph["committed"], "configuration": graph["configuration"],
               "ledger_digest": the_stamp["ledger_digest"], "tessera_version": graph["engine_version"],
               "view": the_stamp["view"], "policy_sha256": hashlib.sha256(policy).hexdigest(),
-              "counts": json.loads(files[MANIFEST])["counts"]}
+              "counts": json.loads(files[MANIFEST])["counts"],
+              **({"notice": " ".join(NOTICE), "unrefused": result.unrefused} if result.withholds else {})}
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                      else record_text(record, sidecar(out)))
     return 0

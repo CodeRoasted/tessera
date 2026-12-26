@@ -604,6 +604,10 @@ class Graph:
     def row_node(self, key: str) -> bool:
         return row_node(self.state, key)
 
+    def extent(self, span: Span) -> tuple[int, int]:
+        """The bytes a node of an Entry covers, comparable with the others of that Entry."""
+        return span.start, span.end
+
     def spans_holding(self, address: str) -> list[Span]:
         """The spans of the Entry holding `address`, its root first; none for an Address of no Entry."""
         found = self.entry_of(address)
@@ -1099,6 +1103,12 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
     return out
 
 
+def ranges_of(span: Span) -> dict[str, list[int] | None]:
+    """A located node's line and byte ranges, each null where its source withholds it (ADR-30.2.5)."""
+    return {"lines": [span.line, span.last_line] if span.line is not None and span.last_line is not None else None,
+            "bytes": [span.start, span.end] if span.start is not None and span.end is not None else None}
+
+
 def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, Any]] | None:
     """The short brief's outline of a node's text (ADR-10.2, RUL-165.3): the node, then each heading it holds that its
     Document form addresses, in document order, each `{"address", "title", "depth", "lines", "bytes"}` with the line
@@ -1113,16 +1123,19 @@ def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, An
     own = next((span for span in spans if span.address == address), None)
     if own is None:
         return None
-    lines = [{"address": own.address, "title": own.title, "depth": 0, "lines": [own.line, own.last_line],
-              "bytes": [own.start, own.end]}]
+    lines = [{"address": own.address, "title": own.title, "depth": 0, **ranges_of(own)}]
     holding = [own]
+
+    def holds(outer: Span, inner: Span) -> bool:
+        (start, end), (first, last) = graph.extent(outer), graph.extent(inner)
+        return start <= first and last <= end
+
     for span in spans:
-        if span.kind != "heading" or span is own or not (own.start <= span.start and span.end <= own.end):
+        if span.kind != "heading" or span is own or not holds(own, span):
             continue
-        while not (holding[-1].start <= span.start and span.end <= holding[-1].end):
+        while not holds(holding[-1], span):
             holding.pop()
-        lines.append({"address": span.address, "title": span.title, "depth": len(holding),
-                      "lines": [span.line, span.last_line], "bytes": [span.start, span.end]})
+        lines.append({"address": span.address, "title": span.title, "depth": len(holding), **ranges_of(span)})
         holding.append(span)
     return lines
 
