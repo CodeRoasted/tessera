@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .refusal import refused as kb_refused
-from ..foundation.errors import TesseraError, in_next, key_in_next, literal, name_in_next
+from ..foundation.errors import TesseraError, in_next, key_in_next, literal, name_in_next, operand
 
 SCHEMA = 1
 POLICIES = ("block", "remove", "allow", "redact")
@@ -95,11 +95,11 @@ def load(data: bytes, where: str, name: str) -> View:
         document = tomllib.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as cause:
         raise kb_refused("E-KB-POLICY", where, "the policy file is no TOML", "a TOML file", str(cause),
-                         f"correct {where}") from None
+                         f"correct {operand(where)}") from None
     unknown = sorted(set(document) - {"schema", "views"})
     if unknown:
         raise kb_refused("E-KB-POLICY", where, f"the policy file declares an unknown key: {unknown[0]}",
-                         "schema and views", unknown[0], f"remove {in_next(unknown[0], 'the key named above')} from {where}")
+                         "schema and views", unknown[0], f"remove {in_next(unknown[0], 'the key named above')} from {operand(where)}")
     if document.get("schema") != SCHEMA:
         raise kb_refused("E-KB-POLICY", where, "the policy file's schema is not the one this tessr reads",
                          f"schema = {SCHEMA}", found(document.get("schema")), f"write schema = {SCHEMA}")
@@ -107,7 +107,7 @@ def load(data: bytes, where: str, name: str) -> View:
     if not isinstance(views, dict) or not isinstance(views.get(name), dict):
         declared = sorted(views) if isinstance(views, dict) else []
         raise kb_refused("E-KB-POLICY", f"view {name}", f"{where} declares no view {name}", f"[views.{name}]",
-                         ", ".join(declared) or "no view", f"declare [views.{key_in_next(name)}] in {where}")
+                         ", ".join(declared) or "no view", f"declare [views.{key_in_next(name)}] in {operand(where)}")
     table = views[name]
     unknown = sorted(set(table) - KEYS)
     if unknown:

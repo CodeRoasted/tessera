@@ -63,7 +63,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
                                  branch_in_next, cause_of, declaration, fail, file_in_next, file_operand, from_folder, in_next, key_in_next,
-                                 listed_in_next, literal, name_in_next, operand, place_in_next, quoted, sent, visible)
+                                 listed_in_next, literal, name_in_next, operand, pattern_in_next, place_in_next, quoted, sent, visible)
 from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import hooksfolder, objectview, ownfiles
@@ -11933,8 +11933,8 @@ class Service:
         for answer in ("debt", "history", "exclude"):
             items = outcomes.get(answer, [])
             if items:
-                words = [f"each file of {item} that holds a finding" if answer == "debt" and (self.worktree / item).is_dir()
-                         else f'"{item}"' for item in items]
+                words = [f"each file of {in_next(item, 'the folder that was typed')} that holds a finding" if answer == "debt" and (self.worktree / item).is_dir()
+                         else pattern_in_next(item, item.split("*"), '"<what was typed>"', quotes=True) for item in items]
                 lists.append(f"{' and '.join(words)} to citations.{answer}")
         if not lists:
             return None

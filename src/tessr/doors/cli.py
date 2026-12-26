@@ -5744,7 +5744,7 @@ def _run(argv: list[str] | None) -> int:
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)
         if located.clone is not None and not args.json:
-            print(f"clone: {visible(located.clone)}, below this folder", flush=True)
+            print(f"clone: {in_next(located.clone, literal(located.clone))}, below this folder", flush=True)
         if command == "system post-merge":
             return _post_merge(reached, Git(located.worktree), colour)
         if command == "system post-rewrite":
