@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | the five defects of its first judge are closed (`--kb-2`); refused by a second judge, above all since the new check refused files that our exporter writes; fresh builder and tester at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | built (`--writes`), refused by its judge for eight defects, repaired (`--writes-2`), being tested; then a second judge | `--writes-tests`, `--writes-2` |
 | 6 | The names file ahead of its Ledger, for every reader (H11) | after 5; contract reviewed twice and merged here; red tests written (101 red, 33 guards) ; built (`--names`, 29f0016b), the 101 green; judge at work | `--names-tests`, `--names` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | built (`--rewritten-build`, 12d5c822), the two defects of security first; 13 tests with a baseline in doubt at their tester; judge at work | `--rewritten-tests`, `--rewritten-build` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | seven of eight defects closed (`--rewritten-build`); refused by its judge: the rule on `next:` lines still fails in five other places, all on main; fresh builder, tester and designer at work | `--rewritten-tests`, `--rewritten-2` |
 | 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
