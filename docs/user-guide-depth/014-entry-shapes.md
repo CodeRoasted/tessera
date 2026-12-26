@@ -125,8 +125,11 @@ either. A field of any other kind reads so whatever follows, and the message add
 | `text` | `write the value after the field's name, or in the lines below it: **<Name>:** <text>` |
 | `date` | `write the date after the field's name: **<Name>:** YYYY-MM-DD` |
 | `granted` | `write the grant day after the field's name: **<Name>:** <the day>`, the day the Ledger records, or `YYYY-MM-DD` when its row records none; `tessr fix` then writes nothing, there being no one day to write |
-| `enum` | `write one of <values> after the field's name: **<Name>:** <v1>`, the values joined by `, `, `<v1>` the first |
+| `enum` | `write one of <values> after the field's name: **<Name>:** <v1>`, the values joined by `, `, `<v1>` the first, or `<value>` where the first is not one word |
 | `addresses` | `write the addresses after the field's name, separated by ", ": **<Name>:** <PREFIX>-<n>`, the prefix the field's first `cites` key declares, or the Registry's own |
+
+A value that is not one word stands between double quotes (UGD-20.1); `**<Name>:**` stands between its own marks, as the
+document holds it.
 
 Here a task list's shape declares one `enum` field, `Size`, `S` or `M`. `tessr mint` writes the row `TK-1` with an
 empty `**Size:**` line, and the line below it holds `Half a day.`:

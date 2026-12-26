@@ -381,6 +381,8 @@ stopped for editing a section nobody cites.
       moved since, and O's line, repaired, cites another at the Address now written, nothing tells which one is there.
       So `check` asks, with the question of a line with no other alike (above), and `tessr fix` leaves it. Without the
       question, a second `tessr fix` moved a right line.
+    - **Each name of a file that git gives is read whole**, whatever bytes it holds, and the file is judged as any
+      other.
     - **The file is read under each name it had**: in N, in O, and in each commit where O's own history leaves the one N
       holds. A file that the other side renamed is so found under its earlier name.
     - **Where O holds lines of that shape, but another number of them**, more is asked: every line of the shape is that
@@ -454,7 +456,22 @@ stopped for editing a section nobody cites.
       keep it, so a squash abandoned that way still tells O; only lines that are O's are then read so.
     - **A commit it names that the clone does not hold** cannot be read. `check` prints `tessr: notice[squash]: this
       squash lists <sha12>, which this clone does not hold: what it moved in the citations of that work is not checked`,
-      and judges the others.
+      and judges the others. It names five at most, then `and <n> more`.
+    - **32 heads at most are judged.** A head is a commit listed that is the parent of no other one listed, and git
+      gives one for each branch squashed. Past 32, none is judged and no exit code changes. `check` and the hooks print
+      `tessr: notice[squash]: this squash takes <n> separate works, more than 32: neither the citations it moved nor the
+      documents of its numbers are checked against them`, then `  next: ask for each branch that you squashed: tessr
+      check --tree staged --was <branch>`. Somebody squashes one branch, or a few, and each head costs git processes of
+      its own.
+    - **What it costs** (AC-draft-f3c4e1-1). The time is linear in the size of the text, in the commits it names and in
+      the message of each commit read. The git processes grow with the heads alone. The names of files whose number a
+      branch decides go to git on its standard input, or are not given to it, never on a command line, whose length the
+      system bounds.
+    - **One reader gives `SQUASH_MSG` and `MERGE_MSG` (below) to every part of Tessera.** No link is followed at the
+      file's name, and only an ordinary file is read. The answer is its bytes, or that nothing stands there. Anything
+      else is refused `E-GIT` (ADR-29.2.5) at the path of the file, with `a file of the git directory cannot be read`,
+      expected `its bytes`, `found` `a symbolic link`, `a folder`, `a named pipe`, `a socket`, `a device` or the
+      system's words, and `next` `make it a file that you can read: <path>`.
     - **Several old tips**, of a squash of several branches, are each read alone. Where two of them hold the same lines
       of a shape in one file, each written by the same commit, they hold one work: the lines are judged, and the finding
       names the first in the order of their ids. Any other shape that two of them hold in one file is told by neither,
@@ -515,8 +532,15 @@ stopped for editing a section nobody cites.
       leaves a doubt. The limits of AC-642, 10 processes and 40, leave no margin on purpose: a build that
       needs one more changes this decision first.
       - Does a step go back? The reflogs and the commits are read from the files of the clone, with no git process. Git
-        is asked only where a file cannot be read so. A clone whose refs are a `reftable` keeps no such file, and pays
-        two processes at each commit.
+        is asked only where a file cannot be read so, or once where 1,000 commits do not answer. A clone whose refs are
+        a `reftable` keeps no such file, and pays two processes at each commit.
+        - **The order.** Does the step add one commit, or replace the last one? Does it go forward, as a pull does? Does
+          a branch's own reflog hold it? Only then is the commit reset to looked for among the ancestors of the commit
+          left, by their parents alone.
+        - **No date proves that a step did not go back.** A date can order a reading, and end one whose wrong answer
+          only adds a notice. One that is no number git would write shortens no reading.
+        - **The limit.** A commit after a pull of more than 1,000 commits, or after a reset to a commit of another line
+          of history, can start git once more, though nothing went back.
       - Does this commit add a line that cites a section and that an old tip holds, byte for byte? A commit of other
         work ends here, for as long as the reflog shows the step.
       - Has a document moved? Where `.tessera/` and each Registry's storage are the same in the staged tree and in every
@@ -567,9 +591,13 @@ stopped for editing a section nobody cites.
       else, which no printed command does (ADR-26.2.24.2). The `mv` alone is the choice.
     - **It keeps git's text.** `MERGE_MSG` is where git reads the message of any commit it prepares, so the author's
       commit has the text and the co-authors of the squash, and `git commit --no-edit` opens no editor.
-      Under that name, `check` reads the text as the author's word that he keeps the lines as written. The text counts
-      so only where he put it there: while a cherry-pick, a revert or a rebase is in progress, git itself writes in that
-      file the message of the commit it applies, which can be a squash's, and nothing is told.
+      Under that name, `check` reads the text as the author's word that he keeps the lines as written. While a
+      cherry-pick, a revert or a rebase is in progress, git itself writes in that file the message of the commit it
+      applies, which can be a squash's, and nothing is told.
+    - **A squash's message that git left there reads as the author's word too**, with none of them in progress, since
+      nothing in the file tells the two apart. It can add a notice, or the finding of a number's document. It takes no
+      finding away: the lines it keeps have the verdict of a check told nothing. Left unread, the file would hide the
+      finding of a number's document in a squash whose lines are kept.
     - **What the `mv` replaces.** Where the squash stopped on a conflict, git had written in `MERGE_MSG` its list of the
       files in conflict, and nothing else. That list alone is lost, and the commit's message no longer ends with it.
     - **It silences nothing but the choice he made.** Every other verdict stands, and the old commits are still read

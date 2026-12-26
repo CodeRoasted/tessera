@@ -384,10 +384,11 @@ headings its form reads, each one labelled once and well.
 
 #### 1.9.1. The `next:` line of `E-FORM-LABEL`
 
-The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as
-`<label>`. The rule `" {{#{label}}}"` reads `write the label as " {#<label>}" (token) in this heading`. With several
-rules marked `required`, it names each, in the order the form declares them, the last after ` or `: `write the label as
-"<label>. " (section) or "<label> " (section) in this heading`.
+The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as `<label>`. A
+syntax with another mark than UGD-20.1 lets a `next:` repeat stands in `found`, as the configuration writes it. The rule
+`" {{#{label}}}"` reads `write the label as the syntax named above (token) in this heading`, and `found` ends `; the
+label's syntax is " {{#{label}}}"`. With several rules marked `required`, it names each, in the order the form declares
+them, the last after ` or `: `write the label as "<label>. " (section) or "<label> " (section) in this heading`.
 
 When `check` judges a form change (UGD-7.1) that `tessr registry migrate` writes (UGD-16.2), and your working tree, its
 configuration valid, declares the Registry in the form being judged, the `next:` is one step of the order of commits
@@ -1316,11 +1317,14 @@ O is told in one of four ways:
 Each head of the commits `SQUASH_MSG` lists is an O of its own. A shape that two of them hold in one file is matched for
 neither, and the notice gives that as its reason, unless both hold the same lines, written by the same commits. A commit
 it lists that your clone does not hold cannot be read, and a `notice[squash]` says that what it moved is not checked.
+With more than 32 heads, none is read, and the notice gives the command that asks for each branch.
 `git restore` and `git checkout HEAD -- .` do not remove the file.
 
 The same text under the name `MERGE_MSG`, where the choice of a refused squash puts it, says that you keep the lines as
 written: they are read as your new writing, and a `notice[squash]` says how many, with the command that asks again. It
-says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself.
+says nothing while a cherry-pick, a revert or a rebase is in progress, when git writes that file itself. Git can also
+leave there the message of a commit that was itself a squash. It is then read the same way, so the notice, or the
+finding of a number's document, can come for a squash that you did not make.
 
 The `post-merge` hook judges the squash as soon as it is staged, while `SQUASH_MSG` stands (UGD-7.3). A commit of a part
 of it, `git stash`, `git switch` and a `git reset` with no path remove that file. What is left is then read as your new
