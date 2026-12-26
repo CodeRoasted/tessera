@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H22 and A6
+Orders read: up to H24 and A6
 
 # Epic: hostile files, for dev7
 
@@ -73,8 +73,9 @@ documents.
    - Built, as a commit of its own that can go (`--list-limit`, 71bc5c2f): at most 128,000 characters in one list, refused
      at its key, naming the list, its length and the limit. The worst pair then found costs 31 s of processor time, on a
      machine at load 20.
-   - Recommendation: keep it, and count `include` and `exclude` of one storage together, for they alone are compared with
-     each other: the worst is then about 8 s, computed from the 31 s, not measured. GitLab's list still passes.
+   - The Product Owner recommends it (H23, H24), with `include` and `exclude` of one storage counted together: being
+     changed so. It stays a commit of its own until the owner answers. The worst is measured once more on a quiet machine.
+   - Why together: they alone are compared with each other. The worst is then about 8 s, computed from the 31 s, not measured. GitLab's list still passes.
    - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
      list counts as one that cannot be read.
 
