@@ -68,12 +68,13 @@ class Written:
     made: tuple[bytes, list[Edit], list[Edit]] | None = None
 
     def lines(self, paths: bool) -> list[int]:
-        """The line of each character: those an edit wrote are of the line it starts on."""
-        source, words, cuts = self.made or ((self.paths if paths else self.words).encode("utf-8"), [], [])
+        """The line of each character: those an edit wrote are of the line it starts on. A path may hold a byte that is no
+        UTF-8."""
+        source, words, cuts = self.made or ((self.paths if paths else self.words).encode("utf-8", "surrogatepass"), [], [])
         out: list[int] = []
         line, at = self.first, 0
         for edit in [*(cuts if paths else words), Edit(len(source), len(source), b"")]:
-            for piece in source[at:edit.start].decode("utf-8").splitlines(True) if edit.start > at else ():
+            for piece in source[at:edit.start].decode("utf-8", "surrogatepass").splitlines(True) if edit.start > at else ():
                 out += [line] * len(piece)
                 line += piece.endswith("\n")
             out += [line] * len(edit.new.decode("utf-8"))
@@ -143,10 +144,11 @@ def strings(read: Read) -> Iterator[Written]:
         if node["parent"] is None:
             yield from _root(line, node, held.get(address, ""), paths, declared)
     for kind in read.registries:
-        key = f"registries.{kind['registry']}"
-        yield at_field(None, key, CONFIGURATION, kind["registry"])
+        key, keyed = ("global", {**KEYED, "path": "files"}) if kind.get("global") else \
+            (f"registries.{kind['registry']}", KEYED)
+        yield at_field(None, "global.key" if kind.get("global") else key, CONFIGURATION, kind["registry"])
         for name in ("title", "path", "forms", "declared"):
-            for field, text in leaves(kind.get(name), f"{key}.{KEYED.get(name, name)}"):
+            for field, text in leaves(kind.get(name), f"{key}.{keyed.get(name, name)}"):
                 yield at_field(None, field.replace(".declared.", "."), CONFIGURATION, text)
     view = f"views.{read.view.name}"
     for field, texts in (("project.name", [graph["project"]]), ("project.scope", [graph["scope"]]),
