@@ -17,7 +17,9 @@ from urllib.parse import unquote
 from ..foundation.slug import casefold, character_class, nfc
 
 REFERENCE = re.compile(r"&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)")
-PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
+PERCENT = re.compile(r"%[0-9a-fA-F]{2}")
+ESCAPED = re.compile(r"[&%][^\t\n\f <]*")
+"""Where one may be undone: from the first character that starts one to the first that stands in none."""
 FORMAT = re.compile(f"[{character_class('f')}]+")
 COMPOSED = re.compile(r"[\x20-\x7f]?[^\x00-\x7f]+")
 """A run that composition may change: no character composes with an ASCII one before it, but that one."""
@@ -45,36 +47,136 @@ class Traced:
     lines: Sequence[int] | None = None
 
     def sub(self, pattern: re.Pattern[str], new: str | Callable[[str], str]) -> Traced:
+        put = new if callable(new) else lambda _: new
+        return self.rewritten(pattern, lambda found: (written := put(found), [0] * len(written)))
+
+    def rewritten(self, pattern: re.Pattern[str], new: Callable[[str], tuple[str, Sequence[int]]]) -> Traced:
+        """The string with what `new` writes in place of each match, and the place in the match each character is of."""
         if self.lines is None:
-            return Traced(pattern.sub(new if isinstance(new, str) else lambda match: new(match[0]), self.text))
-        if pattern.search(self.text) is None:
-            return self
+            return Traced(pattern.sub(lambda match: new(match[0])[0], self.text))
         out: list[str] = []
         lines: list[int] = []
         at = 0
         for match in pattern.finditer(self.text):
-            put = new if isinstance(new, str) else new(match[0])
-            out += [self.text[at:match.start()], put]
+            text, places = new(match[0])
+            out += [self.text[at:match.start()], text]
             lines += self.lines[at:match.start()]
-            lines += [self.lines[match.start()]] * len(put)
+            lines += [self.lines[match.start() + place] for place in places]
             at = match.end()
-        return Traced("".join([*out, self.text[at:]]), [*lines, *self.lines[at:]])
+        return Traced("".join([*out, self.text[at:]]), [*lines, *self.lines[at:]]) if at or out else self
 
 
 def referred(written: str) -> str:
-    """The character a reference stands for, as HTML reads it in text: a control character too, which `html` drops."""
-    return html.unescape(written) or chr(int(written[3:].rstrip(";"), 16) if written[2] in "xX" else
-                                         int(written[2:].rstrip(";")))
+    """The character a reference stands for, as HTML reads it in text: a control character too, which `html` drops, and
+    U+FFFD for a number past the last code point, however many digits write it."""
+    if written[1] != "#":
+        return html.unescape(written)
+    hexadecimal = written[2] in "xX"
+    digits = written[3 if hexadecimal else 2:].rstrip(";").lstrip("0") or "0"
+    if len(digits) > 7:
+        return "\ufffd"
+    code = int(digits, 16 if hexadecimal else 10)
+    return html.unescape(f"&#{code};") or chr(code)
+
+
+class Undone:
+    """The references, then the runs of percent-escapes of `text` undone, turn after turn until none is left. Its
+    characters are linked, so one written in place of others stands next to its neighbours, and a turn reads again only
+    where the one before it wrote: what is written is shorter than what it replaces, so the whole is linear, however deep
+    one escape stands in another."""
+
+    def __init__(self, text: str):
+        self.chars = [*text]
+        self.after = [*range(1, len(text) + 1)]
+        self.before = [*range(-1, len(text) - 1)]
+        self.gone = bytearray(len(text))
+        wrote = [at for at, char in enumerate(text) if char in "&%"]
+        while wrote:
+            referred_to = self.turn("&", 33, self.reference, wrote)
+            wrote = [*referred_to, *self.turn("%", 2, self.escapes, [*wrote, *referred_to])]
+
+    def read(self) -> tuple[str, list[int]]:
+        """What the text says, and the place in it each character is of."""
+        places = [at for at, gone in enumerate(self.gone) if not gone]
+        return "".join([self.chars[at] for at in places]), places
+
+    def turn(self, first: str, reach: int, read: Callable[[int], tuple[int, str] | None], wrote: list[int]) -> list[int]:
+        """Everything that `first` starts and that `wrote`, the places last written, may have made, at most `reach`
+        characters after it, found by `read` and then written; the places written. The nearest `first` before a place is
+        the one it may be of: nothing undone holds the character that starts it twice, but for a run, read whole."""
+        starts = set()
+        for at in wrote:
+            if self.gone[at]:
+                continue
+            for _ in range(reach):
+                if at < 0 or self.chars[at] == first:
+                    break
+                at = self.before[at]
+            if at >= 0 and self.chars[at] == first:
+                starts.add(at)
+        found: list[tuple[int, int, str]] = []
+        for at in sorted(starts):
+            if (not found or at >= found[-1][1]) and (one := read(at)) is not None:
+                found.append((at, *one))
+        return [place for one in found for place in self.write(*one)]
+
+    def ahead(self, at: int, length: int) -> list[int]:
+        """The places of `length` characters from `at` on, or of those there are."""
+        places = []
+        while at < len(self.chars) and len(places) < length:
+            places.append(at)
+            at = self.after[at]
+        return places
+
+    def reference(self, at: int) -> tuple[int, str] | None:
+        """The end of the reference that starts at `at`, and what it stands for."""
+        length = 35
+        while True:
+            places = self.ahead(at, length)
+            match = REFERENCE.match("".join([self.chars[place] for place in places]))
+            if match is None:
+                return None
+            if match.end() < len(places):
+                end = places[match.end()]
+            elif len(places) == length:
+                length *= 2
+                continue
+            else:
+                end = len(self.chars)
+            new = referred(match[0])
+            return None if new == match[0] else (end, new)
+
+    def escapes(self, at: int) -> tuple[int, str] | None:
+        """The end of the run of percent-escapes that starts at `at`, and the text it writes in UTF-8."""
+        run = []
+        while True:
+            places = self.ahead(at, 3)
+            one = "".join([self.chars[place] for place in places])
+            if PERCENT.fullmatch(one) is None:
+                break
+            run.append(one)
+            at = self.after[places[-1]]
+        return (at, unquote("".join(run))) if run else None
+
+    def write(self, at: int, end: int, new: str) -> list[int]:
+        """`new` in place of the characters from `at` to before `end`; its places."""
+        places = self.ahead(at, len(new))
+        for place, char in zip(places, new):
+            self.chars[place] = char
+        left = self.after[places[-1]]
+        while left != end:
+            self.gone[left] = 1
+            left = self.after[left]
+        self.after[places[-1]] = end
+        if end < len(self.chars):
+            self.before[end] = places[-1]
+        return places
 
 
 def decoded(read: Traced) -> Traced:
     """Step 1: character references and percent-escapes undone until none is left, the format characters dropped, then
     the text composed."""
-    while "&" in read.text or "%" in read.text:
-        after = read.sub(REFERENCE, referred).sub(PERCENT, unquote)
-        if after.text == read.text:
-            break
-        read = after
+    read = read.rewritten(ESCAPED, lambda text: Undone(text).read())
     if read.text.isascii():
         return read
     read = read.sub(FORMAT, "")
