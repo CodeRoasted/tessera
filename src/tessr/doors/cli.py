@@ -20,8 +20,8 @@ from ..foundation import wire
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, fail, in_next, literal, operand, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested
-from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
-from ..foundation.landing import literal as pathspec
+from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
+from ..foundation.landing import named_file
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -1882,15 +1882,19 @@ SQUASH_STAGED = ("tessr: the squash is staged: settle this before you reset, sta
 def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> int:
     """What a squash moved, said by the `post-merge` hook as soon as git staged it (ADR-26.2.18), while `SQUASH_MSG` names
     the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
-    them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
+    them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said, and so is
+    one of too many separate works."""
     from .rewrite_hook import brings_text, judged_tips, visiting
 
-    def waiting(git: Git) -> tuple[list[str], list[str]]:
+    def waiting(git: Git) -> tuple[list[str], list[str], int]:
         squash = squash_waiting(git)
         listed = [] if squash is None else squash.tips
-        return listed, judged_tips(git, listed)
+        return listed, judged_tips(git, listed), 0 if squash is None else squash.works
 
-    listed, tips = visiting(git, waiting)
+    listed, tips, works = visiting(git, waiting)
+    if works:
+        print(many_works_notice(works, colour.out))
+        return EXIT_OK
     if git.check("ls-files", "--unmerged", "-z").stdout:
         if tips or visiting(git, lambda git: brings_text(git, listed)):
             print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
@@ -4364,6 +4368,17 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
 
 
+LACKED_NAMED = 5
+"""The most commits a clone lacks that the notice of a squash names (ADR-draft-32c1f8-13.2.2)."""
+
+
+def many_works_notice(works: int, paint: _Paint) -> str:
+    """The notice of a squash with more heads than are judged (ADR-draft-32c1f8-13.2.2)."""
+    return (f"tessr: {paint.notice('squash')}: this squash takes {works} separate works, more than {MOST_WORKS}: neither the "
+            "citations it moved nor the documents of its numbers are checked against them\n" + paint.next(
+                "ask for each branch that you squashed: tessr check --tree staged --was <branch>", "  "))
+
+
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
     out = []
@@ -4374,7 +4389,7 @@ def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
                if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
                f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
                else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
-        files = " ".join(operand(pathspec(as_written(path))) for path in item["files"])
+        files = " ".join(named_file(as_written(path)) for path in item["files"])
         out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
                    f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
                        "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))
@@ -4392,9 +4407,13 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
                    f'{literal(item["title"])}, as in {item["was"][:12]}, but every later check refuses it and tessr fix would '
                    f'make it wrong: your {item["word"]} put this line before the change that gives {literal(item["title"])} that '
                    "address\n" + paint.next("write this line with one more word, and commit it", "  "))
+    if said.get("works"):
+        out.append(many_works_notice(said["works"], paint))
     if said.get("absent"):
+        named = ", ".join(commit[:12] for commit in said["absent"][:LACKED_NAMED])
+        more = len(said["absent"]) - LACKED_NAMED
         out.append(f"tessr: {paint.notice('squash')}: this squash lists "
-                   f"{', '.join(commit[:12] for commit in said['absent'])}, which this clone does not hold: what it "
+                   f"{named}{f' and {more} more' if more > 0 else ''}, which this clone does not hold: what it "
                    "moved in the citations of that work is not checked")
     for item in said.get("kept", ()):
         out.append(f"tessr: {paint.notice('squash')}: {quantity(item['lines'], 'line', 'lines')} that this squash moved "

@@ -3247,7 +3247,7 @@ class Service:
         staged = sorted({*written, *self._unstaged(follows)} if written else written,
                         key=lambda path: path.encode("utf-8", "surrogateescape"))
         return {**outcome, "plan": plan_only, "written": written,
-                "next": "git add " + " ".join(map(operand, staged)) if staged else None}
+                "next": "git add " + " ".join(map(landings.named_file, staged)) if staged else None}
 
     def _outside_debt(self) -> Callable[[str], bool]:
         """Whether a path is outside the files the working tree's `citations.debt` lists, the scope of a `tessr fix`
@@ -5714,15 +5714,13 @@ class Service:
             home = folders.pop()
             steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
         else:
-            indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
-                "ls-files", "-z", "--cached", "--", *outside).stdout.split(b"\0") if record} if outside else set()
+            indexed = self.git.indexed(outside) if outside else set()
             move = "git mv" if all(path in indexed for path in outside) else "mv"
             steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
                      f"{operand(reg.path)}/"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         if home == ROOT:
-            indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
-                "ls-files", "-z", "--cached", "--", *files).stdout.split(b"\0") if record}
+            indexed = self.git.indexed(files)
             brought = [path for path in files if path not in indexed]
         else:
             brought = [home]
@@ -9843,7 +9841,9 @@ class Service:
                 full = self.worktree / relocated.get(path, path)
                 write_atomic(full, rewrite(full.read_bytes(), moving.edits(links, path)),
                              mode=stat.S_IMODE(full.stat().st_mode))
-            self.git.check("add", "--", *configs, *[relocated.get(path, path) for path in edited])
+            added = [*configs, *(relocated.get(path, path) for path in edited)]
+            self.git.check("--literal-pathspecs", "add", "--pathspec-from-file=-", "--pathspec-file-nul",
+                           input_bytes="\0".join(added).encode("utf-8", "surrogateescape"))
         return _with_refusal({"plan": plan_only, "registry": key, "moves": [move.to_json() for move in planned],
                               "diff": diff, "patterns": [loss.to_json() for loss in patterns],
                               "links": [link.to_json() for link in links], "mentions": mentions,
@@ -10064,20 +10064,21 @@ class Service:
                              dirty)
 
     def _dirty(self, paths: list[str]) -> set[str]:
-        """The paths among `paths` that git reports untracked, staged or changed in the working tree, as `git status`
-        names them."""
-        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *paths).stdout
-        return {record[3:].decode("utf-8", "surrogateescape") for record in out.split(b"\0") if len(record) > 3}
+        """The paths among `paths` that git reports untracked, staged or changed in the working tree."""
+        return self._stated().keys() & set(paths)
+
+    def _stated(self) -> dict[str, bytes]:
+        """The two letters of each path `git status` names. It is given no path (`Git.indexed`)."""
+        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").stdout
+        return {record[3:].decode("utf-8", "surrogateescape"): record[:2] for record in out.split(b"\0") if len(record) > 3}
 
     def _unstaged(self, paths: set[str]) -> set[str]:
         """The paths among `paths` whose working-tree file differs from the index, as `git status` names them:
         untracked, changed or deleted since they were staged; none when `paths` is empty."""
         if not paths:
             return set()
-        out = self.git.check("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--",
-                             *sorted(paths)).stdout
-        return {record[3:].decode("utf-8", "surrogateescape") for record in out.split(b"\0")
-                if len(record) > 3 and record[1:2] != b" "}
+        stated = self._stated()
+        return {path for path in paths if path in stated and stated[path][1:] != b" "}
 
     def _refuse_dirty(self, paths: list[str], then: str, plan_only: bool = False) -> TesseraError | None:
         """`E-REWRITE-DIRTY` when a file of `paths` that a write would change holds uncommitted changes, which `git
@@ -10533,8 +10534,7 @@ class Service:
         reports = []
         for found in groups:
             moved = declaring.numbered_names(found)
-            indexed = {record.decode("utf-8", "surrogateescape") for record in self.git.check(
-                "ls-files", "-z", "--cached", "--", *moved).stdout.split(b"\0") if record}
+            indexed = self.git.indexed(moved)
             reports.append({"path": "", "registry": None, "declared": False, "reason": ROOT_REASON,
                             "numbered": found.numbered, "prefix": found.prefix, "files": moved,
                             "command": declaring.move_command(found, all(name in indexed for name in moved))})
@@ -12523,7 +12523,7 @@ class Service:
         landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
                                 "and restore again", fetches=True)
         if registry.kind == "directory" and last is not None and last.text.strip():
-            put = (f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && git commit -m "
+            put = (f"git checkout {last.text.strip()[:12]}^ -- {landings.named_file(path)} && git commit -m "
                    f"{operand(f'Put back {found.entry_id} at {path}')}")
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
                       f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
@@ -12717,7 +12717,7 @@ class Service:
         branch, remote = state.default_branch, state.remote
         on_default = self._checked_out() == branch
         if pending:
-            commit = f"git add {' '.join(operand(path) for path in pending)} && git commit -m {operand(message)}"
+            commit = f"git add {' '.join(map(landings.named_file, pending))} && git commit -m {operand(message)}"
             if on_default:
                 return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
                     + (f"; {why}" if why else "")

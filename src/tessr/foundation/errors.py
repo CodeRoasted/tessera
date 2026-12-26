@@ -435,7 +435,8 @@ CATALOG: dict[str, Code] = {
         EXIT_ENVIRONMENT,
         (
          "A git command failed for a reason no other code names. Git's own words are quoted. Or this clone lacks an "
-         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back."),
+         "object, or cannot read a ref, that the answer needs: `next:` gives the command that brings it back. Or a file "
+         "of the git directory, such as `SQUASH_MSG`, is a link, a folder or a pipe, or cannot be read: its path is named."),
         "docs/user-guide/020-errors.md#1-the-shape-of-an-error"),
     "E-ENGINE-INTERNAL": Code(
         EXIT_ENVIRONMENT,
@@ -1624,9 +1625,14 @@ def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:
 
 
 def files_in_next(paths: Iterable[str]) -> str:
-    """Several files in the words of a `next:`: each name, or one word for all of them where one is not plain."""
-    named = [in_next(path, "", operand) for path in paths]
-    return ", ".join(named) if all(named) else "the file named above" if len(named) == 1 else "the files named above"
+    return listed_in_next(paths, "file", operand)
+
+
+def listed_in_next(names: Iterable[str], what: str, form: Callable[[str], str] | None = None) -> str:
+    """`names`, each a `what`, in the words of a `next:`: each as `in_next` writes it, or one word for all of them where one
+    is not plain."""
+    named = [in_next(name, "", form) for name in names]
+    return ", ".join(named) if all(named) else f"the {what}{'' if len(named) == 1 else 's'} named above"
 
 
 def branch_in_next(branch: str, form: Callable[[str], str] | None = None) -> str:

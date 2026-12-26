@@ -77,10 +77,10 @@ from ..documents.shapes import (DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Finding
                                 judge_row_bytes, shape_of, tightens)
 from ..foundation import ownfiles
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
-                                 TesseraError, branch_in_next, command, file_in_next, files_in_next, in_next, literal,
-                                 name_in_next, operand, quoted, title_in_next)
+                                 TesseraError, branch_in_next, command, file_in_next, files_in_next, in_next,
+                                 listed_in_next, literal, name_in_next, operand, quoted, title_in_next)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.landing import after_fetch, land
+from ..foundation.landing import after_fetch, land, named_file
 from ..foundation.runtime import held_clone_id, regular
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
@@ -823,9 +823,9 @@ def split_parts(middle: str, changes: list[str], desired: dict[str, dict[str, An
     first = [change for change in changes if lands_first(_changed_key(change), was, now)]
     rest = [change for change in changes if change not in first]
     ahead, after = keys_of(first), keys_of(rest)
-    parts = [(f"the change to {', '.join(first)}", ahead)] if first else []
+    parts = [(f"the change to {listed_in_next(first, 'key', str)}", ahead)] if first else []
     parts.append((middle, differ - ahead - after))
-    return parts + ([(f"the change to {', '.join(rest)}", after)] if rest else [])
+    return parts + ([(f"the change to {listed_in_next(rest, 'key', str)}", after)] if rest else [])
 
 
 def lands_first(key: str, was: dict[tuple[str, ...], Any], now: dict[tuple[str, ...], Any]) -> bool:
@@ -1680,7 +1680,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                      for path in tight}
             changes = [change for change in _bump_changes(desired, documents[REGISTRIES_FILE]) if change not in named]
             if changes:
-                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {', '.join(changes)}", frozenset())]
+                parts = [(BUMP_PART, frozenset({SCHEMA_PATH})), (f"the change to {listed_in_next(changes, 'key', str)}", frozenset())]
                 return tree, None, [_bump_error(changes, desired_schema, split_next(bumping(), parts, documents))], \
                     False, None
             bumped = own(commit, branch)
@@ -1834,7 +1834,7 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
                     if was.get(path) != flat.get(path) and path not in MODE_KEYS)
     moving = f"the move to remote {remote}" if remote else "the move to Local mode"
     if others:
-        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {', '.join(others)}", frozenset())]
+        parts = [(moving, frozenset(MODE_KEYS)), (f"the change to {listed_in_next(others, 'key', str)}", frozenset())]
         return [Diagnostic("E-CHECK-DECLARE", REGISTRIES_FILE,
                            f"the judged tree makes {moving} and also changes {', '.join(others)}", f"{moving} alone",
                            f"{moving} beside a change to {', '.join(others)}",
@@ -2829,12 +2829,12 @@ class RefusedForm:
             return Diagnostic("E-CITE-SECTION", citation.location,
                               f"{citation.address}: {entry_id} resolves, its section is not one{refused}two of its "
                               f"headings hold {segment}", f"one node at {citation.address}", citation.address,
-                              f"repair the form at {self.location}, then check again: tessr check",
+                              f"repair the form at {file_in_next(self.location)}, then check again: tessr check",
                               path=citation.path)
         return Diagnostic("E-CITE-SECTION", citation.location,
                           f"{citation.address}: {entry_id} resolves, its section does not{refused}a heading its repair "
                           "labels may hold it", f"an address of {entry_id}", citation.address,
-                          f"repair the form at {self.location}, then check again: tessr check; if no heading is meant to "
+                          f"repair the form at {file_in_next(self.location)}, then check again: tessr check; if no heading is meant to "
                           f"hold {segment}, correct the address", path=citation.path)
 
 
@@ -3418,7 +3418,7 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
     `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
     with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
     whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
-    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
+    restore = "git restore --staged -- " + " ".join(map(named_file, restored)) + " && " if restored else ""
     commit = f'{restore}git commit -m "Change the storage of {key}"'
     adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
     if carried:
@@ -3690,7 +3690,7 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                    f"else {resolve}")
     return Diagnostic("E-CHECK-CONFLICT", f"{path}:{conflict.line}:1", "the file holds an unresolved merge conflict",
                       "no conflict marker", f"<<<<<<< at line {conflict.line}, ======= at line {conflict.middle}, "
-                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
+                      f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {named_file(path)}", path=path)
 
 
 def directive_error(directive: Directive) -> Diagnostic | None:
@@ -6276,13 +6276,14 @@ def _differing_files(git: Git, commit: str, paths: set[str]) -> set[str]:
         return set()
     listed = sorted(paths, key=lambda path: path.encode("utf-8", "surrogateescape"))
     committed: dict[str, tuple[str, str]] = {}
-    for record in git.check("ls-tree", "-z", "--full-tree", commit, "--", *listed).stdout.split(b"\0"):
+    for record in git.check("ls-tree", "-r", "-z", "--full-tree", commit).stdout.split(b"\0"):
         if record:
-            meta, _, path = record.partition(b"\t")
-            mode, _, blob = meta.decode("ascii").split()
-            committed[path.decode("utf-8", "surrogateescape")] = (mode, blob)
+            meta, _, name = record.partition(b"\t")
+            if (path := name.decode("utf-8", "surrogateescape")) in paths:
+                mode, _, blob = meta.decode("ascii").split()
+                committed[path] = (mode, blob)
     files = [path for path in listed if path in committed and regular(git.worktree / path)]
-    hashed = dict(zip(files, git.check("hash-object", "--", *files).text.split())) if files else {}
+    hashed = git.hashed(files, lambda path: (git.worktree / path).read_bytes()) if files else {}
     modes = git.run("config", "--bool", "core.fileMode").stdout.strip() != b"false"
     differ = set()
     for path in listed:

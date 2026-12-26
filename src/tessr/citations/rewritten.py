@@ -52,7 +52,8 @@ def short(commit: str) -> str:
 @dataclass(frozen=True)
 class Told:
     """The tips a work had before git rewrote it, none an ancestor of another, and what git did. `kept`: the author of a
-    squash keeps its lines as written; `absent`, the commits it lists that the clone does not hold; `left`, the branch
+    squash keeps its lines as written; `absent`, the commits it lists that the clone does not hold; `works`, how many heads
+    a squash has where they are too many to be judged, and no tip is told (`gitio.Squash`); `left`, the branch
     went back from the tips by a `git reset`: what they tell is said of each line the next commit writes, and refused
     for none."""
 
@@ -61,6 +62,7 @@ class Told:
     kept: bool = False
     absent: tuple[str, ...] = ()
     left: bool = False
+    works: int = 0
 
     @property
     def squash(self) -> bool:
@@ -94,7 +96,8 @@ def told_by_hand(git: Git, written: Sequence[str], word: str = BY_HAND) -> Told 
 def told_by_squash(git: Git) -> Told:
     """What the squash not yet committed in this worktree tells (`gitio.squash_waiting`); `NOTHING` when none stands."""
     found = squash_waiting(git)
-    return NOTHING if found is None else Told(tuple(found.tips), SQUASH, found.kept, tuple(found.absent))
+    return NOTHING if found is None else Told(
+        tuple(found.tips), SQUASH, found.kept, tuple(found.absent), works=found.works)
 
 
 # -- which lines are O's --------------------------------------------------------------------------------------
@@ -378,12 +381,10 @@ class _Search:
     def _changed(self, names: set[str]) -> list[tuple[str, set[str]]]:
         """The commits of O's own that change one of the files `names`, newest first, each with those it gives a text none
         of its parents holds."""
-        asked = [*self.tips, f"^{self.tree.commit}"]
-        if all(map(path_line, names)):
-            asked += ["--", *(f":(top,literal){name}" for name in sorted(names))]
+        paths = ["--", *(f":(top,literal){name}" for name in sorted(names))] if all(map(path_line, names)) else []
         read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--raw",
-                              "--no-renames", "-z", "--format=%H", "--stdin",
-                              input_bytes="".join(f"{line}\n" for line in asked).encode("utf-8", "surrogateescape")).stdout
+                              "--no-renames", "-z", "--format=%H", "--stdin", *self.tips, f"^{self.tree.commit}",
+                              input_bytes="".join(f"{line}\n" for line in paths).encode("utf-8", "surrogateescape")).stdout
         differs: dict[str, Counter[str]] = {}
         commit = ""
         fields = iter(read.split(b"\0"))
@@ -804,7 +805,7 @@ class Rewriting:
         """What the answer says beside its `errors`, already `settled`: `whole`, where each choice takes every line,
         what the author does with a line he corrects by hand: `stage` it, for a squash not committed, else `commit` it;
         `alike`; `right`; `kept`, per old tip, how many lines a squash keeps as written; `absent`, the commits it lists
-        that the clone lacks; `positions`, the Addresses a list position gives that a finding names or that the lines of
+        that the clone lacks; `works`, how many heads it has where none is judged; `positions`, the Addresses a list position gives that a finding names or that the lines of
         `alike` cite, and `unproved`, these last alone. After a `git reset`, `_left` alone."""
         asked = self._asked(errors)
         if self.told.left:
@@ -821,6 +822,8 @@ class Rewriting:
             out["kept"] = [{"was": tip, "lines": len(self.kept[tip])} for tip in sorted(self.kept)]
         if self.told.absent:
             out["absent"] = list(self.told.absent)
+        if self.told.works:
+            out["works"] = self.told.works
         positions = {question.position for question in asked if question.position is not None} | self.unproved
         if positions:
             out["positions"] = sorted(positions, key=in_number)

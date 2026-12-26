@@ -245,10 +245,7 @@ class Clear:
         return states
 
     def _tracked(self, paths: list[str]) -> set[str]:
-        if not paths:
-            return set()
-        listed = self.git.check("ls-files", "-z", "--", *paths).stdout
-        return {name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name}
+        return self.git.indexed(paths) if paths else set()
 
     def _read(self, relative: str) -> str | None:
         return ownfiles.text(self.worktree, relative)

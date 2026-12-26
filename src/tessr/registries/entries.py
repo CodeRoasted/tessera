@@ -31,6 +31,7 @@ from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
 from ..foundation.errors import Diagnostic, branch_in_next, fail, file_in_next, operand
 from ..foundation.gitio import Git
+from ..foundation.landing import named_file
 from . import history
 from .index import IN_FLIGHT, DerivedIndex
 from .ledger import ACTIVE, REMOVED, RETIRED, VACATED, DraftPair, LedgerHead, Row, former_of, with_rows
@@ -1380,7 +1381,7 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
-    remedy = (f"{branch_in_next(landed)} binds {entry.entry_id} at {file_in_next(path)}: git checkout {operand(landed)} -- {operand(path)}; to bind "
+    remedy = (f"{branch_in_next(landed)} binds {entry.entry_id} at {file_in_next(path)}: git checkout {operand(landed)} -- {named_file(path)}; to bind "
               f"it to another file: {relink}; {_ending(entry.entry_id)}"
               if landed is not None else f"to restore it: put {file_in_next(path)} back; to bind it to another file: {relink}; "
               f"{_ending(entry.entry_id)}")

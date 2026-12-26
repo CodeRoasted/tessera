@@ -10,16 +10,17 @@ cannot be read is an answer too (`Left.unread`): it never ends the hook."""
 
 from __future__ import annotations
 
+import os
 import re
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
-from typing import Any, Literal, TypeVar
+from typing import Any, TypeVar
 
 from ..foundation.errors import TesseraError, cause_of, fail
-from ..foundation.gitio import SQUASHED, Git, StoredCommits, serve
+from ..foundation.gitio import SQUASHED, Git, StoredCommits, read_message, serve
 from ..foundation.wire import REGISTRIES_FILE
 
 COMMAND = "tessr system post-rewrite"
@@ -98,10 +99,9 @@ def holds_squash(git: Git) -> bool:
     line for one, no merge is in progress, as one is while the hook runs for a merge commit, and `HEAD` did not move, as
     it does in a fast-forward."""
     folder = git.git_dir()
-    message = folder / "SQUASH_MSG"
-    if not message.is_file() or (folder / "MERGE_HEAD").is_file():
+    if (folder / "MERGE_HEAD").is_file():
         return False
-    if message.read_bytes().split(b"\n", 1)[0] != SQUASHED:
+    if (read_message(folder / "SQUASH_MSG") or b"").split(b"\n", 1)[0] != SQUASHED:
         return False
     read = git.run("rev-parse", "HEAD", "ORIG_HEAD")
     return read.returncode == 0 and len(set(read.lines)) == 1
@@ -184,7 +184,7 @@ def left_tips(git: Git, folder: Path) -> Left:
 
 
 def _left(git: Git, folder: Path) -> Left:
-    if any((folder / name).exists() for name in APART):
+    if any(os.path.lexists(folder / name) for name in APART):
         return Left([])
     logs = _Reftable(git) if (_common(folder) / "reftable").is_dir() else _Files(folder, _common(folder))
     branch = logs.branch()
@@ -200,12 +200,13 @@ def _left(git: Git, folder: Path) -> Left:
 
 
 def _heads(tips: list[str], head: str | None, commits: "_Commits") -> list[str]:
-    """Those of `tips` that neither `head` nor another of them holds."""
+    """Those of `tips` that neither `head` nor another of them holds, as their dates let it be seen: a tip too many adds a
+    notice."""
     found: list[str] = []
     for tip in tips:
-        if tip != head and tip not in found and not (head is not None and commits.holds(head, tip)):
+        if tip != head and tip not in found and not (head is not None and commits.holds(head, tip, dated=True)):
             found.append(tip)
-    return [tip for tip in found if not any(other != tip and commits.holds(other, tip) for other in found)]
+    return [tip for tip in found if not any(other != tip and commits.holds(other, tip, dated=True) for other in found)]
 
 
 def _common(folder: Path) -> Path:
@@ -217,7 +218,9 @@ def _common(folder: Path) -> Path:
 def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") -> tuple[list[str], "_Lost | None"]:
     """Each commit that the reflog of `HEAD`, read from its last entry back, went back from, the last one first, and the
     one that cannot be read at which the reading ended. A step is passed over where it changes nothing, adds one
-    commit or replaces the last one; any other step but one that goes back ends the reading."""
+    commit or replaces the last one; any other step but one that goes back ends the reading. The commits before the one left
+    are read last, since that alone can read a whole history: not for a step that goes forward, as a pull does, nor for one
+    that no branch's own reflog holds, as a switch."""
     listed = logs.steps(branch)  # a file is read here, and one that cannot be read is said whatever `HEAD` did
     known: dict[str, set[Step]] = {}
 
@@ -238,13 +241,12 @@ def _steps_back(logs: "_Files | _Reftable", branch: str, commits: "_Commits") ->
         if not old.strip("0"):
             break
         try:
-            way = commits.way(old, new)
+            if commits.adds(old, new):
+                continue
+            if commits.forward(old, new) or not on_a_branch((old, new)) or not commits.back(old, new):
+                break
         except _Lost as lost:
             return tips, lost if on_a_branch((old, new)) else None
-        if way == "on":
-            continue
-        if way == "away" or not on_a_branch((old, new)):
-            break
         tips.append(old)
     return tips, None
 
@@ -264,18 +266,24 @@ class _Commits:
         self.git, self.stored = git, stored
         self._asked: dict[str, list[str]] = {}
 
-    def way(self, old: str, new: str) -> Literal["on", "back", "away"]:
-        """What the step from `old` to `new` did: `on` where it added one commit or replaced the last one, `back` where it
-        went to an ancestor. Raises `_Lost`, of `old` rather than of `new` where neither can be read."""
+    def adds(self, old: str, new: str) -> bool:
+        """Whether the step from `old` to `new` added one commit or replaced the last one. Raises `_Lost`, of `old` rather
+        than of `new` where neither can be read."""
         try:
             after = self.parents(new)
         except _Lost:
             self.parents(old)
             raise
-        if after[:1] == [old] or after == self.parents(old):
-            return "on"
+        return after[:1] == [old] or after == self.parents(old)
+
+    def forward(self, old: str, new: str) -> bool:
+        """Whether the clone's files show that `new` holds `old`; where they do not, `back` says no all the same."""
+        return self.stored.holds(new, old, dated=True) is True
+
+    def back(self, old: str, new: str) -> bool:
+        """Whether the step went to an ancestor of `old`, which no date denies."""
         try:
-            return "back" if self.holds(old, new) else "away"
+            return self.holds(old, new)
         except (TesseraError, OSError) as exc:
             raise _Lost(old, cause_of(exc, self.git.worktree)) from exc
 
@@ -300,8 +308,8 @@ class _Commits:
             raise _Lost(commit, f"commit {commit[:12]}: not in this clone")
         return git.parents(git.objects([commit])[0])
 
-    def holds(self, commit: str, ancestor: str) -> bool:
-        found = self.stored.holds(commit, ancestor)
+    def holds(self, commit: str, ancestor: str, dated: bool = False) -> bool:
+        found = self.stored.holds(commit, ancestor, dated)
         return visiting(self.git, lambda git: git.is_ancestor(ancestor, commit)) if found is None else found
 
 

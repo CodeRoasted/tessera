@@ -86,6 +86,11 @@ def literal(path: str) -> str:
     return f":(literal){path}" if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
 
 
+def named_file(path: str) -> str:
+    """The one file `path` as an operand of a git command that takes pathspecs."""
+    return operand(literal(path))
+
+
 def folder_documents(folder: str, others: Iterable[str]) -> list[str] | None:
     """The pathspecs of every markdown file below `folder`, `""` for the repository root, less the files `others`; None
     where the folder's name is not its own pathspec (`literal`)."""

@@ -33,8 +33,9 @@ from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
 from ..documents.destinations import Resolved, resolve
-from ..foundation.errors import Diagnostic, operand
+from ..foundation.errors import Diagnostic
 from ..foundation.gitio import Git, ignored_paths
+from ..foundation.landing import named_file
 from ..registries.index import DerivedIndex
 from ..registries.trees import DEFAULT, CommitTree, Tree
 from .citations import BINARY_PROBE, CitationTable, Link, citation_table
@@ -120,7 +121,7 @@ def _target_error(link: Link, resolved: Resolved, tree: Tree, ignored: bool = Fa
         return Diagnostic("E-LINK-TARGET", link.location,
                           f"the link to {link.destination} resolves to {resolved.path}, which the tree's .gitignore "
                           "excludes, so no clone holds it", "a tracked path, or a directory holding one", resolved.path,
-                          f"if it belongs in the repository: git add -f {operand(resolved.path)}; if every clone holds "
+                          f"if it belongs in the repository: git add -f {named_file(resolved.path)}; if every clone holds "
                           "it beside the repository: list its pattern in links.untracked; if neither: link a tracked "
                           "file", path=link.path)
     if resolved.above_root:

@@ -23,7 +23,7 @@ from typing import Any, Callable
 from ..config.config import REGISTRIES_FILE, SCHEMA_VERSION, DesiredState
 from ..config.declare import discover
 from ..config.detect import stated_number
-from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError, operand
+from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError, listed_in_next, operand
 from ..foundation.gitio import Git
 from ..registries import ledger
 from ..registries.converge import stated_history
@@ -320,8 +320,8 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
     others = other_changes(desired, judged)
     files = sorted(path for path in changed() or () if path != REGISTRIES_FILE)
     if others or files:
-        parts = ([(f"the change to {', '.join(others)}", frozenset())] if others else []) + \
-                ([(f"the change to {', '.join(files)}", frozenset())] if files else []) + \
+        parts = ([(f"the change to {listed_in_next(others, 'key')}", frozenset())] if others else []) + \
+                ([(f"the change to {listed_in_next(files, 'file')}", frozenset())] if files else []) + \
                 [(MOVE_PART, frozenset({KEY}))]
         listed = ", ".join([*others, *files])
         return Diagnostic("E-CHECK-START", LOCATION, f"the judged tree moves the horizon and also changes {listed}",
