@@ -1068,7 +1068,8 @@ def _cold(engine: Engine, name: str, derive: Callable[[], None]) -> None:
     try:
         with gitio.requesting(f"the engine's {name}"), leftout.request(leaves=True) as left:
             gitio.serve(derive)
-        engine.unread(left.files)
+        if left.files:
+            engine.unread(left.files)
     except TesseraError as exc:
         line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
         print(f"tessr engine {os.getpid()}: the session's {name}: {line}", file=sys.stderr, flush=True)

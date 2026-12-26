@@ -21,7 +21,6 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
-from ..foundation.numbers import number_of
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -1541,6 +1540,8 @@ def _brief_list(args: argparse.Namespace) -> dict[str, Any]:
     if args.offset is not None and args.listed is None:
         raise fail("E-CLI-USAGE", "tessr brief", "--offset pages the block --list names", "--offset with --list",
                    "--offset without --list", f"tessr brief {operand(args.term)} --list cited-by --offset {args.offset}")
+    from ..foundation.numbers import number_of  # here: no command but this one loads it
+
     if args.offset is not None and number_of(args.offset) is None:
         raise fail("E-CLI-USAGE", "tessr brief", "--offset is a position in the block", "--offset 0 or more",
                    f"--offset {args.offset}", f"tessr brief {operand(args.term)} --list {args.listed}")
