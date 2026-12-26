@@ -100,7 +100,7 @@ class Stray:
             (self.author / path).parent.mkdir(parents=True, exist_ok=True)
             (self.author / path).unlink() if text is None else write_lf(self.author / path, text)
         self.world.git(self.author, "add", "-A")
-        self.world.git(self.author, "commit", "-q", "--no-verify", "-m", message)
+        self.world.git(self.author, "commit", "-q", "-m", message)
         if self.remote:
             self.world.git(self.author, "push", "-q", "origin", "main")
             self.world.git(self.early, "pull", "-q", "origin", "main")
@@ -233,5 +233,5 @@ def cleared(s: Stray, repo: Path) -> str:
 def undeclared(s: Stray) -> None:
     """The Default branch declares no Registry."""
     s.world.git(s.author, "rm", "-rq", ".tessera")
-    s.world.git(s.author, "commit", "-q", "--no-verify", "-m", "Nothing is declared")
+    s.world.git(s.author, "commit", "-q", "-m", "Nothing is declared")
     s.world.git(s.author, "push", "-q", "origin", "main")
