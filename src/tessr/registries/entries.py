@@ -254,6 +254,17 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
     return judgement
 
 
+def recorded_file(registry: Registry, head: LedgerHead | None, number: int, tree: Tree) -> str | None:
+    """The file that `judge` binds the Entry `number` of a directory registry to where it stands at its recorded path, which
+    no other Entry and no history changes; None anywhere else."""
+    row = next((row for row in head.rows if row.number == number), None) if head is not None and not registry.is_file else None
+    if row is None or row.state in VACATED or row.state == RETIRED or number in head.shielded \
+            or row.locator.startswith(LOCATOR_MARK):
+        return None
+    path = registry.repo_path(row.locator)
+    return path if path in tree.files(registry.path) else None
+
+
 def _earlier_files(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement) -> None:
     """Name each unregistered candidate the ledger once recorded, at another locator, for an entry pending in the
     judged tree (`Judgement.earlier_files`): read from the ledger's history only when the tree holds both. A projected

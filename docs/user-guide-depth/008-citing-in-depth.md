@@ -1228,11 +1228,11 @@ introduced the Citation's line.
 - That commit is found by plain blame of the citing line: no `-M`, no `-C`, no `-w`, no `--first-parent`, no ignored
   revisions, and every setting that changes blame's answer pinned (section 3.6). A line rewritten in a commit is
   introduced by that commit, so rewriting a citing line re-affirms its Citation.
-- A line not yet committed, but for a line of a rebase, an amend or a squash that `check` is told (section 3.2.2.1),
-  means what its Address holds in the Judged tree: your working tree, your staged tree or a commit (UGD-7.1). A Citation
-  you write or rewrite now means what its Address holds now.
-- A line that `tessr fix renumber`, `tessr fix` or `tessr sync` rewrote along a move `.tessera/moves` records is the
-  exception. Each Citation the rewrite left as written keeps the meaning its line's commit gave it (section 3.8.5).
+- A line not yet committed means what its Address holds in the Judged tree: your working tree, your staged tree or a
+  commit (UGD-7.1). A Citation you write now means what its Address holds now. There are two exceptions:
+  - A line of `HEAD` in which you, `tessr fix` or `tessr sync` changed Addresses alone is read against `HEAD`
+    (section 3.2.8).
+  - A line of a rebase, an amend or a squash that `check` is told is read as in the old commits (section 3.2.2.1).
 - A line written on a merged branch is introduced by that branch's commit, never by the merge. That commit's tree is
   the one its author was reading (section 3.3).
 - Blame follows a whole-file rename of the citing file, so a line keeps its original introducing commit across the
@@ -1250,7 +1250,9 @@ A tree judged during a merge is judged as the merge commit it becomes.
 - A line attributed to a commit that is an ancestor of neither, and that no old tip told to `check` holds (section
   3.2.2.1), is answered `E-ENGINE-INTERNAL`, never a verdict.
 
-So the commit hook and the check of the committed merge give one verdict.
+So the commit hook and the check of the committed merge give one verdict, but in one case. When you merge your Default
+branch into a branch that began before the Registry was adopted, a row the branch wrote by the old numbers is silent in
+the hook, and is asked about once the merge is committed.
 
 ##### 3.2.2.1. After a rebase, an amend or a squash
 
@@ -1265,13 +1267,11 @@ Each of these writes your lines again, in commits whose history no longer holds 
 - the rewritten commits are those of the Judged tree's history that neither O nor the Default branch holds.
 
 A line is one of O's by its place among the lines alike, never by its bytes alone, since the repair of `- DEC-1.1`
-writes the bytes of the row `- DEC-1.2`. Two lines are alike when they differ only in the Addresses of sections they
-hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
+writes the bytes of the row `- DEC-1.2`. Two lines are alike here when they differ only in the Addresses of sections
+they hold. In one file, the lines alike that the rewritten commits brought are matched in order with those that O's own
 commits wrote, and a line is O's when its bytes are its match's. When the two are not as many, because you added or
 dropped a line alike, no line of that shape is matched there, and each is read as your new writing. One dropped and one
-added leave as many: the question can then come for a line you have just written. When your branch itself repaired lines
-alike before the rebase, blame can give one the meaning of its neighbour. A wrong line can then pass, or a right one be
-refused, as in the merge.
+added leave as many: the question can then come for a line you have just written.
 
 A rebase drops a merge, and `git rebase -i` any commit you take out. What that merge or commit had corrected comes back
 as it was. So a line that O does not hold is looked for in the earlier commits of the old work, in the same file under
@@ -1281,7 +1281,8 @@ another, nothing says which you mean, and the line is not judged. So a repair, r
 holds another number of such lines, one old commit must account for all of them. When an old commit wrote the line's
 bytes, but among another number of such lines, the line is not judged either. The notice below names a line not judged.
 Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with O
-alone.
+alone. In a squash not yet committed, `tessr fix` can write in a line the very bytes that `HEAD`'s line has, for another
+section: `check` then asks which one you mean, and a second `tessr fix` leaves the line.
 
 Lines that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
 Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
@@ -1299,7 +1300,9 @@ finding there and prints a `notice[rewrite]` that names the line. Write that lin
 every later check then reads it as it stands.
 
 A line older than your branch, that the other side changed and you put back, counts as your new writing. The merge of
-the same work refuses it, and `check` told O does not.
+the same work refuses it, and `check` told O does not. When your Default branch and your branch each add a row for one
+item that moved, the merge asks about your row. `check` told O knows that the row is yours, and `tessr fix --was`
+repairs it.
 
 O is told in one of four ways:
 
@@ -1397,6 +1400,80 @@ before it does not. When the Registry was no longer declared, then declared agai
 boundary, `E-RESOLVE-SHALLOW`. Fetch the full history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout`
 with `fetch-depth: 0` (UG-11).
 
+#### 3.2.8. A line whose Addresses alone changed
+
+`tessr check` and `tessr fix` compare your tree with `HEAD`, never with what an earlier command left. Two lines are
+alike when they are equal once each Address of a section is taken out, and any `,`, `;` or `.` that ends the line. So
+the last element of a JSON list, which has no comma, is alike to those above it. A line of your tree that is alike to a
+line of `HEAD` in the same file is that line, and each section it cited in `HEAD` is followed to your tree. A file you
+renamed with `git mv` is the same file, unless you also changed more than half of it. So a file whose one line changed
+is a new file, and nothing is asked: commit the rename first. A file renamed without git is new until `git add`.
+
+A line that no other line of the file is alike to is read Citation by Citation:
+
+- As in `HEAD`: the Citation keeps its commit and its verdict, though `tessr fix` rewrote another one beside it.
+- The Address that its section has now: it is repaired.
+- Another section of the same Entry, while its own has moved: `tessr check` asks which one you mean.
+- Anything else is what you wrote, and means what its Address holds now.
+
+Lines alike are the rows of a list of bare ids, or of a table. The repair of one row has the bytes of the row below, so
+they are read together. Take the rows of `HEAD` whose section moved:
+
+- When each is there as it was, and no other row has the same bytes, `tessr fix` repairs them.
+- When each is there as `tessr fix` writes it, they are repaired.
+- When neither is true, or both are, `tessr check` asks about every row, and `tessr fix` leaves them. So it is when you
+  add a row for the new item, take a row out beside an insertion, or exchange two items.
+- When the section of one row is gone, that row is refused, and `tessr fix` leaves the rows that would take its bytes.
+  Take that row out or correct it, then run `tessr fix`.
+- When two rows have the same bytes and can mean two sections, `tessr check` asks about both. When their Address holds
+  nothing any more, both are refused.
+
+Any row beyond these is one you added.
+
+To answer, write on each line the Address you mean and a word that no such line holds. Answer all the rows in one edit.
+In a data file such as JSON, where a word would change a value, take out the rows asked about, commit, then write them
+again with the Addresses you mean, and commit. A squash would make one commit of the two and be asked about again: merge
+that branch without one, or open two pull requests, one after the other. The message names the sections that such lines
+of `HEAD` cite, and where each is now.
+
+A commit is read by blame. A line that blame refuses, or that may have taken the bytes of another row since, is read by
+this rule, each commit against its parent, and the message then names the commit. Answer in a new commit. A squash that
+folds a repair and an added row into one commit is asked about so, and stays so when the list is one row again.
+
+A merge is read against each of its parents, and the answer is the same before you commit it and after, but on a branch
+that began before the Registry was adopted (section 3.2.2). A row means what the sides say it means, and the side that
+rewrote it since the two parted is believed. When you take one side's old rows over the other side's repair, `tessr
+check` asks about them. When they say two sections, `tessr check` asks, even where git merged the line with no conflict.
+When git merged a repaired row and an added row into one, that row is asked about: answer it, and write the lost row
+again. A line you make in a merge from the Address of one side and the words of the other is asked about when its
+Address held another section on one of the sides than it holds in the merge, unless it is also the other side's own
+line, as it was or repaired, all its Addresses or some: check that one yourself. Read again, too, a list whose rows you
+mixed by hand from two sides that each moved items.
+
+Two merges say nothing, and git reports no conflict on the lines. Look at them yourself:
+
+- You repair a line, then write it for another section, and it reads again as it did before your branch. The other side
+  repaired it too. Git takes the other side's line, and your choice is lost.
+- Both sides rewrite one list, and git joins their rows. Read the list again.
+
+`tessr check` compares your files with your last commit, and sees nothing of what you did in between. Two changes in one
+commit can read as another change, and it then says nothing. So make one change, run `tessr fix`, answer what is asked,
+and commit before the next. These are yours to look at:
+
+- You write or reword a line, then move the item it cites. Commit the line first.
+- You take an item out, take it back, or exchange two items, and repair rows by hand in the same commit.
+- You take an item out, leave its refused row, and take the row of the item below out instead; or you take one row out
+  and add another.
+- You repair a list, then add a row at an Address that `HEAD` had for another row.
+- You answer only some of the rows asked about.
+- You commit a line past the hook while it is asked about.
+
+A squash, a rebase, a cherry-pick or a patch has one more. A row that a branch wrote before it held a move made on your
+Default branch keeps the branch's number, and nothing in the commit tells. In your own clone, Tessera's hooks tell
+`check` what a rebase or a squash rewrote (section 3.2.2.1). Before a squash on your host, merge the Default branch into
+the branch, run `tessr fix` there and answer what is asked; do it again if the Default branch moves. For a rebase, a
+cherry-pick or a patch, check the rows it adds yourself, and each conflict that you answered.
+
 ### 3.3. How a cited section is followed from commit to commit
 
 Every node of an Entry document, a section or an item with an Address (UGD-8.1), has three parts. The root is never
@@ -1454,6 +1531,7 @@ Take a Citation of Address A with meaning m, in a Judged tree T whose node at A,
 | followed to the Entry | a section move ends the lineage at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
 | dropped | a section move ends the lineage at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
 | broken | the lineage breaks at a step and no confirmation or section move covers it | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4 |
+| not placed | the line is one of `HEAD`'s in which Addresses alone changed, and it reads neither as it did nor as repaired, or its list reads as neither or both (section 3.2.8) | red, `E-CITE-STALE`, asking which section you mean; `tessr fix` leaves the line |
 
 A confirmation covers a break at a step when the Moves file of T holds the line `confirm` (A, title before the
 step, title after it, body before the step) for the Address A that holds the node after the step. The lineage then
@@ -1657,11 +1735,8 @@ tips and a new introducing commit.
   and one on a record that holds them.
 - The call is the one against `HEAD`. A line whose commit is `<judged>` is not committed and is attributed to the Judged
   tree. A line on the boundary at `HEAD` takes `HEAD`'s cached attribution (rule 2 with L = `HEAD`).
-- The rewrite of `tessr fix renumber` is recognised. It is a line attributed to the Judged tree that is a line of
-  `HEAD`'s version of its file with one Citation or more rewritten from the source of a `section` line of the Judged
-  tree's `.tessera/moves` to its target, every other character equal. Each Citation on it left as written takes that
-  `HEAD` line's attribution, and each one the rewrite wrote stays the Judged tree's. When two lines of `HEAD` or
-  more answer, as for a line written twice, every Citation of the line stays the Judged tree's.
+- A line attributed to the Judged tree is compared with `HEAD`'s version of its file (section 3.2.8). Each Citation on
+  it that stands as in `HEAD` takes the attribution of `HEAD`'s line, and each other one stays the Judged tree's.
 - During a merge, `<judged>` has `MERGE_HEAD`'s commits as further parents after `HEAD`, so the call reaches the merged
   branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
   attributed to the commit of that branch that introduced it (section 3.2.2), or falls back under rule 5. Each line

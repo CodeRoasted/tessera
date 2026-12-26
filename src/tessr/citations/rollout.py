@@ -229,14 +229,16 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
     attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table,
                                       (tree.commit, *(merge_heads(git) if head_table is not None else ())),
                                       keep=lambda citation: True)
-    carried = attributor.carried(tree, table, head_table, attributions, judge_.moved(tree))
+    credited = {citation: attributions.get(citation.path, {}).get(table.git_line[(citation.path, citation.line)])
+                for citation in blamed}
+    credited.update(judge_.kept(tree, table, attributor, [citation for citation, introduced in credited.items()
+                                                          if introduced == identity.TREE]))
     ancestry: dict[tuple[str, str], bool] = {}
     for citation, registry in refused:
         base = bases.get(registry.key)
         if base in (None, JUDGED):
             continue
-        introduced = carried.get(citation) or attributions.get(citation.path, {}).get(
-            table.git_line[(citation.path, citation.line)])
+        introduced = credited[citation]
         if introduced is None or introduced == identity.TREE or introduced.startswith(identity.SHALLOW_MARK):
             continue
         if (introduced, base) not in ancestry:

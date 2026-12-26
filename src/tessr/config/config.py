@@ -2746,22 +2746,28 @@ def declared_registries(git: Git, contents: dict[str, bytes | None],
     return None if diagnostics else state_from(documents, None, contents[REGISTRIES_FILE]).registries
 
 
-def registries_at(git: Git, commit: str) -> dict[str, Registry] | None:
+def history_context(git: Git) -> FormatContext:
+    """The context in which configurations of the history are validated: those of one judgement in one, so that git judges
+    each branch name once for all of them."""
+    return replace(format_context(git), released=True)
+
+
+def registries_at(git: Git, commit: str, ctx: FormatContext | None = None) -> dict[str, Registry] | None:
     """The registries the configuration committed at `commit` declares (`declared_registries`), a released schema's
     included (`RELEASED_SCHEMAS`), memoised per commit: a commit's configuration never changes."""
-    return registries_at_many(git, [commit])[commit]
+    return registries_at_many(git, [commit], ctx)[commit]
 
 
-def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Registry] | None]:
+def registries_at_many(git: Git, commits: list[str], ctx: FormatContext | None = None) -> dict[str, dict[str, Registry] | None]:
     """`registries_at` of each of `commits`, the configurations of the commits not memoised yet read by one
-    `git cat-file --batch` and validated in one `format_context`, each configuration's bytes validated once however
+    `git cat-file --batch` and validated in one `history_context`, `ctx` or a fresh one, each configuration's bytes validated once however
     many of those commits hold them: a history's commits share a few configurations, and validating each commit's
     copy again made a judgement's read of its introducing commits cost one validation per commit."""
     out = {commit: _declared_at[key] for commit in commits if (key := (str(git.worktree), commit)) in _declared_at}
     unread = [commit for commit in dict.fromkeys(commits) if commit not in out]
     if unread:
         found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in unread])
-        ctx = replace(format_context(git), released=True)
+        ctx = ctx if ctx is not None else history_context(git)
         validated: dict[bytes | None, dict[str, Registry] | None] = {}
         for commit in unread:
             data = found[f"{commit}:{REGISTRIES_FILE}"]
@@ -2803,13 +2809,13 @@ def _defect_table(diagnostic: Diagnostic) -> str | None:
     return path.split(".", 1)[0].split("[", 1)[0]
 
 
-def readable_at(git: Git, commits: list[str]) -> dict[str, bool | None]:
+def readable_at(git: Git, commits: list[str], ctx: FormatContext | None = None) -> dict[str, bool | None]:
     """What each of `commits` declares, for the readable boundary (ADR-6.2): None when its tree holds no registries
     file, which declares no configuration of its own; True when that file is readable as `check` reads its own
     (`unreadable`), one of a released schema through its reader (`RELEASED_SCHEMAS`); False when it is not, a
     configuration this build does not read. One `git cat-file --batch` for every commit's configuration file."""
     found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
-    ctx = replace(format_context(git), released=True)
+    ctx = ctx if ctx is not None else history_context(git)
     out: dict[str, bool | None] = {}
     for commit in commits:
         contents = {REGISTRIES_FILE: found[f"{commit}:{REGISTRIES_FILE}"]}

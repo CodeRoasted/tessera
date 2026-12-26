@@ -748,27 +748,6 @@ def test_ac276_renumber_reads_a_granted_drafts_line_through_the_map_before_it_wr
         assert (repo / MOVES).read_bytes() == before, f"{pair} wrote the moves file"
 
 
-def test_a_line_is_a_renumbers_rewrite_only_when_a_recorded_move_rewrote_one_of_its_citations_and_nothing_else():
-    """`identity._kept`, `identity._gaps`: the Citations a renumber left as written are those equal on both
-    lines, once one Citation at least went from a move's source to its target; a line that equals its old line, or
-    that changed any other Citation, is no rewrite."""
-    from tessr.citations.citations import Citation
-    from tessr.citations.identity import _gaps, _kept
-
-    def cited(text: str) -> list[Citation]:
-        return [Citation("a.md", 1, match.start(), match.end(), match.group()) for match in
-                re.finditer(r"SPEC-1\.[a-z0-9.]+", text)]
-
-    pairs = {("SPEC-1.errors", "SPEC-1.2")}
-    before = "See SPEC-1.errors, as SPEC-1.frames says."
-    after = "See SPEC-1.2, as SPEC-1.frames says."
-    assert _gaps(before, cited(before)) == _gaps(after, cited(after)) == ("See ", ", as ", " says.")
-    assert _kept(cited(before), cited(after), pairs) == (1,), "SPEC-1.frames is left as written"
-    assert _kept(cited(before), cited(before), pairs) is None, "a line equal to its old line is no rewrite"
-    other = "See SPEC-1.errors, as SPEC-1.1 says."
-    assert _kept(cited(before), cited(other), pairs) is None, "a rewrite no recorded move names is no renumber's"
-
-
 D4 = "- D4. Ledger is per registry."
 D4_AT = "docs/plan.md:4:10"
 """`PLAN`'s Citation of `SPEC-1.4.2.D4`, a list item whose whole text is its title and whose body is empty, so no
