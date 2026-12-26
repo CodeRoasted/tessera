@@ -859,14 +859,14 @@ carries no label (the `code` shape needs digits).
 
 ## AC-49 — Label refusals
 
-Each declared-form label refusal (two rules on one node, two nodes with one Address
-differing only in case, a missing required label, a label on the root title) exits 1 with
-`E-FORM-LABEL` at its `<path>:<line>:<col>`. A missing required label under the rule `token` `" {{#{label}}}"` at
-`end` has the `next:` `write the label as " {#<label>}" (token) in this heading`, and no `next:` of any
+Each declared-form label refusal (two rules on one node, two nodes with one Address differing only in case, a missing
+required label, a label on the root title) exits 1 with `E-FORM-LABEL` at its `<path>:<line>:<col>`. A missing required
+label under the rule `token` `" {{#{label}}}"` at `end` has the `next:` `write the label as the syntax named above
+(token) in this heading`, its `found` ending `; the label's syntax is " {{#{label}}}"`, and no `next:` of any
 `E-FORM-LABEL` holds `{{`, `}}` or `{label}`; when the working tree declares that form and the default branch the
-default form, the `next:` is the one the paragraph below names for the file's state; with that
-working tree also changing another configuration key, or failing `tessr setup validate --worktree`, no `next:` holds
-`tessr registry migrate`.
+default form, the `next:` is the one the paragraph below names for the file's state; with that working tree also
+changing another configuration key, or failing `tessr setup validate --worktree`, no `next:` holds `tessr registry
+migrate`.
 
 Under a change of Document form, the two refusals of an uncommitted document name the order of
 commits that ends them. On a fixture whose Registry `decisions` holds `DEC-1.md` with a `## Decision` heading and
@@ -884,7 +884,7 @@ Consequences` to `DEC-2.md`, neither change committed:
   appends two `section` lines to `.tessera/moves`;
 - the commit of the two documents, `.tessera/moves` and `.tessera/registries.toml` passes the hook;
 - on a Registry whose form the Default branch already declares, a new heading with no label keeps `next: write the
-  label as " {#<label>}" (token) in this heading`;
+  label as the syntax named above (token) in this heading`;
 - `tessr registry move` refused `E-REWRITE-DIRTY` has `next: commit those changes, then run it again:` then the
   command as it was typed. Over a file that an earlier move changed and that no commit holds, it has `next: commit the
   move in flight, then run it again:` and that command.
@@ -13420,8 +13420,8 @@ Units` and `## Notes`:
 - on a variant that declares the two rules in the other order, the `next:` reads `write the label as "<label> "
   (section) or "<label>. " (section) in this heading`;
 - on a variant that adds a third heading rule, `code` `"{label}: "` with `required = true`, the `next:` reads `write
-  the label as "<label>. " (section), "<label> " (section) or "<label>: " (code) in this heading`, and a heading `##
-  Q1: Open` resolves at `SPEC-1.Q1`;
+  the label as "<label>. " (section), "<label> " (section) or the syntax named above (code) in this heading`, `found`
+  ends `; the label's syntax is "{label}: "`, and a heading `## Q1: Open` resolves at `SPEC-1.Q1`;
 - `tessr check --json` names the finding once, with the same `next:`, on every variant above that holds `## Notes`.
 
 ## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
@@ -13434,8 +13434,8 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
   required label` and its `next:` `write the label as "<label>. " (number) in this heading`;
 - on a variant without `## Notes`, `tessr check` exits 0, and `tessr resolve` answers `SPEC-1.1` and `SPEC-1.1.D1`;
 - on a variant whose one heading rule is `token` `" {{#{label}}}"` at `end` with `required = true`, and whose
-  headings are `## Terms {#terms}` and `## Notes`, the one finding's `next:` is `write the label as " {#<label>}"
-  (token) in this heading`.
+  headings are `## Terms {#terms}` and `## Notes`, the one finding's `next:` is `write the label as the syntax
+  named above (token) in this heading`, its `found` ending `; the label's syntax is " {{#{label}}}"`.
 
 ## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
 

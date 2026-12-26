@@ -4023,6 +4023,10 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
   | `if it means "<title>"` | `if it means the document of <id>` |
   | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
   | a declared name | `the name above` |
+  | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
+  | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
+  | an argument of the command | `what was typed` |
+  | any other text | `the <what it is> named above` |
 
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`.
