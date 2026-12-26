@@ -8,12 +8,15 @@ from __future__ import annotations
 import pytest
 
 from support.question import answered, at_a_console
+from support.restore import hand_commit
 from support.stale import cloned
 from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CLONES, CONVERGE, FETCH, FREE, HEAD, MINT, NOTES, OTHER, REGRESSED, RULINGS, SAME,
                                Stray, answer, local, marked, nexts, refused_at, stray, undeclared,
                                withdrawn)
 from support.unfetched import declared
 from support.world import World
+from tessr.engine.service import Service
+from tessr.foundation.gitio import Git, serve
 
 BAK, NOTED = ALLOC + "dec-bak", ALLOC + "notes"
 both = pytest.mark.parametrize("which", CLONES)
@@ -125,6 +128,49 @@ def test_the_end_of_a_copy_stops_no_clone_that_had_fetched_it(world, end):
     assert found == {name: {argv: (0, []) for argv in commands} for name in repos}
 
 
+def test_a_fetch_drops_a_mark_on_a_copy_before_git_can_prune_its_commit(world):
+    # refs: ADR-1.2, ADR-2.2
+    s = stray(world)
+    copy = s.put("dec-bak", s.rootless(s.head))
+    s.ok(s.early, *FETCH)
+    marked(s.early, "dec-bak", copy, 3)
+    s.ok(s.early, *FETCH)
+    s.put("dec-bak", None)
+    s.ok(s.early, *FETCH)
+    world.git(s.early, "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+    world.git(s.early, "gc", "-q", "--prune=now")
+    assert world.git(s.early, "cat-file", "-t", copy, check=False) == "", "the premise: git pruned the copy"
+    assert s.answers(s.early, *SAME) == FREE
+
+
+def test_a_fetch_asks_git_no_more_times_for_more_copies(world, monkeypatch):
+    # refs: ADR-1.2
+    """The heads of the copies, each of its own commit, are read together: in the fetch that brings them, and in the next."""
+    s = stray(world)
+    asked = []
+    for name in ("objects", "stored", "run"):
+        def counted(self, *args, real=getattr(Git, name), **options):
+            asked.append(args)
+            return real(self, *args, **options)
+        monkeypatch.setattr(Git, name, counted)
+
+    def cost(name: str, copies: int) -> list[int]:
+        for at in range(copies):
+            made = hand_commit(world, s.remote, s.head, {"minter": f"{name}{at} 1\n"})
+            world.git(s.remote, "update-ref", f"{ALLOC}{name}-{at}", made)
+        repo = s.clone(name)
+        service = Service(repo)
+        counts = []
+        for _ in range(2):
+            asked.clear()
+            assert serve(lambda: service.fetch(plan_only=False))["mode"] == "remote"
+            counts.append(len(asked))
+        return counts
+
+    few, many = cost("few", 2), cost("many", 30)
+    assert all(more <= less + 2 for less, more in zip(few, many)), (few, many)
+
+
 def test_a_mark_whose_commit_git_pruned_counts_as_before(world):
     # refs: ADR-1.2, ADR-2.2
     """Nothing in the clone says whose Ledger that commit was."""
@@ -194,6 +240,26 @@ def test_a_copy_under_a_declared_key_stops_that_registry_alone_until_its_printed
     assert s.copies(repo) == []
 
 
+@pytest.mark.parametrize("key", ["dec-bak", "notes"])
+def test_a_plan_a_sync_and_a_retirement_answer_beside_a_copy(world, key):
+    # refs: AC-draft-5339d3-1, ADR-1.2
+    s = with_notes(world)
+    commands = (("sync",), ("retire", "--now", "DEC-1", "--force", "--reason", "done"), (*MINT, "--plan"), (*OTHER, "--plan"))
+    meant = s.answers(s.clone("meant"), *commands)
+    s.put("dec", s.head)
+    assert meant[commands[1]] == (0, []), meant
+    s.put(key, s.head)
+    repo = s.clone("new")
+    s.ok(repo, *FETCH)
+    refused = ("mint", "notes", "x", "--plan")
+    if key == "notes":
+        refused_at(s, repo, [refused], NOTED, s.lone("notes", s.head))
+    else:
+        assert answer(s.run(repo, *refused)) == (1, [("E-ALLOC-ABSENT", NOTED)])
+    assert s.answers(repo, *commands) == meant
+    assert s.at(key) == s.head
+
+
 @both
 def test_the_purge_of_a_copy_prints_its_deletion(world, which):
     # refs: AC-draft-5339d3-1, ADR-13.2, UGD-16.2
@@ -220,6 +286,35 @@ def test_the_purge_of_a_copy_whose_name_is_no_key_prints_its_deletion(world):
         s.printed(s.early, line)
         assert s.at(name) is None, line
     assert set(s.held()) == {ALLOC + "dec", ALLOC + "rulings"}
+
+
+@pytest.mark.parametrize("named", ["", "-rf"], ids=["empty", "an option"])
+def test_a_copy_whose_head_names_no_possible_key_stops_nothing_and_goes_by_its_deletion(world, named):
+    # refs: AC-draft-5339d3-1, ADR-1.2
+    s = stray(world)
+    copy = s.put("dec-bak", hand_commit(world, s.remote, s.head, {"registry": f"{named}\n"}))
+    assert s.answers(s.early, *SAME) == FREE
+    refused_at(s, s.early, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", copy))
+    s.printed(s.early, s.deletion("dec-bak", copy))
+    assert s.at("dec-bak") is None
+
+
+@pytest.mark.parametrize("held", ["a blob", "a copy"])
+def test_a_ref_below_a_key_is_named_as_what_keeps_its_ledger_from_starting(world, held):
+    # refs: AC-draft-5339d3-1, ADR-1.2
+    """git holds no ref `a` beside a ref `a/b`."""
+    s = with_notes(world)
+    value = s.put("notes/x", s.head if held == "a copy" else world.git(s.remote, "rev-parse", f"{s.head}:registry"))
+    repo = s.clone("new")
+    s.ok(repo, *OTHER)
+    result = s.run(repo, *STARTS[2])
+    assert result.code != 0 and f"{ALLOC}notes/x" in result.err, result.out + result.err
+    following, = nexts(result)
+    assert s.deletion("notes/x", value) in following, following
+    s.ok(repo, *OTHER)
+    s.printed(repo, s.deletion("notes/x", value))
+    s.ok(repo, *STARTS[2])
+    assert s.given(repo, "notes") == "NOTE-2"
 
 
 def test_the_purge_of_a_declared_registry_whose_ref_holds_a_copy_stays_refused_as_declared(world):
@@ -409,6 +504,17 @@ def test_a_lost_ledger_in_local_mode_is_not_started_over_its_copy(world):
     (s.author / ".git/tessera/high-water.json").unlink(missing_ok=True)
     refused_at(s, s.author, RESTARTS, BAK, s.choice("dec-bak", s.head, floor=f" {ABOVE}"))
     s.ok(s.author, *OTHER)
+
+
+def test_another_remote_s_copy_is_no_ledger_to_fetch_in_local_mode(world):
+    # refs: ADR-1.2, ADR-2.2
+    s = local(world)
+    s.put("dec", None)
+    meant = s.run(s.author, *CONVERGE)
+    assert meant.code == 1 and "git fetch" not in meant.err, meant.out + meant.err
+    world.git(s.author, "update-ref", "refs/tessera/fetched/upstream/dec", s.at("rulings"))
+    found = s.run(s.author, *CONVERGE)
+    assert (found.code, found.out, found.err) == (meant.code, meant.out, meant.err)
 
 
 # -- what stays as it was ---------------------------------------------------------------------------------------------
