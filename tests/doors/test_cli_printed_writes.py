@@ -51,6 +51,7 @@ FORMS = {
     "git mv": (r"(?:(?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*)?", "git refuses to replace a file"),
     "mv": (r"-n(?: (?:-- )?(?:\{\}|<file>)(?: (?:\{\}/?|<[^>]+>/?))*)?", "-n replaces no file"),
     "mkdir": (r"-p (?:-- )?(?:\{\}|<folder>|docs/adr|~/\.config/fish/completions)", "it creates folders alone"),
+    "git reflog": ("", "alone it reads; its other words, expire and delete, are no form"),
     "git reset": (r"--keep ORIG_HEAD", "git refuses it over an edit of a file that it would change"),
     "git merge": (r"(?:--ff-only |--no-edit (?:\{\})?)?\{\}(?:\{\})?", "git refuses it over an uncommitted change that it would lose"),
     "git pull": (r"\{\} \{\}", "it fetches and merges as git merge does"),
@@ -81,6 +82,10 @@ HELD = {
                                "this move has freed: test_check_damaged_twice.py"),
     },
     (REPAIR, "store_line"): {"mv": (r"\{\} \{\}(?:\{\})?", "only where the store has no folder of packs")},
+    ("citations/rewritten.py", ""): {
+        "mv": (r'"\$\(git rev-parse --git-path SQUASH_MSG\)" "\$\(git rev-parse --git-path MERGE_MSG\)"',
+               "two files of git's own: it replaces the list of the files in conflict alone: test_cli_squash_hook.py"),
+    },
     (GITIO, "_rewritten"): {"git symbolic-ref": (r"HEAD refs/heads/<branch>\{\}", "only for a HEAD that git cannot read; it writes "
                                                                               "no other file")},
     (GITIO, "merge_heads"): {"git merge": (r"--quit", "it keeps the index and every file: test_cli_printed_during_a_merge.py")},
@@ -92,7 +97,7 @@ JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one r
 """Each text that a list completes, by the function that writes it, where the reading stops at the list."""
 
 PROSE = ("git restore could not", "git apply applies", "git fetch and git pull", "git pull bring", "git fetch it would",
-         "git fetch from fetching", "git branch name", "git commit would", "git merge would", "git rm --cached ")
+         "git fetch from fetching", "git branch name", "git commit would", "git merge would", "git reset may", "git rm --cached ")
 """Sentences that name a git command and print none."""
 
 FISH = "tessr system completion fish > "
@@ -141,7 +146,7 @@ def unjudged(modules: dict[str, str]) -> list[str]:
                 form = {**FORMS, **HELD.get((name, ""), {}), **HELD.get((name, function), {})}.get(program)
                 if form is None:
                     found.append(f"{place}: a command that nobody judged: {command!r}")
-                elif re.fullmatch(form[0], words(tail)) is None:
+                elif not any(re.fullmatch(form[0], read) for read in (words(tail), tail)):
                     found.append(f"{place}: no form admits it: {command!r}")
         found.extend(bare_moves(name, source))
     return found
@@ -206,6 +211,9 @@ def bare_moves(name: str, source: str) -> list[str]:
     ('f"git --git-dir={folder} gc --prune=now"', "nobody judged"),
     ('f"git {leads}index-pack {pack}"', "nobody judged"),
     ('"git merge --quit"', "no form admits"),
+    ('"git reflog expire --expire=now --all"', "no form admits"),
+    ('f"git reflog delete {entry}"', "no form admits"),
+    ("'mv \"$(git rev-parse --git-path SQUASH_MSG)\" \"$(git rev-parse --git-path MERGE_MSG)\"'", "no form admits"),
     ('f"mkdir {folder}"', "no form admits"),
     ('f"git init -q --bare {folder}"', "no form admits"),
 ])
@@ -225,11 +233,14 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
     (REPAIR, "pack_line", 'f"git {apart}fetch -q {source} \'+refs/*:refs/*\'"'),
     (REPAIR, "pack_line", 'f"git {leads}pack-objects --all {to} && git {leads}prune-packed"'),
     (REPAIR, "object_line", 'f"git {leads}pack-objects --all --keep-unreachable {to} < /dev/null"'),
+    ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" \"$(git rev-parse --git-path MERGE_MSG)\" && '"
+                                   "'git commit --no-edit'"),
+    ("citations/rewritten.py", "", "'mv \"$(git rev-parse --git-path SQUASH_MSG)\" docs/kept.md'"),
     (GITIO, "merge_heads", '"end the merge: git merge --abort"'),
 ])
 def test_a_form_of_the_repair_lines_is_admitted_in_its_own_place_alone(name, function, planted):
     # refs: ADR-26.2.24.2, ADR-29.2.5
-    assert unjudged({name: f"def {function}():\n    return {planted}\n"}), "admitted"
+    assert unjudged({name: f"def {function}():\n    return {planted}\n" if function else f"LINE = {planted}\n"}), "admitted"
 
 
 def test_the_search_passes_each_form_that_was_judged():

@@ -32,9 +32,10 @@ if TYPE_CHECKING:
 
 REBASE, AMEND, SQUASH, BY_HAND = "rebase", "amend", "squash", "rewrite"
 """What git did, as a step names it: `your rebase of <O>`; `rewrite` where a person gave `--was`."""
-KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)" '
-                 "&& git commit --no-edit")
-"""What keeps the lines of a squash as written: git's text under the name of a prepared message."""
+KEEP_SQUASHED = ('mv "$(git rev-parse --git-path SQUASH_MSG)" "$(git rev-parse --git-path MERGE_MSG)"'
+                 "; then commit the squash")
+"""What keeps the lines of a squash as written: git's text under the name of a prepared message. The commit is the
+reader's, in words, since it takes the whole index (ADR-26.2.24.2)."""
 KEEP_REWRITTEN = "nothing to do"
 NEW_ADDRESS = "<its new address>"
 """What the reader fills in the command that moves the Citations of a section no rewrite is proven for."""
