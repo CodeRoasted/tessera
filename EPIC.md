@@ -13,7 +13,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `d68fdbfd` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `37e5feaec` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
 | 3. Code of the gate | **refused by its judge**: ways past the gate, one crash, one slow reading; contract, tests and a fresh builder repair them | `--gate-repair` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
@@ -43,7 +43,7 @@ The notice before an export is built in this epic, with the gate's code: two sen
 
 A withheld file's name inside a longer shown one stays a hit (E8), on her condition, now in the contract: the refusal shows the longer name and the withheld one in it, gives both ways out, and lists all such places at once.
 
-**Open, and it stops nothing:** under `redact`, an Address with a letter joined to it, `ADR-12a` or `xADR-12`, is read as another word and exports. Recommendation: accept it as a limit stated in ADR-30.2.9, since cutting a word between a digit and a letter would refuse ordinary names of files and versions; not measured.
+**Open, and it stops nothing:** under `redact`, an Address with a letter joined to it, `ADR-12a` or `xADR-12`, is read as another word and exports. Recommendation: accept it as a limit stated in ADR-30.2.9, since cutting a word between a digit and a letter would refuse ordinary names of files and versions; not measured. The same question for a file name: where a shown `audit-log.md` stands beside a withheld `audit_log.md`, the last name alone stays, as it does for two files of one name. Recommendation: accept, the folder with it is refused.
 
 ## Found beside the pieces
 
