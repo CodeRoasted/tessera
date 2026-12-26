@@ -406,7 +406,9 @@ as `/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
 In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
 number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.
 `find`, `list` and `status` add `"unregistered"`, `{"registry", "names", "more"?, "next"}`, when they leave out a name
-that the Ledger does not hold. Each is present only then (UGD-12.5.2).
+that the Ledger does not hold. Each is present only then (UGD-12.5.2). `/v1/fix`, and a plan of `/v1/adopt` for names,
+which fetch nothing, add `"missing_next"` where numbers are so counted: the `next:` of the `notice[ledger]` that the
+command line prints.
 
 ### 13.1. `GET /v1/status`
 
