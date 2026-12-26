@@ -17734,11 +17734,14 @@ the withheld things alone, each form below written at each place below gives equ
   `title`, `file` and `lines`; a line that holds `Acquire Initech` too is not counted, and the export exits 0 where no
   place is refused. So is `PRIV-1`, its `title` `null`, with the count of the lines that hold `PRIV-1a`, `PRIV-1st`,
   `PRIV-001b` or `aPRIV-1`, in code or not, and of none that holds `PRIV-12`, `priv-1a`, `lib::PRIV-1a` or, of a shown
-  Registry of prefix `XPRIV`, `XPRIV-1`. Under another policy the list names no title and no Address. Under every
-  policy, with `docs/priv/audit_log.md` withheld and `docs/pub/audit-log.md` shown, it names `audit_log.md` once, in
-  `file`, `address` and `title` `null`, with the count of the lines that hold `audit_log.md` or `audit_log`, and of none
-  that holds `audit-log.md`, `audit log` or `priv/audit_log.md`, the last refused; and it names no file where a shown
-  one is `docs/pub/audit_log.md`.
+  Registry of prefix `XPRIV`, `XPRIV-1`. With the withheld title `Close Lisbon: how we pay` of `PRIV-4`, it names
+  `Close Lisbon` in `title`, with the count of the lines that hold it and not the whole title, printed
+  `  PRIV-4  Close Lisbon (part of a title)  1 line`; it names no part of one word, none in another case, none after the
+  `:`, and none that is a shown node's title. Under another policy the list names no title, no part of one and no
+  Address. Under every policy, with `docs/priv/audit_log.md` withheld and `docs/pub/audit-log.md` shown, it names
+  `audit_log.md` once, in `file`, `address` and `title` `null`, with the count of the lines that hold `audit_log.md` or
+  `audit_log`, and of none that holds `audit-log.md`, `audit log` or `priv/audit_log.md`, the last refused; and it names
+  no file where a shown one is `docs/pub/audit_log.md`.
 - **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints, under
   `notice[export]`, that no policy hides what a text says in its own words, and that list with its counts where it is
   not empty, under `withheld titles, addresses and files the text may still show:`, as `  PRIV-3  Wedgewood  2 lines`,

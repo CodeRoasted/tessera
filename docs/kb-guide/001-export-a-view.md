@@ -139,10 +139,11 @@ What else the file tells depends on `dangling`:
   by Address or by name also shows its title.
 - **`redact` misses some words.** It finds a title only as you wrote it, or as a slug: not one of one word, with other
   capitals, with an ending, such as `Falcon Wings`, or with its accents dropped or its words joined, nor a part of one,
-  such as `Acquire Initech` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a
-  number apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or
-  text inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, and each
-  Address it saw with a letter joined to it, such as `ADR-1a`, and on how many lines: read those lines yourself.
+  such as `how we pay` of `Acquire Initech: how we pay`, nor a title the Entry had before. It does not find a number
+  apart from its prefix, such as the 2 of `ADR-1 and 2` or of `ADR No. 2`, the prefix of a withheld Registry, or text
+  inside an image or an encoded link. The plan names the titles it saw in one word or with other capitals, the part of a
+  title before its first `:` when it holds two words or more, `Acquire Initech` here, and each Address it saw with a
+  letter joined to it, such as `ADR-1a`, and on how many lines: read those lines yourself.
 - **A path has forms that no policy finds**: one broken over two lines, and a last name that a shown file has too.
 - **No policy stops someone who hides a word on purpose.** The export helps an author who forgot, and a look-alike
   letter is enough to pass it.
