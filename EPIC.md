@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H24 and A6
+Orders read: up to H25 and A7
 
 # Epic: hostile files, for dev7
 
@@ -12,13 +12,13 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3 (`--unread-3`); seven small leftovers being repaired apart (`--unread-4`); the run of four whole test directories is not at its end | `--unread-3`, `--unread-4` |
-| 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | **closed by its second judge** at 736395f3; one line on numbers comes in after it (3b98e91d) | `--unread-3` |
+| 3 | Underscores and `find` | `find`: **closed**. Underscores: held by order H25, 37 red tests written, no code | `--underscore-tests` |
 | 4 | The knowledge folder | refused twice; third build (`--kb-3`, 5168524d): the red tests green, 35,212 honest exports merged and served with none refused; third judge at work | `--kb-tests`, `--kb-3` |
 | 5 | Writes through links | the eight defects of its first judge are closed (`--writes-2`), nothing outside in 77,000 swaps; refused by its second judge for two smaller ones; small repair at work | `--writes-tests`, `--writes-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | built (`--names`); refused by its judge: `brief` of a number, `check`, the hook and the editor could still name the wrong entry; repaired (`--names-2`), its tests green but for the last runs; second judge at work | `--names-tests`, `--names-2` |
 | 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20) | refused by its judge for five more places that build a `next:`; rebuilt (`--rewritten-2`, 06079b72), with a test that reads the source for a place that forgets the rule; its exemptions being checked, then a second judge | `--rewritten-tests`, `--rewritten-2` |
-| 8 | The owner of a folder on Windows (H1) | last, small; its contract is written, not tried on Windows | |
+| 8 | The owner of a folder on Windows (H1) | held by order H25; its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
 
@@ -80,7 +80,12 @@ documents.
    - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
      list counts as one that cannot be read.
 
-## Found beside the pieces, for the owner
+## Found beside the pieces, for after the release
+
+- Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
+  value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
+  version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
+  --plan` refused where `adopt` is; the ids of failing versions given to git by its standard input.
 
 - Every other Registry has the silence of H14. With an Entry landed that the clone's older Ledger does not hold, `find`,
   `status <key>` and the MCP door's `list` leave it out, exit 0, and say nothing. `brief` and `resolve` name the fetch.
@@ -133,4 +138,5 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 
 ## Next step
 
-The judges of pieces 2, 4 and 5; then the join of all pieces with main, once root's protection has landed there.
+Order A7: consolidate. One judge at a time, on what changed alone: piece 4, then 6, 5 and 7. Then main, the commits
+grouped, one whole run, the owner's page. Root's protection is not waited for.
