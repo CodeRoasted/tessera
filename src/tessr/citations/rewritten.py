@@ -530,6 +530,42 @@ class _Held:
         return tuple((line.text, line.credited) for line in self.lines)
 
 
+def _in_tip(git: Git, attributor: "Attributor", tree: Tree, tip: str, own: set[str], paths: Collection[str],
+            table_of: Callable[[Tree, set[str]], CitationTable]) -> tuple[Tree, CitationTable, dict[str, str], Shaped, Shaped]:
+    """What `tip` holds of the files `paths` of `tree`: its tree, the Citations of these files, the name of each there, their
+    lines, and those that its `own` commits wrote."""
+    old = CommitTree(git, "was", tip)
+    held = old.read_many(sorted(paths))
+    renamed = names_in(git, tip, tree) if any(data is None for data in held.values()) else {}
+    named = {path: name for path in paths
+             if (name := path if held[path] is not None else renamed.get(path)) is not None}
+    read = set(named.values())
+    table = table_of(old, read)
+    shaped = _shaped(table, old.read_many(sorted(read)), read)
+    return old, table, named, shaped, _credited(
+        shaped, table, lambda lines: attributor.credited(lines, [f"^{tree.commit}", tip]), lambda _, by: by in own)
+
+
+def squashed_over(git: Git, attributor: "Attributor", tree: Tree, table: CitationTable, told: Told, lines: dict[str, set[int]],
+                  table_of: Callable[[Tree, set[str]], CitationTable]) -> dict[tuple[str, int], list[tuple[OldLine, Version]]]:
+    """Of `lines` of `tree`, by path, those at whose place among as many alike a tip of the squash not yet committed holds
+    other Addresses, which a commit of its own wrote: what it holds there."""
+    shaped = _shaped(table, tree.read_many(sorted(lines)), lines)
+    out: dict[tuple[str, int], list[tuple[OldLine, Version]]] = {}
+    for tip in told.tips:
+        own = set(git.check("rev-list", tip, f"^{tree.commit}").lines)
+        _, _, named, whole, wrote = _in_tip(git, attributor, tree, tip, own, lines, table_of)
+        for path, name in named.items():
+            for shape in shaped.get(path, {}).keys() & wrote.get(name, {}).keys():
+                mine, theirs = shaped[path][shape], whole[name][shape]
+                credited = {line.number: line for line in wrote[name][shape]}
+                for line, before in zip(mine, theirs) if len(mine) == len(theirs) else ():
+                    if line.number in lines[path] and before.number in credited and before.addresses != line.addresses:
+                        held = credited[before.number].version
+                        out.setdefault((path, line.number), []).append((OldLine(held.wrote, None, tip), held))
+    return out
+
+
 def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTable, told: Told, default: str | None,
               paths: Collection[str], table_of: Callable[[Tree, set[str]], CitationTable],
               by_rule: Callable[[Tree, CitationTable, dict[str, set[int]]], dict[tuple[str, int], frozenset[str]]]) -> OldLines:
@@ -585,18 +621,8 @@ def old_lines(git: Git, attributor: "Attributor", tree: Tree, table: CitationTab
     out.names = {path: {path} for path in ours}
     then: dict[str, tuple[Tree, CitationTable]] = {}
     for tip in tips:
-        old = CommitTree(git, "was", tip)
-        held = old.read_many(sorted(ours))
-        renamed = names_in(git, tip, tree) if any(data is None for data in held.values()) else {}
-        named = {path: name for path in ours
-                 if (name := path if held[path] is not None else renamed.get(path)) is not None}
-        read = set(named.values())
-        table_then = table_of(old, read)
+        old, table_then, named, shaped, wrote = _in_tip(git, attributor, tree, tip, own[tip], ours, table_of)
         then[tip] = old, table_then
-        shaped = _shaped(table_then, old.read_many(sorted(read)), read)
-        wrote = _credited(shaped, table_then,
-                          lambda lines, tip=tip: attributor.credited(lines, [f"^{tree.commit}", tip]),
-                          lambda _, by, tip=tip: by in own[tip])
         for path, name in named.items():
             out.names[path].add(name)
             for shape in ours[path].keys() & wrote.get(name, {}).keys():

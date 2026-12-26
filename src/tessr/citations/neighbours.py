@@ -191,7 +191,7 @@ class Written:
         takes out."""
         if len(self.parents.get(commit, ())) != 1:
             return []
-        return [write for name in names if (write := self._wrote.get((name, commit))) is not None and write.blob is not None
+        return [write for name in names if (write := self._wrote.get((name, commit))) is not None
                 and (write.before or commit in self._out)]
 
     def lived(self, path: str, commit: str) -> int:

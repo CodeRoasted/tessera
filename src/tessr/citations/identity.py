@@ -59,7 +59,7 @@ from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionM
 from ..registries.trees import BlobTree, CommitTree, IndexTree, PastTree, Tree, has_grafts, merge_heads, parse_raw
 from . import baseline as baselines, neighbours, pending
 from .citations import Citation, CitationTable, citation_table, tokens_of
-from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, Version, old_lines
+from .rewritten import CHOSEN, Alike, OldLine, OldLines, Question, Rewriting, Told, Version, old_lines, squashed_over
 from .uncommitted import Uncommitted, committed
 
 GIT_FLOOR = (2, 34, 1)
@@ -2080,6 +2080,8 @@ class CitationJudge:
             if origin is not None:
                 verdicts[at] = self._chosen(verdicts[at], self._verdict(citation, line.wrote, entry, origin, moved), entry,
                                             line, rewriting)
+        if rewriting is not None and rewriting.told.squash:
+            self._ask_repaired(verdicts, entries, tree, judgements, rewriting, old, moved)
         if old.alike:
             self._say_alike(old.alike, judgements, entries, rewriting)
         return Report(verdicts, [], readings)
@@ -2212,6 +2214,42 @@ class CitationJudge:
             del old.lines[place]
             old.alike.append(Alike(place[0], (place[1],), tuple(held[place]), (line.tip,), tuple(old.names[place[0]]),
                                    frozenset(version.wrote for version in line.versions), several=True))
+
+    def _ask_repaired(self, verdicts: list[Verdict], entries: dict[str, _Entry], tree: Tree, judgements: dict[str, Judgement],
+                      rewriting: Rewriting, old: OldLines, moved: tuple[SectionMove | Confirmation, ...]) -> None:
+        """Asks, in `verdicts`, about each Citation that a repair would move from the Address where the squash's old tip has it:
+        the line is the other side's, or the tip's own, repaired since the squash, and nothing in the tree tells (ADR-6.2)."""
+        due: dict[tuple[str, int], list[int]] = {}
+        for at, verdict in enumerate(verdicts):
+            place = (verdict.citation.path, verdict.citation.line)
+            if verdict.kind == STALE and place not in old.lines:
+                due.setdefault(place, []).append(at)
+        if not due:
+            return
+        lines: dict[str, set[int]] = {}
+        for path, line in due:
+            lines.setdefault(path, set()).add(line)
+        held = squashed_over(self.git, Attributor(self.git, self.index, self.state.prefixes(), self.shallow), tree,
+                             rewriting.table, rewriting.told, lines, self._table_within)
+        cited: dict[tuple[str, int], list[Citation]] = {place: [] for place in held}
+        for citation in rewriting.table.citations:
+            if (citation.path, citation.line) in cited and has_segments(citation):
+                cited[(citation.path, citation.line)].append(citation)
+        read = []
+        for place, versions in held.items():
+            order = sorted(cited[place], key=lambda citation: citation.start)
+            for at in due[place]:
+                position = order.index(verdicts[at].citation)
+                read += [(at, line.wrote, found) for line, version in versions if (found := self._version_read(
+                    replace(verdicts[at].citation, address=version.addresses[position]), line, tree, judgements, entries,
+                    rewriting.told)) is not None]
+        self._read_origins([origin for *_, (_, _, origin) in read])
+        for at, wrote, (was, entry, origin) in read:
+            verdict = verdicts[at]
+            if verdict.kind == STALE and self._lead(was, entry, origin, wrote, moved) == verdict.citation.address:
+                now = next(fact.title for fact in entry.tree_nodes or [] if fact.address == verdict.citation.address)
+                verdicts[at] = Verdict(verdict.citation, ASKED, diagnostic=pending.lone_question(
+                    verdict.citation, now, verdict.meaning or "", verdict.target))
 
     def _version_read(self, citation: Citation, line: OldLine, tree: Tree, judgements: dict[str, Judgement],
                       entries: dict[str, _Entry], told: Told) -> tuple[Citation, _Entry, _Origin] | None:

@@ -130,7 +130,8 @@ def read_lone(old: Line, new: Line, leads: Leads, asks: Callable[[str, str, str]
 
 def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: str, keep: bool) -> list[Line]:
     """`new`, each row credited to `version`, read against the rows alike `old` of the version before. `keep`: a repaired
-    row keeps the credit of each Citation the repair left as written, as a pending change does."""
+    row keeps the credit of each Citation the repair left as written, as a pending change does; without it, of one whose
+    section is gone alone, which no repair can write."""
     if [row.addresses for row in old] == [row.addresses for row in new]:
         return [_as(row, now) for row, now in zip(old, new)]
     out = list(new)
@@ -182,7 +183,8 @@ def read_rows(old: Sequence[Line], new: Sequence[Line], leads: Leads, version: s
                     stands(row)
             elif places.get(to):
                 at = places[to].popleft()
-                credits = tuple(before if keep and address == now else credit for address, now, before, credit
+                credits = tuple(before if address == now and (keep or leads(address, before) is None) else credit
+                                for address, now, before, credit
                                 in zip(row.addresses, to, row.credits, new[at].credits, strict=True))
                 out[at] = replace(row, number=new[at].number, addresses=to, credits=credits, before=row.credits[0], rests=row.credits)
         return out
