@@ -19,6 +19,7 @@ restarts the chain from it: the rule starts at the last first-parent commit hold
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import partial
 from typing import Callable
@@ -47,6 +48,8 @@ class Step:
 
     deleted: dict[str, str]
     added: dict[str, str]
+    commit: str | None = None
+    """The commit that makes it, None for a step to the index or to the working tree."""
 
 
 class BlobForms:
@@ -147,7 +150,8 @@ def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str
     candidates = {path: step.added[path] for path in step.added if is_candidate(path) and path not in locators}
     moving = {locator: (track.current, step.deleted[track.current]) for locator, track in tracks.items()
               if locator not in step.added and track.current is not None and track.current in step.deleted}
-    targets = follow_targets(moving, candidates, forms)
+    with leftout.older(step.commit) if step.commit is not None else nullcontext():
+        targets = follow_targets(moving, candidates, forms)
     for locator, track in tracks.items():
         if locator in step.added:
             track.seen = True
@@ -169,7 +173,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
         index += 1
         if token.startswith(b"\x01"):
             if header is not None:
-                out.append((header[0], header[1], Step(deleted, added)))
+                out.append((header[0], header[1], Step(deleted, added, header[0])))
             fields = token[1:].decode("ascii").split()
             header = (fields[0], fields[1] if len(fields) > 1 else None)
             deleted, added = {}, {}
@@ -184,7 +188,7 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
             if status in ("A", "T") and new_mode.startswith("100"):
                 added[path] = new_blob
     if header is not None:
-        out.append((header[0], header[1], Step(deleted, added)))
+        out.append((header[0], header[1], Step(deleted, added, header[0])))
     return out
 
 

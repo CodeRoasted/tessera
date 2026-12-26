@@ -1173,7 +1173,8 @@ class History:
         position = log.next_touch(path, 0)
         others = locators.paths - {path}
         while position is not None:
-            before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
+            with leftout.older(log.commits[position]):
+                before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
             changes.append(Change(log.commits[position], before, current))
             if before is None:
                 break
@@ -1768,6 +1769,10 @@ class CitationJudge:
         """The `MERGE_HEAD` commits of the tree judged during a merge: a step of the judged tree is then the merge's
         (ADR-6.2)."""
         self._at_commit: dict[str, tuple[str, bytes] | None] = {}
+        self._tips: tuple[str, ...] = ()
+        """The commits whose history the judgement reads: the judged tree's, those of a merge, and the old tips."""
+        self._staged: dict[str, str] = {}
+        """The path of each document read in the index beneath a working tree, by its blob."""
         self._located: dict[tuple[str, str | None], baselines.Baseline | None] = {}
         self._uncovered = False
         """Whether the judged tree's read point is a commit whose configuration this build does not read (RUL-213.8):
@@ -1917,11 +1922,10 @@ class CitationJudge:
             return self.index.read_rows(data, self._reading(registry))
 
     def _held(self, blob: str, registry: Registry) -> tuple[str, str]:
-        """The path and the commit of an older version by its blob: those of a commit that wrote it, or, for one that no
-        branch holds, those it was read at."""
-        read = (spec.split(":", 1) for spec, found in self._at_commit.items() if found is not None and found[0] == blob)
-        return holder(self.git, blob, registry.path) or next(
-            ((path, commit) for commit, path in read), (registry.path, "an old tip"))
+        """The path and the commit of an older version by its blob: those of a commit that wrote it, found from each tip
+        the judgement reads, one that no branch holds among them; else it stands in the index alone."""
+        return holder(self.git, blob, registry.path, *self._tips) or holder(self.git, blob, ".", *self._tips) \
+            or (self._staged.get(blob, registry.path), INDEX)
 
     def _row_key(self, file_blob: str, registry: Registry, key: str, number: int | None) -> str | None:
         """The key of the Entry's row in the file `file_blob` read under `registry`'s Row form: `key` when a row holds
@@ -2038,6 +2042,8 @@ class CitationJudge:
         if merging is None:
             merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
         self._merging = merging
+        told = self.rewriting.told.tips if self.rewriting is not None else ()
+        self._tips = tuple(commit for commit in (tree.commit, *merging, *told) if commit is not None)
         self._uncovered = self._unread_point(tree)
         floors = {citation: self._floor_of(tree, citation) for citation in cited}
         attributions: dict[str | None, dict[str, dict[int, str]]] = {}
@@ -2403,6 +2409,8 @@ class CitationJudge:
         if entry is None or not entry.resolves:
             return None, None
         owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
+        if tree.kind == IndexTree.kind:
+            self._staged[tree.files(declared.path)[entry.path]] = entry.path
         return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
 
     def _locators(self, ledger: Registry, declaration: Registry) -> Locators:
@@ -2595,8 +2603,9 @@ class CitationJudge:
                              owner.path).stdout
         records = {record.path: (record.status, record.old_mode, record.new_mode, record.old_blob, record.new_blob)
                    for record in parse_raw(out)}
-        before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
-                           owner.follows, self.history.forms)
+        with leftout.older(origin.introduced):
+            before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
+                               owner.follows, self.history.forms)
         return before if before else None
 
     def _verdict(self, citation: Citation, attribution: str, entry: _Entry, origin: _Origin | None,

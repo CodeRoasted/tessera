@@ -587,10 +587,10 @@ def read_index(git: Git) -> IndexListing:
     return IndexListing(found, {path: version for path, version in staged_above.items() if path not in found})
 
 
-def holder(git: Git, blob: str, under: str) -> tuple[str, str] | None:
-    """The path and the oldest commit of a branch, or of `HEAD`, that gave a file at or under the path `under` the bytes of
+def holder(git: Git, blob: str, under: str, *others: str) -> tuple[str, str] | None:
+    """The path and the oldest commit of a branch, of `HEAD` or of the commits `others` that gave a file at or under the path `under` the bytes of
     `blob`; None where no commit did, as for bytes that the working tree alone holds."""
-    tips = {head_commit(git), *git.refs("refs/heads/").values(), *git.refs("refs/remotes/").values()} - {None}
+    tips = {head_commit(git), *git.refs("refs/heads/").values(), *git.refs("refs/remotes/").values(), *others} - {None}
     out = git.check("log", *sorted(tips), "--full-history", "--diff-merges=separate", "--root", "--raw", "--no-renames",
                     "--no-abbrev", "-z", "--format=%x01%H", f"--find-object={blob}", "--",
                     *_literal([under])).stdout if tips else b""
