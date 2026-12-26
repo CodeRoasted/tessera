@@ -15,7 +15,7 @@ from support.check import shim
 from support.declaring import AGENTS, LANDING, STEPS, Reader
 from support.drafted import drafted_fixture
 from support.paste import judge
-from support.printed import (ACTS, AGENT_FILES, CITING, CONFIG, DOCUMENT, MOVED, MOVES, NAMING, SECOND_DOCUMENT, SECTIONS, STAGED, TOKEN,
+from support.printed import (ACTS, AGENT_FILES, CITING, CONFIG, DOCUMENT, MOVED, MOVES, NAMING, SECOND_DOCUMENT, SECTIONS, STAGED, STANDS, TOKEN,
                              Scene, commands, plain, printed, renumber, renumbered, stated, with_agents)
 from support.restore import land
 from support.view import ok
@@ -107,7 +107,7 @@ def test_below_the_top_the_same_line_opens_with_the_top(world, tmp_path, name):
     # refs: AC-39, ADR-26.2.24.2
     at = scene(world, tmp_path, name, "subfolder", strangers=False)
     line = acted(at, name)
-    opening = f"cd {at.repo} && "
+    opening = f"cd {at.repo.as_posix()} && "
     assert commands(line) and all(command.startswith(opening) and command.count(opening) == 1
                                   for command in commands(line)), line
     if name != "draft-stop":
@@ -448,11 +448,11 @@ def test_a_sync_leaves_the_commit_of_its_readers_change_to_its_reader(world, tmp
     before, head = at.state(), world.git(at.repo, "rev-parse", "HEAD")
     line = printed(ok(at.tessr("sync"), "sync"))
     names = CITING if staged else f"{CITING} {DOCUMENT}"
-    assert line.replace(f"cd {at.repo} && ", "") == f"git add {names}; commit that with your change to {DOCUMENT}", line
+    assert line.replace(f"cd {at.repo.as_posix()} && ", "") == f"git add {names}; commit that with your change to {DOCUMENT}", line
     [adds] = commands(line)
     assert at.run(adds).returncode == 0 and at.state() == before, at.story()
     assert world.git(at.repo, "rev-parse", "HEAD") == head, "the line commits its reader's change\n" + at.story()
-    ran = at.run(f'cd {at.repo} && git commit -m "Renumber the choice" -- {CITING} {DOCUMENT}')
+    ran = at.run(f'cd {at.repo.as_posix()} && git commit -m "Renumber the choice" -- {CITING} {DOCUMENT}')
     assert ran.returncode == 0, "the hook refuses the commit that the words describe\n" + at.story()
     assert at.commits() == [sorted([CITING, DOCUMENT])] and at.state() == before, at.story()
 
@@ -529,7 +529,7 @@ class Standing(Reader):
         self.env["STOOD"] = str(self.stood)
 
     def sh(self, line: str):
-        ran = run_bounded(["sh", "-c", f'{line}\nended=$?\npwd -P > "$STOOD"\nexit $ended'], cwd=self.at, env=self.env,
+        ran = run_bounded(["sh", "-c", f'{line}\nended=$?\n{STANDS} > "$STOOD"\nexit $ended'], cwd=self.at, env=self.env,
                           capture_output=True, encoding="utf-8")
         self.told.append(f"{self.at}$ {line}\nexit {ran.returncode}\n{ran.stdout}{ran.stderr}")
         self.at = Path(self.stood.read_text("utf-8").removesuffix("\n"))
@@ -676,7 +676,7 @@ def test_in_another_repository_inside_this_one_the_line_commits_in_that_one(worl
     outside = world.git(at.repo, "rev-parse", "HEAD"), at.state()
     at.at = inner / "docs"
     line = printed(at.tessr("init", "--defaults"))
-    assert line.startswith(f"cd {inner} && git add {CONFIG} && git commit "), at.story()
-    assert at.run(f'cd {inner} && git add {CONFIG} && git commit -m "Declare Tessera registries" -- {CONFIG}').returncode == 0
+    assert line.startswith(f"cd {inner.as_posix()} && git add {CONFIG} && git commit "), at.story()
+    assert at.run(f'cd {inner.as_posix()} && git add {CONFIG} && git commit -m "Declare Tessera registries" -- {CONFIG}').returncode == 0
     assert world.git(inner, "show", "--format=", "--name-only", "HEAD") == CONFIG, at.story()
     assert (world.git(at.repo, "rev-parse", "HEAD"), at.state()) == outside, at.story()
