@@ -76,7 +76,10 @@ class Left:
         self._files: dict[Place, Failure] = {}
 
     def note(self, place: Place, failure: Failure) -> None:
-        for left in (self, *self.shared):
+        """Says `failure`; in what outlives the request, only while its object reader has not failed (ADR-29.2.2)."""
+        from .gitio import failed
+
+        for left in (self, *(() if failed() else self.shared)):
             left._files.setdefault(place, failure)
             left.count += 1
 
