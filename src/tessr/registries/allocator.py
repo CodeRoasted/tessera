@@ -652,7 +652,7 @@ class Allocator:
     def _deletion(self, ref: str, value: str, own: bool = False) -> str:
         """The command that deletes `ref` while it holds `value`: on the remote, or in this clone, in Local mode or for one
         of its `own`."""
-        return ledger.deletion("" if own or self.state.local_mode else self.remote, ref, value)
+        return ledger.deletion(self.git, "" if own or self.state.local_mode else self.remote, ref, value)
 
     def _asked_remote(self, key: str) -> dict[str, str]:
         """The Ledger ref of `key`, the floors and the clear's witness as the remote holds them now, named as the view names
