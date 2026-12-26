@@ -1569,7 +1569,8 @@ class Git:
     def recorded(self, oids: list[str]) -> set[str]:
         """`obtained`, for the texts that a Ledger recorded, which every check asks for: a whole store is asked with no
         process and no fetch."""
-        return self.stored(oids) if self._whole() else self.obtained(oids)
+        held = self.stored(oids)
+        return held if len(held) == len(set(oids)) or self._whole() else self.obtained(oids)
 
     def _whole(self) -> bool:
         """Whether this store lacks nothing that its history names: git filled no pack of it from a promisor remote, each of
