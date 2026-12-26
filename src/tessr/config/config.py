@@ -58,8 +58,12 @@ FILE = "file"
 ROOT = "."
 """The storage path of a directory Registry at the repository root (ADR-5.2), which declares `candidates = "named"`."""
 LIST_MAX = 128_000
-"""The most characters that a list of patterns or paths holds in all, its strings alone, since each is compared with
-many paths; and that the two lists of a storage (`PAIRED_LISTS`) hold together, since they are compared with one another."""
+"""The most characters that a list of patterns holds in all, its strings alone, since each is matched against many
+paths; and that the two lists of a storage (`PAIRED_LISTS`) hold together, since the paths of the one are matched against
+the patterns of the other."""
+MATCHED_FORMATS = {"tessera-exclude-pattern", "tessera-citation-pattern", "tessera-include-path"}
+"""The formats of the strings of such a list. A list of paths that no pattern is matched against, as `citations.debt`, is
+looked up and has no such limit."""
 PAIRED_LISTS = ("include", "exclude")
 LIST_RULE = "maxCharacters"
 RESERVED_FOLDERS = (".git", ".tessera")
@@ -409,7 +413,7 @@ class SchemaValidator:
             yield from self._validate_array(node, value, path)
 
     def _validate_array(self, node: dict[str, Any], value: list[Any], path: tuple[str | int, ...]) -> Iterator[Diagnostic]:
-        if "format" in node.get("items", {}) and _characters(value) > LIST_MAX:
+        if node.get("items", {}).get("format") in MATCHED_FORMATS and _characters(value) > LIST_MAX:
             yield self._too_long([path], _characters(value))
             return
         if "minItems" in node and len(value) < node["minItems"]:
@@ -438,11 +442,16 @@ class SchemaValidator:
         """The finding of `lists`, whose strings hold `held` characters, more than `LIST_MAX`, at the first of them.
         Nothing in them is read: neither each pattern, nor what the rules compare it with."""
         named = " and ".join(map(dotted, lists))
+        shorter = {key[-1]: f"shorten {dotted(key)}: one pattern can stand for many files, or remove what matches none"
+                   for key in lists}
+        if "include" in shorter:
+            shorter["include"] = (f"shorten {dotted(next(key for key in lists if key[-1] == 'include'))}: it names each "
+                                  "file by its path, so remove those that are gone and those that are records without it")
         return self._diag(lists[0], LIST_RULE,
                           f"the list {named} is too long" if len(lists) == 1 else f"the lists {named} are too long together",
                           f"at most {quantity(LIST_MAX, 'character', 'characters')} in all "
                           f"{'its' if len(lists) == 1 else 'their'} strings", quantity(held, "character", "characters"),
-                          f"shorten {dotted(lists[0])}: one pattern can stand for many files, or remove what matches none")
+                          shorter[lists[0][-1]])
 
     def _validate_string(self, node: dict[str, Any], value: str, path: tuple[str, ...],
                          name: str | None) -> Iterator[Diagnostic]:
@@ -1699,6 +1708,8 @@ class DesiredState:
     """`identity.vouched` (ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
     citation_debt: tuple[str, ...] = ()
     """`citations.debt` (ADR-7.2): the repository paths of the files that hold debt, each one file exactly."""
+    debt_paths: frozenset[str] = field(init=False, repr=False, compare=False)
+    """Those paths, asked for each finding (`in_debt`)."""
     carried: "DesiredState | None" = None
     """A declaration's own outcomes (ADR-8.2): the judged tree's configuration, whose three outcome lists judge the
     findings of the registries the declaration adds, while this state's, the Desired state's, judge every other
@@ -1839,6 +1850,9 @@ class DesiredState:
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
         return not self.citation_excluded(path) and wildmatch.first(self.citation_history, path) is not None
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "debt_paths", frozenset(self.citation_debt))
+
     @property
     def declares_debt(self) -> bool:
         return bool(self.citation_debt)
@@ -1846,7 +1860,7 @@ class DesiredState:
     def in_debt(self, path: str) -> bool:
         """Whether `citations.debt` lists a repository path, byte for byte (ADR-7.2). Precedence needs no test here: an
         excluded path is never read and a history path is never judged, so neither has a finding to count."""
-        return path in self.citation_debt
+        return path in self.debt_paths
 
 
 def _checked_operand(remote: str) -> str:

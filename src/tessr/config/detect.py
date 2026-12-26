@@ -1039,9 +1039,10 @@ def citation_strings(text: str, name: str) -> list[tuple[str, int, int]]:
     column, in characters, where it is written: the location a finding about one entry names (ADR-8.2)."""
     out = []
     for open_bracket in _citation_lists(text, name):
+        line, counted = text.count("\n", 0, open_bracket) + 1, open_bracket
         for start, end in _array_items(text, open_bracket)[0]:
             if text[start] in "\"'":
-                line = text.count("\n", 0, start) + 1
+                line, counted = line + text.count("\n", counted, start), start
                 out.append((toml.loads(f"v = {text[start:end]}")["v"], line, start - text.rfind("\n", 0, start)))
     return out
 
