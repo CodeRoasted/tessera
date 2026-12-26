@@ -4041,6 +4041,8 @@ branch, a key or a value of a TOML file, a declared name, or the words of a comm
   itself, before anything escapes it.
 - **The annotation of the CI Action** escapes the same characters in the same way, in its message and its properties,
   and no byte of a name makes it fail.
+- **The instructions of a door** follow the rule for a path too, since the repository around a submodule names its
+  folder.
 - **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
   `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
   as that code point.

@@ -5,16 +5,21 @@ session's start says once what the folder holds (AC-554, AC-555)."""
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
+
+import pytest
 
 from support.above import REGISTRIES, bare_clone, unread, widget
 from support.doorengine import engine_running
 from support.hint import hook_printed, unhurried_hint
 from support.mcp import Mcp, declare_mcp
+from support.strangers import HOSTILE, MARK, unprinted
 from support.world import local_repo_with
 from tessr.doors import hint
-from tessr.doors.mcp import INSTRUCTIONS
+from tessr.doors.client import Located
+from tessr.doors.mcp import INSTRUCTIONS, instructions
 from tessr.foundation.notes import HEADER
 
 PROMPT = "how does the Ledger work"
@@ -97,6 +102,34 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
     finally:
         above.close()
         inside.close()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no folder of such a name")
+@pytest.mark.parametrize("text", HOSTILE, ids=["words", "double", "single", "expansion", "escape", "typographic"])
+def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(world, text):
+    # refs: AC-554, ADR-26.2.24.14
+    """The folder of a submodule is named by the repository around it."""
+    ws = world.root / "ws"
+    repo = widget(world, f"ws/{text}")
+    for folder in (ws, repo / "docs"):
+        door = Mcp(world, folder)
+        try:
+            said = door.initialized["result"]["instructions"]
+            assert said.startswith(INSTRUCTIONS) and said != INSTRUCTIONS, "the premise: a paragraph on the folder"
+            assert MARK not in said and not unprinted(said.replace("\n", "").encode("utf-8")), said
+            assert "git rev-parse --show-toplevel" in said and ("name as clone" in said) is (folder == ws), said
+            if folder == ws:
+                assert door.data("resolve", {"address": "DOC-1"})["clone"] == text
+        finally:
+            door.close()
+
+
+def test_a_line_feed_in_the_folder_of_a_clone_begins_no_paragraph_of_the_doors_instructions(tmp_path):
+    # refs: ADR-26.2.24.14
+    """Asked in this process: git gives no clone at such a folder today."""
+    named = f"{MARK}\n\n{MARK}"
+    said = instructions(Located(tmp_path / named, named), tmp_path)
+    assert MARK not in said and said.count("\n\n") == INSTRUCTIONS.count("\n\n") + 2, said
 
 
 def test_ac554_the_clones_own_policy(world):
