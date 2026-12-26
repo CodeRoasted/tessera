@@ -17,13 +17,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import struct
 import zlib
 from dataclasses import dataclass
 from typing import Any
 
 from .refusal import quoted, refused
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, escaped
 from ..foundation.walk import given
 
 FORMAT = 3
@@ -138,8 +139,42 @@ def opened(path: str) -> bytes:
 
 
 def unread(path: str, cause: OSError) -> TesseraError:
-    return member_refused(path, "the file cannot be read", "a knowledge base file", cause.strerror or type(cause).__name__,
+    return member_refused(escaped(path), "the file cannot be read", "a knowledge base file", cause.strerror or type(cause).__name__,
                           "name the knowledge base file the export wrote")
+
+
+DEPTH_MAX = 32
+"""The arrays and objects inside one another (ADR-draft-32c1f8-13.2.1)."""
+_NESTS = re.compile(rb'"(?:[^"\\]++|\\.)*+"?+|[\[\]{}]', re.DOTALL)
+
+
+def parsed(data: bytes) -> Any:
+    """The value of the JSON text `data`; `ValueError` where it is none, nests past `DEPTH_MAX`, or holds an integer of more
+    digits than Python converts, which is the limit of 4,300 of ADR-draft-32c1f8-13.2.3, or half of a character."""
+    if data.count(b"[") + data.count(b"{") > DEPTH_MAX:
+        depth = 0
+        for token in _NESTS.finditer(data):
+            depth += (token[0] in b"[{") - (token[0] in b"]}")
+            if depth > DEPTH_MAX:
+                raise ValueError(f"more than {DEPTH_MAX} arrays and objects inside one another")
+    try:
+        value = json.loads(data.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise
+    except ValueError:  # its words name a setting of Python's
+        raise ValueError("an integer of too many digits") from None
+    if b"\\u" in data:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+    return value
+
+
+def utf8(path: str) -> None:
+    """Refused where `path`, or the name of a file, is not UTF-8, so that no answer could write it."""
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        raise member_refused(escaped(path), "the file's name is not UTF-8", "a name in UTF-8", escaped(path),
+                             "give the file a name in UTF-8") from None
 
 
 def plural(count: int, word: str) -> str:
@@ -292,8 +327,8 @@ def _manifest(manifest_bytes: bytes, name: str, at: str = "") -> tuple[dict[str,
     file, `parts/<scope>/`, empty for one repository's file."""
     manifest_name, part = ("file's manifest", "file") if not at else (f"{at}{MANIFEST}", f"part {at}")
     try:
-        manifest = json.loads(manifest_bytes)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        manifest = parsed(manifest_bytes)
+    except ValueError:
         manifest = None
     stated = manifest.get("format") if isinstance(manifest, dict) else None
     if not isinstance(manifest, dict) or type(stated) is not int or stated != FORMAT:
@@ -385,8 +420,8 @@ def _merge_record(merge_bytes: bytes, name: str) -> tuple[dict[str, Any], list[t
     """`merge.json`'s `merge` and its `members` stated: refused `E-KB-FORMAT` for a format this tessr does not read,
     `E-KB-MEMBER` for a record that does not describe its parts."""
     try:
-        record = json.loads(merge_bytes)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        record = parsed(merge_bytes)
+    except ValueError:
         record = None
     stated = record.get("format") if isinstance(record, dict) else None
     if not isinstance(record, dict) or type(stated) is not int or stated != FORMAT:

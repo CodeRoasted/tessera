@@ -39,6 +39,10 @@ OPEN: WeakValueDictionary[str, Any] = WeakValueDictionary()
 for as long as the `Runtime` that keeps its files there; none for a clone."""
 
 
+TREE: list[str | None] = []
+"""The git working tree that git gives where this command runs, None for none; empty until it was asked (`walk.git_tree`)."""
+
+
 @contextmanager
 def spot(path: str | os.PathLike[str]) -> Iterator[tuple[str | os.PathLike[str], int | None]]:
     """How `path` is named: from its open folder, the name there and the folder's descriptor, or as it is, and None. A

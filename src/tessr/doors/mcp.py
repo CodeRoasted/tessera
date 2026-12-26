@@ -666,15 +666,18 @@ class Server:
             reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
+    def _client(self) -> Client:
+        """A client of what the door reads; a knowledge folder is judged by each one made (`Client`)."""
+        located = chosen(self.found, self.cwd)
+        return Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name, **clone_header(located.clone)},
+                      located.kb, git_dir=located.git_dir)
+
     def _admit(self, era: str, info: Any) -> Admission:
         """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
-            located = chosen(self.found, self.cwd)
-            client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
-                                               **clone_header(located.clone)}, located.kb,
-                            git_dir=located.git_dir)
+            client = self._client()
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
@@ -799,7 +802,8 @@ class Server:
                 return _error_result(refusal.to_json()), False
             method, path, body = _request(name, arguments, admission.bounds)
             try:
-                status, payload = admission.client.request(method, path, body)
+                client = admission.client if self.admission is None or admission.client.kb is None else self._client()
+                status, payload = client.request(method, path, body)
             except TesseraError as exc:
                 status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
             if "error" in payload:

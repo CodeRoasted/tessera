@@ -26,6 +26,7 @@ foreign Citation by identity and commit, never by a guess. It reads files alone:
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -37,16 +38,16 @@ from typing import Any
 from .archive import canonical, lines, zipped
 from .cited import cited_digest
 from .container import (BINDINGS, DEFAULT_MAX_LOAD_BYTES, FORMAT, MEMBERS, MERGE, README, SIGNATURE, Held, Merged,
-                        Piece, part_names, read_any, unread)
+                        Piece, part_names, read_any, unread, utf8)
 from . import kbfolder as folders
 from .kbfolder import TRUST_FILE
 from .readme import row
+from .records import proved
 from .export import write
 from .refusal import refused
 from .trust import Trust, load, vouched
-from .verify import signature_path
 from .. import product_version
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, escaped
 from ..foundation.walk import TEXT, Folder, inside, read
 
 OUT = "merged.kb.zip"
@@ -183,6 +184,8 @@ def placed(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]], bound: i
     for name, data, signature in inputs:
         try:
             held = read_any(data, name, bound)
+            for part in held.parts if isinstance(held, Merged) else [held]:
+                proved(part, name)
             pieces = _pieces(trust, name, held, signature)
         except TesseraError as refusal:
             if left is None:
@@ -536,26 +539,39 @@ def record_text(record: dict[str, Any]) -> str:
     return "".join(text)
 
 
-def inputs_of(folder: Path, held: Folder) -> list[tuple[str, bytes, bytes | None]]:
+ITS_OWN = frozenset({errno.EACCES, errno.EPERM, errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP, errno.ENAMETOOLONG,
+                     errno.EINVAL})
+"""The refusals of the system that are one file's: its rights, its name, what stands there. Any other, a disk that fails or
+no descriptor left, is met at any file, and an answer without the file would hide it."""
+
+
+def inputs_of(folder: Path, held: Folder, left: list[Left] | None = None) -> list[tuple[str, bytes, bytes | None]]:
     """Every `*.kb.zip` of `held`, the open folder `folder`, in the order of their names' bytes, each with its bytes and the
-    signature beside it, None when there is none."""
+    signature beside it, None when there is none. One that cannot be read is refused, or added to `left`, as in `placed`."""
     out = []
     for name in folders.names(held):
-        entry = folder / name
         try:
-            data = folders.file(held, name)
-        except OSError as cause:
-            raise unread(str(entry), cause) from None
-        if data is None:
+            found = _input(folder, held, name)
+        except TesseraError as refusal:
+            cause = refusal.__cause__
+            if left is None or isinstance(cause, OSError) and cause.errno not in ITS_OWN:
+                raise
+            left.append(Left(escaped(name), None, refusal))
             continue
-        try:
-            signature = folders.signature(held, name)
-        except OSError as cause:
-            raise refused("E-KB-SIGNATURE", str(signature_path(entry)), "the part's signature cannot be read",
-                          "a readable signature file", cause.strerror or type(cause).__name__,
-                          "make the signature file readable") from None
-        out.append((name, data, signature))
+        if found is not None:
+            out.append(found)
     return out
+
+
+def _input(folder: Path, held: Folder, name: str) -> tuple[str, bytes, bytes | None] | None:
+    try:
+        data = folders.file(held, name)
+    except OSError as cause:
+        raise unread(str(folder / name), cause) from cause
+    if data is None:
+        return None
+    utf8(name)
+    return name, data, folders.signature(held, name)
 
 
 def command(args: argparse.Namespace, folder: Path, held: Folder) -> int:

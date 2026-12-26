@@ -36,6 +36,7 @@ from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, Tesser
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
+from ..foundation import runtime as places
 from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
@@ -1850,7 +1851,8 @@ def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[]
     if settings is None:
         return 1
     try:
-        opened, cache = folders.entered(folder, holder), folders.opened_cache(folder, dict(os.environ))
+        opened = folders.entered(folder, holder)
+        cache = folders.opened_cache(opened, dict(os.environ))
     except TesseraError as exc:
         _logged(exc)
         return 1
@@ -1997,6 +1999,7 @@ def main() -> int:
     served.add_argument("--repo", help="the clone to serve")
     served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
     parser.add_argument("--holder", help="the folder that the knowledge folder was found in; none for one that a person named")
+    parser.add_argument("--tree", help="the working tree that git gives the command, where no .git stands at its top")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     parser.add_argument("--session", action="store_true",
                         help="started by a session's start: queue its fetch once the engine serves (ADR-22.2.5)")
@@ -2004,6 +2007,7 @@ def main() -> int:
     log = _ServingLog()
     gitio.report_late_readers(LateReaders().ended)
     if args.kb is not None:
+        places.TREE[:] = [args.tree]
         return serve_knowledge(Path(os.path.abspath(args.kb)), args.ready, log.serving, args.holder and Path(args.holder))
     gitio.look_behind_launcher(log.write)
     return serve(Path(args.repo).resolve(), args.ready, log.serving, args.session)
