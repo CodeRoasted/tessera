@@ -327,6 +327,7 @@ def test_the_operation_of_another_working_tree_holds_no_line_back(world, tmp_pat
     at = Scene(world, tmp_path, ACTS["horizon"].prepare(world), strangers=False)
     linked = world.root / "linked"
     world.git(at.repo, "worktree", "add", "-q", "-b", "aside", str(linked))
+    world.clones.append(linked)
     begin(at, "merge")
     here = printed(ok(world.tessr(at.repo, *ACTS["horizon"].argv(at)), "horizon here"))
     there = printed(ok(world.tessr(linked, *ACTS["horizon"].argv(at)), "horizon in the linked working tree"))

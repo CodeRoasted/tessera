@@ -30,6 +30,7 @@ def scene(world, tmp_path, name: str, where: str = "top", strangers: bool = True
         loose = world.git(repo, "ls-files", "--others", "--exclude-standard").splitlines()
         world.git(repo, "checkout", "-q", "--detach")
         world.git(repo, "worktree", "add", "-q", str(linked), branch)
+        world.clones.append(linked)
         for path in loose:
             (linked / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).rename(linked / path)
