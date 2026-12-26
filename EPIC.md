@@ -92,6 +92,13 @@ Decided before (H27): the limit of 128,000 characters on a list of patterns, `in
 storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
 version after dev7; RUL-212 says "on Linux and macOS".
 
+**A correction to a number the owner decided on (H22 to H24, H27).** I had computed about 8 s for the worst pair of lists
+under the limit. Measured on a quiet machine, load 1, one run each, processor time of one reading of the configuration
+at the limit of 128,000 characters, half in each list: 16.6 s (9,766 paths against 9,766 patterns with a star), 13.5 s,
+9.6 s, 6.7 s and 3.0 s for four other shapes; 24 shapes were tried at an eighth of the size. A list made to hurt can
+so hold a command for some 17 s. The time falls with the square of the limit: 64,000 would give about 4 s, computed, but
+would refuse the longest real list that we know, of 99,262 characters. My recommendation stays 128,000.
+
 ## Found beside the pieces, for after the release
 
 - When an older version cannot be read, `check` can show no finding for an Entry whose row is gone. It names the version.
