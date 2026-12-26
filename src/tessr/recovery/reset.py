@@ -332,7 +332,6 @@ class Reset:
                 raise fail("E-RESET-INCLUDE", commit, f"the {source} is not a ledger commit of registry {key}",
                            f"a ledger commit whose `registry` file names {key}", found,
                            "name a ledger commit of this registry")
-            commit = head.commit if head is not None else commit
             if any(commit == chosen or self.git.is_ancestor(commit, chosen) for chosen, _, _ in parents):
                 continue
             parents.append((commit, source, head))
@@ -429,7 +428,7 @@ class Reset:
         copied = ledger.copies(self.git, {key: remote_head}).get(key) if remote_head is not None else None
         if copied is not None:
             raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)
-        if remote_head is not None and not self.git.has_commit(remote_head):
+        if remote_head is not None and ledger.commitless(self.git, remote_head):
             raise ledger.foreign_head(self.git, self.state.remote, key, remote_head, None)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
