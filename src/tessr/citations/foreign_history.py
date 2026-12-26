@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import sys
 import tempfile
@@ -62,8 +63,11 @@ _FETCH = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tag
 _ENTRY = {width: re.compile(rb"(?s)(?:0?40000|100[0-7]{3}|120000|160000) [^\0]+\0.{%d}" % width) for width in (20, 32)}
 """An entry of a folder list, as git keeps it: its mode, its name and its id, of `width` bytes."""
 _HEADER = re.compile(rb"[0-9a-f]{40,64}(?: [0-9a-f]{40,64})* ?")
+NO_PREFIX = "\0"
+"""A prefix that no id has: a text that is read holds no NUL."""
 MISSING = "an object of it is missing"
 CUT_SHORT = "git's answer is cut short"
+OTHERWISE = "{} stood under another storage or form"
 PAST_LIMITS = "it is past the limits of fix"
 INTERRUPTED = "a change, or a stop of the engine, interrupted its read: run tessr fix again"
 
@@ -390,7 +394,7 @@ class _History:
         if any(len(found) > PLACES for found in places.values()):
             raise _Unread(PAST_LIMITS)
         stands, otherwise = self._stands(places, declared)
-        texts = self._texts(stands)
+        texts = self._texts(stands, otherwise)
         return {offer: self._judged(entry, address, stands[entry_id], texts[entry_id], otherwise.get(entry_id)) or rewritten
                 for entry_id, entry in entries.items() for address, offer in entry.offers.items()}
 
@@ -505,14 +509,15 @@ class _History:
     def _weighed(self, git: Git) -> None:
         """The commits and folder lists that `git` can read are within the limits, or nothing more is asked of it."""
         def read(out: IO[bytes]) -> int:
-            commits = 0
-            for number, line in enumerate(out, start=1):
-                self._look()
-                kind, _, size = line.partition(b" ")
-                commits += int(size) if kind == b"commit" else 0
+            said, commits = Counter(out), 0
+            for line, count in said.items():
+                kind, size = line.split()
+                if not line.endswith(b"\n"):
+                    raise EOFError(CUT_SHORT)
+                commits += int(size) * count if kind == b"commit" else 0
                 if commits > COMMIT_BYTES or kind == b"tree" and int(size) > FOLDER_BYTES:
                     raise _Unread(PAST_LIMITS)
-            return number
+            return said.total()
 
         listed, _ = self._run(git, "cat-file", "--batch-all-objects", "--unordered",
                               "--batch-check=%(objecttype) %(objectsize)", read=read)
@@ -578,7 +583,9 @@ class _History:
         """What each commit holds at `paths`, beside those read before: its first parent's state, and what it changes."""
         self.paths += sorted(paths - set(self.paths))
         at = {path: index for index, path in enumerate(self.paths)}
-        if any("\n" in path for path in at):
+        # `--stdin` ends a line at either; and what keeps `_only` from the files under one path hides another there.
+        if any("\n" in path or "\r" in path for path in at) or any(
+                path[:end.start()] in at for path in at for end in re.finditer("/", path)):
             raise _Unread(PAST_LIMITS)
         nothing: State = (None,) * len(at)
         self.states, self.steps = {}, {}
@@ -715,7 +722,7 @@ class _History:
                     files[rest[:-width - 1]] = rest[-width:]
             for entry in other if files else ():
                 mode, _, rest = entry.partition(b" ")
-                if not mode.endswith(b"40000"):
+                if mode.startswith(b"100"):
                     files.pop(rest[:-width - 1], None)
             for name, oid in files.items():
                 yield (name, b"", oid, False) if side else (name, oid, b"", False)
@@ -755,7 +762,10 @@ class _History:
         self._weighed(git)
         for key in {key for key, _ in asked} & refs.keys():
             def recorded(_: str, data: bytes, key: str = key) -> None:
-                for row in ledger.parse_entries(data) or ():
+                rows = ledger.parse_entries(data)
+                if rows is None:
+                    raise ValueError("a list of its Ledger cannot be read")
+                for row in rows:
                     if row.locator and (key, row.number) in asked:
                         if row.locator not in found[key, row.number]:
                             self._keep("locators", len(row.locator))
@@ -794,7 +804,7 @@ class _History:
                 if isinstance(one.get("prefix"), str) and one["prefix"] in asked:
                     storage = table(one.get("storage"))
                     kind, path = storage.get("kind"), storage.get("path")
-                    said = path if isinstance(path, str) else ""
+                    said = posixpath.normpath(path) if isinstance(path, str) else ""
                     self._keep("forms", len(said))
                     forms.append((one["prefix"], (digest([slugs, one.get("document"), one.get("rows"), kind, path]), said)))
 
@@ -819,7 +829,7 @@ class _History:
                 found = [(oid, key) for path, key in places[entry_id] if (oid := state[at[path]]) is not None
                          ] if forms[state[0]] else []
                 if found and any(form != now for form in forms[state[0]]):
-                    otherwise[entry_id] = f"{entry_id} stood under another storage or form"
+                    otherwise[entry_id] = OTHERWISE.format(entry_id)
                     return frozenset()
                 return frozenset((oid, key) for oid, key in found if (key is not None) == entry.registry.is_file)
 
@@ -828,8 +838,10 @@ class _History:
             self._keep("stands", PIECE * len(stands[entry_id]))
         return stands, otherwise
 
-    def _texts(self, stands: dict[str, set[tuple[Held, Held]]]) -> dict[str, dict[tuple[str, str | None], list[_Text]]]:
-        """By Entry, the texts of its document at each place, each file read once for every Entry that it holds."""
+    def _texts(self, stands: dict[str, set[tuple[Held, Held]]], otherwise: dict[str, str]
+               ) -> dict[str, dict[tuple[str, str | None], list[_Text]]]:
+        """By Entry, the texts of its document at each place, each file read once for every Entry that it holds. One whose
+        form does not tell every section is told in `otherwise`."""
         entries = self.source.entries
         wanted: dict[str, set[tuple[str, str | None]]] = defaultdict(set)
         for entry_id, steps in stands.items():
@@ -838,23 +850,30 @@ class _History:
         texts: dict[str, dict[tuple[str, str | None], list[_Text]]] = {entry_id: {} for entry_id in entries}
 
         def read(oid: str, data: bytes) -> None:
-            documents: dict[str, dict[str | None, list[bytes]]] = {}
+            keys: dict[str, set[str | None]] = defaultdict(set)
             for entry_id, key in wanted[oid]:
-                registry = entries[entry_id].registry
-                if registry.key not in documents:
-                    documents[registry.key] = _documents(data, registry)
-                texts[entry_id][oid, key] = [self._text(entries[entry_id], text)
-                                             for text in documents[registry.key].get(key, ())]
+                keys[entries[entry_id].registry.key].add(key)
+            documents = {entry.registry.key: _documents(data, entry.registry, keys[entry.registry.key])
+                         for entry in entries.values() if entry.registry.key in keys}
+            for entry_id, key in wanted[oid]:
+                found = [self._text(entries[entry_id], text)
+                         for text in documents[entries[entry_id].registry.key].get(key, ())]
+                texts[entry_id][oid, key] = [text for text in found if text is not None]
+                if None in found:
+                    otherwise[entry_id] = OTHERWISE.format(entry_id)
 
         self._contents(wanted, read)
         return texts
 
-    def _text(self, entry: _Entry, data: bytes) -> _Text:
+    def _text(self, entry: _Entry, data: bytes) -> _Text | None:
         self._look()
+        facts = identity.node_facts(self.git, data, entry.entry_id, entry.registry, every=True)
+        if facts is None:
+            return None
         granted, asked = self.source.granted, {address.lower() for address in entry.offers}
         here: dict[str, list[Section]] = defaultdict(list)
         held = set()
-        for node in identity.node_facts(self.git, data, entry.entry_id, entry.registry, every=True) or ():
+        for node in facts:
             section = Section(granted(node.identity), node.rooted_body, granted(node.title), node.body, node.empty)
             if section[:2] not in held:
                 self._keep("sections", len(section.title))
@@ -869,11 +888,12 @@ class _History:
         versions: dict[Hashable, Version] = {}
         names: dict[tuple[str, str | None], str] = {}
         for place, found in texts.items():
-            holding = [(text, sections) for text in found if (sections := text.here.get(address.lower()))]
-            if holding:  # two rows of one key are one document that gives the Address twice
-                names[place] = holding[0][0].name if len(holding) == 1 else place[0]
-                versions[names[place]] = Version(tuple(section for _, sections in holding for section in sections),
-                                                 holding[0][0].held)
+            here = tuple(section for text in found for section in text.here.get(address.lower(), ()))
+            if len(found) > 1:  # two rows of one key are one document that gives the Address twice, whichever holds it
+                here *= 2
+            if here or len(found) > 1:
+                names[place] = found[0].name if len(found) == 1 else place[0]
+                versions[names[place]] = Version(here, found[0].held)
 
         def pairs() -> Iterator[tuple[Hashable, Hashable]]:
             for before, after in steps:
@@ -904,12 +924,15 @@ def _recorded(entry: _Entry, locators: dict[tuple[str, int], set[str]], declared
             for folder in folders for locator in locators[registry.key, entry.number]}
 
 
-def _documents(data: bytes, registry: Registry) -> dict[str | None, list[bytes]]:
-    """The documents that a file holds: itself, or for a File registry its rows, by key."""
+def _documents(data: bytes, registry: Registry, keys: set[str | None]) -> dict[str | None, list[bytes]]:
+    """The documents that a file holds: itself, or for a File registry its rows, by each of `keys`. A heading or a cell
+    reads as an id or as a text by the prefixes that a configuration declares, so each row is read both ways, an id in
+    whatever prefix one of `keys` has."""
     if not registry.is_file:
         return {None: [data]}
-    table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
-    held: dict[str | None, list[bytes]] = defaultdict(list)
-    for row in (*table.rows, *table.duplicates):
-        held[row.key].append(data[row.start:row.end])
-    return held
+    ids = [parsed.prefix for key in keys if key is not None and (parsed := grammar.parse(key)) is not None]
+    rows = {(row.key, row.start, row.end)
+            for prefix, former in ((registry.prefix, (*registry.former, *ids)), (NO_PREFIX, ()))
+            for table in [read_rows(data, registry.rows, prefix, [], registry.slugs, former)]
+            for row in (*table.rows, *table.duplicates)}
+    return {key: [data[start:end] for name, start, end in sorted(rows) if name == key] for key in keys}

@@ -1536,8 +1536,10 @@ def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry, every: 
     """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
     refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
     of such a section is judged on that node, its identity included, so no finding waits for the repair. `every`: each
-    node of an Address held twice too."""
+    node of an Address held twice too, and None where a node cannot be read at the Address it writes."""
     table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
+    if every and any(error.unread for error in table.errors):
+        return None
     nodes = list(table.nodes) if every else _held_once(table)
     masked = _masked_titles(data, entry_id, registry, nodes)
     root = _root_level(registry)
