@@ -69,7 +69,7 @@ documents.
    - Recommendation: nothing else that touches `src/tessr` lands on main before piece 7 does. If something must, tell me
      here before it lands.
 
-None is open. Decided (H27): the limit of 128,000 characters on a list of patterns, `include` and `exclude` of one
+Decided before (H27): the limit of 128,000 characters on a list of patterns, `include` and `exclude` of one
 storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
 version after dev7; RUL-212 says "on Linux and macOS".
 
