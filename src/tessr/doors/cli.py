@@ -3390,8 +3390,12 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "setup declare" and payload["declared"].get("global"):
         return _global_declared_text(payload, paint)
     if command == "setup horizon":
-        lines = [horizon_notice(item, paint) for item in payload["frees"]] or [
-            f"the horizon {payload['start'][:HORIZON_HEX]} {'would free' if payload['plan'] else 'frees'} no number"]
+        unread = any(item["commit"] is not None for item in payload.get("unread_files", ()))
+        lines = [horizon_notice(item, paint) for item in payload["frees"]]
+        if unread or not lines:
+            lines.append(f"the horizon {payload['start'][:HORIZON_HEX]} " + (
+                "may free a number that a version not read states" if unread else
+                "would free no number" if payload["plan"] else "frees no number"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
