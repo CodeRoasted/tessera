@@ -96,6 +96,16 @@ def test_the_end_of_a_copy_stops_no_clone_that_had_fetched_it(world, end):
     assert found == {name: {argv: (0, []) for argv in commands} for name in repos}
 
 
+def test_a_mark_whose_commit_git_pruned_counts_as_before(world):
+    # refs: ADR-1.2, ADR-2.2
+    """Nothing in the clone says whose Ledger that commit was."""
+    s = stray(world)
+    pruned = s.rootless(s.head)
+    assert world.git(s.early, "cat-file", "-t", pruned, check=False) == "", "the premise: the clone lacks it"
+    marked(s.early, "dec-bak", pruned, 3)
+    assert answer(s.run(s.early, *FETCH)) == (1, [(REGRESSED, BAK)])
+
+
 # -- under a declared key ---------------------------------------------------------------------------------------------
 
 def with_notes(world: World, landed: str = "a document landed", make=stray) -> Stray:
@@ -288,7 +298,7 @@ def test_a_prefix_that_only_a_copy_records_is_not_taken(world):
     world.write_config(repo, HEAD + RULINGS + declared("plans", "DEC"))
     world.git(repo, "add", "-A")
     assert answer(s.run(repo, "check", "--tree", "staged")) == (0, [])
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "Declare the plans")
+    world.git(repo, "commit", "-q", "-m", "Declare the plans")
     world.git(repo, "push", "-q", "origin", "main")
     before = s.held()
     for argv in (("mint", "plans", "x"), CONVERGE, (*CONVERGE, "--new-ledger", "plans")):

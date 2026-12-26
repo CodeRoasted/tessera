@@ -64,7 +64,7 @@ def test_undeclared_ledger_past_initial_value_still_refused(world):
     assert world.tessr(clone, "mint", "wip", "Item").code == 0
     world.write_config(clone, re.sub(r"(?ms)^\[registries\.wip\].*?(?=^\[registries\.acceptance\])", "", EXAMPLE_REGISTRIES))
     world.git(clone, "add", ".tessera")
-    world.git(clone, "commit", "-q", "--no-verify", "-m", "wip is no longer declared")
+    world.git(clone, "commit", "-q", "-m", "wip is no longer declared")
     world.git(clone, "push", "-q", "origin", "HEAD:main")
     for repo in (clone, world.clone(remote, "other")):
         result = world.tessr(repo, "setup", "converge", "--json")

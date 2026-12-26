@@ -14,6 +14,7 @@ from support.question import at_a_console
 from support.stale import cloned
 from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CONVERGE, DOCUMENTS, FETCH, MINT, OTHER, Stray, answer, cleared, local,
                                nexts, refused_at, stray, undeclared, withdrawn)
+from support.unfetched import LEXICON, NAMES
 from support.world import write_lf
 
 BAK = ALLOC + "dec-bak"
@@ -234,6 +235,22 @@ def test_a_copy_beyond_the_recorded_end_holds_up_the_start(world, by):
     refused_at(s, repo, [START, MINT], BAK, s.choice("dec-bak", lost, floor=f" {ABOVE}"))
 
 
+def test_an_end_that_the_horizon_passed_says_nothing_of_a_later_ledger_s_copy(world):
+    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-6.2, ADR-13.2
+    """`dec` ended at `DEC-3`, the horizon was moved past its purge, and a second Ledger gave `DEC-1` and `DEC-2`, whose only
+    trace is a copy: a start would give them again."""
+    s, _, _ = over(world, "purge")
+    s.ok(s.author, "setup", "horizon", world.git(s.author, "rev-parse", "HEAD"))
+    world.git(s.author, "commit", "-qa", "-m", "Move the horizon")
+    world.git(s.author, "push", "-q", "origin", "main")
+    second = s.clone("second")
+    s.ok(second, *START)
+    assert [s.given(second), s.given(second)] == ["DEC-1", "DEC-2"], "the premise: the horizon freed the numbers"
+    copy = s.put("dec-bak", s.at("dec"))
+    s.put("dec", None)
+    refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
+
+
 def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
     # refs: AC-draft-5339d3-1, ADR-13.2
     s, _ = beyond(world)
@@ -244,3 +261,28 @@ def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
     assert [line.split("\t")[:2] for line in counters] == [["DEC", "4"], ["RLG", "1"]]
     assert "tessr ledger reset dec-bak" not in printed, printed
     assert "tessr ledger reset dec " in printed, "the way back to the Ledger itself stays"
+
+
+# -- the Global registry ----------------------------------------------------------------------------------------------
+
+def test_a_copy_of_the_global_registry_s_ledger_is_read_as_any_other(world):
+    # refs: AC-draft-5339d3-1, ADR-1.2, ADR-2.2
+    s = stray(world)
+    s.land(BASE + NAMES, {"docs/lexicon.md": LEXICON}, "Declare the names")
+    s.ok(s.early, *CONVERGE, "--new-ledger", "aaa")
+
+    def bound(repo: Path, name: str) -> str:
+        return s.ok(repo, "mint", "aaa", name, "--json").json()["id"]
+
+    assert bound(s.early, "Keel") == "WORD-1"
+    kept = s.at("aaa")
+    assert bound(s.early, "Quay") == "WORD-2"
+    copy = s.put("aaa-bak", s.at("aaa"))
+    s.put("aaa", kept)
+    repo = s.clone("new")
+    assert s.answers(repo, FETCH, CHECK, OTHER) == dict.fromkeys((FETCH, CHECK, OTHER), (0, []))
+    assert [(one["of"], one["counter"], one["contained"]) for one in s.copies(repo)] == [("aaa", 2, False)]
+    assert bound(repo, "Tide") == "WORD-3"
+    s.put("aaa", None)
+    following = s.choice("aaa-bak", copy, of="aaa", floor=f" {ABOVE}")
+    refused_at(s, s.clone("later"), [("mint", "aaa", "Sail")], ALLOC + "aaa-bak", following)
