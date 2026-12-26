@@ -15,7 +15,7 @@ from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..foundation import wire
 from ..foundation.gitio import Git, failed
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, operand, valued
 from ..registries import drafts, ledger
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
@@ -270,7 +270,7 @@ def claim(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, 
     claimed by `tessr adopt` alone: C has nothing of it to bring. The merge reads the fetched C and no network, so the
     command is a function of `HEAD`, C and the view. `read`, kept by a caller that claims many numbers in one run,
     holds the numbers each commit's storage states, by (commit, registry key), so each is read once."""
-    adopt = f"tessr adopt {' '.join(operand(item) for item in operands)} --plan"
+    adopt = command("tessr adopt", operands, "--plan")
     return adopt if state.local_mode else brought(git, index, state, stated, adopt, read)
 
 
@@ -346,11 +346,6 @@ def discovered(git: Git, state: DesiredState) -> list[declaring.Folder]:
     return declaring.discover(listed_paths(git, state))
 
 
-def found_folder(folders: list[str]) -> str:
-    """The folder a suggested command names: the one folder discovery found, else the placeholder `<folder>`."""
-    return operand(folders[0]) if len(folders) == 1 else FOLDER
-
-
 FOLDER = "<folder>"
 """The operand a suggested command leaves for the user when discovery finds no folder, or several (ADR-26.2.21)."""
 
@@ -371,8 +366,8 @@ def vacant_next(state: DesiredState, registry: Registry, judgement: Judgement) -
     folders = [folder.path for folder in discovered(judgement.tree.git, state)
                if folder.recognised is not None and folder.recognised[0] == registry.key]
     return (f"registry {registry.key} holds no entry at {registry.path}: if {registry.prefix} documents live in "
-            f"another folder, move the registry there: tessr registry move {operand(registry.key)} --path "
-            f"{found_folder(folders)}")
+            f"another folder, move the registry there: tessr registry move {operand(registry.key)} "
+            f"{valued('--path', folders[0]) if len(folders) == 1 else f'--path {FOLDER}'}")
 
 
 def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> TesseraError:
@@ -387,7 +382,7 @@ def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> T
     declared = (f"tessr setup declare {operand(ROOT)} --prefix {prefix}" if root is not None and len(roots) == 1
                 else f"move the numbered documents at the repository root into a folder and declare it: "
                 f"{declaring.move_command(root, True)}" if root is not None
-                else f"tessr setup declare {found_folder(folders)} --prefix {prefix}")
+                else f"{command('tessr setup declare', [folders[0] if len(folders) == 1 else Blank(FOLDER)], f'--prefix {prefix}')}")
     return fail("E-RESOLVE-ADDRESS", text, f"{prefix} is a prefix no registry declares",
                 f"an address with a declared prefix ({', '.join(state.prefixes())})", prefix,
                 f"declare the registry of {prefix} first, its key permanent and its prefix taken for good once its "

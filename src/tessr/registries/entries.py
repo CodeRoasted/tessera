@@ -29,7 +29,7 @@ from ..config.config import REGISTRIES_FILE, UNREGISTERED, Registry, registries_
 from ..config.template import NUMBERED, REFUSED, BoundTemplate
 from ..documents.rows import LOCATOR_MARK, RowTable, row_keys
 from ..foundation import wire
-from ..foundation.errors import Diagnostic, branch_in_next, fail, file_in_next, file_operand, operand
+from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, operand
 from ..foundation.gitio import Git
 from ..foundation.landing import named_file
 from . import history
@@ -1368,15 +1368,14 @@ def unbound_error(registry: Registry, entry: EntryState, tree_label: str, candid
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its row key is gone from {registry.path} "
                     "(a renamed row heading or key cell, or a removed row)", f"a row keyed {entry.row.locator[1:]}",
                     "no such row", f"to restore it, put its row back in {file_in_next(registry.path)}; to bind it to its new key: "
-                    f"tessr relink {entry.entry_id} "
-                    f"{file_operand(candidate) if candidate else file_operand(registry.path) + '#<its new key>'}; "
+                    f"{command('tessr relink', [entry.entry_id, candidate or Blank(operand(registry.path) + '#<its new key>')])}; "
                     f"{_ending(entry.entry_id)}",
                     path=registry.path)
-    relink = f"tessr relink {entry.entry_id} {file_operand(candidate) if candidate else '<its file>'}"
+    relink = command("tessr relink", [entry.entry_id, candidate or Blank("<its file>")])
     if staged is not None:
         remedy = (f"to keep the move git proves, commit it alone, then the edit: git commit -m "
-                  f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: tessr relink "
-                  f"{entry.entry_id} {file_operand(staged)}")
+                  f"{operand(f'Move {entry.entry_id}')}; to bind it to the new path instead: "
+                  f"{command('tessr relink', [entry.entry_id, staged])}")
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its file is gone, or was moved and edited "
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,

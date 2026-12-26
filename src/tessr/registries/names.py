@@ -32,7 +32,8 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, GlobalReg
 from ..config.positions import string_positions
 from ..documents.markdown import (TableCell, cells_under, parse, plain_text, plain_text_sources, split_lines,
                                   table_rows)
-from ..foundation.errors import Diagnostic, TesseraError, branch_in_next, in_next, literal, name_in_next, operand, quoted
+from ..foundation.errors import (Diagnostic, TesseraError, branch_in_next, command, in_next, literal, name_in_next,
+                                 operand, quoted)
 from ..foundation.gitio import Git, failed
 from ..foundation.slug import nfc, slug, word_character
 from . import moves as moving
@@ -739,7 +740,7 @@ def name_errors(state: DesiredState, judgement: NamesJudgement, lasting: bool, r
             if name in renamed:
                 remedy = renamed[name]
             else:
-                remedy = f"tessr adopt {operand(f'{declared_at.path}#{name}')} --plan"
+                remedy = command("tessr adopt", [f"{declared_at.path}#{name}"], "--plan")
             out.append(Diagnostic("E-NAME-UNREGISTERED", declared_at.location,
                                   f'the name {literal(name)} is declared and no ledger act binds it', "every declared name "
                                   "bound by tessr mint or tessr adopt", f'the unregistered name {literal(name)}', remedy,

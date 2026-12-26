@@ -24,8 +24,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
-from ..config.declare import PREFIX
-from ..foundation.errors import TesseraError, fail, sent
+from ..config.declare import PREFIX, command as declaring
+from ..foundation.errors import TesseraError, command, fail, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
@@ -248,7 +248,7 @@ class Purge:
         move = f"tessr setup horizon {self.state.coordinate}"
         if declared is not None and not declared.is_file:
             path = declared.path
-            kept = f"declare it again: mkdir -p {path} && tessr setup declare {path} --key {key} --prefix {prefix}"
+            kept = f"declare it again: {command('mkdir -p', [path])} && {declaring(path, key, prefix)}"
         else:
             shown = commit if commit is not None else str(self.state.coordinate)
             kept = (f"restore the table declaring {key}, which this prints, and land it: git show "
