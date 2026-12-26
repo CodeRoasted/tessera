@@ -6,7 +6,7 @@ Status: running
 
 **Branch:** `epic/safe-exports`, from `origin/main` `9fdc7dc7`; pieces on `epic/safe-exports--<piece>`. **Started:** 2026-12-25 17:34 UTC. No deadline: the release waits.
 
-**Orders read: up to E12, A7** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
+**Orders read: up to E13, A8** (`origin/claudia/epic-orders`, EPIC-ORDERS.md: read before each piece, before a question, and every 30 minutes).
 
 ## Pieces
 
@@ -18,9 +18,9 @@ Status: running
 | 3. Code of the gate | **closed: accepted by its judge**, its last commit included; 1,732 tests green on and around it | `--gate-repair` | `e78a99b68` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `28b34602b` |
-| 6. Code of the stray copy | accepted at `abc993812`; its judge refuses one small commit made since: a part of it is taken out, a part repaired, then he looks again | `--stray-repair` | `9a148229a` |
+| 6. Code of the stray copy | accepted at `abc993812`; the small commit refused since is repaired (`fff513920`), 406 tests green after it; its judge reads that commit alone | `--stray-repair` | `3f0a03f08` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; two printed answers repaired since, with their tests | `--names-build` | `0967d27ca` |
-| 8. The join of the three pieces | main merged with #438, six conflicts resolved by hand, both sides kept; the tests nearest to them are queued; the last commit of the stray copy is still to come | `--join` | `4971447e4` |
+| 8. The join of the three pieces | holds everything, and main with #438; the tests nearest to the conflicts: 1,200 green, 6 red for two small reasons, being repaired | `--join` | `27616664c` |
 
 Order for each: designer, reviewer of the knowledge, tester, builder, judge; five different subagents.
 
@@ -34,6 +34,12 @@ Order for each: designer, reviewer of the knowledge, tester, builder, judge; fiv
 ## Changes outside the files of this epic
 
 Stray copy: `engine/service.py` (status names the copies, plans refuse as the act does), `doors/cli.py` (the line of status), `citations/horizon.py` (the check of a reinstall leaves copies out).
+
+The names that are no UTF-8: `config/`, `documents/destinations.py`, `citations/links.py`, `citations/check.py`, `migrations/move.py`, `registries/adoption.py` and `entries.py`, `engine/service.py`, each a few lines.
+
+The gate: `foundation/slug.py` and `unicode15.py` with their generator, `citations/knowledge.py` and `brief.py`, `documents/anchors.py`, `engine/imported.py` and `kbfind.py`.
+
+Tests of others: the older expectations that the contracts change, and `tests/doors/test_cli_printed_writes.py`, which is to admit two leased deletions.
 
 ## Questions for the owner
 
@@ -57,11 +63,14 @@ Nothing is open.
 
 - The second half of the last planted faults on the gate, 10 of 20, was not run, by order A7; of the first ten, eight were caught, one changes nothing, and one has its test now.
 
+- One ref of Tessera other than the Ledgers' waits for the version after dev7, by decision of the owner (E13); its account is in the session, not here.
+- `tessr setup clear` where a Ledger is lost or replaced: what it records of the counters deserves a look, after the release.
+
 ## Next step
 
 A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
-2026-12-26 09:05 UTC: the join holds main with #438. The builder of the stray copy runs the tests of its last commit, which its judge then reads. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page.
+2026-12-26 09:18 UTC, one subagent at a time (A8): the import that breaks the layering; the test of main that lists each printed command, which is to admit our two leased deletions; the judge's word on the last commit. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page, `Status: done`.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
