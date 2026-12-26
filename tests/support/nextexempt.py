@@ -154,7 +154,7 @@ EXEMPTIONS = {
  @ citations/check.py: draft_error = document
  @ citations/find.py: _predicate = typed; _cited = name(row['prefix']) | name(row['registry']) | name(other['prefix'])
    | name(listed); _value = rule['values']
- @ citations/rewritten.py: next = self.plain; ask = self.told(); settled = self.told()
+ @ citations/rewritten.py: next = self.plain
  @ citations/scopes.py: foreign_named_by_number = row.names[0].name
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
