@@ -128,7 +128,9 @@ stopped for editing a section nobody cites.
       since HEAD`.
     - **The message says what the rows cited.** On a pending change that is no merge, it names the sections that the
       lines alike of `HEAD` cite in this Entry and that have moved: each once, in the order of these lines, with its
-      Address now, the first three, then `and 2 more`. In a merge and on a commit it names none.
+      Address now. Up to three are named, the last after `and`; of five, the first three, then `, and 2 more`. A section
+      that is gone is not named, and where none is left to name the message ends at `since HEAD`. In a merge and on a
+      commit it names none.
     - **Where the file takes no word,** as in JSON, the rows are taken out in one commit and written again in the next.
       No line of `HEAD` is then alike to them, or the others have not moved, so they are new and mean what their Address
       holds. A squash of the two commits is asked about again; two pull requests, one after the other, are not.
@@ -241,7 +243,9 @@ stopped for editing a section nobody cites.
 
   - **What it costs.** However many lists were once repaired, and however many merges brought a repair, the first check
     of a commit runs at most three git processes more than before this rule, and the same check again at most one more.
-    Three things are skipped, and none can hide a doubt:
+    The work grows with the commits read, never with the number of ways between them: a check reads each version of a
+    file once, however many merges lead to it. A build that read it again from each merge did twice the work for each,
+    and gave no answer on a branch that had merged `main` 40 times. Three things are skipped, and none can hide a doubt:
     - A version of a file beside which no commit added or took out a line alike to the one asked about. The lines alike
       are then those of the version before. So what each commit changed is listed once, and a version is read whole only
       beside such a commit, where the file was renamed, or where a merge wrote it.
@@ -612,7 +616,8 @@ stopped for editing a section nobody cites.
     O's by its place among the rows that the rewritten commits brought, and is repaired. The tip is one more thing that
     git says, so neither answer changes. The merge asked about such rows in 26 of 271 histories drawn. The told check
     read none of them wrong, and left one not judged, which the notice named. In one more, the told check asked about a
-    row of the Default branch that the merge repaired.
+    row of the Default branch that the merge repaired. It can ask about a right row, as any check can, but it writes no
+    other Address in its place.
   - **What a finding found can differ.** The rebase meets each commit of N alone, the merge all at once, so the `found`
     of a finding can differ from the merge's. Its code and its expected value are the same, but for a section edited,
     then renamed (below), and for a row that one of the two asks about.

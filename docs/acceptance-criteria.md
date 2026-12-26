@@ -17344,7 +17344,8 @@ second fixture is the same with a `notes.md` of two rows, `- DEC-1.1` and `- DEC
   branch cites them, each time by the Address its own tree gives. The branch is landed by a merge, and by a rebase of
   its commits or of one squashed commit. Wherever the two trees are equal, the told check of the rebase and the check of
   the merge give the same codes and expected values; `found` can differ. The author of the branch repairs his own rows
-  too, and the told check refuses no row that names what he meant, but a line that is not judged, which a notice names.
+  too, and the told check refuses no row that names what he meant, but in two cases: it can ask about the row, and then
+  `tessr fix --was <O>` leaves it; or the line is not judged, which a notice names.
   - A branch that edits a section in one commit and renames it in a later one is the exception: the rebase follows it,
     and the merge is refused until `tessr sync` has written its line.
   - So is a row that one of the two asks about (AC-draft-e3d8c0-1), as where `main` and the branch each add a row for
@@ -17656,7 +17657,9 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
   addresses you mean`, with the number of lines asked about, or `on this line, write` and the same words for one,
   `commit without it, then write it again with the address you mean`. For rows 1, 2, 3 after one insertion, the message
   says `these 3 lines were repaired since HEAD, where such lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3
-  now`. With five rows whose items moved, it names three and ends `and 2 more`.
+  now`. With five rows whose items moved, it names three, then `, and 2 more`. With three, it names each, `and` before
+  the last. From the row 1 alone, with `Alpha.` taken out and rows 1, 1 written, no section is named: the message ends
+  at `since HEAD`.
 - **One answer.** From rows 1, 2, 3, a word on each of the three gives exit 0, and nothing more is asked. A word on the
   second alone leaves the two others asked about, and `tessr fix` changes no file. After the two insertions, the first
   of rows 2, 3 answered alone leaves the other asked about.
@@ -17747,4 +17750,6 @@ number. All is committed and green. "Insert" puts an item above `Alpha.`: `New.`
 - **Cost.** On a commit with no finding, `tessr check --tree HEAD` runs at most three git processes more than before
   this rule, and at most one more when it is run again on that commit. So it is with 4 commits and with 200, each of
   which changes the citing file and the cited Entry, with 2 lists once repaired and with 8, and where one merge brought
-  such a repair and where eight did.
+  such a repair and where eight did. The work grows with the commits read, never with the number of ways between them.
+  Where a branch holds a list and has merged 40 times a `main` without that file, or with it under its former name, the
+  check gives its verdict.
