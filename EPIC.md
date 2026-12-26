@@ -36,8 +36,8 @@ attack of memory that was repeated stays under 500 MB (engine 337 MB, git 455 MB
 stop; the 1,486 sections of this project (before: 1,474 rewritten, 12 refused, 48 s); the 60 s on a tree that holds
 `epic/hostile-files` (order F5); the third judge's random comparison; the attacks `led.py` and `honest_run.py`.
 
-**Found by the judges before it**, on the code of a0086ae1: no difference from the contract in 9,058 rewrites and in
-7,110,458 small histories; no attack on the reading wrote a wrong rewrite.
+**Found by the judges before it**: on a0086ae1, no difference from the contract in 9,058 rewrites, and no attack on the
+reading wrote a wrong rewrite; on 8b8ee42f, no difference in the seven steps over 7,110,458 small histories.
 
 ## To finish, in this order (order A7: one judge at a time, on what changed alone)
 
