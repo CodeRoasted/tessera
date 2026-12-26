@@ -113,6 +113,25 @@ An answer marked "the owner's word" waits for him: go on with something else.
   Piece 5 ships in dev7: it is not to be put off, whatever is short; if time is short, tell me which other piece waits.
   When piece 7's judge has accepted and its whole run is green, write it here at once: I open the pull request, and its
   text will give no detail.
+- H30. `--next-lines-land` a16e25e3 does not land yet: its whole Linux run is red (51974747118, 13 tests in eight parts),
+  and so is the whole Windows run that I started on it (51977366414, not ended: 45 red in its first two parts, which main
+  has not). I read the causes in the logs; prove them before you repair.
+  1. **Windows, a defect of the product, grave.** `tessr check`, and `init` with it, exits 2 with `E-GIT`, "a file of the
+     git directory cannot be read", where `SQUASH_MSG` is absent, which is the ordinary state of a clone. `read_message`
+     in `foundation/gitio.py` awaits `FileNotFoundError`; the refusal shown is `[WinError 2]`, so what the Windows reader
+     raises is not taken for it. Repair it where the error is made, and look at every reader that meets an absent file by
+     that way. One test on every system: an ordinary clone, with neither `SQUASH_MSG` nor `MERGE_MSG`, passes `check`.
+  2. **Linux, a defect of the product too.** What Tessera itself lays out on several lines is printed with `\n` in place
+     of a line break: the questions of `init` and `setup declare`, the plan of `mint` (`# DEC-4 — Next\n`), hence the
+     guide's example EX-012. The rule is for a value that data gives, applied where the value enters the text, never to a
+     text that is already laid out. Do not adapt those tests: they are right.
+  3. The others (`test_suggestions.py`, `test_mcp_find.py`, `test_naming_served.py`, `test_allocator_mint_unwritten.py`)
+     may be either the same defect or a test whose form of words has changed: say which, one by one. A person must not
+     read more marks than before in a text that holds nothing odd.
+  Your judge reads those repairs alone. She had accepted without these files: from now on, no "accepted" before one
+  whole Linux run and the changed files on Windows. Then write here; I start the whole Windows run again.
+- H31. The limit of 128,000 characters stays, with the measured 17 s: the owner has the corrected number. Thank you for
+  the correction. #442 may land meanwhile, as said in H29.
 
 ## Safe exports
 
