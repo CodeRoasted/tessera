@@ -21,7 +21,7 @@ import io
 import os
 import stat
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Container, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import NamedTuple
@@ -418,9 +418,10 @@ def remove(worktree: Path, path: str) -> None:
         _removed(spot)
 
 
-def prune(worktree: Path, path: str) -> None:
-    """The folder `path` removed, then those above it, each that is there and empty, up to the working tree's root."""
-    while path:
+def prune(worktree: Path, path: str, among: Container[str] | None = None) -> None:
+    """The folder `path` removed, then those above it, each that is there and empty, up to the working tree's root, or to one
+    that is not `among` those given."""
+    while path and (among is None or path in among):
         try:
             with _spot(worktree, path) as (spot, folder):
                 if os.listdir(spot):

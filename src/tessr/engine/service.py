@@ -9942,7 +9942,6 @@ class Service:
             else:
                 ownfiles.entered(self.worktree, posixpath.dirname(target), make=True).close()
                 self.git.check("mv", "--", source, target)
-            ownfiles.prune(self.worktree, posixpath.dirname(source))
 
         told = [(move, *staged[move.source].split(" ", 1)) for move in planned if not staged[move.source].startswith(SUBMODULE, 2)]
         records = [f"0 {'0' * len(held.split()[1])}\t{move.source}\0" for move, _, held in told]
@@ -9954,11 +9953,14 @@ class Service:
             flagged = ["--add", "--replace", *flagged]
             for option, flags in ("--skip-worktree", "Ss"), ("--assume-unchanged", "hs"):  # git heeds the first no more after the second
                 flagged += [option, *(f"./{move.target}" for move, flag, _ in told if flag in flags)]
+        folders = {folder.as_posix() for move in planned for folder in Path(move.target).parents}
+        made = {folder for folder in folders if not os.path.lexists(self.worktree / folder)}
         begun: dict[moving.Move, int] = {}
         try:
             for move in planned:
                 begun[move] = os.lstat(self.worktree / move.source).st_ino
                 carried(move.source, move.target, staged[move.source])
+                ownfiles.prune(self.worktree, posixpath.dirname(move.source))
             if records:
                 self.git.check("update-index", "-z", *flagged, "--index-info",
                                input_bytes="".join(records).encode("utf-8", "surrogateescape"))
@@ -9970,7 +9972,7 @@ class Service:
                 except (OSError, TesseraError):  # one that never moved too: it stands at its source
                     left[move] = begun[move]
                 with contextlib.suppress(OSError, TesseraError):
-                    ownfiles.prune(self.worktree, posixpath.dirname(move.target))
+                    ownfiles.prune(self.worktree, posixpath.dirname(move.target), made)
             places = self._places() if left else {}
             left = {move: places.get(inode) for move, inode in left.items() if places.get(inode) != move.source}
             if isinstance(refused, FileExistsError):
@@ -9981,11 +9983,10 @@ class Service:
                                "fix that cause, or bring back the file that a sparse checkout leaves out, then run the "
                                "command again")
             if left and isinstance(refused, TesseraError):
-                refused = TesseraError([*refused.diagnostics, *(Diagnostic(
-                    "E-GIT", move.source, "this file was moved, and could not be put back", f"a file at {move.source}",
-                    f"it is at {place}" if place else "it is nowhere in the working tree",
-                    f"put it back at {operand(move.source)}, then run the command again")
-                    for move, place in left.items())])
+                told, places = refused.diagnostics[0], ", ".join(
+                    f"{move.source} is {f'at {place}' if place else 'nowhere in the working tree'}" for move, place in left.items())
+                refused = TesseraError(replace(told, found=f"{told.found}; and what could not be put back: {places}",
+                                               next=f"put back each file that found names; then {told.next}"))
             raise refused
 
     def _places(self) -> dict[int, str]:
