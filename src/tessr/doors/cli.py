@@ -3832,7 +3832,7 @@ def _citer_line(item: dict[str, Any], payload: dict[str, Any]) -> str:
     `· link`, before a history Citer's `· history` (ADR-7.2)."""
     return ((f'  {_shown_entry(payload, item["address"], None, item["title"])} · {item["path"]}:{item["line"]}'
              if item["address"] else f"  {item['path']}:{item['line']} · {UNNUMBERED_CITER}")
-            + (f' · by name "{shown_span(item["span"])}"' if item["kind"] == "name" else "")
+            + (f' · by name "{visible(shown_span(as_written(item["span"])))}"' if item["kind"] == "name" else "")
             + (" · link" if item["kind"] == "link" else "")
             + (" · history" if item["history"] else ""))
 
