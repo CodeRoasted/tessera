@@ -406,11 +406,9 @@ def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read. Whose a folder so found is, and the links
     on the way to either, are judged at each call (ADR-draft-32c1f8-13.2.9): an engine can serve the folder already."""
     if kb:
-        if not {"GIT_DIR", "GIT_WORK_TREE"}.isdisjoint(os.environ) or \
-                not any(os.path.lexists(folder / ".git") for folder in (cwd, *cwd.parents)):
-            from ..foundation import walk
+        from ..foundation import walk
 
-            walk.git_tree()  # for the engine: a clone is asked nothing more, and elsewhere git can give a tree of no `.git`
+        walk.git_tree()  # for the engine, which is told it: a `.git` above does not say which tree git gives
         return _knowledge(cwd / kb)
     found = _toplevel(cwd)
     top, git_dir = found if found is not None else (None, None)
