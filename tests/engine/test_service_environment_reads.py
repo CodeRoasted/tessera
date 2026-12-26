@@ -36,6 +36,7 @@ BODIES: dict[tuple[str, str], dict | None] = {
     ("POST", "/v1/citers"): {"address": "DEC-1"},
     ("POST", "/v1/brief"): {"term": "DEC-2", "tree": "worktree"},
     ("POST", "/v1/check"): {"tree": "worktree", "changed": False, "fetched": False, "first": True},
+    ("POST", "/v1/rewritten"): {"was": ["HEAD"], "rewrite": "rebase"},
     ("POST", "/v1/graph"): {"tree": "worktree"},
     ("POST", "/v1/hint"): {"text": "what does DEC-2 say of the zebra?", "tree": "worktree"},
     ("POST", "/v1/session"): {},
