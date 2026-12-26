@@ -1343,11 +1343,16 @@ class Registry:
         """The prefix, then the former prefixes: every prefix an id the tool numbers by may be written in."""
         return (self.prefix, *self.former)
 
+    @kept_property
+    def _read_prefixes(self) -> frozenset[str]:
+        """`prefixes`, to look one up: a Ledger that a stranger writes can record thousands."""
+        return frozenset(self.prefixes)
+
     def id_number(self, text: str) -> int | None:
         """The number `text` states when it is an id of this registry, `<P>-<n>` with P its prefix or a former one
         and n a number without leading zero; else None."""
         prefix, dash, digits = text.rpartition("-")
-        if not dash or prefix not in self.prefixes or digits.startswith("0"):
+        if not dash or prefix not in self._read_prefixes or digits.startswith("0"):
             return None
         return number_of(digits)
 
@@ -1465,15 +1470,15 @@ class Registry:
         `sync` makes it an entry."""
         head, _, name = path.rpartition("/")
         match = DRAFT_NAME.fullmatch(name) if head == ("" if self.at_root else self.path) else None
-        if match is None or match.group("prefix") not in self.prefixes:
+        if match is None or match.group("prefix") not in self._read_prefixes:
             return None
         return self.declared_form(match.group("id"))
 
     def declared_form(self, text: str) -> str:
         """`text`, an id or an address, with a former prefix of this registry read as its declared one (ADR-1.2): the
         map and the moves file are read so, and every name the tool numbers; any other text as it is."""
-        prefix = next((former for former in self.former if text.startswith(f"{former}-")), None)
-        return text if prefix is None else self.prefix + text[len(prefix):]
+        prefix = text.partition("-")[0]
+        return self.prefix + text[len(prefix):] if prefix != text and prefix in self._read_prefixes else text
 
     def entry_path(self, number: int, title: str) -> str:
         """The repository path of entry `number`: the file-name template rendered under the storage path."""
