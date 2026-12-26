@@ -1989,11 +1989,13 @@ def _named_pointers(contents: dict[str, bytes]) -> tuple[str | None, str] | None
     allocator = reg.get("allocator") if isinstance(reg, dict) else None
     branch = project.get("default_branch") if isinstance(project, dict) else None
     remote = allocator.get("remote") if isinstance(allocator, dict) else None
-    if not isinstance(remote, str):
+    if not isinstance(remote, str) or "\0" in remote:  # no process takes it: the finding is the schema's
         return None
     if remote != "":
         return None, remote
-    return (branch, remote) if isinstance(branch, str) else None
+    if not isinstance(branch, str) or "\0" in branch:
+        return None
+    return branch, remote
 
 
 def head_pointers(git: Git) -> tuple[str | None, str] | None:
