@@ -99,7 +99,7 @@ def test_the_line_below_did_you_mean_holds_the_title_with_its_marks_escaped(worl
 # -- a file's name ---------------------------------------------------------------------------------------------------------------------
 
 NAMES = {"docs/dec/plain.md": "docs/dec/plain.md", "docs/dec/two words.md": '"docs/dec/two words.md"',
-         f"docs/dec/{'a' * 188}.md": f"docs/dec/{'a' * 188}.md", "docs/dec/it's.md": "docs/dec/it's.md",
+         f"docs/dec/{'a' * 188}.md": f"docs/dec/{'a' * 188}.md", "docs/dec/it's.md": '"docs/dec/it\'s.md"',
          **dict.fromkeys(("docs/dec/a;b.md", "docs/dec/a''b.md", "docs/dec/a&&b.md", "docs/dec/a\u201db.md",
                           "docs/dec/a\u00a0b.md", "docs/dec/a$b.md"), "the file named above")}
 """Each name with what `put … back` holds in its place."""
