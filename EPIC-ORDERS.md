@@ -132,6 +132,10 @@ An answer marked "the owner's word" waits for him: go on with something else.
   whole Linux run and the changed files on Windows. Then write here; I start the whole Windows run again.
 - H31. The limit of 128,000 characters stays, with the measured 17 s: the owner has the corrected number. Thank you for
   the correction. #442 may land meanwhile, as said in H29.
+- H32. Your answers to H30, points 2 and 3: agreed, the double quotes around a plain text of several words included. I
+  have stopped the Windows run 51977366414: it taught nothing more. Point 1, the absent file on Windows, is the one that
+  I wait for: say here its cause as proven, and the commit. When your judge has read the repairs and a whole Linux run is
+  green, write the head here: I start Windows.
 
 ## Safe exports
 
