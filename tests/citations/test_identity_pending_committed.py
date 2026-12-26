@@ -336,6 +336,26 @@ def test_a_list_of_one_again_keeps_the_question_of_the_commit_that_left_it(world
     still_asked(scene, name, text, commit, "HEAD")
 
 
+def test_a_question_that_both_sides_hold_is_asked_in_their_merge(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """Left by a commit before the two sides part, and answered by neither: they agree on the rows, not on a meaning."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(1, 2, 3))
+    left = scene.commit("New, and a row added")
+    scene.git("switch", "-q", "-c", "side")
+    scene.write("list.md", "Above.\n\n" + bare(1, 2, 3))
+    scene.commit("a line above")
+    scene.git("switch", "-q", "main")
+    scene.write("list.md", bare(1, 2, 3) + "\nBelow.\n")
+    scene.commit("a line below")
+    scene.git("merge", "-q", "--no-ff", "--no-commit", "side")
+    assert [left[:12] in one.message for one in scene.asked("staged")] == [True] * 3
+    scene.git("commit", "-q", "--no-verify", "-m", "merged")
+    assert [left[:12] in one.message for one in scene.asked("HEAD")] == [True] * 3
+    assert not scene.fix()
+
+
 def test_a_question_left_on_a_line_stays_when_its_other_citation_is_edited(world):
     # refs: AC-draft-e3d8c0-1, ADR-6.2
     """`DEC-1.1` is asked about, `DEC-2.1` beside it is not: an edit of the second answers nothing of the first."""
