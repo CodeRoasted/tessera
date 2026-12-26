@@ -44,10 +44,7 @@ def test_a_cited_section_follows_its_document_through_a_change_of_names(world, a
     assert names.errors("default") == [], "the history read from a later commit"
 
 
-@pytest.mark.parametrize("synced", [False, pytest.param(True, marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="the sections of a citation written before the change of names are asked "
-    "about in the merge of a main whose sync has recorded and deleted the lines, which ADR-5.2 says still count"))],
-    ids=["lines-in-the-tree", "recorded"])
+@pytest.mark.parametrize("synced", [False, True], ids=["lines-in-the-tree", "recorded"])
 @pytest.mark.parametrize("act", ["shift", "exchange", "turn"])
 def test_a_branch_that_cited_before_the_change_merges_main_and_has_nothing_to_confirm(world, act, synced):
     # refs: AC-28, ADR-5.2, ADR-6.2
@@ -69,23 +66,50 @@ def test_a_branch_that_cited_before_the_change_merges_main_and_has_nothing_to_co
     assert names.errors("HEAD") == []
 
 
-def test_edited_in_the_same_squash_each_section_asks_for_its_confirmation(world):
-    # refs: AC-28, ADR-5.2, ADR-6.2
-    names = cited(world, "exchange")
+UNTITLED = {name: sectioned(number).split("\n\n", 1)[1] for name, number in OF.items() if number < 7}
+"""The two documents without their first line."""
+
+
+def squashed(world, titles: str, edited: tuple[str, ...], section: str | None = None) -> Names:
+    """An exchange with its lines, then edits of the files `edited` and, with `section`, of that file's section title, all
+    landed in one squash upon a `main` that cites a section of each."""
+    if titles == "untitled":
+        names = Names(world, texts=UNTITLED, registries=SECTIONED, extra=CITED)
+    else:
+        names = cited(world, "exchange")
     changed(names, "exchange")
     names.commit("the exchange")
-    for name in ("old", "other"):
+    for name in edited:
         names.append(name)
-    names.commit("both edited")
+        if titles == "retitled":
+            names.retitle(name)
+    if section is not None:
+        names.write(section, names.text(section).replace("## 1. Rules of", "## 1. Customs of"))
+    names.commit("edited")
     names.land("squash")
-    found = names.errors("default")
-    assert [error["code"] for error in found] == ["E-CITE-IDENTITY"] * 2, found
-    assert {entry for entry in ("DEC-5.1", "DEC-6.1") if any(entry in error["message"] for error in found)} == \
-        {"DEC-5.1", "DEC-6.1"}
+    return names
+
+
+@pytest.mark.parametrize("edited", [("old",), ("other",), ("old", "other")], ids=["one", "the-other", "both"])
+@pytest.mark.parametrize("titles", ["kept", "retitled", "untitled"])
+def test_edited_in_the_same_squash_the_sections_left_alone_ask_nothing(world, titles, edited):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = squashed(world, titles, edited)
+    assert names.errors("default") == []
+    names.recorded()
+    assert names.errors("default") == [], "once recorded"
+
+
+def test_edited_in_the_same_squash_a_section_under_a_new_title_alone_asks_for_its_confirmation(world):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    """DEC-5's document stands at `other.md`."""
+    names = squashed(world, "kept", ("old", "other"), section="other")
+    [error] = names.errors("default")
+    assert error["code"] == "E-CITE-IDENTITY" and "DEC-5.1" in error["message"], error
     names.git("checkout", "-q", "-B", "work")
-    confirmed = world.tessr(names.repo, "fix", "confirm", "DEC-5.1", "DEC-6.1")
+    confirmed = world.tessr(names.repo, "fix", "confirm", "DEC-5.1")
     assert confirmed.code == 0, confirmed.err
-    names.commit("both confirmed")
+    names.commit("confirmed")
     names.lands("squash", ENDS["exchange"])
 
 
@@ -214,6 +238,88 @@ def test_an_exchange_undone_leaves_no_citation_to_confirm(world, undone):
     names.lands("squash", home)
 
 
+# -- cited on a branch, while `main` changes names more than once -----------------------------------------------------------------
+
+LINES = "See DEC-5.1 for the doors.\n\nSee DEC-6.1 for the pairs.\n"
+
+
+def citing_beside(world, synced: bool) -> Names:
+    """`citing` forked from `main` with two citations; then three landings of `main`: the exchange, DEC-6's document moved
+    on, and both documents edited. `tessr sync` runs after each, or never."""
+    names = cited(world, "exchange", "none")
+    names.git("checkout", "-q", "-b", "citing")
+    names.write("docs/plan.md", LINES)
+    names.commit("two lines that cite")
+
+    def moved_on() -> None:
+        names.untyped(6)
+        names.renamed([("old", "third")])
+        names.run(relinked)
+
+    relinked = f"tessr relink DEC-6 {at('third')}"
+    for act in (lambda: changed(names, "exchange"), moved_on,
+                lambda: [names.append("third"), names.append("other"), names.git("add", "-A")]):
+        names.git("checkout", "-q", "-B", "work", "main")
+        act()
+        names.commit("an act")
+        assert names.errors("HEAD") == [], "the premise: each act is answered"
+        names.land("squash")
+        if synced:
+            names.recorded()
+    names.git("checkout", "-q", "citing")
+    return names
+
+
+@pytest.mark.parametrize("synced", [False, True], ids=["never-recorded", "recorded-between"])
+@pytest.mark.parametrize("when", ["before-the-merge", "after-it", "never"])
+def test_after_three_landings_the_merge_asks_nothing_of_a_citation_edited_or_not(world, when, synced):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = citing_beside(world, synced)
+
+    def edits() -> None:
+        names.write("docs/plan.md", LINES.replace("for the doors", "for the doors and the key"))
+        names.commit("one of the two lines edited")
+
+    if when == "before-the-merge":
+        edits()
+    names.git("merge", "-q", "--no-edit", "main")
+    if when == "after-it":
+        edits()
+    assert names.errors("HEAD") == []
+    names.git("checkout", "-q", "main")
+    names.git("merge", "-q", "--ff-only", "citing")
+    assert names.errors("default") == [], "landed"
+
+
+def test_the_answer_of_a_merge_stays_once_sync_has_moved_the_ledger_under_the_same_commit(world):
+    # refs: AC-28, ADR-6.2
+    """What `check` kept of the merge's history was read under an older record."""
+    names = citing_beside(world, False)
+    names.git("merge", "-q", "--no-edit", "main")
+    before, tip = names.errors("HEAD"), names.git("rev-parse", "HEAD")
+    row = names.row(5)
+    names.git("checkout", "-q", "main")
+    names.service.sync()
+    names.git("checkout", "-q", "-f", "citing")
+    assert names.row(5) != row and names.git("rev-parse", "HEAD") == tip, "the premise: the Ledger alone moved"
+    assert (before, names.errors("HEAD")) == ([], [])
+
+
+def test_a_cut_history_gives_no_verdict_on_a_merge_of_changed_names_and_the_whole_one_gives_none_to_confirm(world, tmp_path):
+    # refs: AC-28, ADR-6.2
+    names = citing_beside(world, True)
+    names.git("merge", "-q", "--no-edit", "main")
+    cut = tmp_path / "cut"
+    world.git(tmp_path, "clone", "-q", "--depth", "2", "--branch", "citing", names.repo.as_uri(), str(cut))
+    world.clones.append(cut)
+    world.git(cut, "fetch", "-q", "origin", "refs/tessera/*:refs/tessera/*")
+    told = world.tessr(cut, "check", "--tree", "HEAD", "--json")
+    assert told.code != 0 and {error["code"] for error in told.json()["errors"]} == {"E-CHECK-SHALLOW"}, told.out
+    world.git(cut, "fetch", "-q", "--unshallow", "origin", "main:main")
+    told = world.tessr(cut, "check", "--tree", "HEAD", "--json")
+    assert (told.code, told.json()["errors"]) == (0, []), told.out
+
+
 # -- then a list that shifts: one answer, whatever git operation brings the citation ------------------------------------------
 
 ITEMS = {5: ["Shut the doors.", "Hand over the key.", "Call the porter."],
@@ -243,14 +349,8 @@ def brought(names: Names, how: str) -> list[tuple[str, str, str]]:
     return sorted((error["code"], error["expected"], error["found"]) for error in answer["errors"])
 
 
-IN_THE_MERGE = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "the merge compares the citation with the document that took its file's name: check says that DEC-5.2 cites a section "
-    "of DEC-6's document, and asks about both citations; a rebase and a squash answer right"))
-
-
 @pytest.mark.parametrize("renamed, how", [
-    *((False, how) for how in ("merge", "rebase", "squash")),
-    pytest.param(True, "merge", marks=IN_THE_MERGE), (True, "rebase"), (True, "squash")])
+    (renamed, how) for renamed in (False, True) for how in ("merge", "rebase", "squash")])
 @pytest.mark.parametrize("shape", SHAPES)
 @pytest.mark.parametrize("where", ["branch", "main"])
 def test_a_list_that_shifts_after_an_exchange_moves_the_citation_from_before_both(world, where, shape, renamed, how):
@@ -275,3 +375,27 @@ def test_a_list_that_shifts_after_an_exchange_moves_the_citation_from_before_bot
     names.write("other" if renamed else "old", numbered(5, ["Knock first.", *ITEMS[5]], shape))
     names.commit("a new first item")
     assert brought(names, how) == [("E-CITE-STALE", "DEC-5.3", "DEC-5.2")]
+
+
+@pytest.mark.parametrize("renamed", [False, True], ids=["no-exchange", "exchange"])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_of_two_citations_the_one_written_again_after_the_merge_is_the_authors_and_the_other_is_stale(world, shape, renamed):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = Names(world, texts={name: numbered(number, ITEMS[number], shape) for name, number in OF.items()
+                                if number in ITEMS}, registries=SHAPES[shape])
+    names.git("checkout", "-q", "-b", "citing")
+    names.write("docs/plan.md", "First, see DEC-5.2.\n\nThen, see DEC-5.2 again.\n")
+    names.commit("two lines that cite one item")
+    names.git("checkout", "-q", "main")
+    if renamed:
+        changed(names, "exchange")
+        names.commit("the exchange, with its lines")
+    names.write("other" if renamed else "old", numbered(5, ["Knock first.", *ITEMS[5]], shape))
+    names.commit("a new first item")
+    names.git("checkout", "-q", "citing")
+    names.git("merge", "-q", "--no-edit", "main")
+    names.write("docs/plan.md", "First, see DEC-5.3.\n\nThen, see DEC-5.2 again.\n")
+    names.commit("one of the two citations written again")
+    [error] = names.errors("HEAD")
+    assert (error["code"], error["expected"], error["found"], error["location"].split(":")[:2]) == (
+        "E-CITE-STALE", "DEC-5.3", "DEC-5.2", ["docs/plan.md", "3"]), error
