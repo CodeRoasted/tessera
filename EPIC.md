@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 04:55 UTC; read it every 30 minutes)
+Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 04:57 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -63,6 +63,11 @@ history shows that one section ever stood at that address. The smallest of three
     of one document, and that epic makes every reader linear in this same release. It lands before us, and our last run
     is made on a tree that holds it.
 
+13. **A limit that leaves macOS and Windows open is refused** (order F6): the read stays bounded by our own code, in 938
+    lines. One fresh subagent who has not seen it tries a shorter form for an hour on `epic/foreign-citations--short`:
+    one path of one commit at a time, earlier paths from the Ledger alone, unproved where it does not say. It is taken
+    only if it holds the tests with half the lines and refuses few more right rewrites.
+
 ## Changes outside this epic's files
 
 As of `epic/foreign-citations--build` 8b8ee42f, against main 805541ad. Our own file is `citations/foreign_history.py`, 722
@@ -108,13 +113,7 @@ that size is near the bound.
 
 ## Questions for the owner
 
-Questions 1 to 5 were answered by the orders F1 to F5.
-
-6. **Is the read worth 938 lines?** `citations/foreign_history.py` was 722 lines before its memory was bounded. A project
-   under 1 KB could make git take over 5 GB. The module now compares the folder lists by itself, so that each git holds
-   one object at a time, on Linux, macOS and Windows alike: 4 MB in the same attack. The other way is a limit of memory
-   on git's process: about 100 lines fewer, but it exists on Linux alone, and macOS and Windows would keep the hole, a
-   limit of security. **Recommendation: keep the longer code.** It stops nothing: the judges read it as it stands.
+None open. Questions 1 to 6 were answered by the orders F1 to F6.
 
 ## The second judges on 8b8ee42f: refused
 
