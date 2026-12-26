@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H25 and A7
+Orders read: up to H26 and A7
 
 # Epic: hostile files, for dev7
 
@@ -80,13 +80,7 @@ documents.
    - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
      list counts as one that cannot be read.
 
-2. **A damaged record of the index at the start of a Ledger.** Where Tessera's own record of an old file is damaged, the
-   start of a Ledger takes that file for one that nobody can read, refuses, and offers to move the horizon past it, which
-   frees the numbers that it states. The refusal and the horizon's line both warn of that. The repair is built
-   (`--unread-4`, b6c27297), 69 lines in five files of the core, with a red test, and no judge has read it.
-   Recommendation: after the release, since a record must be damaged first and the owner is warned; it stops nothing.
-
-3. **RUL-212 on Windows.** Its sentence says that a found knowledge folder is refused where it belongs neither to the
+2. **RUL-212 on Windows.** Its sentence says that a found knowledge folder is refused where it belongs neither to the
    account nor to root. While piece 8 is held, no owner is asked on Windows; the guides say so, the ruling does not.
    Recommendation: add "on Linux and macOS" to that sentence if piece 8 stays out of the release.
 
@@ -99,6 +93,8 @@ documents.
   `find`, the square of their size. Main has both.
 - A knowledge file named through a relative link, below a folder closed to the account and outside git, is refused as a
   link of a working tree; main reads it. What the system does not tell counts as a tree.
+- A damaged record of the index at the start of a Ledger: Tessera refuses and offers to move the horizon past a sound old
+  file, with a warning; the repair is on `--unread-4`, not judged (H26).
 - Six leftovers of piece 2 are built and pushed on `--unread-4`, not run whole, not judged: a control character in a
   value of the configuration; the advice on an Entry whose history could not be read; no index deleted for an older
   version that fails; an old citation of a heading past 255 characters, told so and offered the cut address; `adopt
