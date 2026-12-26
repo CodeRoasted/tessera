@@ -17674,6 +17674,10 @@ And:
   line cites them all. On a line `Gate, Gate`, the first item of `lines` has the line in `text`, and the second has
   `text` null and `same_as` the line and column of the first. It is so in the act without `--plan`, and in `tessr retire
   --name` with and without `--release`. What each prints without `--json` is as before.
+- The same bound holds that of `tessr setup validate --worktree --json` where as many registries as fill the
+  configuration declare one path, and where they list one file in `include`. Of three on `docs/adr`, `a`, `b` and `c`,
+  the findings are two, at the path of `b` and at that of `c`, each naming `a`. A fourth inside `docs/adr` adds one,
+  which names `a`.
 - With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
   `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
   1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
@@ -17705,7 +17709,16 @@ brief ADR-1` exits 0 unless the clause says otherwise.
   `E-MOVES-LINE` at the line.
 - A counter commit pushed by hand whose `counter`, entries or granted numbers hold `N`: `tessr system fetch` answers as
   for any commit that is not a Tessera Ledger commit, and the clone's High-water mark stays. `check`, `brief` and `mint`
-  in that Registry then exit 1 with `E-ALLOC-REGRESSION`.
+  in that Registry then exit 1 with `E-ALLOC-REGRESSION`. So it is with a file of that commit that holds the byte 0xFF,
+  and with one signed by a person at 253402300800, the first second of the year 10000.
+- **Below a sound head**, the same bytes and the same date in an older commit of the Ledger stop nothing: `check`,
+  `brief`, `status`, `mint` and `retire --plan` answer, with U+FFFD for the byte, and no signer or day for that commit.
+- With that byte in the `prefix` of the floor of `ADR`, `check` and `brief` answer, and `mint` in that Registry exits 1
+  with `E-ALLOC-REGRESSION` at the floor's ref. With it in the `start` of a clear's witness, `check` is refused
+  `E-CHECK-START`.
+- **The date of another commit.** With 253402300800, then `N`, as the committer's date of the Default branch's tip, and
+  of the commit that added `ADR-1`, `check`, `status`, `mint`, the first grant of a Registry and `tessr system graph`
+  answer as with 1970-01-01.
 - An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
