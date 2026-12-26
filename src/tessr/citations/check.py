@@ -4300,8 +4300,9 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
 
     def meaning(final: str) -> tuple[str, str]:
         parsed = grammar.parse(final)
-        registry = next(registry for registry in state.registries.values() if registry.prefix == parsed.prefix)
-        under = ledger.granted_under(git, heads[registry.key].commit, {parsed.number}).get(parsed.number)
+        registry = next((registry for registry in state.registries.values() if registry.prefix == parsed.prefix), None)
+        head = heads.get(registry.key) if registry is not None else None
+        under = ledger.granted_under(git, head.commit, {parsed.number}).get(parsed.number) if head is not None else None
         if not under:
             return final, final
         otherwise = f"the document of {final}"

@@ -71,9 +71,11 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+from functools import cached_property
 from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
+from ..documents.address import parse as parse_address
 from ..foundation.errors import TesseraError, fail, literal, operand
 from ..foundation.gitio import END_OF_OPTIONS, Git, failed, named_lines, remembered
 from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_IDENTITY_PREFIX, FETCHED_PREFIX,
@@ -361,12 +363,12 @@ class LedgerHead:
     stated: tuple[DraftState, ...] = ()
     """The drafts of the judged tree whose Provisional id a line of `drafts` holds (ADR-2.2)."""
 
-    @property
+    @cached_property
     def giving(self) -> tuple[DraftPair, ...]:
         """The lines of `drafts` that give a number: each but those whose number the Ledger released, which names no document
-        (ADR-13.2)."""
-        released = {row.number for row in self.rows if row.state == RELEASED}
-        return tuple(pair for pair in self.drafts if int(pair[1].rpartition("-")[2]) not in released) if released else self.drafts
+        (ADR-13.2), and those whose second field is no id, which a push can hold and `parse_map` lets pass."""
+        without = {None, *(row.number for row in self.rows if row.state == RELEASED)}
+        return tuple(pair for pair in self.drafts if number_given(pair[1]) not in without)
 
     @property
     def binds_names(self) -> bool:
@@ -460,6 +462,12 @@ def parse_map(data: bytes) -> tuple[DraftPair, ...] | None:
             return None
         drafts.append((parts[1], parts[2]))
     return tuple(drafts)
+
+
+def number_given(final: str) -> int | None:
+    """The number of the id `final`, a `map` line's second field; None where it is no id."""
+    parsed = parse_address(final)
+    return parsed.number if parsed is not None and not parsed.segments else None
 
 
 def superseded_text(records: Superseded) -> bytes:

@@ -391,7 +391,7 @@ def relink_refused(line: int, entry_id: str, held: str, path: str) -> Diagnostic
 def relink_conflict_next(entry_id: str) -> str:
     """The `next:` of a `relink` conflict of `entry_id`, and of every finding of that entry or of a file a conflicting
     line names while it stands (ADR-5.2): keep one line, never `tessr relink`, which would write a third."""
-    return f"keep the one line that says where {entry_id} is: {MOVES_NEXT}"
+    return f"keep the one line that says where {in_next(entry_id, 'the Entry named above')} is: {MOVES_NEXT}"
 
 
 def released_refused(line: int, source: str, target: str) -> Diagnostic:

@@ -10,7 +10,7 @@ import os
 import pytest
 
 from support.rewritten import REGISTRIES
-from support.strangers import KINDS, MARK, ORDER, WRITTEN, loose, unprinted
+from support.strangers import KINDS, MARK, ORDER, WRITTEN, amended, loose, unprinted
 from support.world import World, local_repo_with, run_bounded, write_lf
 
 GLOBAL = """
@@ -152,6 +152,46 @@ def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(wor
                              (("ledger", "purge"), ()), (("ledger", "purge"), ("--plan",)), (("ledger", "reset"), ("--plan",)),
                              (("ledger", "purge"), ("--confirm", name, "--digest", "0" * 16)),
                              (("ledger", "purge"), ("--confirm", "another", "--digest", "0" * 16))))), 20)
+
+
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(world, repo, text):
+    # refs: AC-draft-f3c4e1-1, AC-610, ADR-26.2.24.14
+    """And it stops nothing that the same Ledger with a prefix of the usual kind does not: a push that is odd is no lock."""
+    commands = (("check",), ("status",), ("brief", ID), ("setup", "converge", "--plan"), ("mint", "dec", "Another", "--plan"),
+                ("ledger", "purge", "gone", "--plan"), ("system", "fetch"))
+    commit, codes = world.git(repo, "rev-parse", "refs/tessera/alloc/dec"), []
+    for prefix in ("GONE", text):
+        commit = amended(world, repo, commit, registry="gone\n", prefixes=f"{prefix}\n")
+        world.git(repo, "update-ref", "refs/tessera/alloc/gone", commit)
+        codes.append([world.tessr(repo, *argv).code for argv in commands])
+    assert codes[0] == codes[1] and codes[0][:3] == [0, 0, 0], codes
+    judged(world, repo, (*commands, ("setup", "converge"), ("mint", "dec", "Another")), 4)
+
+
+@pytest.mark.parametrize("finals", [("{}",), ("{}-1", "{}-2")], ids=["one", "two"])
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_the_ids_that_a_pushed_ledger_gives_a_draft_is_a_word_of_a_next_and_none_stops_a_check(world, text, finals):
+    # refs: AC-draft-f3c4e1-1, ADR-2.2, ADR-26.2.24.14
+    """The Ledger's `map`, whose second field is asked nothing: a page that cites the Provisional id reads it."""
+    draft = "DEC-" + "draft-0a1b2c-1"
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 First\n", "notes.md": f"# Notes\n\nSee {draft}.\n"}, REGISTRIES,
+                           adopt=("docs/dec",))
+    ref = "refs/tessera/alloc/dec"
+    world.git(repo, "update-ref", ref, amended(world, repo, world.git(repo, "rev-parse", ref),
+                                               map="".join(f"draft\t{draft}\t{final.format(text)}\n" for final in finals)))
+    assert world.tessr(repo, "check").code in (0, 1)
+    judged(world, repo, (("check",), ("status",), ("brief", draft)), 2)
+
+
+@pytest.mark.parametrize("text", WRITTEN[:4] + (ORDER,), ids=(*KINDS[:4], "order"))
+def test_no_word_of_two_lines_of_the_moves_file_that_conflict_is_a_word_of_a_next(world, repo, text):
+    # refs: AC-draft-f3c4e1-1, AC-28, ADR-26.2.24.14
+    write_lf(repo / ".tessera/moves", "".join(f"{line}\n" for line in (
+        f"relink\t{text}\tdocs/dec/DEC-1.md", f"relink\t{text}\tdocs/dec/a.md", f"retire\t{text}\t1", f"retire\t{text}\t1\tDEC-1",
+        f"section\t{text}\tA\tDEC-1.2\tA\t{BODY}", f"section\t{text}\tA\tDEC-1.3\tA\t{BODY}", f"released\t{text}\tDEC-1",
+        f"released\t{text}\tDEC-2", f"draft\t{text}\tdocs/dec/x.md", f"draft\t{text}\tdocs/dec/y.md")))
+    judged(world, repo, (("check",), ("status",), ("fix", "--plan"), ("sync",)), 6)
 
 
 @pytest.mark.parametrize("line, wrong", [('prefix = "DEC"', 'prefix = ["DEC"]'), ('prefix = "DEC"', "prefix = { a = 1 }")],

@@ -49,6 +49,15 @@ def title_in_next(title: str, otherwise: str) -> str:
 def in_next(text: str, otherwise: str, form=None) -> str:
     return text
 
+def pattern_in_next(shown: str, literals: list, otherwise: str) -> str:
+    return shown
+
+class Blank(str):
+    pass
+
+def command(verb: str, operands: list, *options: str) -> str:
+    return verb
+
 def literal(text: str) -> str:
     return text
 
@@ -66,7 +75,7 @@ class Diagnostic:
 def fail(code, location, message, expected, found, next_action, path=None):
     return Diagnostic(code, location, message, expected, found, next_action)
 '''
-OPENING = "from .foundation.errors import Diagnostic, fail, in_next, literal, operand, title_in_next\n"
+OPENING = "from .foundation.errors import Blank, Diagnostic, command, fail, in_next, literal, operand, pattern_in_next, title_in_next\n"
 REFUSED = {
     "alone": ('def f(key: str):\n    return fail("E", "a", "b", "c", "d", f"remove {key} from it")\n', 3, "key"),
     "joined": ('def f(paths):\n    return fail("E", "a", "b", "c", "d", "read " + ", ".join(path for path in paths))\n', 3, "path"),
@@ -98,6 +107,18 @@ REFUSED = {
                               'def f(rule):\n    return Finding("E", f"add {rule.title}")\n', 8, "rule.title"),
     "in-a-line-that-is-printed": ('def f(path: str):\n    print(f"  next: {path}")\n', 3, "path"),
     "in-a-line-that-is-joined": ('def f(path: str):\n    return "tessr: odd\\n  next: " + path\n', 3, "path"),
+    "in-a-line-after-words-of-ours": ('def f(title: str, count: int):\n    print(f"  next: if you meant {count} or {title}: go")\n', 3,
+                                      "title"),
+    "in-a-line-that-is-written": ('def f(stderr, title: str):\n    stderr.write("odd\\n  next: read " + title + "\\n")\n', 3, "title"),
+    "as-the-other-words-of-a-helper": ('def f(name: str):\n    return {"next": f"remove {in_next(name, name)}"}\n', 3, "name"),
+    "in-a-pattern-with-no-text": ('def f(name: str):\n    return {"next": f"write {pattern_in_next(name, [], \'it\')}"}\n', 3,
+                                  "pattern_in_next(name, [], 'it')"),
+    "in-a-blank-of-a-command": ('def f(name: str):\n    return {"next": command("tessr brief", [Blank(name)])}\n', 3, "name"),
+    "in-two-loops-of-one-name": ('def f(names):\n    said = [(name, 1) for name in names]\n'
+                                 '    return {"next": "; or ".join(f"read {name}" for name, _ in said)}\n', 4, "name"),
+    "in-a-template": ('WORDS = "remove {name}"\n\ndef f(name: str):\n    return {"next": WORDS.format(name=name)}\n', 5, "name"),
+    "in-the-place-of-a-word": ('WORDS = "remove {path}"\n\ndef f(path: str):\n    return {"next": WORDS.replace("{path}", path)}\n', 5,
+                               "path"),
     "in-a-form": ('def f(path: str):\n    return {"next": "remove %s" % path}\n', 3, "path"),
     "set-in-an-answer": ('def f(said, path: str):\n    said["next"] = f"remove {path}"\n', 3, "path"),
     "in-an-update": ('def f(said, path: str):\n    said.update(next=f"remove {path}")\n', 3, "path"),
@@ -118,6 +139,7 @@ PASSED = {
                          '    for name in rows:\n        out.append(name)\n    return out\n',
     "appended": 'def f(paths):\n    said = []\n    for path in paths:\n        said.append(operand(path))\n'
                 '    return {"next": f"add {said[0]} and {said[-1]}"}\n',
+    "in-the-line-before": 'def f(path: str):\n    print(f"  next: run tessr check\\n{path} is odd")\n',
     "in-a-message": 'def f(path: str):\n    return fail("E", path, f"{path} is odd", "c", f"{path}", "run tessr check")\n'}
 
 

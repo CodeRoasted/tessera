@@ -24,8 +24,7 @@ CLOSED = listed("""
 EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
- @ citations/check.py: renamed_key = key; declaration_parts = keys; behind_relocation = keys; removal_errors =
-   head.prefixes[-1]; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
+ @ citations/check.py: renamed_key = key; _reused_next = key; declaration_parts = keys; behind_relocation = keys; offered = registry.key; committed_route = key; in_flight_route = key; _revived = registry.key;
    count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
    key; scope_error = citation.scope
  @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
@@ -41,7 +40,6 @@ EXEMPTIONS = {
    item['prefix'] | item['registry']; _form_next = proposed.key; _unmixed = change.relocates | change.reforms;
    _restore = key
  @ foundation/wire.py: level_next = behind['registry']
- @ kb/merge.py: rename_key = part.piece.scope
  @ kb/policy.py: read = match['prefix']
  @ recovery/purge.py: _remote = request.registry; plan = key; route = key | prefix; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
@@ -50,33 +48,32 @@ EXEMPTIONS = {
    registry.key; foreign_next = registry.key; off_template_error = registry.key; _renaming = registry.prefix
  @ registries/allocator.py: floor_refusal = name | prefix; _partial_next = registry
  @ registries/converge.py: _scan_files = registry.key; reused_error = registry.key; prefix_error = key | prefix;
-   check_unaccepted = head.prefixes[-1]; require_word = key; _ledger_actions = key
+   require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
  @ registries/ledger.py: ledger_ref = registry; foreign_head = registry; undo_first = key; floor_ref = prefix
 """),
     "an id, an Address or a part of one, or a day: its grammar holds letters, digits, `-` and `.`":
         listed("""
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
-   width_error = segments; next = address | self.entry_id | self.successor; _section_error = citation.address;
-   from_error = entry_id; former_error = new | address; draft_error = citation.address[len(head):]; named_by_number =
+   width_error = segments; next = address | self.entry_id; _section_error = citation.address;
+   from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final; named_by_number =
    successor
  @ citations/identity.py: _broken = address; _before_boundary = address
- @ citations/released.py: choice_next = address | new_id; _adoption = entry.entry_id
+ @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
- @ citations/rewritten.py: next = self.finding.expected | self.address
+ @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address
  @ citations/scopes.py: _newer = citation.written; section_move = end.address; foreign_named_by_number = successor
  @ config/detect.py: _form_errors = document.entry_id; propose_form = document.entry_id
  @ documents/forms.py: contradicts = entry_id; _keep_default = label.address
  @ documents/shapes.py: write_one = facts.granted; _sections = facts.entry_id; judge_entry = facts.entry_id;
    _judge_own_texts = entry_id
- @ doors/cli.py: brief_page_text = node['address']
  @ engine/service.py: _draft_source = draft.written; _write_entry = minted.entry_id; _retire = entry_id; retired =
    named.entry_id; _unbound_refusal = found.entry_id; _restored_names = found.entry_id
  @ kb/policy.py: read = match['number']
  @ registries/converge.py: history_number_error = ended
  @ registries/entries.py: pending_next = entry_id; removed_error = entry.entry_id; unbound_error = entry.entry_id
  @ registries/ledger.py: successor = address
- @ registries/moves.py: relink_conflict_next = entry_id; taken_draft = owner_id
+ @ registries/moves.py: taken_draft = owner_id
 """),
     "an object id or a digest, or a ref of Tessera's own that names a declared Registry":
         listed("""
@@ -88,7 +85,7 @@ EXEMPTIONS = {
  @ doors/cli.py: unread_notice = unread['was'][:12]; alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
    passed_lines = head
  @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _as_granting =
-   draft.lacking[0][:12]; _restore = plan['digest']; _unbound_refusal = last.text.strip()[:12]
+   draft.lacking[0][:12]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]
  @ foundation/gitio.py: resolve = remembered((self.reader_key, question), read_commit); _youngest =
    among._searched(written); _searched = found[1].decode('ascii'); _last_known = mark['ledger']; _last_logged =
    entries[-1][0]
@@ -104,9 +101,10 @@ EXEMPTIONS = {
 """),
     "a number, or an id made of one":
         listed("""
+ @ citations/check.py: entry_errors = number
  @ citations/find.py: unmatched = count
  @ config/config.py: validate = node['minimum'] | node['maximum']; _semantic = index; _shape_rules = index
- @ doors/cli.py: brief_page_text = page['next_offset']; passed_lines = run['first'] | run['last']
+ @ doors/cli.py: passed_lines = run['first'] | run['last']
  @ engine/bounds.py: _limits = high | low
  @ engine/kbservice.py: _find_every = count
  @ foundation/gitio.py: _rewritten = unset.first | unset.last
@@ -123,7 +121,7 @@ EXEMPTIONS = {
    PARAGRAPH_SYNTAX
  @ documents/forms.py: missing_label_next = rule.shape; contradicts = node | place
  @ doors/cli.py: location = self.path; _refuse_missing = operands[len(operands) - left] | word; _brief_list =
-   args.listed; _request = args.action; _shape_notice_lines = many; brief_page_text = field
+   args.listed; _request = args.action; _shape_notice_lines = many
  @ doors/mcp.py: usage = properties[prop]['description']; _schema_failure = prop; _call = params.get('name')
  @ engine/bounds.py: _limits = key
  @ engine/engine.py: _booleans = name; _side_effect = progress.verb; _internal_payload = progress.verb
@@ -181,6 +179,19 @@ EXEMPTIONS = {
     "the words of the message, which the next line takes only where there is no title":
         listed("""
  @ documents/shapes.py: _judge_own_texts = literal(title)
+"""),
+    "the words `number <n>`, which stand there where a Ledger records no prefix; a helper writes the id of any other":
+        listed("""
+ @ citations/check.py: removal_errors = head.prefixes[-1]
+ @ registries/converge.py: check_unaccepted = head.prefixes[-1]
+"""),
+    "the name of a pack that git made in this clone":
+        listed("""
+ @ foundation/repair.py: pack_line = name
+"""),
+    "the finding's message, which the door writes after its next line, on the one line that it has":
+        listed("""
+ @ doors/mcp.py: refused_start = first['message']
 """),
     "the painter of a line of the client, and the escape of a character, which the reader takes for a `next` by their names":
         listed("""
