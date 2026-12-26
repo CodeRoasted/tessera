@@ -1089,7 +1089,8 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 [{"path", "line", "column", "from", "to"}], "relinks": [{"id", "path"}], "landing": [{"address", "location", "kind",
 "line"}], "moves", "removed", "acts": [{"registry",
 "line"}], "refused", "deleted_lines": [{"id", "path"} | {"line"}], "next", "fetch", "configuration"}`. It adds `"known":
-[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before.
+[{"adopt", "id", "path"}]` when the tree drafts an adoption that a clone validated before, and `"waiting": ["<id>"]` when
+a move waits.
 
 | Field | Holds |
 |---|---|
@@ -1099,6 +1100,7 @@ The answer is `{"mappings": [{"provisional", "adopt", "id", "number", "path", "r
 | `"relinks"` | the `relink` lines sync writes on a branch (UGD-9) |
 | `"landing"` | the `confirm` and `section` lines sync writes on a branch for its landing, one per Citation that needs one, `"location"` its citing line and `"kind"` `confirm` or `section` (UGD-8.3.4) |
 | `"moves"` | `[{"id", "from", "to"}]`, the moves and the `relink` lines of the Default branch it records |
+| `"waiting"` | the ids of the entries whose move on the Default branch is not recorded and waits for a file name in UTF-8; absent when there is none |
 | `"acts"` | the drafted acts of the Default branch it recorded, in order (UGD-3) |
 | `"refused"` | the findings that kept a Registry's acts unrecorded, as the plan's |
 | `"deleted_lines"` | the recorded `relink` lines it deleted from the working tree; a `{"line"}` item is a drafted line it deleted, then inert |
@@ -1112,7 +1114,7 @@ With `"plan": true`, nothing is written. The answer lists every write of the app
 "id", "path"}], "gaps": [{"registry", "prefix", "from", "to"}], "relinks", "landing", "acts", "refused", "moves",
 "removed", "deleted_lines", "rewrites", "days": [{"draft", "name", "day", "path", "line"}], "links", "stale", "heads",
 "above": [{"registry", "path", "count"}], "claim", "digest", "fetch", "configuration"}`. It adds `"bound": [{"path",
-"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"`, as an applied sync does.
+"row", "id", "number", "names": [{"name"}]}]` when it would bind a name, and `"known"` and `"waiting"`, as an applied sync does.
 
 | Field | Holds |
 |---|---|

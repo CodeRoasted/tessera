@@ -7875,9 +7875,9 @@ at the commit:
   section 1, the inline link, the reference definition, the Citation in `ADR-1.2`, the successor hop of `ADR-3`, and
   the Citation of `JOB-2`; the word `Vault` is not listed;
 - **`remove`**: both `ADR-2` Citation tokens and the `JOB-2` one stay as written; the inline link is `the plan`; the
-  reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
-  `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
-  citation is gone;
+  reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of `citations.jsonl`
+  has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`, and (decided, not built) its line and its `resolve`
+  then hold no such key, as those of an Entry with no successor; the word `Vault` stays and its citation is gone;
 - **`allow`**: `citations.jsonl` keeps every `address` and `name` citation to `ADR-2`, `JOB-2` and `WORD-2`, and
   `nodes.jsonl` holds a card for each target, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes`
   and `text_bytes` null or 0, and no section of any; (decided, not built) `ADR-1`'s text is the one `remove` serves, no
@@ -17685,7 +17685,8 @@ the withheld things alone, each form below written at each place below gives equ
 - **A page of one word** whose tail takes its folder in, `priv/notes` for a withheld `docs/priv/notes.md` beside a shown
   `docs/pub/notes.md`: `priv/notes` and `priv\notes` in a sentence are refused, and `priv-notes` exports.
 - **Both slugs of a title**: for a withheld section titled `Décision d'achat`, `#decision-d-achat`, `#décision-dachat`
-  and `#décision-dachat-1` are refused under every policy; for a withheld Entry so titled, both slugs are, under
+  and `#décision-dachat-1` are refused under every policy, and for one headed `## 2. Hidden terms`, `#hidden-terms` and
+  `#2-hidden-terms`, unless a shown heading has that anchor; for a withheld Entry so titled, both slugs are, under
   `redact`.
 - **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
   in a sentence is refused, and `docs/notes.md` and `release-notes.md` export. A withheld `docs/priv/plan.md` beside a
@@ -17693,6 +17694,21 @@ the withheld things alone, each form below written at each place below gives equ
   `docs/adr/draft-001-acquire-initech.md` is refused under every policy, in the group `name`, and exports once that
   Entry is excluded or its file renamed. A withheld `release-notes.md` at the root beside a shown
   `docs/release-notes.md` exports.
+- **A longer shown thing shields only where it is written whole.**
+  - Under every policy, with `docs/security/audit.md` withheld and `docs/guide/security-audit.md` shown,
+    `docs/security/audit.md` in a code span, as the end of an `https` URL and as `<a href="../security/audit.md">` is
+    refused; `docs/guide/security-audit.md`, `docs\guide\security-audit.md` and `security-**audit**.md` export.
+  - Under `redact`, with the title `Acquire Initech` withheld and the name `Acquire Initech Board` shown,
+    `We will Acquire Initech. Board members agree.` is refused. With the name `Falcon Wing` withheld and
+    `Falcon Wing Team` shown, `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` are
+    refused; `Falcon *Wing* Team`, `` `Falcon Wing` Team ``, the name over two lines, and over two lines of a quote,
+    export.
+- **Each string is read, whatever another holds.** Under `history = true`, the reason `Replaced by PRIV-1` is refused
+  under `redact` where the text of its Entry holds `PRIV-12`, and so is the name `Falcon Wing` in a reason where that
+  text holds `Falcon Wing Team`; under every policy, so is `notes.md` in a reason where it holds `release-notes.md`.
+- **Any text is read, in a time that grows with its length.** No text ends the export in a traceback, `&#`, 5 000 digits
+  and `;` among them. A text of 200 KB of `&amp;amp;amp;…` or of `%2525…` is read in under 2 s, and one of twice that
+  length in about twice the time.
 - **What exports**:
   - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`, or the
     root's; `rulings` in a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where
@@ -17715,17 +17731,24 @@ the withheld things alone, each form below written at each place below gives equ
 - **What the plan names and does not refuse.** Under `redact`, with the withheld titles `Wedgewood` and
   `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
   once with its Address and its count, 2 and 1, and under `--json` in `unrefused`; a line that holds `Acquire Initech`
-  too is not counted, and the export exits 0 where no place is refused. Under another policy the list is empty.
+  too is not counted, and the export exits 0 where no place is refused. So is `PRIV-1`, its `title` `null`, with the
+  count of the lines that hold `PRIV-1a`, `PRIV-1st`, `PRIV-001b` or `aPRIV-1`, in code or not, and of none that holds
+  `PRIV-12`, `priv-1a`, `lib::PRIV-1a` or, of a shown Registry of prefix `XPRIV`, `XPRIV-1`. Under another policy the
+  list is empty.
 - **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints, under
   `notice[export]`, that no policy hides what a text says in its own words, and under `redact` that list with its
-  counts. Where the list holds a title, with standard input and output on a terminal, it then asks
-  `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another word, an empty line or the end of
-  the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written, neither the archive nor its manifest.
-  Under `block`, `remove` and `allow`, and under `redact` with an empty list, it asks nothing at a terminal and writes.
-  With either one no terminal it asks nothing, prints the same to standard error, standard output holding the record
-  alone, and writes. With `--json`, at a terminal too, it asks nothing, and the record holds `notice` and `unrefused`,
-  an empty list where no title was seen. An export that is refused, `--plan`, and a view that withholds nothing print no
-  such sentence and ask nothing, and the record of the last holds neither key.
+  counts, under `withheld titles and addresses the text may still show:`, as `  PRIV-3  Wedgewood  2 lines` and
+  `  PRIV-1  with a letter joined to it  1 line`. Where the list is not empty, with standard input and output on a
+  terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or `yes` it writes and exits 0; on `n`, another word, an
+  empty line or the end of the input it exits 1, `E-KB-CONFIRM`, and on an interrupt 130, no file written, neither the
+  archive nor its manifest. Under `block`, `remove` and `allow`, and under `redact` with an empty list, it asks nothing
+  at a terminal and writes. With either one no terminal it asks nothing, prints the same to standard error, standard
+  output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and the record holds
+  `notice` and `unrefused`, an empty list where nothing was seen. An export that is refused, `--plan`, and a view that
+  withholds nothing print no such sentence and ask nothing, and the record of the last holds neither key.
+- **A declared name is no line to rewrite.** Under `redact`, `acquire-initech`, the slug of a withheld title, in the
+  shown declared name `acquire-initech board` is listed once under `name`, its `field` `names`, its `path` and `line`
+  `null`, and no place names the line of its row.
 - **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
   `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
   and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each
@@ -17764,7 +17787,10 @@ On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with
   without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
 - **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`, whose `next:` says to give
   the title in UTF-8.
-- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`.
+- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`. Where the
+  file so named is outside every Registry, `notes\xff.md` holding `See ADR-1.`, and `tessr check` passes the commit, the
+  export writes its file: over a view that withholds nothing, `outside_citers` of `ADR-1` holds the path by its escape
+  as `tessr` prints it, the characters `notes\udcff.md`; over one that withholds something, no member names it.
 - **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
   answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
   `docs/adr/ab.md`, the document is adopted under the next number.
