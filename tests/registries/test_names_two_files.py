@@ -293,3 +293,55 @@ def test_the_commit_hook_withholds_the_file_it_asks_about(world, tmp_path, tree)
     # refs: AC-28, AC-30
     names, *_ = asking(world, tree, registries=REGISTRIES + ADOPTING)
     assert REASON in hooked(world, names, tmp_path)
+
+
+# -- a number that another branch gave ------------------------------------------------------------------------------------
+
+GIVEN = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "once a branch that has not landed gave the new page its number, its text is recorded, the question is asked no more, "
+    "and check offers DEC-5's document its adoption alone"))
+HIDDEN = [("back", "retitled", True), ("back", "kept", True), ("stays", "retitled", False), ("stays", "kept", False),
+          ("moves", "kept", False)]
+
+
+@pytest.mark.parametrize("tree", [pytest.param(tree, marks=GIVEN) if tree in HIDDEN else tree for tree in TREES
+                                  if tree[1] != "untitled"], ids=ids)
+def test_a_page_numbered_by_an_answer_that_has_not_landed_hides_the_question_from_nobody(world, tree):
+    # refs: AC-28, ADR-5.2
+    names, asked, held, own_file = asking(world, tree)
+    names.commit("the two files, with no check")
+    names.land("squash")
+    question(names, asked, held, said_of(tree[1]), "default")
+    names.git("checkout", "-q", "-B", "work", "main")
+    page = held if own_file == asked else asked
+    names.renamed([(page, "spare")])
+    if own_file == asked:
+        names.run(relink(5, own_file))
+    names.run(plan("spare"))
+    names.commit("the page's number, not landed")
+    offered = [error["next"] for error in names.errors("default")]
+    assert plan(own_file) not in offered, offered
+
+
+@pytest.mark.parametrize("given", [False, pytest.param(True, marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="DEC-5 names the new page and DEC-7, given on another branch at that path, "
+    "names DEC-5's document, though its text is the recorded one, and check finds nothing"))],
+    ids=["no-other-branch", "given-there-by-another-branch"])
+def test_a_new_page_at_the_old_name_leaves_the_document_that_main_moved_its_number(world, given):
+    # refs: AC-28, ADR-5.2
+    """`main` renamed `old.md` to `fresh.md`, unedited. A branch writes a new page at `old.md`; another one had moved the
+    document on, and adopted a page of its own at `fresh.md`."""
+    names = Names(world)
+    names.on_main(lambda: names.renamed([("old", "fresh")]))
+    if given:
+        names.git("checkout", "-q", "-b", "another")
+        names.renamed([("fresh", "far")])
+        names.write("fresh", new_text("Tide table"))
+        names.git("add", "-A")
+        names.run(relink(5, "far"))
+        names.run(plan("fresh"))
+        names.commit("the document moved on, and a page at its name")
+    names.git("checkout", "-q", "-B", "work", "main")
+    names.write("old", new_text("Arrivals"))
+    names.git("add", "-A")
+    assert names.errors() != [], names.ends(5, 6, *([7] if given else []))

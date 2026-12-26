@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.exchanged import (ACTS, ENDS, EXCHANGE, SECTIONED, SUBJECTS, Names, at, new_text, relinks, sectioned)
+from support.exchanged import (ACTS, ENDS, EXCHANGE, REGISTRIES, SECTIONED, SUBJECTS, Names, at, document, new_text,
+                               relinks, sectioned)
 
 CITING = "See DEC-5.1 and DEC-6.1.\n"
 CITED = {"docs/plan.md": CITING}
@@ -41,6 +42,31 @@ def test_a_cited_section_follows_its_document_through_a_change_of_names(world, a
     names.lands(how, ENDS[act])
     names.on_main(lambda: names.append("docs/plan.md", "\nA later line.\n"))
     assert names.errors("default") == [], "the history read from a later commit"
+
+
+@pytest.mark.parametrize("synced", [False, pytest.param(True, marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="the sections of a citation written before the change of names are asked "
+    "about in the merge of a main whose sync has recorded and deleted the lines, which ADR-5.2 says still count"))],
+    ids=["lines-in-the-tree", "recorded"])
+@pytest.mark.parametrize("act", ["shift", "exchange", "turn"])
+def test_a_branch_that_cited_before_the_change_merges_main_and_has_nothing_to_confirm(world, act, synced):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = cited(world, act, "none")
+    names.git("checkout", "-q", "-b", "citing")
+    names.write("docs/plan.md", CITING)
+    names.commit("a line that cites two sections")
+    names.git("checkout", "-q", "work")
+    changed(names, act)
+    names.commit("the change of names")
+    names.land("squash")
+    if synced:
+        names.git("checkout", "-q", "main")
+        names.service.sync()
+        names.commit("what sync wrote")
+    assert names.errors("default") == [], "the premise: main is right"
+    names.git("checkout", "-q", "citing")
+    names.git("merge", "-q", "--no-edit", "main")
+    assert names.errors("HEAD") == []
 
 
 def test_edited_in_the_same_squash_each_section_asks_for_its_confirmation(world):
@@ -186,3 +212,66 @@ def test_an_exchange_undone_leaves_no_citation_to_confirm(world, undone):
     names.commit("the exchange undone")
     assert (names.errors("HEAD"), names.ends(5, 6, tree="HEAD")) == ([], home)
     names.lands("squash", home)
+
+
+# -- then a list that shifts: one answer, whatever git operation brings the citation ------------------------------------------
+
+ITEMS = {5: ["Shut the doors.", "Hand over the key.", "Call the porter."],
+         6: ["Work in pairs.", "Rest a day.", "Sign the book."]}
+SHAPES = {"headings": SECTIONED, "items": REGISTRIES}
+
+
+def numbered(number: int, items: list[str], shape: str) -> str:
+    """DEC-`number`'s document, whose sections are `items`: numbered headings, or the items of one list."""
+    parts = [f"## {place}. {item}\n\nSo it is done: {item.lower()}\n" for place, item in enumerate(items, 1)] \
+        if shape == "headings" else ["".join(f"- {item}\n" for item in items)]
+    return f"{document(number)}\n" + "\n".join(parts)
+
+
+def brought(names: Names, how: str) -> list[tuple[str, str, str]]:
+    """`citing` brought to where `main` is, and what `check` finds in the citing file: told of the tip that a rebase or a
+    squash rewrote, as the hooks tell it."""
+    old = names.git("rev-parse", "citing")
+    names.git("checkout", "-q", *(("main",) if how == "squash" else ("citing",)))
+    if how == "squash":
+        names.git("merge", "-q", "--squash", "citing")
+        names.commit("the squash")
+    else:
+        names.git(*{"merge": ("merge", "-q", "--no-edit"), "rebase": ("rebase", "-q")}[how], "main")
+    told = [] if how == "merge" else ["--was", old]
+    answer = names.world.tessr(names.repo, "check", "--tree", "HEAD", *told, "--json").json()
+    return sorted((error["code"], error["expected"], error["found"]) for error in answer["errors"])
+
+
+IN_THE_MERGE = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "the merge compares the citation with the document that took its file's name: check says that DEC-5.2 cites a section "
+    "of DEC-6's document, and asks about both citations; a rebase and a squash answer right"))
+
+
+@pytest.mark.parametrize("renamed, how", [
+    *((False, how) for how in ("merge", "rebase", "squash")),
+    pytest.param(True, "merge", marks=IN_THE_MERGE), (True, "rebase"), (True, "squash")])
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("where", ["branch", "main"])
+def test_a_list_that_shifts_after_an_exchange_moves_the_citation_from_before_both(world, where, shape, renamed, how):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    """DEC-5.2 and DEC-6.1 are cited; `main` exchanges the two files with their lines, then a new item opens DEC-5's list.
+    The one finding is the move of DEC-5.2, as with no exchange: DEC-6.1 is where it was, in DEC-6's document."""
+    texts = {name: numbered(number, ITEMS[number], shape) for name, number in OF.items() if number in ITEMS}
+    names = Names(world, texts=texts, registries=SHAPES[shape])
+
+    def cites() -> None:
+        names.write("docs/plan.md", "See DEC-5.2 and DEC-6.1.\n")
+
+    if where == "main":
+        names.on_main(cites)
+    names.git("checkout", "-q", "-b", "citing")
+    names.write("docs/apart.md", "Apart.\n") if where == "main" else cites()
+    names.commit("work beside main")
+    names.git("checkout", "-q", "main")
+    if renamed:
+        changed(names, "exchange")
+        names.commit("the exchange, with its lines")
+    names.write("other" if renamed else "old", numbered(5, ["Knock first.", *ITEMS[5]], shape))
+    names.commit("a new first item")
+    assert brought(names, how) == [("E-CITE-STALE", "DEC-5.3", "DEC-5.2")]
