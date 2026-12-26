@@ -82,7 +82,7 @@ BLOCK = ("# tessera:begin (registry files whose rows git merges by union)\n"
          "/docs/risks.md merge=union\n"
          "# tessera:end\n")
 """The block `tessr setup converge` writes for `REGISTRIES` (AC-316): one line per table-row file, sorted by path."""
-COMMIT_NEXT = 'git add .gitattributes && git commit -m "Merge registry rows by union" && git push origin main'
+COMMIT_NEXT = 'git add .gitattributes && git commit -m "Merge registry rows by union" -- .gitattributes && git push origin main'
 
 
 def shown(result) -> str:

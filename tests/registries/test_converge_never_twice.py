@@ -539,7 +539,7 @@ def test_ac462_the_first_run_moves_nothing_on_the_remote_and_a_mint_meanwhile_gr
     assert clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=False) == [
         ".tessera/registries.toml"], first.out
     assert then == (
-        'next: git commit -m "Clear Tessera" && git push origin main && tessr setup clear --plan'), first.out
+        'next: git commit -m "Clear Tessera" -- .tessera/registries.toml && git push origin main && tessr setup clear --plan'), first.out
     world.git(a, "commit", "-q", "-m", "Clear Tessera")
     between = world.tessr(a, "setup", "clear", "--plan")
     assert (between.code, between.out.strip()) == (0, "nothing to clear until main declares no registry: the commit "

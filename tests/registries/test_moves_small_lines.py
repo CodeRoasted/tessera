@@ -47,7 +47,8 @@ def test_ac445_a_drafted_restore_ends_with_the_commit_of_its_line_and_the_moves_
     drafted = ok(world.tessr(clone, "ledger", "restore", "DEC-3"), "restore, drafted")
     lines = drafted.out.splitlines()
     assert lines[-2].startswith("drafted in .tessera/moves (not committed): restore\tDEC-3"), drafted.out
-    assert lines[-1] == ('next: git add .tessera/moves && git commit -m "Restore DEC-3" && git push origin main'), \
+    assert lines[-1] == ('next: git add .tessera/moves && git commit -m "Restore DEC-3"'
+                         ' -- .tessera/moves && git push origin main'), \
         drafted.out
     world.git(clone, "add", ".tessera/moves")
     world.git(clone, "commit", "-q", "-m", "Restore DEC-3")

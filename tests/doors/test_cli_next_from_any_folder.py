@@ -61,7 +61,8 @@ def test_a_declaration_made_below_the_top_ends_on_a_line_that_runs_there(world, 
     for name in ("a.md", "b c.md"):
         write_lf(repo / "docs/specs" / name, f"# {name}\n")
     line = printed(ok(world.tessr(repo / "docs", "setup", "declare", "specs", "--prefix", "SPEC"), "declare"))
-    assert line.startswith(f'cd {repo} && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents" '
+    assert line.startswith(f'cd {repo} && git add docs/specs/a.md "docs/specs/b c.md" && git commit -m "Add the documents"'
+                           ' -- docs/specs/a.md "docs/specs/b c.md" '
                            "&& "), line
     assert line.count("cd ") == 1, line
     ran = sh(world, tmp_path, repo / "docs", line)
