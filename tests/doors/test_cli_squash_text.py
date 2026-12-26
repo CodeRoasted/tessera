@@ -274,8 +274,12 @@ def test_the_line_that_keeps_the_text_as_written_makes_the_commit_whatever_the_t
         bench.git("reset", "-q", "--soft", before)
         bench.git(*UNHOOKED, "reset", "-q", "--hard", before)
         bench.git(*UNHOOKED, "merge", "-q", "--squash", "topic")
-        done = bench.pasted(shell, steps[0][-len(KEEP):].encode("utf-8"))
-        assert done.returncode == 0 and all(line in shown(done.stdout + b"\n" + done.stderr) for line in kept(old)), (shell, done)
+        command, words = steps[0][-len(KEEP):].split("; then ")
+        assert words == "commit the squash", steps
+        moved_away = bench.pasted(shell, command.encode("utf-8"))
+        assert moved_away.returncode == 0, (shell, moved_away)
+        done = bench.git("commit", "--no-edit")
+        assert all(line in shown(done) for line in kept(old)), (shell, done)
         assert bench.git("show", f"HEAD:{name}") == CITING.encode("utf-8") and bench.here.at("HEAD~") == before
 
 
