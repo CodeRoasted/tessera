@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | **first of all, and lands alone from main**. Accepted by its judge at 8261381e, with #439; then #441 (dd6027a7) merged with two repairs, which its judge accepts too (253bda60); he names one older line more: repaired at a41adafd, before him since 15:53 UTC; then the whole run. The three commits that land are prepared | `--next-lines` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | **accepted by its judge** at a41adafd. Three commits on main dd6027a7: `--next-lines-land`, 79b97554, the same tree. The whole run is at work: [51971788084](https://github.com/CodeRoasted/tessera/actions/runs/51971788084). Its pull request waits for it | `--next-lines-land` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
@@ -60,6 +60,28 @@ documents.
 - `registries/converge.py`, `registries/trees.py`, `registries/agents.py`: that check, a refusal before a rewrite, the
   true paths of the skills;
 - `recovery/clear.py`, `kb/export.py`, `kb/merge.py`: deletions, `--out` inside the tree, the path printed.
+
+## Page of piece 7, for the owner
+
+**What a user gains.** What Tessera tells people and agents to do next is always Tessera's own words. A title, a file's
+name, a key or an address that somebody else wrote stands there as one bare word, between quotes, or not at all: then
+our words say which one is meant. In a command it is always quoted. A check reads the text that git keeps of a squash
+once and with a limit, and a very large squash is checked in seconds.
+
+**What was proved.** One judge, who wrote none of it, read each version, refused it four times and accepted it at
+a41adafd. Hostile texts were tried in every position of the configuration, in titles, names, ledgers and knowledge
+files. A test reads each place of the source that builds such a line, 1,194 of them, and finds none that forgets the
+rule. Honest use: 312 commands of random histories against main, 308 answers the same to the byte, the four others as the
+rule says; then 46 more, all the same.
+
+**What changes for an honest user.** In a next line, a name of several words, or with a comma or a colon, stands between
+quotes. A title with a dash, longer than 80 characters or with other signs is replaced by words; the message above it
+still shows it.
+
+**What was not proved.** The editor and Windows by hand; clones that use reftable; partial clones.
+
+**First open risk.** The test that reads the source trusts a list of exemptions, each with its reason. Four judges'
+rounds found some of those reasons false. All were read again; a new one must be read as code is.
 
 ## Questions for the owner
 
