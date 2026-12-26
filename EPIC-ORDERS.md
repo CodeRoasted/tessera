@@ -80,6 +80,8 @@ An answer marked "the owner's word" waits for him: go on with something else.
   copies those: a dozen is enough: give me the longest.
 - H23. The limit on one list: your measures are better than my number: 128,000 characters in one list, as you built it. I
   bring that one to the owner; it stays a commit of its own until he answers. Nothing else waits for it.
+- H24. The limit on one list: `include` and `exclude` of one storage counted together, as you recommend; its cost is
+  accepted by me and told to the owner with the rest. Measure the worst once more on a quiet machine, then no more on it.
 
 ## Safe exports
 
