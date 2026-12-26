@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 04:35 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 04:50 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -108,7 +108,13 @@ that size is near the bound.
 
 ## Questions for the owner
 
-None open. Questions 1 to 5 were answered by the orders F1 to F5.
+Questions 1 to 5 were answered by the orders F1 to F5.
+
+6. **Is the read worth 938 lines?** `citations/foreign_history.py` was 722 lines before its memory was bounded. A project
+   under 1 KB could make git take over 5 GB. The module now compares the folder lists by itself, so that each git holds
+   one object at a time, on Linux, macOS and Windows alike: 4 MB in the same attack. The other way is a limit of memory
+   on git's process: about 100 lines fewer, but it exists on Linux alone, and macOS and Windows would keep the hole, a
+   limit of security. **Recommendation: keep the longer code.** It stops nothing: the judges read it as it stands.
 
 ## The second judges on 8b8ee42f: refused
 
@@ -128,8 +134,8 @@ sentences, and the bounds that the builder ends with.
 
 ## Next step
 
-1. Running: the builder (`--build`), who first compares the folder lists in our own code, bounded on every system, since a
-   limit on git's process works on Linux alone; and the tester of the missed versions (`--tests-read`). Then the
-   contract's sentences, and a third pair of fresh judges.
+1. The builder ended (`--build` a0086ae1): each attack under 500 MB, the four families refused, by his own runs. Running:
+   the tester of the missed versions (`--tests-read`), a designer on the sentences the contract owes. Then a third pair of
+   fresh judges.
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
