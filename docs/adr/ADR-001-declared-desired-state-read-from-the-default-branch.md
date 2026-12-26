@@ -56,6 +56,9 @@ about which registries exist, and so about which numbers they own.
 
     A copy whose end a floor or a clear's witness records (ADR-13.2), at its counter or above for each prefix that it
     records, stops only the Registry whose key its ref has, counts for nothing, and its way out is the deletion alone.
+    That record counts only as the start in force reads it (ADR-6.2, ADR-13.2): one whose purge or clear read a commit
+    at or behind that start is not read, so an old copy from before a Horizon holds up its one Registry until it is
+    deleted.
   - *Every read answers as if the ref were absent*: `check`, `resolve` and `brief` judge a declared Registry whose ref
     holds a copy as one whose Ledger is missing (ADR-8.2), and no Citation is judged by a copy. So a push shuts no
     commit hook, and nothing passes that a deleted Ledger would not let pass. `check` gives none of the refusals above.
