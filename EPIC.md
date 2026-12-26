@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H21 and A6
+Orders read: up to H22 and A6
 
 # Epic: hostile files, for dev7
 
@@ -62,11 +62,17 @@ documents.
 
 ## Questions for the owner
 
-1. **A limit on the patterns of one list.** The paths of a storage's `include` against the patterns of its `exclude` cost
-   the product of the two lists. 160 KB of them takes 1 to 3 s of processor time, 640 KB with one such text 14 s, so a
-   file of some megabytes holds a command for minutes. Recommendation: at most 1,000 patterns or paths in one list of
-   `registries.toml`, refused at its key past that. How long the lists of real projects are was not measured. It is a new
-   rule for users, so it waits for you; without it, the bound stands in the record as a limit.
+1. **A limit on the patterns of one list (H22, the owner's word).** The measures speak for another limit than 1,000
+   entries.
+   - Real lists, read on 2026-12-26 from 16 public projects of GitLab, since this session may read no other repository of
+     GitHub. The longest: `CODEOWNERS` of GitLab itself, 2,589 entries, 99,262 characters, the longest entry 117; then
+     `.gitignore` of GnuTLS, 960 entries, 20,925 characters; every other list has fewer than 200 entries.
+   - The worst text found, `include` against `exclude`: two lists of 100,000 characters cost about 11 s of processor
+     time, two of 200,000 about 43 s (one run each, extrapolated from 40 paths, on a loaded machine). A few long entries
+     cost as much as many short ones, so a limit on the count alone bounds nothing.
+   - Recommendation: at most 128,000 characters in one list, about 18 s at the worst by the same measure, refused at its
+     key, naming the list, its length and the limit. It is built so, as a commit of its own that can go
+     (`--list-limit`).
 
 ## Found beside the pieces, for the owner
 
