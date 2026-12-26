@@ -450,8 +450,6 @@ def test_an_unknown_prefix(world):
 HOSTILE = 'Run $(touch substituted) and `touch ticked` # no; comment * here: "quoted"'
 """A title holding what a shell reads as more than text: a command substitution, a backtick, a `#`, a `;`, a glob,
 `: ` and a double quote. A title is a document's text, written by whoever lands the document."""
-ESCAPED = HOSTILE.replace('"', '\\"')
-"""That title as a line shows it between double quotes, a backslash before each of its own (ADR-26.2.24.14)."""
 RECORDER = APPEND + """import json, os, sys
 _append(os.environ["TYPED_RECORD"], json.dumps([os.path.basename(sys.argv[0]), *sys.argv[1:]]) + "\\n")
 """
@@ -537,7 +535,7 @@ def test_a_suggestion_typed_at_a_prompt_runs_its_command_on_its_operands_and_not
     where = tmp_path / "prompt"
     where.mkdir()
     for told, text in refusals.items():
-        assert did_you_mean(text) == [f"  did you mean: {items[told]}", f'{UNDER}"{ESCAPED}"'], f"{told}:\n{text}"
+        assert did_you_mean(text) == [f"  did you mean: {items[told]}", f'{UNDER}"{HOSTILE}"'], f"{told}:\n{text}"
         ran = typed_at_a_prompt(shell, items[told], where, tmp_path)
         assert ran == [items[told].split(" ")], f"{shell} ran {ran} for {items[told]!r}, the item of {told}"
     assert sorted(path.name for path in where.iterdir()) == [], f"{shell} ran a part of the title"

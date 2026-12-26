@@ -12,9 +12,10 @@ import sys
 
 import pytest
 
-from support.rewritten import CITING, DEC_1, KEEP, NOTES, STALE, UNHOOKED, anchor, kept, listing, moved
+from support.rewritten import CITING, DEC_1, KEEP, NOTES, REGISTRIES, STALE, UNHOOKED, anchor, kept, listing, moved
 from support.strangers import Bench, shown
-from support.world import WAIT_SECONDS, write_lf
+from support.world import local_repo_with, on_its_path, WAIT_SECONDS, write_lf
+from tessr.foundation.errors import operand
 
 HEADER = "Squashed commit of the following:\n"
 MOST = 32
@@ -212,7 +213,8 @@ AT_ONCE = 45
 
 def at_once(bench: Bench, argv: list[str], pipes: list) -> tuple[int, str]:
     """`argv` run, or the test failed once it has waited; each of `pipes` is then opened and closed, which frees a reader."""
-    proc = subprocess.Popen(argv, cwd=bench.here.repo, env={**bench.here.world.env, "GIT_EDITOR": "false"},
+    env = {**bench.here.world.env, "GIT_EDITOR": "false"}
+    proc = subprocess.Popen(on_its_path(argv, env), cwd=bench.here.repo, env=env,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         out, _ = proc.communicate(timeout=AT_ONCE)
@@ -226,9 +228,10 @@ def at_once(bench: Bench, argv: list[str], pipes: list) -> tuple[int, str]:
     return proc.returncode, out.decode("utf-8")
 
 
-@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="root has a rule of its own, and Windows no pipe at a path")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root has a rule of its own")
 @pytest.mark.parametrize("file", ["SQUASH_MSG", "MERGE_MSG"])
-@pytest.mark.parametrize("what", STANDING)
+@pytest.mark.parametrize("what", [pytest.param(what, marks=pytest.mark.skipif(
+    os.name == "nt" and what != "a-folder", reason="Windows has no pipe at a path, and asks a right of who makes a link")) for what in STANDING])
 def test_what_is_no_ordinary_file_at_the_name_is_refused_at_once_and_not_read(world, file, what):
     # refs: AC-draft-f3c4e1-1, ADR-6.2, ADR-29.2.5
     bench = Bench(world)
@@ -248,7 +251,7 @@ def test_what_is_no_ordinary_file_at_the_name_is_refused_at_once_and_not_read(wo
     assert where.endswith(file), out
     assert lines[0] == (f"tessr: error[E-GIT]: {where}: a file of the git directory cannot be read; expected its bytes, found "
                         f"{named}.")
-    assert lines[1] == f"  next: make it a file that you can read: {where}"
+    assert lines[1] == f"  next: make it a file that you can read: {operand(where)}"
     code, out = at_once(bench, ["git", "commit", "-m", "work"], pipes)
     assert code != 0 and "error[E-GIT]" in out and bench.here.at() == before, out
 
@@ -289,3 +292,19 @@ def test_the_anchor_and_the_words_of_a_plain_squash_stay(world):
     old = bench.squashed()
     lines = shown(bench.git("commit", code=1))
     assert lines[0] == moved("squash", old) and lines[-1] == anchor(), lines
+
+
+def test_an_ordinary_clone_with_neither_text_is_checked_and_commits(world):
+    # refs: ADR-6.2, AC-642
+    """What every clone is on every day, and on every system: nothing stands at either name."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 \u2014 First\n\n- Alpha.\n"}, REGISTRIES, adopt=("docs/dec",))
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    assert not any((repo / ".git" / name).exists() for name in ("SQUASH_MSG", "MERGE_MSG"))
+    write_lf(repo / "notes.md", "Alpha is DEC-1.1.\n")
+    world.git(repo, "add", "notes.md")
+    for argv in (("check",), ("check", "--tree", "staged")):
+        told = world.tessr(repo, *argv)
+        assert told.code == 0, told
+    before = world.git(repo, "rev-parse", "HEAD")
+    world.git(repo, "commit", "-q", "-m", "notes")
+    assert world.git(repo, "rev-parse", "HEAD~") == before

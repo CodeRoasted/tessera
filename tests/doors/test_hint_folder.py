@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import time
 from pathlib import Path
 
@@ -15,12 +16,12 @@ from support.above import REGISTRIES, bare_clone, unread, widget
 from support.doorengine import engine_running
 from support.hint import hook_printed, unhurried_hint
 from support.mcp import Mcp, declare_mcp
-from support.strangers import KINDS, MARK, ORDER, WRITTEN, loose, unprinted
+from support.strangers import KINDS, MARK, NAMEABLE, ORDER, WRITTEN, loose, unprinted
 from support.world import local_repo_with, run_bounded
 from tessr.doors import hint
 from tessr.doors.client import Located
 from tessr.doors.mcp import INSTRUCTIONS, instructions
-from tessr.foundation import notes
+from tessr.foundation import errors, notes
 from tessr.foundation.notes import HEADER
 
 PROMPT = "how does the Ledger work"
@@ -97,7 +98,7 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
     try:
         said, there = (door.initialized["result"]["instructions"] for door in (above, inside))
         assert there == INSTRUCTIONS and said == (
-            f"{INSTRUCTIONS}\n\n{ABOVE}\n\nRun every command its answers name from {repo.as_posix()}."), said
+            f"{INSTRUCTIONS}\n\n{ABOVE}\n\nRun every command its answers name from {errors.in_next(repo.as_posix(), '')}."), said
         resolved = above.data("resolve", {"address": "DOC-1"})
         assert resolved["clone"] == "widget" and resolved["path"] == "widget/docs/doc/DOC-1.md", resolved
     finally:
@@ -105,8 +106,7 @@ def test_ac554_the_mcp_door_reads_the_clone_and_names_it(world):
         inside.close()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no folder of such a name")
-@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(world, text):
     # refs: AC-554, ADR-26.2.24.14
     """The folder of a submodule is named by the repository around it."""
@@ -126,8 +126,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_doors_instructions(wo
             door.close()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no folder of such a name")
-@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
 def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_the_hints_note(world, text):
     # refs: AC-554, ADR-26.2.24.14, ADR-22.2
     ws = world.root / "ws"
@@ -139,8 +138,7 @@ def test_no_word_of_the_folder_of_a_clone_is_a_word_of_the_sessions_start_or_of_
         assert not loose(line) and not unprinted(line.encode("utf-8")), line
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no folder of such a name")
-@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+@pytest.mark.parametrize("text", NAMEABLE, ids=[KINDS[WRITTEN.index(text)] for text in NAMEABLE])
 def test_no_word_of_the_folders_of_two_clones_is_a_word_of_the_refusal_that_asks_for_one(world, text):
     # refs: ADR-37.2.3, ADR-26.2.24.14
     ws = world.root / "ws"
@@ -150,7 +148,6 @@ def test_no_word_of_the_folders_of_two_clones_is_a_word_of_the_refusal_that_asks
     assert refused["code"] == "E-ROOT-CLONES" and "other" in refused["next"] and not loose(refused["next"]), refused
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the line is for a POSIX shell")
 @pytest.mark.parametrize("name", ["-", "-e", "-b c"], ids=["dash", "option", "space"])
 def test_the_folder_of_a_clone_that_begins_with_a_dash_is_the_one_its_line_goes_to(world, name):
     # refs: ADR-26.2.24.14, ADR-37.2.3
@@ -160,6 +157,9 @@ def test_the_folder_of_a_clone_that_begins_with_a_dash_is_the_one_its_line_goes_
     step = refused.json()["error"]["next"]
     going, _, command = step.partition(" && ")
     assert going.startswith("cd ") and command.startswith("tessr sync"), step
+    assert shlex.split(going) == ["cd", f"./{name}"], step
+    if os.name == "nt":
+        return  # `pwd` of Git's shell writes a path of its own kind
     done = run_bounded(["sh", "-c", f"{going} && pwd"], cwd=ws, env={**world.env, "OLDPWD": str(world.root)}, capture_output=True,
                        encoding="utf-8")
     assert (done.returncode, done.stdout) == (0, f"{repo}\n"), (step, done)

@@ -503,7 +503,7 @@ def test_each_finding_is_one_annotation_at_its_line_whatever_the_name_of_its_fil
                            env={**world.env, "PYTHONIOENCODING": encoding, "PYTHONUTF8": "0"}, capture_output=True)
         assert done.returncode == 0, done.stderr
         if encoding.startswith("utf-8"):
-            assert done.stdout.decode("utf-8").split("\n") == [
+            assert done.stdout.decode("utf-8").replace(os.linesep, "\n").split("\n") == [
                 f"::error file={shown},line=3,col=5,title=E-CITE-UNKNOWN::in {shown.replace('%2C', ',')}: 100%25",
                 "::error file=plain.md,line=1,col=2,title=E-CITE-UNKNOWN::plain", ""]
         assert done.stdout.count(b"\n") == 2
@@ -517,7 +517,7 @@ def test_a_report_that_holds_a_byte_that_is_no_utf_8_is_annotated_as_any_other(w
     for argv, printed in (((), "::error file=a\\udc9bb.md,line=3,col=5,title=E-GIT::git said \\udc9b\n"), (("--count",), "1\n")):
         done = run_bounded([sys.executable, str(REPO / "ci/annotate.py"), *argv], input=report, capture_output=True,
                            env={**world.env, "PYTHONIOENCODING": "utf-8:strict", "PYTHONUTF8": "0"})
-        assert (done.returncode, done.stdout.decode("utf-8")) == (0, printed), done
+        assert (done.returncode, done.stdout.decode("utf-8").replace(os.linesep, "\n")) == (0, printed), done
 
 
 @pytest.mark.reads_repository

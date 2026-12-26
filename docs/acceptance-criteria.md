@@ -18220,7 +18220,8 @@ otherwise.
 - **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
   now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
   `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
-  title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
+  title is written so there and in the notices of AC-640. On the line under `did you mean:`, where it stands alone
+  between its double quotes, it keeps its own as they are.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and one word, of letters, digits, `-`, `_`, `.`
   and `/` alone, it says `put <path> back`, a path of 200 characters too, and `put "<path>" back` for any other plain

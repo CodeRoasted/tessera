@@ -10,7 +10,7 @@ import os
 import pytest
 
 from support.rewritten import REGISTRIES
-from support.strangers import KINDS, MARK, ORDER, WRITTEN, amended, loose, unprinted
+from support.strangers import KINDS, MARK, NAMEABLE, ORDER, WRITTEN, amended, loose, unprinted
 from support.world import World, local_repo_with, run_bounded, write_lf
 
 GLOBAL = """
@@ -84,10 +84,9 @@ def test_no_word_of_a_text_in_the_moves_file_or_the_ignore_list_is_a_word_of_a_n
     judged(world, repo, (("check",), ("status",)), 10)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
 def test_no_word_of_a_text_in_a_name_a_heading_or_a_link_is_a_word_of_a_next(world, repo):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
-    for number, text in enumerate(WRITTEN, start=2):
+    for number, text in enumerate(NAMEABLE, start=2):
         write_lf(repo / f"docs/dec/{text}.md", f"# {text}\n\n## {text}\n\nSee DEC-1.9, DEC-77 and [a]({text}.md).\n")
         write_lf(repo / f"docs/dec/DEC-{number}-{text}.md", f"# DEC-{number} — {text}\n\n- {text}\n\nSee DEC-{number}.4.\n")
         write_lf(repo / f"{text}.md", f"# {text}\n\nSee DEC-1.7, WORD-1, WORD-9, {FOREIGN} and [b](<{text}>).\n")
@@ -136,9 +135,10 @@ def ledger_of(world: World, repo, commit: str, name: str, prefix: str) -> str:
 
 PUSHED = (f"{MARK};{MARK}", f"$({MARK})", f"`{MARK}`", f"{MARK}'{MARK};{MARK}'{MARK}", f'{MARK}"{MARK};{MARK}"{MARK}', f"{MARK}&{MARK}")
 """The names of ledgers that somebody pushed and nothing declares: git lets a ref hold each."""
+if os.name == "nt":
+    PUSHED = tuple(name for name in PUSHED if '"' not in name)  # Windows keeps no file of such a ref
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no file of such a ref")
 @pytest.mark.parametrize("held", ["its-own-ledger", "another-s-ledger", "a-commit-that-is-none"])
 def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(world, repo, held):
     # refs: AC-draft-f3c4e1-1, AC-610, ADR-26.2.24.14

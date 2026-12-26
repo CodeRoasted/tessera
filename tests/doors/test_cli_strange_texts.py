@@ -4,13 +4,14 @@ there only where it is plain."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
 import pytest
 
 from support.rewritten import REGISTRIES
-from support.strangers import quoted, unprinted
+from support.strangers import escaped, quoted, unprinted
 from support.world import World, configured, local_repo_with, run_bounded, strict_policy, write_lf
 
 TITLED = REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nfile_name = "{PREFIX}-{n}-{title}.md"\n')
@@ -83,8 +84,9 @@ def test_a_document_that_states_a_pending_id_names_the_title_granted_only_where_
     assert error["found"].endswith(ending) is (title in STRANGE), error
 
 
-def test_the_line_below_did_you_mean_holds_the_title_with_its_marks_escaped(world):
+def test_the_line_below_did_you_mean_holds_the_title_with_its_own_quotes_as_they_are(world):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.8, ADR-26.2.24.14
+    """It stands there alone between its quotes, so only what a line cannot show is escaped."""
     titles = [PLAIN, *STRANGE, "One\u00a0two"]
     repo = local_repo_with(world, {f"docs/dec/DEC-{number}.md": f"# DEC-{number} — {title}\n\nBody.\n"
                                    for number, title in enumerate(titles, start=1)},
@@ -93,13 +95,14 @@ def test_the_line_below_did_you_mean_holds_the_title_with_its_marks_escaped(worl
         done = run_bounded(["tessr", "brief", f"DEC-00{number}"], cwd=repo, env=world.env, capture_output=True)
         lines = done.stderr.decode("utf-8").split("\n")
         at = lines.index(f"  did you mean: tessr brief DEC-{number}")
-        assert lines[at + 1] == " " * 16 + quoted(title) and not unprinted(done.stderr), lines
+        assert lines[at + 1] == f'{" " * 16}"{escaped(title)}"' and not unprinted(done.stderr), lines
 
 
 # -- a file's name ---------------------------------------------------------------------------------------------------------------------
 
 NAMES = {"docs/dec/plain.md": "docs/dec/plain.md", "docs/dec/two words.md": '"docs/dec/two words.md"',
-         f"docs/dec/{'a' * 188}.md": f"docs/dec/{'a' * 188}.md", "docs/dec/it's.md": '"docs/dec/it\'s.md"',
+         **({f"docs/dec/{'a' * 188}.md": f"docs/dec/{'a' * 188}.md"} if os.name != "nt" else {}),  # past the longest path of Windows
+         "docs/dec/it's.md": '"docs/dec/it\'s.md"',
          **dict.fromkeys(("docs/dec/a;b.md", "docs/dec/a''b.md", "docs/dec/a&&b.md", "docs/dec/a\u201db.md",
                           "docs/dec/a\u00a0b.md", "docs/dec/a$b.md"), "the file named above")}
 """Each name with what `put … back` holds in its place."""

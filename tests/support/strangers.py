@@ -138,7 +138,7 @@ class Bench:
 
     def pasted(self, shell: str, line: bytes) -> subprocess.CompletedProcess:
         """`line` as printed, run by `shell` at the root of the clone."""
-        return run_bounded([shell, "-c", line], cwd=self.here.repo, env=self.here.world.env, capture_output=True)
+        return run_bounded([shell, "-c", os.fsdecode(line)], cwd=self.here.repo, env=self.here.world.env, capture_output=True)
 
     def write(self, path: str | bytes, text: str) -> None:
         file = Path(os.fsdecode(os.path.join(os.fsencode(self.here.repo), os.fsencode(path))))
@@ -217,6 +217,8 @@ HOSTILE = (f"{MARK}: {MARK} sync; {MARK}", f'{MARK}" {MARK}; {MARK} "{MARK}', f"
 ORDER = f"{MARK}. {MARK} {MARK}, {MARK} {MARK}-{MARK}"
 """A text that is plain, and reads as a sentence of ours, or as an order, wherever nothing bounds it."""
 WRITTEN = (*HOSTILE, ORDER)
+NAMEABLE = [text for text in WRITTEN if os.name != "nt" or not set(text) & set('<>:"|?*\x1b')]
+"""Those that a file, a folder or a ref can be named on this system: Windows refuses a control character and each of `<>:"|?*`."""
 KINDS = ("words", "double", "single", "expansion", "escape", "typographic", "order")
 """What each text of `WRITTEN` tries."""
 _QUOTED = re.compile(r"""\"[^"$`\\!]*\"|(?<!\w)'(?:[^']|'"'"')*'""")
