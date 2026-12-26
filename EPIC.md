@@ -13,10 +13,10 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `e0d0b5a72` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `ac7b19918`, frozen |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
 | 3. Code of the gate | **refused by its judge**: ways past the gate, one crash, one slow reading; contract, tests and a fresh builder repair them | `--gate-repair` | |
-| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
+| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `dc877b1d` |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
 | 6. Code of the stray copy | **refused by its judge** for one crash that a pushed ref causes; 185 random histories gave no number twice; tests and a fresh builder repair it | `--stray-repair` | |
 | 7. A file name that is no UTF-8: tests, then code | **accepted by its judge** at `7c40ed3a`; the tests he asked for, and one case of an export beside it, are being added (`d259ed0d1`, not tested yet) | `--names-build` | `7c40ed3a` |
@@ -55,7 +55,7 @@ Nothing is open.
 
 ## Next step
 
-2026-12-26 04:18 UTC: the gate and the stray copy are repaired after their judges, each by a fresh builder, then judged again; the last case of the unwritable names waits for its tests.
+2026-12-26 04:34 UTC: both contracts are settled; the gate and the stray copy are repaired after their judges, then judged again; the last case of the unwritable names is joined to its tests.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
