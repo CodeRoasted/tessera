@@ -53,6 +53,8 @@ since its Ledger was never fetched.
   - **The names cited on one line**, in the previews of an act on names (ADR-23.2.2), whether they are of one name or of
     several: the later ones have `text` null. The terminal prints each line as before.
   - An `E-MOVES-CONFLICT` names five other lines at most (ADR-6.2).
+  - **Of the registries on one path, or that list one file in `include`**, each after the first, in key order, is
+    refused once, naming the first. The first alone is compared with the other paths.
 - **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
   (ADR-6.2), in its size and in the commits it names.
 - **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
@@ -80,8 +82,19 @@ has for a number never granted, or for a line it cannot read:
 | a file of a Ledger | no Ledger commit: `E-ALLOC-REGRESSION` |
 | an integer of a TOML file | the file does not parse |
 | an integer in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
-| the date of a commit | none: it shortens no reading, and the parents of the commit are read as those of any other |
+| the date of a commit | the date 0, 1970-01-01, as git shows one that it cannot hold: it shortens no reading, and the parents of the commit are read as those of any other |
 | an option, such as `--n` of `tessr find` | the refusal of a value that does not parse, `E-FIND-RANGE` there |
+
+**Two more things that a person can write by hand** in a commit end no command either: a file of a Ledger that is not
+UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
+
+- **At the head of a Ledger**, such a file, or such a date of the person who signed the commit, makes it no Ledger
+  commit: `E-ALLOC-REGRESSION`.
+- **In an older commit of a Ledger**, below a sound head, the text is read with replacement characters, and such a date
+  gives neither a signer nor a day. The Ledger keeps that commit for good, so a refusal would have no way out.
+- **A floor that is not UTF-8** is no floor commit: it stops only what writes under its prefix (ADR-13.2).
+- **The `start` of a clear's witness** that is no commit id is `E-CHECK-START` (ADR-6.2).
+- **The date of any other commit** that is no day is the date 0, as above.
 
 ### 2.4. A TOML file is read by one reader
 
