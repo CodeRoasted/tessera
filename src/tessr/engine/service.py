@@ -4595,7 +4595,7 @@ class Service:
             except TesseraError as exc:
                 raise fail("E-CONFIRM-STATE", address, "the address does not resolve in the working tree",
                            "an address that resolves, with citations refused E-CITE-IDENTITY or E-CITE-HISTORY",
-                           exc.diagnostics[0].code, f"rewrite it to the section's new address: tessr fix renumber --plan {address}=<its new address>") from exc
+                           exc.diagnostics[0].code, f"rewrite it to the section's new address: tessr fix renumber --plan {operand(address)}=<its new address>") from exc
             report = report if report is not None else self._identity(state, heads, tree)
             records = sorted({movesfile.Confirmation(address, verdict.broken_from, verdict.broken_to,
                                                      verdict.broken_body)
