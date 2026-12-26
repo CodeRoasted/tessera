@@ -70,9 +70,13 @@ documents.
    - The worst text found, `include` against `exclude`: two lists of 100,000 characters cost about 11 s of processor
      time, two of 200,000 about 43 s (one run each, extrapolated from 40 paths, on a loaded machine). A few long entries
      cost as much as many short ones, so a limit on the count alone bounds nothing.
-   - Recommendation: at most 128,000 characters in one list, about 18 s at the worst by the same measure, refused at its
-     key, naming the list, its length and the limit. It is built so, as a commit of its own that can go
-     (`--list-limit`).
+   - Built, as a commit of its own that can go (`--list-limit`, 71bc5c2f): at most 128,000 characters in one list, refused
+     at its key, naming the list, its length and the limit. The worst pair then found costs 31 s of processor time, on a
+     machine at load 20.
+   - Recommendation: keep it, and count `include` and `exclude` of one storage together, for they alone are compared with
+     each other: the worst is then about 8 s, computed from the 31 s, not measured. GitLab's list still passes.
+   - The cost: a project whose list is longer is refused after it upgrades, and a commit of its history that holds such a
+     list counts as one that cannot be read.
 
 ## Found beside the pieces, for the owner
 
