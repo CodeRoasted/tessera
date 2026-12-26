@@ -4,7 +4,7 @@ of the tree nor from the person who types the command, so whoever writes a branc
 link's end holds would be shown, or committed, as the clone's own.
 
 Here alone is it decided whether such a file may be read or written: `_end` follows the links of the folders on its path
-(`walk.walk`), and refuses (`LeadsOut`) an end outside the working tree or in a git directory,
+(`_walk`), and refuses (`LeadsOut`) an end outside the working tree or in a git directory,
 whatever stands there and whether anything does; and a link in the place of the file itself, wherever that leads
 (`_follows`). A file is then opened at the end so found, never through a link of its folders again, and its last name is
 not followed there. Before a byte of it is read, the system is asked where the open file stands, or, where it does not
@@ -86,9 +86,22 @@ def _plain(root: str, folder: str) -> str:
     return os.path.join(root, *folder.split("/")) if folder else root
 
 
-def _walked(path: str) -> walk.Way:
-    """The way `path`, a whole one, leads, its links followed."""
-    return walk.walk(path if walk.DESCRIPTORS else os.path.realpath(path))
+def _walk(path: str | Path, root: str) -> walk.Way:
+    """The way `path`, a whole one, leads, its links followed. One that the system stops outside the working tree `root`, at a
+    closed folder or a name too long, ends there: where it led was out already."""
+    try:
+        return walk.walk(path)
+    except OSError as refusal:
+        way = getattr(refusal, "way", None)
+        if way is not None and not _within(way.path, root):
+            return way
+        if way is not None:
+            _close(way)
+        raise
+
+
+def _walked(path: str, root: str) -> walk.Way:
+    return _walk(path if walk.DESCRIPTORS else os.path.realpath(path), root)
 
 
 def _inside(way: walk.Way, root: str) -> bool:
@@ -108,7 +121,7 @@ def _folder(root: str, folder: str, opened: bool = False) -> tuple[walk.Way, boo
     """The way to the folder `folder` of the working tree `root`, its links followed, and whether it ends in the clone. With
     `opened`, its folders are open, for the caller to close."""
     plain = _plain(root, folder)
-    way = _walked(plain)
+    way = _walked(plain, root)
     if not opened:
         _close(way)
     return way, not way.links and way.path == plain or _inside(way, root)
@@ -227,7 +240,7 @@ def given(worktree: Path, path: Path) -> str | None:
     """The true name in the working tree of the file to write at `path`, which a person types; None where it is not in the
     tree, or in a git directory, as the person asked. Refused where a link of the tree leads it there."""
     root = os.path.realpath(worktree)
-    way = walk.walk(path.parent)
+    way = _walk(path.parent, root)
     _close(way)
     if _inside(way, root):
         return "/".join(part for part in (_name(way.path, root), path.name) if part)
@@ -289,7 +302,7 @@ def below(worktree: Path, path: Path) -> list[str]:
     For `_end` to judge, a link of the tree at the file's own name keeps that name, and a file that a link of the tree leads
     out is named below that link."""
     root = os.path.realpath(worktree)
-    way = walk.walk(path)
+    way = _walk(path, root)
     itself = next((link for link in way.links if link.last and _within(link.folder.path, root)), None)
     name = _name(way.path if itself is None else itself.path, root)
     if itself is not None or name and _inside(way, root):
@@ -445,6 +458,6 @@ def through(worktree: Path, path: str) -> list[str]:
     except OSError:  # no link
         return []
     end = os.path.normpath(named)
-    if not end.startswith(root + os.sep) or _walked(os.path.dirname(named)).path != os.path.dirname(end):
+    if not end.startswith(root + os.sep) or _walked(os.path.dirname(named), root).path != os.path.dirname(end):
         return []
     return [path, Path(end).relative_to(root).as_posix()]

@@ -148,7 +148,8 @@ class Way(NamedTuple):
 
 def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
     """The way `path` leads, from `start`, or else from the root; what a process holds open, no folder, is the end of one.
-    Raises the system's `OSError`, at the whole path, where it does not say what stands at a name on it."""
+    Raises the system's `OSError`, at the whole path, where it does not say what stands at a name on it, its `way` the one
+    walked so far."""
     try:
         named = b"\0" not in os.fsencode(path)
     except UnicodeEncodeError:
@@ -163,35 +164,39 @@ def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
     else:
         at, parts, asked = start, list(Path(path).parts), os.path.join(start.path, path)
     links: list[Link] = []
-    while parts:
-        name = parts.pop(0)
-        if name == os.pardir:
-            at = at.enter(name) if os.path.dirname(at.path) != at.path else at
-            continue
-        found = at.stat(name)
-        if found is None:
-            return Way(asked, tuple(links), at, (name, *parts), None)
-        if stat.S_ISLNK(found.st_mode):
-            if not parts and _OF_A_PROCESS.fullmatch(at.path):
-                held = os.stat(at.at(name), dir_fd=at.fd)
-                if not stat.S_ISDIR(held.st_mode):
-                    return Way(asked, tuple(links), at, (name,), held)
-            try:
-                text = os.readlink(at.at(name), dir_fd=at.fd)
-            except OSError as refusal:
-                raise _of(refusal, os.path.join(at.path, name)) from None
-            links.append(Link(os.path.join(at.path, name), text, found.st_uid, at, not parts))
-            if len(links) > LINKS:
+    try:
+        while parts:
+            name = parts.pop(0)
+            if name == os.pardir:
+                at = at.enter(name) if os.path.dirname(at.path) != at.path else at
+                continue
+            found = at.stat(name)
+            if found is None:
                 return Way(asked, tuple(links), at, (name, *parts), None)
-            to = Path(text)
-            if to.anchor:
-                to = Path(os.path.join(at.path, text))
-                at = _top(to.anchor)
-            parts = [*(to.parts[1:] if to.anchor else to.parts), *parts]
-        elif stat.S_ISDIR(found.st_mode):
-            at = at.enter(name)
-        else:
-            return Way(asked, tuple(links), at, (name, *parts), None if parts else found)
+            if stat.S_ISLNK(found.st_mode):
+                if not parts and _OF_A_PROCESS.fullmatch(at.path):
+                    held = os.stat(at.at(name), dir_fd=at.fd)
+                    if not stat.S_ISDIR(held.st_mode):
+                        return Way(asked, tuple(links), at, (name,), held)
+                try:
+                    text = os.readlink(at.at(name), dir_fd=at.fd)
+                except OSError as refusal:
+                    raise _of(refusal, os.path.join(at.path, name)) from None
+                links.append(Link(os.path.join(at.path, name), text, found.st_uid, at, not parts))
+                if len(links) > LINKS:
+                    return Way(asked, tuple(links), at, (name, *parts), None)
+                to = Path(text)
+                if to.anchor:
+                    to = Path(os.path.join(at.path, text))
+                    at = _top(to.anchor)
+                parts = [*(to.parts[1:] if to.anchor else to.parts), *parts]
+            elif stat.S_ISDIR(found.st_mode):
+                at = at.enter(name)
+            else:
+                return Way(asked, tuple(links), at, (name, *parts), None if parts else found)
+    except OSError as refusal:
+        refusal.way = Way(asked, tuple(links), at, (name, *parts), None)
+        raise
     return Way(asked, tuple(links), at, (), None)
 
 
