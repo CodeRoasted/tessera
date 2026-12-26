@@ -196,8 +196,14 @@ def resolution(graph: Graph, address: str) -> dict[str, Any] | None:
         return None
 
 
+def counts(graph: Graph, citation: Citation | NameCitation) -> bool:
+    """Whether `citation` writes a name's number that this clone only counts (`NamesJudgement.counted`), so that nothing
+    says which name it is; never a Citation by a name, whose count is read back from that name alone."""
+    return not isinstance(citation, NameCitation) and graph.is_global(citation.address) and graph.names.counted
+
+
 def count_card(graph: Graph, address: str) -> dict[str, Any]:
-    """The card of a name's number that this clone only counts (`Graph.counts`): the number, `counted`, and no name."""
+    """The card of a name's number that this clone only counts (`counts`): the number, `counted`, and no name."""
     return {"address": address, "registry": graph.state.names.key, "counted": True}
 
 
@@ -205,7 +211,7 @@ def reference_target(graph: Graph, path: str, line: int, column: int) -> Target 
     """What references answer on at a position: the node of its line (`at`), or a citation that resolves
     (`resolution`); a citation that does not resolve answers nothing (AC-83)."""
     found = at(graph, path, line, column)
-    if found is None or (found.citation is not None and (graph.counts(found.citation)
+    if found is None or (found.citation is not None and (counts(graph, found.citation)
                                                          or resolution(graph, found.address) is None)):
         return None
     return found
@@ -311,7 +317,7 @@ class Classes:
     def of(self, citation: Citation | NameCitation) -> tuple[str | None, str | None]:
         """The class of a citation of this file, before the ignore list (`settled`), and for `REFUSED` the code C4
         gives it (`check.ROUTED` for a routed section address). A name's number only counted opens no row."""
-        if self.graph.counts(citation):
+        if counts(self.graph, citation):
             return (None, None) if self.historic else (REFUSED, check.NAME_NUMBER)
         slot = (citation.address, self._place(citation))
         if slot not in self._by_address:
@@ -446,7 +452,7 @@ def locate(graph: Graph, path: str, line: int, column: int, units: str) -> dict[
         return {"address": None}
     lines = Lines(graph.tree)
     token = lines.token(target.citation, units)
-    counted = graph.counts(target.citation)
+    counted = counts(graph, target.citation)
     found = None if counted or graph.withdrawn(target.citation) else opening(graph, target.address)
     if found is None:
         return {"address": target.address, "range": token, "card": count_card(graph, target.address) if counted else None,
