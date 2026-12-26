@@ -52,7 +52,6 @@ from ..registries.entries import EntryState, Judgement, judge
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
 from ..registries.recorded_documents import RecordedDocuments
-from ..registries.kept_places import document_title
 from ..registries import drafts, moves as moving
 from ..registries.ledger import VACATED, LedgerHead
 from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
@@ -1004,6 +1003,10 @@ class RelinkedEntry:
         return {"entry": self.number, "judged": sorted(self.judged),
                 "record": self.documents.coordinate if self.documents is not None else None}
 
+    def owns(self, blob: str) -> bool:
+        """Whether the text is the entry's document by the record."""
+        return self.documents is not None and self.documents.owner(blob) == self.number
+
     def stood(self, records: dict[str, Any], path: str, is_candidate: Callable[[str], bool], taken: Callable[[str], bool]
               ) -> tuple[str, str] | None:
         """The entry's (path, blob) before a step where names changed hands, by the record (ADR-5.2, *Its sections follow
@@ -1016,14 +1019,12 @@ class RelinkedEntry:
                   if kind in ("M", "D") and mode in _REGULAR and is_candidate(name)}
         if not before.keys() - {path}:
             return None
-        whose = self.documents.owner(before[path]) if path in before else None
-        if whose == self.number:
+        own = [name for name, old in before.items() if self.owns(old)]
+        if path in own:
             return path, before[path]
-        own = [name for name, old in before.items() if name != path and self.documents.owner(old) == self.number]
-        if len(own) != 1 or path not in before and records[own[0]][0] == "D" or path in before and whose is None:
+        if len(own) != 1 or path not in before and records[own[0]][0] == "D":
             return None
-        moved = self.documents.owner(records[path][4]) == self.number or taken(own[0])
-        return (own[0], before[own[0]]) if moved else None
+        return (own[0], before[own[0]]) if self.owns(records[path][4]) or taken(own[0]) else None
 
 
 @dataclass(frozen=True)
@@ -1823,6 +1824,7 @@ class _Entry:
     meets the judged tree, the commit the index becomes."""
     index_owner: Registry | None = None
     """The declaration `index_state` is read under: the index's own."""
+    relinked: RelinkedEntry = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -2476,7 +2478,7 @@ class CitationJudge:
                 changes, owners = self._timeline(tip, tip_owner, tip_state, registry, relinked)
         timeline = Timeline(tip, position, changes, tip_state, extra, owners, tip_owner, extra_owners)
         return _Entry(registry, entry_id, timeline, self.read_facts(tree_blob, entry_id, registry), tree_blob,
-                      index_state, index_owner)
+                      index_state, index_owner, relinked=relinked)
 
     def _beneath_tree(self, kind: type[CommitTree] | type[IndexTree], commit: str) -> Tree:
         """The `HEAD` commit's tree or the index beneath a judged tree whose `HEAD` is `commit`: one per judge, so that
@@ -2722,25 +2724,12 @@ class CitationJudge:
                            owner.follows, self.history.forms)
         return before if before else None
 
-    def _as_forked(self, forked: tuple[str, str], path: str, earlier: dict[str, str]) -> bool:
+    def _as_forked(self, entry: _Entry, forked: tuple[str, str], path: str, earlier: dict[str, str]) -> bool:
         """Whether the introducing commit, whose listing is `earlier`, holds the entry's document at the name of `forked`,
-        its state where the two histories part, and not at `path`: that state's text, or its title, which the text at
-        `path` has not."""
+        its state where the two histories part, and not at `path`: that state's text, or the entry's document by the
+        record."""
         name, blob = forked
-        if name == path or name not in earlier:
-            return False
-        if earlier[name] == blob:
-            return True
-
-        title = self._entry_title
-        return bool(title(blob)) and title(earlier[name]) == title(blob) != title(earlier.get(path))
-
-    def _entry_title(self, blob: str | None) -> str | None:
-        """The title of the document whose text is `blob`, None for no text."""
-        if blob is None:
-            return None
-        self._read([blob])
-        return document_title(self._bytes[blob])
+        return name != path and name in earlier and (earlier[name] == blob or entry.relinked.owns(earlier[name]))
 
     def _held_before(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
         """Where the introducing commit held the document of `origin`'s state, when names changed hands between the two
@@ -2770,7 +2759,7 @@ class CitationJudge:
                           _REGULAR[0], _REGULAR[0], earlier.get(name, none), later.get(name, none))
                    for name in earlier.keys() | later.keys() if earlier.get(name) != later.get(name)}
         held = _changed_hands(records, path, owner.follows, self.history.forms)
-        if held is None and steps and self._as_forked(steps[0], path, earlier):
+        if held is None and steps and self._as_forked(entry, steps[0], path, earlier):
             return steps[0][0], earlier[steps[0][0]]
         return None if held is None or path in earlier and held != next((name for name, _ in steps), None) \
             else (held, earlier[held])
