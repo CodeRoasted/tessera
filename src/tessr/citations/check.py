@@ -81,6 +81,7 @@ from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHER
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.landing import after_fetch, land
 from ..foundation.runtime import held_clone_id, regular
+from ..foundation.slug import SEGMENT_MAX, cut
 from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, moved_file, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
@@ -4021,7 +4022,15 @@ def _section_error(citation: Citation, entry_id: str, sections: Sections, table_
     ending with `clause`: `WRITTEN` only when the judge read the line's introducing commit and found no node there,
     `UNCOMMITTED` for a line not committed yet, nothing when no commit was read (ADR-6.2); outside text
     read whole (`read_whole`, where a code span exempts nothing), and only when a tracked path's file name equals the
-    Citation's text (`tracked_names`), its `next:` also offers the code span a file name takes."""
+    Citation's text (`tracked_names`), its `next:` also offers the code span a file name takes. A Citation written by a
+    `tessr` that did not cut an Address (ADR-draft-32c1f8-13.2.2) is told so, and is offered the cut one."""
+    head, *segments = citation.address.split(".")
+    kept = ".".join([head, *map(cut, segments)])
+    if kept != citation.address and sections.held(kept):
+        return Diagnostic("E-CITE-SECTION", citation.location,
+                          f"{citation.address}: an Address keeps the first {SEGMENT_MAX} characters of a heading's slug, "
+                          "and this one holds more", kept, citation.address,
+                          f"if it is the section you mean, write {kept}", path=citation.path)
     ancestor, children = sections.nearest(citation.address)
     if table_row:
         expected = f"{entry_id} itself (a table row holds no address inside it)"
