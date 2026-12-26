@@ -633,7 +633,7 @@ class Allocator:
         if listed is None:
             listed = self._asked_remote(copy.of)
         head = self._ledgers_of(listed).get(copy.of)
-        ref, of = copy.ref, escaped(copy.of)
+        ref, of = copy.ref, escaped(copy.of) or "no key"
         deletion = self._deletion(ref, copy.value, own)
         why = ""
         if not KEY.match(copy.of) or ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(listed)(copy):
@@ -652,9 +652,7 @@ class Allocator:
     def _deletion(self, ref: str, value: str, own: bool = False) -> str:
         """The command that deletes `ref` while it holds `value`: on the remote, or in this clone, in Local mode or for one
         of its `own`."""
-        if own or self.state.local_mode:
-            return f"git update-ref -d {operand(ref)} {value}"
-        return f"git push {operand(lease(ref, value))} {operand(self.remote)} {operand(f':{ref}')}"
+        return ledger.deletion("" if own or self.state.local_mode else self.remote, ref, value)
 
     def _asked_remote(self, key: str) -> dict[str, str]:
         """The Ledger ref of `key`, the floors and the clear's witness as the remote holds them now, named as the view names
@@ -2132,13 +2130,13 @@ class Allocator:
         `git cat-file --batch`."""
         keys = list(keys)
         unread = {key: heads[key] for key in keys if heads.get(key) is not None and heads[key] not in self._heads}
-        for key, head in ledger.require_heads(self.git, unread).items():
+        for key, head in ledger.require_heads(self.git, unread, self.remote).items():
             self._heads[unread[key]] = self._freed(key, head)
         return {key: None if heads.get(key) is None else self._read_head(key, heads[key]) for key in keys}
 
     def _read_head(self, registry: str, commit: str) -> ledger.LedgerHead:
         if commit not in self._heads:
-            self._heads[commit] = self._freed(registry, ledger.require_head(self.git, registry, commit))
+            self._heads[commit] = self._freed(registry, ledger.require_head(self.git, registry, commit, self.remote))
         return self._heads[commit]
 
     def _yield_turn(self, keys: list[str], heads: dict[str, str] | None) -> dict[str, str] | None:

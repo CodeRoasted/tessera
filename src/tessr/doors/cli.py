@@ -3130,10 +3130,10 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append(paint.next(ref["next"], "  "))
     declared_keys = {reg["registry"] for reg in payload["registries"]}
     for copy in payload.get("copies", ()):
-        beyond = "" if copy["contained"] else (f" at counter {copy['counter']}, which "
-                                               f"{escaped(wire.LEDGER_PREFIX + copy['of'])} does not contain")
+        beyond = "" if copy["contained"] or not copy["of"] else (
+            f" at counter {copy['counter']}, which {escaped(wire.LEDGER_PREFIX + copy['of'])} does not contain")
         lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {escaped(copy['ref'])}: it holds the "
-                     f"ledger of {escaped(copy['of'])}{beyond}")
+                     f"ledger of {escaped(copy['of']) or 'no key'}{beyond}")
     if "debt" in payload:
         lines.append(status_debt_line(payload["debt"]))
     lines.extend(text for notice in payload["notices"] for text in STATUS_NOTICES[notice["kind"]](notice, paint))
