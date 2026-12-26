@@ -502,6 +502,6 @@ def _rows_in(text: bytes) -> list[tuple[Alike, str]]:
     found = []
     for line in text.split(b"\n"):
         cited = [address.decode("utf-8", "surrogateescape") for address in WRITES.findall(line)]
-        written = " ".join(cited) + line[len(line.rstrip(ENDS)):].decode("ascii")
-        found += [((shape_of(line), entry), written) for entry in {_entry(address) for address in cited}]
+        shape, written = shape_of(line), " ".join(cited) + line[len(line.rstrip(ENDS)):].decode("ascii")
+        found += [((shape, entry), written) for entry in {_entry(address) for address in cited}]
     return found

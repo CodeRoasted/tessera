@@ -34,8 +34,8 @@ Node = tuple[str, str]
 """A version of a file: its commit and the file's name there."""
 Side = tuple[str, Node | None]
 """A parent of a commit, and the version of a file it holds, None where it holds none."""
-BATCH = 32
-"""How many versions of a file are read from git at once."""
+BATCH = 8
+"""How many versions of a file are read from git at once, and held."""
 RENAMES = ("-r", "-M50%", "-l1000", "--diff-filter=R", "--name-status", "-z")
 """How git is asked which files a commit or a tree renames, whatever the user's configuration says."""
 ENDS = b",;."
