@@ -290,6 +290,38 @@ def offline(world: World, state: str = "pulled") -> Path:
     return me
 
 
+def without_a_ledger(world: World, in_reach: bool) -> Path:
+    """A fresh clone of a remote that holds no Ledger, once a fetch answered; or one that is offline and never fetched."""
+    home = clone_of(world, "pulled").parent
+    for key in ("adr", "words"):
+        world.git(home / "remote.git", "update-ref", "-d", f"refs/tessera/alloc/{key}")
+    fresh = cloned(world, home, "fresh")
+    world.clones.append(fresh)
+    if in_reach:
+        ok(world.tessr(fresh, "system", "fetch"))
+    else:
+        cut_off(world, fresh)
+    return fresh
+
+
+NUMBERED = "See WORD-1 there.\n\nSee WORD-9 too.\n\nThe Keel holds.\n"
+"""A text that writes two numbers in place of names, the first the count of `Keel`."""
+
+
+def numbered(world: World, place: str, how: str = "staged") -> Path:
+    """A clone that only counts, `n.md` holding `NUMBERED`, `how` far it went: staged, committed, or landed."""
+    me = clone_of(world, {"fork": "pulled", "offline": "pulled"}.get(place, place))
+    write_lf(me / "n.md", NUMBERED)
+    world.git(me, "add", "n.md")
+    if how != "staged":
+        world.git(me, "commit", "-q", "--no-verify", "-m", "numbers")
+    if how == "landed" and place != "local":
+        world.git(me, "push", "-q", "origin", "main")
+    if place == "offline":
+        cut_off(world, me)
+    return without_ledger_on_the_remote(world, me) if place == "fork" else me
+
+
 def without_ledger_on_the_remote(world: World, me: Path) -> Path:
     """`me`, once the remote lost the Ledger of the names, as a fork of it never held one."""
     world.git(me.parent / "remote.git", "update-ref", "-d", REF)
@@ -315,8 +347,14 @@ def unregistered(names: str) -> str:
             "declares")
 
 
+INCOMPLETE = (f"tessr: notice[ledger]: words: this clone's ledger of words does not hold every name that {LEXICON} declares, "
+              "and this answer may leave one out")
+
+
 def left_out(following: str, *names: str) -> dict:
-    return {"registry": "words", "names": list(names), "next": following}
+    """The names, 20 at most, then how many are left."""
+    more = {"more": len(names) - 20} if len(names) > 20 else {}
+    return {"registry": "words", "names": list(names[:20]), **more, "next": following}
 
 
 def misstated(answer, counted: bool = True) -> tuple[int, list]:

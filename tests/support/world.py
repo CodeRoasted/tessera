@@ -868,12 +868,12 @@ NAMES_COUNTED = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no
                            r"rows$")
 NAMES_UNREAD = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone holds no ledger of \1: this answer reads the files "
                           r"alone, where a retired name reads as bound$")
-NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 holds no number for \".+, which \S+ "
-                            r"declares$")
+NAMES_LEFT_OUT = re.compile(r"tessr: notice\[ledger\]: (\S+): this clone's ledger of \1 (?:holds no number for \".+, which "
+                            r"\S+ declares|does not hold every name that \S+ declares, and this answer may leave one out)$")
 """What an absent or an older Ledger of the Global registry adds, on standard error (AC-2): the first by the commands
 whose text gives a name's number, or finds none (`COUNTING`), the second by `tessr check`, the third by `tessr find` and
 `tessr status`."""
-COUNTING = (("find",), ("resolve",), ("adopt",))
+COUNTING = (("find",), ("resolve",), ("brief",), ("adopt",))
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
                          r"this clone holds, records (?:it|them)(?: and \S.*)?, and \S+'s ledger does not$")
 """What a run that steps over a number says, once, on standard error (ADR-2.2, *A Ledger head that git holds is on record

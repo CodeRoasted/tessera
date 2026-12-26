@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from support.scopes import configured, initialised
+from support.unfetched import FETCH, or_start
 from support.world import run_bounded, write_lf
 from tessr.doors.client import Client
 from tessr.foundation.wire import DOOR_HEADER, CLIENT_HEADER, MCP_DOOR
@@ -401,8 +402,9 @@ def test_ac323_a_clone_without_its_ledgers_is_refused_with_checks_findings(world
     answer = json.loads(refused.out)
     assert "nodes" not in answer and "error" in answer, f"a clone without its ledgers answered a graph: {refused}"
     assert refused.code == answer["exit"] == 2, refused
-    assert sorted(error["location"] for error in answer["error"]) == \
-        [f"refs/tessera/alloc/{key}" for key in ("adr", "design-notes", "lexicon", "tasks")], answer
+    ways = {"adr": FETCH, "design-notes": FETCH, "lexicon": or_start(FETCH), "tasks": FETCH}
+    assert {error["location"]: error["next"] for error in answer["error"]} == \
+        {f"refs/tessera/alloc/{key}": way for key, way in ways.items()}, answer
     assert {error["code"] for error in answer["error"]} == {"E-CHECK-LEDGER"}, answer
 
 

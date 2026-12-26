@@ -9,7 +9,7 @@ from support import countednames as names
 from support.unfetched import FETCH, Traced, ok
 from support.world import write_lf
 
-TREES = pytest.mark.parametrize("tree", ["worktree", "staged", "HEAD", "default"])
+TREES = pytest.mark.parametrize("tree", ["worktree", "HEAD", "default"])
 
 
 @TREES
@@ -33,13 +33,16 @@ def test_offline_check_judges_the_files_alone_and_says_so_once(world, tree):
 
 
 @pytest.mark.parametrize("in_reach", [True, False], ids=["online", "offline"])
-def test_the_commit_hook_passes_fetches_nothing_and_says_nothing(world, in_reach):
-    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-26.2.8
+@pytest.mark.parametrize("argv", [("system", "pre-commit"), ("check", "--tree", "staged")], ids=["hook", "by-hand"])
+def test_the_staged_tree_passes_fetches_nothing_and_says_nothing(world, argv, in_reach):
+    # refs: AC-draft-636865-1, ADR-23.2.6, ADR-26.2.8, UGD-7.1.8.1
     me = names.clone_of(world, "pulled") if in_reach else names.offline(world)
     write_lf(me / "NOTES.md", "The tide is out.\n")
     world.git(me, "add", "NOTES.md")
     traced = Traced(world)
     with traced.count() as fetched:
-        hooked = ok(world.tessr(me, "system", "pre-commit"))
-    assert fetched == [0] and names.notices(hooked) == [], hooked
+        judged = ok(world.tessr(me, *argv))
+        coded = ok(world.tessr(me, *argv, "--json")).json() if argv[0] == "check" else None
+    assert fetched == [0] and names.notices(judged) == [], judged
     assert not names.holds_the_ledger(world, me)
+    assert coded is None or coded.get("missing") == names.MISSING, coded
