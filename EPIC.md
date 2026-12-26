@@ -102,7 +102,10 @@ against 9,766 patterns.
   an absent file raises `FileNotFoundError`. `read_message` (`foundation/gitio.py`) took the None for something that
   stands there, asked `os.lstat`, and took that `FileNotFoundError` for a damage. Proof here: `init`, `check`, `fix`, `sync`,
   the hook and a squash run with the four flags that Windows lacks taken away: `init` ends in `E-GIT`, exit 2, before
-  the repair, and all pass after. Not yet on a real Windows: the run of the changed files there is at work.
+  the repair, and all pass after. On a real Windows, the
+  changed test files (run 51984380258): 1,262 passed, 10 failed, none by the product: three are red on main there too
+  (`test_view_residue_places`), two by the shortened workflow of the trial, five count git's processes by a helper of main
+  that needs links, and are marked so.
   **The commit: 919e3028**, joined at ccd94b77. With it, two more: a read that Windows refuses for a moment is tried
   again, as on main, and a file that goes between the two looks is absent. A test holds the reader without the flags on
   every system, and another an ordinary clone.
