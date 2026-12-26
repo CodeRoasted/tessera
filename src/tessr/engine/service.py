@@ -63,7 +63,7 @@ from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, ske
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
                                  declaration, escaped, fail, operand, from_folder, quoted, sent)
-from ..foundation.errors import command as suggested, renaming
+from ..foundation.errors import command as suggested, flagged, renaming
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
 from ..foundation.gitio import Git, Memo, ReaderFailed, failed
@@ -83,7 +83,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
                           mapped, names as naming_rows)
 from ..registries.held_head import Held, Known, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
-from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
+from ..registries.allocator import (DRAFTS, MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
@@ -318,9 +318,9 @@ class MintRequest:
         """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
         order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand
         quoted."""
-        return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
+        return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" {flagged('--also', title, quoted)}" for title in self.also)
                 + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
-                + (f" --in {operand(self.into)}" if self.into is not None else "")
+                + (f" {flagged('--in', self.into)}" if self.into is not None else "")
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
 
 
@@ -508,7 +508,7 @@ def _retire_command(entry_id: str, by: str | None, reason: str, release: bool, f
     then its options in the order `--by`, `--reason`, `--release`, `--force`, `--now`, `--plan`, each operand
     quoted."""
     return (f"tessr retire {entry_id}" + (f" --by {by}" if by is not None else "")
-            + (f" --reason {operand(reason)}" if reason else "")
+            + (f" {flagged('--reason', reason)}" if reason else "")
             + (" --release" if release else "")
             + (" --force" if force else "") + (" --now" if now else "") + (" --plan" if plan else ""))
 
@@ -2288,6 +2288,7 @@ class Service:
         self._operation.read = False
         self._operation.seen = {}
         self._operation.passed = {}
+        DRAFTS.set(False)
         MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
@@ -5369,6 +5370,7 @@ class Service:
         High-water mark, and a Ledger regressed on the remote is refused by the validation. A mint never finalises a draft, only `sync` does (RUL-153). In a
         tree that drafts every act (`_drafts_every_act`, ADR-34.2.9), every request but one with `--plan` is a
         `--provisional` one: no option grants at once there (ADR-34.2.11.4)."""
+        DRAFTS.set(True)
         units, owners = _batches(requests)
         return _folded(requests, owners, self._mint_units(units, owners))
 
@@ -5712,7 +5714,7 @@ class Service:
             "ls-files", "-z", "--cached", "--", *outside).stdout.split(b"\0") if record} if outside else set()
         if len(folders) == 1 and len(outside) == len(files):
             home = folders.pop()
-            steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
+            steps = [f"tessr registry move {operand(reg.key)} {flagged('--path', home)}"]
         else:
             move = renaming(all(path in indexed for path in outside), " ".join(operand(path) for path in outside))
             steps = [f"mkdir -p {operand(reg.path)} && {move} {operand(reg.path)}/"] if outside else []
@@ -8203,6 +8205,7 @@ class Service:
         if configured:
             self._planned_names_start(state, plan_only)
             return self.adopt_registries(configured, plan_only)
+        DRAFTS.set(not plan_only)
         names = state.names if state.names is not None else self._worktree_global()
         named = [path for path in paths if names is not None and names.declares_in(path.partition("#")[0])]
         if named and len(named) != len(paths):
@@ -8968,7 +8971,7 @@ class Service:
         identifier = registry.entry_id(number)
         if by is not None:
             former = resolution.former_refusal(state, by, f"retire {operand(entry_id)} --by", after=(
-                (f" --reason {operand(reason)}" if reason else "") + (" --release" if release else "")
+                (f" {flagged('--reason', reason)}" if reason else "") + (" --release" if release else "")
                 + (" --force" if force else "") + (" --plan" if plan_only else "")))
             if former is not None:
                 raise former
@@ -9821,7 +9824,7 @@ class Service:
         if not self._moved_only(state):
             touched += configs
         typed = " ".join(["tessr registry move", operand(key), *(
-            f"{flag} {operand(value)}" for flag, value in (("--path", path), ("--template", template))
+            flagged(flag, value) for flag, value in (("--path", path), ("--template", template))
             if value is not None), *(["--plan"] if plan_only else [])])
         dirty = self._refuse_operation(typed, plan_only) or self._refuse_dirty(
             touched, (MOVE_IN_FLIGHT if self._move_in_flight() else MOVE_DIRTY) + typed, plan_only)
@@ -11815,10 +11818,10 @@ class Service:
                     chosen.setdefault(unit.unit, answer)
         left = [unit for unit in units if unit.unit not in chosen and not owed.covered(unit, answered.patterns())]
         if left and answers is None and not plan_only:
-            defaults = " ".join(f"--debt {operand(unit.unit)}" for unit in left)
-            given = "".join(f" --{answer} {operand(name)}" for answer in ("debt", "fix")
+            defaults = " ".join(flagged("--debt", unit.unit) for unit in left)
+            given = "".join(" " + flagged(f"--{answer}", name) for answer in ("debt", "fix")
                             for name in outcomes.get(answer, []))
-            given += "".join(f" --{answer} {operand(pattern)}" for answer in ("history", "exclude")
+            given += "".join(" " + flagged(f"--{answer}", pattern) for answer in ("history", "exclude")
                              for pattern in outcomes.get(answer, []))
             route = (f"to answer at a terminal: {rerun}{given}; to answer in writing, read the findings it brings: "
                      f"{rerun}{given} --plan, then answer each folder: {rerun}{given} {defaults}")
@@ -11998,7 +12001,7 @@ class Service:
                                        None if prefix in taken.prefixes else prefix, title)
         raise _single([Diagnostic("E-DECLARE-TAKEN", f"registries.{key}", f"the {part} {value} is taken: {why}",
                                   f"a {part} no registry declares and no ledger records", f'"{value}"',
-                                  f"tessr registry move {operand(move)} --path {operand(path)}" if move is not None
+                                  f"tessr registry move {operand(move)} {flagged('--path', path)}" if move is not None
                                   else f"choose another {part}, {FOR_GOOD[part]} once its ledger exists: {suggestion}")
                        for part, value, (why, _) in held])
 
@@ -12529,7 +12532,7 @@ class Service:
             return
         row = found.head.row(number)
         path = registry.repo_path(row.locator) if registry.kind == "directory" else row.locator.split("#", 1)[0]
-        last = (self.git.run("rev-list", "-1", state.coordinate, "--", path) if state.coordinate is not None
+        last = (self.git.run("rev-list", "-1", state.coordinate, "--", landings.literal(path)) if state.coordinate is not None
                 else None)
         landing = landings.land("that commit", state.remote, state.default_branch, f"{command} --plan",
                                 "and restore again", fetches=True)
@@ -12538,7 +12541,7 @@ class Service:
             index = landings.changes(self.git)
             commit = landings.commit(f"Put back {found.entry_id} at {path}", [], index,
                                      held=landings.Files((landings.literal(path),), frozenset({path})))
-            put = f"git checkout {last.text.strip()[:12]}^ -- {operand(path)} && {commit}"
+            put = f"git checkout {last.text.strip()[:12]}^ -- {operand(landings.literal(path))} && {commit}"
             remedy = (f"put its file back at its recorded path, land it and restore again: {put} && git push "
                       f"{operand(state.remote)} {operand(state.default_branch)} && {command} --plan"
                       if self._checked_out() == state.default_branch and state.remote else

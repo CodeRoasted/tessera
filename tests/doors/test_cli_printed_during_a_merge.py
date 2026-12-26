@@ -46,7 +46,7 @@ def waits_then_lands(world, tmp_path, name: str, how: str, where: str = "") -> N
     assert len(own) == said.count("git commit ") == 1, f"a commit that does not name its files: {line}"
     assert plain(own[0].split(" ")) == plain(ACTS[name].files), line
     if name != "draft-stop" and OPERATIONS[how].word != "rebase":  # git leaves the branch while it rebases
-        assert ACTS[name].reads(said.removeprefix(first(how)).replace(f" -- {own[0]}", "", 1)), line
+        assert ACTS[name].reads(said.removeprefix(first(how))), line
     assert line.count(f"cd {at.repo} && ") == (len(commands(line)) if where else 0), line
     end(at, how)
     ended = world.git(at.repo, "rev-parse", "HEAD")

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from .errors import operand
-from .gitio import SQUASHED, Git, read_private
+from .gitio import SQUASHED, Git, Pathspec, read_private
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
@@ -122,17 +122,14 @@ class Files:
 
 def commit(message: str, paths: Iterable[str], index: Changes, files: Files = Files(), held: Files = Files()) -> str:
     """`git add` of `paths`, each one file, and of `files`, then their commit under `message`, with `held`, the files
-    the command staged itself. A path that is gone takes no `git add`. Where `index` holds a change to any other path,
-    the commit names its own, so that what was staged for something else stays staged; with none that git still knows,
-    the `git add` leaves nothing to commit (ADR-26.2.19). While a git operation is under way, the commit always names its
-    own; the operation ends first (`after_operation`), so that a path the index lost is no longer in `HEAD`, and one it
-    holds alone is."""
+    the command staged itself. A path that is gone takes no `git add`. The commit always names its files, so that what is
+    staged for something else stays staged, before the line is printed or after (ADR-26.2.24.2); with none that git still
+    knows, the `git add` leaves nothing to commit (ADR-26.2.19). A git operation under way ends first (`after_operation`),
+    so that a path the index lost is no longer in `HEAD`, and one it holds alone is."""
     paths = list(dict.fromkeys(paths))
     added = [*(literal(path) for path in paths if path not in index.gone), *files.named]
     staging = f"git add {_operands(added)}" if added else ""
     line = f"{staging} && {commit_staged(message)}" if staging else commit_staged(message)
-    if not index.operation and index.staged <= {*paths, *files.paths, *files.gone, *held.paths, *held.gone}:
-        return line
     gone = [literal(path) for path in (*(path for path in paths if path in index.gone), *files.gone, *held.gone)]
     lost = {literal(path) for path in (index.gone if index.operation else index.dropped)} - {*held.named}
     known = [name for name in dict.fromkeys([*added, *held.named, *gone]) if name not in lost]
@@ -232,7 +229,7 @@ def _under(path: str, folder: str) -> bool:
 
 def literal(path: str) -> str:
     """The pathspec of the one file `path`, which git reads neither as a pattern nor as an option."""
-    return f":(literal){path}" if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
+    return Pathspec(f":(literal){path}") if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
 
 
 def folder_documents(folder: str, others: Iterable[str]) -> list[str] | None:

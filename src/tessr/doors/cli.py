@@ -4406,6 +4406,8 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
+    from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
+
     out = []
     for item in said.get("alike", ()):
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
@@ -4414,7 +4416,7 @@ def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
                if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
                f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
                else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
-        files = " ".join(map(operand, item["files"]))
+        files = " ".join(operand(literal(path)) for path in item["files"])
         out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
                    f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
                        "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))

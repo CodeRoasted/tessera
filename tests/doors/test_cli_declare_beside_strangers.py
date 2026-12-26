@@ -237,7 +237,7 @@ def test_two_hundred_documents_alone_in_their_folder_are_one_operand(world, tmp_
     tree = Tree(world, tmp_path, "main", False, strangers=("docs/specs/.env", "keys.txt"))
     write(tree.repo, documents(200))
     line = declared(world, tmp_path, tree.repo, "docs/specs", "--prefix", "SPEC")
-    assert line.startswith(f'git add "{PATTERN}" && git commit -m "Add the documents" && '), line
+    assert line.startswith(f'git add "{PATTERN}" && git commit -m "Add the documents" -- "{PATTERN}" && '), line
     tree.follow(line)
     assert tree.commits() == [sorted(documents(200)), [CONFIG]], tree.told()
 

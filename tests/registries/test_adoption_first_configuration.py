@@ -27,7 +27,7 @@ DOCUMENTS = (("docs/adr/001-a.md", "# A\n\nThe first decision.\n"),
 """The two documents of the fixture; `002-b.md` cites `ADR-1` on its line 3, where the editor's reads are asked."""
 CITATION = (2, 27)
 """Where `002-b.md` writes `ADR-1`: its 0-based line and the column of its `A`."""
-DRAFT_NEXT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init'
+DRAFT_NEXT = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init'
 """`init`'s draft `next:` on `main` with the remote `origin`, `.tessera` not committed (ADR-26.2.3's table)."""
 PUSH_NEXT = "git push origin main && tessr init"
 """ADR-26.2.3's row on `main` with a remote, `.tessera` committed."""
@@ -226,7 +226,7 @@ def test_ac421_in_an_unborn_repository_the_first_commit_holds_an_unnumbered_docu
     assert init.code == 0, init.out + init.err
     assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     line = 'git add .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && ' \
-        'git commit -m "Declare Tessera registries" && tessr init'
+        'git commit -m "Declare Tessera registries" -- .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && tessr init'
     assert init.out.splitlines()[-1] == f"next: {line}", init.out
     ran = run_bounded(["sh", "-c", line], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
                       encoding="utf-8")
@@ -246,10 +246,11 @@ def test_ac421_in_local_mode_each_refusal_names_the_commit_or_the_landing_where_
     assert init.code == 0, init.out + init.err
     assert all((repo / ".git/hooks" / hook).is_file() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
     assert refused_next(world, repo, "mint", "adr", "X") == \
-        'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && tessr init'
+        'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && tessr init'
     world.git(repo, "switch", "-q", "-c", "feature")
     assert refused_next(world, repo, "mint", "adr", "X") == (
-        'git add .tessera/registries.toml && git commit -m "Declare Tessera registries"; then land that commit on main (merge or '
+        'git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+        ' -- .tessera/registries.toml; then land that commit on main (merge or '
         "cherry-pick), and set up this clone: tessr init")
     world.git(repo, "add", ".tessera")
     done = committed(world, repo, tmp_path, "-q", "-m", "Declare Tessera registries")
@@ -883,7 +884,8 @@ def test_ac421_in_local_mode_a_remote_added_before_its_first_push_hides_nothing(
 # -- AC-421: a clone of a remote created empty (ADR-26.2.3) ------------------------------------------------------------
 
 EMPTY_ROUTE = ('git add .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git commit -m '
-               '"Declare Tessera registries" && git push origin main && '
+               '"Declare Tessera registries"'
+               ' -- .tessera/registries.toml docs/adr/0001-a.md docs/adr/notes.md && git push origin main && '
                "git remote set-head origin --auto && tessr init")
 STALE_NEXT = "git fetch origin && git remote set-head origin --auto"
 
@@ -1037,7 +1039,8 @@ def test_ac421_an_empty_hosted_remote_whose_head_names_trunk_lands_the_first_con
         init = world.tessr(repo, "init", "--defaults")
         assert init.code == 0 and f"default branch: {head}" in init.out.splitlines(), init.out + init.err
         line = last_next(init.out)
-        assert line == (f'git add .tessera/registries.toml docs/adr/0001-a.md && git commit -m "Declare Tessera registries" && git push '
+        assert line == (f'git add .tessera/registries.toml docs/adr/0001-a.md && git commit -m "Declare Tessera registries"'
+                        ' -- .tessera/registries.toml docs/adr/0001-a.md && git push '
                         f"origin {head} && git remote set-head origin --auto && tessr init"), line
         ran = run_line(world, repo, tmp_path, line)
         assert ran.returncode == 0 and "error[" not in ran.stdout + ran.stderr, ran.stdout + ran.stderr
@@ -1257,7 +1260,7 @@ def test_ac421_a_merge_route_through_a_conflict_lands_by_gits_resolution_then_in
     assert resolved.returncode == 0, resolved.stdout + resolved.stderr
     code, shown = typed_line(world, repo, tmp_path, "tessr init")
     rest = last_next(shown)
-    assert rest == 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr init', \
+    assert rest == 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init', \
         shown
     code, shown = typed_line(world, repo, tmp_path, rest)
     assert code == 0, shown

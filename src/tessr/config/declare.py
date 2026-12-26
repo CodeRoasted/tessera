@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from importlib import resources
 
 from .. import quantity
-from ..foundation.errors import declaration, operand, renaming
+from ..foundation.errors import declaration, flagged, operand, renaming
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -274,7 +274,7 @@ def command(folder: str, key: str | None, prefix: str | None, title: str | None 
     choose when None, and the title when one was given."""
     return declaration(folder, f"--key {operand(key) if key is not None else '<key>'}",
                        f"--prefix {operand(prefix) if prefix is not None else '<PREFIX>'}",
-                       *([f"--title {operand(title)}"] if title is not None else []))
+                       *([flagged("--title", title)] if title is not None else []))
 
 
 def rerun(folder: str, key: str | None, prefix: str | None, title: str | None, key_taken: bool = False,
@@ -293,7 +293,7 @@ def typed(rerun: str, outcomes: dict[str, list[str]], recorded: list[str]) -> st
     """`rerun`, `tessr setup declare` as it was run, with the options that answer what the declaration brings as they
     were given (ADR-26.2.19): `--debt`, `--history`, `--exclude` and `--fix` (`outcomes`), then `--record`
     (`recorded`), each operand in the order typed, so that a `next:` naming the command declares what it declared."""
-    return rerun + "".join(f" --{answer} {operand(given)}" for answer, given in
+    return rerun + "".join(" " + flagged(f"--{answer}", given) for answer, given in
                            [*((answer, given) for answer, items in outcomes.items() for given in items),
                             *(("record", given) for given in recorded)])
 
@@ -304,7 +304,7 @@ def global_command(path: str, key: str | None, prefix: str | None, title: str | 
     in `choose` (`key`, `prefix`) written for the reader to choose (`<key>`, `<PREFIX>`)."""
     given = (("key", key, "<key>"), ("prefix", prefix, "<PREFIX>"), ("title", title, ""), ("column", column, ""))
     return declaration(path, "--global", *(
-        f"--{part} {placeholder}" if part in choose else f"--{part} {operand(value)}"
+        f"--{part} {placeholder}" if part in choose else flagged(f"--{part}", value)
         for part, value, placeholder in given if part in choose or value is not None))
 
 

@@ -80,16 +80,26 @@ def test_beside_a_staged_file_the_commit_names_its_own(world, tmp_path, name):
 # -- what a reader reads ------------------------------------------------------------------------------------------------
 
 @EVERY_ACT
-def test_at_the_top_with_nothing_else_staged_the_line_is_the_short_one(world, tmp_path, name):
+def test_a_line_printed_over_an_index_with_nothing_else_takes_nothing_that_is_staged_since(world, tmp_path, name):
     # refs: AC-39, AC-296, AC-348, ADR-26.2.24.2
+    """The line is the same whatever the index holds, and names its files: pasted later, it commits them alone."""
     at = scene(world, tmp_path, name, strangers=False)
     line = acted(at, name)
     if name == "draft-stop":
-        assert re.fullmatch(r"git add \S+ \S+ \S+ && git commit -m \"Validate the draft\"; until this commit, .+; land that "
-                            r"commit on main \(merge or pull request\)", line), line
+        assert re.fullmatch(r"git add (\S+ \S+ \S+) && git commit -m \"Validate the draft\" -- \1; until this commit, .+; "
+                            r"land that commit on main \(merge or pull request\)", line), line
         assert [plain(added) for added in named(line, "git add")] == [plain(ACTS[name].files)], line
     else:
         assert ACTS[name].reads(line), line
+    write_lf(at.repo / "since.txt", TOKEN)
+    write_lf(at.repo / "README.md", f"# Acme\n\n{TOKEN}\n")
+    world.git(at.repo, "add", "since.txt", "README.md")
+    staged = world.git(at.repo, "ls-files", "-s", "since.txt", "README.md")
+    assert at.run(commands(line)[0]).returncode == 0, at.story()
+    assert [plain(paths) for paths in at.commits()] == [plain(ACTS[name].files)], at.story()
+    assert world.git(at.repo, "ls-files", "-s", "since.txt", "README.md") == staged, at.story()
+    assert {"since.txt", "README.md"} <= set(world.git(at.repo, "diff", "--cached", "--name-only").splitlines()), at.story()
+    at.nothing_leaked()
 
 
 @EVERY_ACT
@@ -667,6 +677,6 @@ def test_in_another_repository_inside_this_one_the_line_commits_in_that_one(worl
     at.at = inner / "docs"
     line = printed(at.tessr("init", "--defaults"))
     assert line.startswith(f"cd {inner} && git add {CONFIG} && git commit "), at.story()
-    assert at.run(f'cd {inner} && git add {CONFIG} && git commit -m "Declare Tessera registries"').returncode == 0
+    assert at.run(f'cd {inner} && git add {CONFIG} && git commit -m "Declare Tessera registries" -- {CONFIG}').returncode == 0
     assert world.git(inner, "show", "--format=", "--name-only", "HEAD") == CONFIG, at.story()
     assert (world.git(at.repo, "rev-parse", "HEAD"), at.state()) == outside, at.story()
