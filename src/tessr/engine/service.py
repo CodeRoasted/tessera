@@ -83,7 +83,7 @@ from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledge
                           mapped, names as naming_rows)
 from ..registries.held_head import Held, Known, Passed, Said, numbers as giving, passed_over
 from ..registries.granted import committer_day, committer_instant
-from ..registries.allocator import (MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
+from ..registries.allocator import (DRAFTS, MARK_AGAIN, MARK_NEXT, Allocator, ConvergenceRefusal, Fetched, First, Gone, Granted, LedgerLost,
                                     Minted, Pace, Trusted, Wanting, in_key_order, mint_taken, nobody_told)
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
@@ -2288,7 +2288,7 @@ class Service:
         self._operation.read = False
         self._operation.seen = {}
         self._operation.passed = {}
-        self._operation.drafts = False
+        DRAFTS.set(False)
         MARK_AGAIN.set(MARK_NEXT)
 
     def coordinate_read(self) -> str | None:
@@ -2402,7 +2402,7 @@ class Service:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost, landings=_Landings(self.git, self.index, state),
-                         known=self._known_heads(), drafts=getattr(self._operation, "drafts", False))
+                         known=self._known_heads())
 
     def _known_heads(self) -> Known:
         return Known(self.ledger_commits, self.ledger_search, self.unserved_heads)
@@ -5370,7 +5370,7 @@ class Service:
         High-water mark, and a Ledger regressed on the remote is refused by the validation. A mint never finalises a draft, only `sync` does (RUL-153). In a
         tree that drafts every act (`_drafts_every_act`, ADR-34.2.9), every request but one with `--plan` is a
         `--provisional` one: no option grants at once there (ADR-34.2.11.4)."""
-        self._operation.drafts = True
+        DRAFTS.set(True)
         units, owners = _batches(requests)
         return _folded(requests, owners, self._mint_units(units, owners))
 
@@ -8205,7 +8205,7 @@ class Service:
         if configured:
             self._planned_names_start(state, plan_only)
             return self.adopt_registries(configured, plan_only)
-        self._operation.drafts = not plan_only
+        DRAFTS.set(not plan_only)
         names = state.names if state.names is not None else self._worktree_global()
         named = [path for path in paths if names is not None and names.declares_in(path.partition("#")[0])]
         if named and len(named) != len(paths):
