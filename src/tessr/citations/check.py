@@ -1611,10 +1611,10 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
             back = horizon.default_refusal(git, state, seen.refs, seen.view, _source_text(state.source)) \
                 if seen is not None else None
         except TesseraError as exc:
-            return CommitTree(git, DEFAULT, state.coordinate), None, exc.diagnostics, False, None
+            return open_tree(git, DEFAULT, state.coordinate), None, exc.diagnostics, False, None
         if back is not None:
-            return CommitTree(git, DEFAULT, state.coordinate), None, [back], False, None
-        return CommitTree(git, DEFAULT, state.coordinate), state, [], True, None
+            return open_tree(git, DEFAULT, state.coordinate), None, [back], False, None
+        return open_tree(git, DEFAULT, state.coordinate), state, [], True, None
     tree = opened if opened is not None else open_tree(git, tree_label, "", overlay, proposed)
     kind = _judged_kind(tree)
     tight: list[tuple[str, ...]] = []
