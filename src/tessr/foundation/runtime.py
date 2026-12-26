@@ -882,8 +882,11 @@ class Runtime:
                 self._answered = Answer(self._answered.turn, remote, address, commit, tuple(sorted(ledgers)))
 
     def ledgers_met(self, answer: Answer, ledgers: Iterable[str]) -> None:
-        """A read that took `answer` met `ledgers` in the view: the answer names them from here on."""
-        met = set(ledgers)
+        """A read that took `answer` met `ledgers` in the view: the answer names them from here on, unless
+        the request's reader has failed."""
+        from .gitio import failed  # gitio.py imports this module, so it is imported here
+
+        met = set() if failed() else set(ledgers)
         with _ANSWERS:
             if self._answered.remote is not None and answer.stands(self._answered) and not met <= set(self._answered.ledgers):
                 self._answered = self._answered._replace(ledgers=tuple(sorted(met | set(self._answered.ledgers))))
