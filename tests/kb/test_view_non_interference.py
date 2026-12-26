@@ -13,8 +13,6 @@ What the engine answers over such a file is judged by test_view_answers.py."""
 from __future__ import annotations
 
 import json
-import os
-import random
 from typing import Any
 
 import pytest
@@ -23,24 +21,8 @@ from support.kbrepos import Sandbox
 from support.once import once
 from support.planned import planned
 from support.residue import Viewed
-from support.withheld import (A, B, HOST, POLICIES, SMALLEST, TWO, asked, built, cases, committed, excluded, policy,
-                              small_repository, tables, tree)
-
-DRAWN = 150
-"""How many cases of forms drawn together a run adds to every form alone at every place."""
-
-
-def drawn_repository(root) -> list[Any]:
-    """The seed its drawn cases came from, and the graphs of its two trees."""
-    seed = int(os.environ.get("TESSERA_GATE_SEED") or random.SystemRandom().randrange(2**32))
-    all_cases = cases(seed, DRAWN)
-    box = Sandbox(root / "sandbox")
-    try:
-        clone = built(box, all_cases)
-        return [seed, committed(box, clone, "first", tree(A, False, all_cases)),
-                committed(box, clone, "second", tree(B, True, all_cases))]
-    finally:
-        box.stop()
+from support.withheld import (A, B, DRAWN, HOST, POLICIES, SMALLEST, TWO, asked, cases, committed, drawn_repository, excluded,
+                              policy, small_repository, tables)
 
 
 @pytest.fixture(scope="module")
