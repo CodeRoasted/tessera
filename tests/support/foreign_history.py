@@ -27,7 +27,7 @@ from typing import NamedTuple
 
 from support.appending import APPEND
 from support.recording_git import subcommand_at
-from support.scopes import CITING, ENGINE, Scopes, configured, scopes_fixture, spelled
+from support.scopes import CITING, ENGINE, NUMBERED, Scopes, configured, scopes_fixture, spelled
 from support.view import ok
 from support.world import (TEMPLATE_DONE, TEMPLATE_LEFT_BEHIND, alive, command_shim, deletable,
                            path_first, run_bounded, write_lf)
@@ -595,6 +595,19 @@ syntax = "{label}. "
 """A File registry of `pub`, its Entries heading rows whose sections are numbered as those of `@-1` are."""
 
 
+HTTP = """
+[registries.http]
+prefix = "HTTP"
+title = "Requests"
+counter_start = 1
+
+[registries.http.storage]
+kind = "directory"
+path = "docs/http"
+""" + NUMBERED.replace("registries.adr", "registries.http")
+"""Another Registry, whose prefix a heading of a row may start with."""
+
+
 def row(*sections: Section, entry: str = "BOOK-1 — Engine") -> str:
     """The row `entry` of `pub`'s File registry, holding `sections`."""
     return f"## {entry}\n" + "".join(f"\n### {held.number}. {held.title}\n\n{held.body}\n" for held in sections) + "\n"
@@ -703,9 +716,20 @@ class Tree(NamedTuple):
         return oid
 
 
-def commits(*held: dict[str, str | Tree | None]) -> Callable:
+class Kind(NamedTuple):
+    """What stands at a path that is no plain file: `EXECUTABLE` a file of `text`, `LINK` a symbolic link to it, or
+    `MODULE` the commit it names, of another repository."""
+
+    mode: str
+    text: str
+
+
+EXECUTABLE, LINK, MODULE = "100755", "120000", "160000"
+
+
+def commits(*held: dict[str, str | Kind | Tree | None]) -> Callable:
     """The step of one commit for each of `held`, a `Step.files`, made with no checkout of them, so that one may hold
-    thousands of files, a `Tree`, or a path that no file system takes."""
+    thousands of files, a `Tree`, a `Kind`, or a path that no file system takes."""
     def act(world, pub: Path) -> None:
         stream = []
         for number, files in enumerate(held):
@@ -717,9 +741,12 @@ def commits(*held: dict[str, str | Tree | None]) -> Callable:
                     stream.append(f"D {path}\n")
                 elif isinstance(content, Tree):
                     stream.append(f"M 040000 {content.made(world, pub)} {path}\n")
+                elif isinstance(content, Kind) and content.mode == MODULE:
+                    stream.append(f"M {MODULE} {content.text} {path}\n")
                 else:
-                    text = spelled(content)
-                    stream.append(f"M 100644 inline {path}\ndata {len(text.encode('utf-8'))}\n{text}\n")
+                    mode, text = content if isinstance(content, Kind) else ("100644", content)
+                    text = spelled(text)
+                    stream.append(f"M {mode} inline {path}\ndata {len(text.encode('utf-8'))}\n{text}\n")
         ran = run_bounded(["git", "fast-import", "--quiet"], cwd=pub, env=world.env, input="".join(stream).encode("utf-8"),
                           capture_output=True)
         assert ran.returncode == 0, ran.stderr.decode("utf-8", "replace")
@@ -761,41 +788,17 @@ def synced(world, pub: Path) -> None:
         world.commit_all(pub, "pub: what tessr sync wrote")
 
 
-def many(world, parents: Sequence[Sequence[int]], histories: dict[str, NamedTuple]) -> Scopes:
-    """`begun` where `pub` holds one Entry for each of `histories` (`support.foreign_rule.History`), all given the
-    commits whose parents are `parents`, the first of them the one `priv` fetched as it cites the section `.2` of each,
-    the last one holding every line."""
-    scopes = begun(world)
+def lists(world, ref: str, *held: str) -> None:
+    """One commit for each of `held` added to the Ledger at `ref` of `pub`'s remote, its list of Entries alone changed:
+    what no command writes."""
+    remote = world.root / "pub.git"
 
-    def path(entry: str) -> str:
-        return f"docs/adr/{entry}.md"
+    def ran(*args: str, given: str = "") -> str:
+        return run_bounded(["git", *args], cwd=remote, env=world.env, input=given.encode("utf-8"), capture_output=True,
+                           check=True).stdout.decode("utf-8").strip()
 
-    def text(entry: str, version: Sequence[Section]) -> str:
-        return document(*version, entry=f"{entry} — Entry")
-
-    for entry, history in histories.items():
-        write_lf(scopes.pub / spelled(path(entry)), spelled(text(entry, history.held[0])))
-    world.commit_all(scopes.pub, "pub: the entries")
-    world.git(scopes.pub, "push", "-q", "origin", "main")
-    ok(world.tessr(scopes.pub, "adopt", "docs/adr"), "pub adopts its entries")
-    ok(world.tessr(scopes.priv, "system", "fetch"), "priv fetches pub as it cites it")
-    write_lf(scopes.priv / CITING, spelled("".join(f"See pub::{entry}.2.\n" for entry in histories)))
-    stream = ""
-    for number, own in enumerate(parents[1:], start=1):
-        names = [f":{parent}" if parent else "refs/heads/main^0" for parent in own]
-        stream += (f"commit refs/heads/drawn\nmark :{number}\ncommitter Test <test@example.invalid> "
-                   f"{1_800_000_000 + number} +0000\ndata 0\nfrom {names[0]}\n"
-                   + "".join(f"merge {name}\n" for name in names[1:]))
-        files = {path(entry): text(entry, history.held[number]) for entry, history in histories.items()}
-        if number == len(parents) - 1:
-            files[MOVES] = "".join(line.written(entry) for entry, history in histories.items()
-                                   for line in history.lines)
-        for rel, content in files.items():
-            stream += (f"M 644 inline {spelled(rel)}\n"
-                       f"data {len(spelled(content).encode('utf-8'))}\n{spelled(content)}\n")
-    ran = run_bounded(["git", "fast-import", "--quiet"], cwd=scopes.pub, env=world.env, input=stream.encode("utf-8"),
-                      capture_output=True)
-    assert ran.returncode == 0, ran.stderr.decode("utf-8", "replace")
-    world.git(scopes.pub, "reset", "-q", "--hard", "drawn")
-    advanced(world, scopes, [])
-    return scopes
+    for text in held:
+        oid = ran("hash-object", "-w", "--stdin", given=text)
+        files = [line for line in ran("ls-tree", ref).splitlines() if not line.endswith("\tentries")]
+        tree = ran("mktree", given="".join(f"{line}\n" for line in [*files, f"100644 blob {oid}\tentries"]))
+        ran("update-ref", ref, ran("commit-tree", tree, "-p", ref, given=ran("log", "-1", "--format=%B", ref)))
