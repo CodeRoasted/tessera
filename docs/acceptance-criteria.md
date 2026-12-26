@@ -18121,13 +18121,15 @@ otherwise.
 
 - **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
   "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
-  80 code points, one of letters each with one mark in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
+  80 code points, one whose letter has three marks, `It's A & B (C/D), E:F - G_h?`, and these, in Thai, Hindi, Hebrew
+  and Japanese: `ที่นี่มีน้ำ`, `हिन्दी में खोज`, `שָׁלוֹם עוֹלָם` and `サーバーの人々`.
 - **A title that is not.** Such are one of 81 code points, and one that holds one of these. No `next:` holds the title:
   - a space that is not the ASCII one, `''`, `&&`, a colon before a space or at the end;
   - a character of ASCII that is no letter, no digit, no space and none of `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`,
     `&` and `:`, each in turn, and one punctuation mark that is not of ASCII;
-  - a modifier letter (Unicode's Lm), a mark that does not come right after a letter, and a character that Unicode calls
-    default-ignorable, a letter or a mark among them.
+  - a modifier letter (Unicode's Lm) other than U+30FC and U+3005, a mark that follows neither a letter nor a mark of
+    one, a fourth mark on one letter, and a character that Unicode calls default-ignorable, a letter or a mark among
+    them.
 - **What the `next:` says then:**
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half

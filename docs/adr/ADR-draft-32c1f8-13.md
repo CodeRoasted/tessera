@@ -326,8 +326,9 @@ hint keeps its own rule (ADR-22.2), but for the characters that are escaped.
   `tessr adopt --plan -- -a.md`. Git is given `:(literal)<path>` where it could read a pattern.
 - **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
   text is plain whatever its length. Both hold nothing but:
-  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), and a mark right after a letter, less each
-    character that Unicode calls default-ignorable, which can be blank or unseen;
+  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), two modifier letters that Japanese writes, `ー`
+    (U+30FC) and `々` (U+3005), and the marks that follow a letter, three at most on one, less each character that
+    Unicode calls default-ignorable, which can be blank or unseen;
   - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
     before a space or at the end.
 - **A title, and a text that holds a space**, stand there between double quotes.
