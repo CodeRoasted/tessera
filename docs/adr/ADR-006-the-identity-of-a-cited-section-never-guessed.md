@@ -26,13 +26,14 @@ stopped for editing a section nobody cites.
     - Where a line of `HEAD` reads neither as it did nor as its repair, or where a list reads as neither or both,
       `check` asks, and `tessr fix` leaves it.
     - An author who makes one change, runs `tessr fix`, answers what is asked and commits before the next change never
-      ends on a wrong item unasked, but for a row written by another branch's numbers and for three merges (below). Two
+      ends on a wrong item unasked, but for a row written by another branch's numbers and for four merges (below). Two
       changes in one commit can read as another one: the silent cases below.
   - **Which line it is.** Two lines are alike when they are equal once each Address of a section is taken out, and with
     it any `,`, `;` or `.` that ends the line. So the last element of a JSON list, which has no comma, is alike to those
-    above it, and stays so once a row follows it. What is said below of a line's bytes leaves these marks out, and a
-    line rewritten keeps its own. A line of the tree is `HEAD`'s when the two are alike, in one file. Each section that
-    `HEAD`'s line cites is followed from `HEAD` to the tree.
+    above it, and stays so once a row follows it. What this rule of a pending change says of a line's bytes leaves these
+    marks out, and a line rewritten keeps its own. The rule for a rewritten work (below) keeps the whole line. A line of
+    the tree is `HEAD`'s when the two are alike, in one file. Each section that `HEAD`'s line cites is followed from
+    `HEAD` to the tree.
 
     A renamed file is the same file, whether the rename is committed, staged or in the working tree: where the older
     version does not hold a file's name, git's rename detection between the two says which file it was. Tessera gives
@@ -98,9 +99,9 @@ stopped for editing a section nobody cites.
 
     ```
     tessr: error[E-CITE-STALE]: notes.md:1:5: DEC-1.2 is "Two." now, and in HEAD this line cites "Alpha.", which is at DEC-1.3 now: nothing tells which one it means; expected DEC-1.3, found DEC-1.2.
-      next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds; where the file takes no word: commit without this line, then write it again
+      next: if you meant "Alpha.": write DEC-1.3; if you meant "Two.": add to this line a word that no such line holds; where the file takes no word: commit without this line, then write it again with the address you mean
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether these 3 lines were repaired since HEAD, where such lines cite "Alpha.", at DEC-1.2 now, and "Beta.", at DEC-1.3 now; expected a line that tells, found DEC-1.1.
-      next: on each of these 3 lines, write the address you mean and a word that no such line holds; where the file takes no word: commit without them, then write them again
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds; where the file takes no word: commit without them, then write them again with the addresses you mean
     ```
 
     For a row that waits, on a pending change and on a commit:
@@ -115,9 +116,9 @@ stopped for editing a section nobody cites.
 
     ```
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether commit 5f1c2d3a4b5e (Claudia) repaired these 3 lines; expected a line that tells, found DEC-1.1.
-      next: on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without them, then write them again
+      next: on each of these 3 lines, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without them, then write them again with the addresses you mean
     tessr: error[E-CITE-STALE]: list.md:3:3: DEC-1.1 is "New." now, and nothing tells whether commit 5f1c2d3a4b5e (Claudia) repaired this line; expected a line that tells, found DEC-1.1.
-      next: on this line, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without it, then write it again
+      next: on this line, write the address you mean and a word that no such line holds, in a new commit; where the file takes no word: commit without it, then write it again with the address you mean
     ```
 
     - **The answer is in the file.** A line with a word that no such line holds is alike to none, so it is the author's
@@ -130,7 +131,7 @@ stopped for editing a section nobody cites.
       Address now, the first three, then `and 2 more`. In a merge and on a commit it names none.
     - **Where the file takes no word,** as in JSON, the rows are taken out in one commit and written again in the next.
       No line of `HEAD` is then alike to them, or the others have not moved, so they are new and mean what their Address
-      holds. A squash of the two commits is asked about again.
+      holds. A squash of the two commits is asked about again; two pull requests, one after the other, are not.
   - **Once committed, the history tells.** A line of `HEAD` means what these rules give it from commit to commit, each
     version of the file read against the file in each parent of its commit. Blame follows bytes, and a repair gives a
     row the bytes of its neighbour, so blame's commit can be the neighbour's. Its answer is kept as a short cut, where
@@ -154,7 +155,8 @@ stopped for editing a section nobody cites.
       commit. Once the only rows left are ones that blame gives to that commit, they are its author's word.
     - A squash folds a repair and a row added later into one commit. That commit can then be asked about on the Default
       branch, where neither of the two was, and where the pull request's own check was green.
-  - **A merge is read against each of its parents,** by the same rules, and gives one answer staged and committed.
+  - **A merge is read against each of its parents,** by the same rules, and gives one answer staged and committed, but
+    on a branch older than the adoption (below).
     - A parent says the section of each Citation that it holds in a line alike, as it is written or as its repair would
       write it.
     - Lines alike are read together, as above. Where a parent cannot tell its rows, it says of each row every section
@@ -221,7 +223,8 @@ stopped for editing a section nobody cites.
       each side. One was asked about; once it was answered, another read as an ordinary repair, and was wrong. It came
       once in the lists that the tester drew, and no shorter case of it was found.
     - **Main is merged into a branch older than the adoption.** While the merge is in progress on that branch, a row it
-      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it.
+      wrote by the old numbers is silent. Once the merge is committed, `check` asks about it. It is the one case where
+      the staged tree of a merge and its commit get two answers.
 
     One more is no change of an author's: a line with no other alike can be committed past the hook while it is asked
     about.
