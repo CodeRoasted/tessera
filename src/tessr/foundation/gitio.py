@@ -30,7 +30,7 @@ from .runtime import Runtime, read_bytes, remove, remove_tree, unseal, write_ato
 from .wire import FETCHED_IDENTITY_PREFIX, LEDGER_PREFIX, VIEW_PREFIXES
 
 if TYPE_CHECKING:
-    from . import objectview, remoteowner
+    from . import objectview
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 environments.PROCESS.read = lambda: dict(os.environ)
@@ -69,6 +69,15 @@ _SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logO
 """The settings that would change what git answers about a tree, each at git's default (ADR-6.2), and no commit-graph,
 whose bytes git trusts (ADR-29.2.5), written after those
 `SETTINGS_ENV` holds, which reach git as the user wrote them."""
+FILES = "'protocol.file.allow'='never'"
+"""What keeps each git of root's from every repository on this machine, those that it would contact by itself included, save one
+that root's own settings name (ADR-3.2.2)."""
+FILE_REFUSED = "transport 'file' not allowed"
+"""What git says where `FILES` stopped it."""
+_NO_BORROWED = "'core.alternateRefsCommand'=':'"
+"""What keeps a fetch of root's from starting a git in each repository that the clone borrows objects from."""
+PROTOCOLS_ENV = "GIT_ALLOW_PROTOCOL"
+"""A list of protocols, which git reads in place of each `protocol.<name>.allow`."""
 _LONG_PATHS = "'core.longPaths'='true'"
 """What lets Git for Windows, and the processes it starts, write a path of 260 characters or more in a repository of
 Tessera's own, which lies deeper than the clone."""
@@ -212,8 +221,6 @@ CLONE_ARGUMENTS = {"diff-index": ("--ignore-submodules=none",)}
 ROOT_ARGUMENTS = dict.fromkeys(("diff-files", "diff-index", "status"), ("--ignore-submodules=dirty",))
 """The same for root, which starts no git in a submodule: git tells that one where its repository is, so it checks no owner
 and runs what the `config` there names. The commit that a submodule is at is still compared."""
-OBJECTLESS = frozenset({"--version", "check-ref-format", "config", "init", "ls-remote", "remote", "var"})
-"""The subcommands that read no object, and so contact no promisor remote by themselves."""
 TREE_READERS = {"diff-index": False, "diff": False, "status": True, "rm": True}
 """The subcommands that read a commit's trees in the clone, each with whether that commit is `HEAD`, unnamed: it is named
 in the arguments otherwise (`Git._prove_trees`)."""
@@ -761,17 +768,29 @@ def _named_objects(words: str) -> list[str]:
     return list(dict.fromkeys(_NAMED_ID.findall(words)))
 
 
-def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False) -> Completed:
+def _kept_from_files(env: dict[str, str], files: bool) -> dict[str, str]:
+    """`env` for a git of root's, which opens a repository on this machine where `files` alone (`FILES`)."""
+    kept = {**env, SETTINGS_ENV: " ".join(filter(None, (env.get(SETTINGS_ENV), _NO_BORROWED, None if files else FILES)))}
+    if PROTOCOLS_ENV in env and not files:
+        kept[PROTOCOLS_ENV] = ":".join(name for name in env[PROTOCOLS_ENV].split(":") if name != "file")
+    return kept
+
+
+def kept_from_files(done: Completed) -> bool:
+    return done.returncode != 0 and opened.is_root() and FILE_REFUSED.encode() in done.stderr
+
+
+def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False, at: str = "") -> Completed:
     """What the git `proc` answered. One of root's that refuses the owner of the folder it started in fails its request, save
     where it looks for a clone (`finding`). In any other words of root's git, `unrepeated` holds."""
     if proc.returncode != 0 and not finding:
-        failure = _disowned(proc.args[2], os.fsdecode(stderr))
+        failure = _disowned(proc.args[2], os.fsdecode(stderr), at)
         if failure is not None:
             raise failure
     return Completed(proc.returncode, stdout, unrepeated(stderr))
 
 
-def _disowned(folder: str, said: str) -> TesseraError | None:
+def _disowned(folder: str, said: str, at: str) -> TesseraError | None:
     """The refusal of the repository whose owner git refused, by its words `said`: the folder that this git of root's started
     in, or another one of this machine that it read as a remote. None where git said nothing of the kind, or named no
     folder here that another account owns, as a git on a remote's machine does."""
@@ -779,7 +798,7 @@ def _disowned(folder: str, said: str) -> TesseraError | None:
         return None
     from . import cloneowner  # a refusal's alone
 
-    refusal = cloneowner.refused_by_git(folder, said)
+    refusal = cloneowner.refused_by_git(folder, said, at)
     if refusal is None:
         return None
     failure = _refused(refusal.diagnostics[0])
@@ -1171,8 +1190,8 @@ class Git:
         return [oid for oid in oids if (done := self._run(("cat-file", "--batch"), f"{oid}\n".encode("ascii"))).returncode
                 or done.stdout.startswith(f"{oid} missing\n".encode("ascii"))]
 
-    def _run(self, args: tuple[str, ...], input_bytes: bytes | None) -> Completed:
-        proc = self._spawn(args, subprocess.DEVNULL if input_bytes is None else subprocess.PIPE)
+    def _run(self, args: tuple[str, ...], input_bytes: bytes | None, files: bool = False) -> Completed:
+        proc = self._spawn(args, subprocess.DEVNULL if input_bytes is None else subprocess.PIPE, files)
         with proc:
             try:
                 stdout, stderr = proc.communicate(input_bytes)
@@ -1180,7 +1199,11 @@ class Git:
                 proc.kill()
                 raise
         self._ended(args)
-        return _answered(proc, stdout, stderr, self._finding)
+        done = _answered(proc, stdout, stderr, self._finding, self._remote_at(args))
+        if not files and kept_from_files(done):
+            self._reaches_named(args, proc.args[2], _words(done))
+            return self._run(args, input_bytes, True)
+        return done
 
     def _ended(self, args: tuple[str, ...]) -> None:
         if _subcommand(args) in CUTTING and self._apart is None:
@@ -1209,7 +1232,7 @@ class Git:
             self._ended(args)
             out.seek(0)
             err.seek(0)
-            return _answered(proc, out.read(), err.read())
+            return self._reached(args, proc, _answered(proc, out.read(), err.read(), at=self._remote_at(args)))
 
     def run_watched(self, watch: Callable[[], str | None], *args: str) -> tuple[Completed | None, str | None]:
         """Run git, asking `watch` every `WATCH_SECONDS` while it runs: its answer and None; or, once `watch` gives a
@@ -1237,7 +1260,7 @@ class Git:
             self._ended(args)
             out.seek(0)
             err.seek(0)
-            return _answered(proc, out.read(), err.read()), None
+            return self._reached(args, proc, _answered(proc, out.read(), err.read(), at=self._remote_at(args))), None
 
     def start(self, *args: str, piped_input: bool = False) -> subprocess.Popen:
         """Start git and return without waiting for it, so that the processes a caller starts one after another run
@@ -1245,22 +1268,28 @@ class Git:
         device, as `run`'s. Used as a context manager, an unfinished process has its pipes closed and is waited."""
         return self._spawn(args, subprocess.PIPE if piped_input else subprocess.DEVNULL)
 
-    def _spawn(self, args: tuple[str, ...], stdin: int) -> subprocess.Popen:
-        return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, False)
+    def _spawn(self, args: tuple[str, ...], stdin: int, files: bool = False) -> subprocess.Popen:
+        return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, False, files)
 
-    def popen(self, args: tuple[str, ...], stdin, stdout, stderr, session: bool) -> subprocess.Popen:
+    def _reached(self, args: tuple[str, ...], proc: subprocess.Popen, done: Completed) -> Completed:
+        if kept_from_files(done):
+            self._reaches_named(args, proc.args[2], _words(done))
+        return done
+
+    def popen(self, args: tuple[str, ...], stdin, stdout, stderr, session: bool,
+              files: bool = False) -> subprocess.Popen:
         """git started with `args`, the one place a git process of this class starts: in the object view or in the
         clone, as `COMMANDS` declares its subcommand (`_place`), by the file `started_by` names, its streams as given,
         in a session of its own when `session` (`_session`, `_joined`); a `fetch`, `push` or `ls-remote` with its
         repository operand checked and marked (`operands_marked`), or refused before any process starts. A git that
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
-        other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
+        other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one. `files`: root's own
+        settings name each repository on this machine that it can contact by itself."""
         args = operands_marked(args)
         placed, env, folder = self._place(args)
         if opened.is_root():
             self._refuse_quoted()
-            self._refuse_remote(args, folder)
-            self._refuse_promisors(args, folder)
+            env = _kept_from_files(env, files or self._opens_files(args, folder))
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
@@ -1299,48 +1328,36 @@ class Git:
         except OSError:  # no git directory there, or none that opens: git says which
             return
 
-    def _refuse_remote(self, args: tuple[str, ...], folder: str) -> None:
-        """Refuse root's git that would contact a repository of this machine that another account holds (`remoteowner`), as
-        the failure of its request, before it starts."""
-        at = _subcommand_at(args)
+    def _opens_files(self, args: tuple[str, ...], folder: str) -> bool:
+        """Whether root's git may open a repository on this machine: for the one that this git is given, where root's own
+        settings name it; refused where they do not, as the failure of its request, before it starts."""
         subcommand = _subcommand(args)
         if subcommand not in REPOSITORY_SUBCOMMANDS or "--get-url" in args:
-            return
+            return False
         from . import remoteowner  # root's alone
 
+        repository = next(arg for arg in args if isinstance(arg, Repository))
         try:
-            remoteowner.refuse(self, args[:at], subcommand, next(arg for arg in args if isinstance(arg, Repository)), folder,
-                               self.environment.variables.get("HOME"), self._contacts())
-            if opened.CLONE.owner == opened.ROOT:
-                remoteowner.judge_borrowed(str(self.objects_dir()))
+            return remoteowner.refuse(self, args[:_subcommand_at(args)], subcommand == "push", repository, folder,
+                                      self.environment.variables.get("HOME"), self._remote_at(args))
         except TesseraError as refusal:
             raise refused_read(refusal, self._of_scope) from None
 
-    def _contacts(self) -> remoteowner.Contacts:
-        """What the configuration has a git contact beside the repository it is given, asked once per request."""
+    def _remote_at(self, args: tuple[str, ...]) -> str:
+        """Where a refusal is located for the remote that git is given in `args`: its name, or the Scope's; "" for none."""
+        given = next((str(arg) for arg in args if isinstance(arg, Repository)), "")
+        return Path(self.worktree).name.removesuffix(".git") if given and self._of_scope else given
+
+    def _reaches_named(self, args: tuple[str, ...], folder: str, said: str) -> None:
+        """Root's git answered `said`: it was about to open by itself a repository on this machine, a promisor's or that of a member
+        of a group. Nothing where root's own settings name each; refused where they do not, or where no address tells it."""
         from . import remoteowner  # root's alone
-
-        return remembered(("contacts", str(self.worktree), str(self._apart), self._of_scope), lambda: remoteowner.contacts(self))
-
-    def _refuse_promisors(self, args: tuple[str, ...], folder: str) -> None:
-        """Refuse root's git that in a partial clone would fetch by itself an object that the clone lacks, before it starts,
-        where a promisor remote is a repository that another account holds: looked at once per request. The object view has
-        no promisor. The gits of an engine that starts ask where the clone lies, and read no object."""
-        placing = "--absolute-git-dir" in args  # where the repository lies (`store`), which the judge asks too
-        if placing or _subcommand(args) in OBJECTLESS or self._apart is None and self._in_view(args):
-            return
-        from . import remoteowner  # root's alone
-
-        def looked() -> bool:
-            contacts = self._contacts()
-            for name in contacts.promisors:
-                remoteowner.refuse(self, (), "fetch", name, folder, self.environment.variables.get("HOME"), contacts)
-            if contacts.promisors and opened.CLONE.owner == opened.ROOT:
-                remoteowner.judge_borrowed(str(self.objects_dir()))
-            return True
 
         try:
-            remembered(("promisors", str(self.worktree), str(self._apart), self._of_scope), looked)
+            given = next((arg for arg in args if isinstance(arg, Repository)), None)
+            if not remoteowner.named_beside(self, given, folder, self.environment.variables.get("HOME")):
+                line = next(line for line in said.splitlines() if FILE_REFUSED in line)
+                raise remoteowner.refused(self._remote_at(args) or f"git {_subcommand(args)}", line)
         except TesseraError as refusal:
             raise refused_read(refusal, self._of_scope) from None
 
@@ -1375,7 +1392,7 @@ class Git:
             env[ALTERNATES_ENV] = objectview.renamed(env[ALTERNATES_ENV], lambda item: opened.from_folder(item, real))
         bare = ["-c", "safe.bareRepository=all"] if self._of_scope or own else []
         at = _subcommand_at(tuple(options))
-        if options[at:at + 1] in (["fetch"], ["push"]):  # a submodule's remote is one that nobody judged (`remoteowner`)
+        if options[at:at + 1] in (["fetch"], ["push"]):  # a submodule's remote is one that `_opens_files` never read
             end = options.index(END_OF_OPTIONS)
             options = [*options[:end], "--recurse-submodules=no", *options[end:]]
         return [*bare, *options], env, folder

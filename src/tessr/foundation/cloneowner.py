@@ -20,8 +20,6 @@ from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
 _KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
-FOREIGN_REMOTE = "a remote of this clone is a repository that another account owns"
-OWN_REMOTE = "a remote that root owns, or one that root's own git configuration trusts"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
 
@@ -58,21 +56,26 @@ def _python() -> None:
                    "run it as an account that is not root")
 
 
-def named(place: str) -> bool:
-    """Whether root's own `safe.directory` names the folder `place`, by the forms of the newest git: git reads the setting,
-    in `/`, and what a clone holds of it counts for nothing."""
+def trusting() -> list[str]:
+    """The values of root's own `safe.directory` that count, those after the last empty one: git reads the setting, in `/`, and
+    what a clone holds of it counts for nothing."""
     done = Git(Path("/")).run("config", "--show-scope", "--type=path", "-z", "--get-all", SETTING)
     if done.returncode not in (0, 1):
         raise fail("E-GIT", "git config", "git cannot read the setting safe.directory", "its values, or none",
                    f"exit status {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()}",
                    f"repair root's git configuration: git config --show-origin --get-all {SETTING}")
     fields = [os.fsdecode(field) for field in done.stdout.split(b"\0")[:-1]]
-    found, here = False, os.path.realpath(place)
+    found: list[str] = []
     for scope, value in zip(fields[::2], fields[1::2]):
-        if scope in _OF_THE_CLONE:
-            continue
-        found = value != "" and (found or _names(value, here))
+        if scope not in _OF_THE_CLONE:
+            found = [*found, value] if value else []
     return found
+
+
+def named(place: str) -> bool:
+    """Whether root's own `safe.directory` names the folder `place`, by the forms of the newest git."""
+    here = os.path.realpath(place)
+    return any(_names(value, here) for value in trusting())
 
 
 def _names(value: str, place: str) -> bool:
@@ -97,10 +100,10 @@ _TRUSTED_BY = re.compile(re.escape(SETTING) + r" ([^\r\n]+)")
 """The folder that git's words give root's `safe.directory`, quoted for a shell."""
 
 
-def refused_by_git(folder: str, said: str) -> TesseraError | None:
+def refused_by_git(folder: str, said: str, at: str) -> TesseraError | None:
     """The refusal of the repository whose owner git refused in the words `said`, by a git that started in `folder`: the clone,
-    or a remote on this machine. None where they name no folder here that another account owns. No line gives root the
-    command that trusts a remote: its next push would run that repository's hooks (ADR-3.2.2)."""
+    or the remote `at`, on this machine, which root named by another path than git's own. None where they name no folder here
+    that another account owns."""
     own = {folder, os.path.realpath(folder), *opened.CLONE.folders}
     for told in _TRUSTED_BY.findall(said):
         try:
@@ -111,9 +114,9 @@ def refused_by_git(folder: str, said: str) -> TesseraError | None:
         except (ValueError, IndexError, OSError):  # words that are no path, or a path that is not here
             continue
         if owner != ROOT:
-            who = account(owner)
-            return fail(UNREACHABLE, place, FOREIGN_REMOTE, OWN_REMOTE,
-                        f"{visible(place)}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns")
+            from . import remoteowner  # a refusal's alone, and it imports this module
+
+            return remoteowner.refused(at or place, place)
     return None
 
 

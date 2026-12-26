@@ -1381,7 +1381,7 @@ class Server:
             elif not declares(clone):
                 verdict = "not served, no .tessera/registries.toml"
             else:
-                verdict = f"served, clone {clone.as_posix()}"
+                verdict = f"served, clone {visible(clone.as_posix())}"
             self.log.event(f"folder {quoted(folder.as_posix())}: {verdict}")
 
     def _diagnostics_loop(self) -> None:
