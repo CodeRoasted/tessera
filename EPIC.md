@@ -12,7 +12,7 @@ or makes a command write outside the clone.
 | # | Piece | State | Branch |
 |---|---|---|---|
 | 1 | Join of `contract/hostile-files` with main | closed: its judge's nine text corrections are made (0b382bac) and read by the lead; merged here | `epic/hostile-files--join` |
-| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, a fresh builder (`--readers-2`), a tester and a designer at work; one file's failure refused by its judge too, a fresh builder (`--unread-2`) and a tester at work; the wide run of the older tests waits for a quieter machine | `--unread` |
+| 2 | Linear readers, depth, digits, TOML, one file's failure | built and joined (`--unread`, 0baa54ef); the readers refused by their judge, repaired (`--readers-2`), being tested; one file's failure refused by its judge too, a fresh builder (`--unread-2`) and a tester at work; the wide run of the older tests waits for a quieter machine | `--unread` |
 | 3 | Underscores and `find` | `find`: main satisfies it already, closed by its judge, 24 guard tests merged here; underscores: 37 red tests written, the builder waits for the markdown parser of piece 2 | `--underscore-tests`, `--find-tests` |
 | 4 | The knowledge folder | contract reviewed twice and closed; built (`--kb`), refused by its judge for five defects, all repaired (`--kb-2`); one honest export and three tests corrected (a5c64029); second judge at work | `--kb-tests`, `--kb`, `--kb-2` |
 | 5 | Writes through links | built (`--writes`), refused by its judge for eight defects; fresh builder, tester and designer at work | `--writes-tests`, `--writes-2` |
