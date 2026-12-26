@@ -4181,8 +4181,8 @@ class Service:
         self._allow_hooks()
         for hook in HOOKS:
             path = self._hook_path(hook)
-            before = ownfiles.configured(self.worktree, self.git.git_dir(), path)
-            shown = ownfiles.shown(self.worktree, self.git.git_dir(), path)
+            before = ownfiles.configured(self.worktree, path)
+            shown = ownfiles.shown(self.worktree, path)
             if before is not None and not before.startswith(_hook_marker(hook)):
                 gate = _gate(before, hook)
                 if gate.recognised:
@@ -4196,7 +4196,7 @@ class Service:
                 continue
             script = hook_script(hook, product_version()).encode("utf-8")
             if before != script and not plan:
-                inside = ownfiles.below(self.worktree, self.git.git_dir(), path)
+                inside = ownfiles.below(self.worktree, path)
                 for name in inside:
                     ownfiles.write(self.worktree, name, script, mode=0o755)
                 if not inside:  # the account's own folder, or git's
@@ -4213,7 +4213,7 @@ class Service:
         """What `hooks_install` refuses, for it and for each act that writes a file before it."""
         ownfiles.allow(self.worktree, REGISTRIES_FILE)
         for hook in HOOKS:
-            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self.git.git_dir(), self._hook_path(hook)))
+            ownfiles.allow(self.worktree, *ownfiles.below(self.worktree, self._hook_path(hook)))
 
     def _fetch_lines(self, plan: bool) -> tuple[dict[str, Any] | None, bool]:
         """`tessr setup hooks`' lines of Tessera's in git's own fetch configuration (ADR-2.2): the clone left holding
@@ -4244,7 +4244,7 @@ class Service:
         that carries its verdict (`_gate`). One that a link leads out of the clone does not: `tessr setup hooks`, which
         this answer names, refuses it."""
         try:
-            script = ownfiles.configured(self.worktree, self.git.git_dir(), self._hook_path(HOOKS[0]))
+            script = ownfiles.configured(self.worktree, self._hook_path(HOOKS[0]))
         except ownfiles.LeadsOut:
             return False
         return script is not None and script.startswith(_hook_marker(HOOKS[0])) or script is not None and _gate(script, HOOKS[0]).recognised

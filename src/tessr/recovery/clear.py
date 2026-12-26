@@ -341,13 +341,13 @@ class Clear:
         return (folder if folder.is_absolute() else self.worktree / folder) / hook
 
     def _shown(self, path: Path) -> str:
-        return ownfiles.shown(self.worktree, self.git.git_dir(), path)
+        return ownfiles.shown(self.worktree, path)
 
     def _hooks(self, kept: list[dict[str, Any]]) -> list[Path]:
         removed = []
         for hook in HOOKS:
             path = self._hook_path(hook)
-            held = ownfiles.configured(self.worktree, self.git.git_dir(), path)
+            held = ownfiles.configured(self.worktree, path)
             if held is None:
                 continue
             text = held.decode("utf-8", "replace")
@@ -680,7 +680,7 @@ class Clear:
                 f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8", "surrogateescape"))
         self._worktree_part(plan)
         for path in plan.hooks:
-            inside = ownfiles.below(self.worktree, self.git.git_dir(), path)
+            inside = ownfiles.below(self.worktree, path)
             for name in inside:
                 ownfiles.remove(self.worktree, name)
             if not inside:

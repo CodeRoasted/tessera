@@ -204,10 +204,10 @@ def place(worktree: Path, path: str) -> str:
     return "/".join(part for part in (_true(root, folder, _folder(root, folder)[0]), name) if part)
 
 
-def shown(worktree: Path, git_dir: Path, path: Path) -> str:
+def shown(worktree: Path, path: Path) -> str:
     """How a command prints `path`, as `below` takes it: its true name where a branch can hold it, else as it is spelled,
     from the working tree where it lies in it."""
-    for name in below(worktree, git_dir, path):
+    for name in below(worktree, path):
         return place(worktree, name)
     return path.relative_to(worktree).as_posix() if path.is_relative_to(worktree) else path.as_posix()
 
@@ -219,9 +219,9 @@ def given(worktree: Path, path: Path) -> str | None:
     way = walk.walk(path.parent)
     if _inside(way, root):
         return "/".join(part for part in (_name(way.path, root), path.name) if part)
-    link = next((link for link in way.links if _within(link.folder.path, root)), None)
-    if link is not None:
-        raise _refusal(worktree, f"{_name(link.path, root)}/{path.name}")
+    out = _leading(way, root)
+    if out is not None:
+        raise _refusal(worktree, f"{out}/{path.name}")
     return None
 
 
@@ -264,53 +264,28 @@ def _name(at: str, root: str) -> str | None:
     return "/".join(reversed(parts))
 
 
-def _stored(root: str, name: str, store: tuple[int, int] | None) -> bool:
-    """Whether `name`, a path of the working tree `root` with no link in it, is the git directory `store` or lies in it."""
-    parts = name.split("/")
-    return parts[0].casefold() == GIT or store is not None and any(
-        _identity(os.path.join(root, *parts[:count])) == store for count in range(1, len(parts) + 1))
+def _leading(way: walk.Way, root: str) -> str | None:
+    """The first link of the working tree `root` on `way` that leads out, by its name there; None where none does: a link
+    outside it, or in its git directory, is the account's own."""
+    names = (_name(link.path, root) for link in way.links if _within(link.folder.path, root))
+    return next((name for name in names if not _folder(root, name)[1]), None)
 
 
-def below(worktree: Path, git_dir: Path, path: Path) -> list[str]:
+def below(worktree: Path, path: Path) -> list[str]:
     """The name in the working tree of `path`, an absolute path that the account or its git configuration spells, such as a
-    hook's, when a branch can hold what stands there; none in the git directory `git_dir` or elsewhere, which only the
-    account names. The path is walked as the system walks it, so `..`, and a link on the way to the clone, count for what
-    they name. A link of the tree itself keeps its name, for `_end` to judge; one that leaves the tree before a `..` is the
-    name answered. The account's own link, outside the tree or in the git directory, is followed one step at a time, so that a
-    link of the tree that it leads to is met."""
-    root, store = os.path.realpath(worktree), _identity(str(git_dir))
-    at, name, linked, stored, parts = path.anchor, None, False, False, list(path.parts[1:])
-    if path.is_relative_to(root):
-        at, name, parts = root, "", list(path.relative_to(root).parts)
-    followed = 0
-    while parts:
-        part = parts.pop(0)
-        if part == os.pardir:
-            way = _walked(at)
-            if name and not stored and not _inside(way, root):
-                return [name]
-            at, linked = os.path.dirname(way.path), False
-            name = _name(at, root)
-            stored = bool(name) and _stored(root, name, store)
-            continue
-        above, at = at, os.path.join(at, part)
-        if (name is None or stored) and os.path.islink(at):
-            followed += 1
-            if followed > walk.LINKS:
-                return []
-            to = Path(os.readlink(at))
-            at, parts = above, [*to.parts, *parts]
-            if to.anchor:
-                at, name, linked, stored, parts = to.anchor, None, False, False, parts[1:]
-            continue
-        if name is None:
-            at = _walked(at).path
-            name = _name(at, root)
-            continue
-        name = f"{name}/{part}" if name else part
-        linked = linked or os.path.islink(at)
-        stored = stored or name.casefold() == GIT or not linked and store is not None and _identity(at) == store
-    return [name] if name and not stored else []
+    hook's, when a branch can hold what stands there; none in a git directory or elsewhere, which only the account names.
+    For `_end` to judge, a link of the tree at the file's own name keeps that name, and a file that a link of the tree leads
+    out is named below that link."""
+    root = os.path.realpath(worktree)
+    way = walk.walk(path)
+    itself = next((link for link in way.links if link.last and _within(link.folder.path, root)), None)
+    name = _name(way.path if itself is None else itself.path, root)
+    if itself is not None or name and _inside(way, root):
+        return [name]
+    out = _leading(way, root)
+    if out is None and os.pardir in way.left:  # the account's own `..` past a folder that the write would make
+        return below(worktree, Path(os.path.normpath(way.path)))
+    return [] if out is None else [f"{out}/{path.name}"]
 
 
 def is_file(worktree: Path, path: str) -> bool:
@@ -341,10 +316,10 @@ def held(worktree: Path, path: str) -> bytes | None:
         return file.read()
 
 
-def configured(worktree: Path, git_dir: Path, path: Path) -> bytes | None:
+def configured(worktree: Path, path: Path) -> bytes | None:
     """The bytes of the file at `path`, as `below` takes it: `held` where a branch can hold it, else as the account's own
     links lead; None where no file stands there."""
-    for name in below(worktree, git_dir, path):
+    for name in below(worktree, path):
         return held(worktree, name)
     return path.read_bytes() if leads_to_file(path) else None
 
