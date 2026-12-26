@@ -4014,7 +4014,8 @@ inside its title is printed as a single one.
     before a space or at the end.
 - **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare. Any other plain
   text, a title and a declared name stand between double quotes. The line and the column of a place follow, as in
-  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included.
+  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included. The name of a field that
+  the author writes stands between its own marks, `**Done when:**`.
 - **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
 
   | In place of | The `next:` says |
