@@ -889,9 +889,9 @@ class _History:
         names: dict[tuple[str, str | None], str] = {}
         for place, found in texts.items():
             here = tuple(section for text in found for section in text.here.get(address.lower(), ()))
-            if len(found) > 1:  # two rows of one key are one document that gives the Address twice, whichever holds it
-                here *= 2
-            if here or len(found) > 1:
+            if here:
+                if len(found) > 1:  # two rows of one key are one document that gives the Address twice, whichever holds it
+                    here *= 2
                 names[place] = found[0].name if len(found) == 1 else place[0]
                 versions[names[place]] = Version(here, found[0].held)
 
