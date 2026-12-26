@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..foundation.slug import DEFAULT_POLICY, slug
-from .markdown import Block, Document, front_matter_title, parse, plain_text
+from .markdown import Block, Document, TopHeadings, front_matter_title, parse, plain_text, top_headings
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
 _ANCHOR_SHAPED = re.compile(r"\{#\S*\}\Z")
@@ -651,7 +651,21 @@ def _declared_spans(block: Block, start: int, end: int, leading: int = 0) -> tup
 
 
 def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool = False) -> NodeTable:
-    document = parse(data, tables=row)
+    return _declared(parse(data, tables=row), data, entry_id, form, slugs, row)
+
+
+def heading_table(data: bytes, entry_id: str, form: DocumentForm | None, known: TopHeadings | None = None) -> NodeTable | None:
+    """`node_table` of a document whose form reads its headings alone, its segments an earlier document held not read again
+    (`top_headings`, `known`); None under a form that reads more."""
+    if form is None or form.unlabelled != UNLABELLED_NONE or any(rule.on != "heading" for rule in form.labels):
+        return None
+    found = top_headings(data, tables=False, known=known)
+    root = Block("document", 1)
+    root.children = found.headings
+    return _declared(Document(found.source, root, {}), data, entry_id, form, DEFAULT_POLICY, False)
+
+
+def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm, slugs: str, row: bool) -> NodeTable:
     title, sections, items = _structure(document, row)
     compiled = [compile_rule(rule) for rule in form.labels]
     heading_rules = [rule for rule in compiled if rule.rule.on == "heading"]
