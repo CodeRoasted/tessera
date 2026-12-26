@@ -302,6 +302,8 @@ def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, ver
     does not hold."""
     if not any(rows for _, rows in parents):
         return list(new)
+    if (same := _agreed([rows for _, rows in parents if rows], new, leads)) is not None:
+        return same
     said = [_against(commit, rows, new, leads, version, keep) for commit, rows in parents]
     spoken = [[[word for rows in said for word in rows[at].get(place, ())] for place in range(len(now.addresses))]
               for at, now in enumerate(new)]
@@ -326,6 +328,18 @@ def read_merge(parents: Sequence[Parent], new: Sequence[Line], leads: Leads, ver
         out.append(replace(now, credits=tuple(credits), asked=tuple(asked), since=since or version if asked else "", before=before))
         meant.append(meanings)
     return apart(out, leads, version, meant)
+
+
+def _agreed(sides: Sequence[Sequence[Line]], new: Sequence[Line], leads: Leads) -> list[Line] | None:
+    """`new`, where every parent that holds such rows, `sides`, holds these ones, credited alike, none asked about and no two of
+    the same bytes: each means what they say, wherever it leads. None where the parents have to be read."""
+    first = sides[0]
+    if [row.addresses for row in first] != [row.addresses for row in new] or len({row.addresses for row in new}) < len(new) \
+            or any(row.asked for rows in sides for row in rows) \
+            or any([(row.addresses, row.credits) for row in rows] != [(row.addresses, row.credits) for row in first] for rows in sides) \
+            or any(all(map(leads.enters, row.addresses, row.credits)) for row in first):
+        return None
+    return [replace(now, credits=row.credits, before=row.credits[0]) for row, now in zip(first, new)]
 
 
 def _believed(words: Sequence[Word], within: Callable[[str, str], bool], chosen: Callable[[Word, Word], bool]) -> list[Word]:
@@ -450,7 +464,17 @@ class Versions:
                     pending.append((commit, path))
         found = self.texts(sorted({self.blob(node) for node in wanted}))
         for node in wanted:
-            self._cut[node] = tuple(line for line in re.split(rb"\r\n|\n|\r", found[self.blob(node)]) if WRITES.search(line))
+            self._cut[node] = _writing(found[self.blob(node)])
+
+
+def _writing(data: bytes) -> tuple[bytes, ...]:
+    """The lines of `data` that write an Address of a section; the others are not cut out."""
+    text, at, out = data.replace(b"\r", b"\n") if b"\r" in data else data, 0, []
+    while (found := WRITES.search(text, at)) is not None:
+        end = text.find(b"\n", found.end())
+        at = len(text) if end < 0 else end
+        out.append(text[text.rfind(b"\n", 0, found.start()) + 1:at])
+    return tuple(out)
 
 
 WRITES = re.compile(_SECTION)
@@ -462,10 +486,11 @@ MERGED = "merged"
 
 class Lists:
     """The lines of one shape in the versions of a file, each credited (`at`). `written`, the lines of the shape a
-    version holds, each credited to it; `leads`, those of the version named first; `ends`, whether no older version is read;
+    version holds, each credited to it, read from those of another version that holds the same, where one is given;
+    `leads`, those of the version named first; `ends`, whether no older version is read;
     `within`, whether a commit holds the commit of a credit; `kept`, what an earlier judgement recorded of a version."""
 
-    def __init__(self, versions: Versions, shape: Shape, written: Callable[[Node], list[Line]],
+    def __init__(self, versions: Versions, shape: Shape, written: Callable[[Node, Sequence[Line] | None], list[Line]],
                  leads: Callable[[str], Leads], ends: Callable[[Node], bool], within: Callable[[str, str], bool],
                  kept: Callable[[Node], "Kept"]) -> None:
         self.versions, self.written, self.leads, self.ends, self.within, self.kept = versions, written, leads, ends, within, kept
@@ -476,7 +501,7 @@ class Lists:
     def at(self, node: Node) -> list[Line]:
         """The lines of the shape in `node`, credited."""
         self._follow(node)
-        lines = self.written(node)
+        lines = self.written(node, None)
         found = self._credited[node]
         if [line.addresses for line in found] == [line.addresses for line in lines]:
             return [replace(line, number=now.number) for line, now in zip(found, lines)]
@@ -523,11 +548,13 @@ class Lists:
         return [line.rstrip(ENDS) for line in self.versions.lines(node) if self._line.fullmatch(line)]
 
     def _read(self, node: Node, sides: list[Side]) -> list[Line]:
-        """The lines of `node`: its one parent's where it wrote none of them, and then its text is not scanned. A line
-        alone in `node` and in its one parent is the parent's as it is, or else its author's word."""
+        """The lines of `node`: its one parent's where it wrote none of them; its text is scanned only where no parent
+        holds the same lines. A line alone in `node` and in its one parent is the parent's as it is, or else its author's
+        word."""
         if len(sides) == 1 and sides[0][1] is not None and self._cut(sides[0][1]) == self._cut(node):
             return self._credited[sides[0][1]]
-        lines = self.written(node)
+        lines = self.written(node, next((self._credited[version] for _, version in sides
+                                         if version is not None and self._cut(version) == self._cut(node)), None))
         parents = [(parent, [] if version is None else self._credited[version]) for parent, version in sides]
         if len(parents) > 1:
             return read_merge(parents, lines, self.leads(node[0]), node[0], False, self.within, partial(self.rewrote, dict(sides)))
@@ -768,12 +795,14 @@ class _File:
         return Lists(self.versions, shape, partial(self._written, shape), self.sections.leads, ends, self.sections.within, lambda node: (
             self.sections.kept("credited-versions", *node, shape, addresses)))
 
-    def _written(self, shape: Shape, node: Node) -> list[Line]:
-        """The lines of the shape in the version `node`, each credited to it; a floor (ADR-6.2) that stands after it is
+    def _written(self, shape: Shape, node: Node, same: Sequence[Line] | None = None) -> list[Line]:
+        """The lines of the shape in the version `node`, `same` where another version holds the same, each credited to it; a
+        floor (ADR-6.2) that stands after it is
         credited in its place with as many lines of the same Addresses as the floor holds."""
         left: dict[str, Counter[tuple[str, ...]]] = {}
         out = []
-        for number, addresses in self._cites(shape, node, self.versions.blob(node)):
+        for number, addresses in self._cites(shape, node, self.versions.blob(node)) if same is None else (
+                (line.number, line.addresses) for line in same):
             taken: dict[str, bool] = {}
 
             def held(floor: str) -> bool:
