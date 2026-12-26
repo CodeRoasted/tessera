@@ -73,6 +73,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from collections.abc import Callable, Iterable
 from functools import wraps
+from itertools import islice
 from typing import ParamSpec, TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
@@ -917,9 +918,14 @@ def descends(git: Git, commit: str, ancestor: str) -> bool:
     the objects, level by level, which starts no git process, up to `WALKED` commits; past them, git's own answer. A view is a few commits from its mark, and the answer about two object ids never
     changes, so a request asks it once."""
     def walked() -> bool:
-        level, read = [commit], {commit}
+        if commit == ancestor:
+            return True
+        tip, sought = git.object_ids([f"{oid}^{{commit}}" for oid in (commit, ancestor)]).values()  # either may be a tag
+        if tip is None or sought is None:
+            return False
+        level, read = [tip[0]], {tip[0]}
         while level:
-            if ancestor in read:
+            if sought[0] in read:
                 return True
             if len(read) > WALKED:
                 return git.is_ancestor(ancestor, commit)
@@ -943,10 +949,16 @@ def behind(git: Git, start: str | None) -> Callable[[str], bool]:
 
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
     """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`; None for what
-    peels to no commit, a tree or a tag of one, whatever files it holds."""
-    found = git.read_objects([f"{commit}^{{commit}}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
-    return {commit: _parsed_head(commit, [found[f"{commit}^{{commit}}:{name}"] for name in HEAD_FILES])
-            for commit in commits}
+    peels to no commit, a tree or a tag of one, whatever files it holds. The head of a tag states the commit it leads to."""
+    asked = list(dict.fromkeys(commits))
+    found = iter(git.objects([f"{commit}^{{commit}}{file}" for commit in asked
+                              for file in ("", *(f":{name}" for name in HEAD_FILES))]))
+    out: dict[str, LedgerHead | None] = {}
+    for commit in asked:
+        named, *files = islice(found, 1 + len(HEAD_FILES))
+        out[commit] = _parsed_head(named[0], [(file[0], file[2]) if file is not None and file[1] == "blob" else None
+                                              for file in files]) if named is not None else None
+    return out
 
 
 @_or_none
@@ -1173,30 +1185,43 @@ def recorded_locators(git: Git, head: str, numbers: set[int]) -> dict[int, set[s
     return out
 
 
-def require_head(git: Git, registry: str, commit: str) -> LedgerHead:
+def require_head(git: Git, registry: str, commit: str, remote: str = "") -> LedgerHead:
     """The ledger head of `registry` at `commit`; refused, naming the ref, when the ref holds something else."""
-    return require_heads(git, {registry: commit})[registry]
+    return require_heads(git, {registry: commit}, remote)[registry]
 
 
-def require_heads(git: Git, commits: dict[str, str]) -> dict[str, LedgerHead]:
+def require_heads(git: Git, commits: dict[str, str], remote: str = "") -> dict[str, LedgerHead]:
     """The ledger head of each registry of `commits` (registry -> commit) at its commit (`require_head`), every head
     read by one `git cat-file --batch`; the first registry, in the order given, whose ref holds something else is
     refused."""
     read = read_heads(git, list(commits.values()))
     for registry, commit in commits.items():
-        refused = foreign_head(registry, commit, read[commit])
+        refused = foreign_head(git, remote, registry, commit, read[commit])
         if refused is not None:
             raise refused
     return {registry: read[commit] for registry, commit in commits.items()}
 
 
-def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> TesseraError | None:
+def deletion(remote: str, ref: str, value: str) -> str:
+    """The command that deletes `ref` while it holds `value`: on `remote`, or in this clone where that is empty."""
+    if not remote:
+        return f"git update-ref -d {operand(ref)} {value}"
+    return f"git push {operand(f'--force-with-lease={ref}:{value}')} {operand(remote)} {operand(f':{ref}')}"
+
+
+def foreign_head(git: Git, remote: str, registry: str, commit: str, head: LedgerHead | None) -> TesseraError | None:
     """None when `head`, read at `commit` (`read_head`), is the ledger head of `registry`; else the refusal naming its
     ref (`E-ALLOC-REGRESSION`): a commit that is no Tessera ledger commit, any of whose files does not parse
     or that holds rows and no `granted` file (ADR-1.2, ADR-34.2.5), names the reset's plan, which takes it as a parent
-    it reads no row from, so nothing is forced. Another registry's ledger is a copy, which no caller is given (`copies`)."""
+    it reads no row from, so nothing is forced. What leads to no commit can be no parent: the ref is deleted. Another registry's ledger is a
+    copy, which no caller is given (`copies`)."""
     if head is not None and head.registry == registry:
         return None
+    if not git.has_commit(commit):
+        ref = ledger_ref(registry)
+        return fail("E-ALLOC-REGRESSION", ref, "the counter ref leads to no commit",
+                    f"a ledger commit whose `registry` file names {registry}, or no ref", f"{commit}, which leads to no commit",
+                    f"delete that ref: {deletion(remote, ref, commit)}")
     return fail("E-ALLOC-REGRESSION", ledger_ref(registry), "the counter ref holds a commit that is not a Tessera ledger commit",
                 f"a ledger commit whose `registry` file names {registry}",
                 f"{commit}, which is not a Tessera ledger commit", f"tessr ledger reset {operand(registry)} --plan")

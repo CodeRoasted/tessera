@@ -179,7 +179,7 @@ class Purge:
             raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)
         if KEY_SHAPE.fullmatch(key) is None:
             raise _no_key(key)
-        head = ledger.require_head(self.git, key, refs[alloc])
+        head = ledger.require_head(self.git, key, refs[alloc], self.state.remote)
         granted = bool(self.git.has_parent(head.commit) or head.rows or resets
                        or (mark is not None and mark["ledger"] != head.commit))
         if granted and not head.prefixes:

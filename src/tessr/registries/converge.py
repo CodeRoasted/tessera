@@ -1259,7 +1259,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                                         "elsewhere: a number granted there and never landed may be granted again")
                 return Action("init-ledger", key, detail, first.built, first)
 
-            head = _ledger_actions(git, actions, refused, key, heads, local_ledgers,
+            head = _ledger_actions(git, state.remote, actions, refused, key, heads, local_ledgers,
                                    initialised if key in missing else None)
             if head is not None and never_granted(git, state, registry, head):
                 first = grantless_projection(git, index, state, registry, committed, floors.get(registry.prefix),
@@ -1289,7 +1289,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
                                                          "counter": first.counter, "adopted": adopted,
                                                          "names": first.bound()}, first.built)
 
-            head = _ledger_actions(git, actions, refused, names.key, heads, local_ledgers,
+            head = _ledger_actions(git, state.remote, actions, refused, names.key, heads, local_ledgers,
                                    created if names.key in missing else None)
             if head is not None and names.prefix not in head.prefixes:
                 raised = _floor_binding(names.key, names.prefix, 1, head, held.get(names.prefix), "global")
@@ -1323,7 +1323,7 @@ def _start_stamp(git: Git, actions: list[Action], key: str, head: ledger.LedgerH
     actions.append(Action("record-start", key, {"ref": ledger.ledger_ref(key), "start": start}))
 
 
-def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraError], key: str,
+def _ledger_actions(git: Git, remote: str, actions: list[Action], refused: dict[str, TesseraError], key: str,
                     heads: dict[str, str], local_ledgers: dict[str, str],
                     initialised: Callable[[], Action] | None) -> ledger.LedgerHead | None:
     """Plan the ledger `key`'s publication (a local ledger the remote does not hold yet) or its creation
@@ -1349,7 +1349,7 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
     if remote_head is None or writes:
         return None
     head = ledger.read_head(git, remote_head)
-    refusal = ledger.foreign_head(key, remote_head, head)
+    refusal = ledger.foreign_head(git, remote, key, remote_head, head)
     if refusal is not None:
         refused[key] = refusal
         return None
