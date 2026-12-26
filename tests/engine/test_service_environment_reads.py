@@ -47,6 +47,7 @@ BODIES: dict[tuple[str, str], dict | None] = {
     ("GET", "/v1/door"): None,
     ("POST", "/v1/door/admit"): {"door": "mcp", "client": "claude-code"},
     ("POST", "/v1/kb/import"): {"path": "none.zip"},
+    ("POST", "/v1/rewritten"): {"was": ["HEAD~1"], "rewrite": "rebase"},
 }
 """A body for each read of the endpoint table."""
 OF_THE_ENGINE = {("GET", "/v1/engine")}
