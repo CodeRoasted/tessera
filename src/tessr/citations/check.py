@@ -3743,7 +3743,8 @@ def refused_error(refused: Refused) -> Diagnostic:
     location = f"{refused.path}:{refused.line}:1"
     if refused.code == "E-CHECK-DEPTH":
         return Diagnostic(refused.code, location, "the file is nested too deep to be read as a page shows it",
-                          f"at most {MAX_DEPTH} block quotes and list items inside one another", f"more than {MAX_DEPTH}",
+                          f"at most {MAX_DEPTH} block quotes and list items, images, or parentheses of a link "
+                          "destination, inside one another", f"more than {MAX_DEPTH}",
                           "nest it less, or, if nothing in the file should cite, list it in citations.exclude and land "
                           "that change on main first", path=refused.path)
     return Diagnostic(refused.code, location,
