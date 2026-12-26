@@ -49,7 +49,7 @@ def test_ac329_remove_keeps_address_bytes_drops_links_and_every_edge(exporter):
     citations = run.citations()
     assert not [line for line in citations if line["to"] in ("ADR-2", "WORD-2", "JOB-2")], citations
     adr_3 = next(node for node in run.nodes() if node["address"] == "ADR-3")
-    assert adr_3["superseded_by"] == [] and adr_3["resolve"]["superseded_by"] == [], adr_3
+    assert "superseded_by" not in adr_3 and "superseded_by" not in adr_3["resolve"], adr_3
 
 
 CARD = {"path": None, "line": None, "resolve": None, "text_bytes": 0, "text_at": None, "line_at": None,
@@ -58,13 +58,16 @@ CARD = {"path": None, "line": None, "resolve": None, "text_bytes": 0, "text_at":
 `resolve`, text or place in `text.md` (ADR-30.2.5)."""
 
 
-def test_ac329_allow_keeps_the_text_and_every_edge_and_cards_each_withheld_target(exporter):
+def test_ac329_allow_keeps_addresses_and_names_with_a_card_each_and_a_link_as_its_words(exporter):
+    # refs: AC-329, ADR-30.2.5
     run = exporter.run(public("allow"), "public")
     assert run.code == 0, run.err
-    assert run.served("ADR-1") == source("ADR-1"), run.served("ADR-1")
+    removed = exporter.run(public("remove"), "public", out="removed.kb.zip")
+    assert run.served("ADR-1") == removed.served("ADR-1") != source("ADR-1"), run.served("ADR-1")
     kept = {(line["node"], line["kind"], line["to"]) for line in run.citations()}
-    assert {("ADR-1.1", "address", "ADR-2"), ("ADR-1.1", "link", "ADR-2"), ("ADR-1.1", "name", "WORD-2"),
+    assert {("ADR-1.1", "address", "ADR-2"), ("ADR-1.1", "name", "WORD-2"),
             ("ADR-1.1", "address", "JOB-2"), ("ADR-1.2", "address", "ADR-2")} <= kept, kept
+    assert not [line for line in kept if line[1:] == ("link", "ADR-2")], kept
     cards = {node["address"]: node for node in run.nodes() if node["address"] in ("ADR-2", "WORD-2", "JOB-2")}
     assert sorted(cards) == ["ADR-2", "JOB-2", "WORD-2"], run.nodes()
     by_address = {node["address"]: node for node in graph("view")["nodes"]}
@@ -107,10 +110,10 @@ def test_adr30_2_5_allow_cards_a_successor_no_citation_names_and_no_section_of_a
 
 
 REDACTED = (b"This decision answers [withheld] in a sentence, and the Ledger keeps the [withheld].\n"
-            b"Read the plan, then [plan][plan]; [withheld] carries it.\n\n\n## 2. Inner\n\n"
+            b"Read [withheld], then [plan][plan]; [withheld] carries it.\n\n\n## 2. Inner\n\n"
             b"The inner part cites [withheld] again.\n")
 """`ADR-1`'s served text under `redact`, from its first section's sentence on: every Address and name Citation of a
-withheld target one marker, the inline link its text, the reference definition cut with its line ending."""
+withheld target one marker, the whole inline link one too, the reference definition cut with its line ending."""
 
 
 def test_the_file_an_import_serves_under_redact_is_written_and_names_no_withheld_entry(exporter):
@@ -125,7 +128,7 @@ def test_the_file_an_import_serves_under_redact_is_written_and_names_no_withheld
     assert b"ADR-2" not in run.members()["nodes.jsonl"] and b"ADR-2" not in run.members()["citations.jsonl"]
 
 
-def test_ac329_redact_marks_each_token_keeps_link_text_cuts_the_definition_and_drops_every_edge(exporter):
+def test_ac329_redact_marks_each_token_and_each_whole_link_cuts_the_definition_and_drops_every_edge(exporter):
     run = exporter.run(public("redact"), "public")
     assert run.code == 0, run.err
     served = run.served("ADR-1")

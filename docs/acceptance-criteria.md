@@ -21,11 +21,13 @@ the findings, as `notice[unfinished]` is. The two `notice[shape]` forms are told
 neither command prints the other's. `notice[ledger]: <key>: this clone's view of the ledger …` (AC-628) and
 `notice[ledger]: <key>: this clone holds no ledger of <key>, though …` (AC-460) are printed by `tessr check` in every
 tree, by the commit hook and by `tessr status`, and by no other command; `notice[ledger]: <key>: … passed over: …`
-(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's
-adoption, and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone
-(AC-627), and `notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460). No notice
-changes an exit code, and every notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by
-its code, the finding a commit of the same bytes refuses.
+(AC-636) by `tessr mint`, `tessr adopt`, `tessr sync`, `tessr draft stop`, their plans and the commit hook's adoption,
+and by no other command; `notice[ledger]` with the refusal of a missing Ledger by `tessr init` alone (AC-627), and
+`notice[ledger]: <key>: a new ledger, though …` by `tessr setup converge` alone (AC-460); and `notice[export]`
+(AC-645) by `tessr kb export` alone, before it writes the file of a view that withholds
+something, on standard output at a terminal and on standard error elsewhere. No notice changes an exit code, and every
+notice but `notice[unfinished]` carries no error code: `notice[unfinished]` names, by its code, the finding a commit of
+the same bytes refuses.
 
 ## AC-3 — One configuration file
 
@@ -702,7 +704,7 @@ except a text of a named choice, `E-CITE-IDENTITY`, `E-CITE-STALE` and `E-CITE-D
 amend or a squash rewrote (AC-640), `E-RETIRE-STATE` for an Entry the Moves file relinks, `E-INIT-ASK`,
 `E-AGENTS-ASK`, `E-RETIRE-BY` for a successor that a `retire` line ends, `E-ENTRY-UNREGISTERED` of a candidate listed
 in `citations.debt`, `E-ALLOC-ABSENT` where nothing shows that the numbers are taken (AC-627), `E-ALLOC-LANDED`,
-`E-ALLOC-REGRESSION` (AC-11, AC-628), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
+`E-ALLOC-REGRESSION` (AC-11, AC-628, AC-644), `E-RESET-HISTORY` of a head that git still holds (AC-636), and
 `E-ENTRY-UNREGISTERED` of a candidate that states a pending Entry's id under another title or in another clone (AC-30),
 or the number of an Entry bound to another landed file (AC-621), which each hold exactly two actions, each after its
 condition, and of `E-CITE-STALE` for a Provisional id with several numbers (AC-625), which holds one action per number,
@@ -7812,10 +7814,14 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
 - sent with the header `X-Tessera-Door: mcp`, is refused `E-MCP-READONLY` before it is queued;
 - with a committed file `NOTES.md` that the Citation scope holds and no Registry does, citing `ADR-1` twice and
   `ADR-1.2` once, gives `ADR-1`'s node 2 items of `outside_citers`, `ADR-1.2`'s 1 and every other node's none, each the
-  items of `/v1/citers` for that exact Address whose file is `NOTES.md`, as a brief lists them, and lists no citation whose
-  `root` is no node (decided, not built); each item's `ranges` holds, sorted by first column, the `range` of each
-  `/v1/citers` item it stands for, and the answer's `excluded_files` equals a brief of a Global entry's
-  `coverage.excluded.files` (amended on 2026-12-14);
+  items of `/v1/citers` for that exact Address whose file is `NOTES.md`, as a brief lists them, and lists no citation
+  whose `root` is no node; each item's `ranges` holds, sorted by first column, the `range` of each `/v1/citers` item it
+  stands for, and the answer's `excluded_files` equals a brief of a Global entry's `coverage.excluded.files` (amended on
+  2026-12-14);
+- gives each root `recorded`, the path its Ledger row records, whole from the repository's root:
+  `ADR-1`'s is the path before its rename, `ADR-3`'s the path of its removed file, `JOB-1`'s the file of `tasks` with no
+  row key, and `null` is that of a root whose row records no path; and gives `ADR-3`, whose `title` is `null`,
+  `last_title` `Old decision`, and no other root that key;
 - with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
   lists it in `ended` as `tessr list lexicon` lists it, and no other item names it;
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
@@ -7849,15 +7855,12 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
   exports, its file naming no `spare`, and one with `open = ["ietf"]` is refused `E-KB-POLICY` (decided, not built).
   *Amended* on 2026-12-14: the `spare` half is tested now, its `declared_scopes` holding `lib` and `spare`; the
   `ietf` half waits for a scope's `judged = false` to be built (decided, not built), and is no gap of the graph;
-- with `lib`'s `DEC-2` retired and its file deleted, and `ADR-1` citing `lib::DEC-2`, the citation's `cited` equals
-  the digest a merge computes for `DEC-2` from `lib`'s file exported at that tip with `history = true`, whose line
-  holds `DEC-2`'s last text, and so it does with `DEC-2`'s successor `DEC-3` renamed since its mint, `followed` in
-  `lib`'s full clone; with `DEC-3` then released in `lib`'s Ledger, the two digests change together (amended on
-  2026-12-14; decided, not built);
+- with `lib`'s `DEC-2` retired and its file deleted, and `ADR-1` citing `lib::DEC-2`, the citation's `cited` equals the
+  digest a merge computes for `DEC-2` from `lib`'s file exported at that tip with `history = true`, whose line holds
+  `DEC-2`'s last text, and so it does with `DEC-2`'s successor `DEC-3` renamed since its mint, `followed` in `lib`'s
+  full clone; with `DEC-3` then released in `lib`'s Ledger, the two digests change together (amended on 2026-12-14);
 
 ## AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
-
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 From the view fixture's canned graph and `public.toml` with `dangling = "redact"`:
 
@@ -7870,8 +7873,10 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   `text.md`, the members' digests and the content identity, and no line of `nodes.jsonl` or `citations.jsonl`;
 - adding one line inside `ADR-1`'s text changes the lines of `nodes.jsonl` and `citations.jsonl` that describe
   `ADR-1`, its sections and their citations, and of a line describing another file only `text_at` and `line_at`,
-  its place in `text.md`; adding one line inside `JOB-1`'s row changes the lines of every node and citation of the
-  file `tasks` that stand after it, and of a line describing another file only `text_at` and `line_at`;
+  its place in `text.md`; adding one line inside `JOB-1`'s row changes, under a view that withholds nothing, the lines
+  of every node and citation of the file `tasks` that stand after it, and of a line describing another file only
+  `text_at` and `line_at`; under a view that withholds anything, it changes of a line describing
+  another node `text_at` and `line_at` alone;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`, `project`,
@@ -7885,9 +7890,6 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   the second by `scopes.lib.tip` alone gives another content identity.
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
-
-Built in part on 2026-12-13, `tessr kb export` and `tessr kb text`, and on 2026-12-14, `tessr kb verify` and the
-engine's import; each clause marked (decided, not built) is not.
 
 On a file `tessr kb export public` wrote from the view fixture with `dangling = "redact"`, in an environment whose
 `PATH` holds no `git` and no `tessr`:
@@ -7916,8 +7918,6 @@ sliced by its `text_at` and `text_bytes`, in place of the sum of the earlier lin
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
-
 On the view fixture, each policy below exported with `dangling = "remove"` unless said, the shown nodes being the
 `address` of each line of `nodes.jsonl`:
 
@@ -7943,9 +7943,6 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; on 2026-12-14 under `allow`, `redact` and
-`foreign_broken = "mark"`. Each clause marked (decided, not built) is not.
-
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
 
@@ -7954,18 +7951,20 @@ at the commit:
   section 1, the inline link, the reference definition, the Citation in `ADR-1.2`, the successor hop of `ADR-3`, and
   the Citation of `JOB-2`; the word `Vault` is not listed;
 - **`remove`**: both `ADR-2` Citation tokens and the `JOB-2` one stay as written; the inline link is `the plan`; the
-  reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
-  `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
-  citation is gone;
-- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
-  `nodes.jsonl` holds a card for each, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
-  `text_bytes` null or 0, and no section of either;
-- **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the inline link is `the plan`; the reference
-  definition is cut as under `remove`; the word `Vault` stays; no line of `citations.jsonl` has `to` `ADR-2` or
-  `WORD-2`;
+  reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of `citations.jsonl`
+  has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`, and its line and its `resolve`
+  then hold no such key, as those of an Entry with no successor; the word `Vault` stays and its citation is gone;
+- **`allow`**: `citations.jsonl` keeps every `address` and `name` citation to `ADR-2`, `JOB-2` and `WORD-2`, and
+  `nodes.jsonl` holds a card for each target, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes`
+  and `text_bytes` null or 0, and no section of any; `ADR-1`'s text is the one `remove` serves, no
+  `link` to `ADR-2` has a line, a link to a file that is no Entry's document stays as written and keeps its line, and no
+  card stands for an Entry that a link alone names;
+- **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the reference definition is cut as under
+  `remove`; no line of `citations.jsonl` has `to` `ADR-2` or `WORD-2`; the whole inline link is
+  `[withheld]`, and so is an image of a withheld file, its alternative text included;
 - under every policy, the line count of `ADR-1`'s served text differs from the commit's by the lines cut alone, and
   every `within` in `nodes.jsonl` and `citations.jsonl` slices from the served text the bytes of what it names;
-- (decided, not built) under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
+- under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
 
 On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 
@@ -8001,7 +8000,7 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
-## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
+## AC-330 — Under redact, no byte of a Knowledge base file names an Address, a name or a title its view withholds, as the residue gate reads it, nor holds a digest of the policy file
 
 Built on 2026-12-14: `tessr kb export` under `dangling = "redact"`.
 
@@ -8010,8 +8009,8 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 
 - the bytes of every member of the file, unzipped, hold none of `ADR-2`, `ADR-2.1`, `WORD-2`, `Secret plan`,
   `secret-plan`, `Hidden detail` and `Vault`'s Lexicon row text, except `Vault` where `ADR-1`'s own text writes it;
-- `ADR-1` writing the words `Secret plan` in a sentence: those words stay, the one exception the check allows and the
-  one it names;
+- `ADR-1` writing the words `Secret plan` in a sentence: the export is refused, `E-KB-RESIDUE`,
+  naming the words (AC-645); the words `secret plan` export, and stay;
 - no member holds the SHA-256 of the policy file's bytes, in hexadecimal or in base64, nor any string of its
   `include` or `exclude` that is no Registry key the view shows;
 - no line of `nodes.jsonl` holds a key `case_variants`; with `JOB-2`'s row retitled `Public decision`, the title of
@@ -8030,8 +8029,6 @@ the withheld Entry's number, title and file name, every offset moved: the clause
 the graph answer, and AC-569 proves the same property over committed trees.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
-
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no `exclude`:
 
@@ -8089,7 +8086,7 @@ fed each text as a prompt event, which prints the same bytes in both (amended on
 when their canonical JSON bytes are equal outside `coordinate`, `fetched` and `knowledge_base`, and, for a Global
 entry's brief, `coverage.case_variants` and `coverage.excluded.mentioning`, which the import answers `null`; and an
 Address the graph's nodes do not name, which the import answers as AC-332 does, where the clone answers
-`E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
+`E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
 compared (amended on 2026-12-14); and, in an item of `cites` for a foreign Citation, the cited node's `path`,
@@ -14435,9 +14432,6 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 
 ## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
-Built in part on 2026-12-13: `tessr system identity`, the graph's `identity` and the view's `repository`; on 2026-12-15
-the fingerprint under `policy.draft = "all"`; each clause marked (decided, not built) is not.
-
 On the view fixture, its `origin` a bare repository:
 
 - `tessr system identity` prints one line of 40 hexadecimal digits `F` and exits 0; `git ls-remote origin
@@ -14453,7 +14447,7 @@ On the view fixture, its `origin` a bare repository:
   bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
   their own `tessr system identity`, a fingerprint other than `F`;
 - `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
-  the fixture; (decided, not built) no other command of the suite writes `refs/tessera/identity`;
+  the fixture; no other command of the suite writes `refs/tessera/identity`;
 - (amended on 2026-12-14) on a copy of the fixture whose Default branch sets `policy.draft =
   "all"`, `tessr system identity` run on a branch prints a fingerprint, exits 0, and `origin` holds it; the clone's
   Moves file is unchanged and no Ledger ref of `origin` moves; run again, it prints the same and pushes nothing;
@@ -14465,7 +14459,7 @@ On the view fixture, its `origin` a bare repository:
   `{"fingerprint": F, "repository": "https://example.org/acme/app"}`; without `repository`, `"repository": null`;
   each of `http://example.org/acme/app`, `https://user:token@example.org/acme/app`, `https://example.org/acme/app?x=1`,
   `https://example.org/acme/app#top` and `git@example.org:acme/app` is refused `E-KB-POLICY`, naming the view;
-- (decided, not built) with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds
+- with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds
   `TOKEN-123` or that path.
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
@@ -14494,13 +14488,28 @@ withheld) and a view `all` (`include = ["*"]`):
   has `to` `WORD-2` and `nodes.jsonl` holds a card for it;
 - **copies outside the text**: under `public.toml`, `ADR-3`'s card holds no `reason`, and holds it under
   `history = true`; no node's refused `resolve` holds `suggestions`; every node of `ADR-1` holds `lines`, `bytes` and
-  each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
+  each of its citations' `range` as `null`; every node's
   `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
   holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`; under `public.toml` every item of
   `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14); the
   non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
+- **no source coordinate**: under `public.toml`, every node's `line`, `resolve.lines`,
+  `resolve.bytes`, `table_header.lines` and `declaration.lines`, and every citation's `range`, are `null`, in a root
+  with no cut as in one that holds a cut; `ended` is empty, and no `resolve` holds `recorded_as`; under `all`, every one
+  of them is the graph's. Under a view that shows one of the two files of `lexicon`, the Registry's `path` names that
+  file alone;
+- **one title**: a link to `ADR-2`'s file in the title of a shown Entry, written in front matter,
+  refuses the export `E-KB-RESIDUE` under every policy, once no Citation leaves a `block` view; written with `#` or over
+  a line of `=`, it is cut alike from the title of its node, of each Entry of equal title that lists it, of each retired
+  Entry it succeeds, from the index of `README.md` and from the line above its text; in the title of a card, an Entry
+  retired while its file is still in the tree, `block` lists it, and `remove`, `allow` and `redact` cut it; under
+  `allow`, so is a link to another withheld file in the title of the card of `ADR-2`, and an Address written there stays
+  and brings no card;
+- **a withheld length**: two trees that differ by the length of a withheld section above a shown
+  one, or of a withheld row above a shown row of its file, give equal files under every policy; `find` over each answers
+  the same hits in the same order, their `lines` `null`;
 - **`whole`**: under `public.toml` with `remove`, `ADR-1` holds `whole` `false`, its link and reference definition
   to `ADR-2` being cut, and `ADR-1.2` and `WORD-1` hold `true`, `ADR-1.2`'s `ADR-2` staying as written; with `redact`,
   `ADR-1` and `ADR-1.2` hold `false`, `ADR-1.2`'s `ADR-2` being `[withheld]`, and `WORD-1` holds `true`; under
@@ -14521,7 +14530,8 @@ withheld) and a view `all` (`include = ["*"]`):
   own `README.md`, an `href` to its own folder and a link to the repository's `README.md` export; in `ADR-1`, a link
   `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a link to
   `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export `E-KB-RESIDUE`, naming
-  the destination as written, and `[x](../OLD-ADR-2-secret/)` does not.
+  the file and the line; `[x](../OLD-ADR-2-secret/)` and the words `ADR-2-secret` and
+  `ADR-2-secret.zip` in a sentence refuse it too, and the place's `literal` is `ADR-2-secret` each time.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -15001,16 +15011,18 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 
 - the file's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`;
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
-  line ending; each root's `text_at` and `text_bytes` slice its text from `text.md`, byte for byte the graph's, and its
-  `line_at` is that header's next line;
+  line ending; each root's `text_at` and `text_bytes` slice its text from `text.md`, byte for byte the text the view
+  serves, and its `line_at` is that header's next line; under `allow` that text is the graph's less
+  the destinations AC-329 cuts;
 - `README.md` holds the package's fixed paragraphs byte for byte, in this order, the tables between
   them filled: the project, scope, commit, date and view; the prefixes the file declares with their Registry titles;
-  the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; the foreign verdicts; and,
+  the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; that a link
+  may be its words alone, an Address plain words, and either `[withheld]`; the foreign verdicts; and,
   `withholds` being `true`, the view sentence AC-337 quotes;
 - its index holds one row per line of `nodes.jsonl`, no other: for each, the lines it names, read from `text.md`, equal
-  `node.text` of the `brief <Address>` over the import (decided, not built: the graph's text) for a root and the section's bytes for a section; a card's row (`ADR-2`
-  under `allow`) names its title and state and no lines; `ADR-2` under `redact` has no row; every foreign Citation has
-  one row with its verdict and commit;
+  `node.text` of the `brief <Address>` over the import for a root and the section's bytes for a section; a card's row
+  (`ADR-2` under `allow`) names its title and state and no lines; `ADR-2` under `redact` has no row; every foreign
+  Citation has one row with its verdict and commit;
 - the merged file's `README.md` lists both parts with their commit and date, the rule for a bare Address several parts
   declare, and one row per line of `bindings.jsonl` with its verdict and both commits;
 - `tessr kb text <file>` prints `README.md` then `text.md`, and for the merged file the merged `README.md` then each
@@ -17756,3 +17768,269 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 - the same is told, and stops nothing, where git's ids are those of a plain commit after the reset: after `git reset`,
   then `git switch main`, `main` being the very commit reset to; and where an amend of that commit writes the line. A
   later amend that does not write it prints nothing.
+
+## AC-643 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
+
+On Linux, in a clone whose Registry `adr` stores its entries in `docs/adr`, with the byte 0xFF in each name below:
+
+- **A document.** With `docs/adr/a\xffb.md` untracked, `tessr adopt` of it, with `--plan` and without, and of the folder
+  `docs/adr`, exits 1 with `E-FORM-PORTABLE` at that path, as does `tessr check`, and as does
+  `tessr check --tree staged` once it is staged. Committed, `tessr check --tree HEAD` exits 1 with it, and so does
+  `tessr setup converge` where `adr` has no Ledger yet. `tessr relink` of an unbound Entry to that path, with `--now`
+  and without, exits 1 with `E-RELINK-TARGET`. `tessr adopt` of a file that is no candidate, `docs/adr/a\xffb.txt`,
+  answers as it does for any such file.
+- **A folder.** `tessr setup declare` of a folder `docs/n\xffx`, and of a document in it, with `--plan` and without,
+  each exit 1 with `E-DECLARE-PATH`.
+- **A Registry's path.** `tessr registry move adr --path` of a folder whose name holds the byte, with `--plan` and
+  without, exits 1 with `E-CONFIG-SCHEMA` at the storage path's key.
+- **A title.** `tessr mint adr` of a title that holds the byte exits 1 with `E-MINT-TITLE`, whose `next:` says to give
+  the title in UTF-8.
+- **An export.** `tessr kb export` of a commit that holds an Entry's file so named exits 1 with `E-KB-CHECK`. Where the
+  file so named is outside every Registry, `notes\xff.md` holding `See ADR-1.`, and `tessr check` passes the commit, the
+  export writes its file: over a view that withholds nothing, `outside_citers` of `ADR-1` holds the path by its escape
+  as `tessr` prints it, the characters `notes\udcff.md`; over one that withholds something, no member names it.
+- **Nothing is written.** After each, the Ledger, the configuration and the working tree are as before, the engine that
+  answered is the one that answers the next command, and no command of a `next:` holds the name. Renamed to
+  `docs/adr/ab.md`, the document is adopted under the next number.
+- **A link.** `[x](a%FFb.txt)` in an Entry resolves to the file `a\xffb.txt` beside it where git tracks that file, and
+  is `E-LINK-TARGET` where none is.
+- **A link into a Registry that moves.** With that file tracked in `docs/adr` and `[x](docs/adr/a%FFb.txt)` in
+  `README.md`, among other documents that link into the folder, `tessr registry move adr --path docs/new` exits 0 and
+  rewrites every one of those links, this one to `docs/new/a%FFb.txt`.
+- **A move that waits.** Where the file of `ADR-1` moved to `docs/adr/a\xffb.md` on the default branch, `tessr sync`,
+  with `--plan` and without, prints the one line
+  `not recorded: the move of ADR-1, which waits for a file name in UTF-8` in place of `nothing to sync`, writes nothing
+  and exits 0.
+
+## AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
+
+On a remote whose Default branch declares `dec` (prefix `DEC`), at `DEC-3`, and `rulings` (prefix `RUL`), at `RUL-1`,
+all their entries landed, one ref is pushed under `refs/tessera/alloc/`. Unless a clause says otherwise, it holds in a
+clone that had fetched before that push and in a new one. *The other mint* is `tessr mint rulings "x"`.
+
+- **Under a name that nobody declares**, `dec-bak`, the head of `dec`'s Ledger or an ancestor of it changes no exit
+  code: `tessr system fetch`, `check`, `mint dec "x"`, the other mint and `setup converge` exit 0, and the first mint
+  gives `DEC-4`. `status` prints `undeclared ref refs/tessera/alloc/dec-bak: it holds the ledger of dec` once, and its
+  `--json` gives one item of `copies`, with `"of": "dec"` and `"contained": true`. So it is for an annotated tag of that
+  head. In a clone of depth 1, each command exits as it does with no such ref, and `contained` is not judged here.
+- **Its end stops nobody.** Once a clone has fetched it, the ref is moved to a commit that does not descend from it, or
+  deleted: the same commands exit 0. So they do, `setup converge` aside, once it is deleted and `dec-bak` is declared
+  (prefix `BAK`), and where the clone's High-water file holds a mark of `dec-bak` on that head.
+- **Under a declared key**, `notes` (prefix `NOTE`), which has no Ledger, the head of `dec`'s Ledger stops `notes`
+  alone.
+  - `check`, in the worktree, staged and default trees, `resolve DEC-1` and `brief DEC-1` give the exit code and the
+    findings that they give with the ref deleted, where `docs/notes/NOTE-1.md` landed with the declaration and where a
+    file cites a `NOTE-9` that no file states. `mint dec "x"` and the other mint exit 0.
+  - `mint notes "x"` and `setup converge` exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes`, `setup
+    converge --new-ledger notes` too, and no output holds `E-CONVERGE-PREFIX`. No ref moves.
+  - The `next:` is `delete that copy: git push --force-with-lease=refs/tessera/alloc/notes:<head> origin
+    :refs/tessera/alloc/notes`. Run as printed, it exits 0, and each command then answers as with no such ref, in the
+    clone that had fetched it too.
+  - `status` prints `ref refs/tessera/alloc/notes: it holds the ledger of dec`, and gives no counter of `dec` as that of
+    `notes`.
+- **The purge of a copy's name**, `tessr ledger purge dec-bak --plan`, exits 1 with `E-ALLOC-REGRESSION` at its ref and
+  that `next:`, for `dec-bak`. So it does for `x;y`, `dec.bak`, `DEC-BAK` and `v/dec`.
+- **A copy forced over a Ledger.** `notes` has a Ledger, at `NOTE-1`, and the head of `dec`'s is forced over its ref. In
+  the clone that saw it, `mint dec "x"` exits 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/notes` and that
+  `next:`, for `notes`. Once that is run, `setup converge` asks to put the Ledger of `notes` back (AC-627).
+- **A copy whose end is recorded.** `dec` is withdrawn at `DEC-3`, its files deleted, and purged, and `dec-bak` holds
+  its last head. With `dec` declared again, in a new clone, `setup converge --new-ledger dec` starts its Ledger, `mint
+  dec "x"` gives `DEC-4`, and the purge of `dec-bak` has the deletion alone as its `next:`. Where the copy is at
+  `DEC-4`, the start is refused at its ref. So it is for a copy at `DEC-3` or below, once the Horizon declared stands at
+  the commit that the purge read, or after it.
+- **A copy that the Ledger does not contain.** `dec` is set back from `DEC-4`, which never landed, to `DEC-3`, and
+  `dec-bak` holds the head at `DEC-4`. In a new clone, `status` ends its line `at counter 4, which
+  refs/tessera/alloc/dec does not contain`, `"contained"` is false, and `check` and the other mint exit 0.
+  - `mint dec "x"` gives `DEC-5`, with the notice of a number passed over (AC-636), in a new clone and in a new partial
+    one, made with `--filter=blob:none`. So it does in a clone whose last grant in `dec` came before the copy, once
+    `tessr system fetch` has brought it, where the copy shares no commit with the Ledger of `dec`, and in Local mode,
+    with both refs in the clone.
+  - In a new clone, `tessr adopt` of a file that states `DEC-4`, at another path and of another content than the
+    document that the copy records, exits 1 with `E-ADOPT-NUMBER-TAKEN`.
+  - **The limit.** A clone that gave `DEC-1` to `DEC-3` alone, and so pushes first (AC-475), and that has fetched
+    nothing since the copy was pushed, gives `DEC-4`. Its next mint gives `DEC-5`.
+  - Once the Default branch declares no Registry, a clear in a new clone deletes both refs, its witness records `DEC 4`,
+    and no output holds `tessr ledger reset dec-bak`.
+  - `tessr ledger purge dec-bak --plan` has the `next:` `if those numbers are this repository's: tessr ledger reset dec
+    --include <head> --plan; if they are not: git push --force-with-lease=refs/tessera/alloc/dec-bak:<head> origin
+    :refs/tessera/alloc/dec-bak`. Once that reset is applied, `"contained"` is true and `next:` is the deletion alone.
+- **The Ledger is gone and a copy of it is left.** With `refs/tessera/alloc/dec` deleted and its last head under
+  `dec-bak`, in a new clone, the other mint exits 0, and `mint dec "x"`, `setup converge` and `setup converge
+  --new-ledger dec` exit 1 with `E-ALLOC-REGRESSION` at `refs/tessera/alloc/dec-bak`. Nobody is asked, no ref moves, and
+  no output holds `E-ALLOC-ABSENT`. So it is in a clone of depth 1, and where the Default branch now declares `dec` with
+  another prefix.
+  - The `next:` is the choice above, its reset ending `--floor <a number above the last one given> --plan`. Applied with
+    `--floor 5`, the next `mint dec "x"` gives `DEC-6`.
+  - In the clone that saw that Ledger, `setup converge` asks to put it back, as with no copy (AC-627).
+- **A prefix that only a copy records.** `dec` is withdrawn, its entries retired and its ref deleted, and `dec-bak`
+  holds its last head. In a new clone, a declaration of `plans` with the prefix `DEC` passes `check --tree staged`.
+  Landed, `mint plans "x"` and `setup converge` exit 1 with `E-CONVERGE-PREFIX` at `registries.plans.prefix`, its
+  `next:` `choose another prefix`, and the other mint exits 0. `tessr ledger purge dec-bak --plan` has a `next:` whose
+  first action is `declare dec again and land it`.
+- **A clone never publishes a copy.** With `notes` declared and no ref of it on the remote, a clone whose own
+  `refs/tessera/alloc/notes` holds the head of `dec`'s Ledger is refused `mint notes "x"` and `setup converge` with
+  `E-ALLOC-REGRESSION`, its `next:` `delete that copy: git update-ref -d refs/tessera/alloc/notes <head>`, the other
+  mint exits 0, and the remote holds no ref of `notes`.
+- **A Ledger that names its own key is no copy.** Another repository's Ledger that names `notes` and holds an active
+  row, pushed under `notes`, stops `mint dec "x"` and the other mint with `E-CONVERGE-REMOVED` at its ref where the
+  Default branch does not declare `notes` (AC-129), and where it declares it for the other kind of Registry (AC-623).
+  `status` gives no `copies`.
+- **A ref that leads to no commit is no Ledger.** With a tree, a blob or an annotated tag of either under `dec-bak`,
+  each command of the first clause exits 0, and `status` prints `undeclared ref refs/tessera/alloc/dec-bak: not a
+  Tessera ledger, left untouched`. Under `notes`, declared, `mint notes "x"`, `check`, `sync --plan` and the plan of an
+  adoption in `dec` are refused, `E-ALLOC-REGRESSION` at that ref, and `mint dec "x"` and the other mint exit 0. Each
+  `next:` holds the leased deletion of it, and no `tessr ledger reset`.
+- **A copy whose head names no possible key**, its `registry` file empty, printed as `no key`, or `-rf`, stops nothing
+  under `dec-bak`, and the purge of that name has the deletion alone as its `next:`.
+- **A ref in the way.** With `notes` declared and a blob under `refs/tessera/alloc/notes/x`, `setup converge
+  --new-ledger notes` is refused, its `next:` holding `git push --force-with-lease=refs/tessera/alloc/notes/x:<id>
+  origin :refs/tessera/alloc/notes/x`. That line run, the same command starts the Ledger. The other mint exits 0 all
+  along.
+
+## AC-645 — A withheld path stands nowhere in an exported file, and under redact no withheld Address, name or title does
+
+The property AC-569 states, over what cites nothing. On two committed trees of a generated repository that differ by
+the withheld things alone, each form below written at each place below gives equal files or an export refused
+`E-KB-RESIDUE`.
+
+- **The rule is computed twice.** The test holds a computation of its own, with no import of the product, over
+  characters that Unicode 15.0 assigns: a string decoded, read three times (as decoded; its markup out; its markup out,
+  with a space for each HTML tag and for each backslash followed by `n`, `t` or `r`), and cut into words, a letter with
+  no case being one by itself; the withheld things reduced by the same three readings. Over every string of the
+  generated repository, the places the export refuses are the places it finds.
+- **Under every policy, a path.** The withheld file `docs/priv/001-acquire-initech.md` written as its last name, as a
+  relative path, as the end of an `https` URL, with a percent-escape or a character reference in it, that reference
+  without its `;` too, encoded twice, between backslashes, `docs\priv\001-acquire-initech.md`, in another case, or tied
+  to a word, `old-001-acquire-initech.md`, `draft_001-acquire-initech.md` and `001-acquire-initech-old`; and
+  `001-acquire-initech` with no extension, as a site's URL ends. The folder `ADR-002-secret-plan` of a withheld
+  `README.md`, or of an `index.md`, alone and in `ADR-002-secret-plan.zip`; that folder under a `file_name` of
+  `{PREFIX}-{n:03}-{title}/decision.md`; and `acquire-initech`, for a withheld `docs/acquire-initech.md`. As a link, a
+  bare URL, an autolink, a `srcset`, a `data-` attribute, or a word of prose.
+- **At every place**: a paragraph, a title in each of its forms, a table's cell and its header, a list, a quote, a
+  field, front matter, an HTML comment, an HTML block, a code span, a fence, a retirement's reason under
+  `history = true`, a text under `history = true` whose file the tree no longer holds, the title of a card, a shown
+  file's path, a shown Registry's title, the project's name, and the view's name and `repository`.
+- **A withheld file that is gone or moved**: the path its Ledger row records is read for as its path in the tree is,
+  whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
+  tree no longer holds is its last text's.
+- **Under `redact`, a word too**: the withheld Address, padded or not and in any case, in a former prefix of its
+  Registry, as `priv 1`, `PRIV  1`, `PRIV #1` and `PRIV1`, in `feature-PRIV-1` and `fix_PRIV-1`, and as `::PRIV-1`, and
+  `ACME::PRIV-1` where this repository's scope is `acme`; the withheld name `Falcon Wing`, a name it had and has no
+  more, and `#falcon-wing`; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and as
+  `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
+  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence,
+  `PRIV-<b>1</b>`, over two lines, over two lines of a quote, and in code over two lines. A withheld title that holds
+  markup, `See [the plan](x.md)`, is found written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+- **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
+  `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
+  title of a shown Registry.
+- **In a script with no case**, with no blank around them: `詳細は001-acquire-initech.mdを参照` is refused under every policy.
+  Under `redact`, so are `` `PRIV-1を参照` ``, `PRIV-1를` in code, `計画catalogue::PRIV-1` where this repository's scope is
+  `catalogue`, the name `Falcon Wing` in `新しいFalcon Wingの`, and the title `買収計画` in `弊社の買収計画書`, whose slugs are its own
+  word and never `section`. Under every policy but `redact`, `事業計画` in a sentence exports where `docs/計画.md` is
+  withheld.
+- **Under `redact`, a path that starts with an Address**: `ADR-002-acquisition`, the folder of a withheld `README.md`
+  titled `Acquisition`, written in a sentence and in the title of a card, an Entry retired while its file is still in
+  the tree, is refused, and no file holds `[withheld]-acquisition`; so is `ADR-002-acquisition.md`, for a withheld file
+  of that name.
+- **Under `block`**, an Address or a name in a table's header, in a reason, or in a text under `history = true` whose
+  file the tree no longer holds, is refused, as no Citation is listed there; and `--plan` lists a link to a withheld
+  file as a Citation that leaves the view, and in no place of the residue.
+- **Under `allow`**, the Address and the name export as written, each with its card; a link to a withheld file exports
+  as its text, with no destination and no line of `citations.jsonl`; the same path as a bare URL is refused.
+- **A page of one word** whose tail takes its folder in, `priv/notes` for a withheld `docs/priv/notes.md` beside a shown
+  `docs/pub/notes.md`: `priv/notes` and `priv\notes` in a sentence are refused, and `priv-notes` exports.
+- **Both slugs of a title**: for a withheld section titled `Décision d'achat`, `#decision-d-achat`, `#décision-dachat`
+  and `#décision-dachat-1` are refused under every policy, and for one headed `## 2. Hidden terms`, `#hidden-terms` and
+  `#2-hidden-terms`, unless a shown heading has that anchor; for one titled `Phase 2` beside a shown heading `Phase`,
+  `#phase-2` is refused, and `#phase-1` exports; for a withheld Entry so titled, both slugs are, under `redact`.
+- **A path no tail of which is its own**: a withheld `notes.md` at the root beside a shown `docs/notes.md`: `notes.md`
+  in a sentence is refused, and `docs/notes.md` and `release-notes.md` export. A withheld `docs/priv/plan.md` beside a
+  shown `docs/pub/2026.plan.md`: `2026.plan.md` exports. A withheld `docs/priv/001-acquire-initech.md` beside a shown
+  `docs/adr/draft-001-acquire-initech.md` is refused under every policy, in the group `name`, and exports once that
+  Entry is excluded or its file renamed. A withheld `release-notes.md` at the root beside a shown
+  `docs/release-notes.md` exports.
+- **A longer shown thing shields only where it is written whole.**
+  - Under every policy, with `docs/security/audit.md` withheld and `docs/guide/security-audit.md` shown,
+    `docs/security/audit.md` in a code span, as the end of an `https` URL and as `<a href="../security/audit.md">` is
+    refused; `docs/guide/security-audit.md`, `docs\guide\security-audit.md` and `security-**audit**.md` export.
+  - Under `redact`, with the title `Acquire Initech` withheld and the name `Acquire Initech Board` shown,
+    `We will Acquire Initech. Board members agree.` is refused, and so is `Acquire Initech` with a blank line, or a
+    quote's empty line, between it and `Board`. With the name `Falcon Wing` withheld and `Falcon Wing Team` shown,
+    `` `Falcon Wing`: Team lunch ``, `Falcon-Wing-Team` and `| Falcon Wing | Team |` in a code span are refused, that
+    row out of code being a Citation, which is cut; `Falcon *Wing* Team`, `` `Falcon Wing` Team ``, the name over two
+    lines, and over two lines of a quote, export.
+- **Each string is read, whatever another holds.** Under `history = true`, the reason `Replaced by PRIV-1` is refused
+  under `redact` where the text of its Entry holds `PRIV-12`, and so is the name `Falcon Wing` in a reason where that
+  text holds `Falcon Wing Team`; under every policy, so is `notes.md` in a reason where it holds `release-notes.md`.
+- **Any text is read, in a time that grows with its length.** No text ends the export in a traceback, `&#`, 5 000 digits
+  and `;` among them. A text of 200 KB of `&amp;amp;amp;…` or of `%2525…` is read in under 2 s, and one of twice that
+  length in about twice the time.
+- **What exports**:
+  - under every policy, `README.md` in a sentence, where the withheld files are their folders' `README.md`, or the
+    root's; `rulings` in a sentence, where `docs/rulings.md` is withheld; `acquire initech`, where
+    `docs/acquire-initech.md` is; `#acquire-initech`, where that file or an Entry titled `Acquire Initech` is, and a
+    shown heading is titled `Acquire initech`, and `#5-acquire-initech` where one is `## 5. Acquire initech`, but not
+    `#5-acquire-initech-old` nor `#6-acquire-initech`; the base64 of `Falcon Wing` in a `data:` link; and the path of
+    the configuration file, a Registry's own names withheld;
+  - under every policy but `redact`, a last name that a shown Entry's file has too; `feature-PRIV-1` and `fix_PRIV-1`;
+    and `ADR-002` in a code span, where the withheld file is `ADR-002.md` or `ADR-002/README.md`;
+  - under every policy, a page that is the project's name, the scope, a scope of `open` or a shown Registry's key; and a
+    name, or a title of two words or more, that is one of these, or of a shown Registry the title, the prefix, a former
+    prefix, or a section's title, a field's name or an enum's value it declares: a view of `ADR-1` that excludes each
+    section titled `Alternatives rejected`, which the Registry declares, exports, `#alternatives-rejected` in its text
+    too. A withheld `docs/status.md` is still refused written `docs/status`, where a shown Registry declares a field
+    `Status`;
+  - under `redact`, a withheld title of one word, `nodejs` in a sentence for a withheld title `Node.js`, which `#nodejs`
+    still refuses, `falcon wing` and `falcon-wing` in lower case, a title that a shown node has too, the shown name
+    `Falcon Wing Team`, `lib::PRIV-1` and `lib::Falcon Wing` of another repository, `owner::PRIV-1`, though no
+    repository has that scope, `AC-5` where a withheld name is `AC`, a withheld name `withheld`, and the words `Address`
+    and `Entry` in the fixed paragraphs of `README.md` where a withheld Global entry has that name.
+- **What the plan names and does not refuse.** Under `redact`, with the withheld titles `Wedgewood` and
+  `Acquire Initech`, `Wedgewood` on two lines and `acquire Initech` on one line of shown text, `--plan` names each title
+  once with its Address and its count, 2 and 1, and under `--json` in `unrefused`, each item with the keys `address`,
+  `title`, `file` and `lines`; a line that holds `Acquire Initech` too is not counted, and the export exits 0 where no
+  place is refused. So is `PRIV-1`, its `title` `null`, with the count of the lines that hold `PRIV-1a`, `PRIV-1st`,
+  `PRIV-001b` or `aPRIV-1`, in code or not, and of none that holds `PRIV-12`, `priv-1a`, `lib::PRIV-1a` or, of a shown
+  Registry of prefix `XPRIV`, `XPRIV-1`. With the withheld title `Close Lisbon: how we pay` of `PRIV-4`, it names
+  `Close Lisbon` in `title`, with the count of the lines that hold it and not the whole title, printed
+  `  PRIV-4  Close Lisbon (part of a title)  1 line`; it names no part of one word, none in another case, none after the
+  `:`, and none that is a shown node's title. Under another policy the list names no title, no part of one and no
+  Address. Under every policy, with `docs/priv/audit_log.md` withheld and `docs/pub/audit-log.md` shown, it names
+  `audit_log.md` once, in `file`, `address` and `title` `null`, with the count of the lines that hold `audit_log.md` or
+  `audit_log`, and of none that holds `audit-log.md`, `audit log` or `priv/audit_log.md`, the last refused; and it names
+  no file where a shown one is `docs/pub/audit_log.md`.
+- **What the export says before it writes.** Over a view that withholds something, `tessr kb export` prints, under
+  `notice[export]`, that no policy hides what a text says in its own words, and that list with its counts where it is
+  not empty, under `withheld titles, addresses and files the text may still show:`, as `  PRIV-3  Wedgewood  2 lines`,
+  `  PRIV-1  with a letter joined to it  1 line` and `  audit_log.md  the name of a withheld file  3 lines`. Where the
+  list is not empty, with standard input and output on a terminal, it then asks `write the file? [y/N]`: on `y`, `Y` or
+  `yes` it writes and exits 0; on `n`, another word, an empty line or the end of the input it exits 1, `E-KB-CONFIRM`,
+  and on an interrupt 130, no file written, neither the archive nor its manifest. Under every policy, with an empty list
+  it asks nothing at a terminal and writes. With either one no terminal it asks nothing, prints the same to standard
+  error, standard output holding the record alone, and writes. With `--json`, at a terminal too, it asks nothing, and
+  the record holds `notice` and `unrefused`, an empty list where nothing was seen. An export that is refused, `--plan`,
+  and a view that withholds nothing print no such sentence and ask nothing, and the record of the last holds neither
+  key.
+- **A declared name is no line to rewrite.** Under `redact`, `acquire-initech`, the slug of a withheld title, in the
+  shown declared name `acquire-initech board` is listed once under `name`, its `field` `names`, its `path` and `line`
+  `null`, and no place names the line of its row.
+- **The refusal says where and what to do.** Each place names its root; the file and its line, or the field, such as
+  `reason` or `registries.adr.title`; and the withheld thing as the repository writes it, a withheld node once a line,
+  and a withheld file once a line though it holds several entries. The places stand in four groups in this order, each
+  under its way out: a line of a file; the history; the name of a shown thing; the configuration. `next:` is the way out
+  of the first place listed. `--plan` lists the same groups, every place in one run. Beside a
+  withheld `docs/priv/011-ci.md` and `docs/priv/012-start.md`, the shown files `011-ci-action.md` of `ADR-11` and
+  `012-start-here.md` of `ADR-12`, in `docs/adr`, are both listed by one refusal and by one plan under
+  `rename it, or exclude the Entry`, indented by two blanks, the first as
+  `ADR-11  docs/adr/011-ci-action.md  holds 011-ci`; in `--json` its `field` is `path`, its `path`
+  `docs/adr/011-ci-action.md`, its `line` `null` and its `literal` `011-ci`. `--json` gives
+  each place the keys `root`, `path`, `line`, `field`, `literal` and `group`, `null` where it has none, `group` being
+  `text`, `history`, `name` or `configuration`.
+- **Each `next:` runs as printed.** On a repository with a hit in each group, and in a shown Registry's title, path and
+  key, a loop makes the edit the words of the `next:` ask for, with `tessr registry move` for the path, runs its command
+  in a shell as printed, finds the place gone from the plan, and commits. The `next:` for the view's own name holds no
+  command: the loop plans the view by its new name. It ends on an export that exits 0. So it does with the policy file
+  named by `--policy`, its name holding a space, and from `--tree HEAD` on a branch, whose second and third groups keep
+  that `--tree`.
+- **A view that withholds nothing** refuses nothing, and every source coordinate stands in its file.

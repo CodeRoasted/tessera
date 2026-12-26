@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .. import quantity
-from ..foundation.errors import literal
+from ..foundation.errors import is_utf8, literal
 from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold, nfc, slug
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
@@ -382,14 +382,17 @@ def after_lead(rest: str, prefixed: bool) -> str | None:
 
 def oversized_component(locator: str) -> str | None:
     """The first `/`-separated component of `locator` longer than 255 bytes in UTF-8, or None."""
-    return next((part for part in locator.split("/") if len(part.encode("utf-8")) > COMPONENT_MAX_BYTES), None)
+    return next((part for part in locator.split("/") if len(part.encode("utf-8", "surrogateescape")) > COMPONENT_MAX_BYTES), None)
 
 
 def unportable(path: str) -> str | None:
     """Why `path` is not a portable name (UGD-16.1), naming its first offending `/`-separated component, or None: a
-    component holding `< > : " | ? *`, a backslash or a control character, ending with `.` or a space, or whose stem
-    (its text before the first `.`, trailing spaces removed) is a Windows device name, ASCII case ignored."""
+    component holding `< > : " | ? *`, a backslash, a control character or a byte that is no UTF-8, ending with `.` or a
+    space, or whose stem (its text before the first `.`, trailing spaces removed) is a Windows device name, ASCII case
+    ignored."""
     for component in path.split("/"):
+        if not is_utf8(component):
+            return f"the component {literal(component)} holds a byte that is no UTF-8"
         reserved = next((char for char in component if char in _RESERVED_CHARACTERS), None)
         if reserved is not None:
             shown = f"U+{ord(reserved):04X}" if ord(reserved) < 0x20 else reserved

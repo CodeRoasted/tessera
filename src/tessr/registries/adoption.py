@@ -14,10 +14,10 @@ from typing import Any, Callable, Iterable
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
-from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
-                               unportable)
+from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year,
+                               parse_template, unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand, renaming
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, is_utf8, operand, renaming
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -219,7 +219,7 @@ def _where(entry: EntryState) -> str:
     return " at its recorded path" if entry.state == BOUND else ""
 
 
-def portability_error(registry: Registry, path: str, files: Folded) -> Diagnostic | None:
+def portability_error(registry: Registry, path: str, files: Folded = Folded(())) -> Diagnostic | None:
     """`E-FORM-PORTABLE` (UGD-16.1) for a candidate or a bound entry at `path`: its locator is not a portable name, or
     `path` equals another of `files`, its storage's tracked paths (`Tree.folded`), under full case folding and NFC;
     else None."""
@@ -353,7 +353,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         owner = judgement.owner_of(path)
         if owner is not None and path in created.get(registry.key, frozenset()):
             continue
-        if owner is not None:
+        if owner is not None and is_utf8(path):  # any other name is refused with the names (`_check_names`)
             head = judgement.head
             errors.append(_error("E-ADOPT-KNOWN", path, f"the file already resolves to {owner.entry_id}",
                                  "an unregistered file", f"{owner.entry_id} ({owner.state})",
@@ -767,7 +767,8 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
     move = _move(judgement, path)
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
             "holder": held,
-            "next": f"{move} {operand(target)} && {adoption(target)}" if target is not None else
+            "next": f"rename it as {registry.template.source} names a record, then adopt it under its new name"
+                    if not is_utf8(path) else f"{move} {operand(target)} && {adoption(target)}" if target is not None else
                     f"rename it as {registry.template.source} names a record, then adopt it: {move} <new path> && "
                     "tessr adopt <new path> --plan"}
 
@@ -803,7 +804,9 @@ def off_template_error(registry: Registry, judgement: Judgement, path: str, stat
     record, and its `next:` renames it to the template's rendering of the number it states with the title its name
     held, adopting it there, while no Ledger row, Entry or other candidate holds that number and the target is free
     and portable (`mv -n` for a file the index does not hold), else to a name the template names or one that states no
-    prefix; then its exclusion."""
+    prefix; then its exclusion. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
+    if not is_utf8(path):
+        return portability_error(registry, path)
     name = posixpath.basename(path)
     template = registry.template.source
     return _error("E-FORM-NAME", path,
@@ -827,7 +830,9 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     """`E-ADOPT-OUTSIDE` of a file of a `"named"` storage its template does not name (ADR-5.2): its `next:` the rename to
     the template's rendering of the number its name states, with the prefix (`states_prefix`) or as its leading number
     (`leading_number`), and the adoption there, when the rename may take it (`_rendering`), else the rename to a name of
-    the reader's choice."""
+    the reader's choice. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
+    if not is_utf8(path):
+        return portability_error(registry, path)
     stated = states_prefix(registry, path) or leading_number(path)
     target = _rendering(registry, judgement, path, stated) if stated is not None else None
     move = _move(judgement, path)
@@ -898,7 +903,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
     errors: list[Diagnostic] = []
     numbers: dict[int, list[str]] = {}
     head = judgement.head
-    for path in paths:
+    for path in filter(is_utf8, paths):  # any other name is `E-FORM-PORTABLE`'s alone
         outcome = registry.template.parse(registry.locator(path))
         if outcome.kind == REFUSED:
             errors.append(refused_name_error(registry, path, outcome))
@@ -1023,7 +1028,7 @@ def moves_of(judgement: Judgement, tree_blobs: dict[str, str], states: tuple[str
     moved = []
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
-        if entry.state not in states:
+        if entry.state not in states or not is_utf8(entry.path or ""):  # no row can hold such a name (ADR-4.2)
             continue
         if entry.key is not None and entry.state == RELINKED:
             row = judgement.rows.find(entry.key)

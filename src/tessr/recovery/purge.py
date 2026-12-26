@@ -29,6 +29,7 @@ from ..foundation.errors import TesseraError, declaration, fail, operand, sent
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..registries import ledger, moves
+from ..registries.allocator import Allocator
 from ..registries.converge import cleared_counter, declaring_table
 from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
 from .reset import branch_moved, digest_of, pulling, read_back, remote_error, reset_prefix, unmoved, verified
@@ -69,10 +70,14 @@ def request_of(body: dict[str, Any]) -> Request:
     if registry is None:
         raise _usage("tessr ledger purge", "a purge names the registry no longer declared", "tessr ledger purge <registry>",
                      "no registry", "name the registry no longer declared by its key; to list the keys: tessr status")
-    if not (isinstance(registry, str) and KEY_SHAPE.fullmatch(registry)):
-        raise fail("E-MINT-REGISTRY", str(registry), "not a registry key", "a key of [a-z][a-z0-9-]{0,31}",
-                   sent(registry), "name the registry no longer declared by its key; to list the keys: tessr status")
+    if not isinstance(registry, str):
+        raise _no_key(registry)
     return Request(registry)
+
+
+def _no_key(registry: object) -> TesseraError:
+    return fail("E-MINT-REGISTRY", str(registry), "not a registry key", "a key of [a-z][a-z0-9-]{0,31}",
+                sent(registry), "name the registry no longer declared by its key; to list the keys: tessr status")
 
 
 class Purge:
@@ -99,7 +104,7 @@ class Purge:
             return {name: oid for name, oid in found.items() if wanted(name)}
         remote = self.state.remote
         patterns = [alloc, resets + "*", FLOOR_PREFIX + "*"]
-        listed = self.git.run("ls-remote", remote, *patterns)
+        listed = self.git.run("ls-remote", "--refs", remote, *patterns)
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger, reset and floor refs failed", listed)
         refs = {}
@@ -112,12 +117,21 @@ class Purge:
                                    *sorted(refs))
             if fetched.returncode != 0:
                 raise remote_error(remote, "fetching the ledger, reset and floor refs failed", fetched)
-            moved = sorted(name for name, oid in refs.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, refs)
             if moved:
                 raise fail("E-PURGE-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
                            f"plan it again: tessr ledger purge {request.registry} --plan")
         return refs
+
+    def _stands(self, ref: str) -> bool:
+        """Whether a ref of that name stands, listed with every other: a name that is no key reaches no git command before."""
+        if self.state.local_mode:
+            return ref in self.git.refs(ledger.REF_PREFIX)
+        listed = self.git.run("ls-remote", "--refs", self.state.remote, f"{ledger.REF_PREFIX}*")
+        if listed.returncode != 0:
+            raise remote_error(self.state.remote, "listing the ledgers failed", listed)
+        return any(line.partition("\t")[2] == ref for line in listed.lines)
 
     def _floors(self, refs: dict[str, str]) -> ledger.Floors:
         """The floor refs the plan listed, read (`ledger.read_floors`, ADR-13.2)."""
@@ -137,7 +151,9 @@ class Purge:
                        f"registry {key} no longer declared on the default branch", f"registry {key} declared",
                        f"remove [registries.{key}] from the configuration on the default branch first, or reset it "
                        "and keep it declared")
-        marks = self.runtime.high_water()
+        marks = ledger.ledger_marks(self.git, self.runtime.high_water())
+        if KEY_SHAPE.fullmatch(key) is None and not self._stands(ledger.ledger_ref(key)):
+            raise _no_key(key)
         refs = self._remote(request)
         listed = self._floors(refs)
         floors = listed.held
@@ -158,7 +174,12 @@ class Purge:
         mark = marks.get(key)
         if alloc not in refs:
             return self._noticed(self._raise(key, alloc, body, floors, resets, mark, read), listed)
-        head = ledger.require_head(self.git, key, refs[alloc])
+        copied = ledger.copies(self.git, {key: refs[alloc]}).get(key)
+        if copied is not None:
+            raise Allocator(self.git, self.runtime, self.state).copy_refusal(copied)
+        if KEY_SHAPE.fullmatch(key) is None:
+            raise _no_key(key)
+        head = ledger.require_head(self.git, key, refs[alloc], self.state.remote)
         granted = bool(self.git.has_parent(head.commit) or head.rows or resets
                        or (mark is not None and mark["ledger"] != head.commit))
         if granted and not head.prefixes:
