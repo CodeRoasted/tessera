@@ -59,7 +59,7 @@ Nothing is open.
 
 A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
-2026-12-26 08:00 UTC: the three pieces are joined on `epic/safe-exports--join`, and the whole suite runs on the join in the container. Two judges look at one last commit each. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page.
+2026-12-26 08:27 UTC: the three pieces are joined on `epic/safe-exports--join`, and the whole suite runs on the join in the container, folder by folder. One small commit of the stray copy is repaired and judged once more. Then: the commits grouped on a branch of its own name, one whole run on GitHub, the owner's page.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
