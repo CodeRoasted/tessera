@@ -4353,12 +4353,59 @@ def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Registry `check`, the commit hook or `status` judged by its files alone though a
-    number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2)."""
+    number landed after its declaration, which shows that a Ledger may be missing (ADR-2.2); not the Global registry's,
+    whose rows show none (`unread_names`)."""
     explained = "tessr explain E-ALLOC-ABSENT"
     then = f"fetch the ledgers: tessr system fetch; if this notice stays: {explained}" if payload.get("remote") else explained
     return [f"tessr: {paint.notice('ledger')}: {item['registry']}: this clone holds no ledger of {item['registry']}, though "
             f"{item['landed']} landed after its declaration: this answer reads the files alone, where a retired entry "
-            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
+            f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ()) if item["landed"] is not None]
+
+
+def _names_missing(payload: dict[str, Any]) -> list[str]:
+    """The key of the Global registry, where the answer lists it under `missing`: its item names no landed number."""
+    return [item["registry"] for item in payload.get("missing", ()) if item["landed"] is None]
+
+
+def unread_names(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of a `check` that lacks the Ledger of the names because its fetch failed (ADR-23.2.6): once
+    one answered, and in Local mode, `--json` alone says it."""
+    if not payload.get("remote") or payload.get("fetched") is not None:
+        return []
+    return [f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: this answer reads the files "
+            f"alone, where a retired name reads as bound\n{paint.next(FETCH_NEXT, '  ')}"
+            for key in _names_missing(payload)]
+
+
+def names_notices(payload: dict[str, Any], text: str, paint: _Paint) -> list[str]:
+    """The `notice[ledger]` of a read of names whose `text` prints a number that is only counted, or finds none by
+    `--n` (ADR-23.2.6); and of one that leaves out names the Ledger does not hold (`unregistered`)."""
+    lines = []
+    for key in _names_missing(payload):
+        sought = any(stage["filter"].startswith("--n ") for stage in payload.get("stages", ()))
+        if not (sought and not payload["total"]["entries"]
+                or not _uncertain(payload).isdisjoint(re.findall(r"[\w-]+", text))):
+            continue
+        then = (f"if the declaration has landed: {FETCH_NEXT}; if not, land it"
+                if key in payload.get("configuration", {}).get("declares", ()) else
+                FETCH_NEXT if payload.get("remote") else "tessr explain E-ALLOC-ABSENT")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone holds no ledger of {key}: its numbers here only "
+                     f"count the rows\n{paint.next(then, '  ')}")
+    left = payload.get("unregistered")
+    if left is not None:
+        names, key = [f'"{escaped(name)}"' for name in left["names"]], left["registry"]
+        more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+        files = left["next"].rpartition("tessr adopt ")[2].removesuffix(" --plan")
+        lines.append(f"tessr: {paint.notice('ledger')}: {key}: this clone's ledger of {key} holds no number for "
+                     f"{', '.join(names[:3])}{more}, which {files} declares\n{paint.next(left['next'], '  ')}")
+    return lines
+
+
+def _uncertain(value: Any) -> set[str]:
+    """Every number that an answer says is only counted."""
+    if isinstance(value, dict):
+        return {*value.get("uncertain", ()), *(number for item in value.values() for number in _uncertain(item))}
+    return {number for item in value for number in _uncertain(item)} if isinstance(value, list) else set()
 
 
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
@@ -5090,6 +5137,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for notice in [*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)] \
                     if command == "check" else []:
                 print(notice)
+            for notice in unread_names(payload, colour.err) if command == "check" else []:
+                print(notice, file=sys.stderr)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
             for line in floor_notices(payload, colour.out):
@@ -5116,7 +5165,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                        if command == "status" else []),
                      *floor_notices(payload, colour.out)]:
             print(line)
-        for line in passed_lines(payload, colour.err):
+        for line in [*passed_lines(payload, colour.err),
+                     *(names_notices(payload, text, colour.err) if command in ("find", "resolve", "adopt", "status") else [])]:
             print(colour.errors(line), file=sys.stderr)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)

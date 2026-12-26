@@ -30,12 +30,15 @@ from ..documents.passages import Weights, passages, terms
 from ..documents.rows import TABLE
 from ..foundation import leftout
 from ..registries.entries import EntryState
+from ..registries.names import DeclaringRow
 from ..registries.trees import Tree
 from . import brief as briefing, find, resolution
 from .check import owner_keys
 from .citations import scan_bytes, token_pattern
 
 ROOT = "root"
+UNNUMBERED = "unregistered"
+"""The state of a row that no number names, which no `--where state=` asks for."""
 
 
 class Cloned:
@@ -100,13 +103,22 @@ class Cloned:
                 out.append(find.Entry(number, address, judgement.entries[number], successors.get(number), None, None,
                                       (), {}, None, None))
                 continue
-            lines = self._split(row["path"], data)
-            first, last = row["lines"]
-            part = find.Part(address, find.ENTRY, 0, row["name"], None, (row["name"],), None, first,
-                             tuple(passages(lines, range(first, last + 1))))
-            out.append(find.Entry(number, address, judgement.entries[number], successors.get(number), row["name"],
-                                  row["path"], (part,), {}, data, lines))
+            out.append(self._row(number, address, judgement.entries[number], successors.get(number), row["name"],
+                                 row["path"], row["lines"], data))
         return out
+
+    def _row(self, number: int, address: str, state: str, successor: str | None, name: str, path: str,
+             lines: list[int], data: bytes) -> find.Entry:
+        source = self._split(path, data)
+        first, last = lines
+        part = find.Part(address, find.ENTRY, 0, name, None, (name,), None, first,
+                         tuple(passages(source, range(first, last + 1))))
+        return find.Entry(number, address, state, successor, name, path, (part,), {}, data, source)
+
+    def unnumbered(self, rows: list[DeclaringRow]) -> list[find.Entry]:
+        """`rows`, which no number names, as a query reads a row; each stands under a number that no Entry has."""
+        return [self._row(-at, "", UNNUMBERED, None, row.names[0].name, row.path, [row.line, row.line],
+                          self.graph.tree.shown(row.path)) for at, row in enumerate(rows, 1)]
 
     def _entry(self, registry: Registry, entry: EntryState, successor: str | None) -> find.Entry:
         with leftout.reading(entry.path):

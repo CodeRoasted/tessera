@@ -318,6 +318,12 @@ class NamesJudgement:
                 else replace(bound, state=bound.restored_from) if bound.name in self.unrestored else bound
                 for bound in self.head.names}
 
+    def unnumbered(self) -> list[DeclaringRow]:
+        """The rows of the declaring files of which the ledger holds no name, in path then line order."""
+        bound = self.bindings()
+        return [row for row in self.rows if row.registry is None
+                and not any(declared.name in bound for declared in row.names)]
+
     def row_of(self, number: int) -> DeclaringRow | None:
         """The row declaring entry `number` in this tree: the first, in path then line order, holding a name the ledger
         binds to it and has not released (a released name binds nothing); None when no row does. Every entry's row is
