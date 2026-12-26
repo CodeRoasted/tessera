@@ -6,10 +6,12 @@ from __future__ import annotations
 import ast
 import json
 import re
+from pathlib import Path
 
 import pytest
 
 from support.accounts import IN_PLACE, ROOT, SET_ASIDE, Accounts, lines, refused, refused_at_once, set_aside
+from support.accountremote import by_https, is_refused_the_remote
 from support.appending import APPEND
 from support.world import REPO, SRC, within
 
@@ -30,7 +32,7 @@ def refuses_the_document(said) -> bool:
 def test_root_without_sudo_is_served_where_safe_directory_names_the_clone(two):
     # refs: AC-draft-6aa761-1
     """A green control on a tool that knows no account: with no `safe.directory`, git refuses the clone, and nothing is
-    left there."""
+    left there. The name of the clone alone does not serve a command that contacts its remote, which is the user's too."""
     clone = two.clone(two.user)
     two.ok(two.user, "rm", "-rf", str(clone / ".git/tessera"))
     before = two.tree(clone / ".git")
@@ -38,6 +40,10 @@ def test_root_without_sudo_is_served_where_safe_directory_names_the_clone(two):
     assert said.code not in (0, 1), f"served in a clone that git refuses: {said}"
     assert (two.tree(clone / ".git"), two.engines()) == (before, []), "a file or an engine left in a clone git refuses"
     two.trusts(clone)
+    remote = clone.with_name("clone.git")
+    is_refused_the_remote(two, two.tessr(ROOT, clone, "check"), remote)
+    two.kill_engines()
+    two.trusts(remote)
     for number in (None, "0"):
         said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, SUDO_UID=number))
         assert refuses_the_document(said), f"root's own answer, SUDO_UID {number}: {said}"
@@ -76,16 +82,48 @@ exec "{two.git_program}" "$@"
     assert not placed, f"{len(placed)} of {len(lines(told))} gits of root's were told where the repository is: {placed[:3]}"
 
 
-def test_a_container_s_ordinary_clone_is_served_to_root(two):
-    # refs: AC-draft-6aa761-1
-    """A green control: `umask 0000`, a folder that every account may write, no `safe.directory`."""
-    folder = two.root / "shared"
+def containers_clone(two) -> Path:
+    """Root's clone, made under `umask 0000` in a folder that every account may write."""
+    first, folder = two.clone(ROOT), two.root / "shared"
     two.as_root("sh", "-c", f'mkdir "{folder}" && chmod 0777 "{folder}"')
-    clone = two.clone(ROOT, folder=folder, umask=0)
-    assert refuses_the_document(two.tessr(ROOT, clone, "check", umask=0))
-    found = two.tessr(ROOT, clone, "find", "dec", "first", umask=0)
-    minted = two.tessr(ROOT, clone, "mint", "dec", "Second", umask=0)
-    assert (found.code, minted.code) == (0, 0) and b"DEC-1" in found.out and b"DEC-2" in minted.out, (found, minted)
+    two.ok(ROOT, two.git_program, "clone", "-q", f"file://{first}.git", str(folder / "clone"), umask=0)
+    two.write(ROOT, folder / "clone/docs/dec/DEC-7.md", "# DEC-7 — Untracked\n\nSee DEC-999.\n", 0)
+    return folder / "clone"
+
+
+@pytest.mark.parametrize("by", ["file", "ssh", "https"])
+def test_a_container_s_ordinary_clone_is_served_to_root(two, by):
+    # refs: AC-draft-6aa761-1
+    """A green control, with no `safe.directory`: the remote is a repository that root alone may write, or one by ssh or by
+    https, which a program in the place of git's own serves. `find` asks the remote for nothing."""
+    clone = containers_clone(two)
+    ssh = two.program("near/ssh", 'while [ $# -gt 1 ]; do shift; done\neval "exec $1"\n')
+    remote = f"{two.root}/clones-{ROOT}/clone.git"
+    if by != "file":
+        two.ok(ROOT, two.git_program, "remote", "set-url", "origin",
+               f"far.invalid:{remote}" if by == "ssh" else f"https://far.invalid{remote}", cwd=clone)
+    env = two.environment(ROOT, GIT_SSH_COMMAND=str(ssh), GIT_SSH_VARIANT="simple", PATH=f"{by_https(two, remote)}:{two.path}")
+    assert refuses_the_document(two.tessr(ROOT, clone, "check", env=env, umask=0))
+    found = two.tessr(ROOT, clone, "find", "dec", "first", env=env, umask=0)
+    assert found.code == 0 and b"DEC-1" in found.out, found
+    for number in (b"DEC-2", b"DEC-3"):
+        minted = two.tessr(ROOT, clone, "mint", "dec", "Next", env=env, umask=0)
+        assert minted.code == 0 and number in minted.out, minted
+
+
+def test_a_container_s_clone_is_refused_a_remote_that_every_account_can_write(two):
+    # refs: AC-draft-6aa761-1
+    """`umask 0000` made the remote too, so another account can put a hook there, which root's push would run."""
+    clone, remote = containers_clone(two), two.root / f"clones-{ROOT}/clone.git"
+    two.as_root("chmod", "-R", "a+rwX", str(remote))
+    log = two.open_log("hooks")
+    two.ok(two.user, "sh", "-c", 'printf "#!/bin/sh\\nid -u >> \'%s\'\\n" "$1" > "$2" && chmod 0755 "$2"', "sh", str(log),
+           str(remote / "hooks/pre-receive"))
+    said = two.tessr(ROOT, clone, "mint", "dec", "Next", umask=0)
+    assert lines(log) == [], f"the user's hook ran as {lines(log)}"
+    refused(said, found=(str(remote), "another account can write"), following="run it as an account that is not root")
+    two.ok(ROOT, two.git_program, "push", "-q", "origin", "HEAD:refs/heads/other", cwd=clone)
+    assert lines(log) == [str(ROOT)], f"the premise: a push of root's own git runs that hook: {lines(log)}"
 
 
 def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
@@ -97,7 +135,8 @@ def test_a_checkout_in_which_the_user_s_engine_has_run_is_served_to_root(two):
     two.stop(two.user, clone)
     left = [path for path in two.stores(clone) if "view/" in path]
     assert left, f"the premise: a view that the user's engine made: {two.stores(clone)}"
-    two.trusts(clone, *(clone / ".git/tessera" / store for store in two.stores(clone) if "view/" not in store))
+    two.trusts_with_remote(clone)
+    two.trusts(clone.with_name("pub.git"), *(clone / ".git/tessera" / store for store in two.stores(clone) if "view/" not in store))
     assert refuses_the_document(two.tessr(ROOT, clone, "check"))
     assert two.stores(clone), "root's engine has read the clone's stores"
     views = {path: owner for path, (_, owner, *_) in two.tree(clone / ".git/tessera").items() if "view/" in path}
@@ -196,7 +235,7 @@ def test_the_locks_that_root_s_fetch_makes_stop_no_mint_of_the_user_s(two):
     two.stop(two.user, other)
     two.ok(two.user, "find", str(runtime), "-name", "*.lock", "-delete")
     marks = two.ok(two.user, "cat", str(runtime / "high-water.json"))
-    two.trusts(clone)
+    two.trusts_with_remote(clone)
     fetched = two.tessr(ROOT, clone, "system", "fetch")
     assert fetched.code == 0, fetched
     two.kill_engines()

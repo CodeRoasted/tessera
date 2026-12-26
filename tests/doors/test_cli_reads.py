@@ -100,8 +100,9 @@ def test_ac169_list_every_allocated_number_in_a_tree(world):
     assert payload["coordinate"] == {"tree": "commit", "commit": head}, payload["coordinate"]
     status, direct = engine_post(world, repo, "POST", "/v1/list", {"registry": "dec", "tree": head}, door=False)
     assert status == 200 and json.loads(direct) == {key: value for key, value in payload.items()
-                                                    if key not in ("kind", "ledger_digest")}, \
-        f"tessr status dec --json is POST /v1/list's response with the kind row and the ledger digest: {direct!r}"
+                                                    if key not in ("kind", "ledger_digest", "fetched")}, \
+        f"tessr status dec --json is POST /v1/list's response with the kind row, the ledger digest and how it was fetched: {direct!r}"
+    assert payload["fetched"] is None, payload
     human = world.tessr(repo, "status", "dec", "--tree", head)
     lines = human.out.splitlines()
     assert lines[1:3] == ['DEC-1 "One engine per clone" · bound · docs/dec/DEC-1.md:1',

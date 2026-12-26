@@ -147,7 +147,7 @@ def test_a_document_is_read_where_the_clone_s_owner_can_read_it(two, whose, mode
     clone = two.clone(two.user)
     two.write(two.user, clone / DOCUMENT, "# Notes\n\nSee DEC-999.\n")
     two.ok(two.user, two.git_program, "add", DOCUMENT, cwd=clone)
-    two.trusts(clone)
+    two.trusts_with_remote(clone)
     owner = {"root's": "0:0", "a third account's, the folder's group": f"{THIRD}:{two.user}",
              "a third account's, another group": f"{THIRD}:0"}[whose]
     two.as_root("sh", "-c", 'chown "$1" "$3" && chmod "$2" "$3"', "sh", owner, mode, str(clone / DOCUMENT))
@@ -224,7 +224,7 @@ def test_no_git_of_root_s_converts_a_file_that_it_reads_by_its_path(two):
     clone = two.clone(two.user)
     two.write(two.user, clone / DOCUMENT, "# Notes\n\nSee DEC-999.\n")
     two.write(two.user, clone / ".gitattributes", "*.md filter=told\n")
-    two.trusts(clone)
+    two.trusts_with_remote(clone)
     two.ok(ROOT, two.git_program, "config", "--global", "filter.told.clean", "cat")
     log = two.open_log("calls")
     path = two.program("told/git", f'printf "%s\\0" "$@" | od -An -c | tr -d " \\n" >> "{log}"; echo >> "{log}"\n'

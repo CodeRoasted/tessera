@@ -272,6 +272,71 @@ def test_root_s_own_repository_is_not_contacted_where_another_account_can_put_it
     two.ok(ROOT, two.git_program, "ls-remote", str(address), "refs/heads/main")
 
 
+@pytest.mark.parametrize("held", ["nothing", "kb.git alone"])
+def test_a_name_that_nothing_holds_in_a_folder_of_mode_1777_is_refused(two, held):
+    # refs: AC-draft-6aa761-1
+    """Any account may put a repository at `<folder>/kb`, which git tries before `<folder>/kb.git`."""
+    scene, gits = Scene(two), Gits(two)
+    address, _ = open_to_all(scene, "1777")
+    two.as_root("mv", str(address), f"{address}.git" if held == "kb.git alone" else str(scene.roots / "away"))
+    scene.at(str(address))
+    for name in gits.programs:
+        for verb, argv in CONTACTING.items():
+            two.kill_engines()
+            said = two.tessr(ROOT, scene.clone, *argv, env=gits.environment(name))
+            assert gits.contacts() == [], f"with {name}, {verb}: {gits.contacts()}"
+            refused(said, found=(str(address.parent), "another account can write"), following=NOT_ROOT)
+
+
+LEADS = {"its config": "config", "its pre-receive": "hooks/pre-receive", "its alternates": "objects/info/alternates",
+         "its alternates, five deep": "objects/info/alternates",
+         "the alternates of root's clone": None}
+
+
+@pytest.mark.parametrize("which", LEADS)
+def test_a_repository_of_root_s_that_leads_to_files_of_another_account_is_refused(two, which):
+    # refs: AC-draft-6aa761-1
+    """She changes the file that git reads there, or runs, once `tessr` has looked."""
+    scene, gits = Scene(two), Gits(two)
+    hers, log = scene.hers / "led-to", two.open_log("hooks")
+    two.ok(two.user, "sh", "-c", 'mkdir -p "$1/objects/info" "$1/objects/pack"', "sh", str(hers))
+    if "alternates" in which:
+        folder = scene.clone / ".git" if LEADS[which] is None else scene.remote
+        for at in range(1, 5) if "deep" in which else ():
+            following = scene.roots / f"borrowed-{at}"
+            two.as_root("mkdir", "-p", str(following / "objects/info"), str(following / "objects/pack"))
+            two.write(ROOT, folder / "objects/info/alternates", f"{following / 'objects'}\n")
+            folder = following
+        two.write(ROOT, folder / "objects/info/alternates", f"{hers / 'objects'}\n")
+    else:
+        file = scene.remote / LEADS[which]
+        if which == "its config":
+            two.as_root("cp", str(file), str(hers / "file"))
+        else:
+            two.write(ROOT, hers / "file", f'#!/bin/sh\nid -u >> "{log}"\n')
+        two.as_root("sh", "-c", 'chown "$3" "$1" && chmod 0755 "$1" && ln -sfn "$1" "$2"', "sh", str(hers / "file"), str(file),
+                    f"{two.user}:{two.user}")
+    for name in gits.programs:
+        for verb, argv in CONTACTING.items():
+            two.kill_engines()
+            said = two.tessr(ROOT, scene.clone, *argv, env=gits.environment(name))
+            assert (lines(log), gits.contacts()) == ([], []), f"with {name}, {verb}: {lines(log)} {gits.contacts()} {said}"
+            refused(said, found=(str(scene.hers), str(two.user)), following=f"as {two.user}, run it in a clone that {two.user} owns")
+
+
+def test_a_remote_whose_address_git_does_not_give_is_not_contacted(two):
+    # refs: AC-draft-6aa761-1
+    scene, gits = Scene(two), Gits(two)
+    mute = two.program("mute/git", f"""case " $* " in *" --get-url "*|*" get-url "*) echo "fatal: no address today" >&2; exit 128;; esac
+exec "{gits.programs['the newest']}" "$@"
+""")
+    said = two.tessr(ROOT, scene.clone, *CONTACTING["mint"], env=two.environment(ROOT, PATH=f"{mute.parent}:{two.path}"))
+    assert gits.contacts() == [], gits.contacts()
+    assert "origin: git does not say which repository it would contact" in told(said), said
+    refused(said, found="no address today",
+            following="repair the remote's address in git's configuration, then run the command again")
+
+
 def test_she_who_changes_her_link_while_root_s_command_runs_is_given_no_push(two):
     # refs: AC-draft-6aa761-1
     """The link leads to root's repository until git is started to contact it, then to hers."""

@@ -14,6 +14,7 @@ REFUSAL = """fatal: detected dubious ownership in repository at '{0}'
 To add an exception for this directory, call:
 
 	git config --global --add safe.directory {0}"""
+GITS = ("the newest", "2.43.0", "2.34.1")
 CONTACTS = ("fetch", "push", "ls-remote")
 AS_CALLED = """verb= skip=
 for word; do
@@ -83,6 +84,42 @@ exec "{program}" "$@"
 
     def forgets(self) -> None:
         self.two.as_root("sh", "-c", ': > "$1"', "sh", str(self.log))
+
+
+COMMANDS = (("check",), ("check", "--tree", "staged"), ("check", "--tree", "default"), ("check", "--base", "HEAD~1"), ("status",),
+            ("status", "dec"), ("brief", "DEC-1"), ("find", "dec", "first"), ("resolve", "DEC-1"), ("sync",), ("fix", "--plan"),
+            ("mint", "dec", "Next"), ("system", "fetch"), ("system", "pre-commit"), ("system", "post-rewrite", "rebase"),
+            ("setup", "converge"), ("draft", "start"), ("retire", "DEC-1", "--plan"))
+"""Each starts its engine where none runs."""
+
+
+def each_that_leaves(two: Accounts, clone: Path, env: dict[str, str], *logs: Path) -> list[str]:
+    """Each of `COMMANDS` that root runs in `clone` and that leaves a line in one of `logs`, with what it left."""
+    wrong = []
+    for argv in COMMANDS:
+        two.kill_engines()
+        stdin = b"%s %s\n" % (b"1" * 40, b"2" * 40) if "post-rewrite" in argv else b""
+        said = two.tessr(ROOT, clone, *argv, env=env, stdin=stdin)
+        assert b"E-ENGINE-INTERNAL" not in said.err and b"Traceback" not in said.err, f"{argv}: {said}"
+        if any(map(lines, logs)):
+            wrong.append(f"{argv}: {[lines(log) for log in logs]}: {said}")
+            for log in logs:
+                two.as_root("sh", "-c", ': > "$1"', "sh", str(log))
+    return wrong
+
+
+def by_https(two: Accounts, remote: str, git: Path | str | None = None) -> Path:
+    """The folder of a `git` whose helper for https serves `remote`, on this machine, and reaches no network."""
+    helper = two.program("near/git-remote-https", f"""while read -r verb service; do
+  case "$verb" in capabilities) printf 'connect\\n\\n';; connect) echo; exec git "${{service#git-}}" "{remote}";; esac
+done
+""")
+    return two.program("https/git", f"""own=$("{git or two.git_program}" --exec-path)
+if [ ! -d "{helper.parent}/core.$$" ]; then
+  mkdir "{helper.parent}/core.$$" && ln -s "$own"/* "{helper.parent}/core.$$/" && ln -sf "{helper}" "{helper.parent}/core.$$/git-remote-https"
+fi
+"{git or two.git_program}" --exec-path="{helper.parent}/core.$$" "$@"
+""").parent
 
 
 def told(said) -> str:

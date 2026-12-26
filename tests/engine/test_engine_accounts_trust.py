@@ -129,19 +129,20 @@ def test_each_form_and_each_place_of_the_setting_names_the_clone(two):
     # refs: AC-draft-6aa761-1
     """A green control on a tool that leaves the question to git, for the protection against a `tessr` that reads the
     setting too narrowly."""
-    clone = two.clone(two.user, folder=two.root / f"clones-{two.user}")
-    link = two.root / "link"
+    clone = two.clone(two.user)
+    link, remote = two.root / "link", str(clone.with_name("clone.git"))
     two.as_root("ln", "-s", str(clone), str(link))
     forms = {"the path": str(clone), "a link to it": str(link), "*": "*", ".": ".",
              "two levels above": f"{clone.parent.parent}/*"}
-    cases = {f"the value is {name}": {"GIT_CONFIG_GLOBAL": settings(two, f"form-{at}", value)}
+    cases = {f"the value is {name}": {"GIT_CONFIG_GLOBAL": settings(two, f"form-{at}", value, remote)}
              for at, (name, value) in enumerate(forms.items())}
     including = two.root / f"home-{ROOT}/including"
-    two.ok(ROOT, two.git_program, "config", "--file", str(including), "include.path", settings(two, "included", str(clone)))
-    cases |= {"the system's file holds it": {"GIT_CONFIG_NOSYSTEM": None, "GIT_CONFIG_SYSTEM": settings(two, "system", str(clone))},
+    two.ok(ROOT, two.git_program, "config", "--file", str(including), "include.path", settings(two, "included", str(clone), remote))
+    cases |= {"the system's file holds it": {"GIT_CONFIG_NOSYSTEM": None, "GIT_CONFIG_SYSTEM": settings(two, "system", str(clone), remote)},
               "a file that root's includes holds it": {"GIT_CONFIG_GLOBAL": str(including)},
-              "GIT_CONFIG_COUNT holds it": {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory",
-                                            "GIT_CONFIG_VALUE_0": str(clone)}}
+              "GIT_CONFIG_COUNT holds it": {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "safe.directory",
+                                            "GIT_CONFIG_VALUE_0": str(clone), "GIT_CONFIG_KEY_1": "safe.directory",
+                                            "GIT_CONFIG_VALUE_1": remote}}
     judged(two, clone, cases, served=True)
 
 
@@ -195,6 +196,6 @@ def test_a_clone_named_as_every_folder_is_refused_as_any_other(two):
 def test_the_path_of_a_clone_named_as_a_pattern_names_it_alone(two, name):
     # refs: AC-draft-6aa761-1
     clone, beside = two.clone(two.user, name), two.clone(two.user, "a")
-    trusted(two, clone)
+    trusted(two, clone, clone.with_name(f"{name}.git"))
     assert refuses_the_document(two.tessr(ROOT, clone, "check"))
     told_the_owner(two, two.tessr(ROOT, beside, "check"), beside)

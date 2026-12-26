@@ -410,7 +410,7 @@ def test_ac506_an_answer_over_the_import_is_stamped_with_the_clones_coordinate_s
             assert not imported.refused, (name, query, imported.value)
             assert imported.value["coordinate"] == clone.value["coordinate"] == \
                 {"tree": "commit", "commit": served.commits[name]}, (query, imported.value["coordinate"])
-            assert imported.value["fetched"] is None and "fetched" not in clone.value, query
+            assert (imported.value["fetched"], clone.value["fetched"]) == (None, None), query
             parts = imported.value["knowledge_base"]["parts"]
             assert [(part["commit"], part["withholds"]) for part in parts] == [(served.commits[name], False)], parts
     assert stamped >= 200, f"{stamped} answers stamped: every answer the clone gives is one the import gives"

@@ -259,6 +259,12 @@ class Accounts:
         for folder in folders:
             self.ok(ROOT, self.git_program, "config", "--global", "--add", "safe.directory", str(folder))
 
+    def trusts_with_remote(self, clone: Path) -> None:
+        """Root's `safe.directory` naming `clone` and the repository that its `origin` is: a command that contacts it asks
+        for both (ADR-3.2.2, "Nor for a remote")."""
+        url = self.ok(ROOT, self.git_program, "config", "--file", str(clone / ".git/config"), "remote.origin.url")
+        self.trusts(clone, Path(url.removeprefix("file://")))
+
     def stop(self, uid: int, clone: Path) -> None:
         """The clone's engine stopped, and one whose start was in flight ended: it would serve on in its place."""
         said = self.tessr(uid, clone, "system", "engine", "stop")

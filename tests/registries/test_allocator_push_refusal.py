@@ -131,11 +131,11 @@ def error_of(result, what: str) -> dict:
 
 def assert_quoted(error: dict, remote: Path, what: str, ref: str) -> None:
     """The refusal of a push to `remote` declined by its silent hook quotes git's error line and the `!` line of `ref`,
-    and none of the report's other lines."""
+    and none of the report's other lines. Each tab of the report is written `\\t` (ADR-26.2.24.11)."""
     found = error["found"]
-    expected = f"git said: error: failed to push some refs to '{remote}' | !\t"
+    expected = f"git said: error: failed to push some refs to '{remote}' | !\\t"
     assert error["code"] == "E-ALLOC-REMOTE", f"{what}: expected E-ALLOC-REMOTE, found {error}"
-    assert expected in found and f":{ref}\t{DECLINED}" in found, \
+    assert expected in found and f":{ref}\\t{DECLINED}" in found, \
         f"{what}: the quote lacks git's error line or the refused {ref}:\n  expected {expected!r}…{DECLINED!r}\n" \
         f"  found {found!r}"
     for line in (f"To {remote}", "Done", "[new reference]"):

@@ -43,7 +43,8 @@ def test_a_refusal_quoting_git_on_several_lines_prints_the_one_shape(world):
     argv = [sys.executable, "-m", "tessr", "mint", "dec", "Offline"]
     found = run_bounded([*argv, "--json"], cwd=clone, env=world.env, capture_output=True)
     error = json.loads(found.stdout)["error"]
-    assert error["code"] == "E-ALLOC-REMOTE" and "\n" in error["found"], f"git's words must span lines: {error}"
+    assert error["code"] == "E-ALLOC-REMOTE" and error["found"].count(" | ") >= 2 and "\n" not in error["found"], \
+        f"git's lines are joined on one: {error}"
     human = run_bounded(argv, cwd=clone, env=world.env, capture_output=True)
     lines = human.stderr.decode("utf-8").splitlines()
     assert human.returncode == 2 and len(lines) == 2, f"exit {human.returncode}, stderr lines {lines}"

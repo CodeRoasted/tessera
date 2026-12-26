@@ -91,7 +91,7 @@ def views_left(two) -> tuple[Path, Path]:
     and the user's `git` that writes where it starts, and with what, in `gits`."""
     clone = two.clone(two.user)
     runtime, views = clone / ".git/tessera", clone / ".git/tessera/view"
-    two.trusts(clone)
+    two.trusts_with_remote(clone)
     said = two.tessr(ROOT, clone, "check")
     assert said.code == 1 and b"DEC-999" in said.err, f"the premise: root is served: {said}"
     two.kill_engines()

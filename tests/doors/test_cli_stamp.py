@@ -1,7 +1,7 @@
 """AC-319: `check`, `brief`, `resolve` and `status <registry>` print their stamp as one line, `stamp: <tree> ·
 <configuration> · ledgers <digest>`, where the block stood; `--verbose` prints the block, byte for byte, `status
-<registry>`'s with its `ledgers:` line added; `--json` keeps its bytes, but for `status <registry>`'s `ledger_digest` and `fetched`
-(ADR-26.2.20).
+<registry>`'s with its `ledgers:` line added; `--json` keeps its bytes, but for `status <registry>`'s `ledger_digest` and
+`fetched` (ADR-26.2.20).
 
 The fixture is a bare remote declaring two File registries, `risk` and `chore`, and the Global registry, each with an
 entry granted and landed, cloned once (`A`) with its ledgers fetched by `setup converge`. Every run is the CLI's, in a

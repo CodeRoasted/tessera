@@ -75,7 +75,7 @@ def test_no_other_account_opens_root_s_key_its_locks_or_its_logs(two, whose, uma
     # refs: AC-draft-6aa761-1
     clone = two.clone(ROOT if whose == "root's clone" else two.user)
     if whose == "the user's clone":
-        two.trusts(clone)
+        two.trusts_with_remote(clone)
     two.as_root("rm", "-rf", str(clone / ".git/tessera"))
     assert refuses_the_document(two.tessr(ROOT, clone, "check", umask=umask))
     door(two, clone, umask)

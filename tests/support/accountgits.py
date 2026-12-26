@@ -29,7 +29,8 @@ count=$(grep -c '^git ' "{self.log}")
 if [ -e "{folder}/done" ]; then {undo}; rm "{folder}/done"; fi
 rmdir "{folder}/turn"
 "{two.git_program}" "$@"; code=$?
-read first last asked < "{self.plan}"
+IFS= read -r plan < "{self.plan}"
+first=${{plan%% *}}; plan=${{plan#* }}; last=${{plan%% *}}; asked=${{plan#* }}
 turn
 if [ "$count" -ge "$first" ] && [ "$count" -le "$last" ] && [ ! -e "{folder}/done" ]; then
   case " $* " in *"$asked"*) if {then}; then echo changed >> "{self.log}"; : > "{folder}/done"; fi;; esac
