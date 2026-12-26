@@ -4,6 +4,7 @@ and which are not, what each question says, and what each answer leaves, whole, 
 from __future__ import annotations
 
 import itertools
+import random
 import re
 from collections import Counter
 
@@ -435,6 +436,71 @@ def test_two_rows_of_a_json_list_whose_items_are_exchanged_are_both_asked_about(
     assert scene.found("HEAD") == []
     scene.items(NEW, *EXCHANGED)
     assert scene.fix() and scene.text("rules.json") == json_list(3, 2)
+    assert scene.found() == []
+
+
+def test_a_line_alone_in_a_json_list_is_answered_by_a_commit_without_it(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    scene = Scene(world, {"rules.json": json_list(1)})
+    scene.items(*INSERTED)
+    scene.write("rules.json", json_list(3))
+    (question,) = scene.asked()
+    assert question.next == next_of_a_line(ALPHA, at(2), BETA)
+    scene.write("rules.json", json_list())
+    assert scene.found() == []
+    scene.commit("an item inserted, without the line")
+    scene.write("rules.json", json_list(3))
+    assert scene.found() == [] and not scene.fix()
+    scene.commit("the line again")
+    assert scene.found("HEAD") == []
+    scene.items(TWO, *INSERTED)
+    assert scene.fix() and scene.text("rules.json") == json_list(4)
+    assert scene.found() == []
+
+
+def test_the_way_out_of_a_file_that_takes_no_word_ends_green_from_every_list_asked_about(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    """As the `next:` says, to its end: the rows asked about are out, and it is committed; they are written again with
+    the addresses that their author means, whichever they are, and it is committed. Nothing more is asked, and the next
+    insertion is repaired. Each list is in a file and an Entry of its own."""
+    scene, draw = Scene(world), random.Random(5)
+    numbers = range(3, 3 + len(ASKED))
+
+    def put(number: int, items: tuple[str, ...], rows: tuple[int, ...]) -> None:
+        scene.write(f"docs/dec/DEC-{number}.md", rules(*items, number=number))
+        scene.write(f"lists/{number}.json", json_list(*rows).replace("DEC-1.", f"DEC-{number}."))
+
+    for number, (old, *_) in zip(numbers, ASKED):
+        put(number, START, old)
+    adopted = scene.tessr("adopt", "docs/dec", "--json")
+    assert adopted.code == 0, adopted.out
+    scene.commit("a list for each question")
+    for number, (_, items, now, _) in zip(numbers, ASKED):
+        put(number, items, now)
+    asked = {number: [] for number in numbers}
+    for one in scene.asked():
+        asked[int(one.file[6:-5])].append(one.line - 2)
+    assert all(asked.values()), asked
+    left, again = {}, {}
+    for number, (_, items, now, _) in zip(numbers, ASKED):
+        left[number] = tuple(row for place, row in enumerate(now) if place not in asked[number])
+        again[number] = tuple(draw.randint(1, len(items)) if place in asked[number] else row for place, row in enumerate(now))
+        put(number, items, left[number])
+    assert scene.found() == []
+    scene.commit("the changes, without the rows asked about")
+    assert scene.found("HEAD") == []
+    for number, (_, items, _, _) in zip(numbers, ASKED):
+        put(number, items, again[number])
+    assert scene.found() == [] and not scene.fix()
+    scene.commit("the rows again")
+    assert scene.found("HEAD") == []
+    for number, (_, items, _, _) in zip(numbers, ASKED):
+        put(number, ("Later.", *items), again[number])
+    scene.fix()
+    wrong = [(ASKED[number - 3], again[number], got) for number in numbers if (
+        got := numbers_of(scene.text(f"lists/{number}.json").replace(f"DEC-{number}.", "DEC-1."))) != tuple(
+        row + 1 for row in again[number])]
+    assert not wrong, wrong
     assert scene.found() == []
 
 

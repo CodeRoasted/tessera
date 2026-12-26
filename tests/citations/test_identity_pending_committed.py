@@ -3,10 +3,12 @@ a row added later is asked about until a new commit answers, and a merge reads e
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
-from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, cited_in_head, lines_of, next_of_rows,
-                             numbers_of)
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, ROWS, TWO, Scene, at, bare, cited_in_head, json_list, lines_of,
+                             next_of_rows, numbers_of, rules)
 
 START = (ALPHA, BETA, GAMMA)
 INSERTED = (NEW, *START)
@@ -86,6 +88,87 @@ def test_a_question_on_lines_alike_committed_past_the_hook_lasts(world):
     commit = scene.commit("past the hook")
     questions(scene, commit)
     assert not scene.fix()
+
+
+@pytest.mark.parametrize("now", [(3, 2, 1), (3, 1, 2)], ids=["the other way", "the last on top"])
+def test_a_question_lasts_through_a_commit_that_writes_the_rows_in_another_order(world, now):
+    # refs: ADR-6.2
+    """No row is answered, whichever of them git's blame gives to the new commit."""
+    scene = Scene(world, {"list.md": bare(1, 2)})
+    scene.items(*INSERTED)
+    scene.write("list.md", bare(1, 2, 3))
+    scene.commit("past the hook")
+    scene.write("list.md", bare(*now))
+    assert len(scene.asked()) == 3
+    scene.commit("the rows in another order")
+    assert len(scene.asked("HEAD")) == 3
+
+
+def test_what_is_asked_of_lines_alike_in_a_change_is_asked_of_its_commit(world):
+    # refs: ADR-6.2, AC-draft-e3d8c0-1
+    """Every list of one to three rows in place of the rows 1, 2, over three changes of the items, one state in three,
+    each committed past the hook. A line with no other alike before and after is its author's word, and is left out."""
+    states = [(items, now) for items in (INSERTED, (BETA, ALPHA, GAMMA), (BETA, GAMMA)) for size in (1, 2, 3)
+              for now in itertools.product(range(1, len(items) + 1), repeat=size)][::3]
+    scene = Scene(world)
+
+    def put(number: int, items: tuple[str, ...], rows: tuple[int, ...]) -> None:
+        scene.write(f"docs/dec/DEC-{number}.md", rules(*items, number=number))
+        scene.write(f"lists/{number}.md", bare(*rows).replace("DEC-1.", f"DEC-{number}."))
+
+    for number in range(3, 3 + len(states)):
+        put(number, START, (1, 2))
+    adopted = scene.tessr("adopt", "docs/dec", "--json")
+    assert adopted.code == 0, adopted.out
+    scene.commit("a list for each state")
+    for number, (items, now) in enumerate(states, 3):
+        put(number, items, now)
+
+    def asked(tree: str) -> dict[tuple[str, tuple[int, ...]], list[int]]:
+        out: dict = {}
+        for one in scene.found(tree):
+            if one.asks:
+                items, now = states[int(one.file[6:-3]) - 3]
+                out.setdefault((items[0], now), []).append(one.line)
+        return out
+
+    before = asked("worktree")
+    assert len(before) > 10
+    scene.commit("each change, past the hook")
+    after = asked("HEAD")
+    lost = [state for state in before if after.get(state) != before[state]]
+    assert after == before, f"{len(lost)} of {len(before)} lists asked about, and not once committed: {lost[:8]}"
+
+
+@pytest.mark.parametrize("squash", [False, True], ids=["one after the other", "squashed into one"])
+def test_the_rows_of_a_data_file_answered_in_two_commits_are_asked_about_again_once_squashed(world, squash):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    """In a file that takes no word, an item is inserted and the rows are out in a commit, and written again in the next.
+    The two are green, and so is `main` with both; the squash of the two holds what was asked about."""
+    scene = Scene(world, {"rules.json": json_list(1, 2)})
+    scene.git("switch", "-q", "-c", "work")
+    scene.items(*INSERTED)
+    scene.write("rules.json", json_list(1, 2, 3))
+    assert len(scene.asked()) == 3
+    scene.write("rules.json", json_list())
+    assert scene.found() == []
+    scene.commit("an item inserted, without the rows")
+    scene.write("rules.json", json_list(1, 2, 3))
+    assert scene.found() == []
+    scene.commit("the rows again")
+    assert scene.found("HEAD") == []
+    scene.git("switch", "-q", "main")
+    if squash:
+        scene.git("merge", "-q", "--squash", "work")
+        scene.commit("the answer, squashed")
+        asked = scene.asked("HEAD")
+        assert [one.next for one in asked] == [next_of_rows(3, committed=True)] * 3
+        assert [cited_in_head(one.message) for one in asked] == [([], 0)] * 3, "a commit names no row of its parent"
+    else:
+        scene.git("merge", "-q", "--ff-only", "work")
+        assert scene.found("HEAD") == []
+        scene.items(TWO, *INSERTED)
+        assert scene.fix() and scene.text("rules.json") == json_list(2, 3, 4)
 
 
 def test_a_repair_a_commit_later_and_a_row_added_a_commit_later_are_green_at_each_commit(world):

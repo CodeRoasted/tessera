@@ -11,6 +11,7 @@ other. The command prints the counts, and each history to look at."""
 
 from __future__ import annotations
 
+import json
 import random
 import re
 import sys
@@ -31,8 +32,13 @@ TURNS = 5
 SHAPES = {"list": ("- {}{w}", 1), "table": ("| {} | done{w} |", 1), "apart": ("\n- {}{w}\n\nText {label}.", 1),
           "unlike": ("\nRule {label} is {}{w}.", 1), "pairs": ("- {} beats {}{w}", 2), "data": ("  - {}{w}", 1)}
 """The text of a row, and how many citations it holds; `{label}` is a word that the row alone holds."""
+MARKED = {"json": ('    "{}{w}"', 1), "semicolons": ("- {}{w}", 1)}
+"""The same for a list whose rows end with a mark, but for the last one."""
+ALL = SHAPES | MARKED
+MARKS = {"json": (",", ""), "semicolons": (";", ".")}
+"""What ends a row of such a list that another one follows, and what ends the last."""
 HEADS = {"table": "| rule | state |\n|---|---|\n", "data": "rules:\n"}
-ENDS = {"data": "yaml"}
+ENDS = {"data": "yaml", "json": "json"}
 
 TWICE = "`tessr fix`, run again, changed a file"
 MOVED = "`tessr fix` moved a right citation"
@@ -102,7 +108,7 @@ class History:
     def told(self, head: State, now: State) -> set[int]:
         """The rows of `now` of which ADR-6.2 says something, read against `head` alone. A row of two citations is not
         read here."""
-        if SHAPES[self.shape][1] > 1:
+        if ALL[self.shape][1] > 1:
             return set()
         out = set()
         for key in {self.alike(row) for row in now.rows}:
@@ -120,18 +126,29 @@ class History:
         """The bytes of the line that holds the citations of `row`."""
         return self.alike(row), *(cite.number for cite in row.cites)
 
+    def lines(self, state: State) -> list[str]:
+        """The line of each row of `state`, with the mark that ends it."""
+        follows, last = MARKS.get(self.shape, ("", ""))
+        return [self.line(row) + (follows if place < len(state.rows) else last) for place, row in enumerate(state.rows, 1)]
+
     def line(self, row: Row) -> str:
+        """The line of `row`, without the mark that ends it."""
         words = f"{' #' if self.shape == 'data' else ','} kept {row.word}" if row.word else ""
-        text = SHAPES[self.shape][0].replace("{w}", words).replace("{label}", f"{self.entry}-{row.id}")
+        text = ALL[self.shape][0].replace("{w}", words).replace("{label}", f"{self.entry}-{row.id}")
         for cite in row.cites:
             text = text.replace("{}", f"DEC-{self.entry}.{cite.number}", 1)
         return text
 
     def text(self, state: State) -> str:
+        rows = "".join(f"{line}\n" for line in self.lines(state))
+        if self.shape == "json":
+            tail = "".join(f'\n  "text {self.entry}-{place}": "that follows",\n' for place in range(6))
+            text = f'{{\n  "file": {self.entry},\n  "rules": [\n{rows}  ],\n{tail}  "end": 0\n}}\n'
+            json.loads(text)
+            return text
         mark = "#" if self.shape == "data" else "The"
         tail = "".join(f"\n{mark} text {self.entry}-{place} that follows.\n" for place in range(6))
-        return f"{mark} file {self.entry}.\n\n{HEADS.get(self.shape, '')}" + "".join(
-            f"{self.line(row)}\n" for row in state.rows) + tail
+        return f"{mark} file {self.entry}.\n\n{HEADS.get(self.shape, '')}{rows}{tail}"
 
     def file(self, state: State) -> str:
         return f"h{self.entry}/cites-{state.name}.{ENDS.get(self.shape, 'md')}"
@@ -173,7 +190,7 @@ def changed(state: State, history: History, draw: random.Random, renames: bool) 
         items[place:place + 2] = reversed(items[place:place + 2])
     elif act == "row added":
         place = draw.choice([0, len(rows)])
-        rows.insert(place, Row(history.new(), tuple(written(items, draw) for _ in range(SHAPES[history.shape][1]))))
+        rows.insert(place, Row(history.new(), tuple(written(items, draw) for _ in range(ALL[history.shape][1]))))
     elif act == "row out":
         place = draw.randrange(len(rows))
         rows.pop(place)
@@ -288,7 +305,7 @@ class Join:
         of the join does not give that text."""
         states = (self.base, self.ours, self.theirs)
         rows = []
-        for line, sources in diff3(*([(self.history.line(row), row) for row in state.rows] for state in states)) or ():
+        for line, sources in diff3(*(list(zip(self.history.lines(state), state.rows)) for state in states)) or ():
             row = sources[0]
             means = [self.lone(source) or tuple(cite.means for cite in source.cites) for source in sources]
             cites = tuple(replace(cite, means=frozenset().union(*meant)) for cite, meant in zip(row.cites, zip(*means)))
@@ -410,16 +427,16 @@ class Told:
 
 
 class Campaign:
-    def __init__(self, world, seed: int, histories: int, how: str, whole: bool = True):
+    def __init__(self, world, seed: int, histories: int, how: str, whole: bool = True, shapes: tuple[str, ...] = tuple(SHAPES)):
         """`whole` is False for authors who never answer a conflict with one side whole."""
         self.ways = ("right", "right", "ours whole", "theirs whole", "as they stand", "as they stand") if whole else (
             "right", "as they stand")
         self.random, self.how, self.seed = random.Random(f"{how} {seed}"), how, seed
         self.told, self.scene = Told(), Scene(world)
-        self.all = [History(entry, self.random.choice(list(SHAPES))) for entry in range(FIRST, FIRST + histories)]
+        self.all = [History(entry, self.random.choice(shapes)) for entry in range(FIRST, FIRST + histories)]
         self.now: dict[int, State] = {}
         for history in self.all:
-            size, wide = self.random.choice([1, 2, 2, 3]), SHAPES[history.shape][1]
+            size, wide = self.random.choice([1, 2, 2, 3]), ALL[history.shape][1]
             rows = [Row(history.new(), tuple(Cite(number, frozenset({ITEMS[number - 1]}))
                                              for number in [(start + step) % 3 + 1 for step in range(wide)]))
                     for start in range(size)]

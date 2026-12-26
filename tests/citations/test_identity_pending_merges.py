@@ -4,9 +4,12 @@ mean otherwise is asked about."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
-from support.pending import ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, numbers_of, sentences
+from support.pending import (ALPHA, BETA, FIX, GAMMA, NEW, TWO, Scene, at, bare, cited_in_head, json_list, next_of_rows,
+                             numbers_of, semicolons, sentences)
 from support.pendingmerges import MAIN, SIDE, START, Merge, Merges, differing
 
 INSERTED = (NEW, *START)
@@ -150,21 +153,34 @@ OLD_ROWS = {
         Merge(bare(1, 2), REPAIRED, ((START, bare(1, 2, 1)),), INSERTED, bare(1, 2, 1), ()), (2, 3, 2)),
     "a row out below an item inserted": (
         Merge(bare(1, 2, 3), ((BETWEEN, bare(1, 3, 4)),), ((START, bare(1, 3)),), BETWEEN, bare(1, 3), ()), (1, 4)),
+    "a row out, the new item's row added on the other side": (
+        Merge(bare(1, 2), (*REPAIRED, (INSERTED, bare(1, 2, 3))), ((START, bare(1)),), INSERTED, bare(1), ()), (2,)),
 }
 """The list of the side that did not hold the insertion, which the merge's author takes whole over the repaired one; and
 the numbers of the items that its rows mean."""
 
 
-def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
-    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
-    """The other side's repair gave one of these rows the bytes of its neighbour, and neither side told the author."""
-    scenes = {name: scene for name, (scene, _) in OLD_ROWS.items()}
+def right_or_asked_about(world, taken: dict[str, tuple[Merge, tuple[int, ...]]]) -> Merges:
+    """Every row of each list is on the item that it means, or asked about, whichever branch the merge is made on, staged
+    and committed, and nothing that `tessr fix` leaves is wrong in silence."""
+    scenes = {name: scene for name, (scene, _) in taken.items()}
     merges = Merges(world, scenes)
+    read = merges.everywhere()
     wrong = [f"{name}: {where}: row {row + 1} of {numbers_of(scenes[name].merged)} is left on {left}, not {right}"
-             for where, told in merges.everywhere().items() for name, (_, meant) in OLD_ROWS.items()
+             for where, told in read.items() for name, (_, meant) in taken.items()
              for row, (left, right) in enumerate(zip(told[name].rows, meant, strict=True))
              if left != right and told[name].said[row] != ASKED]
     assert not wrong, "\n".join(wrong)
+    two = [f"{name}: {[(where, told[name].kinds) for where, told in read.items()]}" for name in taken
+           if len({told[name].kinds for told in read.values()}) > 1]
+    assert not two, "\n".join(two)
+    return merges
+
+
+def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, RUL-draft-8a5aff-1
+    """The other side's repair gave one of these rows the bytes of its neighbour, and neither side told the author."""
+    merges = right_or_asked_about(world, OLD_ROWS)
     merges.begin(MAIN)
     merges.repo.fix()
     merges.repo.add()
@@ -174,6 +190,98 @@ def test_the_old_rows_of_one_side_taken_whole_end_right_or_asked_about(world):
             for row, (left, right) in enumerate(zip(numbers_of(merges.repo.text(merges.file(name))), meant, strict=True))
             if left != right and (name, row) not in asked]
     assert not lost, "\n".join(lost)
+
+
+TAKEN_OUT_THERE = Merge(bare(1, 2), (*REPAIRED, (INSERTED, bare(1, 2, 3))), ((START, bare(1)),), INSERTED, bare(1), (ASKED,))
+"""One side inserts an item and repairs, then adds the new item's row; the other takes the row 2 out, and its list is
+taken whole. Its row 1 is `Alpha.`'s, and the first side holds the same bytes for `New.`."""
+
+
+def marked(merge: Merge, text) -> Merge:
+    """`merge`, whose files hold a list and nothing else, its rows ended by the marks of `text`. Git joins such lists
+    otherwise, so its author writes the rows."""
+    def written(old: str) -> str:
+        assert old == bare(*numbers_of(old)), "this scene is more than a list"
+        return text(*numbers_of(old))
+
+    return replace(merge, text=written(merge.text), merged=written(merge.merged), by_git=False,
+                   main=tuple((items, written(old)) for items, old in merge.main),
+                   side=tuple((items, written(old)) for items, old in merge.side))
+
+
+def test_the_row_that_two_sides_hold_for_two_items_is_asked_about_when_one_list_is_taken_whole(world):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    read_as_owed(world, {"a list": TAKEN_OUT_THERE, "json": marked(TAKEN_OUT_THERE, json_list),
+                         "semicolons": marked(TAKEN_OUT_THERE, semicolons)})
+
+
+def every_list_taken_whole() -> dict[str, tuple[Merge, tuple[int, ...]]]:
+    """One side inserts an item and repairs the rows 1, 2, then does one more thing or none; the other changes the list
+    once, by the old numbers or beside an insertion of its own. The merge holds one of the two lists whole, every
+    combination, with the number of the item that each of its rows means there."""
+    alone = {(1,): "out", (2,): "out", (2, 1): "exchanged", (1, 2, 3): "added", (1, 1, 2): "copied", (3, 1, 2): "on top",
+             (3, 2): "another item"}
+    then = {None: "", (1, 2, 3): "New added", (2, 3, 1): "New added below", (2, 3, 4): "Gamma added", (2,): "out", (3,): "out",
+            (3, 2): "exchanged", (2, 3, 3): "copied"}
+    out = {}
+    for more in then:
+        ours = (*REPAIRED, *(((INSERTED, bare(*more)),) if more else ()))
+        mine = more or (2, 3)
+        for his in alone:
+            out[f"main {mine} over the side {his}: the side whole"] = (
+                Merge(bare(1, 2), ours, ((START, bare(*his)),), INSERTED, bare(*his), ()), tuple(row + 1 for row in his))
+            out[f"main {mine} over the side {his}: main whole"] = (
+                Merge(bare(1, 2), ours, ((START, bare(*his)),), INSERTED, bare(*mine), ()), mine)
+        above = [row if row == 1 else row + 1 for row in mine]
+        out[f"main {mine} over an insertion: main whole"] = (
+            Merge(bare(1, 2), ours, ((OVER, bare(2, 3)),), BOTH, bare(*mine), ()), tuple(above))
+        out[f"main {mine} over an insertion: the side whole"] = (
+            Merge(bare(1, 2), ours, ((OVER, bare(2, 3)),), BOTH, bare(2, 3), ()), (3, 4))
+    return out
+
+
+@pytest.mark.parametrize("step", [pytest.param(5, id="quick"), pytest.param(1, id="all", marks=pytest.mark.slow)])
+def test_no_list_of_one_side_taken_whole_is_wrong_in_silence(world, step):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """A pull request reads one in five, the slow part all of them."""
+    right_or_asked_about(world, dict(list(every_list_taken_whole().items())[::step]))
+
+
+@pytest.mark.parametrize("text", [json_list, semicolons], ids=["json", "semicolons"])
+def test_a_list_whose_rows_end_with_a_mark_is_read_in_a_merge_as_one_with_none(world, text):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2
+    """Every scene above that is a list alone, its rows written by the merge's author."""
+    lists = {name: scene for scenes in (TOLD, TWO_MEANINGS) for name, scene in scenes.items() if scene.merged.startswith(
+        "# List\n\n- ") and "Text" not in scene.merged}
+    assert len(lists) > 7, sorted(lists)
+    read_as_owed(world, {name: marked(scene, text) for name, scene in lists.items()})
+
+
+@pytest.mark.parametrize("text", [bare, json_list], ids=["a list", "json"])
+def test_the_question_of_a_merge_names_no_row_of_a_side_and_gives_a_way_out_to_a_file_that_takes_no_word(world, text):
+    # refs: AC-draft-e3d8c0-1, ADR-6.2, UGD-8.3.2.8
+    scenes = {"both kept": marked(TWO_MEANINGS["a repaired row and an added one, both kept"], text)}
+    merges = Merges(world, scenes)
+    merges.begin(MAIN)
+    asked = [one for _, one in merges.read("staged")["both kept"]]
+    assert [one.next for one in asked] == [next_of_rows(2)] * 2
+    assert [cited_in_head(one.message) for one in asked] == [([], 0)] * 2
+    scene, file = merges.repo, merges.file("both kept")
+
+    def written(*rows: int) -> None:
+        merges.put("both kept", INSERTED, text(*rows))
+        scene.add()
+
+    written(2)
+    assert scene.found("staged") == []
+    scene.git("commit", "-q", "-m", "merged, without the rows asked about")
+    written(2, 3, 4)
+    assert scene.found("staged") == [] and not scene.fix()
+    scene.git("commit", "-q", "-m", "the rows again")
+    assert scene.found("HEAD") == []
+    merges.put("both kept", (TWO, *INSERTED), text(2, 3, 4))
+    assert scene.fix() and numbers_of(scene.text(file)) == (3, 4, 5)
+    assert scene.found() == []
 
 
 def written_again(line: str) -> dict[str, Merge]:

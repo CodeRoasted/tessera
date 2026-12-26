@@ -48,6 +48,12 @@ def sentences(*numbers: int) -> str:
     return "# Notes\n" + "".join(f"\nSee {at(n)} for it.\n" for n in numbers)
 
 
+def ended(*numbers: int) -> str:
+    """A table with no closing bar, whose rows end with `;` and the last one with `.`."""
+    return "rule | state\n---|---\n" + "".join(f"{at(n)} | done{';' if place < len(numbers) else '.'}\n"
+                                             for place, n in enumerate(numbers, 1))
+
+
 def json_list(*numbers: int) -> str:
     """A JSON list, whose last row has no comma."""
     return "[\n" + "".join(f'  "{at(n)}"{"," if place < len(numbers) else ""}\n' for place, n in enumerate(numbers, 1)) + "]\n"
@@ -67,7 +73,8 @@ ROWS = {"list": ("list.md", bare), "table": ("table.md", table), "headings": ("p
         "sentences": ("notes.md", sentences), "data": ("config/rules.yaml", data)}
 """Each shape in which lines are alike: its file, and the text that holds a row for each number."""
 
-MARKED = {"json": ("rules.json", json_list), "semicolons": ("list.md", semicolons)}
+MARKED = {"json": ("rules.json", json_list), "semicolons": ("list.md", semicolons),
+          "table that ends": ("ended.md", ended)}
 """Each list whose rows end with a mark that its last row lacks, or has another one for."""
 
 LONE = {"sentence": ("notes.md", "See {} for the cache.\n"), "row": ("list.md", "# List\n\n- {}\n"),
@@ -251,8 +258,12 @@ def numbers_of(text: str) -> tuple[int, ...]:
 
 
 def worded(line: str, word: int) -> str:
-    """`line` with a word that no other line holds; a comment, so that it stays the same row in a data file too."""
-    return f"{line} # kept {word}" if line.startswith("  - ") else f"{line}, kept {word}"
+    """`line` with a word that no other line holds, before the mark that ends it; a comment in a data file that takes
+    one, so that it stays the same row."""
+    if line.startswith("  - "):
+        return f"{line} # kept {word}"
+    text, mark = re.fullmatch(r'(.*?)("?[,;.]?)', line).groups()
+    return f"{text}, kept {word}{mark}"
 
 
 @dataclass(frozen=True)

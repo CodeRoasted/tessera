@@ -20,9 +20,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from support.pending import DOCUMENTS, ROWS, Reading, Scene, at, numbers_of, read, rules, worded
+from support.pending import DOCUMENTS, MARKED, ROWS, Reading, Scene, at, numbers_of, read, rules, worded
 
 ITEMS = ("Alpha.", "Beta.", "Gamma.")
+SHAPES = ROWS | MARKED
 FIRST = 3
 """The number of the first Entry drawn; the scene holds two of its own."""
 WEIGHTS = {"insert": 2, "row added": 2, "fix": 2}
@@ -68,7 +69,7 @@ class History:
 
     @property
     def file(self) -> str:
-        return f"h{self.entry}/{ROWS[self.shape][0]}"
+        return f"h{self.entry}/{SHAPES[self.shape][0]}"
 
     @property
     def document(self) -> str:
@@ -76,7 +77,7 @@ class History:
 
     @property
     def text(self) -> str:
-        lines = ROWS[self.shape][1](*(row.number for row in self.rows)).splitlines()
+        lines = SHAPES[self.shape][1](*(row.number for row in self.rows)).splitlines()
         rows = [place for place, line in enumerate(lines) if at(0)[:-1] in line]
         for place, row in zip(rows, self.rows, strict=True):
             lines[place] = worded(lines[place], row.word) if row.word else lines[place]
@@ -243,11 +244,10 @@ class Told:
 class Campaign:
     """`histories` drawn by `seed`, run by command."""
 
-    def __init__(self, world, seed: int, histories: int, steps: int, one: bool = False):
+    def __init__(self, world, seed: int, histories: int, steps: int, one: bool = False, shapes: tuple[str, ...] = tuple(ROWS)):
         self.random = random.Random(seed)
         self.steps, self.one, self.told = steps, one, Told()
         self.scene = Scene(world)
-        shapes = list(ROWS)
         self.all = []
         for entry in range(FIRST, FIRST + histories):
             size = self.random.choice([1, 2, 2, 3])
@@ -281,7 +281,13 @@ class Campaign:
         if not histories:
             return []
         self.scene.fix(*(history.file for history in histories))
-        return [history for history in histories if history.fixed(numbers_of(self.scene.text(history.file)))]
+        changed = []
+        for history in histories:
+            text = self.scene.text(history.file)
+            if history.fixed(numbers_of(text)):
+                changed.append(history)
+            assert text == history.text, f"`tessr fix` changed more than a number: {text!r}, for {history.text!r}"
+        return changed
 
     def answer(self, histories: list[History]) -> None:
         """`tessr fix`, then every row still refused in `histories` answered in one edit; once more where
