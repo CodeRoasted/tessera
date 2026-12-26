@@ -667,6 +667,8 @@ setuid program of root's runs root's commands, whichever account started it.
       its own, `<path>/.git` for a working tree. The refusal is then the same, `found` being git's path.
     - **It holds no command**, though root could paste one. An agent does what `next` says, and it cannot know whom root
       trusts. UG-19.1 gives the command after what it grants.
+    - **No line leads him there.** Where a line that `tessr` gives root to type would contact a remote that it refuses
+      him, the `next` of that refusal stands in its place.
     - **A remote by https, by ssh or by git's daemon is served**: the git at the other end runs under the account that
       the address logs in to, or the server's. An address that logs in as root by ssh gives root's rights there, and
       `tessr` cannot see whose the repository is.

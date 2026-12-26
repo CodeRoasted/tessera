@@ -1705,6 +1705,10 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                         if "coordinate" not in payload:
                             with gitio.remembering(progress.memory), gitio.requesting(progress.request):
                                 payload["coordinate"] = engine.service.coordinate()
+                        if is_root() and isinstance(engine.service, Service):
+                            from ..foundation import remoteowner  # root's alone
+
+                            payload = remoteowner.Lines(engine.service.git).answered(payload)
                 except TesseraError as exc:
                     status, payload = self._refused_with(exc, clone)
                 except Exception as exc:

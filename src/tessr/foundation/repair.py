@@ -224,7 +224,10 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
     guide, unset = page(PACK_GUIDE), places.unset
     name_of_folder = places.folder()
     packs = places.git_dir / "objects/pack"
-    if git.promisors():
+    promisors = git.promisors()
+    if promisors is None:
+        return f"follow {guide}"
+    if promisors:
         name = damaged[0]
         held = {Path(listed).suffix: listed for listed in sorted(clonefiles.names(packs)) if listed.startswith(f"{name}.")}
         if ".promisor" not in held:
@@ -233,7 +236,7 @@ def pack_line(git: Git, places: Places, damaged: list[str]) -> str:
                          for suffix in sorted(held, key=lambda one: (FIRST.index(one) if one in FIRST else len(FIRST), one)))
         kept = places.path(f"{name_of_folder}/pack")
         line = places.line(f"mkdir -p {kept}", f"mv {files} {kept}/")
-        return f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}"
+        return git.fetched_again(f"move the damaged pack aside, which git fetches again: {unset.first}{line}{unset.last}")
     remote = bringing(git)
     source = "<repository>" if remote is None else operand(remote)
     folder = places.path(name_of_folder)
@@ -321,7 +324,7 @@ def bringing(git: Git) -> str | None:
     """The remote an object that this clone lacks is fetched from: its promisor remote, else the one that the
     configuration names, else `origin`, else the first it has; None when it has none."""
     remotes = git._remotes()
-    for name in (*git.promisors(), _allocator_remote(git), "origin", *remotes):
+    for name in (*(git.promisors() or ()), _allocator_remote(git), "origin", *remotes):
         if name in remotes:
             return name
     return None

@@ -6,13 +6,15 @@ from __future__ import annotations
 
 import os
 import re
-from typing import NamedTuple
+import shlex
+from collections.abc import Iterator
+from typing import Any, NamedTuple
 from urllib.parse import unquote_to_bytes
 
 from . import cloneowner
 from .errors import TesseraError, fail, visible
-from .gitio import PROMISING, Git, Repository, promised, settings
-from .opened import UNREACHABLE
+from .gitio import FILE, PROMISING, Git, Repository, promised, settings
+from .opened import UNREACHABLE, owner_s
 
 _HELPER = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*::")
 _BLANKS = re.compile("[ \t\n]+")
@@ -100,15 +102,19 @@ def _paths(git: Git, args: tuple[str, ...], push: bool, repository: str, folder:
     """The path of each address on this machine that a git given `repository` contacts: the first `url` for a `fetch` or an
     `ls-remote`, each push address for a `push`; `args`, the settings that it is started with. None where git gives no address:
     that git may open no repository here."""
+    told, start = _addresses(git, args, push, repository, folder, home), os.path.realpath(folder)
+    return None if told is None else [whole(path, start) for address in told if (path := local_path(address, home)) is not None]
+
+
+def _addresses(git: Git, args: tuple[str, ...], push: bool, repository: str, folder: str, home: str | None) -> list[str] | None:
     asking = ("remote", "get-url", "--push", "--all", "--") if push else ("ls-remote", "--get-url")
     asked = git.run(*args, *asking, Repository(repository))
     if asked.returncode != 0:
         return None
-    told, start = asked.name, os.path.realpath(folder)
+    told = asked.name
     alone = local_path(told, home)
-    one = not push or alone is not None and os.path.lexists(os.path.join(start, alone))  # a line feed can be part of it
-    paths = [local_path(address, home) for address in ([told] if one else told.split("\n"))]
-    return [whole(path, start) for path in paths if path is not None]
+    one = not push or alone is not None and os.path.lexists(os.path.join(os.path.realpath(folder), alone))  # a line feed can be part of it
+    return [told] if one else told.split("\n")
 
 
 def refuse(git: Git, args: tuple[str, ...], push: bool, repository: str, folder: str, home: str | None, at: str) -> bool:
@@ -164,3 +170,131 @@ def refused(at: str, path: str) -> TesseraError:
                 "a remote reached by https or ssh, or a folder that root's own git configuration names", visible(path),
                 "if another account can do this: run the command as that account; if root trusts each account that can write in "
                 f"that folder: name it in root's {cloneowner.SETTING}")
+
+
+# -- what root is given to be typed ----------------------------------------------------------------------------------------
+
+COMMAND_FIELDS = frozenset({"next", "undo", "command", "unshallow", "behind_next", "form_next", "ends", "renumber"})
+"""The fields of an answer that hold what its reader is to type, as one line or a list of them."""
+UNSHALLOW = "git fetch --unshallow"
+"""What a door gives for a node whose text is in the history that a shallow clone lacks."""
+_WORD = re.compile(r"""(?:[^\s'"]*=)?(?:'[^']*'|"(?:\\.|[^"\\])*")+\S*|\S+""")
+_VALUED = frozenset({"-c", "-C"})
+_CONTACTING = frozenset({"fetch", "pull", "push", "ls-remote"})
+_ENDS = frozenset({"&&", "||", "|", "<", ">"})
+
+
+def contacts(line: str) -> Iterator[tuple[bool, str | None]]:
+    """Each contact with a remote that a git of `line` makes: whether it pushes, and the remote it is given, None for git's own
+    choice. One to be filled in, such as `<remote>`, is none yet."""
+    words = _WORD.findall(line)
+    for at, word in enumerate(words):
+        if word.lstrip("($") == "git":
+            verb, *rest = _command(words[at + 1:]) or [""]
+            if verb == "remote" and rest[:1] == ["set-head"] and {"--auto", "-a"} & set(rest):
+                verb, rest = "ls-remote", rest[1:]
+            given = next((one for one in rest if not one.startswith("-")), None)
+            if verb in _CONTACTING and not (given or "").startswith("<"):
+                yield verb == "push", given
+
+
+def _command(words: list[str]) -> list[str]:
+    """The words of the git command that `words` start with, its subcommand first."""
+    found: list[str] = []
+    valued = False
+    for word in words:
+        if word in _ENDS:
+            break
+        bare = word.rstrip(";),")
+        if valued:
+            valued = False
+        elif found or not bare.startswith("-"):
+            found.append(_read(bare))
+        else:
+            valued = bare in _VALUED
+        if bare != word:
+            break
+    return found
+
+
+def _read(word: str) -> str:
+    try:
+        return "".join(shlex.split(word))
+    except ValueError:
+        return word
+
+
+class Lines:
+    """What root is given to be typed in the clone of `git`, each remote judged once."""
+
+    def __init__(self, git: Git):
+        self.git = git
+        self.judged: dict[tuple[bool, str | None], str | None] = {}
+
+    def given(self, line: str) -> str:
+        """`line`, or in its place the words of the refusal that root's `tessr` meets at a remote that `line` contacts. What the
+        clone's owner is to run contacts none as root."""
+        if "git" not in line or line.startswith(owner_s()):
+            return line
+        for push, remote in contacts(line):
+            for one in (self._chosen() if remote is None else [remote]):
+                words = self.instead(push, one)
+                if words is not None:
+                    return words
+        return line
+
+    def instead(self, push: bool, remote: str | None) -> str | None:
+        """The `next:` of the refusal of root's `tessr` at `remote`, and at each other that git contacts by itself beside it; None
+        where it is served."""
+        if (push, remote) not in self.judged:
+            try:
+                self._refuse(push, remote)
+                self.judged[push, remote] = None
+            except TesseraError as refusal:
+                self.judged[push, remote] = refusal.diagnostics[0].next
+        return self.judged[push, remote]
+
+    def _refuse(self, push: bool, remote: str | None) -> None:
+        git, folder, home = self.git, str(self.git.worktree), self.git.environment.variables.get("HOME")
+        if remote is not None:
+            addresses = _addresses(git, (), push, remote, folder, home)
+            if addresses is None:
+                raise untold(remote, "no address of this remote")
+            for address in addresses:
+                name = _protocol(address, home)
+                if name not in FILE and name not in git.root_s_protocols():
+                    raise refused_protocol(remote, name)
+            refuse(git, (), push, remote, folder, home, remote)
+        named_beside(git, remote, folder, home)
+
+    def _chosen(self) -> list[str]:
+        """The remote that git takes where it is given none: that of the branch, else `origin`; every one where neither is."""
+        branch = self.git.run("symbolic-ref", "--quiet", "--short", "HEAD").text.strip()
+        asked = self.git.run("config", "--get", f"branch.{branch}.remote").text.strip() if branch else ""
+        remotes = [str(name) for name in self.git.remotes()]
+        return [asked] if asked else ["origin"] if "origin" in remotes else remotes
+
+    def answered(self, answer: Any, field: str = "") -> Any:
+        """`answer`, an engine's, each line that it holds to be typed as `given` gives it."""
+        if isinstance(answer, str):
+            return self.given(answer) if field in COMMAND_FIELDS else answer
+        if isinstance(answer, list):
+            return [self.answered(item, field) for item in answer]
+        if not isinstance(answer, dict):
+            return answer
+        held = {key: self.answered(value, key) for key, value in answer.items()}
+        if field == "node" and "text" in held and held["text"] is None and "text_absent" not in held:
+            words = self.given(UNSHALLOW)
+            return held if words == UNSHALLOW else {**held, "next": words}
+        return held
+
+
+def _protocol(address: str, home: str | None) -> str:
+    """The protocol by which git reaches `address`, as `GIT_ALLOW_PROTOCOL` names it."""
+    if (helper := _HELPER.match(address)) is not None:
+        return helper.group()[:-2]
+    scheme = _SCHEME.match(address)
+    if scheme is not None:
+        name = scheme.group()[:-3]
+        return "ssh" if name in ("git+ssh", "ssh+git") else name
+    return "ssh" if local_path(address, home) is None else "file"

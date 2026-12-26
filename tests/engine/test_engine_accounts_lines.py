@@ -1,0 +1,113 @@
+"""No line that `tessr` gives root to be typed has him contact a remote that root's `tessr` is refused: the refusal's words stand in
+its place (ADR-3.2.2, "Root is refused at a remote on this machine"). Any other account is given the line."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from support.accountremote import FOLLOWING, told
+from support.accounts import ROOT, Accounts
+
+BY_HTTPS = "https://far.invalid/kb"
+NETWORK_ALONE = ("if another account can do this: run the command as that account; else give this remote an address of https or ssh")
+
+
+@pytest.fixture
+def two(world):
+    accounts = Accounts(world)
+    yield accounts
+    accounts.end()
+
+
+def git(two, uid: int, clone: Path, *argv: str) -> str:
+    return two.ok(uid, two.git_program, *argv, cwd=clone).strip()
+
+
+def lacking(two, uid: int) -> tuple[Path, str]:
+    """A clone of `uid`'s that lacks the text of its configuration, and that text's id."""
+    clone = two.clone(uid)
+    name = ".tessera/registries.toml"
+    two.write(uid, clone / name, "# Landed again\n" + (clone / name).read_text("utf-8"))
+    git(two, uid, clone, "commit", "-q", "-m", "again", name)
+    git(two, uid, clone, "push", "-q", "origin", "main")
+    oid = git(two, uid, clone, "rev-parse", f"HEAD:{name}")
+    two.as_root("rm", str(clone / ".git/objects" / oid[:2] / oid[2:]))
+    return clone, oid
+
+
+def following(said) -> str:
+    """What the first `next:` of an answer in JSON says."""
+    return json.loads(said.out)["error"]["next"]
+
+
+REMOTES = {"unnamed": (None, FOLLOWING), "named": (None, None), "by https": (BY_HTTPS, None),
+           "by a helper": ("ext::sh -c true", NETWORK_ALONE)}
+
+
+@pytest.mark.parametrize("argv", [("status",), ("check",)], ids=" ".join)
+@pytest.mark.parametrize("remote", REMOTES)
+def test_root_is_given_the_fetch_of_an_object_from_a_remote_that_he_is_served_at_alone(two, remote, argv):
+    # refs: AC-draft-6aa761-1
+    clone, oid = lacking(two, ROOT)
+    address, words = REMOTES[remote]
+    if remote != "named":
+        two.trusts_no_longer(clone.with_name("clone.git"))
+    if address is not None:
+        git(two, ROOT, clone, "config", "remote.origin.url", address)
+    said, shown = two.tessr(ROOT, clone, *argv, "--json"), told(two.tessr(ROOT, clone, *argv))
+    if words is None:
+        assert " fetch " in following(said) and f"origin {oid}" in following(said), said
+        assert f"origin {oid}" in shown, shown
+    else:
+        assert following(said) == words, said
+        assert words in shown and " fetch " not in shown, shown
+
+
+def test_another_account_is_given_the_fetch_from_a_remote_on_this_machine(two):
+    # refs: AC-draft-6aa761-1
+    clone, oid = lacking(two, two.user)
+    line = following(two.tessr(two.user, clone, "status", "--json"))
+    assert " fetch " in line and f"origin {oid}" in line, line
+
+
+def test_the_line_that_the_clone_s_owner_is_to_run_stays(two):
+    # refs: AC-draft-6aa761-1
+    """Root names the user's clone, and not its remote."""
+    clone, oid = lacking(two, two.user)
+    two.trusts(clone)
+    line = following(two.tessr(ROOT, clone, "status", "--json"))
+    assert line.startswith("have ") and " run this: " in line and f"origin {oid}" in line, line
+
+
+@pytest.mark.parametrize("uid", ["root", "root, the remote named", "user"])
+def test_a_shallow_clone_s_history_is_fetched_by_root_from_a_remote_that_he_is_served_at_alone(two, uid):
+    # refs: AC-draft-6aa761-1
+    """The line names no remote: git takes the branch's."""
+    account = two.user if uid == "user" else ROOT
+    clone = two.clone(account)
+    two.write(account, clone / ".git/shallow", git(two, account, clone, "rev-parse", "HEAD") + "\n")
+    if uid == "root":
+        two.trusts_no_longer(clone.with_name("clone.git"))
+    shown = told(two.tessr(account, clone, "check"))
+    assert ("git fetch --unshallow" in shown, FOLLOWING in shown) == ((False, True) if uid == "root" else (True, False)), shown
+
+
+def test_no_whole_history_is_fetched_where_git_does_not_list_the_promisors(two):
+    # refs: AC-draft-6aa761-1
+    """The clone can be a partial one, which has no whole history to take."""
+    clone = two.clone(two.user)
+    git(two, two.user, clone, "repack", "-a", "-d", "-q")
+    pack = next(Path(one) for one in two.as_root("sh", "-c", 'ls "$1"/*.pack', "sh", str(clone / ".git/objects/pack")).split())
+    two.as_root("sh", "-c", 'chmod u+w "$1" && printf "%0200d" 0 | dd of="$1" bs=1 seek=12 conv=notrunc 2>/dev/null', "sh", str(pack))
+    mute = two.program("mute/git", f"""case "$*" in *config*promisor*) echo "fatal: no list today" >&2; exit 128;; esac
+exec "{two.git_program}" "$@"
+""")
+    whole = following(two.tessr(two.user, clone, "status", "--json"))
+    assert "+refs/*:refs/all/*" in whole, f"the premise: {whole}"
+    two.kill_engines()
+    env = two.environment(two.user, PATH=f"{mute.parent}:{two.path}")
+    line = following(two.tessr(two.user, clone, "status", "--json", env=env))
+    assert line.startswith("follow ") and "fetch" not in line, line

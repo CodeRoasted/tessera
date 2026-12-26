@@ -102,7 +102,12 @@ def _readable(owner: int) -> None:
 
 def repair(line: str) -> str:
     """The `next:` that repairs a file of the clone: its owner's to run, where that is not root."""
-    return line if not is_root() or CLONE.owner == ROOT else f"have {account(CLONE.owner)} run this: {line}"
+    return line if not is_root() or CLONE.owner == ROOT else f"{owner_s()}{line}"
+
+
+def owner_s() -> str:
+    """What stands before a line that the clone's owner is to run, not root."""
+    return f"have {account(CLONE.owner)} run this: "
 
 
 class Misplaced(TesseraError):

@@ -1127,7 +1127,7 @@ class Git:
     def _fetch_apart(self, wanted: list[str], listed: Callable[[], list[str]]) -> str:
         """`wanted` fetched from each promisor remote until one gives them (`fetch_apart`): "", or what git said of the last
         failure."""
-        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else [], ""
+        remotes, said = self.promisors() if clonefiles.is_folder(self.store().objects / "pack") else None, ""
         if not remotes:
             return ""
         more = list(dict.fromkeys([*wanted, *listed()]))
@@ -1186,10 +1186,13 @@ class Git:
                 found[next((one for one in written if one), str(remote))] = path
         return found
 
-    def promisors(self) -> list[Repository]:
-        """The remotes that the configuration calls promisors: some in a partial clone, none in another."""
-        listed = self._run(("config", "--null", "--get-regexp", PROMISING), None).name
-        return [Repository(name) for name in promised(listed) if not remote_fault(name) or not scope_url_fault(name)]
+    def promisors(self) -> list[Repository] | None:
+        """The remotes that the configuration calls promisors: some in a partial clone, none in another; None where git
+        fails to list them."""
+        listed = self._run(("config", "--null", "--get-regexp", PROMISING), None)
+        if listed.returncode not in (0, 1):  # 1: there is none
+            return None
+        return [Repository(name) for name in promised(listed.name) if not remote_fault(name) or not scope_url_fault(name)]
 
     def shared_dir(self) -> Path:
         """The git directory that all worktrees of the clone share."""
@@ -2038,7 +2041,7 @@ class Git:
         named = f"no object {lacked[0]} that git can read" if lacked else ""
         return _refused(Diagnostic("E-GIT", location, "the answer needs an object that this repository cannot read",
                                    f"object {lacked[0]}" if lacked else "every object that the answer needs",
-                                   "; ".join(filter(None, (named, words))) or NO_OUTPUT, opened.repair(self.repair(said, lacked))))
+                                   "; ".join(filter(None, (named, words))) or NO_OUTPUT, self.advised(said, lacked)))
 
     def _denied(self, lacked: list[str]) -> TesseraError | None:
         """The refusal where the system denies the store's files that git could not read (ADR-3.2.2): no damage."""
@@ -2054,6 +2057,31 @@ class Git:
         from . import repair  # a failure's alone
 
         return repair.store_line(self, said, lacked)
+
+    def advised(self, said: str, lacked: list[str]) -> str:
+        """`repair`, as the account of the command is told it."""
+        return self.for_root(opened.repair(self.repair(said, lacked)))
+
+    def for_root(self, line: str) -> str:
+        """`line`, what a command is given to be typed; for root, a refusal's words where it would contact a remote that root's
+        `tessr` is refused (ADR-3.2.2)."""
+        if not opened.is_root():
+            return line
+        from . import remoteowner  # root's alone
+
+        return remoteowner.Lines(self).given(line)
+
+    def fetched_again(self, line: str) -> str:
+        """`line`, after which git fetches from the promisors by itself; for root, who would run it, as `for_root`."""
+        if not opened.is_root() or opened.CLONE.owner != opened.ROOT:
+            return line
+        from . import remoteowner  # root's alone
+
+        return remoteowner.Lines(self).instead(False, None) or line
+
+    def root_s_protocols(self) -> list[str]:
+        """The protocols by which root's `tessr` may contact a remote, `file` left out."""
+        return self._protocols(("fetch",), self._with_settings(), False).split(":")
 
     def _ref_name(self, name: str) -> bool:
         """Whether `name` is a full ref name, which git keeps under `refs/`."""
@@ -2076,7 +2104,7 @@ class Git:
         ref = self._target(asked)
         found = f"a broken ref; git said: {said}" if said else "a broken ref"
         return _refused(Diagnostic("E-GIT", ref, "git cannot read a ref", "the id of an object", found,
-                                   self._rewritten(ref)))
+                                   self.for_root(self._rewritten(ref))))
 
     def _rewritten(self, ref: str) -> str:
         """The `next:` that writes the broken `ref` again, its file moved aside first (ADR-29.2.5). Where the reader's
@@ -3051,7 +3079,7 @@ class _Reader:
         try:
             lacked = self._git._lacking(_named_objects(said))[:1]
             refused = self._git._denied(lacked)
-            next_action = opened.repair(self._git.repair(said, lacked))
+            next_action = self._git.advised(said, lacked)
         except (TesseraError, SpawnRefused):
             next_action, refused = READER_NEXT, None
         failure = (ReaderFailed(f"{reason}; {said}", next_action) if refused is None else

@@ -3983,7 +3983,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     elif node.get("text_absent") is not None:
         lines += ["", node["text_absent"]]
     elif node["text"] is None:
-        lines += ["", "last text: needs history this shallow clone lacks (git fetch --unshallow)"]
+        lines += ["", f"last text: needs history this shallow clone lacks ({node.get('next', 'git fetch --unshallow')})"]
     elif heading is not None:
         lines += ["", heading]
         if node["table_header"] is not None:
