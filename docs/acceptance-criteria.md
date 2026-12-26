@@ -17631,7 +17631,12 @@ each `section` line records its body.
   - a branch merged into `pub`'s default branch held another section at `.2`, in one commit of its own;
   - another section stood at `.2` in the document's earlier path, which `pub`'s Ledger recorded, or which an exact move
     left;
-  - a version of the document gives `.2` to two sections;
+  - a version of the document gives `.2` to two sections, or one of a File registry's file gives the Row key to two
+    rows, one of which holds `.2`;
+  - `First` stood at `.2` in a row of a File registry whose heading then, a text, is an id under a prefix that `pub`
+    declared later;
+  - `First` stood at `.2` in an earlier path, from which an exact move took the document to a symbolic link's place;
+  - a version of the document has a heading that two label rules match;
   - `First` stood at `.2` in a version with a form error at another section;
   - the only line that leaves `.2` names a title that no version holds there, and no `confirm` line leads to it;
   - `pub` declared another heading label, another folder, another `project.slugs`, or another level of row heading,
@@ -17666,7 +17671,8 @@ it and citing `pub::ADR-1.2`, with each git process recorded:
   no longer gives the fetched commit, or is still sending after 60 s, and where any git process of the read fails. The
   run then ends within 70 s, with the answer of a rewrite that is not proved, and no git process it started is left.
 - Where one commit of `pub` replaces the document with 8,000 copies of it, the next moves each copy, and a third puts
-  the document back, nothing is proved, and the engine's memory peaks under 500 MB.
+  the document back, nothing is proved, and the memory of the engine, and of each git process of the read, peaks under
+  500 MB.
 - The same holds where the tip the store kept as the previous one is not in the history of the fetched tip.
 - A `tessr mint` sent while the history is read answers with no wait for it.
 - Where `pub` moves the section again and `priv` fetches it during the read, `tessr fix` writes no file, its refusal
@@ -17696,7 +17702,11 @@ moved to `ADR-1.3` with its line, `priv` having fetched `pub` and citing `pub::A
   rewritten, 0 left`.
 - With the remote gone, the refusal holds `pub's history cannot be read whole (` and git's first line of error, with the
   user and the password of a URL removed; with an object of the history missing, `pub's history cannot be read whole (an
-  object of it is missing)`; with a version of the document of more than 8 MB, `pub's history cannot be read whole (it
-  is past the limits of fix)`; with a history that takes more than 60 s, `pub's history takes longer to read than fix
-  waits (60 s)`; with one rewritten, `pub's history was rewritten after ` and the previous tip. Where the line records
-  no body and `First` stood at `ADR-1.2` with two bodies, it holds `its line does not say which "First" left ADR-1.2`.
+  object of it is missing)`; with a list of its Ledger that does not parse, `pub's history cannot be read whole (its
+  read failed, as the engine log says)`; with a version of the document of more than 8 MB, or an earlier path of it with
+  a carriage return, `pub's history cannot be read whole (it is past the limits of fix)`; with a history that takes more
+  than 60 s, `pub's history takes longer to read than fix waits (60 s)`; with one rewritten, `pub's history was
+  rewritten after ` and the previous tip. Where the line records no body and `First` stood at `ADR-1.2` with two
+  bodies, it holds `its line does not say which "First" left ADR-1.2`.
+- A title of more than 200 characters is printed as its first 200, then `…`, by `tessr check` and by `tessr fix`. Titles
+  of more than 1,000 characters in all end with ` and <n> more`.

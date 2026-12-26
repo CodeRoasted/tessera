@@ -762,8 +762,7 @@ Each Citation of a declared Scope is then one of three things:
     section whose body changed under the same title is the same one, and so is a section renamed with its body kept.
   - Where the history shows another section, or cannot be read whole, `tessr fix` writes nothing for it and exits 1. It
     prints the candidate with its title, and `next: tessr brief <candidate>`. Read it, then write the Address you mean.
-    It reads for 60 s at most, files of up to 8 MB, answers of git of up to 1 GB, and a document that may have stood at
-    up to 1,000 paths.
+    It reads for 60 s at most, and leaves a history too large to read, such as one where the document passes 8 MB.
   - `check` never reads that history, so it says the same before and after `tessr fix`. Neither does `tessr sync`, which
     leaves the citation.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
