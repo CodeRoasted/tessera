@@ -26,16 +26,17 @@ since its Ledger was never fetched.
 
   | Construct | Beyond 32 |
   |---|---|
-  | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph, and `check` refuses the file |
+  | block quotes and list items inside one another, in markdown | no further one is opened: the rest of the line is read as the text of a paragraph |
   | parentheses inside a link destination that `<` and `>` do not enclose | it is no link, and its text is read as text |
-| images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
+  | images inside the text of one another | counted from the innermost, each one past the 32nd is no image and no link, and its text is read as text |
   | arrays and inline tables inside one another, and the dotted parts of one key, in TOML | the file does not parse |
-| arrays and objects inside one another, in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
+  | arrays and objects inside one another, in the JSON of a Knowledge base file | the file cannot be read (section 2.9) |
 
-- **`check` refuses a markdown file nested deeper, `E-CHECK-DEPTH`**, exit 1, by C4, once a file, at the first line
-  that passes the limit. In a debt file it is an error, as `E-CHECK-CONFLICT` is, and no item of the ignore list accepts
-  it. Text read as a paragraph shows more ids than a page would, but two backticks of two blocks can pair there and take
-  out a Citation that a page shows. So the file is refused, not only read otherwise.
+- **`check` refuses a markdown file that passes any of the three limits of markdown, `E-CHECK-DEPTH`**, exit 1, by C4,
+  once a file, at the first line that passes one: for an image or a link, the line where it begins. A destination passes
+  as soon as a 33rd parenthesis opens inside 32, closed or not. In a debt file it is an error, as `E-CHECK-CONFLICT` is,
+  and no item of the ignore list accepts it. What is read as text shows more ids than a page would, but a backtick there
+  can pair with a later one and take out a Citation that a page shows. So the file is refused, not only read otherwise.
 - **No other command stops at such a file.** `brief`, `find`, `resolve` and `mint` read it as said above.
 
 ### 2.2. Time and output linear in the file
@@ -55,6 +56,10 @@ since its Ledger was never fetched.
   - An `E-MOVES-CONFLICT` names five other lines at most (ADR-6.2).
   - **Of the registries on one path, or that list one file in `include`**, each after the first, in key order, is
     refused once, naming the first. The first alone is compared with the other paths.
+- **An Address is bounded**, since each section below a heading repeats its slug, and each node below a label repeats
+  the label. In an Address, a slug of more than 255 characters is its first 255, less a `-` at their end. Digits alone
+  take an `h` in front, within the 255. The suffix of a repeated slug comes after. A declared label of more than 255
+  characters is no label. The `#anchor` that a link names keeps the whole slug.
 - **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
   (ADR-6.2), in its size and in the commits it names.
 - **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
@@ -99,31 +104,47 @@ UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
 ### 2.4. A TOML file is read by one reader
 
 Every TOML file that `tessr` reads goes through one function. It has one refusal for a file that does not parse,
-`E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it.
+`E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
+another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key.
 
 ### 2.5. A failure to read one file is that file's
 
-A reader can still hold a defect that nobody has met. Where one file of the Citation scope makes it fail:
+A reader can still hold a defect that nobody has met. Where one file of the Citation scope of the Judged tree makes it
+fail:
 
 - `check` gives `E-ENGINE-INTERNAL` at that file, `<path>:1:1`, exit 2, beside every other finding of the run: it cannot
   judge the tree, and it says which file stopped it;
-- every other read goes on without the file, and says so: `notice[unread]` on standard error, naming the file, and
-  `unread`, the list of such paths, in `--json`;
+- every other read goes on without the file, the Prompt hint and the hooks included, and says so: `tessr:
+  notice[unread]: <path>: <reason>; this answer leaves it out` on standard error, `<reason>` being the error, and in
+  `--json` an item of `unread_files`, `{"path", "commit", "reason"}`, its `commit` null;
 - a read whose answer is that file, such as the brief of the Entry it holds, is refused with the error of `check`;
 - a command that reads the Citation scope before it rewrites files or grants a number, such as `fix`, `sync`, `draft
-  stop`, `registry move`, `registry migrate` or the first grant of a Registry, is refused with the error of `check`. It
-  would leave a dead id in the file it did not read. So are `fix name` and each act on a name, its mint first, since the
-  act records how many citations the name has (ADR-23.2.4). A mint that reads no other file goes on;
+  stop`, `registry move`, `registry migrate`, `setup detect` or the first mint of a Registry that holds no number, is
+  refused with the error of `check`. It would leave a dead id in the file it did not read. So are `fix name` and each
+  act on a name, its mint first, since the act records how many citations the name has (ADR-23.2.4). A mint that reads
+  no other file goes on;
 - no item of `citations.debt` or of the ignore list is stale for that file: nobody read whether its findings are gone;
 - the commit hook refuses it too, in a file the commit does not touch: a finding that exits 2 is never old (ADR-8.2);
 - nothing about the file is kept in the Derived index, so the next run reads it again.
+
+**An older version of a file** is one that the Judged tree does not hold: that of an old tip, of a base or of a landed
+commit, of a document, of a File registry's file or of the names file. Nobody can edit history, so one that makes a
+reader fail refuses no command and changes no exit code.
+
+- **It is never left out in silence.** Every command that reads it, `check` and the hooks included, prints `tessr:
+  notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
+  item, `commit` the whole id. The text names five at most, the newest first, then `tessr: notice[unread]: and <k> more
+  (--json lists every one)`.
+- **Nothing is concluded from it**, neither a finding nor that one is old. A command that starts or resets a Ledger
+  prints it before it asks its question, since a number that this version alone states could be given again.
 
 A file's name is no such failure. Each name that git gives is read whole, whatever bytes it holds, and the file is
 judged as any other.
 
 A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
-again, as ADR-29.2.5 says, and the rules above hold for what still fails. An object that the clone lacks is no such
-failure: the request is `E-GIT` (ADR-29.2.5).
+again, as ADR-29.2.5 says, and the rules above hold for what still fails. Only an error that the reading itself raised
+counts. A full disk, a lack of memory or a worker that was stopped is none, nor is an object that the clone lacks: that
+request is `E-GIT` (ADR-29.2.5).
 
 ### 2.6. No link leads a write out of the clone, and no Registry is reached through one
 

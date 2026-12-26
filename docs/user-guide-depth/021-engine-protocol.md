@@ -397,8 +397,10 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 ## 13. The read endpoints
 
-An answer that leaves out a file that Tessera failed to read lists its path in `unread`, as `brief`'s does (UGD-4.7),
-through the MCP door too. `check` gives a finding at that file instead (UGD-20.2).
+An answer that leaves out a file that Tessera failed to read has `"unread_files"`, one `{"path", "commit", "reason"}`
+for each, through the MCP door too. `commit` is null for a file of the Judged tree, and the commit's id for an older
+version of one. `check` gives a finding at a file of the Judged tree instead (UGD-20.2). It lists the older versions, as
+`/v1/rewritten` does, whose `"unread"` is another thing (section 16.3).
 
 In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
 number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.
