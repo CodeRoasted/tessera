@@ -118,7 +118,8 @@ def _lines(held: Held | Piece, member: str) -> list[Any]:
 def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[str, tuple[int, int, bool] | None]:
     """Where the text of its root stands in `text.md` for each node of the part, by its Address, and whether the root has a
     path, as a retired one has none; None for one of no text. Each root's text is after the one before, and a node with a line
-    has a path."""
+    has a path. A card alone may be of a Registry that the manifest does not list: an export under `dangling = "allow"` writes
+    one."""
     from ..documents import address as grammar  # here: no door's start loads `documents`
 
     text, texts, end = held.members[TEXT], {}, 0
@@ -126,7 +127,8 @@ def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[st
     for line in _lines(held, "nodes.jsonl"):
         _held_to(line, _NODE, "nodes.jsonl")
         address, parent, row, resolved = line["address"], line["parent"], registries.get(line["registry"]), line["resolve"]
-        if grammar.parse(address) is None or address in texts or row is None or parent is not None and parent not in texts:
+        if grammar.parse(address) is None or address in texts or parent is not None and parent not in texts or \
+                row is None and (parent, line["line"], resolved, line.get("text_at")) != (None,) * 4:
             raise ValueError(f"nodes.jsonl holds {address}, which has no place in it")
         if resolved is not None:
             _held_to(resolved.get("error", resolved), _REFUSAL if "error" in resolved else _RESOLVED, f"{address}.resolve")
@@ -140,7 +142,7 @@ def _texts(held: Held | Piece, registries: dict[str, dict[str, Any]]) -> dict[st
             texts[address] = texts[parent]
             within = [line["within"]]
         else:
-            if {item["name"] for item in fields} - {rule["name"] for rule in row["declared"]["fields"]}:
+            if {item["name"] for item in fields} - {rule["name"] for rule in (row["declared"]["fields"] if row else ())}:
                 raise ValueError(f"nodes.jsonl gives {address} a field that its registry does not declare")
             at = line.get("text_at")
             texts[address] = None if at is None else (at, at + line.get("text_bytes", MOST), line["path"] is not None)

@@ -3532,13 +3532,14 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "resolve":
         if payload["state"] == "retired":
             chain = "; ".join(f"superseded by {_hop(hop)}, {hop['state']}" for hop in payload.get("superseded_by", []))
-            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload["reason"] else "")
+            return (f"{payload['address']}\tretired" + (f"\t{payload['reason']}" if payload.get("reason") else "")
                     + (f"\t({chain})" if chain else ""))
-        lines, spans = payload["lines"], payload["bytes"]
+        lines, spans = payload.get("lines"), payload.get("bytes")  # a knowledge base's view can hide both, and a card has no path
         moved = (f"\t(moved from {payload['followed_from']})" if "followed_from" in payload
                  else f"\t(recorded as {payload['recorded_as']}, until tessr sync)" if "recorded_as" in payload else "")
-        return (f"{payload['address']}\t{payload['path']}:{lines[0]}-{lines[1]}\tbytes {spans[0]}-{spans[1]}"
-                f"\t{payload['state']}{moved}")
+        return (f"{payload['address']}\t{payload['path'] or payload.get('text_absent', '')}"
+                + (f":{lines[0]}-{lines[1]}" if lines else "") + (f"\tbytes {spans[0]}-{spans[1]}" if spans else "")
+                + f"\t{payload['state']}{moved}")
     if command == "registry migrate":
         lines = [payload["diff"].rstrip("\n")] if payload["diff"] else ["nothing to migrate"]
         lines.extend(f"{_rewrote(payload)} {item['from']} -> {item['to']} at {item['path']}:{item['line']}:"
