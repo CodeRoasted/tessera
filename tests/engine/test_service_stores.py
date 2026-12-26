@@ -452,6 +452,7 @@ EXEMPT_WRITES = {
     ("tessr.foundation.environment.Environment", "let_go"): "drops the variables",
     ("tessr.foundation.environment.Pauses", "begin"): "until when a remote is not tried again: a fact of the remote, not "
                                                       "of a git object read",
+    ("tessr.foundation.runtime.Runtime", "fetch_begins"): "drops what the clone's last fetch answered, and counts the drop",
     ("tessr.engine.service.Service", "begin_operation"): "starts a request: the operation's record on its thread, and "
                                                          "the warm graph dropped with a deleted index",
     ("tessr.engine.service.Service", "desired"): "the operation's record on its thread, rewritten by each request",
