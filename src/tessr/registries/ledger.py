@@ -310,6 +310,17 @@ def utc_day(timestamp: int) -> str:
     return datetime.fromtimestamp(timestamp, tz=timezone.utc).date().isoformat()
 
 
+LAST_SECOND = 253_402_300_799
+"""The last second of the calendar, at the end of the year 9999."""
+
+
+def committed_at(stamp: str) -> int:
+    """The unix timestamp of a commit's date as git prints it, 0 for one that is no day of the calendar, which a person can
+    write by hand: git shows the first day too for a date it cannot hold."""
+    seconds = number_of(stamp)
+    return seconds if seconds is not None and seconds <= LAST_SECOND else 0
+
+
 def today() -> str:
     """The clock's UTC calendar day: the one wall-clock read of a ledger write (ADR-2.2), a recorded fact."""
     return utc_day(int(time.time()))

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from ..config.config import Registry
 from ..documents.rows import read_rows
 from ..foundation.gitio import Git
-from .ledger import Row, utc_day
+from .ledger import Row, committed_at, utc_day
 
 _ZERO = frozenset({"0" * 40, "0" * 64})
 
@@ -24,12 +24,12 @@ def committer_instant(git: Git, commit: str) -> str:
     """`commit`'s committer date in UTC, to the second, `YYYY-MM-DDTHH:MM:SSZ` (ADR-30.2.1): the commit's own claim,
     whatever offset it was written with, read from the object alone, so no clock and no time zone of the reader's
     enters it."""
-    seconds = int(git.check("show", "-s", "--format=%ct", commit).text.strip())
+    seconds = committed_at(git.check("show", "-s", "--format=%ct", commit).text.strip())
     return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def committer_day(git: Git, commit: str) -> str:
-    return utc_day(int(git.check("show", "-s", "--format=%ct", commit).text.strip()))
+    return utc_day(committed_at(git.check("show", "-s", "--format=%ct", commit).text.strip()))
 
 
 def next_commit_day(git: Git) -> str:
@@ -37,7 +37,7 @@ def next_commit_day(git: Git) -> str:
     set): the grant day an absent ledger's projection reads when the default branch has no commit yet, the commit being
     made the first one (ADR-8.2)."""
     ident = git.check("var", "GIT_COMMITTER_IDENT").text.strip()
-    return utc_day(int(ident.rsplit(" ", 2)[1]))
+    return utc_day(committed_at(ident.rsplit(" ", 2)[1]))
 
 
 def _versions(git: Git, tip: str, path: str) -> list[tuple[int, dict[str, str]]]:
@@ -53,7 +53,7 @@ def _versions(git: Git, tip: str, path: str) -> list[tuple[int, dict[str, str]]]
         token = tokens[index].lstrip(b"\n")
         index += 1
         if token.startswith(b"\x01"):
-            steps.append((int(token[1:].decode("ascii")), {}))
+            steps.append((committed_at(token[1:].decode("ascii")), {}))
         elif token.startswith(b":") and steps:
             fields = token[1:].decode("ascii").split()
             name = tokens[index].decode("utf-8", "surrogateescape")
