@@ -1390,6 +1390,9 @@ class Diagnostic:
     hides: str = field(default="", compare=False)
     """The code of the finding this one hides at its place: the name or the file waits for its number too, which is said
     once this refusal goes (ADR-8.2). Never on the wire."""
+    earlier: bool = field(default=False, compare=False)
+    """Whether it rests on what an earlier fetch of the ledgers answered, which a fetch of the run's own may change
+    (ADR-26.2.8). Never on the wire."""
     excess: int = field(default=0, compare=False)
     """How far a finding that counts is from what is expected, the greater the worse; 0 for one that counts nothing.
     Never on the wire."""

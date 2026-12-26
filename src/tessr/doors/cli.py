@@ -46,9 +46,10 @@ the judgement meets a number above this clone's view, then judge again; never fo
 VERDICT_FILES = {"files": True}
 """What a `check` printed as text adds to its request: the count of files its verdict names (ADR-26.2.13), which only
 the engine can take from the paths its findings carry. `--json` asks for none, so its answer keeps its bytes."""
-LEDGERS_FETCHED = {"run": " fetched by this run", "stated": " stated fetched (--fetched)"}
+LEDGERS_FETCHED = {"run": " fetched by this run", "stated": " stated fetched (--fetched)",
+                   "earlier": " fetched earlier"}
 """The clause of a stamp's `ledgers:` line (ADR-26.2.8) by the answer's `fetched`: equal stamps, equal answers."""
-STAMP_FETCHED = {"run": " (fetched by this run)", "stated": " (stated fetched)"}
+STAMP_FETCHED = {"run": " (fetched by this run)", "stated": " (stated fetched)", "earlier": " (fetched earlier)"}
 """The clause ending the ledgers part of the stamp's one line (ADR-26.2.20) by the answer's `fetched`."""
 STAMPED = ("check", "brief", "resolve", "status")
 """The commands whose stamp prints as one line, and in full under `--verbose` (ADR-26.2.20): `status` with a Registry

@@ -68,7 +68,7 @@ from ..foundation import gitio, landing as landings, objectview, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation import clonefiles, denied, ownfiles, cloneowner
 from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced
-from ..foundation.runtime import Runtime, remove, remove_folder, said, write_atomic
+from ..foundation.runtime import Answer, Runtime, remove, remove_folder, said, write_atomic
 from ..foundation.runtime import rewrite as rewrite_file
 from ..foundation.runtime import write_new as _write_new
 from ..foundation.slug import DEFAULT_POLICY, casefold
@@ -2218,8 +2218,8 @@ class Service:
         self.rng = rng
         # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
         # or running, None when none is, with its deadline, a `time.monotonic()` instant, and the future its end
-        # answers, which a read waits on (`session_wait`). What a success answers for is its
-        # environment's (`Runtime.answers`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
+        # answers, which a read waits on (`session_wait`). What a success answers for is the clone's
+        # (`Runtime.answered`). A failure starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
         self._session_lock = threading.Lock()
         self._session_queued: str | None = None
         self._session_deadline = float("-inf")
@@ -2367,11 +2367,11 @@ class Service:
         return self._configured(self._reach(tree_label, overlay, opened, read=read))
 
     def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, opened: Tree | None = None,
-               observed: bool = False, read: bool = False, fetches: bool = False) -> checking.Reach:
+               observed: bool = False, read: bool = False) -> checking.Reach:
         """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
         `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2); `read`, as
-        `judged` reads it; `fetches`, a run that makes its own fetch, and reads that one alone (ADR-22.2.5)."""
-        return checking.Reach(self.git, self.index, tree_label, self._cache, self._view_reader(fetches), overlay,
+        `judged` reads it."""
+        return checking.Reach(self.git, self.index, tree_label, self._cache, self._answered_view, overlay,
                               opened=opened, observed=observed, read=read)
 
     def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
@@ -2629,30 +2629,31 @@ class Service:
         found = {key: read[view[key]] if key in view else None for key in state.registries}
         return {key: head if head is not None and head.registry == key else None for key, head in found.items()}
 
-    def _view_reader(self, fetches: bool) -> Callable[[DesiredState], checking.LedgerView]:
-        """How a read's run reads the ledgers: the engine's last fetch answers where it does (`_answered_view`), and never
-        for a run that makes its own (`fetches`, ADR-22.2.5)."""
-        return self._ledgers_read if fetches else self._answered_view
-
-    def _answered(self, state: DesiredState, refs: dict[str, str]) -> bool:
-        """Whether the engine's last fetch of the ledgers answers for a Ledger of `state` that `refs`, the view, lacks
-        (`Runtime.answers`), a state read with no default branch located included, whose coordinate is none of a default
-        branch's. A view that shows a fetch and lacks none has nothing to answer for: git is not asked for the address."""
-        if state.local_mode or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys()):
+    def _answers(self, answer: Answer, state: DesiredState, refs: dict[str, str]) -> bool:
+        """Whether `answer`, the clone's last fetch of the ledgers as it stood before the view `refs` was read, answers for
+        a Ledger of `state` that `refs` lacks and still stands (`Runtime.answered`), a state read with no default branch
+        located included, whose coordinate is none of a default branch's. A view that shows a fetch and lacks none has
+        nothing to answer for: git is not asked for the address, nor where no fetch answered."""
+        if (state.local_mode or answer.remote is None
+                or checking.fetched(state, refs) and refs.keys() >= set(state.ledger_keys())):
             return False
-        return self.runtime.answers(state.remote, self.git.fetch_address(state.remote),
-                                    state.coordinate if state.default_branch else None)
+        return (answer.holds(state.remote, self.git.fetch_address(state.remote),
+                             state.coordinate if state.default_branch else None)
+                and self.runtime.answered == answer)
 
     def _answered_view(self, state: DesiredState) -> checking.LedgerView:
-        """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the engine's last fetch answers for
-        them (`LedgerView.answered`). No side effect, plan or graph export reads it."""
+        """The ledgers as a read reads them (ADR-22.2.5): `_ledgers_read`, and whether the clone's last fetch answers for
+        them (`LedgerView.answered`), taken before them: a fetch between the two that brought a Ledger leaves it in the
+        view, never read as absent on the remote. No side effect, plan or graph export reads it."""
+        answer = self.runtime.answered
         view = self._ledgers_read(state)
-        return replace(view, answered=self._answered(state, view.refs))
+        return replace(view, answered=self._answers(answer, state, view.refs))
 
-    def _ledgers_read(self, state: DesiredState) -> checking.LedgerView:
-        """The ledgers and the floors a judgement reads, as last fetched (or local)."""
+    def _ledgers_read(self, state: DesiredState, listed: dict[str, str] | None = None) -> checking.LedgerView:
+        """The ledgers and the floors a judgement reads, as last fetched (or local); from `listed`, a listing of the view
+        that lost none (`Trusted.refs`), when given."""
         allocator = self.allocator(state)
-        view = allocator.view_refs()
+        view = allocator.view_refs() if listed is None else listed
         refs = allocator.local_view(view)
         floors = allocator.floors(view)
         undo = {key: found for key, registry in state.registries.items() if key not in refs and registry.prefix in floors
@@ -2666,7 +2667,7 @@ class Service:
         (`_answered_view`): an absent ledger's projection where it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
         reads that ledger as one that granted nothing."""
-        projection = checking.project(self.git, self.index, state, tree, self._view_reader(not reads)(state))
+        projection = checking.project(self.git, self.index, state, tree, (self._answered_view if reads else self._ledgers_read)(state))
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         return projection.heads
@@ -2711,7 +2712,7 @@ class Service:
         registries = []
         unfetched = not (observed or listed.lost or checking.fetched(state, view))
         projection = (checking.project(self.git, self.index, state, tree,
-                                       self._view_reader(refresh is not None)(state), observed=observed)
+                                       self._ledgers_read(state, listed.refs), observed=observed)
                       if not unfetched and not listed.lost and any(key not in view for key in state.registries) else None)
         for key, reg in state.registries.items():
             commit, head = view.get(key), heads[key]
@@ -2800,15 +2801,15 @@ class Service:
         ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08), and the listing of the view that Ledger view was
         read from (`Allocator.trusted`), which holds its floor refs too, and each Ledger `status` leaves out as lost:
         `refresh`, the CLI door's lazy fetch, run once
-        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; from another door,
-        the engine's last fetch, where it answers (`_answered`)."""
+        when nothing else shows it (`checking.fetched`, or the clone's last fetch, where it answers: `_answers`), all
+        read again after a fetch that answered."""
         state = self.desired()
+        answer = self.runtime.answered
         listed = self.allocator(state).trusted()
         view = self.allocator(state).local_view(listed.refs)
-        if refresh is None:
-            return state, view, self._answered(state, view), listed
-        if checking.fetched(state, view) or refresh() is None:
-            return state, view, False, listed
+        answered = self._answers(answer, state, view)
+        if answered or refresh is None or checking.fetched(state, view) or refresh() is None:
+            return state, view, answered, listed
         state = self.desired()
         listed = self.allocator(state).trusted()
         return state, self.allocator(state).local_view(listed.refs), True, listed
@@ -3118,15 +3119,15 @@ class Service:
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
-        ledgers = self._view_reader(lazy)
-        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache, ledgers,
-                                                  buffers, proposed, fetched, first=first, history=history,
+        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache,
+                                                  self._answered_view, buffers, proposed, fetched, first=first, history=history,
                                                   editor=editor, looked=fetched and self.runtime.has_fetched(),
                                                   was=told))
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
-                 or judged.projected_rows or bool(judged.missing) or run.fetched is not None)
+                 or judged.fetched != checking.FETCHED_EARLIER and (judged.projected_rows or bool(judged.missing))
+                 or run.fetched is not None)
         fetch = run.fetch() if judged.snapshot is not None and wants else None
         if fetch is not None and not judged.unobserved and fetch.view == judged.snapshot.view and all(
                 fetch.scopes.get(scope) == held for scope, held in judged.snapshot.scopes.items()):
@@ -3137,7 +3138,7 @@ class Service:
                                                       judged.snapshot.coordinate):
             snapshot = judged.snapshot
             judged = run.reading(lambda: checking.run(
-                git, self.index, tree_label, changed, self._cache, ledgers, buffers, proposed, True,
+                git, self.index, tree_label, changed, self._cache, self._answered_view, buffers, proposed, True,
                 snapshot=snapshot, first=first, refreshed=True, history=history, editor=editor, was=told))
             judged.fetched = checking.FETCHED_BY_RUN
         if judged.snapshot is not None:
@@ -3191,8 +3192,7 @@ class Service:
         the rewritten work changes, the one set a line of it can stand in. `judged`, whether the citations were read at
         all, `errors` then being that difference, else what stopped the reading; `once`, whether one of them stands
         where no later check finds anything; `rewritten`, as `check` answers it. `refresh`, the hook's fetch, is made at
-        most once, where the reading stops for want of a Ledger alone and no fetch of this environment answers for it
-        (ADR-22.2.5)."""
+        most once, where the reading stops for want of a Ledger alone (ADR-26.2.8)."""
         git = self.git
         told = told_by_hand(git, was, word)
         if told is None:
@@ -3668,7 +3668,7 @@ class Service:
         as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
         it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
         `E-CHECK-LEDGER`."""
-        reach = self._reach(tree_label, read=True, fetches=refresh is not None)
+        reach = self._reach(tree_label, read=True)
         if reach.readable and reach.never_fetched(key) and refresh is not None and refresh() is not None:
             reach = self._reach(tree_label, observed=True, read=True)
         tree, state, configuration = self._configured(reach)
@@ -3854,7 +3854,7 @@ class Service:
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
         (`.tessera/moves`) and the configuration file, each as C1 opens it (`_named_item`); the
-        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); what the engine's last fetch
+        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); what the clone's last fetch
         answers for (`Runtime.answered`, ADR-22.2.5); each buffer's path, bytes and
         whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
@@ -4735,8 +4735,7 @@ class Service:
         run = LazyFetch(None if overlay else refresh)
 
         def first() -> tuple[checking.Reach, Tree, DesiredState, dict[str, Any]]:
-            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True,
-                                fetches=refresh is not None and not overlay)
+            reach = self._reach(tree_label, overlay, observed=run.fetched is not None, read=True)
             return reach, *self._configured(reach)
 
         reach, tree, state, configuration = run.reading(first)
@@ -4757,16 +4756,17 @@ class Service:
             def again() -> dict[str, Any]:
                 reach = self._reach(tree_label, overlay, opened=tree, observed=True, read=True)
                 _, state, configuration = self._configured(reach)
-                return {**answer(reach, configuration, True), **self._ledger_stamp(state, True)}
+                return {**answer(reach, configuration, True), **self._ledger_stamp(state, checking.FETCHED_BY_RUN)}
             return {**coordinate, **run.reading(again)}
         if refused is not None:
             raise refused
-        return {**coordinate, **found, **self._ledger_stamp(state, observed)}
+        return {**coordinate, **found, **self._ledger_stamp(state, checking.FETCHED_BY_RUN if observed else
+                                                                checking.FETCHED_EARLIER if reach.earlier else None)}
 
-    def _ledger_stamp(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
+    def _ledger_stamp(self, state: DesiredState, fetched: str | None) -> dict[str, Any]:
         """The ledger clause of `brief`'s and `resolve`'s stamp (ADR-26.2.8): `ledger_digest` (`_ledger_digest`); and
-        `fetched`, `"run"` after the run's lazy fetch, else None."""
-        return {**self._ledger_digest(state), "fetched": checking.FETCHED_BY_RUN if fetched else None}
+        `fetched`, `FETCHED_BY_RUN`, `FETCHED_EARLIER` or None."""
+        return {**self._ledger_digest(state), "fetched": fetched}
 
     def _ledger_digest(self, state: DesiredState) -> dict[str, str]:
         """`ledger_digest` (`wire.ledger_digest`) over every Ledger `state` declares, its head as the view holds it,
@@ -5333,6 +5333,7 @@ class Service:
 
         allocator.settle_published()
         address = self.git.fetch_address(remote)
+        self.runtime.fetch_begins(remote, address)
         allocator.asks = word is not None
         listed, gone = allocator.fetched(judged)
         if gone:
