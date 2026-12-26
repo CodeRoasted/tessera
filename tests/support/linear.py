@@ -386,6 +386,12 @@ class Judged:
         pid = json.loads((self.repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
         return pid if pid not in self.killed else None
 
+    def _kill(self, pid: int) -> None:
+        self.killed.add(pid)
+        for one in (pid, *_descendants(pid)):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(one, signal.SIGKILL)
+
     def run(self, *argv: str, cap: float = CAP_SECONDS) -> tuple[float, int, bytes]:
         """The engine's processor time for `tessr *argv`, the exit code and standard output. Past `cap` the engine is
         killed, and the next command starts another."""
@@ -402,15 +408,16 @@ class Judged:
                 if _spent(pid) - began > cap:
                     client.kill()
                     client.wait()
-                    self.killed.add(pid)
-                    for one in (pid, *_descendants(pid)):
-                        with contextlib.suppress(ProcessLookupError):
-                            os.kill(one, signal.SIGKILL)
+                    self._kill(pid)
                     raise Endless(f"tessr {' '.join(argv)}: more than {cap:.0f} s of processor time")
             used = _spent(pid) - began
-            assert self._serving() == pid, f"tessr {' '.join(argv)}: another engine answered"
             out.seek(0)
-            return used, client.returncode, out.read()
+            said = out.read()
+            if b"E-ENGINE-LOST" in said:  # on a loaded machine the client gives up before the engine has used `cap`
+                self._kill(pid)
+                raise Endless(f"tessr {' '.join(argv)}: no answer after {used:.0f} s of processor time")
+            assert self._serving() == pid, f"tessr {' '.join(argv)}: another engine answered"
+            return used, client.returncode, said
 
     def reading(self, path: str, head: str = "", mark: str = "") -> Callable[[bytes], Callable[[], float]]:
         """A measure of `tessr check --json` once the file `path` holds `head` and a text."""
