@@ -1311,7 +1311,7 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
         with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run, lambda: progress.phase)
     except gitio.ReaderFailed as failure:
-        if failure.denied and failure.phase != AFTER:
+        if failure.denied and (failure.phase != AFTER or failure.of_scope):
             raise
         phase = (f"while {progress.verb} ran (its effect may be partial)" if failure.phase != AFTER
                  else f"after {progress.verb} completed (its effect happened; the response could not be built)")

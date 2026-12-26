@@ -1272,7 +1272,7 @@ class Git:
         try:
             remembered(("quoted", str(self.worktree), self._of_scope), looked)
         except TesseraError as refusal:
-            raise refused_read(refusal) from None
+            raise refused_read(refusal, self._of_scope) from None
         except OSError:  # no git directory there, or none that opens: git says which
             return
 
@@ -1291,7 +1291,7 @@ class Git:
             if opened.CLONE.owner == opened.ROOT:
                 remoteowner.judge_borrowed(str(self.objects_dir()))
         except TesseraError as refusal:
-            raise refused_read(refusal) from None
+            raise refused_read(refusal, self._of_scope) from None
 
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW
@@ -2457,6 +2457,8 @@ class ReaderFailed(TesseraError):
         self.phase: str | None = None
         self.denied = False
         """Whether the system denied the file, which is no damage: `refusal` then answers a side effect too."""
+        self.of_scope = False
+        """Whether it is a Scope's store alone that was refused, once the effect of the request on its own Ledgers is done."""
 
 
 def _refused(refusal: Diagnostic) -> ReaderFailed:
@@ -2468,11 +2470,11 @@ def _refused(refusal: Diagnostic) -> ReaderFailed:
     return failure
 
 
-def refused_read(refusal: TesseraError) -> ReaderFailed:
+def refused_read(refusal: TesseraError, of_scope: bool = False) -> ReaderFailed:
     """The refusal of a read as the failure of the request it is met in: a caller that catches it, to go on as if no file
     stood there, changes no answer."""
     failure = _refused(refusal.diagnostics[0])
-    failure.denied = True
+    failure.denied, failure.of_scope = True, of_scope
     return failure
 
 
