@@ -4044,7 +4044,9 @@ inside its title is printed as a single one.
   Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
   "<new title>" now`, or `; <id> was granted as "<title>"`.
 - **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
-  it holds.
+  it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it.
+- **An answer's text stands on one line**, a line feed in it escaped, but for a text whose lines are Tessera's or a
+  document's own: a diff, a passage, a question with its choices.
 - **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
   of lines or paragraphs (Unicode's Cc, Cf, Zl and Zp), and a byte that is no UTF-8. Each is written as a refusal writes
   it in the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other is printed as it
