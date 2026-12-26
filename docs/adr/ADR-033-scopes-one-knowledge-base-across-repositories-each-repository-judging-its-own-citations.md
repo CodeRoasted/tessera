@@ -486,9 +486,9 @@ stood elsewhere in the document with both. The rewrite then names the later sect
   of section 2.3 for a first answer and between bytes hold within it. It runs beside the serial queue, as a Scope's
   fetch does, and like a lazy fetch it needs no interim answer. `fix` then judges the tree again, and writes only what
   that judgement offers and the read proved.
-- **Within limits of size**, so that a history made to fill the memory of the engine or of git proves nothing: 160 MB for
-  all the commits, 32 MB and 524,288 entries for a folder list, 128 MB for what git's fetch allocates at once, 1 GB for
-  an answer of git, which waits on the disk, 8 MB for a file, and about 256 MB for what the engine keeps. The document
+- **Within limits of size**, so that a history made to fill the memory of the engine or of git proves nothing: 160 MB
+  for all the commits, 32 MB and 524,288 entries for a folder list, 128 MB for what git's fetch allocates at once, 1 GB
+  for an answer of git, which waits on the disk, 8 MB for a file, and about 256 MB for what the engine keeps. The document
   may have stood at 1,000 paths, each file with its contents that one commit adds or deletes counted, none with a line
   feed or a carriage return in its name, and none under another.
 - **An engine that stops ends the read**: `tessr system engine stop` waits for no history, and `fix` still answers.
@@ -545,8 +545,8 @@ the last.
     1,000 characters in all, then ` and <n> more`. An Address or a Row key given twice has this reason too;
   - `no line of it names the section that stood at DEC-1.2`;
   - `its line does not say which "First" left DEC-1.2`;
-  - `DEC-1 stood under another storage or form`, a label that cannot be told included, which comes before the three above
-    where no version that is read under the tip's holds the Address;
+  - `DEC-1 stood under another storage or form`, a label that cannot be told included, which comes before the three
+    above where no version that is read under the tip's holds the Address;
   - `pub's history was rewritten after <previous tip, 12 hex>`.
 - **A text of the other project is cut** at 200 characters, then `…`: a title, in `check`'s message too, or a `<why>`.
 - **The `next:` reads and never writes.** It is the brief of the one candidate, as a refused `brief` with one suggestion
