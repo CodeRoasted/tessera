@@ -1,37 +1,61 @@
-Status: running
+Status: blocked
 
-Orders read: up to A6 and F6 (`origin/claudia/epic-orders`, 08:18 UTC; read it every 30 minutes)
+Orders read: up to A7 and F7 (`origin/claudia/epic-orders`, 2026-12-26 08:27 UTC)
 
-# Epic: citations of another project (`epic/foreign-citations`), for dev7
+# Epic: citations of another project (`epic/foreign-citations`)
+
+**Paused by order F7** (2026-12-26). The owner's word is awaited: does this epic land in dev7, or in the version after? Nothing
+runs, everything is pushed, and nobody starts before that word.
 
 **Goal.** `tessr fix` rewrites the citation of another project's section (`pub::ADR-1.2`) only where that project's own
-history shows that one section ever stood at that address. The smallest of three epics: keep it small.
+history shows that one section ever stood at that address. On main, `fix` can still write the wrong section without a word.
 
-## Pieces
+## Where it stands
 
-| # | Piece | State | Branch, commit |
-|---|---|---|---|
-| 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
-| 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, the second judge of the rule for four ways in which an old version is missed; repaired (a0086ae1); the third judges refuse for a taken-away `relink` line and for five bounds of memory; a builder closes them | `epic/foreign-citations--build` |
-| 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
+| Piece | State | Branch, commit |
+|---|---|---|
+| 1. The contract, joined with main 805541ad | written, reviewed; three sentences owed (below) | `--contract` 7ec629a0, merged here |
+| 2. The rule and the read of the history | refused by three pairs of judges, repaired each time; **the last repair is not judged** | `--build` c6f0d32d |
+| 3. `tessr fix`, its one call, its texts | written with 2; nothing left against it but what is under 2 | `--build` c6f0d32d |
+| 4. The final branch | not begun | |
 
-## Facts (verified, 2026-12-25 17:40 UTC)
+Tests: `--tests-read` 4a70699a; `--build` holds them up to 61079426. The judges' scripts: `--judges` 9da42f40, never to
+land (its README says what each is). The simulation of the rule: `--sim` 41cf0ce5, never to land. Short names begin with
+`epic/foreign-citations`.
 
-- `origin/main` is 9fdc7dc7. The contract's merge base is c7580bdb, 1,152 commits behind. Its merge conflicts in
-  `docs/acceptance-criteria.md`, `docs/adr/ADR-033…`, `docs/user-guide-depth/020-errors-by-code.md`
-  (`git merge-tree --write-tree`).
-- The object view is in main since #423 (72030e9c). `origin/heph/fix-knows-4` (7e810705) changes, under `src/`, neither
-  `engine/service.py`, `engine/engine.py`, `doors/cli.py` nor `citations/scopes.py`: it meets this epic in
-  `citations/identity.py`, which we call, and `foundation/errors.py` alone (`git diff --stat`).
-- The simulation and the prototype's tests lie under `/home/windows`, which this session cannot read: only
-  `foreign_history.py` came with the brief. The numbers of the trials cannot be run again from their source.
+## What is known of `--build` c6f0d32d
 
-## How to work here
+**Run on it** (the builder's runs): `test_foreign_history*` 197 passed, 1 failed; `test_scopes*` and `test_layout.py` 218
+passed; `tests/foundation` 999 passed; ruff clean. The one red test is out of date:
+`test_forty_citations_of_three_moved_sections_take_three_fetches…` must admit `.tessera/moves` among the contents fetched.
 
-- Tools: `uv venv --python /usr/bin/python3.12 /opt/tv`, then `uv pip install --python /opt/tv/bin/python --require-hashes
-  -r .github/test-requirements.txt`, then `-e .`; put `/opt/tv/bin` first in `PATH`. Unshallow the clone, `tessr setup hooks`.
-- git identity `Claudia <agents@coderoast.fr>`.
+**Closed in it, with evidence, and read by no judge**: a `relink` line that a later commit reverted or deleted is read; each
+attack of memory that was repeated stays under 500 MB (engine 337 MB, git 455 MB at most).
+
+**Not run on it**: the tests 49144d47 and 4a70699a of `--tests-read`; `tests/documents`; the engine tests that name `fix` or
+stop; the 1,486 sections of this project (before: 1,474 rewritten, 12 refused, 48 s); the 60 s on a tree that holds
+`epic/hostile-files` (order F5); the third judge's random comparison; the attacks `led.py` and `honest_run.py`.
+
+**Found by the judges before it**, on the code of a0086ae1: no difference from the contract in 9,058 rewrites and in
+7,110,458 small histories; no attack on the reading wrote a wrong rewrite.
+
+## To finish, in this order (order A7: one judge at a time, on what changed alone)
+
+1. Merge `--tests-read` 4a70699a into `--build`, correct the red test, run what is listed as not run.
+2. The contract owes: the limits the code has and it does not state (50,000 signs `[`, heading, list or quote in a document;
+   65,536 characters for a title; two limits on a configuration); "and no other", on what is fetched, must admit the Moves
+   file; its 100,000 lines hold only under those signs.
+3. One judge, on `git diff a0086ae1 c6f0d32d` alone.
+4. Merge main once `epic/hostile-files` is in it: conflicts expected in `scopes.py` and `engine.py`;
+   `foreign_history.py` then reads TOML by `foundation.toml`, and its own check of a key's points can go.
+5. The final branch: our three drafts after the last numbered criterion (order A4), few commits, one whole run by
+   `gh workflow run tests.yml --ref <branch>`, the owner's page, `Status: done`.
+
+## If the owner wants something in dev7 without this epic
+
+On main, `fix` writes a rewrite that no history proves. A smaller change was weighed by the contract's author and set aside:
+write no rewrite of a foreign section, and leave each to a person. In the author's trial it stops all of the 152 wrong
+rewrites, and none of the 11,218 right ones is written for the user any more. Not built, not asked for here.
 
 ## Decisions
 
@@ -44,7 +68,6 @@ history shows that one section ever stood at that address. The smallest of three
    `ledger.recorded_locators` walks first parents only: the paths are taken from each joined history.
 5. **Former prefixes count**: a citation corrected from `DEC-1.2` to `DR-1.2` still means the older section.
 6. **`fix` judges the tree again after the read**, before it writes, since the read runs beside the serial queue.
-7. **Written to hold before and after the object view lands.** The sentences to add once it does are listed below.
 
 8. **Orders F1 to F4** (Claudia, for the owner): the previous tip stays; `file_name` leaves the comparison; the rule gains
    the step "S", a section that takes another's number, with its tests; no larger candidate for dev7. The simulation and
@@ -71,86 +94,51 @@ history shows that one section ever stood at that address. The smallest of three
 
 ## Changes outside this epic's files
 
-As of `epic/foreign-citations--build` 8b8ee42f, against main 805541ad. Our own file is `citations/foreign_history.py`, 722
+As of `--build` c6f0d32d, against main 805541ad, changed lines in each. Our own file is `citations/foreign_history.py`, 976
 lines.
 
 | File | Lines | What |
 |---|---|---|
-| `engine/engine.py` | +37 -7 | `fix` runs in three parts; a stop ends the read |
-| `doors/cli.py` | +31 -5 | the counts, the refusals, the exit code, one help line |
-| `engine/service.py` | +29 -8 | `fix` and `_fix_plan`: the one call, `unproved` |
-| `citations/scopes.py` | +20 -16 | `section_move`'s texts; `Foreign.body` parses a document once for a judgement, for `check` too |
-| `foundation/gitio.py` | +18 -7 | `run_watched` takes an input and an output file |
-| `citations/identity.py` | +9 -8 | `node_facts(every=True)`: each node of an address given twice. Merges on `heph/fix-knows-4` with no conflict |
-| `foundation/objectview.py` | +3 -3 | the environment of the history's gits |
-| `foundation/errors.py` | +2 -1 | the meaning of `E-CITE-STALE` |
-| `CONTRIBUTING.md` | +1 -1 | the module table |
+| `engine/engine.py` | 44 | `fix` runs in three parts; a stop ends the read |
+| `citations/scopes.py` | 37 | `section_move`'s texts; `Foreign.body` parses a document once for a judgement, for `check` too; git's error before its warning |
+| `engine/service.py` | 37 | `fix` and `_fix_plan`: the one call, `unproved` |
+| `doors/cli.py` | 36 | the counts, the refusals, the exit code, one help line |
+| `documents/forms.py` | 21 | tells a label that cannot be read |
+| `citations/identity.py` | 19 | `node_facts(every=True)`; merged on `heph/fix-knows-4` with no conflict when tried |
+| `foundation/gitio.py` | 19 | `run_watched` takes an input and an output file |
+| `foundation/errors.py` | 13 | the meaning of `E-CITE-STALE`; a foreign title is cut |
+| `CONTRIBUTING.md` | 5 | the module table, and the thread a stopped `fix` ends on |
 
 ## Found beside, not repaired
 
 - **A child that a git leaves behind when it exits normally is not ended on Linux**, for any git Tessera starts:
   `gitio._session_left` does nothing there, by its docstring. Seen with a planted child in 8 processes of the read: six
   leave it running, two make the answer wait for the 60 s. No real git of this read is known to leave one.
+- **`tessr init` after `tessr setup clear`** ended twice in `E-ENGINE-INTERNAL` in a judge's trial. Not looked into.
+- **A parse on main has no bound of memory**: a document of 8 MB of `- a` takes 34 s and 2,243 MB, on main and on
+  `epic/hostile-files--markdown` (0358a4a4) alike, so `check` of such a tip does too.
+- **29 tests of `test_check_damaged_*` failed in this container**; two of them, run on main, fail there too.
+- **The ordinary fetch of a scope** has no limit on one object, on main.
 
-## The judges on b29b85ad: refused
+## Limits that the contract states (`ADR-33.2.6.4`)
 
-**The rule.** One wrong rewrite: a section takes the number from an address that the version before gives twice, and step 2
-does not see it there (`identity.node_facts` drops such an address). Otherwise no difference from an oracle of the judge's
-own over 7,110,158 small cases, and none over 830 rewrites through git and the command line. Of 25 planted faults 18 passed
-the tests: ten now have a test, five change nothing or nearly.
-
-**The reading.** Four must-fix: a hostile history takes over 5 GB of memory; the rule itself does not look at the 60 s; a
-damaged `refs/tessera/previous/tessera/tip` is passed over and `fix` writes; `tessr system engine stop` during a read
-blocks the clone (`stop` fails at 15.9 s, a `mint` at 19.6 s). 22 of 27 planted faults passed the fast tests.
-Held: 12 kinds of git failure at each process, a full disk, kill -9 at seven moments, no login printed, the same cost as
-main where nothing is to be proved.
-
-**The repair** (8b8ee42f, the builder's figures, before its judges): the same attacks peak at 52 MB for the engine and
-542 MB for its git; `stop` answers in 0.5 s. All 1,486 sections of this project cited at once, which gave
-`E-ENGINE-LOST` before, take 48.4 s: 1,474 rewritten, 12 refused. A run of the read alone took 55.5 s on a loaded machine:
-that size is near the bound.
-
-**Not proved yet**: Windows, git 2.34.1, a real ssh remote, https with TLS.
+A history rewritten before the clone's last two fetches; a section written new, in one commit, under the title or the body
+of the one it replaces; a move that changed line endings or link destinations alone and was never recorded; `tessr setup
+clear`, which ends the record of the earlier paths. Not proved at all: Windows, macOS, git other than 2.43.0, a real ssh
+remote, https with TLS.
 
 ## Questions for the owner
 
-None open. Questions 1 to 6 were answered by the orders F1 to F6.
+**The owner's word**: does this epic land in dev7, or in the version after (F7)? Recommendation: after. Each of three pairs
+of judges refused it, the last repair is unread, and its bound of 60 s waits for the epic on hostile files to land first.
+Questions 1 to 6 were answered by the orders F1 to F6.
 
-## The second judges on 8b8ee42f: refused
+## How to work here
 
-**Memory.** Git's `diff-tree` queues every changed path: over 5 GB from a remote under 1 KB. The printed reason has no
-bound, and three lists in the engine pass 500 MB. Held: a stop at each git of the read, the second judgement, the cost.
-
-**The versions read.** Each of these writes a wrong rewrite: a row dropped for a prefix that the tip alone declares (an
-adopted heading `HTTP-2 …`, then a registry `HTTP`: ordinary acts reach it); a row key given twice where one copy holds
-the address; a path that ends in a carriage return; a link left where the document stood, which then moves back.
-The seven steps hold: 7,110,458 small histories, no difference. Of the 12 refusals over this project's own sections, 6
-are of another section, and 6 of a section retitled and rewritten in one commit with no `confirm` line, as the rule asks.
-
-**Decided for the repair**: a row is found by its recorded keys, whatever prefixes a configuration declares; a key given
-twice refuses where one of its rows holds the address; a path with a carriage return is past the limits; a link holds no document; a Ledger list that does not
-parse is a history not read whole; the 500 MB hold for the engine and for each git of the read. The contract states
-them, with every bound (90d01041).
-
-## The third judges on a0086ae1: refused
-
-**The rule.** No difference from the contract in 9,058 rewrites, and the folder comparison equals `diff-tree -r` in 3,972
-repositories. But the contract missed one case that ordinary acts reach: a `relink` line that a later commit reverted or
-deleted (as a `next:` of `tessr` tells to) is not in the tip's moves file, so the path it named was not read. **Decided**: the
-`relink` lines of every version of the moves file are read. Two rarer cases are limits, stated in `ADR-33.2.6.4`: a move
-that changed line endings or link destinations alone, never recorded, through which no citation was ever verified; and
-`tessr setup clear`, which ends the record.
-
-**The reading.** No attack writes a wrong rewrite. Five shapes still pass 500 MB. **Decided**: bounds on the input, no child
-process: 100,000 lines for a file, a key of a configuration, one thread for git's fetch, folder lists counted down to the
-deepest path, titles counted by their bytes. Measured here: 8 MB of `- a` take 34 s and 2,243 MB in the parser, on main and on
-`epic/hostile-files--markdown` (0358a4a4) alike; 100,000 lines of `a`, 0.5 s and 70 MB.
-
-**Beside**: `tessr init` after `tessr setup clear` ended twice in `E-ENGINE-INTERNAL` in a judge's trial; not looked into.
-29 tests of `test_check_damaged_*` failed in this container; two of them were run on main and fail there too.
-
-## Next step
-
-1. Running: a builder (`--build`) and a tester (`--tests-read`) on the above. Then one last judge for each half.
-2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
-   numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
+- Tools: `uv venv --python /usr/bin/python3.12 /opt/tv`, then `uv pip install --python /opt/tv/bin/python --require-hashes
+  -r .github/test-requirements.txt`, then `-e .`; put `/opt/tv/bin` first in `PATH`. Unshallow the clone, `tessr setup hooks`.
+- git identity `Claudia <agents@coderoast.fr>`.
+- A merge of an old branch of this epic takes f49a6fe3 first, then the newer commit: a sentence of ADR-29 was moved, and the
+  hook refuses the direct merge with `E-CITE-IDENTITY`. Without `tessr` on `PATH`, the hook leaves a merge half made.
+- The harness of the tests puts its own tree's `src` first: to run tests against another commit, export it with `git
+  archive`, copy `tests/` over it, `git init` and `git add -A` there.
