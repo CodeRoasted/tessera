@@ -10,7 +10,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from string import ascii_lowercase, ascii_uppercase
+from string import ascii_lowercase, ascii_uppercase, digits as DIGITS
 from typing import Any
 from urllib.parse import unquote
 
@@ -33,6 +33,14 @@ ZEROS = re.compile(r"0(?<![0-9]0)0*(?=[0-9])")
 BLANK = re.compile(rf"[\t-\r\x1c-\x1f\x85{character_class('zs')}]")
 RUN, LETTER = re.compile(rf"[0-9A-Za-z{character_class('LdNo')}]+"), re.compile(f"[{character_class('Lo')}]")
 """A longest sequence of letters and digits; and a letter."""
+LINE_BREAK = r"\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029"
+BLANKS = re.compile(rf"{BLANK.pattern}*[{LINE_BREAK}](?:{BLANK.pattern}|>)*|{BLANK.pattern}+")
+"""A run of blanks, any `>` after a line break in it included."""
+TAKEN_OUT = re.compile(r"[*`~\[\]]")
+CASED_LETTER = re.compile(f"[A-Za-z{character_class('L')}]")
+SEGMENT = rf"(?:[0-9]+|[{character_class('LdNo')}-]+)"
+"""A section's part of an Address, a number read apart from the letters joined to it."""
+PARTS = re.compile(rf"\.{SEGMENT}")
 IN_SCOPE = re.compile(r"[A-Za-z0-9._-]")
 ASCII_WORD = re.compile(r"[0-9A-Za-z]+")
 BEYOND_ASCII = re.compile(r"[^\x00-\x7f]+")
@@ -243,9 +251,24 @@ class Words:
         """Whether the word `at` is a number written after the one before it and a `-`."""
         return self.between(at) == "-" and self.exact[at].isdecimal() and self.exact[at].isascii()
 
+    def partings(self, first: int, end: int, path: bool) -> tuple[str, ...]:
+        """What stands between each two of the words `[first, end)`, a path's or a name's."""
+        return tuple(parting(self.between(at), path) for at in range(first + 1, end))
+
+    def form(self, path: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The whole of it: a path's words in one case, a name's in their own, and what stands between them."""
+        words = self.lowered if path else self.exact
+        return words, self.partings(0, len(words), path)
+
     def blank(self, first: int, end: int, but: int = 0) -> bool:
         """Whether a blank stands between two of the words `[first, end)`, before the `but`-th aside."""
         return any(BLANK.search(self.between(at)) for at in range(first + 1, end) if at != first + but)
+
+
+def parting(between: str, path: bool) -> str:
+    """What stands between two words, as a longer shown thing's is compared: a doubt shields nothing."""
+    between = TAKEN_OUT.sub("", between)
+    return between.replace("\\", "/") if path else BLANKS.sub(" ", between)
 
 
 def words_of(read: Traced) -> list[Words]:
@@ -267,11 +290,12 @@ SLASHES = ("/", "\\")
 
 @dataclass(frozen=True)
 class Longer:
-    """A longer shown thing: its `words`, of which a withheld one's start at `offset`, and whether it holds a `blank`."""
+    """A longer shown thing: its `words`, of which a withheld one's start at `offset`, and what stands between each two
+    of them, `partings`, a path's or a name's."""
 
     offset: int
     words: tuple[str, ...]
-    blank: bool
+    partings: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -316,7 +340,7 @@ class Thing:
         if self.kind == ANCHOR and not anchor:
             return False
         if anchor and (closed == len(words.spans) or words.between(closed)) and any(
-                folded(words.text[max(before - len(self.edges[0]) - 1, 0):after]).replace("_", "-").endswith("#" + shown) for shown in self.shown):
+                folded(words.text[max(before - len(self.edges[0]) - 1, 0):after]).endswith("#" + shown) for shown in self.shown):
             return False
         if self.whole and (words.tied(first) or words.tied(end)):
             return False
@@ -325,9 +349,13 @@ class Thing:
                                     words.spans[first + self.last][0])
                 or words.text.startswith((*SLASHES, *(self.edges[1] + slash for slash in SLASHES)), after)):
             return False
-        return not any(offset <= first and source[first - offset:first - offset + len(other)] == other
-                       and (own_case or blank or not words.blank(first - offset, first - offset + len(other)))
-                       for offset, other, blank in ((one.offset, one.words, one.blank) for one in self.longer))
+        return not any(self.inside(words, source, first - one.offset, one, not own_case) for one in self.longer)
+
+    @staticmethod
+    def inside(words: Words, source: tuple[str, ...], first: int, longer: Longer, path: bool) -> bool:
+        """Whether `longer` is written whole from the word `first` on."""
+        end = first + len(longer.words)
+        return first >= 0 and source[first:end] == longer.words and words.partings(first, end, path) == longer.partings
 
 
 def scoped(text: str, end: int, scope: str | None) -> bool:
@@ -377,6 +405,42 @@ class Gate:
                         line = said.traced[number].lines[words.spans[first][0]]
                         longest(found, (line, thing.node), thing)
         return found
+
+
+class Joined:
+    """Withheld Addresses looked for with a letter joined to them, `ADR-1a` or `aADR-1`: what `--plan` names and does not
+    refuse. Each comes with the `prefixes` it is written in; `registered` is every Registry's, so that a prefix is read
+    whole."""
+
+    def __init__(self, addresses: Iterable[tuple[str, tuple[str, ...]]], registered: Iterable[str], scope: str | None):
+        self.scope = scope
+        self.held = {(prefix, unpadded(address.partition("-")[2])): address
+                     for address, prefixes in addresses for prefix in prefixes}
+        written = "|".join(map(re.escape, sorted(registered, key=len, reverse=True)))
+        self.pattern = re.compile(rf"({written})-([0-9]+)((?:\.{SEGMENT})*)") if self.held else None
+
+    def standing(self, said: Said) -> set[tuple[int, str]]:
+        """The line and the Address of each."""
+        found = set()
+        for number, words in enumerate(said.read if self.pattern is not None else ()):
+            for match in self.pattern.finditer(words.text):
+                start, end = match.span()
+                before = CASED_LETTER.match(words.text, start - 1) if start else None
+                run = start
+                while run and RUN.match(words.text, run - 1):
+                    run -= 1
+                if any(words.text.endswith("::", 0, at) and not scoped(words.text, at - 2, self.scope) for at in (start, run)):
+                    continue
+                ends = [match.end(2), *(match.start(3) + one.end() for one in PARTS.finditer(match[3]))]
+                for end in ends:
+                    address = self.held.get((match[1], unpadded(words.text[match.start(2):end])))
+                    if address is not None and (before or words.text[end - 1] in DIGITS and CASED_LETTER.match(words.text, end)):
+                        found.add((said.traced[number].lines[start], address))
+        return found
+
+
+def unpadded(number: str) -> str:
+    return ".".join(part.lstrip("0") or "0" for part in number.split("."))
 
 
 def longest(found: dict[Any, Thing], place: Any, thing: Thing) -> None:

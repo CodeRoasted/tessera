@@ -99,7 +99,8 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
     return "".join(out)
 
 
-MAY_SHOW = "withheld titles the text may still show:"
+MAY_SHOW = "withheld titles and addresses the text may still show:"
+JOINED = "with a letter joined to it"
 NOTICE = ('No policy hides what a shown text says of a withheld entry in words of its own, and unless dangling is "redact" '
           "its title, written as words, may stay.",
           "A published file cannot be called back: read it before you send it.")
@@ -107,7 +108,7 @@ NOTICE = ('No policy hides what a shown text says of a withheld entry in words o
 
 
 def unrefused_text(titles: list[dict[str, Any]]) -> str:
-    return "".join([f"{MAY_SHOW}\n", *(f"  {item['address']}  {escaped(item['title'])}  {plural(item['lines'], 'line')}\n"
+    return "".join([f"{MAY_SHOW}\n", *(f"  {item['address']}  {JOINED if item['title'] is None else escaped(item['title'])}  {plural(item['lines'], 'line')}\n"
                                        for item in titles)]) if titles else ""
 
 

@@ -1237,7 +1237,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-CONFIRM": Code(
         EXIT_REFUSED,
-        "The question asked before a view's file is written got no yes, so no file is written. Read the titles it names, then export again.",
+        "The question asked before a view's file is written got no yes, so no file is written. Read the lines that hold what it names, then export again.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-MEMBER": Code(
         EXIT_REFUSED,

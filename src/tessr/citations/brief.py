@@ -177,6 +177,8 @@ class Graph:
         self._removals: Memo[tuple[str, int], str | None] = Memo()
         self._deletions: Memo[tuple[str, int], str | None] = Memo()
         self._ignore_lists: Memo[str, check.IgnoreLists] = Memo()
+        self.last_titles: Memo[str, str | None] = Memo()
+        """The title each Entry the tree no longer holds has in its last text, by its Address, once `node_of` read it."""
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
         self._classifications: Memo[tuple[str, str], list[dict[str, Any]]] = Memo()
         self._anchors: Memo[str, list[tuple[int, str]]] = Memo()
@@ -1097,6 +1099,8 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
         return out
     key = entry.row.locator[len(LOCATOR_MARK):] if registry.is_file else None
     table = graph.index.entry_addresses(registry, last.data, entry.entry_id, key)
+    graph.last_titles[entry.entry_id] = graph.index.rows(last.data, registry).find(key).title if key is not None else \
+        root_title(entry.entry_id, table["root"][6], registry.former)
     found = next((node for node in [table["root"], *table["nodes"]] if node[0] == address), None)
     if found is not None:
         out["text"] = last.data[found[4]:found[5]].decode("utf-8", "replace")
