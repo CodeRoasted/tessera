@@ -21,6 +21,7 @@ from support.ledgerstates import set_ref
 from support.scopes import NUMBERED, Scopes, configured, spelled
 from support.stale import ALLOC, applied, cloned
 from support.view import ok
+from support.world import write_lf
 
 
 def judged(world, scopes: Scopes, why: str | None, cites: str = "@-1.2", offered: str = "@-1.3") -> None:
@@ -228,12 +229,18 @@ def test_a_section_dropped_with_its_line_is_not_the_one_that_took_its_place_over
     judged(world, scopes, several("Deux", "Second") if dropped else None, offered="@-3.1")
 
 
-def test_a_history_that_holds_a_file_too_large_to_read_proves_nothing(world):
-    # refs: ADR-33.2.6.2, ADR-33.2.6.3
-    """The same section stands in the version of more than 8 MB."""
-    large = Section(4, "Fourth", "x" * 79 + ("\n" + "x" * 79) * ((8 << 20) // 80))
-    judged(world, followed(world, [Step([SECOND, large]), Step([SECOND]), moved(SECOND)]),
-           "pub's history cannot be read whole (it is past the limits of fix)")
+PAST_LIMITS = "pub's history cannot be read whole (it is past the limits of fix)"
+HEAD = document(SECOND, Section(4, "Fourth", ""))
+LARGE = {"more than 8 MB": (("x" * 79 + "\n") * ((8 << 20) // 80 + 1), PAST_LIMITS),
+         "100,001 lines": ("x\n" * (100_001 - HEAD.count("\n")), PAST_LIMITS),
+         "100,000 lines": ("x\n" * (100_000 - HEAD.count("\n")), None)}
+
+
+@pytest.mark.parametrize("more, why", LARGE.values(), ids=LARGE)
+def test_a_history_that_holds_a_file_too_large_to_read_proves_nothing(world, more, why):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
+    """The same section stands in that version."""
+    judged(world, followed(world, [Step(files={ENGINE_FILE: HEAD + more}), Step([SECOND]), moved(SECOND)]), why)
 
 
 # -- every path of the document ------------------------------------------------------------------------------------
@@ -344,6 +351,82 @@ def test_a_section_is_read_at_a_path_that_only_a_line_left_behind_names(world):
     judged(world, scopes, several("First", "Second"))
 
 
+def verified(cites: str) -> Callable:
+    """The step after which `priv` fetches `pub` and verifies its Citation of `First` at `cites`."""
+    def act(world, pub):
+        world.git(pub, "push", "-q", "origin", "main")
+        priv = world.root / "priv-clone"
+        ok(world.tessr(priv, "system", "fetch"), "priv fetches pub while First stands there")
+        ok(world.tessr(priv, "check"), "priv's check while First stands there")
+        read = ok(world.tessr(priv, "brief", spelled(f"pub::{cites}")), "priv's brief of what it cites").out
+        assert spelled(f'node: {cites} "First"') in read, read
+    return act
+
+
+def tied(entry: str, target: str, step: Step) -> Callable:
+    """`step`, then the line of `tessr relink` that ties `entry` to `target`, landed in a commit of its own."""
+    def act(world, pub):
+        land(world, pub, step, "pub: moved and edited")
+        ok(world.tessr(pub, "relink", spelled(entry), spelled(target)), "relink")
+        world.commit_all(pub, "pub: its relink line")
+    return act
+
+
+def merged(step: Callable) -> Callable:
+    def act(world, pub):
+        world.git(pub, "switch", "-q", "-c", "side")
+        step(world, pub)
+        world.git(pub, "switch", "-q", "main")
+        world.git(pub, "merge", "-q", "--no-ff", "-m", "pub: the branch merged", "side")
+    return act
+
+
+def reverted(*which: str) -> Callable:
+    return lambda world, pub: world.git(pub, "revert", "--no-edit", *which)
+
+
+def tied_again(world, pub) -> None:
+    """The document moved on to c/, where `tessr relink` refuses a second line until the first is deleted by hand."""
+    target = spelled(place("c"))
+    land(world, pub, Step(files={place("b"): None, target: document(SECOND)}), "pub: moved and edited again")
+    refused = world.tessr(pub, "relink", spelled("@-1"), target)
+    assert refused.code == 1 and "next: keep the one line that says where" in refused.err, refused.out + refused.err
+    moves = pub / fh.MOVES
+    kept = [line for line in moves.read_text("utf-8").splitlines(True) if not line.startswith("relink\t")]
+    write_lf(moves, "".join(kept))
+    ok(world.tessr(pub, "relink", spelled("@-1"), target), "relink once the line is deleted")
+    world.commit_all(pub, "pub: its relink line")
+    synced(world, pub)
+
+
+TO_B = tied("@-1", place("b"), Step(files={ENGINE_FILE: None, place("b"): document(FIRST)}))
+TAKEN_AWAY = {
+    "reverted": ([TO_B, verified("@-1.2"), reverted("HEAD~1..HEAD"), moved(SECOND)], "@-1"),
+    "reverted with the merge that brought it": (
+        [merged(TO_B), verified("@-1.2"), reverted("-m", "1", "HEAD"), moved(SECOND)], "@-1"),
+    "deleted by hand": (
+        [TO_B, verified("@-1.2"), tied_again,
+         Step(files={place("c"): document(SECOND._replace(number=3))}, lines=[goes(SECOND, 3)])], "@-1"),
+    "a row's, reverted": (
+        [tied("BOOK-1", f"{fh.BOOK_FILE}#turbine", Step(files=book(row(FIRST, entry="Turbine"), BESIDE))),
+         verified("BOOK-1.2"), reverted("HEAD~1..HEAD"),
+         Step(files=book(row(SECOND._replace(number=3)), BESIDE), lines=[goes(SECOND, 3, entry="BOOK-1")])], "BOOK-1"),
+}
+
+
+@pytest.mark.parametrize("steps, entry", TAKEN_AWAY.values(), ids=TAKEN_AWAY)
+def test_a_section_is_read_where_a_relink_line_that_a_later_commit_took_away_named_it(world, steps, entry):
+    # refs: AC-draft-17c682-1, ADR-33.2.6.1
+    """The document was renamed and edited in one commit, so that the line of `tessr relink` alone ever named its place,
+    and `priv` verified its Citation there."""
+    cites = f"{entry}.2"
+    scopes = followed(world, steps, cites)
+    assert spelled("b/@-1.md") not in places_recorded(world, scopes)
+    line = "#turbine" if entry == "BOOK-1" else spelled(place("b"))
+    assert line not in (scopes.pub / fh.MOVES).read_text("utf-8"), "the tip still holds the line"
+    judged(world, scopes, several("First", "Second", at=cites), cites, f"{entry}.3")
+
+
 @pytest.mark.parametrize("side", [0, 1, None], ids=["the first branch", "the second branch", "neither"])
 def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_document_to(world, side):
     # refs: ADR-33.2.6.1
@@ -387,8 +470,8 @@ def test_a_document_is_read_in_a_file_whether_or_not_it_can_be_run_and_in_no_lin
 
 
 @pytest.mark.parametrize("name, why", [
-    ("odd.md\r", "pub's history cannot be read whole (it is past the limits of fix)"),
-    ("odd\r.md", "pub's history cannot be read whole (it is past the limits of fix)"),
+    ("odd.md\r", PAST_LIMITS),
+    ("odd\r.md", PAST_LIMITS),
     ("odd.md", several("First", "Second"))], ids=["at its end", "within it", "nowhere"])
 def test_a_document_that_stood_at_a_path_with_a_carriage_return_is_past_the_limits(world, name, why):
     # refs: AC-draft-17c682-3, ADR-33.2.6.2, ADR-33.2.6.3
@@ -397,6 +480,22 @@ def test_a_document_that_stood_at_a_path_with_a_carriage_return_is_past_the_limi
     judged(world, followed(world, [
         commits({ENGINE_FILE: None, odd: text}, {odd: document(FIRST)}, {odd: text}, {odd: None, ENGINE_FILE: text}),
         moved(SECOND)]), why)
+
+
+@pytest.mark.parametrize("mode, why", [
+    ("0100644", "pub's history cannot be read whole (its read failed, as the engine log says)"),
+    ("100644", several("First", "Second"))], ids=["a mode with a zero before it", "whole"])
+def test_a_folder_list_that_does_not_parse_is_a_history_not_read_whole(world, mode, why):
+    # refs: ADR-33.2.6.1, ADR-33.2.6.3
+    """The document went to b/ as it was, and came back edited: only the folder lists say so. Git reads such a mode, and
+    writes none."""
+    def at_b(*held: Section) -> dict:
+        return {"docs/adr/b": fh.Listed(mode, {"@-0.md": "Beside.\n", "@-1.md": document(*held)})}
+
+    scopes = followed(world, [
+        commits({ENGINE_FILE: None, **at_b(SECOND)}, at_b(FIRST), at_b(SECOND, FOURTH),
+                {"docs/adr/b": None, ENGINE_FILE: document(SECOND)}), moved(SECOND)])
+    judged(world, scopes, why)
 
 
 DAMAGE = {"a line with no locator": lambda rows: rows + "9\tactive\n", "its last line cut": lambda rows: rows[:-1],
@@ -472,18 +571,39 @@ on = "heading"
 shape = "number"
 syntax = "{label}. Old "
 """
+BODY = Section(2, "Second", "The words.")
 
 
-@pytest.mark.parametrize("title, why", [("Deux", None), ("Old words", "NOTE-1 stood under another storage or form")],
-                         ids=["one rule", "two rules"])
-def test_a_version_with_a_heading_that_two_label_rules_match_proves_nothing(world, title, why):
+def one_heading(written: str) -> str:
+    before, _, heading = written.rpartition("\n")
+    return f"# NOTE-1 — Note\n\n{before}\n## {heading}\n\n{BODY.body}\n"
+
+
+UNTOLD_LABELS = {
+    "one that a rule reads": (NUMBERED, "2. Second", "2. Deux", "2"),
+    "one that two rules match": (NUMBERED + SECOND_RULE, "2. Second", "2. Old words", "2"),
+    "one that names another Entry": (
+        NUMBERED.replace("{label}. ", "{id}.{label} "), "NOTE-1.2 Second", "NOTE-7.2 First", "2"),
+    "one of two anchors": ("", "Second {#two}", "First {#two} {#x}", "two"),
+    "one whose Address a node with no label has": (
+        NUMBERED.replace('kind = "markdown"', 'kind = "markdown"\nunlabelled = "default"'), "2. Second",
+        "- An item\n- First\n2. Second", "2"),
+}
+"""The labels that a Registry declares; a heading; the one that stood in its place in one commit, a list before it in the
+last case; and the label that both write."""
+
+
+@pytest.mark.parametrize("name", UNTOLD_LABELS)
+def test_a_version_with_a_label_that_cannot_be_told_proves_nothing(world, name):
     # refs: AC-draft-17c682-1, ADR-33.2.6.1, ADR-33.2.6.3
     """Such a heading has no label, so its version holds no section at the Address that it writes."""
+    labels, written, untold, label = UNTOLD_LABELS[name]
+    cites, offered = f"NOTE-1.{label}", f"NOTE-1.{'three' if label == 'two' else 3}"
+    left = f"section\t{cites}\tSecond\t{offered}\tSecond\t{fh.body_hash(BODY)}\n"
     judged(world, followed(world, [
-        declares_notes(NUMBERED + SECOND_RULE), Step(files={NOTED: note(SECOND._replace(title=title))}),
-        Step(files={NOTED: note(SECOND)}),
-        Step(files={NOTED: note(SECOND._replace(number=3))}, lines=[goes(SECOND, 3, entry="NOTE-1")])], "NOTE-1.2"),
-        why, "NOTE-1.2", "NOTE-1.3")
+        declares_notes(labels), *(Step(files={NOTED: one_heading(held)}) for held in (written, untold, written)),
+        Step(files={NOTED: one_heading(written.replace(label, offered.partition(".")[2]))}, lines=[left])], cites),
+        None if name == "one that a rule reads" else "NOTE-1 stood under another storage or form", cites, offered)
 
 
 # -- every configuration of the history ----------------------------------------------------------------------------
@@ -544,6 +664,10 @@ CHANGED = {
         restores(files={ELSEWHERE: None, ENGINE_FILE: document(SECOND)})],
     "another folder, another section in it": [
         configures(replaces(FOLDER, 'path = "docs/decisions"\n', STORAGE),
+                   files={ENGINE_FILE: None, ELSEWHERE: document(FIRST)}),
+        restores(files={ELSEWHERE: None, ENGINE_FILE: document(SECOND)})],
+    "another folder, written with a slash too many, another section in it": [
+        configures(replaces(FOLDER, 'path = "docs//decisions"\n', STORAGE),
                    files={ENGINE_FILE: None, ELSEWHERE: document(FIRST)}),
         restores(files={ELSEWHERE: None, ENGINE_FILE: document(SECOND)})],
     "another kind": under(replaces('kind = "directory"', 'kind = "file"', STORAGE)),
