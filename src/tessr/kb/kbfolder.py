@@ -156,9 +156,3 @@ def signature(folder: Folder, name: str) -> bytes | None:
     from .verify import beside
 
     return beside(Path(name), lambda sig: walk.read(walk.inside(folder, sig.name, walk.FILE)))
-
-
-def files(folder: Path) -> list[Path]:
-    """Every `*.kb.zip` of the folder, not below it, in the order of their names' bytes."""
-    found = [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and os.path.isfile(entry)]
-    return sorted(found, key=lambda entry: entry.name.encode("utf-8", "surrogateescape"))
