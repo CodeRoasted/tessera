@@ -129,12 +129,14 @@ fail:
 
 **An older version of a file** is one that the Judged tree does not hold: that of an old tip, of a base or of a landed
 commit, of a document, of a File registry's file or of the names file. Nobody can edit history, so one that makes a
-reader fail refuses no command and changes no exit code.
+reader fail refuses no command and changes no exit code. A file at the tip of a foreign Scope is judged as one, its path
+written `<scope>::<path>`.
 
 - **It is never left out in silence.** Every command that reads it, `check` and the hooks included, prints `tessr:
   notice[unread]: <path> at <commit12>: <reason>; what it would have shown is not checked`, and `unread_files` has its
-  item, `commit` the whole id. The text names five at most, the newest first, then `tessr: notice[unread]: and <k> more
-  (--json lists every one)`.
+  item, `commit` the whole id. An old tip has its own id, though no branch holds it. A staged version below the working
+  tree has none: `the index` stands there, in both. The text names five at most, the newest first, then `tessr:
+  notice[unread]: and <k> more (--json lists every one)`.
 - **Nothing is concluded from it**, neither a finding nor that one is old.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
