@@ -397,13 +397,7 @@ order:
   a Citation of the name "AC".
 - **N2. Whole word.** A name matches only where the code point before it and the code point after it are not word
   characters (`slug.word_character`: `_`, or a letter, mark or number of the pinned Unicode 15.0 table, never the
-  interpreter's `\w`). An underscore that markdown reads as an emphasis mark is no word character there, as for an
-  Address (ADR-7.2): `_Ledger_` and `__see the Ledger__` cite "Ledger", as `*Ledger*` does, and `my_Ledger_file`,
-  `_Ledger_file` and a lone `_Ledger` cite nothing (AC-draft-32c1f8-10).
-  - **Every reader of names follows it**: `brief` and its case variants, the counts of a mint, the editor, and `tessr
-    fix name`, which rewrites the name and leaves the underscores. The Prompt hint already finds the name there.
-  - **A name that holds such an underscore itself still matches.** `__init__`, declared so, is cited by `__init__` in
-    prose, though markdown shows it bold: the marks end a word and are still characters of the text.
+  interpreter's `\w`).
 - **N3. Address-shaped residue.** A name match directly followed by `-` and an ASCII digit is no name Citation, even
   when N1 claimed no token there (`AC-0`, an undeclared prefix's `XY-3`). An Address never continues a word with
   `-<digit>`, so such a span is a mistyped Address, and calling it a name would hide the mistake.
@@ -1215,7 +1209,6 @@ order:
       already leaves out;
     - the runs of lines that one paragraph or one heading holds, whose line endings N6 crosses (a table cell never
       spans a line);
-    - per line, the underscores that are emphasis marks (N2);
     - the first body line, after the front matter.
   - **The claimed spans** of N1 come from the Address scan's record of the same blob and prefixes: its citations, its
     reported zero-padded lookalikes, and its exempt ones (E1, E2). The Address record holds the exempt lookalikes

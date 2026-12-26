@@ -528,19 +528,14 @@ follows the grammar of an Address (UGD-8.1). A match that follows `::` belongs t
 
 The rules at the token's edges:
 
-- The token starts where no letter, digit, `_` or `-` stands just before it, an underscore of emphasis aside (below), so
-  neither `XDEC-12` nor `my-DEC-12` cites anything.
+- The token starts where no letter, digit, `_` or `-` stands just before it, so neither `XDEC-12` nor `my-DEC-12`
+  cites anything.
 - The match is extended segment by segment only while the next `.` is followed by a character a segment can start
   with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
   segment: `see DEC-3.` cites `DEC-3`.
 - A number of more than 4,300 digits, leading zeros left out, is the number of no Entry: `E-CITE-UNKNOWN`.
-- In a markdown file's prose, an underscore that opens or closes emphasis is no part of a word: `_DEC-12_` and
-  `__see DEC-12__` cite `DEC-12`, as `*DEC-12*` does. A declared name follows the same rule (UGD-12.6). Only an
-  underscore that markdown shows as emphasis counts. `my_DEC-12_file`, `_DEC-12_file` and a lone `_DEC-12` cite nothing,
-  and neither does `_DEC-12_` in a file that is not markdown. To write the id in emphasis and cite nothing, put it in a
-  code span: ``_`DEC-12`_``.
-- The character after the match, such an underscore aside, must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never
-  yield `DEC-1`. A `-` may follow: `DEC-1-use-postgres.md` cites `DEC-1`.
+- The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
+  follow: `DEC-1-use-postgres.md` cites `DEC-1`.
 - A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
   `DEC-13`, exactly as `DEC-5 to DEC-13` is. The entries between them are not cited, since an Address is never
   inferred. Cite an Entry by its own Address when its citers matter. A hyphen is no range separator: `DEC-5-DEC-13`
@@ -952,7 +947,7 @@ A declared prefix is read in every tracked text file, source code, YAML and chan
 declares the prefix `RFC`, every `RFC-2119` written outside markdown code is a Citation, and `check` refuses each one
 whose number was never minted.
 
-Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9-])RFC-0*[1-9]'`. Each match that
+Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-0*[1-9]'`. Each match that
 Tessera reads (section 2.5) is a Citation once the prefix lands. The remedies are a code span in markdown,
 `citations.exclude` or `citations.history` for a whole file, or another prefix.
 

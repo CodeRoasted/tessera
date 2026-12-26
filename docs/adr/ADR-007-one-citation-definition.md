@@ -16,18 +16,6 @@ be missing from the brief.
   bracket or the end of the line is punctuation. A segment that does not resolve is still part of
   the token: a file name such as `ADR-12.md` written in prose cites section `md` of `ADR-12` and is
   refused `E-CITE-SECTION`, with the code-span fix in `next:` (RUL-51).
-- **An underscore that markdown reads as an emphasis mark is no character of the token** (AC-draft-32c1f8-8). In the
-  prose of a markdown file, where `_ADR-9_` or `__see ADR-9__` shows as emphasis, each underscore that opens or closes
-  it bounds a token as `*` does. So an id is a Citation in either spelling of one emphasis, and none hides behind the
-  underscores.
-  - **Markdown decides, not a pattern.** Only an underscore that the parser pairs is a mark. `my_ADR-9_file`,
-    `_ADR-9_file`, a lone `_ADR-9` and `\_ADR-9\_` hold none, and stay names or text.
-  - **Every token of an id follows it**: each separator, a padded id, a Former prefix, a Provisional id and a foreign
-    Address. So does every reader, the Prompt hint among them, and every rewriter: one that left `_ADR-draft-…_` as it
-    was would leave a dead id behind a validation.
-  - **A declared name follows it too** (ADR-23.2.3, N2).
-  - **Elsewhere nothing changes.** A file read whole, front matter included, has no emphasis, and there `_` is a letter
-    of a name.
 - **A Registry's cite policy decides what leading zeros mean** (RUL-182.2). A Registry declares
   `cite_policy`, `"relaxed"` by default, or `"strict"`. The Global registry takes the key too, in `[global]`, for its
   own prefix: a name holds no number, so the names it declares are read as before, and only a `TERM-<n>` token reads

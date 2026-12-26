@@ -17843,25 +17843,6 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 - **A folder that no `path` can declare.** So it is, with `docs/adr` in the `next:`, where `docs/adr` is a link to the
   clone's root, to a folder of a repository inside the clone, and to a folder whose name holds a double quote.
 
-## AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
-
-On a repository whose Registry `adr` holds `ADR-1` and `ADR-2`, in a markdown file:
-
-- `_ADR-999_`, `__ADR-999__`, `___ADR-999___`, `_ADR-999 is old_`, `_see ADR-999_` and `*_ADR-999_*` each give
-  `E-CITE-UNKNOWN` at the `A`, as `*ADR-999*` does: in a paragraph, a heading, a table cell, a list item, a block quote,
-  the text of a link, and where the emphasis ends on a later line.
-- `_ADR-1_` is among the citers of `tessr brief ADR-1`, in the editor's links and in the Prompt hint of a prompt that
-  holds it. `_ADR-1.9_` is `E-CITE-SECTION`.
-- `my_ADR-999_file`, `_ADR-999_file`, `my_ADR-999_`, `_ADR-999` with no underscore that closes it, `\_ADR-999\_`, and
-  `_ADR-999_` in a code span, in a code block, in a raw HTML block, in a link destination and in front matter cite
-  nothing, as before.
-- `_ADR-999_` in a file that is not markdown cites nothing, as before.
-- An id in a Former prefix, a Provisional id, a padded id, and an id of another Scope between underscores read as they
-  do between asterisks.
-- **The rewriters.** Where `tessr fix`, `tessr sync`, `tessr draft stop`, `tessr registry move` or `tessr registry
-  migrate` rewrites `*<id>*`, it rewrites `_<id>_` too, and leaves both underscores. After a validation, no
-  `_ADR-draft-<clone>-<k>_` whose draft took a number is left.
-
 ## AC-draft-32c1f8-9 — tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
 
 The clone is a fresh `git clone`, with the ledgers of `adr` and `rulings` on its remote and none in the clone. `ADR-1`
@@ -17876,25 +17857,6 @@ and `RUL-1` hold the word `cache`.
   declaration of `rulings`, and the remote out of reach, `tessr find rulings cache` and `tessr find --every-registry
   cache` are refused alike, their `next:` naming `rulings`, and `tessr find adr cache` exits 0 with the hit in `ADR-1`.
 - With every Ledger that the configuration declares in the clone, and in Local mode, `find` starts no fetch.
-
-## AC-draft-32c1f8-10 — A declared name in underscores cites its Entry where markdown shows emphasis, and only there
-
-On the names fixture of AC-252, each line below, written alone in a paragraph of `docs/a.md`:
-
-- `_Ledger_`, `__Ledger__`, `___Ledger___`, `_the Ledger_`, `_Ledger holds it_`, `*_Ledger_*` and `_Ledger_'s head`: one
-  Citation of "Ledger" each, located at the `L`, its span `Ledger`. So it is in a heading, in a table cell, in a link's
-  text, and where the emphasis ends on a later line.
-- `_File registry_`: one Citation of "File registry" and none of "Registry". `_Knowledge` ending one line and `base_`
-  opening the next: one of "Knowledge base". `_File_ registry`: none.
-- `my_Ledger_file`, `_Ledger_file`, `my_Ledger_`, `_Ledger` with no underscore that closes it, `\_Ledger\_`, and
-  `_Ledger_` in a code span, in a code block, in an HTML block, in a block quote and in a link destination: no Citation.
-- `_ledger_`: no Citation, and `tessr brief Ledger` lists the line under its case variants, as it lists `*ledger*`.
-- With `__init__` declared and bound: `__init__` in prose is a Citation of it, as before.
-- **Its verdict** is the one the name has between asterisks: with "Ledger" retired, `_Ledger_` is `E-CITE-NAME-RETIRED`.
-- **The rewriter.** `tessr fix name "Ledger" "Register"` rewrites `_Ledger_` to `_Register_`, and `_the Ledger_` to
-  `_the Register_`.
-- The editor links the name, and the count that `tessr mint lexicon "<name>" --plan` prints holds it.
-- A text with no underscore that marks emphasis gives the name citations it gave before.
 
 ## AC-draft-32c1f8-11 — A markdown file that holds a NUL byte is a finding, not a file left unread
 
@@ -18016,8 +17978,9 @@ that the `trust.toml` beside it marks as trusted. No refused command prints `WOR
 
 ## AC-draft-bcb275-2 — On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
 
-Decided, not built: the last piece of its epic. Until then, no owner is asked on Windows, and a `.tessera/kb` that the
-system will not show is passed, the search going up. One that is no folder is refused, as elsewhere.
+Decided, not built: how `tessr` reads the owner of a folder on Windows. Until then, no owner is asked there, and a
+`.tessera/kb` that the system will not show is passed, the search going up. One that is no folder is refused, as
+elsewhere.
 
 The clauses of AC-draft-bcb275-1 hold, but those on accounts that the system maps, with LocalSystem, the Administrators
 group and TrustedInstaller in the place of root, and `LOCALAPPDATA` in that of `XDG_CACHE_HOME`.
