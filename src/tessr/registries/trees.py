@@ -265,6 +265,23 @@ def _entries_of(data: bytes, size: int) -> list[tuple[str, str, str]]:
     return out
 
 
+class BlobTree(StoredTree):
+    """Blobs git stores, each under a name its reader gives it: many texts of a file, read as the files of one tree."""
+
+    kind = "blobs"
+
+    def __init__(self, git: Git, held: dict[str, str]):
+        """`held`: the blob id of each name."""
+        super().__init__(git, "history", None)
+        self.held = held
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        return by_prefix(prefixes, self.held.items())
+
+    def _spec(self, path: str) -> str:
+        return self.held[path]
+
+
 class IndexTree(StoredTree):
     """The index: listed once (`read_index`), its files read by the blob ids of that listing, never by an index path,
     so every file it reads is of the one moment its listing read (ADR-29.2.1)."""
