@@ -43,6 +43,31 @@ def test_a_cited_section_follows_its_document_through_a_change_of_names(world, a
     assert names.errors("default") == [], "the history read from a later commit"
 
 
+@pytest.mark.parametrize("synced", [False, pytest.param(True, marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="the sections of a citation written before the change of names are asked "
+    "about in the merge of a main whose sync has recorded and deleted the lines, which ADR-5.2 says still count"))],
+    ids=["lines-in-the-tree", "recorded"])
+@pytest.mark.parametrize("act", ["shift", "exchange", "turn"])
+def test_a_branch_that_cited_before_the_change_merges_main_and_has_nothing_to_confirm(world, act, synced):
+    # refs: AC-28, ADR-5.2, ADR-6.2
+    names = cited(world, act, "none")
+    names.git("checkout", "-q", "-b", "citing")
+    names.write("docs/plan.md", CITING)
+    names.commit("a line that cites two sections")
+    names.git("checkout", "-q", "work")
+    changed(names, act)
+    names.commit("the change of names")
+    names.land("squash")
+    if synced:
+        names.git("checkout", "-q", "main")
+        names.service.sync()
+        names.commit("what sync wrote")
+    assert names.errors("default") == [], "the premise: main is right"
+    names.git("checkout", "-q", "citing")
+    names.git("merge", "-q", "--no-edit", "main")
+    assert names.errors("HEAD") == []
+
+
 def test_edited_in_the_same_squash_each_section_asks_for_its_confirmation(world):
     # refs: AC-28, ADR-5.2, ADR-6.2
     names = cited(world, "exchange")
