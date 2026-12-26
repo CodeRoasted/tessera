@@ -1281,7 +1281,8 @@ another, nothing says which you mean, and the line is not judged. So a repair, r
 holds another number of such lines, one old commit must account for all of them. When an old commit wrote the line's
 bytes, but among another number of such lines, the line is not judged either. The notice below names a line not judged.
 Only a committed line is looked for so: a line you have not committed yet, a squash's included, is compared with O
-alone.
+alone. In a squash not yet committed, `tessr fix` can write in a line the very bytes that `HEAD`'s line has, for another
+section: `check` then asks which one you mean, and a second `tessr fix` leaves the line.
 
 Lines that are not matched are named by a `notice[rewrite]` when an Address they hold has another title in the
 Judged tree, or none, than in O or in the old commit that wrote one of them. It gives the file, how many lines, and the
@@ -1446,8 +1447,8 @@ check` asks about them. When they say two sections, `tessr check` asks, even whe
 When git merged a repaired row and an added row into one, that row is asked about: answer it, and write the lost row
 again. A line you make in a merge from the Address of one side and the words of the other is asked about when its
 Address held another section on one of the sides than it holds in the merge, unless it is also the other side's own
-line, as it was or repaired: check that one yourself. Read again, too, a list whose rows you mixed by hand from two
-sides that each moved items.
+line, as it was or repaired, all its Addresses or some: check that one yourself. Read again, too, a list whose rows you
+mixed by hand from two sides that each moved items.
 
 Two merges say nothing, and git reports no conflict on the lines. Look at them yourself:
 
