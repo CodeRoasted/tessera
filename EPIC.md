@@ -17,7 +17,7 @@ or makes a command write outside the clone.
 | 4 | The knowledge folder | **closed by its third judge** at 5168524d; one more guard test before the release | `--kb-3`, `--kb-tests` |
 | 5 | Writes through links | **closed by its judge** at 54a7dfb1; two small repairs after it (53b54da9, 136af528) and its join with pieces 2 and 4 and main (`--join-3`, be4c9139) are not read by a judge yet | `--writes-3`, `--join-3` |
 | 6 | The names file ahead of its Ledger, for every reader (H11, H13 to H16) | the two places left are repaired (`--names-3`, bb105c12), six lines; waits for its judge, on that alone | `--names-3` |
-| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | **accepted by its judge** at a41adafd. Three commits on main dd6027a7: `--next-lines-land`, 79b97554, the same tree. The whole run is at work: [51971788084](https://github.com/CodeRoasted/tessera/actions/runs/51971788084). Its pull request waits for it | `--next-lines-land` |
+| 7 | Text of a stranger's branch in the readers of rewritten work, landed with #431 (A6, H18 to H20, H28, H29) | **accepted by its judge** at a41adafd. The first whole run stopped at its preflight with 2 failures in 1,245 tests, both house rules; a third test of main would have failed after. The three are repaired in two small commits, before the judge now; then the whole run again on `--next-lines-land`. No pull request yet | `--next-lines`, `--next-lines-land` |
 | 8 | The owner of a folder on Windows (H1) | after dev7 (H27); its contract is written, nothing tried on Windows | |
 
 The short branch names above begin with `epic/hostile-files`.
