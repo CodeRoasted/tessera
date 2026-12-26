@@ -58,6 +58,10 @@ Tessera must work on their documents as they are, without guessing.
   number is allocated, as the title `10-year plan` in `{n}-{title}.md` at 2026, whose `2026-10-year-plan.md` reads as a
   date; a candidate or a bound Entry whose locator is not portable, `E-FORM-PORTABLE`, refused by convergence, adoption
   and `check` as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
+  - **A name that holds a byte that is no UTF-8 is not portable** (AC-draft-0815be-1): macOS refuses
+    to create it, and a Ledger's row and the configuration, which are UTF-8, cannot hold it. So a folder or a document
+    so named is refused to `tessr setup declare` too, `E-DECLARE-PATH`, to `tessr registry move --path`,
+    `E-CONFIG-SCHEMA`, and to `tessr relink`, `E-RELINK-TARGET`.
 - **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
   zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
   - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry may declare the width its ids are
@@ -518,6 +522,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-51 — Renumbering is visible
 - AC-61 — No shared forms
 - AC-187 — Names tessr admits are portable
+- AC-draft-0815be-1 — A file or a folder whose name is no UTF-8 is refused before anything is written, and takes no number
 - AC-214 — A proposed name drops the heading's id lead, and a move with no title is refused
 - AC-215 — A name padded where its candidate is not states its number
 - AC-339 — A label syntax may hold the Entry's own id, prefix and padded number, unlabelled nodes may keep their default Address, and a label never contradicts its Entry

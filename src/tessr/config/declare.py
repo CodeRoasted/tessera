@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from importlib import resources
 
 from .. import quantity
-from ..foundation.errors import declaration, flagged, operand, renaming
+from ..foundation.errors import declaration, flagged, is_utf8, operand, renaming
 from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -238,14 +238,16 @@ def _stated(name: str) -> tuple[bool, str | None]:
 
 def undeclarable(folder: str) -> str | None:
     """Why `folder`, a path relative to the repository root ("" for the root), cannot hold a registry, whatever the
-    working tree holds there: a path outside the working tree, a path under `.git` or `.tessera`, or a tab or a line
-    break in it; None otherwise. The root may hold one (ADR-5.2)."""
+    working tree holds there: a path outside the working tree, a path under `.git` or `.tessera`, or a tab, a
+    line break or a byte that is no UTF-8 in it; None otherwise. The root may hold one (ADR-5.2)."""
     if folder == ".." or folder.startswith("../"):
         return "outside the working tree"
     if folder.split("/", 1)[0] in RESERVED_FOLDERS:
         return f"under {folder.split('/', 1)[0]}"
     if any(character in folder for character in "\t\n\r"):
         return "a path holding a tab or a line break"
+    if not is_utf8(folder):
+        return "a path holding a byte that is no UTF-8"
     return None
 
 

@@ -13,27 +13,38 @@ import base64
 import hashlib
 
 from support.kb import graph, public, rewritten
+from support.planned import planned
 
 WITHHELD = (b"ADR-2", b"ADR-2.1", b"WORD-2", b"secret-plan", b"Hidden detail", b"Vault", b"Not for the public")
 """What the view withholds and AC-330 names: the Entry, its section, the Global entry's Address and name, the slug of
 the Entry's file, the section's title and the Entry's text."""
 
 
+SAID = rewritten(graph("view-hidden"), {"It is no Secret plan": "It is no secret plan"})
+"""`view-hidden` with the withheld title's words in lower case, a common phrase, which stays (AC-330)."""
+
+
 def test_ac330_no_member_names_what_the_view_withholds_but_the_author_s_own_words(exporter):
-    run = exporter.run(public("redact"), "public", answer="view-hidden")
+    # refs: AC-330
+    refused = exporter.run(public("redact"), "public", answer="view-hidden")
+    line = next(node for node in graph("view-hidden")["nodes"] if node["address"] == "ADR-1")["text"].split("\n").index(
+        "It is no Secret plan.") + 1
+    assert refused.code == 1 and "error[E-KB-RESIDUE]" in refused.err, refused.err
+    assert f":{line}  Secret plan\n" in refused.err and not refused.file.exists(), refused.err
+    run = exporter.run(public("redact"), "public", answer=SAID)
     assert run.code == 0, run.err
     members = run.members()
     found = {(name, word) for name, data in members.items() for word in WITHHELD if word in data}
     assert found == set(), found
-    said = {name: data.count(b"Secret plan") for name, data in members.items()}
+    said = {name: data.count(b"secret plan") for name, data in members.items()}
     assert said == {"manifest.json": 0, "README.md": 0, "nodes.jsonl": 0, "citations.jsonl": 0, "text.md": 1}, said
-    assert b"It is no Secret plan." in run.served("ADR-1"), run.served("ADR-1")
+    assert b"It is no secret plan." in run.served("ADR-1"), run.served("ADR-1")
     assert b"The inner part cites [withheld] again, and [withheld].\n" in run.served("ADR-1"), run.served("ADR-1")
 
 
 def test_ac330_no_member_holds_the_policy_s_digest_or_a_string_the_view_withholds(exporter):
     policy = public("redact")
-    run = exporter.run(policy, "public", answer="view-hidden")
+    run = exporter.run(policy, "public", answer=SAID)
     assert run.code == 0, run.err
     digest = hashlib.sha256(policy.encode("utf-8")).digest()
     forms = (digest.hex().encode(), base64.b64encode(digest), base64.urlsafe_b64encode(digest))
@@ -90,10 +101,10 @@ def test_ac569_a_withheld_address_or_name_in_a_code_span_refuses_the_redact_expo
 def test_a_padded_number_is_a_token_of_the_withheld_entry_too(exporter):
     planted = rewritten(graph("view"), {}, {"ADR-1": "\nIn `ADR-002` too.\n"})
     run = exporter.run(public("redact"), "public", answer=planted)
-    assert run.code == 1 and "  ADR-002\n" in run.err, run.err
+    assert run.code == 1 and "  ADR-2\n" in run.err, run.err
 
 
-def test_a_token_in_a_member_other_than_text_md_refuses_the_export_naming_the_member_and_its_line(exporter):
+def test_a_token_in_a_field_refuses_the_export_naming_the_entry_and_no_line(exporter):
     """The gate reads every member: a refused `resolve` of a shown node keeps its message, which the graph wrote and
     which may name a withheld node."""
     planted = graph("view")
@@ -101,7 +112,9 @@ def test_a_token_in_a_member_other_than_text_md_refuses_the_export_naming_the_me
     job["resolve"] = {"error": {"code": "E-RESOLVE-UNKNOWN", "message": "see ADR-2", "location": "ADR-1",
                                 "expected": "", "found": "", "next": ""}}
     run = exporter.run(public("redact"), "public", answer=planted)
-    assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err and "  nodes.jsonl  line 1  ADR-2\n" in run.err, run.err
+    assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
+    [place] = planned(exporter, public("redact"), planted).places
+    assert (place.root, place.line, place.literal) == ("ADR-1", None, "ADR-2") and place.field, place
     assert not run.file.exists()
 
 

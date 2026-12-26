@@ -41,13 +41,14 @@ def test_ac331_the_same_view_without_plan_is_refused_listing_the_same_groups(exp
 
 
 def test_ac331_an_export_prints_its_record(exporter):
+    # refs: AC-331, AC-draft-dce5e6-1
     policy = POLICY + 'dangling = "remove"\n'
     run = exporter.run(policy, "public", "--json")
     assert run.code == 0, run.err
     record = run.json()
     data = run.file.read_bytes()
     assert set(record) == {"file", "sha256", "identity", "commit", "committed", "configuration", "ledger_digest",
-                           "tessera_version", "view", "policy_sha256", "counts"}, record
+                           "tessera_version", "view", "policy_sha256", "counts", "notice", "unrefused"}, record
     stamp = run.manifest()["stamp"]
     assert record["committed"] == stamp["committed"], (record, stamp)
     assert record["sha256"] == sha256(data)
