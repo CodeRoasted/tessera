@@ -7,7 +7,7 @@
 #
 # What runs, by event:
 # - a pull request, and a push to the default branch: `all`, both halves over every test, on Python 3.12, the floor.
-#   The slow half runs beside the eight slices, so a pull request ends no later for it (`SLOW_SHARDS`, below).
+#   The slow half runs beside the slices, so a pull request ends no later for it (`SLOW_SHARDS`, below).
 #   While the repository is private these two events start no job (each job's `if:`): hosted minutes are scarce, a run
 #   costs as many minutes as it lasts, and a push already runs tessera.yml, the check and the linter. Once the
 #   repository is public, both run with no edit here.
@@ -23,9 +23,9 @@
 # The job `preflight` runs first, whatever the event, on two runners, and no other test job starts unless it is green (its
 # own comment, below).
 #
-# How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 8): `--shard K/8`
+# How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 14): `--shard K/14`
 # (tests/support/shards.py) keeps the K-th slice of the selection, cut by node id, the longest tests dealt one slice
-# each, so the eight are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
+# each, so the slices are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
 # one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially, because those
 # criteria load the machine themselves, on `SLOW_SHARDS` runners that no slice shares (`part` slow-1 to slow-4), dealt by
 # their measured seconds (tests/support/order.py's `SLOWEST`), a new one by their mean. Every part gives itself
@@ -49,8 +49,9 @@
 # 51654994477), and passed 45 min on another (run 51620194257). In four parts, those of the first take 7 to 10 min
 # (run 51666539949), those of the second 13 to 16 min (run 51664076710).
 # The parallel half took 24 to 39 min a part, cut in six (runs 51666539949 and 51666544640, 2026-12-24), of which one
-# runner takes up to 1.8 times another's for the same tests; hence eight parts, 17 to 33 min (run 51675913546), the
-# longest of them on a runner a third slower than the mean.
+# runner takes up to 1.8 times another's for the same tests. Cut in eight it took 21 to 38 min (run 51846309989,
+# 2026-12-25), and parts reached the 40 min on slow runners (run 51846529819); hence fourteen, so that a part on a slow
+# runner takes about 60 % of `PART_SECONDS`.
 # The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
@@ -82,7 +83,7 @@ permissions:
 env:
   MARKS: ${{ inputs.marks || 'all' }}
   PYTHON: ${{ inputs.python || '3.12' }}
-  SHARDS: "8"
+  SHARDS: "14"
   SLOW_SHARDS: "4"
   PART_SECONDS: "2400"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
@@ -124,7 +125,7 @@ jobs:
             echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
             echo "drafting=false" >> "$GITHUB_OUTPUT"
           }
-  # The matrix names the parts the marks need: the slow parts for `slow`, those and the eight slices for `all`. The
+  # The matrix names the parts the marks need: the slow parts for `slow`, those and the slices for `all`. The
   # `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
@@ -135,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow-1", "slow-2", "slow-3", "slow-4"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "slow-1", "slow-2", "slow-3", "slow-4"]') }}
     env:
       PART: ${{ matrix.part }}
       DISABLE_AUTOUPDATER: "1"
