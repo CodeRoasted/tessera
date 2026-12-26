@@ -2810,7 +2810,7 @@ def _configuration_part(payload: dict[str, Any]) -> str:
     configuration = payload["configuration"]
     if configuration["source"] != "default":
         return _source_line(payload, configuration)
-    lands = (f", and takes effect once it lands on {configuration['branch']}"
+    lands = (f", and takes effect once it lands on {configuration.get('branch')}"
              if REGISTRIES_FILE in configuration["worktree_differs"] else "")
     differs = f" (your working tree differs{lands})" if configuration["worktree_differs"] else ""
     return f"default branch {configuration['commit'][:CONFIGURATION_HEX]}{differs}"
@@ -3787,8 +3787,8 @@ def _name_state(held: dict[str, Any] | None) -> str:
     successor is recorded; empty for an active name."""
     if held is None:
         return ""
-    state = held["state"] if held["restored_from"] is None else f"restored from {held['restored_from']}"
-    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held["successor"] is not None else "")
+    state = held.get("state") if held.get("restored_from") is None else f"restored from {held['restored_from']}"
+    return f" · {state}" + (f' · succeeded by "{held["successor"]}"' if held.get("successor") is not None else "")
 
 
 def _brief_head(payload: dict[str, Any], verbose: bool) -> list[str]:
