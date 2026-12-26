@@ -13,7 +13,7 @@ Status: running
 | Piece | State | Branch | Commit |
 |---|---|---|---|
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
-| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `899a7ad3a` |
+| 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `e0d0b5a72` |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `f2222432` |
 | 3. Code of the gate | **refused by its judge**: ways past the gate, one crash, one slow reading; contract, tests and a fresh builder repair them | `--gate-repair` | |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `6aa39c0f` |
@@ -45,7 +45,7 @@ A withheld file's name inside a longer shown one stays a hit (E8), on her condit
 
 Under `redact`, an Address with a letter joined to it, `ADR-12a`, is not refused, and is listed before the file is written, with the question (E9).
 
-Where a withheld thing may stand in the text and a refusal would hit honest names, no refusal: a line in the list before the file is written, and a sentence in the record (E10, a rule for all that follow). First case: a shown `audit-log.md` beside a withheld `audit_log.md`.
+Where a withheld thing may stand in the text and a refusal would hit honest names, no refusal: a line in the list before the file is written, and a sentence in the record (E10, a rule for all that follow). First cases: a shown `audit-log.md` beside a withheld `audit_log.md`, and under `redact` the part of a withheld title before its `:`. Left as limits, since they would list too much: the same last name in two folders, and a path parted by a blank or a line break.
 
 Nothing is open.
 
