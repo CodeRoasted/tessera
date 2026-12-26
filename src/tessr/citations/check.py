@@ -3297,7 +3297,7 @@ class Placed:
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
                     left_out: Callable[[Registry, str], bool], placed: Placed | None = None,
-                    ahead: Mapping[str, str] = {}, remote: str = "") -> list[Diagnostic]:
+                    ahead: Mapping[str, tuple[str, str]] = {}, remote: str = "") -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
     rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
@@ -3311,7 +3311,7 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
     change, say) is no candidate once it lands, so its route ends at the landing: `tessr adopt` would refuse it
     (ADR-26.2.24.7). `ahead`, by Registry, is the one `next:` of every such finding of it while the change makes a
-    candidate of a file `HEAD` holds as none (`landed_ahead`). `remote`, the remote a commit's route lands on. Each message then says whether its `next:` adopts
+    candidate of a file `HEAD` holds as none, and what ends its `found` (`landed_ahead`). `remote`, the remote a commit's route lands on. Each message then says whether its `next:` adopts
     (`adoption_said`)."""
     named: dict[str, list[str]] = {}
     registries: dict[str, Registry] = {}
@@ -3339,7 +3339,8 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
             registry, member = flown[error.location]
             if registry.key in ahead:
-                error = adoption_said(replace(error, next=ahead[registry.key]))
+                route, left = ahead[registry.key]
+                error = adoption_said(replace(error, found=error.found + left, next=route))
             elif registry.key in routes and member in named[registry.key]:
                 error = adoption_said(replace(error, next=routes[registry.key]))
         out.append(error)
@@ -3365,8 +3366,9 @@ def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
 
 
 def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
-                 candidates: Iterable[tuple[Registry, str]]) -> dict[str, str]:
-    """By Registry, the `next:` of its unregistered `candidates` while its storage in flight makes a candidate of a file
+                 candidates: Iterable[tuple[Registry, str]]) -> dict[str, tuple[str, str]]:
+    """By Registry, the `next:` of its unregistered `candidates`, and what ends their `found`, the patterns that a `next:`
+    does not repeat (ADR-26.2.24.14), while its storage in flight makes a candidate of a file
     that `HEAD` (a commit's first parent) holds and that `HEAD`'s own configuration makes none (ADR-8.2): no restore
     leaves it out, no adoption precedes the landing, and a protected default branch refuses the tree that would land. It
     lands first the patterns that exclude those files, for a Ledger that has granted no number those alone that keep its
@@ -3393,7 +3395,7 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
             renames = " and of ".join(f"{file_in_next(member)}, whose place {in_next(place, 'another file')} takes,"
                                        for member, place in taken)
             out[key] = out_of_operation(where, f"{lands_as(where, f'the rename of {renames} alone')}, run tessr sync, "
-                                               "then make this change again")
+                                               "then make this change again"), ""
             continue
         held = judge(git, registry, None, beneath, index).candidates
         alone = [member for member in members if member in held and (own is None or member not in own.candidates)]
@@ -3408,13 +3410,13 @@ def landed_ahead(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
                       f"{file_in_next(registry.path)}")
             said, adopt = f"then write {them} back and adopt {them}", adoption(*alone)
             out[key] = out_of_operation(where, f"{_committed(where, change)}, {said}: {adopt}" if where.on_default else
-                                        land(change, where.remote, where.branch, adopt, said))
+                                        land(change, where.remote, where.branch, adopt, said)), ""
             continue
-        patterns = [detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone
-                    if in_next(registry.locator(member), "")]
-        said = f"the patterns {', '.join(patterns)}" if len(patterns) == len(alone) else "a pattern for each file named above,"
+        patterns = ", ".join(detect.toml_string(wildmatch.literal(registry.locator(member))) for member in alone)
+        plain = all(in_next(registry.locator(member), "") for member in alone)
+        said = f"the patterns {patterns}" if plain else "a pattern for each file named above,"
         out[key] = split_next(where, [(f"{said} added to registries.{key}.storage.exclude", frozenset()),
-                                      ("this change", frozenset())], {REGISTRIES_FILE: {}})
+                                      ("this change", frozenset())], {REGISTRIES_FILE: {}}), "" if plain else f"; the patterns: {patterns}"
     return out
 
 

@@ -39,7 +39,7 @@ from ..citations.citations import foreign_line
 from ..config.config import McpPolicy
 from ..documents import address as grammar
 from ..foundation import notes
-from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, operand, sent
+from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, literal, operand, sent
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from ..foundation.scope import SCOPE_NAME
 from .. import product_version
@@ -663,7 +663,8 @@ class KnowledgeService:
         if served is not None and len(served.parts) == 1:
             repository = served.parts[0].graph.stamp["identity"]["repository"]
         return fail("E-KB-READONLY", path, "this engine serves an imported knowledge base, which is read-only, and no "
-                    f"repository is here{judged}", "a clone of the repository", self.folder.as_posix(),
+                    f"repository is here{judged}", "a clone of the repository", self.folder.as_posix() + (
+                        f"; the repository: {literal(repository)}" if repository and not in_next(repository, "") else ""),
                     f"run the command in a clone of {in_next(repository, 'its repository')}" if repository
                     else "run the command in a clone of the part's repository; each part is named by: tessr status")
 

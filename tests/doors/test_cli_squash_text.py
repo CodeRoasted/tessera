@@ -14,7 +14,7 @@ import pytest
 
 from support.rewritten import CITING, DEC_1, KEEP, NOTES, STALE, UNHOOKED, anchor, kept, listing, moved
 from support.strangers import Bench, shown
-from support.world import write_lf
+from support.world import WAIT_SECONDS, write_lf
 
 HEADER = "Squashed commit of the following:\n"
 MOST = 32
@@ -221,7 +221,7 @@ def at_once(bench: Bench, argv: list[str], pipes: list) -> tuple[int, str]:
             with contextlib.suppress(OSError):  # no one reads this one
                 os.close(os.open(pipe, os.O_WRONLY | os.O_NONBLOCK))
         proc.kill()
-        proc.communicate()
+        proc.communicate(timeout=WAIT_SECONDS)
         raise AssertionError(f"{argv} still waited {AT_ONCE} s after it started") from None
     return proc.returncode, out.decode("utf-8")
 

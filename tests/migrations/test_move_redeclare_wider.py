@@ -193,15 +193,16 @@ def test_ac345_a_path_that_gives_the_place_of_an_entry_to_another_file_renames_t
 
 
 def test_ac345_a_pattern_escapes_the_wildmatch_characters_of_a_file_name(world):
-    """The patterns are read from the `next:` as the list they stand in, landed, and match the file they name."""
+    """A `next:` repeats no such name, so `found` ends with the patterns: read as the list they stand in, landed, they match
+    the file they name."""
     odd = "docs/other/[a-z].md"
     _, repo = landed(world, DEC, {ENTRY: FILES[ENTRY], odd: "# Odd\n\nNo record.\n"}, "docs/dec")
     widened(world, repo, "first")
     errors = assert_refused_alike(world, repo, [(UNREGISTERED, odd)])
-    before, _, rest = errors[0]["next"].partition("land the patterns ")
-    listed, _, after = rest.partition(" added to ")
-    assert before == "" and after == ("registries.dec.storage.exclude alone on main (merge or pull request), then this "
-                                      "change"), errors[0]["next"]
+    assert errors[0]["next"] == ("land a pattern for each file named above, added to registries.dec.storage.exclude alone on "
+                                 "main (merge or pull request), then this change")
+    _, told, listed = errors[0]["found"].partition("; the patterns: ")
+    assert told, errors[0]["found"]
     names = tomllib.loads(f"names = [{listed}]")["names"]
     assert len(names) == 1 and names != ["other/[a-z].md"], names
     world.git(repo, "commit", "-q", "--no-verify", "-m", "kept aside")
