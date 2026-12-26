@@ -3184,19 +3184,25 @@ class Service:
                 outcome["rewritten"] = {name: value for name, value in outcome["rewritten"].items() if value}
         return outcome
 
-    def rewritten(self, was: Sequence[str], word: str) -> dict[str, Any]:
+    def rewritten(self, was: Sequence[str], word: str, refresh: Refresh | None = None) -> dict[str, Any]:
         """`tessr system post-rewrite`, and `tessr system post-merge` for a squash (ADR-26.2.18): the findings that `HEAD`
         gets when it is told the old tips `was` of a rebase or an amend, `word`, and that `check --tree HEAD` does not
         give with the same code and the same `next:`; for a squash, those of the staged tree. Judged twice in the files
         the rewritten work changes, the one set a line of it can stand in. `judged`, whether the citations were read at
         all, `errors` then being that difference, else what stopped the reading; `once`, whether one of them stands
-        where no later check finds anything; `rewritten`, as `check` answers it."""
+        where no later check finds anything; `rewritten`, as `check` answers it. `refresh`, the hook's fetch, is made at
+        most once, where the reading stops for want of a Ledger alone and no fetch of this environment answers for it
+        (ADR-22.2.5)."""
         git = self.git
         told = told_by_hand(git, was, word)
         if told is None:
             raise fail("E-CLI-USAGE", "/v1/rewritten", "was names the old tips of the rebase, the amend or the squash",
                        '"was": one commit or more', "none", "send the head of each old commit git listed")
-        found, plain = self._apart(git, told, STAGED if told.squash else "HEAD")
+        label = STAGED if told.squash else "HEAD"
+        run = LazyFetch(refresh)
+        found, plain = run.reading(lambda: self._apart(git, told, label))
+        if plain is None and run.fetched is None and checking.only_asks_fetch(found.errors) and run.fetch() is not None:
+            found, plain = run.reading(lambda: self._apart(git, told, label))
         if plain is None:
             return {"judged": False, "errors": [error.to_json() for error in found.errors], "exit": found.exit}
         known = {(error.code, error.location, error.next) for error in plain.errors}

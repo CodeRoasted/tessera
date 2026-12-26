@@ -1916,7 +1916,7 @@ def _judged_rewrite(reached: Callable[[], Client], tips: list[str], word: str, c
     nothing could be judged, or no engine be reached, its refusal and, per old tip, `unchecked`, the line that names the
     command which asks again; the answer is then None."""
     try:
-        _, answer = reached().request("POST", "/v1/rewritten", {"was": tips, "rewrite": word})
+        _, answer = reached().request("POST", "/v1/rewritten", {"was": tips, "rewrite": word, **LAZY_FETCH})
         errors, code = answer["error"] if "error" in answer else answer["errors"], answer["exit"]
         judged = answer.get("judged") is True
     except (TesseraError, Uninstalled) as caught:
