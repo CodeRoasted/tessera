@@ -393,7 +393,10 @@ def _refuse_cache(place: str, way: Way, ends: Callable[[int], bool]) -> None:
 
 
 def made(way: Way) -> Folder:
-    """The folder that `way` leads to, each folder left on it made in the one above, open."""
+    """The folder that `way` leads to, each folder left on it made in the one above, open. None is made where a `..` is left:
+    to the system it leads nowhere, and once the name before it was made it would climb."""
+    if os.pardir in way.left:
+        raise OSError(errno.ENOENT, os.strerror(errno.ENOENT), way.path)
     at = way.at
     for name in way.left:
         at = _make_folder(at, name)

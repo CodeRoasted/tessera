@@ -5,14 +5,16 @@ refused convergence leaves the working tree and every ref unchanged."""
 
 from __future__ import annotations
 
+import posixpath
 import tomllib
 from functools import partial
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
-from ..config.template import NUMBERED, REFUSED, Outcome
+from ..config.config import (GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, check_storage_path, format_context,
+                             validate_documents)
+from ..config.template import NUMBERED, REFUSED, Outcome, oversized_component
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
 from ..foundation import ownfiles
@@ -1110,23 +1112,67 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
                   then: Callable[[str], str] | None = None) -> None:
     """Refuse a command that would write a document of the Registry `key` at `path`, its folder or a file of its rows,
     before it takes a number, where a link leads there (ADR-draft-32c1f8-13.2.6): out of the clone, as `ownfiles` says;
-    inside it, `E-CONVERGE-PATH`, its `next:` what `then` says of the true path, else that path declared."""
+    inside it, `E-CONVERGE-PATH`, its `next:` what `then` says of the true path, else that path declared, or, where the
+    configuration takes no such path, the link undone."""
     from ..config.detect import toml_string
 
     kind = "file" if is_file else "folder"
-    true = ownfiles.storage(git.worktree, path, kind)
-    if true is None:
+    met = _linked(git, key, path, kind)
+    if met is None:
         return
-    if then is not None:
-        action = then(true) if true.isprintable() else f"rename that {kind}, then run the command again"
+    true = met.true
+    if met.nested or not _declarable(git, state, key, true):
+        action = _unlinked(met, kind if met.link == path else "folder")
+    elif then is not None:
+        action = then(true)
     else:
         assert state is not None
         declared = (f"put {toml_string(true)} in place of {toml_string(path)} in the files of [{GLOBAL_KEY}]"
                     if state.names is not None and key == state.names.key
                     else f"set path = {toml_string(true)} in [registries.{key}.storage]")
-        action = f"{declared} of {REGISTRIES_FILE}, land that change on {state.default_branch}, then run the command again"
+        files = true if is_file else f"every file of {true}"
+        action = (f"{declared} of {REGISTRIES_FILE}, commit it with {files}, land that change on {state.default_branch}, "
+                  "then run the command again")
     raise fail("E-CONVERGE-PATH", key, f"a link leads to the {kind} that holds the registry's documents, and git lists no "
-               "file through one", f"a {kind} that no link leads to", f"{escaped(path)} leads to {escaped(true)}", action)
+               "file through one", f"a {kind} that no link leads to", f"{escaped(path)} leads to {escaped(true) or '.'}", action)
+
+
+def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:
+    """`allow_storage` for the folder of each of `paths`, documents of the Registry `key` that a command will write or move,
+    whose template can make one below the storage. No `path` declares that folder, so the link is to be undone. A name too
+    long for the system stands nowhere: the title's own refusal tells."""
+    for folder in dict.fromkeys(posixpath.dirname(path) for path in paths):
+        met = None if oversized_component(folder) else _linked(git, key, folder, "folder")
+        if met is not None:
+            raise fail("E-CONVERGE-PATH", key, "a link leads to the folder of a document of the registry, and git lists no "
+                       "file through one", "a folder that no link leads to",
+                       f"{escaped(folder)} leads to {escaped(met.true) or '.'}", _unlinked(met, "folder"))
+
+
+def _linked(git: Git, key: str, path: str, kind: str) -> ownfiles.Linked | None:
+    try:
+        return ownfiles.linked(git.worktree, path, kind)
+    except OSError as refusal:
+        raise fail("E-CONVERGE-PATH", key, f"the system does not say what stands at the {kind} of the registry's documents",
+                   f"a path that this account may look at, for {escaped(path)}", refusal.strerror or str(refusal),
+                   "fix the permissions or change the storage path") from refusal
+
+
+def _unlinked(met: ownfiles.Linked, kind: str) -> str:
+    return f"make {operand(met.link)} a {kind} of the clone, not a link, then run the command again"
+
+
+def _declarable(git: Git, state: DesiredState | None, key: str, path: str) -> bool:
+    """Whether the configuration takes `path` as where the Registry `key` keeps its documents: a path that it can hold and,
+    in the one of `state`, that no other Registry has."""
+    from ..config.detect import PATH_KEY, set_storage_key
+
+    if check_storage_path(path) is not None:
+        return False
+    if state is None or state.source is None or key not in state.registries:
+        return True
+    text = set_storage_key(state.source.decode("utf-8"), key, PATH_KEY, path)
+    return not validate_documents({REGISTRIES_FILE: text.encode("utf-8")}, format_context(git))[1]
 
 
 def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],

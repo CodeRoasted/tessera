@@ -1179,6 +1179,8 @@ def claim_next(claimed: str) -> str:
     return f"fetch the ledgers: {FETCH_NEXT}; if this notice stays, claim the number: {claimed}"
 
 
+SUBMODULE = "160000 "
+"""How the index's record of a submodule starts. `git mv` alone moves one: its `.gitmodules` and git directory name it too."""
 SYNC_WRITES = ("ledgers", "grants", "bound", "relinks", "landing", "acts", "moves", "removed", "deleted_lines", "rewrites", "days", "links", "stale")
 """The lists of a sync's plan each of whose items the apply writes."""
 
@@ -6283,7 +6285,8 @@ class Service:
 
     def _locator_refusal(self, reg: Registry):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
-        rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; an entry path equal to a tracked path of the
+        rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; a link on the way
+        to the entry's folder (`converge.allow_documents`); an entry path equal to a tracked path of the
         storage under full case folding and NFC, `E-MINT-EXISTS`."""
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
@@ -6293,6 +6296,10 @@ class Service:
             unnamed = _unportable_error(reg, path) or _misread_error(reg, path, number)
             if unnamed is not None:
                 return unnamed
+            try:
+                converge.allow_documents(self.git, reg.key, [path])
+            except TesseraError as refused:
+                return refused
             others = tracked.matching(path)
             if others:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
@@ -7561,6 +7568,8 @@ class Service:
         for key, numbers in passed.items():
             self._step_over(state.registries[key], allocator.runs(state.registries[key], heads[key], numbers))
         layout = _Layout(allocator, grants, known, consumed, finals, passed)
+        for grant, _, path in layout.drafted():
+            converge.allow_documents(self.git, grant.registry.key, [path])
         for key, items in grants.items():
             registry = state.registries[key]
             candidates = [grant.candidate for grant in items if grant.kind == movesfile.ADOPT]
@@ -7896,6 +7905,7 @@ class Service:
                             fresh: bool) -> None:
         """A draft file's final path, `_Layout.final_path`'s for `final`, refused before its registry's commit is
         pushed: a component over 255 bytes, or a rendered name that does not read back as `number` (`E-MINT-TITLE`), or
+        a link on the way to it (`converge.allow_documents`), which a number that another clone took can bring, or
         another file at it, or equal to it under case folding (`E-SYNC-CONFLICT`); nothing is granted in that registry.
         A file a stopped run left there is sync's own, unless this run grants the number (`fresh`)."""
         oversized = _oversized_error(path, f"; nothing of {grant.registry.key} is granted")
@@ -7905,6 +7915,7 @@ class Service:
                                  f"change the title in the first line of {grant.draft.path}, then sync again: tessr sync")
         if misread is not None:
             raise misread
+        converge.allow_documents(self.git, grant.registry.key, [path])
         others = [other for other in tree.folded(grant.registry.path).collisions(path) if other != grant.draft.path]
         if others:
             raise fail("E-SYNC-CONFLICT", path, f"a file equal to the final path of {grant.name}, {final}, under case "
@@ -9758,7 +9769,7 @@ class Service:
 
     def move(self, key: str, path: str | None, template: str | None, plan_only: bool) -> dict[str, Any]:
         """`tessr registry move <registry> [--path <path>] [--template <template>] [--plan]`: the working
-        tree's declaration of the registry is the source; without `--plan` it runs the moves with `git mv` and stages both
+        tree's declaration of the registry is the source; without `--plan` it moves the files (`_carry`) and stages both
         configuration files, never a commit and never a ledger write. Configuration files whose uncommitted changes
         are themselves a relocation (an earlier move of this change) are not dirty for it."""
         if path is None and template is None:
@@ -9804,13 +9815,15 @@ class Service:
         documents, diagnostics = validate_documents(rewritten, format_context(self.git))
         if diagnostics:
             raise TesseraError(diagnostics)
-        converge.allow_storage(self.git, None, key, target, registry.is_file, lambda true: " ".join(
+        converge.allow_storage(self.git, current, key, registry.path, registry.is_file)
+        converge.allow_storage(self.git, current, key, target, registry.is_file, lambda true: " ".join(
             ["tessr registry move", operand(key), "--path", operand(true),
              *(["--template", operand(template)] if template is not None else [])]))
         moved = state_from(documents, None, rewritten[REGISTRIES_FILE]).registries[key]
         tree, judgement = self._judged_in_worktree(state, registry)
-        tracked = sorted(record.decode("utf-8", "surrogateescape") for record in
-                         self.git.check("ls-files", "-z", "--", registry.path).stdout.split(b"\0") if record)
+        staged = {path: held for held, _, path in (record.decode("utf-8", "surrogateescape").partition("\t") for record in
+                  self.git.check("ls-files", "-s", "-z", "--", registry.path).stdout.split(b"\0") if record)}
+        tracked = sorted(staged)
         broken = [entry.entry_id for entry in judgement.entries.values() if entry.state == UNBOUND]
         unregistered = [member for member in judgement.unregistered if registry.is_file or member in tracked]
         if (broken or unregistered) and not unentered:
@@ -9826,6 +9839,7 @@ class Service:
             raise refused
         planned = [] if unentered else moving.moves(registry, tracked, target, moved.template if renamed else None,
                                                     entries)
+        converge.allow_documents(self.git, key, [path for move in planned for path in (move.source, move.target)])
         clashes = moving.duplicates(planned)
         if clashes:
             raise _occupied(clashes)
@@ -9864,10 +9878,7 @@ class Service:
         removed = registry.path if unentered and target != registry.path \
             and self._holds_no_file(Path(registry.path)) else None
         if not plan_only:
-            for move in planned:
-                ownfiles.make_folder(self.worktree, move.target.rpartition("/")[0])
-                self.git.check("mv", "--", move.source, move.target)
-                ownfiles.prune(self.worktree, move.source.rpartition("/")[0])
+            self._carry(planned, staged)
             if removed is not None:
                 self._remove_empty(Path(removed))
             for label in configs:
@@ -9885,6 +9896,32 @@ class Service:
                                                                *[path for path in edited if path not in moved_from]],
                               "staged": configs, "removed": removed,
                               "next": AGENTS_NEXT if not plan_only and self._stale_agents() else None}, dirty)
+
+    def _carry(self, planned: list[moving.Move], staged: dict[str, str]) -> None:
+        """Move the files `planned`, then tell the index, whose record of each, `staged`, goes to its new name as it is. A
+        step that fails puts back every file already moved."""
+        def carried(source: str, target: str, held: str) -> None:
+            if not held.startswith(SUBMODULE):
+                ownfiles.move(self.worktree, source, target)
+                return
+            ownfiles.make_folder(self.worktree, target.rpartition("/")[0])
+            self.git.check("mv", "--", source, target)
+            ownfiles.prune(self.worktree, source.rpartition("/")[0])
+
+        told = [(move, staged[move.source]) for move in planned if not staged[move.source].startswith(SUBMODULE)]
+        records = [f"0 {'0' * len(held.split()[1])}\t{move.source}\0" for move, held in told]
+        records += [f"{held}\t{move.target}\0" for move, held in told]
+        try:
+            for move in planned:
+                carried(move.source, move.target, staged[move.source])
+            if records:
+                self.git.check("update-index", "-z", "--index-info",
+                               input_bytes="".join(records).encode("utf-8", "surrogateescape"))
+        except BaseException:
+            for move in reversed(planned):
+                with contextlib.suppress(OSError, TesseraError):  # what never moved is not at its target
+                    carried(move.target, move.source, staged[move.source])
+            raise
 
     def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s

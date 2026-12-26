@@ -194,7 +194,7 @@ COMMANDS: dict[str, Runs] = {
     **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), Runs(REMOTE_REACH, IN_CLONE)),
     **dict.fromkeys(("--version", "add", "check-attr", "check-ignore", "check-ref-format", "config", "diff",
                      "diff-files", "diff-index", "for-each-ref", "gc", "grep", "hash-object", "init", "ls-files", "mv",
-                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-ref", "var"),
+                     "reflog", "rev-parse", "rm", "show-ref", "status", "symbolic-ref", "update-index", "update-ref", "var"),
                     Runs(CLONE_REACH, IN_CLONE)),
 }
 """Every git subcommand Tessera runs. One not declared here is refused before any process starts."""
