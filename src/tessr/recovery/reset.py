@@ -24,7 +24,7 @@ from ..citations.citations import citation_table, scan_bytes, token_pattern
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..config.template import NUMBERED
 from ..documents.rows import LOCATOR_MARK, FileRow
-from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.errors import Blank, TesseraError, command, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
@@ -533,7 +533,7 @@ class Reset:
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
             "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
-                     ([f"tessr adopt {operand(registry.path)} --plan"] if any(rows[number].locator
+                     ([command("tessr adopt", [registry.path], "--plan")] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
             "steps": self._steps(registry, documents,
@@ -662,8 +662,8 @@ class Reset:
             else:
                 outcome = registry.template.parse(registry.locator(document.path))
                 if outcome.kind == NUMBERED and outcome.number == document.number:
-                    steps.append(((place, 0), {"path": document.path, "rename": f"git mv {operand(document.path)} "
-                                                                                "<a name stating no number>"}))
+                    steps.append(((place, 0), {"path": document.path, "rename": command(
+                        "git mv", [document.path, Blank("<a name stating no number>")])}))
                 lines = None
             if document.data is None:
                 continue

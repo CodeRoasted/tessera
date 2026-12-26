@@ -3557,7 +3557,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if not payload["diff"]:
             return "nothing to move"
         lines = [payload["diff"].rstrip("\n")]
-        lines.extend([worded(f"git mv {operand(move['from'])} {operand(move['to'])}") for move in payload["moves"]]
+        lines.extend([worded(suggested("git mv", [move["from"], move["to"]])) for move in payload["moves"]]
                      or ["no file to move"])
         lines.extend(f"pattern {item['list']} {item['pattern']} no longer matches {item['from']} -> {item['to']}"
                      for item in payload["patterns"])

@@ -61,9 +61,9 @@ from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Diagnostic, TesseraError, cause_of,
-                                 branch_in_next, fail, file_in_next, from_folder, in_next, literal, name_in_next, operand, quoted,
-                                 sent, visible)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, Blank, Diagnostic, TesseraError,
+                                 branch_in_next, cause_of, fail, file_in_next, file_operand, from_folder, in_next,
+                                 literal, name_in_next, operand, valued, quoted, sent, visible)
 from ..foundation.errors import command as suggested
 from ..foundation import gitio, landing as landings, wire
 from ..foundation import objectview, ownfiles
@@ -1878,7 +1878,7 @@ class _Landings:
                           {registry.key: {number}})
         if granted in found.stated[number]:
             return f"if it is a record written by hand, {entry} is its number: {brought(f'tessr resolve {entry}')}"
-        relink = f"tessr relink {entry} {operand(self._landed_at(registry, found, number))} --now"
+        relink = suggested("tessr relink", [entry, self._landed_at(registry, found, number)], "--now")
         return f"if it is a record written by hand, give it its number: {brought(relink)}"
 
 
@@ -5712,12 +5712,12 @@ class Service:
         home = reg.path
         if len(folders) == 1 and len(outside) == len(files):
             home = folders.pop()
-            steps = [f"tessr registry move {operand(reg.key)} --path {operand(home)}"]
+            steps = [f"tessr registry move {operand(reg.key)} {valued('--path', home)}"]
         else:
             indexed = self.git.indexed(outside) if outside else set()
             move = "git mv" if all(path in indexed for path in outside) else "mv"
-            steps = [f"mkdir -p {operand(reg.path)} && {move} {' '.join(operand(path) for path in outside)} "
-                     f"{operand(reg.path)}/"] if outside else []
+            steps = [f"{suggested('mkdir -p', [reg.path])} && "
+                     f"{suggested(move, [*outside, Blank(f'{operand(reg.path)}/')])}"] if outside else []
         steps.append(f"tessr setup detect {operand(reg.key)}")
         if home == ROOT:
             indexed = self.git.indexed(files)
@@ -6311,7 +6311,7 @@ class Service:
                 refused[index] = fail("E-MINT-EXISTS", path, f"a file is already at the path of {reg.entry_id(number)}, "
                                       "the number this mint expects; nothing is granted", "no file at the entry path",
                                       "an existing file",
-                                      f"if it is a document of yours: tessr adopt {operand(path)} --plan; if it is not: "
+                                      f"if it is a document of yours: {suggested('tessr adopt', [path], '--plan')}; if it is not: "
                                       "move it away, then mint again")
                 continue
             number = next(numbers)
@@ -8814,7 +8814,7 @@ class Service:
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         heads = self._as_drafted(state, self._view(state), tree)
         former = resolution.former_refusal(state, entry_id, "relink", lambda: drafts.granted_all(state, heads),
-                                           f" {operand(path)}")
+                                           f" {file_operand(path)}")
         if former is not None:
             raise former
         registry, number = self._entry(state, entry_id)
@@ -8874,7 +8874,7 @@ class Service:
         row = head.row(number) if head is not None else None
         if row is not None and converge.landed_instead(self.git, self.index, state, registry, row, path):
             return STOP_PLAN
-        return f"tessr relink {operand(entry_id)} {operand(path)}"
+        return suggested("tessr relink", [entry_id, path])
 
     def _relink_bound(self, state: DesiredState, registry: Registry, head: ledger.LedgerHead | None, number: int,
                       path: str) -> None:
@@ -8892,8 +8892,8 @@ class Service:
         raise fail("E-RELINK-BOUND", identifier, f"{state.default_ref} binds {identifier} at {at}, so a locator "
                    "recorded now would leave it pending there", f"an Entry {state.default_ref} binds at no file, or "
                    "the relink drafted", f"{identifier} bound at {at}",
-                   f"relink it without --now, and land its line with the move: tessr relink {identifier} "
-                   f"{operand(path)}")
+                   f"relink it without --now, and land its line with the move: "
+                   f"{suggested('tessr relink', [identifier, path])}")
 
     def retire(self, entry_id: str, reason: str, by: str | None = None, release: bool = False,
                plan_only: bool = False, force: bool = False, now: bool = False) -> dict[str, Any]:
@@ -11706,8 +11706,8 @@ class Service:
         expected = (f"a table whose header holds the cell {column}" if column is not None
                     else "a first table whose header holds the cell Name or Term")
         raise fail("E-DECLARE-PATH", path, "the file holds no column that names the global registry's rows", expected,
-                   held, f"if a table there names its rows in another column: tessr setup declare {operand(path)} --global "
-                   f"--column <header>; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
+                   held, f"if a table there names its rows in another column: "
+                   f"{suggested('tessr setup declare', [path], '--global', '--column <header>')}; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
                    f"to {file_in_next(path)}")
 
     def _declare_debt(self, text: str, table: str, key: str, path: str, rerun: str, typed: str, plan_only: bool,
@@ -11759,10 +11759,10 @@ class Service:
                     chosen.setdefault(unit.unit, answer)
         left = [unit for unit in units if unit.unit not in chosen and not owed.covered(unit, answered.patterns())]
         if left and answers is None and not plan_only:
-            defaults = " ".join(f"--debt {operand(unit.unit)}" for unit in left)
-            given = "".join(f" --{answer} {operand(name)}" for answer in ("debt", "fix")
+            defaults = " ".join(valued("--debt", unit.unit) for unit in left)
+            given = "".join(f" {valued(f'--{answer}', name)}" for answer in ("debt", "fix")
                             for name in outcomes.get(answer, []))
-            given += "".join(f" --{answer} {operand(pattern)}" for answer in ("history", "exclude")
+            given += "".join(f" {valued(f'--{answer}', pattern)}" for answer in ("history", "exclude")
                              for pattern in outcomes.get(answer, []))
             route = (f"to answer at a terminal: {rerun}{given}; to answer in writing, read the findings it brings: "
                      f"{rerun}{given} --plan, then answer each folder: {rerun}{given} {defaults}")
@@ -11942,7 +11942,7 @@ class Service:
                                        None if prefix in taken.prefixes else prefix, title)
         raise _single([Diagnostic("E-DECLARE-TAKEN", f"registries.{key}", f"the {part} {value} is taken: {why}",
                                   f"a {part} no registry declares and no ledger records", f'"{value}"',
-                                  f"tessr registry move {operand(move)} --path {operand(path)}" if move is not None
+                                  f"tessr registry move {operand(move)} {valued('--path', path)}" if move is not None
                                   else f"choose another {part}, {FOR_GOOD[part]} once its ledger exists: {suggestion}")
                        for part, value, (why, _) in held])
 

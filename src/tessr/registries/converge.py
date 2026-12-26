@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail
 from ..foundation.gitio import Git, overlaid, stripped
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
@@ -95,8 +95,8 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         second = sorted(duplicates.items())[0][1][1]
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
-                                 "if both are records, rename one to a name stating no number: git mv "
-                                 f"{operand(second)} <new path>; if one is not: exclude it in "
+                                 "if both are records, rename one to a name stating no number: "
+                                 f"{command('git mv', [second, Blank('<new path>')])}; if one is not: exclude it in "
                                  f"registries.{registry.key}.storage.exclude"))
     if errors:
         raise TesseraError(errors if len(errors) > 1 else errors[0])

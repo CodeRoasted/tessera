@@ -18,7 +18,7 @@ from typing import Any, Callable
 from ..config.config import DesiredState, Registry
 from ..documents.rows import LOCATOR_MARK
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, fail, file_in_next, literal, operand
+from ..foundation.errors import Diagnostic, command, fail, file_in_next, literal
 from ..foundation.gitio import Git
 from ..registries import drafts, ledger
 from ..registries import moves as moving
@@ -292,7 +292,7 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
         key = entry.row.locator[len(LOCATOR_MARK):]
         if key == entry.entry_id:
             return f"rewrite each citation of {entry.entry_id} by hand, or remove it"
-        return (f"adopt the row: tessr adopt {operand(f'{registry.path}#{key}')} --plan; then, once adopted, rewrite its citations "
+        return (f"adopt the row: {command('tessr adopt', [f'{registry.path}#{key}'], '--plan')}; then, once adopted, rewrite its citations "
                 f"to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")
     return (f"adopt the file of {file_in_next(_last_document(registry, entry))}: tessr adopt <that file> --plan; then, once adopted, "
             f"rewrite its citations to the id it gives: tessr fix renumber {entry.entry_id}=<the id it gives> --plan")

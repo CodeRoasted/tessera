@@ -1508,13 +1508,29 @@ def operand(word: str) -> str:
     return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
 
 
+def file_operand(path: str) -> str:
+    """The file or the folder `path`, from the root, as an operand that no command reads as an option, in a line whose options
+    others add after it: `tessr` reads `./-x.md` as that file. Any other line is `command`'s."""
+    path = as_written(path)
+    return operand(f"./{path}" if path.startswith("-") else path)
+
+
+class Blank(str):
+    """An operand of a `command` as it is printed: a placeholder that the reader fills in, or words already quoted."""
+
+
 def command(verb: str, operands: Iterable[str], *options: str) -> str:
     """`verb` run on `operands`, then `options`; the options first and the operands after `--` where one starts with
-    `-`, which `tessr` else reads as an option."""
-    named = list(operands)
-    words = [operand(word) for word in named]
-    return " ".join([verb, *options, "--", *words] if any(word.startswith("-") for word in named) else
-                    [verb, *words, *options])
+    `-`, which `tessr`, `git mv` or `mv` else reads as an option."""
+    named = [as_written(word) for word in operands]
+    words = [word if isinstance(word, Blank) else operand(word) for word in named]
+    dashed = any((word.lstrip("\"'") if isinstance(word, Blank) else word).startswith("-") for word in named)
+    return " ".join([verb, *options, "--", *words] if dashed else [verb, *words, *options])
+
+
+def valued(name: str, value: str) -> str:
+    """The option `name` with its `value`, joined to it where it starts with `-`, which is else read as another option."""
+    return f"{name}={operand(value)}" if as_written(value).startswith("-") else f"{name} {operand(value)}"
 
 
 def quoted(word: str) -> str:
