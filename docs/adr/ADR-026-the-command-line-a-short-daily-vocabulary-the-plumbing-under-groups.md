@@ -3099,7 +3099,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 - **A named choice.** A `next:` names two actions only for a code of the table below. A code enters it through this
   section, when both hold: no input the engine reads says which action the writer means; and neither action is the
   one the order above selects, so a default would be a guess. Its form is two actions, each after its condition, `if <condition>, <action>; if <condition>, <action>`, or
-  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4).
+  `to <end>, <action>; to <end>, <action>`, and `tessr fix` plans no rewrite for it (UG-8.4). A condition that would
+  quote a text that is not plain takes the words of section 2.24.14 in its place.
 
   | Code | The two actions | Why two |
   |---|---|---|
@@ -3998,6 +3999,78 @@ Decided on 2026-12-01, built on 2026-12-02. Each was met in a run in a throwaway
   and the plan `the horizon <sha12> would free no number`; every plan ends `would write the working-tree configuration`
   (section 2.24.9). **What breaks if this is wrong:** a plan that prints nothing reads as a command that did not run.
 
+#### 2.24.14. What somebody else wrote is no word of a command, nor of ours
+
+An agent does what a `next:` says, and reads it in haste. These rules hold for a `next:` of every kind, a shape's
+included, for every line of a finding, a refusal or a notice, and for what a door says at its start: the MCP
+instructions, the session's start and the header of the Prompt hint, which hold no text but as a `next:` does. The text
+is one that Tessera did not write: a title, the name of a file, a folder or a branch, a key or a value of a TOML file, a
+declared name, or the words of a commit. An item of the Prompt hint keeps the form of ADR-22.2, and a double quote
+inside its title is printed as a single one.
+
+- **In a command**, such a text stands only as an operand, quoted so that a shell reads it as one argument, one that
+  begins with `=` or `~` too. The program reads it as that name, never as an option or a pattern (ADR-29.2.4). Where git
+  reads patterns, section 2.24.2 gives its form. Elsewhere, where one begins with `-`, the operands stand last, after
+  the options and `--`: `tessr adopt --plan -- -a.md`.
+- **In the rest of a `next:`, it stands only where it is plain.** A plain title has 80 code points at most. Any other
+  text is plain whatever its length. Both hold nothing but:
+  - letters and digits of any script (Unicode's Lu, Ll, Lt, Lo and Nd), two modifier letters that Japanese writes, `ー`
+    (U+30FC) and `々` (U+3005), and the marks that follow a letter, three at most on one, less each character that
+    Unicode calls default-ignorable, which can be blank or unseen;
+  - the ASCII space, and `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`, with no `''`, no `&&`, and no colon
+    before a space or at the end.
+- **A plain text of one word**, of letters, digits, `-`, `_`, `.` and `/` alone, stands there bare. Any other plain
+  text, a title and a declared name stand between double quotes. The line and the column of a place follow, as in
+  `"my notes.md":3:1`. A TOML string that a line gives is written whole, its quotes included. The name of a field that
+  the author writes stands between its own marks, `**Done when:**`.
+- **A text that is not plain** stands in the message or in `found` alone, and the `next:` says which one is meant:
+
+  | In place of | The `next:` says |
+  |---|---|
+  | `if you meant "<old title>"` | `if you meant what <address> cited before` |
+  | `if you meant "<new title>"` | `if you meant what <address> cites now` |
+  | `<address> being "<new title>" now` | `<address> being what it cites now` |
+  | `if it meant "<title>"` | `if it meant what <address> holds there` |
+  | `if it is <id>, "<title>"` | `if it is <id>` |
+  | `if it means "<title>"` | `if it means the document of <id>` |
+  | the name of a file, a folder, a branch or a key | `the file named above`, `the folder named above`, `the branch named above`, `the key named above` |
+  | a declared name | `the name above` |
+  | the syntax of a label, in `write the label as "<syntax>" (<shape>)` | `the syntax named above` |
+  | a file-name template, in `rename it as <template> names a record` | `its registry's file_name` |
+  | an argument of the command | `what was typed` |
+  | a TOML string | `"<what it is>"` |
+  | any other text | `the <what it is> named above` |
+
+  Where neither held the text, `found` ends with it: `; <address> cited "<old title>" before`, then `; <address> cites
+  "<new title>" now`, or `; <id> was granted as "<title>"`.
+- **Between double quotes, outside a `next:`**, a text has a backslash before each double quote and each backslash that
+  it holds. A line that the reader is told to write, such as the first line of a file, is given as he must write it,
+  and the title under `did you mean:` as it is, alone on its line: its own quotes end nothing there.
+- **An answer's text stands on one line**, a line feed in it escaped, but for a text whose lines are Tessera's or a
+  document's own: a diff, a passage, a question with its choices.
+- **A character that can act on the reader's screen is escaped**: a control character, a format character, a separator
+  of lines or paragraphs (Unicode's Cc, Cf, Zl and Zp), and a byte that is no UTF-8. Each is written as a refusal writes
+  it in the name of a ref: `\n`, `\x1b`, `\x9b`, `\u2028`, and `\udc9b` for the byte 0x9B. Any other is printed as it
+  is, a no-break space among them.
+- **No command holds a name so escaped**, since it names no file. The whole `next:` is then `rename what is written
+  above with an escape, then run the command again`. For a ref, ADR-29.2.4 holds. The `next:` is judged on the name
+  itself, before anything escapes it.
+- **The annotation of the CI Action** escapes the same characters in the same way, in its message and its properties,
+  and no byte of a name makes it fail.
+- **Two things are printed as they are written**: the text of a document that a command is asked for, as by `brief`, and
+  `--json`, which has JSON's own escapes. JSON holds no byte that is no UTF-8: 0x9B is `\udc9b` there, and is read back
+  as that code point.
+- **One set of helpers writes each value of a `next:`.** A test reads the source, and refuses a value that passes
+  through none of them, but for a short list of exemptions, each with its reason.
+- **Why a list of what is plain, and not of what is refused.** Too many characters look like a quote, a colon or a
+  space, and nobody lists them all. This list does not close them all either: a letter of some script can look like one.
+  So what bounds a plain text is its quotes, or that it is one word, and the words around it, which are ours.
+- **Rejected:** every title repeated, its double quotes escaped, since a reader in haste takes what follows an escaped
+  quote for words of ours; no title repeated, since the two titles tell the author which line to take, and most are
+  plain; and a file named by its escape in a command, since `git diff` prints nothing for a name that no file has, which
+  reads as no difference.
+- **What breaks if this is wrong.** An agent runs, as Tessera's advice, a command that somebody wrote in a title.
+
 ### 2.25. Debt: what `init` and `setup declare` ask, and what `check` and `status` print
 
 Built (RUL-168, RUL-169), but for the adoption counts' cache of section 2.25.6, measured first. Whether findings older than an adoption stop a commit (RUL-167.7) is decided:
@@ -4750,6 +4823,7 @@ which change only where their output is quoted.
 - AC-377 — tessr setup agents asks before it adds its block to a file the project holds, and every answer has a written form
 - AC-385 — The wording of a refusal says one thing, and names the template, the tree, the list and the column it means
 - AC-39 — Error shape
+- AC-draft-f3c4e1-1 — What git keeps of a stranger's branch is no part of a command, hides no line and stops no check
 - AC-219 — The fetch for a number above the Ledger view
 - AC-248 — setup detect writes the Document form and the shape through the statement reader
 - AC-265 — tessr status prints its head, a padded registries table with titles, and short notices
