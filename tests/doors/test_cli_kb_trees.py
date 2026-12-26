@@ -151,17 +151,19 @@ def test_an_engine_that_read_a_link_while_git_gave_no_tree_does_not_answer_once_
 
 @pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0,
                     reason="no folder is closed to root, nor on Windows")
-def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refused(tree):
+@pytest.mark.parametrize("above", ["..", "../../.."], ids=["a-folder-of-the-tree", "the-tree-itself"])
+def test_a_link_met_from_a_folder_whose_folders_above_are_closed_is_still_refused(tree, above):
     # refs: AC-draft-32c1f8-15
-    """The shell entered the folder, and the one above, which stands in the tree, was closed since."""
+    """The shell entered the folder, and one above was closed since: the tree's own top hides then whether it is one."""
     closed = tree.path / "docs/closed"
     (closed / "w").mkdir(parents=True)
     os.symlink(tree.private(OUTSIDE) / FILE, closed / "w" / FILE)
     tree.commit()
     try:
-        done = run_bounded(["sh", "-c", 'cd docs/closed/w && chmod 0 .. && exec "$@"', "sh", sys.executable, "-m", "tessr",
+        done = run_bounded(["sh", "-c", f'cd docs/closed/w && chmod 0 {above} && exec "$@"', "sh", sys.executable, "-m", "tessr",
                             "kb", "text", FILE], cwd=tree.path, env=tree.world.env, capture_output=True, encoding="utf-8")
     finally:
+        tree.path.chmod(0o755)
         closed.chmod(0o755)
     tree.said.append(done.stdout + done.stderr)
     assert done.returncode != 0 and "error[E-" in done.stderr, done
@@ -195,6 +197,17 @@ def test_a_way_that_goes_up_again_is_still_in_the_tree(tree):
         refused(tree.run("kb", "verify", str(tree.path / up / FILE)), FILE)
         refused(tree.run("kb", "merge", f"{up}/linked", "--out", "m.kb.zip"), "linked")
         refused(tree.run("brief", "ADR-1", named=f"{up}/linked"), "linked")
+    tree.silent()
+
+
+def test_a_name_given_in_a_folder_below_the_top_of_the_tree_is_still_in_the_tree(tree):
+    # refs: AC-draft-32c1f8-15
+    private, below = tree.private(OUTSIDE), tree.path / "docs/deep"
+    tree.link(f"docs/deep/{FILE}", private / FILE)
+    sound = tree.files.put(tree.world.root / "sound", OURS)
+    tree.commit()
+    for command in (("text",), ("verify",), ("import", "--kb", str(sound))):
+        refused(tree.run("kb", *command, FILE, cwd=below), FILE)
     tree.silent()
 
 
