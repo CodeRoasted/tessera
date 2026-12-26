@@ -143,8 +143,12 @@ What is not listed is open. T: run in a throwaway repository at main 9fdc7dc7. C
 1. **Piece 7 lands first, alone (H28)**: `--next-lines`. Not ready: its judge, then the commits grouped, one whole run,
    its own page, and a line here for the pull request that the Product Owner opens.
 2. The rest (A7, A8: two subagents at most, nothing drawn again): `--join-3` (be4c9139) holds pieces 2, 4 and 5, the
-   limit on lists and main d0713eb1. Half of the tests that main changed ran there: 1,313 passed, and five failures and
-   one error are left, all of them on `--join-2` before piece 5 too: `test_check_damaged_twice` (1),
-   `test_cli_next_paste` (2), `test_cli_init_asks` (2), `test_cli_next_from_any_folder` (the error; on main too). They
-   have no owner yet. To do: those, piece 6, a judge for what changed since the verdicts, the commits grouped, one whole
-   run, the owner's page.
+   limit on lists and main d0713eb1. Half of the tests that main changed ran there: 1,313 passed. Still red:
+   - `test_cli_init_asks` (2) and `test_check_damaged_twice` (1): red on main 51d66bde too in this container, whose limit
+     is 1,024 open files; the whole run on GitHub must show them green. `test_cli_next_from_any_folder`: an error that
+     its builder saw on main too;
+   - `test_cli_next_paste` (2): green on main. The two messages that they name are main's, unchanged, and are printed
+     from another file than they say: the scan of the source reads a changed line of `drafted.py` wrongly. To repair in
+     the scan or in that line.
+   To do: those two, piece 6, a judge for what changed since the verdicts, the commits grouped, one whole run, the
+   owner's page.
