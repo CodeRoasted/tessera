@@ -856,11 +856,12 @@ def ask_to_stop(client: Client) -> bytes | None:
 LEDGER_NOTICE = "tessr: notice[ledger]: "
 """The notices of a missing Ledger (AC-2), each printed by its own commands (`LEDGER_SAID`)."""
 LEDGER_SAID = {
-    "init": re.compile(r"tessr: notice\[ledger\]: refs/tessera/alloc/\S+: "),
+    "init": re.compile(r"tessr: notice\[ledger\]: (?:refs/tessera/alloc/\S+|\S.* at [0-9a-f]{12}): "),
     "converge": re.compile(r"tessr: notice\[ledger\]: \S+: a new ledger, though "),
     "read": re.compile(r"tessr: notice\[ledger\]: \S+: (?:\S+ holds|this clone holds) no ledger of \S+, though \S+ landed "),
 }
-"""`tessr init` prints the refusal of a missing Ledger and goes on; `tessr setup converge --new-ledger` says that it
+"""`tessr init` prints the refusal of a missing Ledger, or of an older version of a file that may state a number, at its
+path and commit, and goes on; `tessr setup converge --new-ledger` says that it
 created one despite ADR-2.2's evidence; `tessr check`, the commit hook and `tessr status` say that they judged without
 one (AC-460)."""
 PASSED_OVER = re.compile(r"tessr: notice\[ledger\]: \S+: \S+(?: to \S+)? (?:is|are) passed over: [0-9a-f]{12}, a ledger head "
