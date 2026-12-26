@@ -1154,10 +1154,10 @@ def _check_pairs(pairs: list[tuple[str, str]]) -> None:
         if source == target:
             raise fail("E-CLI-USAGE", source, "a pair to the same address renumbers nothing",
                        "a <to> other than <from>", f"{source}={target}",
-                       f"if the section at {source} is the same section renamed: tessr fix confirm {source}")
+                       f"if the section at {in_next(source, '<from>')} is the same section renamed: tessr fix confirm {operand(source)}")
         if source in seen:
             raise fail("E-CLI-USAGE", source, "two pairs name one <from>", "one pair per <from>", source,
-                       f"keep the one pair that says where {source} went")
+                       f"keep the one pair that says where {in_next(source, '<from>')} went")
         seen.add(source)
 
 
@@ -12703,7 +12703,7 @@ class Service:
         if landed.returncode not in (0, 1):
             raise fail("E-GIT", "git diff", "comparing the default branch's files with HEAD's failed",
                        "exit status 0 or 1", f"exit status {landed.returncode}: {landed.text.strip()}",
-                       f"check that {state.default_ref} and HEAD exist in this clone")
+                       f"check that {in_next(state.default_ref, 'the default branch')} and HEAD exist in this clone")
         return self._named_next(state, [], AGENTS_COMMIT, landed=landed.returncode == 0, held="them")
 
     def _named_next(self, state: DesiredState, pending: list[str], message: str, landed: bool,

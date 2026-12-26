@@ -36,7 +36,7 @@ from ..documents import address as grammar
 from ..documents.markdown import SourceLine
 from ..documents.passages import Passage, Weights, terms, text_of
 from ..documents.shapes import ADDRESSES, DATE, ENUM, GRANTED, HEADINGS_CLOSED, TEXT, is_date
-from ..foundation.errors import TesseraError, fail, operand, sent
+from ..foundation.errors import TesseraError, fail, in_next, listed_in_next, operand, sent
 from ..foundation.pattern import DIALECT, SIZE_MAX, Pattern, PatternError, compiled
 from ..foundation.scope import SCOPE_NAME
 from ..foundation.slug import nfc, slug
@@ -181,11 +181,17 @@ def _no_registry(rows: list[dict[str, Any]], message: str, found: str, path: boo
                     f"search code and undeclared files with grep; for a registry, {named}" if path else named)
 
 
-def _field_text(rule: dict[str, Any]) -> str:
-    """A declared field as a refusal names it: its name, its kind, then its values or the registries it cites."""
-    said = f"{rule['name']} ({rule['value']}"
+def _declared(text: str) -> str:
+    """A field's name or value in the words of a `next:`."""
+    return in_next(text, "<one named above>", str)
+
+
+def _field_text(rule: dict[str, Any], name: Callable[[str], str] = str) -> str:
+    """A declared field as a refusal names it: its name, its kind, then its values or the registries it cites; each name and
+    value as `name` writes it."""
+    said = f"{name(rule['name'])} ({rule['value']}"
     if rule["values"]:
-        said += f": {', '.join(rule['values'])}"
+        said += f": {', '.join(map(name, rule['values']))}"
     if rule["cites"]:
         said += f", cites {', '.join(rule['cites'])}"
     return said + ")"
@@ -323,14 +329,15 @@ def _predicate(text: str, row: dict[str, Any], rows: list[dict[str, Any]], scope
         if not asked:
             raise where()
         spelled = next((name for name in names if name.lower() == asked.lower()), None)
-        declared = "; ".join([*(_field_text(rule) for rule in rules.values()), "state", "superseded-by"])
+        declared, typed = ("; ".join([*(_field_text(rule, name) for rule in rules.values()), "state", "superseded-by"])
+                           for name in (str, _declared))
         if spelled is not None:
-            next_action = f"write the name as declared: {spelled}"
+            next_action = f"write the name as declared: {_declared(spelled)}"
         elif not rules:
             next_action = (f"{key} declares no field, so a predicate reads state or superseded-by alone; to propose a "
                            f"shape from what its documents hold: tessr setup detect {operand(key)} --shape --plan")
         else:
-            next_action = f"write a predicate on a declared name: {declared}"
+            next_action = f"write a predicate on a declared name: {typed}"
         raise _refused("E-FIND-FIELD", f"{key} declares no field {asked}", f"one of {declared}", sent(asked),
                        next_action)
     rest = body[len(name):].strip()
@@ -402,9 +409,9 @@ def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any],
            rule: dict[str, Any] | None) -> Any:
     """A predicate's value, checked against the declaration: one outside a declared enum, no date, an Address of a
     Registry the field's `cites` does not list, or no state, is refused `E-FIND-VALUE`, naming the declared values."""
-    def refusal(expected: str) -> TesseraError:
+    def refusal(expected: str, typed: str | None = None) -> TesseraError:
         return _refused("E-FIND-VALUE", f"{name} takes no value {value}", expected, sent(value),
-                        f"write the value as {expected}")
+                        f"write the value as {typed or expected}")
 
     if operator in MATCHING:
         return _pattern(value, f"--where {name} {operator}")
@@ -413,7 +420,7 @@ def _value(name: str, kind: str, operator: str, value: str, row: dict[str, Any],
         expected = f"one of {', '.join(allowed)}"
         asked = tuple(piece.strip() for piece in value.split(",")) if operator == MEMBERSHIP else (value,)
         if any(piece not in allowed for piece in asked):
-            raise refusal(expected)
+            raise refusal(expected, f"one of {', '.join(map(_declared, allowed))}")
         return asked if operator == MEMBERSHIP else value
     if kind in (DATE, GRANTED):
         if not is_date(value):
@@ -566,11 +573,11 @@ def _sections(asked: list[str], row: dict[str, Any], slugs: str) -> tuple[Sectio
             out.append(Section(selector, titles[selector]) if label is None else Section(label, None))
             continue
         if declared["headings"] == HEADINGS_CLOSED and selector.split(".", 1)[0] not in firsts:
-            named = ", ".join(" ".join(part for part in (rule["label"], rule["title"]) if part is not None)
-                              for rule in rules)
+            sections = [" ".join(part for part in (rule["label"], rule["title"]) if part is not None) for rule in rules]
+            named = ", ".join(sections)
             raise _refused("E-FIND-SECTION", f"{row['registry']} declares no section {selector}",
                            f"one of its declared sections, since its headings are closed: {named}", sent(selector),
-                           f"write --section with a declared section: {named}")
+                           f"write --section with a declared section: {listed_in_next(sections, 'section', str)}")
         out.append(Section(selector, None))
     return tuple(out)
 

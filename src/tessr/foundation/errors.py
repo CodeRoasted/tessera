@@ -1671,6 +1671,11 @@ def file_in_next(path: str, form: Callable[[str], str] | None = None) -> str:
     return in_next(path, "the file named above", form)
 
 
+def key_in_next(key: str) -> str:
+    """A key of a TOML file, inside the name of a table or of a key."""
+    return in_next(key, "<the key named above>")
+
+
 def files_in_next(paths: Iterable[str]) -> str:
     return listed_in_next(paths, "file", operand)
 

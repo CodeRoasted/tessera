@@ -1427,7 +1427,7 @@ def behind_relocation(git: Git, state: DesiredState, tree: Tree, keys: list[str]
     before, judged = _storage(plain_config(git, shared)), _storage(documents)
     if any(before.get(key) != judged.get(key) for key in keys):
         return None
-    return (f"this branch is behind {state.default_ref}, which relocated the storage of {', '.join(keys)}: merge it "
+    return (f"this branch is behind {in_next(state.default_ref, 'the default branch')}, which relocated the storage of {', '.join(keys)}: merge it "
             f"first: git merge {operand(state.default_ref)}")
 
 

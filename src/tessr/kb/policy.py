@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .refusal import refused as kb_refused
-from ..foundation.errors import TesseraError, literal
+from ..foundation.errors import TesseraError, in_next, key_in_next, literal, name_in_next, quoted
 
 SCHEMA = 1
 POLICIES = ("block", "remove", "allow", "redact")
@@ -99,7 +99,7 @@ def load(data: bytes, where: str, name: str) -> View:
     unknown = sorted(set(document) - {"schema", "views"})
     if unknown:
         raise kb_refused("E-KB-POLICY", where, f"the policy file declares an unknown key: {unknown[0]}",
-                         "schema and views", unknown[0], f"remove {unknown[0]} from {where}")
+                         "schema and views", unknown[0], f"remove {in_next(unknown[0], 'the key named above')} from {where}")
     if document.get("schema") != SCHEMA:
         raise kb_refused("E-KB-POLICY", where, "the policy file's schema is not the one this tessr reads",
                          f"schema = {SCHEMA}", found(document.get("schema")), f"write schema = {SCHEMA}")
@@ -107,7 +107,7 @@ def load(data: bytes, where: str, name: str) -> View:
     if not isinstance(views, dict) or not isinstance(views.get(name), dict):
         declared = sorted(views) if isinstance(views, dict) else []
         raise kb_refused("E-KB-POLICY", f"view {name}", f"{where} declares no view {name}", f"[views.{name}]",
-                         ", ".join(declared) or "no view", f"declare [views.{name}] in {where}")
+                         ", ".join(declared) or "no view", f"declare [views.{key_in_next(name)}] in {where}")
     table = views[name]
     unknown = sorted(set(table) - KEYS)
     if unknown:
@@ -173,12 +173,12 @@ class Selection:
                 said = named_by.get(address)
                 raise refused(view.name, f"{key} {literal(string)}", "a global entry is selected by its name, never by its "
                               "number", "a declared name", found(string),
-                              f"write {literal(said)} in its place" if said else "write the entry's name")
+                              f"write {name_in_next(said)} in its place" if said else "write the entry's name")
             if match["padding"]:
                 unpadded = f"{match['prefix']}-{match['number']}{match['section'] or ''}"
                 raise refused(view.name, f"{key} {literal(string)}", "an address is written with its number unpadded, "
                               "as a citation writes it; an entry's folder name is no address", "an address",
-                              found(string), f"write {literal(unpadded)} in its place")
+                              found(string), f"write {in_next(unpadded, 'the address unpadded', quoted)} in its place")
             if match["section"] and key == "include":
                 raise refused(view.name, f"{key} {literal(string)}", "a view includes registries, entries and names, never a "
                               "section", "a registry key, an entry or a name", found(string),
@@ -192,11 +192,11 @@ class Selection:
             if scope not in declared:
                 raise refused(view.name, f"open {literal(scope)}", "no scope the configuration declares",
                               "a declared scope", ", ".join(sorted(declared, key=str.encode)) or "no declared scope",
-                              f"take {literal(scope)} out of open, or declare the scope")
+                              f"take {in_next(scope, 'the scope named above', quoted)} out of open, or declare the scope")
             if not declared[scope]:
                 raise refused(view.name, f"open {literal(scope)}", "the scope is declared judged = false, so no citation "
                               "of it is judged and open would keep none", "a judged scope", "judged = false",
-                              f"take {literal(scope)} out of open")
+                              f"take {in_next(scope, 'the scope named above', quoted)} out of open")
         everything = any(kind == "everything" for kind, _ in included)
         return Selection(
             view,

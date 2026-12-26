@@ -17,7 +17,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
                               parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, operand, quoted
+from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, branch_in_next, fail, in_next, key_in_next, operand, quoted
 from ..foundation.landing import Files, commit as commit_line, land
 from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation import ownfiles
@@ -612,7 +612,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "a storage at the repository root holds every markdown file of the repository",
                         'candidates = "named" beside path = ".", so that only the files the template names are '
                         "candidates", f'path = "." with candidates = "{entry.get("candidates", CANDIDATES_ALL)}"',
-                        f'set candidates = "named" in [registries.{key}.storage]')
+                        f'set candidates = "named" in [registries.{key_in_next(key)}.storage]')
         keys = [fold_key(path) for _, path, _ in paths]
         for index, (key, path, kind) in enumerate(paths):
             for (other_key, other_path, other_kind), other_folded in zip(paths[:index], keys):
@@ -636,7 +636,7 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                         "a path disjoint from every other storage path",
                         f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
                         f"{describe(other_path)}",
-                        f"give each registry its own directory, or have {dotted(('registries', outer))} hold only the "
+                        f"give each registry its own directory, or have registries.{key_in_next(outer)} hold only the "
                         'files its template names: candidates = "named" in its storage table' if every
                         else "give each registry its own directory, neither inside the other")
 
@@ -720,7 +720,7 @@ def _include_rules(registries: Any, storage: dict[str, dict[str, Any]], glob: An
                        for other, where in folders.items() if other != key and _holds(path, written, where, holders[other])]
             out += [Diagnostic("E-CONFIG-SEMANTIC", location, f"a path include lists is {what}",
                                "each include path the file of no other registry", f"{describe(listed)}, the file of "
-                               f"{where}", f"remove it from include in [registries.{key}.storage]", rule,
+                               f"{where}", f"remove it from include in [registries.{key_in_next(key)}.storage]", rule,
                                path=REGISTRIES_FILE)
                     for rule, what, where in [*holding, *(rest for folded, *rest in held if folded == path)]]
     return out
@@ -924,18 +924,18 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
             elif kind == DIRECTORY and rows is not None:
                 sem(REGISTRIES_FILE, ("registries", key, "rows"), "S6", "a directory registry declares a row form",
                     "no rows table on a directory registry", "a rows table",
-                    f'remove [registries.{key}.rows], or set registries.{key}.storage.kind = "file"')
+                    f'remove [registries.{key_in_next(key)}.rows], or set registries.{key_in_next(key)}.storage.kind = "file"')
             if kind == FILE:
                 for name in ("file_name", "exclude", "candidates", "include"):
                     if name in where:
                         sem(REGISTRIES_FILE, _storage_path(key, name), "S5", f"`{name}` is set on a file storage",
                             "file_name, exclude, candidates and include on directory storages only", f"key `{name}`",
-                            f"remove `{name}` from [registries.{key}.storage]")
+                            f"remove `{name}` from [registries.{key_in_next(key)}.storage]")
                 if "reused" in decl:
                     sem(REGISTRIES_FILE, ("registries", key, "reused"), "S5",
                         "a reused table is set on a file registry, whose rows have no history read",
                         "reused on directory registries only", "a reused table",
-                        f"remove [registries.{key}.reused]")
+                        f"remove [registries.{key_in_next(key)}.reused]")
             elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
                 patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
                 for index, listed in enumerate(where["include"]):
@@ -946,7 +946,7 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                             "a path include lists is one exclude leaves out",
                             "each include path outside every exclude pattern",
                             f"{describe(listed)}, which exclude's {describe(covering)} covers",
-                            f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
+                            f"remove it from include, or the pattern from exclude, in [registries.{key_in_next(key)}.storage]")
         if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
@@ -954,13 +954,13 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                     sem(REGISTRIES_FILE, ("registries", key, "rows", name), "S9",
                         f"`{name}` is not a key of a row form on {on}s",
                         "one of " + ", ".join(f"`{allowed}`" for allowed in ROW_KEYS[on]), f"key `{name}`",
-                        f"remove `{name}` from [registries.{key}.rows]")
+                        f"remove `{key_in_next(name)}` from [registries.{key_in_next(key)}.rows]")
             required = ("level",) if on == HEADING else ("column", "key")
             for name in required:
                 if name not in rows:
                     sem(REGISTRIES_FILE, ("registries", key, "rows", name), "S9",
                         f"a row form on {on}s lacks `{name}`", f"key `{name}`", "nothing",
-                        f"add `{name}` to [registries.{key}.rows]")
+                        f"add `{name}` to [registries.{key_in_next(key)}.rows]")
             if on == TABLE and rows.get("key") == ID_KEY and "title_column" not in rows:
                 sem(REGISTRIES_FILE, ("registries", key, "rows", "title_column"), "S9",
                     'a table row form keyed by id names no title column', "key `title_column`", "nothing",
@@ -972,7 +972,7 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
             if on == TABLE and "document" in decl:
                 sem(REGISTRIES_FILE, ("registries", key, "document"), "S9",
                     "a registry of table rows declares a document form", "no document table",
-                    "a document table", f"remove [registries.{key}.document]: nothing inside a table row is addressable")
+                    "a document table", f"remove [registries.{key_in_next(key)}.document]: nothing inside a table row is addressable")
     return out
 
 
@@ -1017,7 +1017,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
         if "max_age" in decl and not temporary and lifetime_known:
             sem(base + ("max_age",), "S11", "`max_age` is set on a durable registry", 'lifetime = "temporary"',
                 f"lifetime {describe(decl.get('lifetime', DURABLE))}",
-                f'remove `max_age`, or set registries.{key}.lifetime = "temporary": a durable entry is never closed')
+                f'remove `max_age`, or set registries.{key_in_next(key)}.lifetime = "temporary": a durable entry is never closed')
         shape = decl.get("shape")
         if not isinstance(shape, dict):
             continue
@@ -1032,7 +1032,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                        "additionalProperties" if name in SECTION_CAP_KEYS else "S12",
                        f"`{name}` is set on the shape of a registry of table rows",
                        "one of " + ", ".join(f"`{allowed}`" for allowed in TABLE_ROW_SHAPE_KEYS), f"key `{name}`",
-                       f"remove `{name}`: a table row is one node with no inside")
+                       f"remove `{key_in_next(name)}`: a table row is one node with no inside")
         cited_from = shape.get("cited_from")
         if isinstance(cited_from, list):
             for index, name in enumerate(cited_from):
@@ -1054,7 +1054,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                 if "title" not in section and "label" not in section:
                     report("E-CONFIG-SCHEMA", path, "required", "a section names neither a title nor a label",
                            "key title, key label, or both", "neither",
-                           f"add title or label to {dotted(path)}")
+                           f"add title or label to registries.{key_in_next(key)}.shape.sections[{index}]")
                 for name in ("title", "label"):
                     value = section.get(name)
                     if not isinstance(value, str):
@@ -1072,7 +1072,7 @@ def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                     sem(path + ("label",), "S13", "no heading label rule of the document form admits this label",
                         "a label a heading label rule of the registry's document form reads"
                         + (f" (shapes: {', '.join(sorted(labels))})" if labels else " (the form declares none)"),
-                        describe(label), f"declare a heading label rule under [registries.{key}.document] whose shape "
+                        describe(label), f"declare a heading label rule under [registries.{key_in_next(key)}.document] whose shape "
                         "admits it, or match the section by `title` alone")
         fields = shape.get("fields")
         if isinstance(fields, list):

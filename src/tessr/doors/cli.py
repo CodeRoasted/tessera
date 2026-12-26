@@ -2121,7 +2121,7 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
                    "--confirm and --digest confirm a restore written to the ledger at once, with --now",
                    "--now beside --confirm and --digest", "no --now", "restore it at once: tessr ledger restore "
                    + (operand(args.id) if args.id is not None else f"--name {quoted(args.name)}")
-                   + f" --now --confirm {args.confirm or '<registry>'} --digest {args.digest or '<digest>'}")
+                   + f" --now --confirm {operand(args.confirm) if args.confirm else '<registry>'} --digest {operand(args.digest) if args.digest else '<digest>'}")
     return {"id": args.id, "name": args.name, "plan": plan, "confirm": confirm, "digest": digest,
             **({"now": True} if args.now and not plan else {})}
 

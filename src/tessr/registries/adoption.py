@@ -17,7 +17,7 @@ from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, file_in_next, operand, pattern_in_next
+from ..foundation.errors import Blank, Diagnostic, TesseraError, command, fail, file_in_next, in_next, operand, pattern_in_next
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held
@@ -218,7 +218,7 @@ def _where(entry: EntryState) -> str:
     """Where a file's owner is, as `E-ADOPT-KNOWN`'s `next:` says it: at its recorded path, followed there from
     another, or bound by the number its name states."""
     if entry.state == FOLLOWED:
-        return f", followed from {entry.followed_from}"
+        return f", followed from {in_next(entry.followed_from, 'another path')}"
     return " at its recorded path" if entry.state == BOUND else ""
 
 
@@ -829,7 +829,7 @@ def _renaming(registry: Registry, judgement: Judgement, path: str, stated: OffTe
     if target is not None:
         return (f"to adopt it as {registry.entry_id(stated.number)}, the number its name states: "
                 f"{_renamed_to(_move(judgement, path), path, target)}")
-    return f"rename it to a name {registry.template.source} names, or to one that states no {registry.prefix}"
+    return f"rename it to a name {_template_in_next(registry)} names, or to one that states no {registry.prefix}"
 
 
 def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagnostic:
