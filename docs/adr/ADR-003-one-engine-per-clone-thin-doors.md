@@ -649,17 +649,31 @@ setuid program of root's runs root's commands, whichever account started it.
       `file://`, whose `%` escapes are decoded and whose host is passed over. A relative path counts from the folder
       where git starts, and `~` is a home folder. Git then tries `<path>/.git`, `<path>`, `<path>.git/.git` and
       `<path>.git`, and follows a file `.git`, a `commondir` and each link. `tessr` does the same, and reads the owners
-      that it reads for a clone.
+      that it reads for a clone, with those of its `config`, of its hooks and of each repository that it, or root's own
+      clone, borrows objects from. An address behind the name of a remote helper, such as `ext::`, is judged by the path
+      that follows it.
     - **Each folder on the way counts too.** Otherwise an account puts a link to a repository of root's in its own
       folder while `tessr` looks, and one to its own repository when git opens the path. So each folder and each link
       that the path goes through belongs to root or to the account that owns `/`, which in a container can be another.
       And no other account may write in such a folder by its mode, a group other than root's included, unless it has the
-      sticky bit, as `/tmp` has. Otherwise the refusal is the one above, `found` naming the folder and its owner, or
-      `<folder>, where another account can write`, and then `next` is `run it as an account that is not root`. So it is
-      whatever stands at the path, nothing or a bundle included. Where `safe.directory` names the repository, its owner
-      and its group count as root's here.
-    - **A remote by ssh or https runs nothing here with root's rights**: the git at the other end runs its hooks, under
-      the account that the address logs in to. So `tessr` looks up no owner for it.
+      sticky bit, as `/tmp` has, and something stands at that name: a name that nothing holds is anyone's to take there.
+      So it is for each name that git tries before the one that it opens. Otherwise the refusal is the one above,
+      `found` naming the folder and its owner, or `<folder>, where another account can write`, and then `next` is `run
+      it as an account that is not root`. So it is for a bundle too. Where `safe.directory` names the repository, its
+      owner and its group count as root's here.
+    - **In a partial clone, git contacts a remote by itself**, for an object that the clone lacks. So root's `tessr`
+      judges the `url` of each promisor remote too, before it starts a git in that clone that could read such an object.
+      With git 2.34.1 and 2.43.0 as released, a `git cat-file` ran a program that the `config` of its promisor names
+      (replayed on 2026-12-26). Ubuntu's 2.34.1 and git 2.56.1 ran none.
+    - **Where git gives no address**, the command is refused `E-ENGINE-UNREACHABLE`, located at the remote's name: `git
+      does not say which repository it would contact, so its owner is not known`. `expected` is `the address of the
+      remote`, `found` holds git's words, and `next` is `repair the remote's address in git's configuration, then run
+      the command again`.
+    - **A remote by ssh, by https or by git's daemon is not judged**: the git at the other end runs, under the account
+      that the address logs in to, or the server's.
+      - **What it leaves.** An address that logs in as root by ssh, to this machine or to another, has the git there run
+        with root's rights in whatever repository it names. `tessr` cannot see whose that is, nor that the host is this
+        machine. It takes a root login that `sshd` allows and a key of root's that opens it.
     - **What breaks if this is wrong.** Left to git, root's `tessr mint` runs another account's `pre-receive` hook, exit
       0, with git 2.43.0, in a clone of root's own where nothing was trusted. The cost is one more git for each command
       of root's that contacts a remote.

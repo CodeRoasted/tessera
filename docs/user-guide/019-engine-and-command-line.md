@@ -80,7 +80,8 @@ checkout of their own at that path:
    where another account can write. Whichever git root has, each `tessr` command that contacts it is refused, and the
    refusal names the path. Take the same steps for that repository only if you trust that account with root's rights: at
    each push, root runs its hooks. Where the refusal says that another account can write in a folder, move the
-   repository to one where it cannot. A remote by ssh or https needs no step: root runs no program of it.
+   repository to one where it cannot. A remote by ssh or https needs no step: root runs no program of it, unless the
+   address itself logs in as root.
 
 As root, `tessr` itself follows no link in a checkout, and in yours it opens no file whose owner and mode keep it from
 you. It refuses a checkout whose path holds a `:`. It leaves alone the hooks of a `core.hooksPath` that lies outside the

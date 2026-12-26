@@ -17843,7 +17843,15 @@ number that was never allocated.
     refused so, no `push` starts and no number is granted. `tessr system fetch` exits 0, and so does a `tessr check`
     that fetches.
   - A repository of root's in a folder of the user's, a link there to one that lies elsewhere, and one in a folder of
-    root's of mode 0777 are each refused, `found` naming the folder. In a folder of mode 1777, it is served.
+    root's of mode 0777 are each refused, `found` naming the folder. In a folder of mode 1777, it is served, and refused
+    where the address names nothing there: `<folder>/kb` for a missing `kb`, or for `kb.git` alone.
+  - So it is for a repository of root's whose `config`, whose `pre-receive` or whose `objects/info/alternates` leads to
+    the user's files.
+  - Root's clone is partial, and its promisor is the user's repository, which lacks the same object and whose `config`
+    names a program as `remote.origin.uploadpack`. A `tessr check --tree staged` that reads a renamed file that the
+    clone lacks is refused so, and the program does not run.
+  - A `git` on `PATH` that fails when it is asked for the address of the remote: the mint is refused, `found` holding
+    its words, and no `fetch` or `push` starts.
   - Once root's `safe.directory` names the repository, the mint is granted. A program in the place of ssh serves the
     user's repository: the mint is granted with no `safe.directory`.
   - A program in the place of ssh fails with git's refusal of an owner, for a folder that does not exist here, then for
@@ -17969,9 +17977,11 @@ number that was never allocated.
   - With `TESSR_KB_DIR` naming the user's folder, the one with a file is answered with no `safe.directory`. So is root's
     own `.tessera/kb/`, each of its files a link, as a container platform mounts them.
 - **A container's ordinary clones are served to root.** Root makes a clone under `umask 0000`, in a folder that every
-  account can write, and no `safe.directory` is set: `tessr check`, `find` and `mint` are served. So they are in a
-  user's checkout that `safe.directory` names, where the user's engine has run and left at least one view: root's engine
-  deletes those, the Scopes' included, and makes its own.
+  account can write, and no `safe.directory` is set. Its remote is reached by https, then by ssh, then is a repository
+  of root's in folders where root alone can write: `tessr check`, `find` and `mint` are served. Where that repository
+  was made under `umask 0000` too, the mint is refused as for a folder of mode 0777 (*A remote that another account
+  owns*). They are served as well in a user's checkout that `safe.directory` names, where the user's engine has run and
+  left at least one view: root's engine deletes those, the Scopes' included, and makes its own.
 - **Another account's engine is left alone**, where the test may use two accounts. With the user's engine running, the
   `tessr check` of root, served as above, fails `E-ENGINE-UNREACHABLE` within 1 s, `found` naming the account of
   `engine.json`. It sends no variable, and the engine goes on.
