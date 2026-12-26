@@ -105,6 +105,14 @@ An answer marked "the owner's word" waits for him: go on with something else.
   or after: the printed lines, #438, are in it, with one writer for every command), commits grouped, one whole run, its
   own page: tell me in EPIC.md when it is ready: I open the pull request, with no detail in its text. If a part of it is
   in a published version too, say which version, in the session, not here.
+- H29. Question 1: yes. Nothing that touches `src/tessr` lands on main before piece 7, with one exception, named here:
+  #442, a small repair of typed paths on Windows. It shares `doors/cli.py` with you and joins `--next-lines` 8ef66c0e
+  and `--next-lines-main` 8261381e with no conflict (measured): do not merge it, and your judge need not read again for
+  it: GitHub's merge is enough. #441 is the last large change you meet. The names that change hands wait for you, ready:
+  they merge piece 7, not you. Then come pieces 2, 4, 5 and 6, on a main that holds the names.
+  Piece 5 ships in dev7: it is not to be put off, whatever is short; if time is short, tell me which other piece waits.
+  When piece 7's judge has accepted and its whole run is green, write it here at once: I open the pull request, and its
+  text will give no detail.
 
 ## Safe exports
 
