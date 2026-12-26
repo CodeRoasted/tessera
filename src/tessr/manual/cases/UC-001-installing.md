@@ -84,7 +84,7 @@ See: [what leaves the machine](../../../../docs/user-guide/017-the-ledger.md#3-w
 
 ## 11. What does init write into my repository and my clone?
 
-It writes one configuration file that you commit, and the three hooks that check each commit and each merge in your clone. The second run adds each Registry's folder, and its Ledger on your remote. The guide lists every file, and what your clone keeps to itself.
+It writes one configuration file that you commit, and the four hooks that check each commit, each merge and each rebase in your clone. The second run adds each Registry's folder, and its Ledger on your remote. The guide lists every file, and what your clone keeps to itself.
 
 See: [what init writes](../../../../docs/user-guide/001-start-here.md#2-the-first-minutes), [what your clone keeps to itself](../../../../docs/user-guide-depth/015-configuration-keys.md), [what stays when you remove Tessera](../../../../docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera).
 

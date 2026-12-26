@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from support.drafted import (EVERY_COMMAND, IDENTITY, LEXICON_REF, cache, drafted_fixture, findings, fingerprint_alone,
+from support.drafted import (EVERY_COMMAND, IDENTITY, LEXICON_REF, READ_STDIN, cache, drafted_fixture, findings, fingerprint_alone,
                              moves_lines, rows, second, untouched)
 from support.restore import land, refs_of
 from support.view import ok
@@ -362,7 +362,7 @@ def test_ac469_no_command_run_on_a_drafting_branch_moves_a_ref_of_the_remote_or_
     moved = []
     for command, argv in EVERY_COMMAND.items():
         lines = moves_lines(a)
-        world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
+        world.tessr(a, *argv, stdin=b"" if argv[:2] in READ_STDIN else None)
         after = shared()
         if command == "tessr system identity" and after != before:
             fingerprint_alone(before, after)

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import contextvars
 import json
+import os
 import re
 import shlex
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Iterable
 
 EXIT_OK = 0
@@ -1607,3 +1609,18 @@ def fail(code: str, location: str, message: str, expected: str, found: str, next
          path: str | None = None) -> TesseraError:
     """A refusal of one defect; `path`, as `Diagnostic.path`, when it is located in a file of the judged tree."""
     return TesseraError(Diagnostic(code, location, message, expected, found, next_action, path=path))
+
+
+def cause_of(exc: BaseException, root: Path) -> str:
+    """Why something could not be read, on one line, for a notice that says so in the place of the refusal: a file, by its
+    path from `root` where it is under it, and the system's word; what a git command answered; else the error."""
+    if isinstance(exc, OSError) and exc.filename is not None:
+        path = Path(os.fsdecode(exc.filename))
+        said = f"{(path.relative_to(root) if path.is_relative_to(root) else path).as_posix()}: {exc.strerror}"
+    elif isinstance(exc, TesseraError):
+        first = exc.diagnostics[0]
+        said = first.found if first.code == "E-GIT" else first.message
+        said = said if said.startswith(first.location) else f"{first.location}: {said}"
+    else:
+        said = f"{type(exc).__name__}: {exc}"
+    return escaped(" ".join(said.split()))
