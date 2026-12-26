@@ -83,7 +83,7 @@ def resolved_line(world, repo: Path, address: str) -> int:
 
 SET_NEXT = 'write the label as "<label>. " (section) or "<label> " (section) in this heading'
 SET_NEXT_SWAPPED = 'write the label as "<label> " (section) or "<label>. " (section) in this heading'
-SET_NEXT_THREE = ('write the label as "<label>. " (section), "<label> " (section) or "<label>: " (code) in this '
+SET_NEXT_THREE = ('write the label as "<label>. " (section), "<label> " (section) or the syntax named above (code) in this '
                   "heading")
 
 
@@ -101,6 +101,7 @@ def test_ac529_a_heading_none_of_the_set_reads_is_refused_once_naming_every_synt
         ("E-FORM-LABEL", f"{SPEC}:{line}:4", "a heading lacks a required label", expected)], shown(result)
     plain = world.tessr(repo, "check")
     assert plain.code == 1 and plain.out.splitlines()[0] == "1 finding in 1 file", shown(plain)
+    assert ('"{label}: "' in plain.out + plain.err) == ("named above" in expected), "a syntax not repeated is named above"
     assert f"  next: {expected}" in plain.out.splitlines() + plain.err.splitlines(), shown(plain)
 
 
@@ -135,14 +136,15 @@ def test_ac530_one_required_rule_beside_an_item_rule_reads_and_refuses_as_before
          'write the label as "<label>. " (number) in this heading')], shown(result)
 
 
-def test_ac530_one_required_token_rule_names_its_syntax_unescaped(world):
+def test_ac530_one_required_token_rule_names_its_syntax_above(world):
     repo = adopted(world, registries(rule("token", '" {{#{label}}}"', extra='at = "end"\n')),
                    TITLE + "\n## Terms {#terms}\n")
     write_lf(repo / SPEC, TITLE + "\n## Terms {#terms}\n" + NOTES)
     code, errors, result = check(world, repo)
     assert code == 1 and label_findings(errors) == [
         ("E-FORM-LABEL", f"{SPEC}:5:4", "a heading lacks a required label",
-         'write the label as " {#<label>}" (token) in this heading')], shown(result)
+         'write the label as the syntax named above (token) in this heading')], shown(result)
+    assert '" {{#{label}}}"' in errors[0]["found"], shown(result)
 
 
 TWO = TITLE + "\n## 1. Terms\n\n### 1.1 Scope\n"

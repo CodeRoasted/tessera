@@ -167,7 +167,7 @@ it."""
 
 
 @pytest.mark.parametrize("form, expected", [
-    (DECLARED_ANCHORED, 'write the label as " {#<label>}" (token) in this heading'),
+    (DECLARED_ANCHORED, 'write the label as the syntax named above (token) in this heading'),
     (SPEC, 'write the label as "<label> " (number) in this heading'),
 ], ids=["token-at-end", "number"])
 def test_ac49_a_missing_label_next_writes_the_syntax_as_a_heading_holds_it(form, expected):
@@ -252,7 +252,7 @@ def test_ac49_no_migrate_under_a_working_tree_that_fails_validate(world):
     found = staged_label_nexts(world, repo, DEC_ANCHORED, DEC_ANCHORED.replace("required = true", 'required = "yes"'))
     refused = world.tessr(repo, "setup", "validate", "--worktree")
     assert refused.code != 0, f"the premise: the working tree fails validate\n{refused.out}"
-    assert found == [("E-FORM-LABEL", DEC_MISSING, 'write the label as " {#<label>}" (token) in this heading')], found
+    assert found == [("E-FORM-LABEL", DEC_MISSING, 'write the label as the syntax named above (token) in this heading')], found
 
 
 def test_ac49_no_migrate_beside_another_configuration_change(world):
@@ -342,12 +342,14 @@ def test_ac49_following_each_next_as_printed_ends_the_label_loop(world, tmp_path
 
 def test_ac49_a_form_the_default_branch_declares_keeps_the_label_next(world):
     """AC-49: on a Registry whose form the default branch already declares, a new heading with no label keeps `next:
-    write the label as " {#<label>}" (token) in this heading`."""
+    write the label as the syntax named above (token) in this heading`, whose syntax, not plain (ADR-26.2.24.14), `found`
+    holds."""
     repo = local_repo_with(world, DECISIONS, FORMS_REGISTRIES + DEC_ANCHORED, adopt=("docs/dec",))
     write_lf(repo / "docs/dec/DEC-2.md", DECISIONS["docs/dec/DEC-2.md"] + CONSEQUENCES)
     judged = world.tessr(repo, "check")
     assert [line for location, line in label_findings(judged.err) if location.startswith("docs/dec/DEC-2.md")] == [
-        'write the label as " {#<label>}" (token) in this heading'], judged.err
+        'write the label as the syntax named above (token) in this heading'], judged.err
+    assert '" {{#{label}}}"' in judged.err, judged.err
 
 
 # -- through tessr resolve -----------------------------------------------------------------------------
