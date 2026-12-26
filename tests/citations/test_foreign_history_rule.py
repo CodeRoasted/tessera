@@ -350,8 +350,8 @@ def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_docum
     """Each branch moves the document from one path to one of its own that nothing records. Where the document stood
     before, both make the same change: only the commit of each tells where it went."""
     b, c = place("b"), place("c")
-    ours, theirs = ([Step(files={ENGINE_FILE: None, path: document(SECOND)}), *(stood(path, SECOND) if at == side else ())]
-                    for at, path in enumerate((b, c)))
+    ours, theirs = ([Step(files={ENGINE_FILE: None, path: document(SECOND)}),
+                     *(stood(path, SECOND) if at == side else ())] for at, path in enumerate((b, c)))
     scopes = followed(world, [merges(ours, theirs, Step(files={b: None, ENGINE_FILE: document(SECOND, FIFTH)})),
                               moved(SECOND, beside=[FIFTH])])
     assert places_recorded(world, scopes) == {spelled("@-1.md")}
@@ -363,8 +363,8 @@ def test_a_section_is_read_at_the_path_that_each_of_two_branches_moved_its_docum
 @pytest.mark.parametrize("back", [False, True], ids=["where it left", "where it came back"])
 def test_a_section_is_read_at_a_path_that_an_exact_move_links_whatever_stood_at_the_other_end(world, left, back):
     # refs: ADR-33.2.6.1
-    """The document went from its one recorded path to b/ and back, one way as it was and the other edited. What stood at
-    the recorded path meanwhile, a link or a submodule in the document's place, is no file: the document was gone."""
+    """The document went from its one recorded path to b/ and back, one way as it was and the other edited. What stood
+    at the recorded path meanwhile, a link or a submodule in the document's place, is no file: the document was gone."""
     b, came, went = place("b"), document(SECOND), document(SECOND, FOURTH)
     if back:
         came, went = went, came
@@ -392,7 +392,7 @@ def test_a_document_is_read_in_a_file_whether_or_not_it_can_be_run_and_in_no_lin
     ("odd.md", several("First", "Second"))], ids=["at its end", "within it", "nowhere"])
 def test_a_document_that_stood_at_a_path_with_a_carriage_return_is_past_the_limits(world, name, why):
     # refs: ADR-33.2.6.2, ADR-33.2.6.3
-    """`pub` moved the document to such a path, wrote another section there and then the first again, and moved it back."""
+    """`pub` moved the document to such a path, wrote another section there, then the first again, and moved it back."""
     odd, text = f"docs/adr/{name}", document(SECOND)
     judged(world, followed(world, [
         commits({ENGINE_FILE: None, odd: text}, {odd: document(FIRST)}, {odd: text}, {odd: None, ENGINE_FILE: text}),
@@ -702,8 +702,8 @@ def test_a_section_is_read_in_its_row_whose_heading_its_own_later_prefix_would_r
     # refs: ADR-33.2.6.1
     """The row was headed `TOME-7 — support`, a text while the prefix was `BOOK`."""
     text = "TOME-7 — support"
-    steps = [renames(SECOND, entry=text, key="tome-7-support"), synced, Step(files=book(row(FIRST, entry=text), BESIDE)),
-             Step(files=book(row(SECOND, entry=text), BESIDE)),
+    steps = [renames(SECOND, entry=text, key="tome-7-support"), synced,
+             Step(files=book(row(FIRST, entry=text), BESIDE)), Step(files=book(row(SECOND, entry=text), BESIDE)),
              renames(SECOND, entry="BOOK-1 — Engine", key="BOOK-1"), synced]
     entry = "TOME-1" if changed else "BOOK-1"
     judged(world, followed(world, [*steps, *(TO_TOME if changed else [leaves(SECOND)])], f"{entry}.2"),
@@ -761,7 +761,7 @@ def test_fix_proves_what_an_oracle_of_the_rule_proves_over_random_histories(worl
     for rows, count in ((False, FILES), (True, ROWS)):
         part = {address for address in offered if cited[address].row is rows}
         assert len(part) / 5 < len(part & expected) < len(part) * 4 / 5 and len(part) > count / 3, \
-            f"{len(part)} rewrites offered, {len(part & expected)} proved: the histories do not tell a rule from another"
+            f"{len(part)} rewrites offered, {len(part & expected)} proved: the histories tell no rule from another"
     plan = world.tessr(scopes.priv, "fix", "--plan", "--json").json()["fix_plan"]
     planned = {address for address in offered for rewrite in plan["rewrites"]
                if rewrite["planned"] and rewrite["location"] == offered[address]}

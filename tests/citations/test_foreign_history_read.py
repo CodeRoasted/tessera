@@ -27,6 +27,7 @@ from support.mcp import Mcp, declare_mcp
 from support.recording_git import marked
 from support.remotes import Daemon, Silent, Throttle, bridged
 from support.scopes import CITING, Scopes, spelled
+from support.stale import ALLOC
 from support.view import ok
 from support.world import WAIT_SECONDS, Result, run_bounded, write_lf
 
@@ -571,6 +572,126 @@ def test_a_history_made_to_cost_proves_nothing_within_the_bounds_of_memory_and_t
     assert seconds < fh.READ_SECONDS, f"it answered after {seconds:.1f} s"
     assert fh.notes_of(scopes) == spelled(CITED), "it wrote the file"
     kept.same("tessr fix")
+
+
+def titled(versions: int, length: int) -> Callable:
+    """The document in `versions` commits, each with another section at the Address, titled in `length` characters."""
+    return fh.commits(*({fh.ENGINE_FILE: fh.document(Section(2, f"{number} {'t' * length}", f"Words {number}."))}
+                        for number in range(versions)), {fh.ENGINE_FILE: fh.document(SECOND)})
+
+
+def configurations(count: int, tables: int) -> Callable:
+    """`count` commits, each another configuration: beside what it declared, a Registry whose `document` is a list of
+    `tables` empty tables."""
+    def act(world, pub: Path) -> None:
+        now = (pub / fh.CONFIGURATION).read_text("utf-8")
+        fh.commits(*({fh.CONFIGURATION: f'{now}\n[registries.large{number}]\nprefix = "LARGE"\ndocument = ['
+                      + "{}," * tables + "]\n"} for number in range(count)), {fh.CONFIGURATION: now})(world, pub)
+    return act
+
+
+def merges_of(parents: int, count: int) -> Callable:
+    """`count` commits that keep the document, each a merge of the same `parents` commits, which have no parent and hold
+    another version of it."""
+    def act(world, pub: Path) -> None:
+        text = spelled(fh.document(SECOND, Section(4, "Fourth")))
+        stream = [f"blob\nmark :{parents + 1}\ndata {len(text.encode('utf-8'))}\n{text}\n"]
+        who = "committer Test <test@example.invalid> {} +0000\ndata 0\n"
+        stream += [f"reset refs/heads/roots\n\ncommit refs/heads/roots\nmark :{number}\n{who.format(number)}"
+                   f"M 100644 :{parents + 1} {spelled(fh.ENGINE_FILE)}\n\n" for number in range(1, parents + 1)]
+        every = "".join(f"merge :{number}\n" for number in range(1, parents + 1))
+        stream += [f"commit refs/heads/drawn\n{who.format(parents)}" + ("" if number else "from refs/heads/main^0\n")
+                   + every + "\n" for number in range(count)]
+        run_bounded(["git", "fast-import", "--quiet"], cwd=pub, env=world.env, input="".join(stream).encode("utf-8"),
+                    capture_output=True, check=True)
+        world.git(pub, "reset", "-q", "--hard", "drawn")
+    return act
+
+
+def recorded(lists: int, rows: int) -> Callable:
+    """`lists` commits of `pub`'s Ledger, each a list of `rows` more Entries that gives each another path; then the list
+    that stood before."""
+    def act(world, pub: Path) -> None:
+        world.git(world.root / "pub.git", "config", "pack.window", "0")  # git compares lists of 7 MB for a minute
+        now = world.ledger_file(world.root / "pub.git", ALLOC, "entries").rstrip("\n") + "\n"
+        fh.lists(world, ALLOC, *(now + "".join(f"{number}\tactive\t{version}/{number}.md\t{'1' * 40}\n"
+                                               for number in range(100, 100 + rows)) for version in range(lists)), now)
+    return act
+
+
+def answered(world, scopes: Scopes, *argv: str) -> Result:
+    """The answer of `tessr <argv>` in `priv`, which the harness does not read: it takes minutes over megabytes."""
+    ran = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=scopes.priv, env=world.env, capture_output=True)
+    return Result(ran.returncode, ran.stdout.decode("utf-8"), ran.stderr.decode("utf-8"))
+
+
+LARGE = {
+    "3,000 titles of 2,000 characters, cited 200 times": (lambda: titled(3000, 2000), 200),
+    "20 configurations with a list of 700,000 tables": (lambda: configurations(20, 700_000), 1),
+    "4,000 merges of 1,000 parents": (lambda: merges_of(1000, 4000), 1),
+    "50 lists of 100,000 Entries in the Ledger": (lambda: recorded(50, 100_000), 1),
+}
+"""What the engine reads of a history before it knows that it proves the rewrite, or that it does not, and how many
+times the moved section is cited."""
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory of an engine is read in /proc")
+@pytest.mark.parametrize("name", LARGE)
+def test_a_large_history_is_read_within_the_bounds_of_memory_and_time_whatever_it_proves(world, name):
+    # refs: AC-draft-17c682-2, ADR-33.2.6.2
+    made, times = LARGE[name]
+    scopes = followed(world, [made(), moved(SECOND)])
+    write_lf(scopes.priv / CITING, spelled(CITED * times))
+    kept = Kept(world, scopes)
+    with fh.Memory(world, scopes.priv) as memory:
+        checked = answered(world, scopes, "check")
+        started = time.monotonic()
+        found = answered(world, scopes, "fix")
+        seconds = time.monotonic() - started
+    said = f"in {seconds:.1f} s: exit {found.code}: {found.out[:500]}{found.err[:2000]}"
+    assert checked.code == 1, "priv cites no moved section"
+    assert memory.engine < 500, f"the engine held {memory.engine:.0f} MB, {said}"
+    assert memory.git < 500, f"{memory.git_said[:300]} held {memory.git:.0f} MB, {said}"
+    assert seconds < fh.READ_SECONDS, f"it answered {said}"
+    assert len(found.err) < 100_000, f"{len(found.err)} characters printed: {said}"
+    if found.code == 0:
+        assert times == 1, f"it wrote a rewrite that the history refutes: {said}"
+        written(found, scopes, REWRITTEN)
+    else:
+        unproved(found, times)
+        assert times > 1 or WHOLE in found.err, said
+        assert fh.notes_of(scopes) == spelled(CITED * times), "it wrote the file"
+    kept.same("tessr fix")
+
+
+# -- what a history can make a command print ------------------------------------------------------------------------
+
+LONG = Section(2, "First " + "t" * 200_000, "The words of the first.")
+FOURTH = Section(4, "Fourth")
+PRINTED = {
+    "a title that moved": [Step([FOURTH]), Step([LONG, FOURTH]), moved(LONG, beside=[FOURTH])],
+    "many titles": [titled(150, 2000), moved(SECOND)],
+    "git's words": [moved(SECOND)],
+}
+
+
+@pytest.mark.parametrize("name", PRINTED)
+def test_what_a_history_holds_makes_no_answer_longer_than_a_person_can_read(world, name):
+    # refs: AC-draft-17c682-3, ADR-33.2.6.3
+    """The answers to 20 Citations, in text and in JSON, are each under 100,000 characters."""
+    scopes = followed(world, PRINTED[name])
+    write_lf(scopes.priv / CITING, spelled(CITED * 20))
+    if name == "git's words":
+        shim = fh.shimmed(world, scopes)
+        shim.acts(1, "fail", says="fatal: " + "w" * 2_000_000, on=True)
+    said = {argv: answered(world, scopes, *argv) for argv in (
+        ("check",), ("check", "--json"), ("fix",), ("fix", "--json"))}
+    lengths = {" ".join(argv): len(answer.out + answer.err) for argv, answer in said.items()}
+    assert max(lengths.values()) < 100_000, f"characters printed: {lengths}"
+    assert all(answer.code == 1 and "E-CITE-STALE" in answer.out + answer.err for answer in said.values()), said
+    unproved(said["fix",], 20)
+    assert fh.notes_of(scopes) == spelled(CITED * 20), "tessr fix wrote the file"
 
 
 # -- what runs beside it, and an engine that dies ------------------------------------------------------------------
