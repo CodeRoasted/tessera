@@ -3262,6 +3262,9 @@ class Service:
         outcome = {**{key: value for key, value in _told(judged.to_json(), told).items()
                       if key not in (*FINDING_LISTS, "first", "rewritten")},
                    "exit": judged.findings_exit}
+        if judged.counted is not None:  # It fetches nothing, and nothing else in its answer tells whether a fetch could help.
+            outcome["missing_next"] = replace(judged.counted, observed=self._answered(
+                judged.snapshot.state, {key: head for key, head in judged.ledgers.items() if head is not None})).next()
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
         after, follows = self._fix_plan(judged.errors, judged.planned_shapes, judged.unfinished, outcome,

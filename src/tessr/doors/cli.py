@@ -4387,8 +4387,9 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 def _names_missing(payload: dict[str, Any]) -> list[str]:
-    """The key of the Global registry, where the answer lists it under `missing`: its item names no landed number."""
-    return [item["registry"] for item in payload.get("missing", ()) if item["landed"] is None]
+    """The key of the Global registry, where the answer lists it under `missing`: its item names no landed number. A
+    hint's `missing` lists classes, its note printing no number."""
+    return [item["registry"] for item in payload.get("missing", ()) if isinstance(item, dict) and item["landed"] is None]
 
 
 def _unfetched(payload: dict[str, Any]) -> bool:
