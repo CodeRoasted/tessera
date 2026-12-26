@@ -59,8 +59,9 @@ since its Ledger was never fetched.
     refused once, naming the first. The first alone is compared with the other paths.
 - **An Address is bounded**, since each section below a heading repeats its slug, and each node below a label repeats
   the label. In an Address, a slug of more than 255 characters is its first 255, less a `-` at their end. Digits alone
-  take an `h` in front, within the 255. The suffix of a repeated slug comes after. A declared label of more than 255
-  characters is no label. The `#anchor` that a link names keeps the whole slug.
+  take an `h` in front, within the 255. The suffix of a repeated slug comes after, so two headings that differ only past
+  the cut are as two equal titles. A declared label of more than 255 characters is no label. The `#anchor` that a link
+  names keeps the whole slug.
 - **What git gives of a branch** is under the same bound: the message of a commit, in its size, and the text of a squash
   (ADR-6.2), in its size and in the commits it names.
 - **The git processes of a squash** do not grow with the commits it lists, only with its heads, which are 32 at most. A
@@ -106,7 +107,8 @@ UTF-8, and a date that is no day of the calendar, past the year 9999 for one.
 
 Every TOML file that `tessr` reads goes through one function. It has one refusal for a file that does not parse,
 `E-CONFIG-SYNTAX` where the file is Tessera's own, and the limits of sections 2.1 and 2.3 are part of it. A value of
-another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key.
+another type than its key takes, anywhere in `.tessera/registries.toml`, is `E-CONFIG-SCHEMA` at that key. So is a
+string that holds a control character (Unicode's Cc).
 
 ### 2.5. A failure to read one file is that file's
 
@@ -138,7 +140,8 @@ written `<scope>::<path>`.
   item, `commit` the whole id. An old tip has its own id, though no branch holds it. A staged version below the working
   tree has none: `the index` stands there, in both. The text names five at most, the newest first, then `tessr:
   notice[unread]: and <k> more (--json lists every one)`.
-- **Nothing is concluded from it**, neither a finding nor that one is old.
+- **The verdict and the answer are as if it were not there**, and the notice says so. An advice that rests on what
+  history held says instead that the history could not be read.
 - **One exception, since no number is ever given twice.** A command that starts a Ledger, resets one or gives a number
   asks the Default branch's history which numbers were given. While a version that it must read for that fails, it is
   refused, its `--plan` too, before it asks any question and with nothing written: `E-ENGINE-INTERNAL` at `<path> at
@@ -157,9 +160,10 @@ A file's name is no such failure. Each name that git gives is read whole, whatev
 judged as any other.
 
 A damaged record of the Derived index can cause such a failure. So the engine first deletes the index and runs the read
-again, as ADR-29.2.5 says, and the rules above hold for what still fails. Only an error that the reading itself raised
-counts. A full disk, a lack of memory or a worker that was stopped is none, nor is an object that the clone lacks: that
-request is `E-GIT` (ADR-29.2.5).
+again, as ADR-29.2.5 says, and the rules above hold for what still fails. It does so for a file of the Judged tree
+alone: an older version is read again without its record, and no index is deleted for it. Only an error that the reading
+itself raised counts. A full disk, a lack of memory or a worker that was stopped is none, nor is an object that the
+clone lacks: that request is `E-GIT` (ADR-29.2.5).
 
 ### 2.6. No link leads a write out of the clone, and no Registry is reached through one
 
@@ -438,6 +442,8 @@ read, an agent works from documents that this account wrote.
 - The brief of an Entry no longer depends on the health of every other file.
 - A project whose Registry folder is a link declares the true folder once. Its numbers and its citations stay.
 - A number with a very long run of digits costs no reader a failure, and names nothing.
+- A Citation of a section whose slug passes 255 characters, written whole by an older `tessr`, is a finding that says
+  why and offers the cut Address.
 - The way out for a file whose text should cite nothing stays `citations.exclude`.
 
 ## 5. Alternatives rejected
