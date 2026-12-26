@@ -1037,20 +1037,31 @@ order:
 
       The `next:` is `tessr system fetch` where a fetch could bring the Ledger, and `if the declaration has landed:
       tessr system fetch; if not, land it` where the Default branch does not declare it. A text that prints no number
-      prints no notice (RUL-174.2); `find`, `resolve`, `tessr status <key>` and `adopt --plan` go on printing it.
-      `brief`, `resolve`, `cites` and `citers` of a number that no row reaches are refused `E-CHECK-LEDGER`, never as
-      one that was never allocated.
-    - *Each refusal names both ways out*, the export's and the graph's included, and so does the CI warning (ADR-14.2).
-      Its `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns these numbers: tessr
-      setup converge`, where the fetch of a read is followed by `&& ` and that read (ADR-22.2.5). For a declaration that
-      has not landed, it begins `if the declaration has landed: tessr system fetch; if not, land it; `. In Local mode it
-      is `if another clone holds the ledger, work there; if none does, whoever owns these numbers: tessr setup
-      converge`.
+      prints no notice (RUL-174.2), save that of `brief`, `--short` too, when it is asked by a number; `find`,
+      `resolve`, `tessr status <key>` and `adopt --plan` go on printing it. `tessr status <key>` lists none there, and
+      reads `counter none (no ledger: its numbers here only count the rows)`. `brief`, `resolve`, `cites` and `citers`
+      of a number that no row reaches are refused `E-CHECK-LEDGER`, never as one that was never allocated.
+    - *Nothing else names a name for a number, nor a number for a name*, while the numbers are only counted: no finding,
+      suggestion, link or completion, in any tree, by `check`, the hook, the hint or the editor. `E-CITE-NAME-NUMBER`
+      then expects `the words you mean`, its `next:` `write the words you mean: a name is never cited by a number`, as
+      for a number never granted. A hover of the number shows `**WORD-1**`, then `this clone holds no ledger of words,
+      so it cannot say which name this number is`; its definition and its references are empty, and a prompt that writes
+      it gets no item.
+    - *Each refusal of the Global registry names both ways out*, the export's, the graph's and that of `check` included,
+      and so does the CI warning (ADR-14.2). Where other registries lack their Ledger too, their refusals stay as they
+      are and come first. Its `next:` is `with a network: tessr system fetch; if a fetch finds no ledger, whoever owns
+      these numbers: tessr setup converge`, where the fetch of a read is followed by `&& ` and that read (ADR-22.2.5).
+      For a declaration that has not landed, it begins `if the declaration has landed: tessr system fetch; if not, land
+      it; `. In Local mode it is `if another clone holds the ledger, work there; if none does, whoever owns these
+      numbers: tessr setup converge`. In a tree that drafts, which refuses that command (ADR-2.2), each ends `whoever
+      owns these numbers validates the draft: tessr draft stop --plan` in its place. The CI warning reads a commit, and
+      cannot know.
     - *A Ledger that does not hold a name of the file*, as one older than the file: nothing is fetched and no number is
       given, but a read asked for that name says so. A `find` that leaves out its row, which its words or its patterns
       match, and a `find --n` that finds nothing while such a row stands; `tessr status <key>` and the door's `list`,
       which leave it out. Their JSON holds `"unregistered"`, `{"registry": "words", "names": ["Reed"], "next": <the next
-      below>}`, the primary names in the order of the rows, and their text prints:
+      below>}`, the primary names in the order of the rows, 20 at most and no more than the door's bound holds, then
+      `"more"`, how many are left, present only then. Their text prints:
 
       ```
       tessr: notice[ledger]: words: this clone's ledger of words holds no number for "Reed", which docs/lexicon.md declares
@@ -1059,7 +1070,9 @@ order:
 
       Several names read `"Reed", "Quill"`, three at most, then ` and <n> more`, with no comma before it. `brief` of the
       name is refused `E-ENTRY-UNREGISTERED`, `next: fetch the ledgers: tessr system fetch; if it is still refused:
-      tessr adopt docs/lexicon.md#Reed --plan`. In Local mode each `next:` is the adoption alone. A row that a `draft`
+      tessr adopt docs/lexicon.md#Reed --plan`. In Local mode each `next:` is the adoption alone. Looking for these rows
+      never refuses a query: past `find`'s budget, `names` is `[]` and the notice reads `this clone's ledger of words
+      does not hold every name that docs/lexicon.md declares, and this answer may leave one out`. A row that a `draft`
       line names is a draft, and is not told. The hint, `kinds` and the brief of an Entry that writes the name say
       nothing: none was asked for it.
     - *`tessr check`* fetches once where the Default branch declares the Global registry and its Ledger is absent
@@ -1067,8 +1080,9 @@ order:
       as its findings say, and prints `tessr: notice[ledger]: words: this clone holds no ledger of words: this answer
       reads the files alone, where a retired name reads as bound`, then `  next: tessr system fetch`. Once a fetch
       answered without the Ledger, and in Local mode, `--json` alone says it, under `missing`. A declaration that has
-      not landed is not listed, so CI does not warn on the pull request that brings a glossary. The commit hook judges,
-      fetches and prints as before.
+      not landed is not listed, so CI does not warn on the pull request that brings a glossary. A staged tree, judged by
+      hand or in a hook, fetches as before (ADR-26.2.8) and prints no such notice; its `--json` holds `missing`. An
+      object of `projected` holds `uncertain` as any other, on a branch too.
     - *`tessr system graph` and `tessr kb export`* are refused `E-CHECK-LEDGER` wherever they would only count, a view
       that shows no name included: a file outlives its notice.
     - *In a clone with no ref of the Default branch*, the tree's `[global]` counts as landed, so a read fetches.
@@ -1332,8 +1346,8 @@ cites, after a clear or on a fresh repository, another name, and passes. Writing
 - **Its `next:` names the name:**
   - for a number the Ledger binds to an active Entry: `write the name <primary name> in its place`;
   - for a retired Entry whose Ledger names a successor: `write the name <successor's primary name> in its place`;
-  - for a retired Entry with none, a released one, or a number never granted: `write the words you mean: a name is
-    never cited by a number`.
+  - for a retired Entry with none, a released one, a number never granted, or one that this clone only counts (section
+    2.6): `write the words you mean: a name is never cited by a number`.
 - **`tessr fix` writes none of them.** A name in place of a number is a sentence's change, which a person or an
   agent makes (`see TERM-35` becomes `see Ledger`, and `(TERM-32)` is dropped where the name already stands beside
   it); a rewrite `fix` made would read wrongly as often as not.

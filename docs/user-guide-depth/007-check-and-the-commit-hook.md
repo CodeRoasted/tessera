@@ -450,9 +450,10 @@ After the fetch, the stamp's line ends `ledgers <12 hex> (fetched by this run)` 
 then resolves, and its finding goes. A number still unknown is a wrong id, and its `next:` says so, as `--fetched`
 writes it (section 1.8.3).
 
-The staged tree, by hand or in the commit hook, fetches only when every finding of its first judgement is a number
-above the view, or a Registry with no Ledger in it: a commit that passes, or that is refused for anything else, never
-reaches the network. Offline it answers at once, as below, and tries again a minute later at most.
+The staged tree, by hand or in the commit hook, fetches only when every finding of its first judgement is a number above
+the view, or a Registry with no Ledger in it: a commit that passes, or that is refused for anything else, never reaches
+the network. A missing Ledger of the Global registry alone starts no fetch there. Offline it answers at once, as below,
+and tries again a minute later at most.
 
 `tessr brief` and `tessr resolve` fetch so for an Address above the view or a Registry with no Ledger. `tessr find`
 fetches only the ledgers your clone lacks, as in a fresh clone, and never to be fresher (UGD-4.8.1).
