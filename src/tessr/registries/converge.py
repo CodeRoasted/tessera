@@ -17,6 +17,7 @@ from ..documents.rows import read_rows
 from ..foundation import leftout, toml
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, overlaid, stripped
+from ..foundation.runtime import no_room
 from . import ledger
 from .adoption import AdoptionPlan, floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
@@ -1379,14 +1380,21 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
     return heads
 
 
+def make_storage(worktree: Path, key: str, path: str) -> None:
+    """Post: the storage folder `path` of the Registry `key` is there; or `E-CONVERGE-PATH`; a disk with no room
+    is raised, the engine's to answer (`no_room`)."""
+    try:
+        (worktree / path).mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        if no_room(exc):
+            raise
+        raise fail("E-CONVERGE-PATH", key, "the storage directory cannot be created", f"a directory at {path}", str(exc),
+                   "fix the permissions or change the storage path") from exc
+
+
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
     if action.kind == "create-directory":
-        try:
-            (Path(git.worktree) / action.detail["path"]).mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            raise fail("E-CONVERGE-PATH", action.registry, "the storage directory cannot be created",
-                       f"a directory at {action.detail['path']}", str(exc),
-                       "fix the permissions or change the storage path") from exc
+        make_storage(Path(git.worktree), action.registry, action.detail["path"])
     elif action.kind == "init-ledger":
         heads[action.registry] = allocator.initialise(action.registry, action.built)
     elif action.kind == "adopt-ledger":

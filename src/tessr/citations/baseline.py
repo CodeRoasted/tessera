@@ -20,13 +20,13 @@ from typing import Any
 
 from ..config.config import REGISTRIES_FILE, DesiredState
 from ..foundation import toml
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, Pathspec
 from ..registries.trees import Tree
 
 TABLE = "identity"
 LOCATION = f"{REGISTRIES_FILE}#identity.baseline"
 TESSERA_DIR = ".tessera"
-ATTRIBUTES = ":(top,glob)**/.gitattributes"
+ATTRIBUTES = Pathspec(":(top,glob)**/.gitattributes")
 LITERAL = ":(top,literal)"
 STAGED = "staged"
 WORKTREE = "worktree"
@@ -114,7 +114,7 @@ def judged_paths(git: Git, commit: str) -> tuple[str, ...]:
     files = _table(registries, "global").get("files")
     if isinstance(files, list):
         paths |= {path for path in files if isinstance(path, str)}
-    return (*(f"{LITERAL}{path}" for path in sorted(paths)), f"{LITERAL}{TESSERA_DIR}", ATTRIBUTES)
+    return (*(Pathspec(f"{LITERAL}{path}") for path in (*sorted(paths), TESSERA_DIR)), ATTRIBUTES)
 
 
 def _chain_after(git: Git, start: str, tip: str) -> list[str] | None:

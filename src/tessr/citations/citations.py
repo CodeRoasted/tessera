@@ -1325,7 +1325,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
             recorded(names)
             names = [name for name in names if name in sharing]
         keys = [key(sharing[name][0]) for name in names]
-        positions, others = IN_FLIGHT.claim("citations", keys)
+        positions, others = IN_FLIGHT.claim("citations", keys, lambda taken: index.get("citations", taken) is not None)
         own = [names[at] for at in positions]
         try:
             results = _scanned_here([(sharing[claimed][0], unscanned[sharing[claimed][0]]) for claimed in own],

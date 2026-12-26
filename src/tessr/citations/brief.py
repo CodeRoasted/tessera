@@ -45,7 +45,7 @@ from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation import leftout
-from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, adoption, fail, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
 from ..foundation.words import found as explained_word, shipped_words
@@ -811,7 +811,7 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
         raise fail("E-ENTRY-UNREGISTERED", written.location,
                    f'the name "{unbound}" is declared and no ledger act binds it, so it has no address',
                    "a declared name bound by tessr mint or tessr adopt", f'the unregistered name "{unbound}"',
-                   f"tessr adopt {operand(f'{written.path}#{unbound}')} --plan")
+                   adoption(f"{written.path}#{unbound}"))
     found = graph.resolve(names.addresses[name])
     named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"), "name": name}
     bound = graph.names.bindings().get(name)

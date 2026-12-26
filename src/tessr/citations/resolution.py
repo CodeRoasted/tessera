@@ -15,7 +15,7 @@ from ..config.config import ROOT, DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
 from ..foundation import leftout, wire
 from ..foundation.gitio import Git, failed
-from ..foundation.errors import Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand
 from ..registries import drafts, ledger
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, shallow_error, sole_candidate, stated_numbers,
@@ -273,7 +273,7 @@ def claim(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, 
     claimed by `tessr adopt` alone: C has nothing of it to bring. The merge reads the fetched C and no network, so the
     command is a function of `HEAD`, C and the view. `read`, kept by a caller that claims many numbers in one run,
     holds the numbers each commit's storage states, by (commit, registry key), so each is read once."""
-    adopt = f"tessr adopt {' '.join(operand(item) for item in operands)} --plan"
+    adopt = adoption(*operands)
     return adopt if state.local_mode else brought(git, index, state, stated, adopt, read)
 
 
@@ -647,7 +647,7 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                              f"no {held}")
     if entry.state == UNBOUND:
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-        raise unbound_error(registry, entry, tree.label, sole_candidate(registry, judgement, entry),
+        raise unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry),
                             state.default_ref if landed else None)
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:

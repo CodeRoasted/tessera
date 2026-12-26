@@ -49,7 +49,7 @@ created docs/glossary.md:
 |---|---|---|
 wrote the working-tree configuration (not committed)
 configuration: working tree; declared set from default branch at ba995bfe3e03
-next: git add .tessera/registries.toml docs/glossary.md && git commit -m "Declare the global registry" && git push origin main
+next: git add .tessera/registries.toml docs/glossary.md && git commit -m "Declare the global registry" -- .tessera/registries.toml docs/glossary.md && git push origin main
 ```
 
 Run the `next:` line it prints, which commits the declaration and lands it. Then run `tessr setup converge`, which asks

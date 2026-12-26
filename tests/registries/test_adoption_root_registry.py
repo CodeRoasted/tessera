@@ -405,7 +405,8 @@ NUMBERED = ('schema = 15\n\n[project]\nname = "numbering"\n\n[allocator]\nremote
             'prefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.dec.storage]\nkind = "directory"\n'
             'path = "docs/dec"\n')
 ROUTE = ('number those records in dec, each under the number its name states: tessr registry move dec --path . && tessr '
-         'setup detect dec && git add .tessera/registries.toml && git commit -m "Number the DEC records in dec" && git '
+         'setup detect dec && git add .tessera/registries.toml && git commit -m "Number the DEC records in dec"'
+         ' -- .tessera/registries.toml && git '
          "push origin main && tessr setup converge")
 
 

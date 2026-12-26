@@ -33,7 +33,6 @@ path = "docs/adr"
 """
 REMOTE = LOCAL.replace('default_branch = "main"\n', "").replace('remote = ""', 'remote = "origin"')
 FIRST = "ADR-1"
-UNDO = "git checkout refs/remotes/origin/main -- .tessera"
 
 
 def git(world, repo: Path, tmp_path: Path, *argv: str):
@@ -128,10 +127,9 @@ def test_ac382_the_move_back_to_local_mode_passes_the_hook(world, tmp_path):
     assert back.returncode == 0, said(back)
 
 
-def test_ac382_no_next_starts_with_the_undo(world, tmp_path):
+def test_ac382_no_next_holds_a_checkout_of_the_configuration(world, tmp_path):
     repo = local(world, tmp_path)
     world.write_config(repo, REMOTE, remote=None)
     for argv in (("check",), ("mint", "adr", "Two"), ("status",)):
         ran = world.tessr(repo, *argv)
-        for line in (ran.out + ran.err).splitlines():
-            assert not line.removeprefix("  ").removeprefix("next: ").startswith(UNDO), ran.out + ran.err
+        assert "git checkout" not in ran.out + ran.err, ran.out + ran.err

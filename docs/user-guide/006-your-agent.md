@@ -53,7 +53,7 @@ or install it, to keep it:
   claude plugin install tessera@tessera-acme
 [mcp] admits claude-code once this commit lands on main
 an agent that handles Tessera should draft: the block tells it to, and policy.draft = "all" on main makes every branch draft
-next: git add AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md .claude/plugins/tessera/.claude-plugin/plugin.json .claude/plugins/tessera/skills/tessera-lookup/SKILL.md .claude/plugins/tessera/hooks/hooks.json .claude/plugins/.claude-plugin/marketplace.json .tessera/registries.toml && git commit -m "Set up Tessera for agents" && git push origin main
+next: git add AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md .claude/plugins/tessera/.claude-plugin/plugin.json .claude/plugins/tessera/skills/tessera-lookup/SKILL.md .claude/plugins/tessera/hooks/hooks.json .claude/plugins/.claude-plugin/marketplace.json .tessera/registries.toml && git commit -m "Set up Tessera for agents" -- AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md .claude/plugins/tessera/.claude-plugin/plugin.json .claude/plugins/tessera/skills/tessera-lookup/SKILL.md .claude/plugins/tessera/hooks/hooks.json .claude/plugins/.claude-plugin/marketplace.json .tessera/registries.toml && git push origin main
 ```
 
 Run its `next:` line, which commits what it wrote and lands it on your Default branch. It writes:
@@ -72,8 +72,10 @@ there. When `CLAUDE.md` is a link to `AGENTS.md`, it stays one. Any other link i
 writes here is refused, and nothing is read or written: put the text in `AGENTS.md`, and make `CLAUDE.md`, and any name
 of your own, a link to it.
 
-Run it again whenever you change the registries, and after you upgrade `tessr`. Everything it writes is under the
-MIT-0 licence: your copy is yours.
+Run it again whenever you change the registries, and after you upgrade `tessr`. It writes the skills and the plugin
+again whole, without asking: an edit of yours in them is lost if you have not committed it. Your own text around the
+blocks in `AGENTS.md`, `CLAUDE.md` and `llms.txt` stays. Everything it writes is under the MIT-0 licence: your copy is
+yours.
 
 In depth: UGD-6 (each tool's input and answer, bounds, eras, the rate limit, the hint's matching).
 

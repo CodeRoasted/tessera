@@ -105,9 +105,9 @@ seven `=` under a paragraph, with no marker around it, is a heading's underline 
 In the file of a File registry of heading rows, each side's rows are many lines. The `next:` then reads `keep both
 sides' rows, each heading with its own lines, delete the marker lines, then stage the file: git add docs/tasks.md`.
 
-Before your first edit, `git checkout --conflict=diff3 -- docs/tasks.md` shows each side whole. That command rewrites
-the file in place and loses a resolution already begun. No `next:` names it for that reason, and you never run it
-after you start resolving.
+`git show :2:docs/tasks.md` prints your side whole, and `git show :3:docs/tasks.md` the other one. They write nothing,
+so you can run them at any time. `git checkout --conflict=diff3` rewrites the file in place and loses a resolution
+already begun: do not use it.
 
 A File registry of table rows merges with no conflict on its rows.
 
@@ -1050,8 +1050,10 @@ of the Registry on the Default branch's first-parent history.
 
 `tessr registry move <registry> [--path <path>] [--template <template>] [--plan]` makes exactly that commit
 (UG-16.2). It moves the files, rewrites the configuration, and accepts uncommitted configuration changes that are
-themselves relocations, so two moves can share one commit. A target path that already holds a file, tracked or
-untracked, is refused `E-MIGRATE-TARGET`.
+themselves relocations, so two moves can share one commit: the second prints `commit the moves of adr and spec
+together`. Where the second would write a file that the first changed, it is refused `E-REWRITE-DIRTY`: commit the
+first, then run it again. Commit the first too if you may want to undo the second alone. A target path that already
+holds a file, tracked or untracked, is refused `E-MIGRATE-TARGET`.
 
 ### 1.17. A declaration
 
@@ -2031,7 +2033,7 @@ once a rebase or an amend is made. Each hook runs its own command,
 - `tessr system post-merge` gives those verdicts. When `HEAD` is a merge commit whose first parent is `ORIG_HEAD`, it
   judges `HEAD` as `tessr check --tree HEAD` does, which is what CI judges. On a finding it prints the findings, then
   `tessr: CI will refuse this merge commit; undo or repair it before you push` and `next: undo the merge: git reset
-  --merge ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
+  --keep ORIG_HEAD; or repair the finding and commit the repair`. Git ignores this hook's exit, so the merge stays
   made until you undo it. A merge with no finding, and a fast-forward, which makes no merge commit, print nothing.
   - After `git merge --squash`, it judges the staged tree and prints what the squash moved, with the choice that the
     commit hook gives (UGD-8.3), then `tessr: the squash is staged: settle this before you reset, stash or switch
@@ -2486,6 +2488,9 @@ not keep, run `git add docs/risks.md`, then `git commit`, which runs the `pre-co
 
 A merge that holds no finding prints git's lines alone and completes. `git pull` merges the same way.
 
+Before a `git merge` or a `git pull`, a printed one included, move aside a file that `.gitignore` excludes and that the
+other branch holds: git replaces it with the branch's, and says nothing.
+
 Some operations run neither hook, and the CI gate (UG-11) judges each of them on the pull request:
 
 - a fast-forward, which makes no merge commit;
@@ -2575,6 +2580,9 @@ the index does not hold, is one step from `HEAD`. The Entry is `E-ENTRY-UNBOUND`
 Its `next:` names the order that passes:
 
 `to keep the move git proves, commit it alone, then the edit: git commit -m "Move DEC-1"; to bind it to the new path instead: tessr relink DEC-1 docs/decisions/DEC-1-one.md`
+
+Run that `git commit` before you stage anything else or begin a merge. It names no file, so that your edit stays out of
+it. So it takes everything that is staged, and would end that merge under its own message.
 
 #### 3.4.6. A commit that adds to a debt file passes and says so
 
@@ -2707,6 +2715,12 @@ $ git commit -m "Add notes"
 - It reads no network, fetches nothing, and changes no exit code.
 - For one number it reads `1 number on the default branch is`.
 - `--json` carries it as `"sync": {"count": <n>}`, a key absent when no notice prints.
+
+#### 3.4.11. A printed commit takes each named file whole
+
+A `next:` that commits names its files, and git commits each one with every edit that you made in it. Where such an edit
+cites a document that no commit holds, the hook refuses the commit, and nothing is committed or pushed. Commit that
+document too, then run the line again.
 
 ### 3.5. With the pre-commit framework
 

@@ -62,7 +62,7 @@ def test_the_choice_told_when_it_is_staged_keeps_the_line_too(world):
     here, old = on_main(world)
     lines = here.said("merge", "--squash", "topic")
     assert len(lines) == 4, f"the squash says nothing: {lines}"
-    done = here.sh(lines[1].split('if you meant "New.": ')[1])
+    done = here.keep(lines[1].split('if you meant "New.": ')[1])
     assert done.returncode == 0 and kept(old)[0] in said(done.stdout + "\n" + done.stderr), done.stdout + done.stderr
     assert here.must("show", f"HEAD:{NOTES}") == CITING.strip()
 
@@ -241,7 +241,7 @@ def test_each_choice_of_a_dropped_section_is_followed_to_its_landing(world, mean
     refused = here.said("commit", code=1)
     assert refused[1] == _repair(KEEP)
     if meant == "New.":
-        done = here.sh(refused[1].split('if you meant "New.": ')[1])
+        done = here.keep(refused[1].split('if you meant "New.": ')[1])
         assert done.returncode == 0 and "\n".join(kept(old)) in done.stdout + done.stderr, done.stdout + done.stderr
     else:
         here.write({NOTES: "Alpha is gone.\n"})

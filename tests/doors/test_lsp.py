@@ -3071,10 +3071,11 @@ def test_ac112_agents_declare_the_mcp_door(world):
             "install": ["claude plugin marketplace add ./.claude/plugins", f"claude plugin install tessera@tessera-{name}"]}
     assert outputs[first]["load"] == load, outputs[first]
     world.git(first, "checkout", "-q", "--", ".tessera/registries.toml")
-    commit = ("git add AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md "
+    files = ("AGENTS.md CLAUDE.md llms.txt .claude/skills/tessera/SKILL.md .claude/skills/tessera-map/SKILL.md "
               ".claude/plugins/tessera/.claude-plugin/plugin.json .claude/plugins/tessera/skills/tessera-lookup/SKILL.md "
               ".claude/plugins/tessera/hooks/hooks.json .claude/plugins/.claude-plugin/marketplace.json "
-              '.tessera/registries.toml && git commit -m "Set up Tessera for agents" && git push origin main')
+              ".tessera/registries.toml")
+    commit = f'git add {files} && git commit -m "Set up Tessera for agents" -- {files} && git push origin main'
     # Every file the first run wrote is still uncommitted, so the `next:` names them all, whichever run wrote them.
     text = world.tessr(first, "setup", "agents")
     assert text.code == 0 and text.out.endswith(

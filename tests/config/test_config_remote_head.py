@@ -331,9 +331,10 @@ def test_ac272_init_in_a_clone_off_the_default_branch_writes_the_remotes_head(wo
     and its `next` lands the commit on main with no `git push`; on a detached `HEAD` its `next` is the same; on `main`
     it pushes main."""
     a = heads(world).a
-    landed = ('git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or '
+    landed = ('git add .tessera/registries.toml && git commit -m "Declare Tessera registries"'
+              ' -- .tessera/registries.toml; then land that commit on main (merge or '
               'pull request), and set up this clone: git fetch origin && tessr init')
-    pushed = 'git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init'
+    pushed = 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml && git push origin main && tessr init'
     expected = {"main": pushed, "feature": landed, "detached": landed}
     for where in checkouts(world, a):
         text, answer, branch = init_text(world, a)
@@ -379,7 +380,7 @@ def test_ac272_init_in_local_mode_writes_the_branch_the_repository_integrates_on
     text, answer, branch = init_text(world, repo)
     assert branch == "main" and answer["default_branch"] == "main", answer
     assert text.out.splitlines()[1] == "default branch: main", text.out
-    assert answer["next"] == 'git add .tessera && git commit -m "Declare Tessera registries"; then land that commit ' \
+    assert answer["next"] == 'git add .tessera/registries.toml && git commit -m "Declare Tessera registries" -- .tessera/registries.toml; then land that commit ' \
         "on main (merge or cherry-pick), and set up this clone: tessr init", answer
     world.git(repo, "branch", "-q", "trunk")
     world.git(repo, "config", "init.defaultBranch", "trunk")

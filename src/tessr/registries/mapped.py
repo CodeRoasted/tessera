@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 
 from ..config.config import DesiredState, Registry
 from ..foundation import leftout
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, Pathspec
 from . import converge, drafts, ledger
 from . import moves as movesfile
 from .entries import judge
@@ -242,7 +242,7 @@ class _Versions:
         return self._links[path]
 
     def _listed(self, tip: str, path: str, *options: str) -> list[str]:
-        return self.git.check("rev-list", *options, tip, "--", f":(literal){path}").text.splitlines()
+        return self.git.check("rev-list", *options, tip, "--", Pathspec(f":(literal){path}")).text.splitlines()
 
     def _held(self, commits: Iterable[str], path: str) -> dict[str, bytes | None]:
         missing = [commit for commit in commits if (commit, path) not in self._read]
