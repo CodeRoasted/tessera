@@ -139,7 +139,7 @@ class Stray:
         return made.stdout.strip()
 
     def tagged(self, commit: str) -> str:
-        """An annotated tag of `commit` that no ref of `refs/tags/` names."""
+        """An annotated tag of `commit`, or of any other object, that no ref of `refs/tags/` names."""
         self.world.git(self.store, "tag", "-a", "-m", "kept", "kept", commit)
         tag = self.world.git(self.store, "rev-parse", "refs/tags/kept")
         self.world.git(self.store, "update-ref", "-d", "refs/tags/kept")

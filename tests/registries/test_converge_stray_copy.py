@@ -30,13 +30,15 @@ def lines(text: str, *said: str) -> list[str]:
 # -- under a name that nobody declares --------------------------------------------------------------------------------
 
 @both
-@pytest.mark.parametrize("what", ["no copy", "the head", "an ancestor", "a tag"])
+@pytest.mark.parametrize("what", ["no copy", "the head", "an ancestor", "a tag", "a tag of a tag"])
 def test_a_copy_under_a_name_nobody_declares_changes_no_exit_code(world, what, which):
     # refs: AC-draft-5339d3-1, ADR-1.2
     s = stray(world)
     commit = {"no copy": None, "an ancestor": s.behind()}.get(what, s.head)
     if commit:
-        s.put("dec-bak", s.tagged(commit) if what == "a tag" else commit)
+        for _ in range(what.count("tag")):
+            commit = s.tagged(commit)
+        s.put("dec-bak", commit)
     repo, before = s.clone(which), s.at("dec-bak")
     # The clone that had fetched meets the copy in a command that writes, the new one in a fetch.
     order = SAME if which == "new" else (MINT, OTHER, CONVERGE, FETCH, CHECK)
@@ -51,10 +53,37 @@ def test_a_copy_under_a_name_nobody_declares_changes_no_exit_code(world, what, w
     counter = 2 if what == "an ancestor" else 3
     assert [{name: one[name] for name in ("registry", "ref", "counter", "of", "contained")} for one in copies] == [
         {"registry": "dec-bak", "ref": BAK, "counter": counter, "of": "dec", "contained": True}], copies
-    if what != "a tag":
+    if "tag" not in what:
         assert copies[0]["ledger"] == commit
     whole = s.ok(repo, "status", "--json").json()
     assert whole["undeclared"] == [] and {one["registry"] for one in whole["registries"]} == {"dec", "rulings"}, whole
+
+
+@pytest.mark.parametrize("key", ["dec-bak", "notes"])
+@pytest.mark.parametrize("what", ["a tree", "a tag of a tree", "a blob", "a tag of a blob"])
+def test_a_ref_that_leads_to_no_commit_is_no_ledger(world, what, key):
+    # refs: AC-draft-5339d3-1, ADR-1.2
+    """`git push origin '<head>^{tree}:<ref>'`: the files are those of `dec`'s Ledger, and no commit holds them. Each command
+    answers as over a commit that is no Ledger, in the clone that had fetched before and in a new one."""
+    s = with_notes(world)
+    commands = (FETCH, *READS, MINT, OTHER, *STARTS[:2])
+
+    def told(repo) -> tuple[dict, list[str]]:
+        found = s.answers(repo, *commands)
+        return found, lines(s.ok(repo, "status").out, f"undeclared ref {ALLOC}")
+
+    s.put(key, world.git(s.remote, "rev-parse", "main"))
+    meant = told(s.clone("meant"))
+    assert all(meant[0][argv] == (0, []) for argv in (FETCH, MINT, OTHER)), meant
+    held = world.git(s.remote, "rev-parse", f"{s.head}^{{tree}}" if "tree" in what else f"{s.head}:registry")
+    value = s.put(key, s.tagged(held) if "tag" in what else held)
+    for which in CLONES:
+        repo = s.clone(which)
+        assert told(repo) == meant, which
+        assert s.copies(repo) == [], which
+        purged = s.run(repo, "ledger", "purge", key, "--plan")
+        assert purged.code == 1 and "E-ENGINE-INTERNAL" not in purged.err, purged.out + purged.err
+    assert s.at(key) == value, "it is left untouched"
 
 
 def test_a_clone_of_depth_1_answers_as_with_no_copy(world):
