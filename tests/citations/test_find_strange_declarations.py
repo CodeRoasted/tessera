@@ -8,17 +8,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from support.strangers import HOSTILE, loose
+from support.strangers import KINDS, WRITTEN, loose
 from tessr.citations import find
 from tessr.foundation.errors import TesseraError
 
-NAMES = ["words", "double", "single", "expansion", "escape", "typographic"]
 
-
-def rows(key: str = "dec", prefix: str = "DEC", cites: str = "dec") -> list[dict]:
+def rows(key: str = "dec", prefix: str = "DEC", cites: str = "dec", state: str = "open") -> list[dict]:
     field = {"name": "by", "value": "address", "cites": [cites], "values": [], "required": False, "repeat": False}
+    status = {"name": "Status", "value": "enum", "cites": [], "values": [state, "closed"], "required": False, "repeat": False}
     return [{"registry": key, "prefix": prefix, "title": "Decisions",
-             "declared": {"rows": {}, "fields": [field], "states": [], "sections": [], "kind": "markdown"}}]
+             "declared": {"rows": {}, "fields": [field, status], "states": [], "sections": [], "kind": "markdown"}}]
 
 
 def refused(body: dict, declared: list[dict]) -> tuple[str, str]:
@@ -28,7 +27,7 @@ def refused(body: dict, declared: list[dict]) -> tuple[str, str]:
     return finding.code, finding.next
 
 
-@pytest.mark.parametrize("text", HOSTILE, ids=NAMES)
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 @pytest.mark.parametrize("place", ["key", "prefix"])
 def test_no_word_of_the_registries_a_file_lists_is_a_word_of_a_next(place, text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
@@ -36,10 +35,17 @@ def test_no_word_of_the_registries_a_file_lists_is_a_word_of_a_next(place, text)
     assert code == "E-FIND-REGISTRY" and not loose(step), step
 
 
-@pytest.mark.parametrize("text", HOSTILE, ids=NAMES)
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_what_a_field_of_a_file_cites_is_a_word_of_a_next(text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     code, step = refused({"registry": "dec", "where": ["by cites nope"]}, rows(cites=text))
+    assert code == "E-FIND-VALUE" and not loose(step), step
+
+
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
+def test_no_word_of_a_value_that_a_field_takes_is_a_word_of_a_next(text):
+    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    code, step = refused({"registry": "dec", "where": ["Status = nope"]}, rows(state=text))
     assert code == "E-FIND-VALUE" and not loose(step), step
 
 
@@ -48,3 +54,4 @@ def test_the_words_of_honest_declarations_stay():
     assert refused({}, rows()) == ("E-FIND-REGISTRY", "name one registry: dec (DEC)")
     assert refused({"registry": "dec", "where": ["by cites nope"]}, rows()) == (
         "E-FIND-VALUE", "write the value as an address of dec: DEC-<n>")
+    assert refused({"registry": "dec", "where": ["Status = nope"]}, rows()) == ("E-FIND-VALUE", "write the value as one of open, closed")

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from support.strangers import HOSTILE, MARK, loose
+from support.strangers import KINDS, WRITTEN, loose
 from tessr.citations.resolution import former_refusal
 
 DRAFT = "OLD-draft-0a1b2c-1"
@@ -19,18 +19,18 @@ def state(undeclared: str = "gone") -> SimpleNamespace:
     return SimpleNamespace(former_prefixes=lambda: {"OLD": (("one", "AAA"), ("two", "BBB"))}, undeclared_owners={"OLD": (undeclared,)})
 
 
-@pytest.mark.parametrize("text", HOSTILE, ids=["words", "double", "single", "expansion", "escape", "typographic"])
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_what_was_typed_is_an_operand_of_each_command_of_the_choice_and_nothing_else(text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     step = former_refusal(state(), f"{DRAFT}.{text}", "brief").diagnostics[0].next
     assert not loose(step), step
 
 
-@pytest.mark.parametrize("text", HOSTILE[:4], ids=["words", "double", "single", "expansion"])
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_the_name_of_a_ledger_that_nothing_declares_is_no_word_of_the_choice(text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     step = former_refusal(state(text), "OLD-3", "resolve").diagnostics[0].next
-    assert MARK not in step, step
+    assert not loose(step), step
 
 
 def test_the_words_of_an_honest_choice_stay():

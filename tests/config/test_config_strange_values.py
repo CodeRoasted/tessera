@@ -9,7 +9,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from support.strangers import HOSTILE, MARK, is_plain, loose
+from support.strangers import HOSTILE, KINDS, MARK, ORDER, WRITTEN, is_plain, loose
 from tessr.citations import ignore
 from tessr.config.config import REGISTRIES_FILE, format_context, validate_documents
 from tessr.foundation.gitio import Git
@@ -152,15 +152,16 @@ def context(world):
 
 def test_the_hostile_texts_are_none_of_them_plain_and_the_judge_sees_one_that_is_loose():
     # refs: AC-draft-f3c4e1-1
-    assert not any(is_plain(text) for text in HOSTILE)
-    assert all(map(loose, (f"remove {MARK} from it", f'if you meant "{MARK}": tessr fix', f'tessr brief "{MARK}" {MARK}',
+    assert not any(is_plain(text) for text in HOSTILE) and is_plain(ORDER)
+    assert loose(f"write one of a, {ORDER}") and loose(f"write one of a, '{ORDER}'") and not loose(f'write one of a, "{ORDER}"')
+    assert all(map(loose, (f"remove {MARK} from it", f'if you meant "{MARK}; {MARK}": tessr fix', f'tessr brief "{MARK}" {MARK}',
                            f'tessr brief "{MARK}\\" {MARK}"', f'tessr brief "$({MARK})"', f"set a = {json.dumps(HOSTILE[1])}")))
     assert not any(map(loose, ("tessr check", f'tessr brief "{MARK} {MARK}"', f"if so: tessr adopt 'a{MARK}$b' --plan; if not: stop",
                                f"git add 'x' '{MARK}`' && git commit",
                                f'tessr brief A-1 if so; or tessr brief "{MARK} {MARK}" if not')))
 
 
-@pytest.mark.parametrize("hostile", HOSTILE, ids=["words", "double", "single", "expansion", "escape", "typographic"])
+@pytest.mark.parametrize("hostile", WRITTEN, ids=KINDS)
 def test_no_word_of_a_text_in_a_configuration_is_a_word_of_a_next(context, hostile):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     assert validate_documents({REGISTRIES_FILE: CONFIGURATION.encode("utf-8")}, context)[1] == [], "the configuration is one that is accepted"

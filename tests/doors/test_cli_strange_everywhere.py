@@ -10,7 +10,7 @@ import os
 import pytest
 
 from support.rewritten import REGISTRIES
-from support.strangers import HOSTILE, MARK, loose, unprinted
+from support.strangers import KINDS, MARK, ORDER, WRITTEN, loose, unprinted
 from support.world import World, local_repo_with, run_bounded, write_lf
 
 GLOBAL = """
@@ -73,12 +73,12 @@ def repo(world):
 
 def test_no_word_of_a_text_in_the_moves_file_or_the_ignore_list_is_a_word_of_a_next(world, repo):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
-    kept = [text for text in HOSTILE if text.isprintable()]
+    kept = [text for text in WRITTEN if text.isprintable()]
     write_lf(repo / ".tessera/moves", "".join(line.replace("{}", text) + "\n" for text in kept for line in MOVES))
     judged(world, repo, (("check",), ("status",), ("fix", "--plan"), ("sync",)), 20)
     (repo / ".tessera/moves").unlink()
     items = "".join(f'[[ignore]]\ncode = {json.dumps(code)}\npath = {json.dumps(path)}\naddress = {json.dumps(address)}\n'
-                    f'reason = {json.dumps(text)}\n\n' for text in HOSTILE for code, path, address in (
+                    f'reason = {json.dumps(text)}\n\n' for text in WRITTEN for code, path, address in (
                         (text, "a.md", ID), ("E-CITE-UNKNOWN", text, ID), ("E-CITE-UNKNOWN", "a.md", text), ("E-LINK-TARGET", text, text)))
     write_lf(repo / ".tessera/ignore.toml", f"schema = 1\n\n{items}")
     judged(world, repo, (("check",), ("status",)), 10)
@@ -87,18 +87,18 @@ def test_no_word_of_a_text_in_the_moves_file_or_the_ignore_list_is_a_word_of_a_n
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such name")
 def test_no_word_of_a_text_in_a_name_a_heading_or_a_link_is_a_word_of_a_next(world, repo):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
-    for number, text in enumerate(HOSTILE, start=2):
+    for number, text in enumerate(WRITTEN, start=2):
         write_lf(repo / f"docs/dec/{text}.md", f"# {text}\n\n## {text}\n\nSee DEC-1.9, DEC-77 and [a]({text}.md).\n")
         write_lf(repo / f"docs/dec/DEC-{number}-{text}.md", f"# DEC-{number} — {text}\n\n- {text}\n\nSee DEC-{number}.4.\n")
         write_lf(repo / f"{text}.md", f"# {text}\n\nSee DEC-1.7, WORD-1, WORD-9, {FOREIGN} and [b](<{text}>).\n")
     names = (repo / "docs/names.md").read_text("utf-8")
-    write_lf(repo / "docs/names.md", names + "".join(f"| {text} | a thing |\n" for text in HOSTILE))
+    write_lf(repo / "docs/names.md", names + "".join(f"| {text} | a thing |\n" for text in WRITTEN))
     world.git(repo, "add", "-A")
     judged(world, repo, (("check",), ("check", "--tree", "staged"), ("status",), ("fix", "--plan"), ("fix",), ("sync",),
                          ("adopt", "docs/dec", "--plan"), ("setup", "validate", "--worktree")), 40)
 
 
-@pytest.mark.parametrize("text", HOSTILE, ids=["words", "double", "single", "expansion", "escape", "typographic"])
+@pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
 def test_no_word_of_an_operand_is_a_word_of_a_next(world, repo, text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     judged(world, repo, (("brief", text), ("resolve", text), ("find", text), ("adopt", text, "--plan"), ("relink", ID, text),
@@ -106,7 +106,7 @@ def test_no_word_of_an_operand_is_a_word_of_a_next(world, repo, text):
                          ("mint", "names", text, "--plan"), ("explain", text), ("check", "--was", text), (text,)), 8)
 
 
-@pytest.mark.parametrize("text", [HOSTILE[0], HOSTILE[2], HOSTILE[3]], ids=["words", "single", "expansion"])
+@pytest.mark.parametrize("text", [WRITTEN[0], WRITTEN[2], WRITTEN[3], ORDER], ids=["words", "single", "expansion", "order"])
 def test_no_word_of_an_operand_of_a_rarer_command_is_a_word_of_a_next(world, repo, text):
     # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
     judged(world, repo, (
@@ -163,3 +163,32 @@ def test_a_value_of_another_kind_in_the_configuration_is_refused_at_its_place(wo
     done = run_bounded(["tessr", "check"], cwd=repo, env=world.env, capture_output=True, encoding="utf-8")
     assert "error[E-CONFIG-SCHEMA]: .tessera/registries.toml#registries.dec.prefix: " in done.stderr + done.stdout, done
     assert "E-ENGINE-INTERNAL" not in done.stderr + done.stdout and MARK not in done.stderr
+
+
+HONEST = (
+    (("brief", "Vaul"), "tessr brief Vault"),
+    (("resolve", "DEC-1.7"), "correct the address, reading the entry first: tessr brief DEC-1"),
+    (("find", "dex", "x"), "name one registry: dec (DEC), names (WORD)"),
+    (("mint", "DEC", "A"), 'DEC is the prefix of registry dec: tessr mint dec "A"'),
+    (("registry", "move", "dec"), "name the new path, the new template or both: tessr registry move dec --path <path> --template <template>"),
+    (("retire", "DEC-1"), "if DEC-1 is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 "
+                          "--force"),
+    (("ledger", "purge", "dec", "--plan"), "remove [registries.dec] from the configuration on the default branch first, or reset it and keep "
+                                           "it declared"),
+    (("setup", "horizon", "v9"), "name a first-parent commit of the default branch: git log --first-parent --format=%H main"),
+    (("check",), "tessr adopt docs/dec/draft.md --plan"),
+    (("setup", "validate", "--worktree"), "remove colour from [global]"),
+    (("setup", "validate", "--worktree"), "remove shade from [registries.dec]"),
+)
+"""Lines that a user sees most, and each value in them one word: it stands bare, and the line is what it was."""
+
+
+def test_a_value_of_one_word_stands_bare_in_the_lines_that_users_see_most(world, repo):
+    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    write_lf(repo / "docs/dec/draft.md", "# A draft\n")
+    path = repo / ".tessera/registries.toml"
+    kept = path.read_text("utf-8")
+    for argv, line in HONEST:
+        if argv[:2] == ("setup", "validate"):
+            write_lf(path, kept.replace("counter_start = 1", "counter_start = 1\nshade = 2", 1).replace("[global]", '[global]\ncolour = "red"'))
+        assert line in steps(world, repo, *argv), (argv, steps(world, repo, *argv))

@@ -1,88 +1,25 @@
 """Each value that a `next:` of the source writes passes through a helper of `foundation/errors.py` (ADR-26.2.24.14,
-AC-draft-f3c4e1-1), or is of a kind listed here with its reason. The source is read, never run (`support.nextsources`), and its
+AC-draft-f3c4e1-1), or is of a kind listed with its reason (`support.nextexempt`). The source is read, never run (`support.nextsources`), and its
 reader is proven first on planted lines."""
 
 from __future__ import annotations
 
 import functools
 import gc
+import shlex
 import textwrap
 import time
 from pathlib import Path
 
 import pytest
 
-from support.nextsources import Exemption, Leak, Sources
+from support.nextexempt import CLOSED, EXEMPTIONS
+from support.nextsources import HELPERS, Leak, Sources
+from support.strangers import MARK
 from support.world import write_lf
+from tessr.foundation import errors
 
 ROOT = Path(__file__).resolve().parents[2]
-ANY = r".*"
-EXEMPTIONS: tuple[Exemption, ...] = (
-    # what a grammar has read
-    (ANY, r"(.*\.)?(entry_id|owner_id)(\(.*\))?|(.*\.)?address(\[len\(head\):\])?|.*\['(address|id|entry)'\]|resembled|segments?|"
-          r"new_id|entry|identifier|(.*\.)?successor|new|final|drafted\.granted\[head\]|ended|again",
-     "an id or an Address, whose grammar holds letters, digits, `-` and `.`, or a command of ours made of one"),
-    (r"src/tessr/(citations/(resolution\.py:(without_zeros|_addressed)|rewritten\.py:next|scopes\.py:_newer)|"
-     r"engine/service\.py:_draft_source|kb/policy\.py:read)",
-     r"padded\.group\(\d\)|node\[0\]|self\.finding\.expected|citation\.written|draft\.written|match\['number'\]",
-     "an id or an Address too, or a part of one, under another name"),
-    (ANY, r"(.*\.)?scope", "a Scope's name, whose grammar a Citation, an argument or the schema has read"),
-    (r"src/tessr/recovery/purge\.py:.*", r"key|name|target|request\.registry",
-     "the key typed, which `ledger purge` refuses where the grammar of a key does not read it"),
-    # what the schema has accepted
-    (ANY, r"(.*\.)?(registry|reg|names|proposed|table|line|action)\.key|(.*\.)?state\.registries(\..*)?|self\.registries|"
-          r"(.*\.)?prefix(es\[-1\])?|declared\[key\]",
-     "the key or the prefix of a declared Registry, or a prefix that a Ledger commit holds: its grammar was checked"),
-    (r"(?!src/tessr/(citations/find|engine/(imported|kbservice))\.py).*", r".*\['(registry|prefix)'\]",
-     "the same, in an answer: a file of the knowledge folder holds one that nothing checked"),
-    (r"src/tessr/(citations/check\.py:(renamed_key|declaration_parts|behind_relocation|_reused_next|committed_route|in_flight_route|"
-     r"former_error|lands_as|split_next)|citations/resolution\.py:former_refusal|"
-     r"engine/service\.py:(command|_misnamed|refusal|_unmixed|_move|choose)|registries/(allocator|ledger)\.py:.*|"
-     r"registries/converge\.py:(prefix_error|require_word|shared_history|history_error|.*join.*))",
-     r"keys?|registry|name|first|value|given|declares|edits|removes|change\.(relocates|reforms)|table\.get\('key', GLOBAL_KEY\)",
-     "the key of a Registry that the function found declared, or words of ours that hold it"),
-    # what git or Tessera made
-    (ANY, r"(.*\.)?(commit|coordinate|seen|old|local_head|proposed|head|ref)|.*\[:(12|TIP_HEX|SHORT)\]|"
-          r".*\['(commit|digest|was|mark|view|ledger)'\]|.*\['commits'\]\[0\]|args\.digest|self\.git\.refs\(ref\)\[ref\]|"
-          r"lacked\[0\]|found\[1\]|found\.removed\[number\]|entries\[-1\]\[0\]|mine\[name\]|held\.purged\[-1\]\[3\]",
-     "an object id, or a ref of Tessera's own that names a declared Registry"),
-    (r"src/tessr/(foundation/gitio\.py:(logged|first_parent_changes|object_format|resolve|_youngest|_searched|_named|changed_paths_of)|"
-     r"recovery/purge\.py:last_declaration|citations/horizon\.py:declared)", ANY, "an object id that git printed"),
-    (r"src/tessr/engine/service\.py:status", r"visible\(operand\(key\)\)",
-     "the name of a pushed ref, an operand whose characters no line shows are escaped, as ADR-29.2.4 says"),
-    (r"src/tessr/(doors/(client|lsp)|engine/(kb)?(service|engine)|foundation/runtime|kb/merge|kb/policy)\.py:.*",
-     r"(.*\.)?(log_path|path|lock|log|folder)(\.relative_to\(root\))?\.as_posix\(\)|shown|clones\[:NAMED_CLONES\]|where",
-     "a path of this machine, which the user of the command chose or Tessera made"),
-    (ANY, r"(.*\.)?(number|count|index|low|high|line|column|start|floor|first|last|default)|page\['next_offset'\]|"
-          r"node\['(minimum|maximum)'\]|run\['(first|last)'\]",
-     "a number, or an id made of one"),
-    # what is ours, or passed a helper out of the reader's sight
-    (ANY, r"args\.(listed|action)|wire\.[A-Z_]+|(progress\.)?verb|hook|LOADING\[shell\]|move|part|answer|variable|kind|field|"
-          r"version\.decode\('utf-8'\)|project\['version'\]|chr\(39\)|type\(value\)\.__name__|node\['(description|pattern)'\]|"
-          r"properties\[prop\]\['description'\]|prop|placeholder|rule\.shape|self\._file|them|were|PARAGRAPH_[A-Z]+|"
-          r"(first_)?unset\.(first|last)|.*\.object_format\(\)|code|PLAIN|indent",
-     "a word of Tessera's own source, one of a closed list"),
-    (r"src/tessr/(config/config\.py:(_validate_table|_const_next)|engine/(bounds\.py:_limits|engine\.py:_booleans)|"
-     r"doors/(cli\.py:(location|_refuse_missing)|mcp\.py:_call)|engine/service\.py:_declare_registry|foundation/wire\.py:init_ask_next)",
-     r"key|name|candidates|preset|describe\(const\)|self\.path|word|operands\[len\(operands\) - left\]|params\.get\('name'\)",
-     "a word of the schema, of the protocol or of the command line, found in its closed list before it is written"),
-    (r"src/tessr/config/config\.py:dotted", r"json\.dumps\(part\)",
-     "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it"),
-    (r"src/tessr/(citations/(check\.py:(draft_error|folder_debt_next)|find\.py:(_predicate|_value)|rewritten\.py:(next|ask|settled)|"
-     r"scopes\.py:foreign_named_by_number)|config/detect\.py:toml_string|foundation/(repair\.py:(bringing|_allocator_remote)|landing\.py:land)|"
-     r"registries/(adoption\.py:.*|allocator\.py:owned))",
-     r"document|typed|rule\['values'\]|self\.plain|self\.told(\(\))?|row\.names\[0\]\.name|json\.dumps\(value, ensure_ascii=False\)|"
-     r"git\.promisors\(\)|remotes|allocator\.get\('remote'\)|what|_plans\(.*\)|renamed\(.*\)|stated\.template|command",
-     "a value that a helper writes before or after this place, or one of the templates of a closed list"),
-    (r"src/tessr/(citations/check\.py:out_of_operation|foundation/landing\.py:(finish|unmarked))", r"operation|option",
-     "the name of the git operation under way, or an option of `git update-index`: one of a closed list of ours"),
-    (r"src/tessr/(citations/find\.py:_cited|registries/converge\.py:prefix_error)", r"name\(.*\)|guard\.table",
-     "a value that a helper writes, given to the function in `name`, or kept in the Guard by `declaring_table`"),
-    (ANY, r"landing|then\.partition\(AGAIN\)\[2\]|then|undo|otherwise|asks|rerun|given|route|brought\(.*\)|(query|request|replace\(request, also=\(\)\))\.command\(.*\)|"
-          r"(proposal|root)\['command'\]|items\[name\]\[1\]|held\[0\]|outside\[citation\]\[1:\]|lists\[.*\]",
-     "a command or words of ours, whose own values are read where they are written"),
-)
-
 
 @functools.cache
 def read() -> tuple[Sources, int, dict[Leak, str], float]:
@@ -90,7 +27,7 @@ def read() -> tuple[Sources, int, dict[Leak, str], float]:
     collecting = gc.isenabled()
     gc.disable()  # a million nodes that all stay: a collection finds nothing, and there would be many
     try:
-        sources = Sources(ROOT, EXEMPTIONS)
+        sources = Sources(ROOT, EXEMPTIONS, CLOSED)
         count, leaks = sources.found()
     finally:
         if collecting:
@@ -107,13 +44,27 @@ def operand(word: str) -> str:
 def title_in_next(title: str, otherwise: str) -> str:
     return title
 
+def in_next(text: str, otherwise: str, form=None) -> str:
+    return text
+
 def literal(text: str) -> str:
     return text
+
+def another_in_next(text: str) -> str:
+    return text
+
+class Diagnostic:
+    code: str
+    location: str
+    message: str
+    expected: str
+    found: str
+    next: str
 
 def fail(code, location, message, expected, found, next_action, path=None):
     return Diagnostic(code, location, message, expected, found, next_action)
 '''
-OPENING = "from .foundation.errors import Diagnostic, fail, literal, operand, title_in_next\n"
+OPENING = "from .foundation.errors import Diagnostic, fail, in_next, literal, operand, title_in_next\n"
 REFUSED = {
     "alone": ('def f(key: str):\n    return fail("E", "a", "b", "c", "d", f"remove {key} from it")\n', 3, "key"),
     "joined": ('def f(paths):\n    return fail("E", "a", "b", "c", "d", "read " + ", ".join(path for path in paths))\n', 3, "path"),
@@ -136,6 +87,21 @@ REFUSED = {
                               '    return {"next": f"{said} now"}\n', 4, "key"),
     "after-a-closed-list": ('WORDS = ("a", "b")\n\ndef f(key: str):\n    if key in WORDS:\n        return {"next": f"move {key}"}\n'
                             '    return {"next": f"remove {key}"}\n', 7, "key"),
+    "under-a-name-of-ours": ('def f(part):\n    return fail("E", "a", "b", "c", "d", f"remove {part}")\n', 3, "part"),
+    "a-helper-that-gives-it-back": ('def f(name: str):\n    return {"next": f"remove {in_next(name, \'it\', str)}"}\n', 3,
+                                    "in_next(name, 'it', str)"),
+    "a-helper-with-a-form-of-the-place": ('def f(name: str):\n    return {"next": f"remove {in_next(name, \'it\', lambda x: x)}"}\n',
+                                          3, "in_next(name, 'it', lambda x: x)"),
+    "in-a-class-of-its-own": ('class Finding:\n    code: str\n    next: str\n    line: int = 1\n\n'
+                              'def f(rule):\n    return Finding("E", f"add {rule.title}")\n', 8, "rule.title"),
+    "in-a-line-that-is-printed": ('def f(path: str):\n    print(f"  next: {path}")\n', 3, "path"),
+    "in-a-line-that-is-joined": ('def f(path: str):\n    return "tessr: odd\\n  next: " + path\n', 3, "path"),
+    "in-a-form": ('def f(path: str):\n    return {"next": "remove %s" % path}\n', 3, "path"),
+    "set-in-an-answer": ('def f(said, path: str):\n    said["next"] = f"remove {path}"\n', 3, "path"),
+    "in-an-update": ('def f(said, path: str):\n    said.update(next=f"remove {path}")\n', 3, "path"),
+    "by-another-function-of-that-module": ('from .foundation.errors import another_in_next\n\ndef f(path: str):\n'
+                                           '    return {"next": f"remove {another_in_next(path)}"}\n', 5,
+                                           "another_in_next(path)"),
     "given": ('def f(finding, folder):\n    return replace(finding, next=f"look at {folder}")\n', 3, "folder")}
 PASSED = {
     "a-constant": 'def f():\n    return fail("E", "a", "b", "c", "d", "run tessr check")\n',
@@ -174,6 +140,54 @@ def test_the_reader_passes_what_a_helper_or_our_own_words_wrote(tmp_path, kind):
     assert planted(tmp_path, PASSED[kind]) == []
 
 
+# -- the helpers ------------------------------------------------------------------------------------------------------------------------
+
+WORDS = ["Alpha", "a-b_c.d/e", "9", "\u00e9t\u00e9", "\u30b5\u30fc\u30d0\u30fc"]
+SEVERAL = [f"{MARK} {MARK}", f"{MARK},{MARK}", f"{MARK}. {MARK} {MARK}, {MARK}", f"{MARK}({MARK})", f"{MARK}'s", f"{MARK}&{MARK}",
+           f"{MARK}:{MARK}", f"{MARK}?"]
+"""Plain, and no single word."""
+ODD = [f'{MARK}" {MARK}', f"{MARK}; {MARK}", f"$({MARK})", f"`{MARK}`", f"{MARK}: {MARK}", f"{MARK}:", f"\u201c{MARK}\u201d", f"{MARK} \u2014 {MARK}",
+       f"{MARK}''{MARK}", f"{MARK}&&{MARK}", f"{MARK}*", f"\\{MARK}"]
+UNSEEN = [f"{MARK}\x1b[2J", f"{MARK}\n{MARK}", f"\u202e{MARK}", f"{MARK}\u2028", f"{MARK}\u200b", f"{MARK}\udc9b"]
+OTHERWISE = "what is named above"
+BESIDE = {"in_next": lambda text: errors.in_next(text, OTHERWISE), "file_in_next": errors.file_in_next, "key_in_next": errors.key_in_next,
+          "branch_in_next": errors.branch_in_next, "place_in_next": errors.place_in_next,
+          "files_in_next": lambda text: errors.files_in_next([text]), "listed_in_next": lambda text: errors.listed_in_next([text], "value"),
+          "pattern_in_next": lambda text: errors.pattern_in_next(text, [text], OTHERWISE)}
+"""The helpers of the words: one word stands bare."""
+QUOTED = {"name_in_next": errors.name_in_next, "title_in_next": lambda text: errors.title_in_next(text, OTHERWISE),
+          "toml_in_next": lambda text: errors.toml_in_next(text, OTHERWISE)}
+"""Those that always quote: a title, a declared name, a text of a TOML file."""
+TYPED = {"operand": errors.operand, "quoted": errors.quoted, "file_operand": errors.file_operand,
+         "command": lambda text: errors.command("tessr brief", [text], "--short"), "flagged": lambda text: errors.flagged("--path", text),
+         "adoption": errors.adoption, "renaming": lambda text: errors.renaming(True, [text, "b"]), "declaration": errors.declaration}
+"""Those of a command, whose shell reads the text back whole."""
+
+
+def test_each_helper_that_the_reader_trusts_is_one_of_those_below():
+    # refs: ADR-26.2.24.14
+    assert sorted(HELPERS) == sorted([*BESIDE, *QUOTED, *TYPED])
+
+
+@pytest.mark.parametrize("name", [*BESIDE, *QUOTED])
+def test_a_helper_of_the_words_gives_one_word_bare_a_plain_text_quoted_and_no_other(name):
+    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    write = {**BESIDE, **QUOTED}[name]
+    assert [write(text) for text in WORDS] == [f'"{text}"' if name in QUOTED else text for text in WORDS]
+    assert [write(text) for text in SEVERAL] == [f'"{text}"' for text in SEVERAL]
+    said = {text: write(text) for text in (*ODD, *UNSEEN)}
+    assert not [text for text, words in said.items() if MARK in words or not words.strip('"<>') or not words.isprintable()], said
+
+
+@pytest.mark.parametrize("name", TYPED)
+def test_a_helper_of_a_command_gives_one_word_that_a_shell_reads_back(name):
+    # refs: AC-draft-f3c4e1-1, ADR-26.2.24.14
+    for text in (*WORDS, *SEVERAL, *ODD, *UNSEEN, f"-{MARK}", f"={MARK}", f"~{MARK}", f"#{MARK}"):
+        read_back = [word.removeprefix("--path=").removeprefix("./") if text.startswith("-") else word
+                     for word in shlex.split(TYPED[name](text))]
+        assert read_back.count(text) == 1, (text, TYPED[name](text))
+
+
 # -- the source -------------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.runs_scripts
@@ -190,5 +204,5 @@ def test_each_value_of_a_next_in_the_source_passes_through_a_helper():
 def test_no_exemption_is_left_that_nothing_needs():
     # refs: AC-draft-f3c4e1-1
     sources, *_ = read()
-    unused = [EXEMPTIONS[at][1] for at in range(len(EXEMPTIONS)) if at not in sources.used]
+    unused = sorted((sources.exempt | sources.closed) - sources.used)
     assert not unused, unused

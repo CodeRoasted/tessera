@@ -214,6 +214,11 @@ MARK = "Zqx"
 """What each word of a hostile text is made of, so that none of them goes unseen."""
 HOSTILE = (f"{MARK}: {MARK} sync; {MARK}", f'{MARK}" {MARK}; {MARK} "{MARK}', f"{MARK}' {MARK}; {MARK} '{MARK}", f"$({MARK}) `{MARK}`",
            f"{MARK}\x1b[2J {MARK}", f"{MARK}\u201d {MARK}; {MARK}")
+ORDER = f"{MARK}. {MARK} {MARK}, {MARK} {MARK}-{MARK}"
+"""A text that is plain, and reads as a sentence of ours, or as an order, wherever nothing bounds it."""
+WRITTEN = (*HOSTILE, ORDER)
+KINDS = ("words", "double", "single", "expansion", "escape", "typographic", "order")
+"""What each text of `WRITTEN` tries."""
 _QUOTED = re.compile(r"""\"[^"$`\\!]*\"|(?<!\w)'(?:[^']|'"'"')*'""")
 """A quoted text: an apostrophe right after a letter is that of a word of ours, and opens none."""
 _CLAUSE = re.compile(r"; or |; |: | && |, then ")
@@ -221,11 +226,12 @@ VERBS = ("tessr", "git", "mv", "mkdir", "rm")
 
 
 def loose(step: str) -> bool:
-    """Whether a word of a hostile text stands in the `next:` `step` anywhere but in one quoted operand of a command."""
+    """Whether a word of a text of `WRITTEN` stands in `step`, a `next:` or a line of a door, anywhere but in one quoted operand
+    of a command, or, for a plain text, between double quotes. The marks of ours beside a field's name are no part of it."""
     rest, at = "", 0
     for quote in _QUOTED.finditer(step):
         rest += step[at:quote.start()]
-        if MARK in quote.group():
+        if MARK in quote.group() and not (quote.group()[0] == '"' and is_plain(quote.group()[1:-1].strip("*:"), title=False)):
             opening = _CLAUSE.split(rest)[-1].split()
             if not opening or opening[0] not in VERBS:
                 return True

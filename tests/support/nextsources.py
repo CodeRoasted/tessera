@@ -10,16 +10,24 @@ from __future__ import annotations
 import ast
 import builtins
 import re
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ERRORS = "tessr.foundation.errors"
-NO_HELPER = frozenset({"literal", "visible", "sent", "one_line", "as_written", "cause_of", "shown_answer", "rendered", "escaped",
-                       "plain", "fail"})
-"""The functions of `foundation/errors.py` that write a value for a message, or as it is: none makes it fit for a `next:`."""
+HELPERS = ("operand", "file_operand", "command", "flagged", "adoption", "renaming", "declaration", "quoted", "in_next",
+           "pattern_in_next", "file_in_next", "key_in_next", "files_in_next", "listed_in_next", "branch_in_next", "name_in_next",
+           "title_in_next", "toml_in_next", "place_in_next")
+"""The functions of `foundation/errors.py` that make a value fit for a `next:`: `tests/foundation/test_errors_nexts.py` calls
+each on texts of every kind. Any other that gives a text writes it for a message, or as it is."""
+FORMS = frozenset({"operand", "quoted"})
+"""The helpers that another may be given to write a value it has found plain (`form`, `write`): any other gives it back raw."""
 FIELDS = frozenset({"next", "apply"})
 """The keys of an answer, and the attributes and options of a finding, that hold a `next:` built elsewhere."""
+CARRIED = frozenset({*FIELDS, "next_action"})
+"""The names under which a class or a function is given a `next:`: whatever declares one of them carries one."""
+PRINTED = re.compile(r"next: \Z")
+"""The end of the words that write a `next:` in a text: the value after them is one."""
 KNOWN = frozenset({*dir(str), *dir(dict), *dir(list), *dir(Path), "line"})
 """The methods of a text, a mapping, a list, a path and a record, which a method of the same name in the source says nothing of."""
 NUMBERS = frozenset({"len", "int", "sum", "round", "ord"})
@@ -71,8 +79,8 @@ class Scope:
     given: dict[str, tuple[Leak, ...]] = field(default_factory=dict)
 
 
-Exemption = tuple[str, str, str]
-"""The places, by a pattern of `<path>:<function>`; the values, by a pattern of their source; and why they need no helper."""
+Places = Mapping[str, Mapping[str, Sequence[str]]]
+"""By file, by function, each value as its source writes it."""
 Function = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -80,35 +88,52 @@ def written(leaks: Iterable[Leak]) -> tuple[Leak, ...]:
     return tuple(replace(leak, written=True) for leak in leaks)
 
 
+def places_of(held: Places) -> set[tuple[str, str, str]]:
+    return {(path, function, value) for path, functions in held.items() for function, values in functions.items() for value in values}
+
+
 CONTEXT = (ast.expr_context, ast.operator, ast.cmpop, ast.unaryop, ast.boolop)
 """The nodes that hold nothing, one of each shared by a whole tree."""
 
 
+PLAIN = (ast.Name, ast.Constant, ast.arg, ast.alias)
+"""The nodes, half of all, that hold no value."""
+NOTHING: list[ast.AST] = []
+
+
 def under(node: ast.AST) -> list[ast.AST]:
     """The nodes right under `node`, as `ast.iter_child_nodes` gives them, less those of `CONTEXT`."""
+    if node.__class__ in PLAIN:
+        return NOTHING
     out = []
     for value in node.__dict__.values():
-        if isinstance(value, list):
+        kind = value.__class__
+        if kind is list:
             out += [each for each in value if isinstance(each, ast.AST) and not isinstance(each, CONTEXT)]
-        elif isinstance(value, ast.AST) and not isinstance(value, CONTEXT):
+        elif kind is not int and value is not None and isinstance(value, ast.AST) and not isinstance(value, CONTEXT):
             out.append(value)
     return out
 
 
 class Sources:
-    def __init__(self, root: Path, exemptions: Sequence[Exemption] = ()) -> None:
-        self.exemptions, self.used = exemptions, set()
+    def __init__(self, root: Path, exemptions: Mapping[str, Places] = {}, closed: Places = {}) -> None:
+        self.exempt = {each for held in exemptions.values() for each in places_of(held)}
+        self.closed = places_of(closed)
+        self.used: set[tuple[str, str, str]] = set()
         self.written: dict[int, str] = {}
-        self.judged: dict[tuple[str, str, str], int | None] = {}
         self.scopes: dict[int, Scope] = {}
         self.modules: dict[str, Module] = {}
         self.owners: dict[tuple[str, str], dict[str, ast.AST]] = {}
         """By module and class, its methods."""
         self.methods: dict[str, list[tuple[Scope, ast.AST]]] = {}
         """By name, each method of a class."""
+        self.carriers: dict[str, list[int]] = {}
+        """By name of a class or of a function that is given a `next:`, the places of it, those of the class's fields."""
         self.numbered: dict[str, bool] = {}
         """By name of a class's field, whether each class that has one says that it is a number."""
         self.parents: dict[int, ast.AST] = {}
+        self.made: list[ast.AST] = []
+        """The nodes made here, held so that no other takes the identity of one."""
         self.below: dict[int, list[ast.AST]] = {}
         """By node, those right under it."""
         self.bound: dict[int, dict[str, list[tuple[ast.expr, str]]]] = {}
@@ -135,8 +160,10 @@ class Sources:
             for child in children:
                 self.parents[id(child)] = node
             walked += children
-            if isinstance(node, (ast.Call, ast.Dict, ast.Assign, *Function)):
+            if isinstance(node, (ast.Call, ast.Dict, ast.Assign, ast.JoinedStr, ast.BinOp, *Function)):
                 module.nodes.append(node)
+            if isinstance(node, Function) and self._given(node):
+                self.carriers.setdefault(node.name, [])
             if isinstance(node, ast.ImportFrom):
                 start = package[:len(package) - node.level + 1] if node.level else []
                 source = ".".join([*start, *([node.module] if node.module else [])])
@@ -144,6 +171,11 @@ class Sources:
                     module.imports[alias.asname or alias.name] = (source, alias.name)
             elif isinstance(node, ast.ClassDef):
                 methods = self.owners.setdefault((name, node.name), {})
+                named = [each.target.id for each in node.body if isinstance(each, ast.AnnAssign) and isinstance(each.target, ast.Name)]
+                made = next((each for each in node.body if isinstance(each, Function) and each.name == "__init__"), None)
+                held = self._given(made) if made is not None else [at for at, each in enumerate(named) if each in CARRIED]
+                if held:
+                    self.carriers[node.name] = held
                 for each in node.body:
                     if isinstance(each, Function):
                         methods[each.name] = each
@@ -246,7 +278,9 @@ class Sources:
 
     def _top(self, module: Module, name: str, depth: int = 0) -> tuple[Scope, ast.AST] | str | None:
         if module.name == ERRORS and name in module.functions:
-            return None if name in NO_HELPER else "helper"
+            said = module.functions[name].returns
+            return "helper" if name in HELPERS else "message" if isinstance(said, ast.Name) and said.id == "str" \
+                else (Scope(module), module.functions[name])
         if name in module.functions:
             return Scope(module), module.functions[name]
         if name in module.imports and depth < 5:
@@ -307,13 +341,13 @@ class Sources:
         return (self._leak(node, scope),)
 
     def _formed(self, node: ast.expr, scope: Scope) -> bool:
-        """Whether `node` is exempt as it stands. A name or a call is followed first, but where an exemption names its
-        place."""
-        if not isinstance(node, (ast.Attribute, ast.Subscript, ast.Call, ast.Name)):
-            return False
-        leak = self._leak(node, scope)
-        return self._exempt(leak) and (not isinstance(node, (ast.Call, ast.Name)) or
-                                       self.exemptions[self.judged[leak.path, leak.function, leak.value]][0] != ".*")
+        """Whether `node` is exempt as it stands: a name or a call is followed first, so that what it is made of is read."""
+        if isinstance(node, ast.Name) and self.closed:
+            place = scope.module.path, getattr(scope.node, "name", ""), node.id
+            if place in self.closed:
+                self.used.add(place)
+                return True
+        return isinstance(node, (ast.Attribute, ast.Subscript)) and self._exempt(self._leak(node, scope))
 
     def _source(self, node: ast.AST) -> str:
         if id(node) not in self.written:
@@ -322,14 +356,10 @@ class Sources:
 
     def _exempt(self, leak: Leak) -> bool:
         key = leak.path, leak.function, leak.value
-        if key not in self.judged:
-            self.judged[key] = next((at for at, (paths, values, _) in enumerate(self.exemptions)
-                                     if re.fullmatch(values, leak.value)
-                                     and re.fullmatch(paths, f"{leak.path}:{leak.function}")), None)
-        if self.judged[key] is None:
-            return False
-        self.used.add(self.judged[key])
-        return True
+        if key in self.exempt:
+            self.used.add(key)
+            return True
+        return False
 
     def _leak(self, node: ast.AST, scope: Scope) -> Leak:
         return Leak(scope.module.path, node.lineno, self._source(node), getattr(scope.node, "name", ""))
@@ -433,8 +463,15 @@ class Sources:
             held: Scope | None = scope
             while held is not None and held.node is not None:
                 if node.id in (bound := self._bindings(held.node)):
-                    return all(how == "item" or how == "is" and not isinstance(value, ast.Name) and self._told(value, held)
-                               for value, how in bound[node.id])
+                    key = (id(held.node), node.id, "told")
+                    if key in self.reading:
+                        return True
+                    self.reading.add(key)
+                    try:
+                        return all(how == "item" or how == "is" and not isinstance(value, ast.Name) and self._told(value, held)
+                                   for value, how in bound[node.id])
+                    finally:
+                        self.reading.discard(key)
                 held = held.around
             found = self._constant(scope.module, node.id)
             return found is not None and not isinstance(found[1], ast.Name) and self._told(found[1], Scope(found[0]))
@@ -496,6 +533,14 @@ class Sources:
                 self.reading.discard(key)
         return () if hasattr(builtins, node.id) or self._top(scope.module, node.id) is not None else (self._leak(node, scope),)
 
+    def _holds(self, name: str, scope: Scope | None) -> bool:
+        """Whether `name` is a value of a function being read: bound in it, or given to it."""
+        while scope is not None and scope.node is not None:
+            if name in self._bindings(scope.node) or any(arg.arg == name for arg in self._parameters(scope.node)):
+                return True
+            scope = scope.around
+        return False
+
     @staticmethod
     def _parameters(node: ast.AST) -> list[ast.arg]:
         named = node.args
@@ -539,8 +584,8 @@ class Sources:
                             called = [found[1]] if isinstance(found, tuple) else [
                                 each for _, each in self.methods.get(name, ())
                                 if found is None and isinstance(call.func, ast.Attribute) and name not in KNOWN]
-                            for function in called:
-                                self.asked.setdefault(id(function), []).append((module, call))
+                            for each in called:
+                                self.asked.setdefault(id(each), []).append((module, call))
         return self.asked.get(id(function), [])
 
     @staticmethod
@@ -572,8 +617,14 @@ class Sources:
         if found is None and isinstance(func, ast.Attribute) and func.attr in self.methods and func.attr not in KNOWN:
             return tuple(dict.fromkeys(leak for held in self.methods[func.attr]
                                        for leak in self._called(node, *held, scope)))
+        if found == "message":
+            return (self._leak(node, scope),)
         if found == "helper":
             name = func.id if isinstance(func, ast.Name) else func.attr
+            if any(isinstance(value, ast.Lambda) or isinstance(value, ast.Name) and value.id not in FORMS
+                   and not self._holds(value.id, scope)
+                   and (hasattr(builtins, value.id) or self._function(value, scope) is not None) for value in given):
+                return (self._leak(node, scope),)
             told = {"command": [node.args[0], *node.args[2:]], "valued": node.args[:1]}.get(name, [])
             blanks = [each for each in ast.walk(node) if isinstance(each, ast.Call) and isinstance(each.func, ast.Name)
                       and each.func.id == "Blank"] if name == "command" else []
@@ -654,22 +705,59 @@ class Sources:
                                             owner.name if isinstance(owner, ast.ClassDef) else outer.owner)
         return self.scopes[id(around)]
 
+    def _carried(self, call: ast.Call, module: Module) -> Iterator[int]:
+        """The place of each `next:` among what `call` is given by position, as the function or the class it calls declares it."""
+        name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", "")
+        if isinstance(call.func, ast.Name) and name in module.imports:
+            name = module.imports[name][1] or name
+        if name not in self.carriers:
+            return
+        found = self._function(call.func, self._scope(call, module))
+        nodes = [found[1]] if isinstance(found, tuple) else [each for _, each in self.methods.get(name, ())] \
+            if isinstance(call.func, ast.Attribute) else []
+        if not nodes:
+            yield from self.carriers[name]
+        for node in nodes:
+            yield from self._given(node)
+
+    @staticmethod
+    def _given(node: ast.AST) -> list[int]:
+        named = [arg.arg for arg in (*node.args.posonlyargs, *node.args.args)]
+        named = named[1:] if named[:1] in (["self"], ["cls"]) else named
+        return [at for at, each in enumerate(named) if each in CARRIED]
+
+    def _written(self, value: ast.FormattedValue, node: ast.AST) -> ast.JoinedStr:
+        """A value as a text of its own, since what is printed after `next: ` is written there, whoever built it."""
+        text = ast.copy_location(ast.JoinedStr([value]), node)
+        self.parents[id(text)] = node
+        self.made.append(text)
+        return text
+
     def places(self) -> Iterator[tuple[Module, ast.expr]]:
-        """Each expression that becomes a `next:`: that of a finding, of a refusal, of a field of an answer, and of a line
-        printed."""
+        """Each expression that becomes a `next:`: what is given to a class or a function that carries one, a field of an
+        answer, what the painter of the client writes, and the value after `next: ` in a text."""
         for module in self.modules.values():
             for node in module.nodes:
                 if isinstance(node, ast.Call):
                     name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
-                    if isinstance(node.func, ast.Name) and name in module.imports:
-                        name = module.imports[name][1] or name
-                    if name in ("Diagnostic", "fail") and len(node.args) > 5:
-                        yield module, node.args[5]
+                    for at in dict.fromkeys(self._carried(node, module)):
+                        if at < len(node.args) and not any(isinstance(each, ast.Starred) for each in node.args[:at + 1]):
+                            yield module, node.args[at]
                     if name == "next" and isinstance(node.func, ast.Attribute) and node.args:
                         yield module, node.args[0]
                     for keyword in node.keywords:
-                        if keyword.arg in ("next", "next_action", "apply"):
+                        if keyword.arg in CARRIED:
                             yield module, keyword.value
+                elif isinstance(node, ast.JoinedStr):
+                    for before, value in zip(node.values, node.values[1:]):
+                        if isinstance(before, ast.Constant) and isinstance(value, ast.FormattedValue) and PRINTED.search(before.value):
+                            yield module, self._written(value, node)
+                elif isinstance(node, ast.BinOp):
+                    before = node.left.right if isinstance(node.left, ast.BinOp) else node.left
+                    before = before.values[-1] if isinstance(before, ast.JoinedStr) and before.values else before
+                    if isinstance(node.op, ast.Add) and isinstance(before, ast.Constant) and isinstance(before.value, str) \
+                            and PRINTED.search(before.value):
+                        yield module, self._written(ast.copy_location(ast.FormattedValue(node.right, -1), node.right), node)
                 elif isinstance(node, ast.Dict):
                     for key, value in zip(node.keys, node.values):
                         if isinstance(key, ast.Constant) and key.value in FIELDS:
