@@ -157,7 +157,7 @@ def advances(git: Git, runtime: Runtime, remote: str, local_mode: bool, heads: d
     marks = runtime.high_water_read()
     if marks is None or not heads or (not local_mode and fetchlines.foreign(git, remote)):
         return []
-    out = []
+    moved = {}
     for registry in sorted(heads):
         head = heads[registry]
         mark = marks.get(registry, {}).get("ledger")
@@ -166,10 +166,10 @@ def advances(git: Git, runtime: Runtime, remote: str, local_mode: bool, heads: d
         if mark is not None and not (git.has_commit(mark) and git.is_ancestor(mark, head)) \
                 and ledger.ledger_marks(git, {registry: marks[registry]}):
             continue
-        found = ledger.read_head(git, head)
-        if found is not None and found.registry == registry:
-            out.append(Advance(registry, mark, head, found.counter))
-    return out
+        moved[registry] = mark
+    read = ledger.read_heads(git, [heads[registry] for registry in moved]) if moved else {}
+    return [Advance(registry, mark, heads[registry], found.counter) for registry, mark in moved.items()
+            if (found := read[heads[registry]]) is not None and found.registry == registry]
 
 
 def advance(runtime: Runtime, moves: list[Advance]) -> list[str]:
@@ -634,23 +634,27 @@ class Allocator:
             listed = self._asked_remote(copy.of)
         head = self._ledgers_of(listed).get(copy.of)
         ref, of = copy.ref, escaped(copy.of)
-        if own or self.state.local_mode:
-            deletion = f"git update-ref -d {operand(ref)} {copy.value}"
-        else:
-            deletion = f"git push {operand(lease(ref, copy.value))} {operand(self.remote)} {operand(f':{ref}')}"
+        deletion = self._deletion(ref, copy.value, own)
         why = ""
-        if ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(listed)(copy):
+        if not KEY.match(copy.of) or ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(listed)(copy):
             then = f"delete that copy: {deletion}"
         else:
             if head is None:
                 why = (f"; {of} has no ledger, and a clone that saw it puts it back: {asking_command(self.git, self.state)}")
             floor = " --floor <a number above the last one given>" if head is None else ""
             ours = (f"tessr ledger reset {operand(copy.of)} --include {copy.commit}{floor} --plan"
-                    if self.state.declares_ledger(copy.of) else f"declare {escaped(operand(copy.of))} again and land it")
+                    if self.state.declares_ledger(copy.of) else f"declare {copy.of} again and land it")
             then = f"if those numbers are this repository's: {ours}; if they are not: {deletion}"
         return fail("E-ALLOC-REGRESSION", ref, f"the ref holds a copy of the ledger of {of}, under another name{why}",
                     f"a ledger commit whose `registry` file names {copy.key}, or no ref",
                     f"{copy.commit}, the ledger of {of} at counter {copy.counter}", then)
+
+    def _deletion(self, ref: str, value: str, own: bool = False) -> str:
+        """The command that deletes `ref` while it holds `value`: on the remote, or in this clone, in Local mode or for one
+        of its `own`."""
+        if own or self.state.local_mode:
+            return f"git update-ref -d {operand(ref)} {value}"
+        return f"git push {operand(lease(ref, value))} {operand(self.remote)} {operand(f':{ref}')}"
 
     def _asked_remote(self, key: str) -> dict[str, str]:
         """The Ledger ref of `key`, the floors and the clear's witness as the remote holds them now, named as the view names
@@ -658,12 +662,13 @@ class Allocator:
         if self.state.local_mode:
             return self.fetched_refs()
         ref = ledger.ledger_ref(key) if KEY.match(key) else None
-        listed = self.git.run("ls-remote", self.remote, *([ref] if ref is not None else []), f"{FLOOR_PREFIX}*", ledger.CLEARED_REF)
+        listed = self.git.run("ls-remote", "--refs", self.remote, *([ref] if ref is not None else []),
+                              f"{FLOOR_PREFIX}*", ledger.CLEARED_REF)
         if listed.returncode != 0:
             raise self._remote_error("listing the ledger and the floors failed", listed.stderr)
         found = {name: oid for oid, _, name in (line.partition("\t") for line in listed.lines)
                  if name in (ref, ledger.CLEARED_REF) or name.startswith(FLOOR_PREFIX)}
-        missing = sorted(name for name, oid in found.items() if not self.git.has_commit(oid))
+        missing = ledger.unheld(self.git, found)
         if missing:
             brought = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", self.remote, *missing)
             if brought.returncode != 0:
@@ -1585,8 +1590,17 @@ class Allocator:
         self._unsettled.clear()
 
     def _refusal(self, registry: str, result: Completed):
-        """A refused ledger write that left its ref where it was, with git's words for that ref."""
+        """A refused ledger write that left its ref where it was: the ref below it, `<ref>/<name>`, that keeps git from
+        creating it (ADR-1.2), else git's words for that ref."""
         ref = ledger.ledger_ref(registry)
+        for key, value in sorted(self._held_in(self.listed()).items()):
+            if key.startswith(f"{registry}/"):
+                below, copy = ledger.ledger_ref(key), self.copies().get(key)
+                then = (f"delete that ref: {self._deletion(below, value)}" if copy is None
+                        else self.copy_refusal(copy, listed=self.listed()).diagnostics[0].next)
+                return fail("E-GIT" if self.state.local_mode else "E-ALLOC-REMOTE", ref,
+                            "a ref below its name keeps git from creating it", f"no ref below {ref}/",
+                            f"{escaped(below)} at {value}", then)
         refusal = push_refusal(result, None if self.state.local_mode else self.remote, ref)
         message = {"E-GIT": "the local ledger ref could not be updated",
                    "E-ALLOC-REMOTE-RULESET": "a push ruleset on the remote refuses the ledger update",
