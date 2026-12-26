@@ -163,18 +163,26 @@ request is `E-GIT` (ADR-29.2.5).
 What leads out, and the refusal, are those of ADR-39.2.1, which rules the files that Tessera names itself. This section
 rules the folders that a command writes in, wherever their names come from.
 
-- **A file that a command creates, replaces or deletes** is under that refusal where the folder it is in leads out.
-  Where the system can open a folder without following a link, the file is then named from the folder so opened. No
-  folder is made outside either.
+- **A file that a command creates, replaces, moves or deletes** is under that refusal where the folder it is in leads
+  out. Where the system can open a folder without following a link, the file is then named from the folder so opened,
+  and a move is from one such folder to another. No folder is made outside either. A `..` that follows a folder that is
+  not there leads out.
 - **In a folder that is a link inside the clone**, the command writes at the true path, and every path it prints, those
-  of its `git add` line among them, is the true one.
+  of its `git add` line among them, is the true one. The clone's root is a true folder as any other.
 - **A Registry is never reached through a link.** Git records a link as one name and lists no file below it. So an
   Entry written through `docs/adr`, a link to `docs/kept`, is at no path the Registry reads, and its number is lost.
-  Each command that would write a document of that Registry is refused before it takes a number. Where the link leads
-  out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`, and its `next` names the folder to declare:
-  `set path = "docs/kept"` in the Registry's storage table, and land that change.
+  So every folder on the way to a document is judged, those that the template makes below the storage's among them, for
+  each document that the command would write or move, before it takes a number and before it moves a file. Where a link
+  leads out, it is the refusal above. Inside the clone it is `E-CONVERGE-PATH`:
+  - **At the storage's folder or above it**, `next` names the folder to declare: `set path = "docs/kept"` in the
+    Registry's storage table, committed with every file of that folder, since the hook refuses the one without the
+    other, and land that change.
+  - **Below the storage's folder**, `next` is `make <link> a folder of the clone, not a link, then run the command
+    again`. So it is where no `path` can declare the true folder: the clone's root, a folder of another repository, a
+    name that the configuration refuses.
 - **A File registry's file that is a link** is refused alike, its `next` naming the file to declare. A write would
   replace the link, and leave the rows in two files, one of them without the new row.
+- **A refusal names the link**, and no file that is not there.
 - **For root**, where ADR-3 gives a stricter rule about links or hooks, that rule holds in the place of this one.
 
 ### 2.7. An empty answer never stands for a Ledger not read
