@@ -67,14 +67,12 @@ PATH_DOT = "."
 """The code point that refuses a name it follows when a word character follows it (N4): a file's extension."""
 
 
+ForeignTree = tuple[dict[str, Any], re.Pattern[str]]
+"""The names of a scope as a folded text is matched against them (`_foreign_patterns`)."""
+
+
 def _name_pattern(name: str) -> str:
     return "".join(GAP if char == " " else re.escape(char) for char in name)
-
-
-@lru_cache(maxsize=1)
-def _ended() -> re.Pattern[str]:
-    """`_after` alone, tried where a name ends: compiled once, since its class of word characters is long to compile."""
-    return re.compile(_after())
 
 
 def _after() -> str:
@@ -117,13 +115,14 @@ def _trie(names: Iterable[str]) -> str:
 
 class Matcher:
     """Every name of a name set compiled once: the prefix tree with N2 to N4 read after the match, the code point
-    before it read apart (`before`), and the lengths of the names, longest first, for the fallback after a refused
-    overlap (N7)."""
+    before it read apart (`before`), and, for the fallback after a refused overlap (N7), the lengths of the names,
+    longest first, and N2 to N4 alone (`after`), compiled once, since their class of characters is long to compile."""
 
     def __init__(self, names: Iterable[str]):
         self.names = sorted(set(names))
         self.pattern = re.compile("(?:" + _trie(self.names) + ")" + _after()) if self.names else None
         self.before = _before()
+        self.after = re.compile(_after())
         self.known = frozenset(self.names)
         self.lengths = sorted({len(name) for name in self.names}, reverse=True)
 
@@ -133,7 +132,7 @@ class Matcher:
         for length in self.lengths:
             if length < len(written) and written[:length] in self.known:
                 end = re.compile(_name_pattern(written[:length])).match(text, start).end()
-                if _ended().match(text, end):
+                if self.after.match(text, end):
                     yield written[:length], end
 
 
@@ -243,21 +242,21 @@ class ForeignNames:
     names: tuple[str, ...]
 
     @property
-    def compiled(self) -> dict[str, Any]:
+    def compiled(self) -> ForeignTree:
         return _foreign_patterns(self.names)
 
 
 @lru_cache(maxsize=MATCHERS)
-def _foreign_patterns(names: tuple[str, ...]) -> dict[str, Any]:
+def _foreign_patterns(names: tuple[str, ...]) -> ForeignTree:
     """The names under full case folding (`foundation`'s `casefold`), looked up in a folded text (`Folded`): a prefix
-    tree by code point, the names that end at a node under `""`, so a text is read no further than some name goes."""
+    tree by code point, the names that end at a node under `""`, so a text is read no further than some name goes; and N2 to N4 alone."""
     out: dict[str, Any] = {}
     for name in sorted(names):
         node = out
         for char in casefold(name):
             node = node.setdefault(char, {})
         node.setdefault("", []).append(name)
-    return out
+    return out, re.compile(_after())
 
 
 class Folded:
@@ -290,12 +289,12 @@ class Folded:
         """The text's offset of the folded text's `offset`; None inside the folding of one code point."""
         return offset if self._back is None else self._back.get(offset)
 
-    def matches(self, offset: int, patterns: dict[str, Any]) -> tuple[list[tuple[str, int]], bool]:
+    def matches(self, offset: int, patterns: ForeignTree) -> tuple[list[tuple[str, int]], bool]:
         """Each name of `patterns` (`_foreign_patterns`) matching at the text's `offset`, with the text's offset its
         match ends at, and whether a name's folded code points stand there whose N2 to N4 refuse every such match. A
         match ending inside one code point's folding is none."""
         at = self.folded(offset)
-        found, refused, node = [], False, patterns
+        found, refused, (node, after) = [], False, patterns
         while at < len(self.text):
             gap = _GAPS.match(self.text, at)
             node = node.get(self.text[at] if gap is None else " ")
@@ -303,7 +302,7 @@ class Folded:
                 break
             at = at + 1 if gap is None else gap.end()
             if "" in node:
-                end = self.original(at) if _ended().match(self.text, at) else None
+                end = self.original(at) if after.match(self.text, at) else None
                 refused = refused or end is None
                 found += [(name, end) for name in node[""] if end is not None]
         return found, refused
