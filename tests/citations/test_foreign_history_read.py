@@ -539,11 +539,15 @@ def replaced_by(count: int, *held: dict[str, str]) -> Callable:
                        fh.ENGINE_FILE: same})
 
 
+def beside(tree: fh.Tree) -> Callable:
+    """The document replaced by `tree`, then put back: each of its files is one that an exact move may have made."""
+    return fh.commits({fh.ENGINE_FILE: None, "many": tree}, {fh.ENGINE_FILE: fh.document(SECOND), "many": None})
+
+
 COSTLY = {
     "8,000 copies, each moved": lambda: replaced_by(8000, {
         **dict.fromkeys(copies(8000, GONE, str)), **copies(8000, "copies/b", lambda _: fh.document(SECOND))}),
-    "a folder of 1,048,576 files": lambda: fh.commits(
-        {fh.ENGINE_FILE: None, "many": fh.Tree(16, 5, 220)}, {fh.ENGINE_FILE: fh.document(SECOND), "many": None}),
+    "a folder list of 524,289 files": lambda: beside(fh.Tree(524_289, 1, 8)),
     "4,000 copies, each edited twice": lambda: replaced_by(
         4000, *(copies(4000, GONE, another(version, 4000)) for version in range(2))),
     "900 copies, each edited 60 times": lambda: replaced_by(
@@ -619,6 +623,10 @@ def recorded(lists: int, rows: int) -> Callable:
     return act
 
 
+ONE_SECTION = "a folder of 1,048,576 files"
+"""The one whose rewrite is written: it is read whole, in folder lists of 16 entries, and shows one section."""
+
+
 def answered(world, scopes: Scopes, *argv: str) -> Result:
     """The answer of `tessr <argv>` in `priv`, which the harness does not read: it takes minutes over megabytes."""
     ran = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=scopes.priv, env=world.env, capture_output=True)
@@ -626,6 +634,7 @@ def answered(world, scopes: Scopes, *argv: str) -> Result:
 
 
 LARGE = {
+    ONE_SECTION: (lambda: beside(fh.Tree(16, 5, 220)), 1),
     "3,000 titles of 2,000 characters, cited 200 times": (lambda: titled(3000, 2000), 200),
     "20 configurations with a list of 700,000 tables": (lambda: configurations(20, 700_000), 1),
     "4,000 merges of 1,000 parents": (lambda: merges_of(1000, 4000), 1),
@@ -655,7 +664,7 @@ def test_a_large_history_is_read_within_the_bounds_of_memory_and_time_whatever_i
     assert memory.git < 500, f"{memory.git_said[:300]} held {memory.git:.0f} MB, {said}"
     assert seconds < fh.READ_SECONDS, f"it answered {said}"
     assert len(found.err) < 100_000, f"{len(found.err)} characters printed: {said}"
-    if found.code == 0:
+    if found.code == 0 or name == ONE_SECTION:
         assert times == 1, f"it wrote a rewrite that the history refutes: {said}"
         written(found, scopes, REWRITTEN)
     else:
