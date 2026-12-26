@@ -96,8 +96,12 @@ HELD = {
 """The forms of the lines about git's own files, those that repair its store among them (ADR-29.2.5), each admitted in its module, or its function,
 alone, where it replaces the general one."""
 
-JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line"}
-"""Each text that a list completes, by the function that writes it, where the reading stops at the list."""
+LEDGER = "registries/ledger.py"
+JOINED = {("recovery/clear.py", "_undo", "git push {}"): "one remote, then one refspec for each ref: AC-462 reads the line",
+          (LEDGER, "deletion", "git push {} {} {}"): "it deletes one ref, under a lease on the value read: ADR-1.2, ADR-13.2",
+          (LEDGER, "deletion", "git update-ref -d {} {}"): "it deletes one ref while it holds the value read: ADR-1.2, ADR-13.2"}
+"""Each text whose words a list, or the function that writes it, completes, by that function: the text as it stands, and no
+form."""
 
 PROSE = ("git restore could not", "git apply applies", "git fetch and git pull", "git pull bring", "git fetch it would",
          "git fetch from fetching", "git branch name", "git commit would", "git merge would", "git reset may", "git rm --cached ")
@@ -244,6 +248,11 @@ def test_the_search_finds_each_command_that_destroys_or_takes_too_much(planted, 
     ("foundation/hooksfolder.py", "refusing", '"git config --unset core.hooksPath"'),
     ("foundation/hooksfolder.py", "makeable", '"git config --show-origin core.hooksPath"'),
     (GITIO, "merge_heads", '"end the merge: git merge --abort"'),
+    (LEDGER, "deletion", 'f"git push --force {remote} {gone}"'),
+    (LEDGER, "deletion", 'f"git push {remote} {gone}{more} --force"'),
+    (LEDGER, "deletion", 'f"git update-ref -d {ref}"'),
+    (LEDGER, "foreign_head", 'f"git push {lease} {remote} {gone}"'),
+    (LEDGER, "foreign_head", 'f"git update-ref -d {ref} {value}"'),
 ])
 def test_a_form_of_the_repair_lines_is_admitted_in_its_own_place_alone(name, function, planted):
     # refs: ADR-26.2.24.2, ADR-29.2.5

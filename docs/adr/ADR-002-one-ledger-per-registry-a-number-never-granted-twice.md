@@ -389,8 +389,8 @@ discover it at merge.
   (the prefixes each records, the active rows of each undeclared one), so a Ledger that lost commits leaves no other
   grant trustworthy. `tessr ledger reset` does not converge, so it stays the way out. A declared Registry's ref holding
   anything but a Ledger, in a clone that never saw that Registry's Ledger, refuses only that Registry's side effects.
-  The mark is on the disk, `fsync` included, before the command that moved it answers: a clone that forgot a number it
-  had told would give it again.
+  A head that names another key than its ref's is a copy: it is never a mark (ADR-1.2). The mark is on the disk, `fsync`
+  included, before the command that moved it answers: a clone that forgot a number it had told would give it again.
   - **A mark that cannot be written never hides a number, and is never passed over in silence** (AC-633).
     The read-back that judges a push also moves the mark. Where the mark cannot be written, on a full disk for
     instance, the push is judged all the same and the files of what landed are written. The command then stops at
@@ -1096,7 +1096,22 @@ discover it at merge.
       numbers.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
-      looked for.
+      looked for. A copy, next, counts in both.
+    - **A copy counts by its ref** (ADR-1.2, AC-draft-5339d3-1). In each run that looks, the head of every ref under
+      `refs/tessera/alloc/` that is a copy naming this Registry's key counts as a held head: the clone's view of the
+      remote's refs, or in Local mode its own. It counts whatever git's log says, whoever wrote it, and whether or not
+      it shares a grant with the Ledger, since it may be all that is left of a lost history. So a mint passes over its
+      numbers, and by the rules above an adoption is refused a number that it gave to another document, a question to
+      put a Ledger back counts it, and a reset asks. Read from the ref, it adds nothing to `held.json`, where a search
+      still writes each head it finds, a copy's commit or not, so that no copy weakens the rules above. Deleted, it
+      counts no more, unless a search finds its commit among the clone's objects, as it finds any head. In a partial
+      clone, its files are fetched as those of any ref are (ADR-29.2.5), so it is never left out as unread. In Local
+      mode, the notice says `this clone's ledger` for `origin's ledger`, and its `"remote"` is null.
+      - **What it does not cover.** A mint that pushes first has not read a copy pushed since its clone's last fetch, so
+        it can give a number that this copy records. That takes a Ledger set back by hand, with its only full copy
+        beside it. A read before each push would cost every mint a round trip.
+      - **What breaks if this is wrong.** A Ledger is set back to `DEC-3`, its copy at `DEC-4` stands under `dec-bak`,
+        and every clone that fetches it gives `DEC-4` again.
     - **A log that exists proves nothing about what came before it.** git deletes it with a ref it prunes, and starts it
       when it is asked, or by a setting of the user's. By default, it can drop an entry once it is 30 days old. So the
       log is read alone only where it holds the entry that Tessera wrote in it before its last search of the objects,
