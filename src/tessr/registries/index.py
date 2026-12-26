@@ -85,7 +85,7 @@ from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import Git, failed, remembered
 from ..foundation.runtime import read_bytes, rename, write_atomic
-from ..foundation.leftout import refusing
+from ..foundation.leftout import reading
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -256,6 +256,12 @@ class RecordCache:
             self._entries.clear()
             self._requested.clear()
             self.held = 0
+
+
+UNREAD_ROWS = RowTable((), (), ())
+"""The row table of a file no reader could read, told by its identity (`DerivedIndex.rows`)."""
+UNREAD_NODES: dict[str, Any] = {"root": ["", "root", 1, 1, 0, 0, "", 0], "nodes": [], "errors": []}
+"""The address table of a file no reader could read, told by its identity (`DerivedIndex.entry_addresses`)."""
 
 
 class DerivedIndex:
@@ -521,15 +527,16 @@ class DerivedIndex:
 
     def entry_addresses(self, registry, path: str, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         """The address table of an entry: its document's, or for a file registry its row's (UGD-12), with
-        lines and bytes counted in the file; a table row is one node and holds no address inside it. A failure to read
-        it is the file's, at `path` (`leftout.refusing`)."""
-        with refusing(path):
+        lines and bytes counted in the file; a table row is one node and holds no address inside it. `UNREAD_NODES` for a
+        file left out because it could not be read (`leftout.reading`)."""
+        with reading(path, data):
             return self._entry_addresses(registry, data, entry_id, key)
+        return UNREAD_NODES
 
     def _entry_addresses(self, registry, data: bytes, entry_id: str, key: str | None) -> dict[str, Any]:
         if key is None:
             return self.addresses(data, entry_id, registry.form, registry.slugs)
-        row = self.rows(data, registry).find(key)
+        row = self.read_rows(data, registry).find(key)
         if row.kind == "table":
             return {"root": [entry_id, "root", row.line, row.last_line, row.start, row.end, row.title, row.line],
                     "nodes": [], "errors": []}
@@ -557,11 +564,14 @@ class DerivedIndex:
 
     def rows(self, data: bytes | None, registry) -> RowTable:
         """The file's row table, cached as its objects (AC-197); a record another derivation is making is waited for
-        (`IN_FLIGHT`), never made twice. A failure to read it is the file's (`leftout.refusing`)."""
-        with refusing(registry.path):
-            return self._rows(data, registry)
+        (`IN_FLIGHT`), never made twice. `UNREAD_ROWS` for a file left out because it could not be read
+        (`leftout.reading`)."""
+        with reading(registry.path, data):
+            return self.read_rows(data, registry)
+        return UNREAD_ROWS
 
-    def _rows(self, data: bytes | None, registry) -> RowTable:
+    def read_rows(self, data: bytes | None, registry) -> RowTable:
+        """`rows`, a failure to read the file left to whoever knows whose it is."""
         if data is None:
             return RowTable((), (), ())
         key = {**self._rows_key(registry), "bytes": _content_digest(data)}

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from ..config.config import Registry
 from ..documents.rows import read_rows
+from ..foundation import leftout
 from ..foundation.gitio import Git
 from .ledger import Row, committed_at, utc_day
 
@@ -40,11 +41,11 @@ def next_commit_day(git: Git) -> str:
     return utc_day(committed_at(ident.rsplit(" ", 2)[1]))
 
 
-def _versions(git: Git, tip: str, path: str) -> list[tuple[int, dict[str, str]]]:
+def _versions(git: Git, tip: str, path: str) -> list[tuple[int, str, dict[str, str]]]:
     """Each first-parent step of `tip`'s history touching `path`, oldest first: (committer timestamp, every regular
     file the step adds or changes, with its new blob)."""
     out = git.check("log", "--first-parent", "--diff-merges=first-parent", "--root",
-                    "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%ct", tip,
+                    "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%ct %H", tip,
                     "--", path).stdout
     steps: list[tuple[int, dict[str, str]]] = []
     tokens = out.split(b"\0")
@@ -53,14 +54,15 @@ def _versions(git: Git, tip: str, path: str) -> list[tuple[int, dict[str, str]]]
         token = tokens[index].lstrip(b"\n")
         index += 1
         if token.startswith(b"\x01"):
-            steps.append((committed_at(token[1:].decode("ascii")), {}))
+            when, commit = token[1:].decode("ascii").split()
+            steps.append((committed_at(when), commit, {}))
         elif token.startswith(b":") and steps:
             fields = token[1:].decode("ascii").split()
             name = tokens[index].decode("utf-8", "surrogateescape")
             index += 1
             new_mode, new_blob = fields[1], fields[3]
             if new_mode.startswith("100") and new_blob not in _ZERO:
-                steps[-1][1][name] = new_blob
+                steps[-1][2][name] = new_blob
     return steps
 
 
@@ -71,19 +73,20 @@ def stamped_days(git: Git, registry: Registry, tip: str, rows: list[Row] | tuple
     first: dict[str, int] = {}
     steps = _versions(git, tip, registry.path)
     if registry.is_file:
-        blobs = sorted({blob for _, changed in steps for name, blob in changed.items() if name == registry.path})
+        blobs = sorted({blob for _, _, changed in steps for name, blob in changed.items() if name == registry.path})
         data = git.read_paths(blobs) if blobs else {}
-        for timestamp, changed in steps:
+        for timestamp, commit, changed in steps:
             blob = changed.get(registry.path)
             if blob is None or data.get(blob) is None:
                 continue
-            table = read_rows(data[blob], registry.rows, registry.prefix, list(registry.peers), registry.slugs,
-                              registry.former)
-            for row in [*table.rows, *table.duplicates]:
-                if row.locator in wanted:
-                    first.setdefault(row.locator, timestamp)
+            with leftout.older(commit), leftout.reading(registry.path, data[blob]):
+                table = read_rows(data[blob], registry.rows, registry.prefix, list(registry.peers), registry.slugs,
+                                  registry.former)
+                for row in [*table.rows, *table.duplicates]:
+                    if row.locator in wanted:
+                        first.setdefault(row.locator, timestamp)
     else:
-        for timestamp, changed in steps:
+        for timestamp, _, changed in steps:
             for name in changed:
                 if registry.contains(name):
                     locator = registry.locator(name)

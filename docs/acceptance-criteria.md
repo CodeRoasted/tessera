@@ -17617,8 +17617,9 @@ On the fixture of AC-640, on `main` after `git merge --squash topic`, the hooks 
 On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 
 - `notes.md`, whose third line is 1,000 `>` then ` see ADR-1`: `tessr check` exits 1 with one finding, `E-CHECK-DEPTH`
-  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items inside one another`, and its `next:` `nest
-  it less, or, if nothing in the file should cite, list it in citations.exclude and land that change on main first`.
+  at `notes.md:3:1`, its `expected` `at most 32 block quotes and list items, images, or parentheses of a link
+  destination, inside one another`, and its `next:` `nest it less, or, if nothing in the file should cite, list it in
+  citations.exclude and land that change on main first`.
   `tessr brief ADR-1` exits 0 and lists `notes.md:3` among its citers. `tessr brief ADR-2`, `tessr find adr <word>` and
   `tessr mint adr "<title>"` exit 0.
 - The same line with `* ` 600 times, and with `> * ` 300 times, gives the same finding and the same answers.
@@ -17631,11 +17632,15 @@ On a repository with a directory Registry `adr` holding `ADR-1` and `ADR-2`:
 - An item of `.tessera/ignore.toml` that names `E-CHECK-DEPTH` is refused `E-IGNORE-CODE`. In a file that
   `citations.debt` lists it is an error. A file that `citations.exclude` or `citations.history` matches gives no
   finding.
-- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, and an id
-  in its text is a Citation as before.
+- A link whose destination holds 32 parentheses inside one another is judged as a link. With 33 it is no link, an id in
+  its text is a Citation as before, and the file is refused `E-CHECK-DEPTH` at the line where the link begins. It is
+  refused too where the 33 are never closed, and not where `<` and `>` enclose them.
 - Of 33 images on one line, the text of each holding the next, the 32 inner ones are judged as images. The outermost,
-  whose text holds 32 inside one another, is no image and no link: its target is not judged, and an id in its text is a
-  Citation as before. Of 34, so are the two outermost.
+  whose text holds 32 inside one another, is no image and no link: its target is not judged, an id in its text is a
+  Citation as before, and the file is refused `E-CHECK-DEPTH` at the line where that image begins. Of 34, so are the two
+  outermost, with one finding.
+- With `ADR-999` between two backticks, the first of them in what is past the limit of images, then of parentheses,
+  `check` exits 1.
 
 ## AC-draft-32c1f8-3 — Every reader's time is linear in the file it reads
 
@@ -17678,6 +17683,12 @@ And:
   configuration declare one path, and where they list one file in `include`. Of three on `docs/adr`, `a`, `b` and `c`,
   the findings are two, at the path of `b` and at that of `c`, each naming `a`. A fourth inside `docs/adr` adds one,
   which names `a`.
+- **A long heading.** Below `## ` and 1,000 `a` in the file of `ADR-1`, the section `### b` has the Address `ADR-1.`,
+  255 `a` and `.b`, and `#` with 1,000 `a` in a link names the heading. A second such heading has the 255 `a` then `-2`,
+  and one of 1,000 `1` has `h` then 254 `1`. A heading whose slug has 255 characters is addressed as before. In a file
+  of `4n` bytes that is one heading of half of them, then `### b1`, `### b2` and so on, the `check --json` of a note
+  that cites sections it lacks, and what `check` writes under `.git/tessera`, are at most 5 times those for `n`. So they
+  are with a declared label in the place of the heading, and a label of 256 characters is none.
 - With seven `section` lines of `.tessera/moves` that give one section seven targets, `found` of the first line's
   `E-MOVES-CONFLICT` is `<its target> here, another at line 2, 3, 4, 5, 6 and 1 more`, and that of the last names lines
   1 to 5 `and 1 more`. With six lines, each names the five others and no count. So it is with `confirm`, `relink` and
@@ -17722,6 +17733,8 @@ brief ADR-1` exits 0 unless the clause says otherwise.
 - An integer `N`, 33 nested arrays, 33 nested inline tables and a key of 33 dotted parts, each in
   `.tessera/registries.toml` and in `.tessera/ignore.toml`: `check` exits 1 with `E-CONFIG-SYNTAX` at that file. 32 of
   each parse.
+- Each key of `.tessera/registries.toml` given in turn a list, a table, a number, a boolean and a string that it does
+  not take: `check`, `brief` and `status` are refused, with `E-CONFIG-SCHEMA` at that key.
 - `tessr find adr --n N` exits 1 with `E-FIND-RANGE`, and `tessr resolve ADR-N` and `tessr brief ADR-N` with
   `E-RESOLVE-UNKNOWN`, as `ADR-999` does. No `did you mean` line follows for `N`. Under the `strict` cite policy, both
   refuse `ADR-0N` with `E-RESOLVE-ADDRESS` (AC-375). `tessr retire ADR-N --reason obsolete` exits 1 with
@@ -17733,13 +17746,41 @@ A test makes the reader of markdown raise an error for `bad.md` alone, inside th
 and `ADR-2`, a broken Citation in `other.md`, and Citers of `ADR-1` in `bad.md` and in `good.md`.
 
 - `tessr check` exits 2. It prints `E-ENGINE-INTERNAL` at `bad.md:1:1` and the `E-CITE-UNKNOWN` of `other.md`.
-- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md` with the reason on standard
-  error. Its `--json` holds `"unread": ["bad.md"]`. With no such file, no answer holds the key.
+- `tessr brief ADR-1` exits 0, lists `good.md`, and prints `tessr: notice[unread]: bad.md: <the error>; this answer
+  leaves it out` on standard error. Its `--json` holds `"unread_files": [{"path": "bad.md", "commit": null, "reason":
+  "<the error>"}]`. With no such file, no answer holds the key. Of many such requests at once, each answer holds it.
 - `tessr find adr <word>`, `tessr resolve ADR-1` and `tessr mint adr "<title>"` exit 0.
 - `tessr fix`, `tessr sync` and `tessr draft stop` with a draft to settle, `tessr registry move`, `tessr registry
-  migrate`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and `retire --name` of a
-  declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write no file, and no
-  Ledger moves.
+  migrate`, `tessr setup detect`, the first `tessr mint` of a Registry that holds no number, the `mint`, `adopt` and
+  `retire --name` of a declared name, and `tessr fix name` each exit 2 with `E-ENGINE-INTERNAL` at `bad.md`. They write
+  no file, and no Ledger moves. So do the acts on a name, at `docs/lexicon.md`, where that file is the one that fails.
+  `tessr adopt` of documents and `tessr setup converge`, which read no citation, go on.
+- **What was asked does not matter.** A read that would be refused with `bad.md` sound, such as `tessr brief` of a word
+  that names nothing, gives the same refusal and the notice.
+- **An older version.** The reader fails on a version of a file that the Judged tree does not hold: of `citer.md` in the
+  old tip of a rebase, an amend or a squash; of `citer.md` in the base; of the names file, and of a File registry's
+  file, in a landed commit. `check`, with `--was` too, `brief`, `status`, `find` and `mint` have the exit code, the
+  findings and the answer that they have without that version, never `E-ENGINE-INTERNAL`, but for the next clause. Each
+  command that reads it prints `tessr: notice[unread]: <path> at <commit12>: <the error>; what it would have shown is
+  not checked`, and its `--json` has the item, with the commit's whole id. With seven such versions, the text names
+  five, then `and 2 more`. It is the same from an empty Derived index and from a full one.
+- So it is with a file at the tip of a Scope that `check` reads, named `<scope>::<path>`; with an old tip that no branch
+  holds, by its own id; and with a staged version of a file that reads in the working tree, where `the index` stands for
+  the commit in the text and in `commit`.
+- **An older version that states numbers.** `jobs` is a File registry declared in the first commit, with no Ledger. Its
+  file fails in the second commit, where `JOB-7` stands, and reads in the third, C, where it does not. `tessr setup
+  converge` and its `--plan` exit 2 with `E-ENGINE-INTERNAL` at `docs/jobs.md at <commit12>`, ask nothing and write
+  nothing, and `next:` is `move the horizon past it: tessr setup horizon <C>`. `tessr init` exits 0 with that refusal as
+  `notice[ledger]`. Once that line is run and landed, `tessr setup converge` starts the Ledger. With `counter_start = 8`
+  landed too, the first `tessr mint jobs` gives `JOB-8`.
+  - It is so for a directory Registry where one of the two documents that stated a number, before and after its gap,
+    fails. Where any other deleted document fails, the Ledger starts, and its number stays taken.
+  - With the Ledger there and the file failing at the Default branch's tip, `tessr mint jobs` and `tessr ledger reset
+    jobs --plan` are refused so on a branch where the file reads. `next:` is `commit a version of docs/jobs.md that reads
+    on main, then run the command again`. A mint in another Registry goes on. So it is with the names file and `tessr
+    ledger reset` of the Global registry, at the tip of any branch.
+- **The hooks.** After a rebase, a squash and a merge, each hook prints the notice for `bad.md`, and for the old version
+  of it.
 - With `bad.md` in `citations.debt` and in an item of the ignore list, `check` gives neither `E-DEBT-STALE` nor
   `E-IGNORE-STALE` for it.
 - **The hook.** With `bad.md` committed and unchanged, a commit of another file is refused: `tessr system pre-commit`
@@ -17764,9 +17805,15 @@ holds what it held, `git status --porcelain` is as before, and no Ledger moved.
 - **A folder above.** With the link one folder higher, `docs`, the refusal is the same, its `next:` naming `docs`. So it
   is with a link to a link.
 - **Into the git directory.** With `docs/adr` a link to `.git`, `tessr mint adr "<title>"` is refused alike.
+- **A folder that the template makes.** With `file_name = "{n}-{title}/README.md"` and the folder of the next document
+  such a link, `tessr mint`, `tessr sync` and `tessr draft stop` with a draft to settle are refused alike, `found` and
+  `next:` naming that link and no file that is not there. So is `tessr registry move --template`, where the folder of
+  the last document is one: no document is moved, the first included. It is the same where the link leads to nothing,
+  with a `..` in it or not, and no folder is made.
 - **Inside the clone.** With `.claude/skills` a link to `../.agents/skills`, `tessr setup agents` exits 0, writes the
   skills below `.agents/skills`, and names them there in what it prints and in its `next:` line. That line, run as
-  printed, leaves no file of the command untracked.
+  printed, leaves no file of the command untracked. With `core.hooksPath` a folder that is a link to the clone's root,
+  `tessr setup hooks` prints `wrote pre-commit`.
 - **A file that is a link inside the clone**, and that a command writes, is replaced, and its target keeps its bytes,
   but for the files that Tessera names itself (AC-635) and the file of a File registry (AC-draft-32c1f8-7).
 - **The account's own hooks.** With `core.hooksPath` set to a folder outside the clone, `tessr setup hooks` writes there
@@ -17780,12 +17827,19 @@ The account is not root. The Default branch holds `docs/kept` with the documents
 
 - `tessr mint adr "<title>"` and `tessr mint adr "<title>" --provisional` each exit 1 with `E-CONVERGE-PATH`, `found`
   naming `docs/adr` and `docs/kept`. The `next:` is `set path = "docs/kept" in [registries.adr.storage] of
-  .tessera/registries.toml, land that change on main, then run the command again`. The counter of `adr` is as before,
-  and no file is written.
+  .tessera/registries.toml, commit it with every file of docs/kept, land that change on main, then run the command
+  again`. The counter of `adr` is as before, and no file is written. `tessr sync`, `tessr draft stop` and `tessr
+  registry move` are refused alike, and no draft is deleted.
 - After that line is done, `tessr check` exits 0, every Entry has the number it had, and `tessr mint adr "<title>"`
   writes its file in `docs/kept`.
 - A File registry whose file is a link to a file of the clone, `docs/lexicon.md` among them, is refused alike, its
   `next:` naming the file to declare.
+- **Below the storage's folder.** With `path = "docs/kept"`, a template that writes below `accepted/`, and
+  `docs/kept/accepted` a link to a folder of the clone, the same commands exit 1 with `E-CONVERGE-PATH`, `found` naming
+  that link. The `next:` is `make docs/kept/accepted a folder of the clone, not a link, then run the command again`. No
+  number is taken, no file is written or moved, and no draft is deleted.
+- **A folder that no `path` can declare.** So it is, with `docs/adr` in the `next:`, where `docs/adr` is a link to the
+  clone's root, to a folder of a repository inside the clone, and to a folder whose name holds a double quote.
 
 ## AC-draft-32c1f8-8 — An id in underscores is a citation where markdown shows emphasis, and only there
 
@@ -18070,11 +18124,16 @@ otherwise.
 
 - **A plain title.** Each `next:` of AC-640 to AC-642 is, word for word, the one that they give. So is `if it meant
   "<title>": tessr fix confirm <address>; else cite the section it meant` of `E-CITE-HISTORY`. Plain too are a title of
-  80 code points, one of letters with their marks in a script that is not Latin, and `It's A & B (C/D), E:F - G_h?`.
-- **A title that is not.** Such are one of 81 code points, and one that holds a space that is not the ASCII one, a
-  letter of U+02B0 to U+02FF, `''`, `&&`, a colon before a space or at the end, or a printable mark that is none of `,`,
-  `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`, `&` and `:`: each other ASCII one in turn, and one that is not ASCII. No
-  `next:` holds the title:
+  80 code points, one whose letter has three marks, `It's A & B (C/D), E:F - G_h?`, and these, in Thai, Hindi, Hebrew
+  and Japanese: `ที่นี่มีน้ำ`, `हिन्दी में खोज`, `שָׁלוֹם עוֹלָם` and `サーバーの人々`.
+- **A title that is not.** Such are one of 81 code points, and one that holds one of these. No `next:` holds the title:
+  - a space that is not the ASCII one, `''`, `&&`, a colon before a space or at the end;
+  - a character of ASCII that is no letter, no digit, no space and none of `,`, `.`, `?`, `'`, `-`, `_`, `/`, `(`, `)`,
+    `&` and `:`, each in turn, and one punctuation mark that is not of ASCII;
+  - a modifier letter (Unicode's Lm) other than U+30FC and U+3005, a mark that follows neither a letter nor a mark of
+    one, a fourth mark on one letter, and a character that Unicode calls default-ignorable, a letter or a mark among
+    them.
+- **What the `next:` says then:**
   - with it in place of `Alpha.`, the first half is `if you meant what DEC-1.1 cited before: `, and with it in place of
     `New.`, the second is `if you meant what DEC-1.1 cites now: `, each followed by the action of AC-642. The other half
     is as before. After a rebase (AC-641) and after a `git reset`, so it is;
@@ -18085,15 +18144,24 @@ otherwise.
   - of `E-ENTRY-UNREGISTERED` for a document that states a pending id (AC-30), the first half is `if it is <id>: `, and
     `found` ends `; <id> was granted as "<title>"`.
 - **Where such a title stands.** For `Say "go" \ now` in place of `New.`, `found` ends `; DEC-1.1 cites "Say \"go\" \\
-  now" now`. The old title is in the message, written so. Both are in the notice after a `git reset` as before, and a
+  now" now`. The old title is in the message, written so, or, where no other part of the finding holds it, in `found` as
+  `; DEC-1.1 cited "<title>" before`, ahead of the new one. Both are in the notice after a `git reset` as before, and a
   title is written so there, in the notices of AC-640 and on the line under `did you mean:`.
 - **Another text.** For an unbound Entry that the Default branch does not hold, and whose file's name is not plain, the
   `next:` says `put the file named above back`. Where the name is plain and holds a space, it says `put "<path>" back`,
-  and any other plain name stands as before, a path of 200 characters too.
+  and any other plain name stands as before, a path of 200 characters too. So it is, each with its words, for a key that
+  the schema of `.tessera/registries.toml` or `.tessera/ignore.toml` does not know, at the top and in a table, `remove
+  the key named above from `; for the folder of a Registry that holds no Entry, `the folder named above`; and for the
+  title of one of two documents that had one Provisional id, `if it means the document of <id>`.
+- **The source.** Each value that a `next` of the package's source interpolates passes through a helper of
+  `foundation/errors.py`, or is on the test's list with a reason. The judge is proven first on planted lines: a value
+  alone, one joined from several, and one in a variable, each refused; one of each kind that a helper wrote, passed.
 - **Each command that a `next:` names**, split as a shell does, is the same words for these titles as for those of
-  AC-640. An operand that holds a space, a quote, `$`, `;` or a backquote is one word. The `git diff` of the notice of
-  the lines alike, run as printed, compares the citing file alone among the files of its folder, whatever its name
-  begins with and whatever pattern the name could be.
+  AC-640. An operand that holds a space, a quote, `$`, `;`, `&` or a backquote is one word, a declared name that
+  succeeds a retired one among them, and one that begins with `=` or `~` is quoted. Where a file's name begins with `-`,
+  it stands after `--`, with every option before that. The `git diff` of the notice of the lines alike, run as printed,
+  compares the citing file alone among the files of its folder, whatever its name begins with and whatever pattern the
+  name could be.
 - **A character that is escaped.** With U+001B, U+0007, U+009B, U+2028, U+2029 or U+202E in a title, and with U+001B, a
   line feed or, on Linux, the byte 0x9B in the name of the citing file, no output of `check` or of the hooks holds one
   but the line feeds that end its lines and the colours of AC-300. Each is written `\x1b`, `\x07`, `\x9b`, `\u2028`,
@@ -18102,7 +18170,11 @@ otherwise.
   name itself, with the code point U+DC9B in the place of the byte 0x9B.
 - **A name that no command holds.** Where the file of the notice of the lines alike (AC-640) is `a`, U+001B, `b.md`,
   the notice names it `a\x1bb.md`, and its `next:` is `rename what is written above with an escape, then run the command
-  again`.
+  again`. So is the last `next:` of a `tessr fix` that rewrote that file, and no output of it holds a command with the
+  escaped name.
+- **The CI annotation.** For a finding in a file whose name holds U+001B, a line feed and, on Linux, the byte 0x9B,
+  `ci/annotate.py` prints one line, with the `line` and the `col` of the finding and each of the three escaped as above,
+  under an output of strict UTF-8 too, and then the annotation of the next finding.
 - **A file's name.** On Linux, for each byte from 1 to 255 but `/`, as the first of the citing file's name, between two
   letters of it, and just before its `.md`, the finding is the one that `notes.md` gets: in `tessr check --tree staged`
   after the squash, in `tessr check --was <O>` after a rebase, and in the `post-rewrite` hook. So it is where the

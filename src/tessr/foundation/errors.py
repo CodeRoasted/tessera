@@ -893,8 +893,9 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-DEPTH": Code(
         EXIT_REFUSED,
         (
-         "A markdown file opens more than 32 block quotes and list items inside one another. The rest of such a "
-         "line is read as plain text, not as a page shows it, so a Citation could hide there. Nest it less."),
+         "A markdown file holds more than 32 block quotes and list items, images, or parentheses of a link "
+         "destination, inside one another. What passes that is read as plain text, not as a page shows it, so a "
+         "Citation could hide there. Nest it less."),
         "docs/user-guide-depth/008-citing-in-depth.md#283-a-file-nested-very-deep"),
     "E-CHECK-BINARY": Code(
         EXIT_REFUSED,

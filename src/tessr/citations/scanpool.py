@@ -128,12 +128,12 @@ def _scan_chunk(inputs: Inputs, chunk: list[Job]) -> list[Result | Failure]:
 
 
 def _keys_chunk(inputs: tuple[Any, str, list[str], str, Any], chunk: list[tuple[str, bytes]]
-                ) -> list[tuple[tuple[str, int | None], ...]]:
+                ) -> list[tuple[tuple[str, int | None], ...] | Failure]:
     """In a worker: each version's row keys and numbers, in the order of `chunk` (`rows.row_keys`), never its table."""
     from ..documents.rows import row_keys
 
     rows, prefix, peers, slugs, former = inputs
-    return [row_keys(data, rows, prefix, peers, slugs, former) for _, data in chunk]
+    return [attempted(row_keys, data, rows, prefix, peers, slugs, former) for _, data in chunk]
 
 
 def _nodes_chunk(inputs: None, chunk: list[tuple[str, tuple[bytes, str, Any, str, bool]]]

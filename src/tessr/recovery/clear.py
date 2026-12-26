@@ -496,7 +496,7 @@ class Clear:
                 out.extend(self._ended(key, head, tree))
                 continue
             what = "row" if registry.is_file else "file"
-            standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
+            standing = (stated_numbers(self.git, self.index, registry, state.coordinate, *stored[specs[key]])
                         if stored[specs[key]] is not None else set())
             for row in head.rows:
                 if row.state not in (ledger.RETIRED, ledger.RELEASED):

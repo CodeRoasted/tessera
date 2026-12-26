@@ -25,13 +25,14 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from ..config.config import CANDIDATES_ALL, REGISTRIES_FILE, ROOT, DesiredState, Registry, placement_of, row_form
 from ..config.template import DEFAULT_TEMPLATE, parse_template
 from ..documents.shapes import ENFORCE_NEW
-from ..foundation import leftout, toml
+from ..foundation import toml
 from ..foundation.gitio import Git, failed
 from ..registries.entries import Judgement
 from ..registries.index import DerivedIndex
@@ -224,8 +225,7 @@ def grandfathered_citations(git: Git, index: DerivedIndex, state: DesiredState, 
     judge_ = identity.CitationJudge(git, index, state, heads, judge_tree)
     head_table = None
     if tree.kind in ("index", "worktree") and tree.commit is not None:
-        with leftout.gathering():
-            head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
+        head_table = judge_.table(CommitTree(git, "HEAD", tree.commit))
     attributor = identity.Attributor(git, index, state.prefixes(), judge_.shallow)
     attributions = attributor.at_tree(tree, table.restricted(lambda citation: citation in keep), head_table,
                                       (tree.commit, *(merge_heads(git) if head_table is not None else ())),
@@ -264,17 +264,22 @@ def _unedited(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[st
     out = {citation for citation in citations if table.blobs[citation.path] in blobs}
     files = {registry.path: registry for registry in state.registries.values() if registry.is_file}
     helds: dict[str, Held] = {}
+    kept: dict[tuple[str, int], bool] = {}
     for citation in citations:
         registry = files.get(citation.path)
         if registry is None or citation in out:
             continue
         judgement = judge_tree(registry, tree)
-        row = next((row for row in judgement.rows.rows if row.line <= citation.line <= row.last_line), None)
-        if row is None:
+        rows = judgement.rows.rows
+        at = bisect_right(rows, citation.line, key=lambda row: row.line) - 1
+        if at < 0 or citation.line > rows[at].last_line:
             continue
+        row = rows[at]
         if registry.key not in helds:
             helds[registry.key] = held_at(git, index, registry, heads.get(registry.key), base)
-        if helds[registry.key].unchanged(judgement.data[row.start:row.end]):
+        if (registry.key, row.line) not in kept:
+            kept[registry.key, row.line] = helds[registry.key].unchanged(judgement.data[row.start:row.end])
+        if kept[registry.key, row.line]:
             out.add(citation)
     left = {citation.path for citation in citations if citation not in out}
     if left:

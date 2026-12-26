@@ -129,10 +129,30 @@ def check(pattern: str) -> str | None:
     return None
 
 
-@lru_cache(maxsize=512)
-def _compiled(pattern: str) -> re.Pattern[str]:
-    return re.compile(translate(pattern), re.DOTALL)
+@lru_cache(maxsize=64)
+def _compiled(patterns: tuple[str, ...]) -> tuple[dict[str, int], re.Pattern[str], tuple[int, ...]]:
+    """A list of patterns, each compiled once however long the list: the first place of each that matches its own text
+    alone, by that text; the others as one expression, a group ending each; and the place of each group."""
+    alone: dict[str, int] = {}
+    places: list[int] = []
+    for place, pattern in enumerate(patterns):
+        if re.search(r"[*?\[\\]", pattern) is None:
+            alone.setdefault(pattern, place)
+        else:
+            places.append(place)
+    written = "|".join(rf"{translate(patterns[place])}\Z()" for place in places) if places else "(?!)"
+    return alone, re.compile(written, re.DOTALL), tuple(places)
+
+
+def first(patterns: tuple[str, ...], locator: str) -> str | None:
+    """The first of `patterns`, in their order, that matches `locator`; None when none does."""
+    if not patterns:
+        return None
+    alone, others, places = _compiled(patterns)
+    found = others.match(locator)
+    place = min(alone.get(locator, len(patterns)), places[found.lastindex - 1] if found is not None else len(patterns))
+    return patterns[place] if place < len(patterns) else None
 
 
 def matches(pattern: str, locator: str) -> bool:
-    return _compiled(pattern).fullmatch(locator) is not None
+    return first((pattern,), locator) is not None

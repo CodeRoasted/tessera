@@ -22,7 +22,6 @@ from ..documents import address as grammar
 from ..documents.forms import NodeTable, node_table
 from ..documents.markdown import line_bytes, line_texts, plain_text, split_row
 from ..documents.rows import TABLE
-from ..foundation import leftout
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, quoted
 from ..foundation.continuation import LIMIT as COMPLETIONS_MAX, STEM
 from ..foundation.slug import casefold, word_character
@@ -245,9 +244,7 @@ class _FormErrors:
             registry, entry = _entry(self.graph, entry_id)
             data = (self.graph.judgements[registry.key].data if registry.is_file
                     else self.graph.tree.read(entry.path))
-            table = {"errors": []}
-            with leftout.reading(entry.path):
-                table = self.graph.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
+            table = self.graph.index.entry_addresses(registry, entry.path, data, entry.entry_id, entry.key)
             first = table["errors"][0] if table["errors"] else None
             self._known[entry_id] = None if first is None else check.RefusedForm(
                 f"{entry.path}:{first['line']}:{first['column']}", first["code"],
@@ -577,10 +574,13 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
             found.extend((line, start, end, modifier, None) for line, start, end in item.pieces)
         else:
             found.append((item.line, item.start, item.end, modifier, None))
+    withdrawn: dict[str, bool] = {}  # One question a name, however often the file writes it.
     for named in graph.table.names:
         if named.path != path or named.address is None:
             continue
-        kind = RETIRED_GONE if graph.withdrawn(named) else classes.of(named)[0]
+        if named.name not in withdrawn:
+            withdrawn[named.name] = graph.withdrawn(named)
+        kind = RETIRED_GONE if withdrawn[named.name] else classes.of(named)[0]
         if kind not in (OPENS, RETIRED_GONE):
             continue
         for line, start, end in named.pieces:

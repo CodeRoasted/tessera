@@ -43,7 +43,7 @@ _FORMS = (RowForm("heading", level=2), RowForm("table", column="a", key="text"))
 _TOKEN, _TOKEN_PADDED = token_pattern(["REC"], []), padded_pattern(["REC"])
 
 
-def _drawn(seed: str, pieces: list[str], most: int) -> list[str]:
+def drawn(seed: str, pieces: list[str], most: int) -> list[str]:
     """Up to `most` of `pieces`, as `seed` draws them."""
     stream = hashlib.shake_256(seed.encode("utf-8")).digest(2 + 2 * most)
     numbers = [int.from_bytes(stream[at:at + 2], "big") for at in range(0, len(stream), 2)]
@@ -53,8 +53,8 @@ def _drawn(seed: str, pieces: list[str], most: int) -> list[str]:
 def text(number: int) -> bytes:
     """Text `number`: 40 pieces or fewer, cut before one that could open a level past the 32nd; one text in eight stands
     below as many as 28 levels of its own."""
-    written = "".join(_drawn(f"levels {number}", ["> ", "- "], 1)) * (1 + number // 8 % 28) if number % 8 == 0 else ""
-    for piece in _drawn(f"text {number}", ALPHABETS[number % len(ALPHABETS)], 40):
+    written = "".join(drawn(f"levels {number}", ["> ", "- "], 1)) * (1 + number // 8 % 28) if number % 8 == 0 else ""
+    for piece in drawn(f"text {number}", ALPHABETS[number % len(ALPHABETS)], 40):
         if len(_NESTS.findall(written + piece)) > 32:
             break
         written += piece
@@ -92,11 +92,11 @@ def group(first: int) -> str:
 
 
 _PATTERN = ["*", "**", "?", "a", "b", "/", "**/", "/**", "[ab]", "[!a]", ".", "*a", "*b"]
-_NAMES = ["".join(_drawn(f"name {number}", ["a", "b", "ab", "/", ".", "a.b", "c"], 8)) for number in range(60)]
+_NAMES = ["".join(drawn(f"name {number}", ["a", "b", "ab", "/", ".", "a.b", "c"], 8)) for number in range(60)]
 
 
 def pattern(number: int) -> str:
-    return "".join(_drawn(f"pattern {number}", _PATTERN, 7))
+    return "".join(drawn(f"pattern {number}", _PATTERN, 7))
 
 
 def matched(first: int) -> str:

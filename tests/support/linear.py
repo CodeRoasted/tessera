@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from support.builds import engine_serving
 from support.world import World
 from tessr.citations.directives import IGNORE
 
@@ -328,6 +329,8 @@ title = "Names"
 on = "table"
 column = "Name"
 """
+BARE_RULE = "# Rules\n\n## RULE-1 \u2014 First\n\n"
+"""A File registry down to its first row's heading, where a row's fields stand."""
 RECORD = "docs/records/REC-" + "1.md"
 HOLDERS = {
     "markdown": ("notes/note.md", ""),
@@ -379,13 +382,17 @@ class Judged:
         (self.repo / path).write_bytes(data)
 
     def _serving(self) -> int | None:
-        """The process id that the clone's engine wrote, but that of one killed here."""
-        try:
-            pid = json.loads((self.repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
-            os.kill(pid, 0)
-        except (OSError, ValueError):
+        """The process id of the engine that holds the clone's engine lock, but that of one killed here."""
+        if not engine_serving(self.repo):
             return None
+        pid = json.loads((self.repo / ".git/tessera/engine.json").read_text("utf-8"))["pid"]
         return pid if pid not in self.killed else None
+
+    def _kill(self, pid: int) -> None:
+        self.killed.add(pid)
+        for one in (pid, *_descendants(pid)):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(one, signal.SIGKILL)
 
     def run(self, *argv: str, cap: float = CAP_SECONDS) -> tuple[float, int, bytes]:
         """The engine's processor time for `tessr *argv`, the exit code and standard output. Past `cap` the engine is
@@ -403,15 +410,16 @@ class Judged:
                 if _spent(pid) - began > cap:
                     client.kill()
                     client.wait()
-                    self.killed.add(pid)
-                    for one in (pid, *_descendants(pid)):
-                        with contextlib.suppress(ProcessLookupError):
-                            os.kill(one, signal.SIGKILL)
+                    self._kill(pid)
                     raise Endless(f"tessr {' '.join(argv)}: more than {cap:.0f} s of processor time")
             used = _spent(pid) - began
-            assert self._serving() == pid, f"tessr {' '.join(argv)}: another engine answered"
             out.seek(0)
-            return used, client.returncode, out.read()
+            said = out.read()
+            if b"E-ENGINE-LOST" in said:  # on a loaded machine the client gives up before the engine has used `cap`
+                self._kill(pid)
+                raise Endless(f"tessr {' '.join(argv)}: no answer after {used:.0f} s of processor time")
+            assert self._serving() == pid, f"tessr {' '.join(argv)}: another engine answered"
+            return used, client.returncode, said
 
     def reading(self, path: str, head: str = "", mark: str = "") -> Callable[[bytes], Callable[[], float]]:
         """A measure of `tessr check --json` once the file `path` holds `head` and a text."""

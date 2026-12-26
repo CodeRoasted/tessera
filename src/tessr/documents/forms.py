@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..foundation.slug import DEFAULT_POLICY, slug
+from ..foundation.slug import DEFAULT_POLICY, SEGMENT_MAX, segment
 from .address import cited_number
 from .markdown import Block, Document, front_matter_title, parse, plain_text
 
@@ -335,6 +335,8 @@ class LabelMatch:
 
 
 def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
+    """The rule's match in `text`, None for none; a label of more than `SEGMENT_MAX` characters is no label, since each
+    Address below it repeats it (ADR-draft-32c1f8-13.2.2)."""
     if compiled.back is not None:
         found = compiled.back.match(text[::-1])
         match = compiled.pattern.match(text, len(text) - found.end()) if found is not None else None
@@ -342,7 +344,7 @@ def match_rule(compiled: _Compiled, text: str) -> LabelMatch | None:
         match = compiled.pattern.search(text)
     else:
         match = compiled.pattern.match(text)
-    if match is None:
+    if match is None or len(match.group("label")) > SEGMENT_MAX:
         return None
     fields = match.groupdict()
     number = fields.get("n")
@@ -584,7 +586,7 @@ def default_table(data: bytes, entry_id: str, slugs: str = DEFAULT_POLICY, row: 
     taken: dict[int, dict[str, int]] = {}
     for index, heading in enumerate(sections):
         anchor, text = _heading_anchor(heading, errors)
-        base = slug(plain_text(text, document.refmap), slugs)
+        base = segment(plain_text(text, document.refmap), slugs)
         parent = parents[id(heading.block)]
         siblings = taken.setdefault(id(parent.block) if parent is not None else 0, {})
         final = base

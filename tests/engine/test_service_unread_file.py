@@ -13,7 +13,7 @@ import pytest
 from support.catfile import engine_pid
 from support.drafted import cache, drafted_fixture, rows
 from support.oddfiles import (CONFIG, FILES, IGNORE, REGISTRIES, TWO, UNREADABLE, citers, failing_reader, held,
-                              in_each_tree, judged, odd_repo, put)
+                              in_each_tree, item, judged, left_out, odd_repo, put)
 from support.restore import land
 from support.union import git_run
 from support.view import ok
@@ -27,7 +27,7 @@ BOTH = [(UNKNOWN, f"{OTHER}:1:5"), AT_BAD]
 """The findings of `with_a_bad_file`'s repository, sorted."""
 MADE_AGAIN = "the Derived index was deleted"
 """What the engine's log says when a failure made it delete the index and read again."""
-NOTICE = f"tessr: notice[unread]: {BAD}"
+NOTICE = left_out(BAD)
 
 
 def with_a_bad_file(world, error: str = "RuntimeError", citations: str = "") -> tuple[Path, Path]:
@@ -61,17 +61,16 @@ def test_two_files_that_fail_are_two_findings_and_both_are_named(world):
     put(world, repo, {"docs/worse.md": BAD_TEXT})
     assert judged(world, repo) == (2, [*BOTH, (INTERNAL, "docs/worse.md:1:1")])
     answer = ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief").json()
-    assert sorted(answer["unread"]) == [BAD, "docs/worse.md"]
+    assert answer["unread_files"] == [item(BAD), item("docs/worse.md")]
 
 
 def test_the_brief_goes_on_without_the_file_and_names_it(world):
     # refs: AC-draft-32c1f8-5, ADR-draft-32c1f8-13.2.5
     repo, _ = with_a_bad_file(world)
     told = ok(world.tessr(repo, "brief", "DEC-1"), "brief")
-    named = [line for line in told.err.splitlines() if line.startswith(NOTICE)]
-    assert len(named) == 1 and len(named[0]) > len(NOTICE), f"the file and the reason: {told.err}"
+    assert [line for line in told.err.splitlines() if "notice[unread]" in line] == [NOTICE], told.err
     assert f"{GOOD}:1" in told.out, told.out
-    assert ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief --json").json()["unread"] == [BAD]
+    assert ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief --json").json()["unread_files"] == [item(BAD)]
     assert citers(world, repo, "DEC-1") == [f"{GOOD}:1"]
 
 
@@ -80,7 +79,7 @@ def test_an_answer_that_read_every_file_holds_no_such_key(world):
     repo, fails = with_a_bad_file(world)
     fails.unlink()
     for argv in (("brief", "DEC-1"), ("resolve", "DEC-1"), ("find", "adr", "harbour")):
-        assert "unread" not in ok(world.tessr(repo, *argv, "--json"), " ".join(argv)).json(), argv
+        assert "unread_files" not in ok(world.tessr(repo, *argv, "--json"), " ".join(argv)).json(), argv
         assert "notice[unread]" not in world.tessr(repo, *argv).err, argv
 
 
@@ -92,7 +91,7 @@ def test_no_other_answer_waits_for_the_file(world, argv):
     """A command that says a file was left out names that one."""
     repo, _ = with_a_bad_file(world)
     told = ok(world.tessr(repo, *argv), " ".join(argv))
-    assert [line for line in told.err.splitlines() if "notice[unread]" in line and not line.startswith(NOTICE)] == []
+    assert [line for line in told.err.splitlines() if "notice[unread]" in line and line != NOTICE] == []
 
 
 STRICT = REGISTRIES.replace('prefix = "DEC"\n', 'prefix = "DEC"\ncite_policy = "strict"\n').replace(
@@ -234,7 +233,7 @@ def test_the_next_run_of_the_same_engine_reads_the_file_again(world):
     fails.unlink()
     assert judged(world, repo) == (1, [(UNKNOWN, f"{OTHER}:1:5")])
     answer = ok(world.tessr(repo, "brief", "DEC-1", "--json"), "brief").json()
-    assert "unread" not in answer and citers(world, repo, "DEC-1") == [f"{BAD}:1", f"{GOOD}:1"]
+    assert "unread_files" not in answer and citers(world, repo, "DEC-1") == [f"{BAD}:1", f"{GOOD}:1"]
     assert engine_pid(repo) == engine, "another engine answered"
 
 

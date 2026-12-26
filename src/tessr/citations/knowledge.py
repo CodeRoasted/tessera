@@ -231,7 +231,7 @@ class Knowledge:
         data = self.graph.document(registry, root.path)
         offsets = _Offsets(data, self._source(root.path, data), root.start, root.end)
         node["fields"] = []
-        with leftout.reading(root.path):
+        with leftout.reading(root.path, data):
             node["fields"] = self._fields(registry, entry, root, spans, data, offsets)
         ended = entry.state in (RETIRED, REMOVED)
         nodes = [node]

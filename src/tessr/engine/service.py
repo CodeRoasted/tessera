@@ -1841,7 +1841,9 @@ class _Landings:
             return None
         found = self._found.get((self._tip, key))
         if found is None:
-            found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry, self._tip)
+            with leftout.giving():
+                found = self._found[self._tip, key] = converge.landed(self.git, self.index, self.state, registry,
+                                                                      self._tip)
         return found
 
     def refusal(self, key: str, counter: int, number: int, granted: str | None = None) -> TesseraError:
@@ -1985,13 +1987,14 @@ class WorktreeReading(NamedTuple):
 
 class Warm(NamedTuple):
     """The warm graph's slot (AC-225): the key, the graph and the reach its build returned, and the coordinate
-    that build read (`read` false where it read none)."""
+    that build read (`read` false where it read none); and what was not read for the graph since (`leftout.share`)."""
 
     key: bytes
     graph: briefing.Graph | None
     reach: checking.Reach
     read: bool
     coordinate: str | None
+    left: leftout.Left
 
 
 def _lstat_mode(full: bytes) -> int:
@@ -2253,8 +2256,6 @@ class Service:
         self._hint_prompts = threading.Condition()
         self._hint_answering = 0
         self._warm: Warm | None = None
-        self.left_out = False
-        """Whether a read left out a file since the last operation began (`leftout.files`): its engine says so."""
         self._warm_files: tuple[Path, ...] | None = None
 
     def renew_views(self) -> None:
@@ -2295,10 +2296,8 @@ class Service:
 
     def begin_operation(self) -> None:
         """Start recording the desired state an operation reads, on this thread; a deleted index reads as cold, and
-        drops the warm graph with the record cache (AC-225). A read that left out a file (`left_out`) drops the graph
-        too, which holds no more of that file, so this operation reads it again."""
-        left_out, self.left_out = self.left_out, False
-        if self.index.begin_request() or left_out:
+        drops the warm graph with the record cache (AC-225)."""
+        if self.index.begin_request():
             self._warm = None
         self._operation.coordinate = None
         self._operation.read = False
@@ -2951,7 +2950,7 @@ class Service:
         stored = self.git.object_ids(list(specs.values())) if specs else {}
         found = {}
         for key in viewed:
-            stated = (stated_numbers(self.git, self.index, state.registries[key], *stored[specs[key]])
+            stated = (stated_numbers(self.git, self.index, state.registries[key], state.coordinate, *stored[specs[key]])
                       if stored[specs[key]] is not None else set())
             above = {number for number in stated if above_view(state, heads[key], number) is not None}
             if above:
@@ -3497,7 +3496,7 @@ class Service:
                 self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
         except TesseraError as refusal:
             held = refusal
-        if failed() or leftout.files():
+        if failed() or not leftout.complete():
             return held
         with self._hint_lock:
             self._hint_creations.pop(slot, None)
@@ -3560,7 +3559,7 @@ class Service:
             if creation is not None:
                 state, tree, view, key = creation
                 held = self._created(state, tree, view, canonical_json(key), self._after_prompts)
-                if failed() or leftout.files():
+                if failed() or not leftout.complete():
                     return
                 self.index.put(HINT_CREATION, key, True)
                 graph = briefing.Graph(self.git, self.index, state, tree, checking.project(
@@ -3577,7 +3576,7 @@ class Service:
 
         def run() -> None:
             try:
-                with leftout.gathering():
+                with leftout.request(leaves=True):
                     gitio.serve(build)
             finally:
                 with self._hint_lock:
@@ -3587,8 +3586,8 @@ class Service:
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has
-        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.files`)."""
-        if failed() or leftout.files():
+        failed (ADR-29.2.2), nor one that leaves out a file (`leftout.complete`)."""
+        if failed() or not leftout.complete():
             return
         with self._hint_lock:
             self._hint_tables.pop(key, None)
@@ -3866,17 +3865,22 @@ class Service:
     def _lenient_graph(self, overlay: dict[str, str] | None) -> tuple[briefing.Graph | None, checking.Reach]:
         """The warm graph (AC-225): `_build_lenient_graph`'s graph and reach, answered from the slot when the key
         computed now equals the kept one's, else built, and kept when the key computed again after the build equals
-        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and replaced whole, never under a lock."""
+        the one computed before it and the request's reader has not failed (ADR-29.2.2). The slot is read once and
+        replaced whole, never under a lock.
+        Each request that reads the graph shares what is not read for it (`leftout.share`): a file that a later request
+        fails on, in what the graph computes lazily, is said by every one that holds it, and the graph is not read again."""
         buffers = _buffers(overlay)
         key = self._warm_key(buffers)
         kept = self._warm
-        if key is not None and kept is not None and kept.key == key:
+        if key is not None and kept is not None and kept.key == key and not kept.left.every():
+            leftout.share(kept.left)
             self._operation.read, self._operation.coordinate = kept.read, kept.coordinate
             return kept.graph, kept.reach
         graph, reach = self._build_lenient_graph(buffers)
-        if key is not None and self._warm_key(buffers) == key and not failed() and not leftout.files():
+        if key is not None and self._warm_key(buffers) == key and not failed() and leftout.complete():
             self._warm = Warm(key, graph, reach, getattr(self._operation, "read", False),
-                              getattr(self._operation, "coordinate", None))
+                              getattr(self._operation, "coordinate", None), leftout.Left())
+            leftout.share(self._warm.left)
         return graph, reach
 
     def _warm_key(self, buffers: dict[str, bytes]) -> bytes | None:
@@ -4942,10 +4946,17 @@ class Service:
         in the scan pool, in the history's order, so each worker reads versions that share most of their headings."""
         inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
 
-        def pooled(blobs: list[str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
-            found = self.git.read_objects(blobs) if blobs else {}
+        def pooled(blobs: dict[str, str]) -> dict[str, tuple[tuple[str, int | None], ...]]:
+            found = self.git.read_objects(list(blobs)) if blobs else {}
             jobs = [(blob, found[blob][1]) for blob in blobs if found.get(blob)]
-            return dict(scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs))
+            keys = {}
+            for blob, value in scanpool.POOL.derive(scanpool._keys_chunk, inputs, jobs):
+                if isinstance(value, leftout.Failure):
+                    with leftout.older(blobs[blob]):
+                        leftout.met({registry.path: (value, found[blob][1])})
+                else:
+                    keys[blob] = value
+            return keys
 
         keys_seen(self.git, registry, tip, self.index, pooled)
 
@@ -5039,7 +5050,7 @@ class Service:
                     **foreign_scopes.read_notice(self.git, view)}
         heads = self._read_view(reach, bare, f"tessr resolve {operand(typed)}")
         try:
-            found = resolve_address(
+            return resolve_address(
                 state, tree, address, self.index,
                 judge=lambda registry: judge(self.git, registry, heads[registry.key], tree, self.index),
                 reasons=lambda registry: ledger.reasons_of(self.git, heads[registry.key]),
@@ -5052,8 +5063,6 @@ class Service:
         except TesseraError as refusal:
             raise suggesting.suggested(briefing.Graph(self.git, self.index, state, tree, heads), address,
                                        refusal) from None
-        leftout.answering(found.get("path"))
-        return found
 
     # -- side effects --------------------------------------------------------------------
 
@@ -6481,7 +6490,8 @@ class Service:
         that holds whatever is appended. Else the title is, `E-MINT-TITLE`: its text leaves the row with no key or no
         title."""
         def read(data: bytes | None) -> rowform.RowTable:
-            return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
+            with leftout.refusing(reg.path, data):
+                return rowform.read_rows(data, reg.rows, reg.prefix, list(reg.peers), reg.slugs, reg.former)
 
         before = read(data)
         entry_id = reg.entry_id(max([reg.counter_start - 1, *(row.number or 0 for row in before.rows)]) + 1)
@@ -6976,7 +6986,7 @@ class Service:
 
     def _scope_read(self, state: DesiredState) -> None:
         """Every file of the working tree's Citation scope read, before a command that rewrites it moves a ref or a file:
-        one that a reader fails on refuses it here (`leftout.met`), since the command would leave a dead id in it
+        one that a reader fails on refuses it here (`leftout.Unread`), since the command would leave a dead id in it
         (ADR-draft-32c1f8-13.2.5). Each scan is the record that the command reads again."""
         citation_table(self.git, WorktreeTree(self.git, WORKTREE, head_commit(self.git)), state, self.index, {},
                        list(state.former_prefixes()))
@@ -7002,8 +7012,11 @@ class Service:
         view = allocator.local_view()
         waiting = allocator.local_ledgers() if not state.local_mode else {}
         missing = frozenset(key for key in state.ledger_keys() if key not in view and key not in waiting)
-        above = [key for key, head in self._heads(state, view).items() if head is not None
-                 and allocator.next_landed(key, head) is not None]
+        above = []
+        for key, head in self._heads(state, view).items():
+            with leftout.passing():  # a grant in the Registry whose file is not read refuses, no other
+                if head is not None and allocator.next_landed(key, head) is not None:
+                    above.append(key)
         if not missing and not above:
             return missing
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
@@ -7341,11 +7354,12 @@ class Service:
         judged = naming_rows.judge_names(self.git, state, head, tree, self.index)
         rows = {f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}": row for row in judged.rows
                 if row.registry is None}
+        bound = {name.name for name in head.names}
         return {f"{rows[member].path}#{rows[member].names[0].name}": (member, provisional)
                 for _, provisional, member in listed
                 if drafts.given(head, provisional, member, state.as_declared) is None and member in rows
                 and state.names.declares_in(member.partition("#")[0])
-                and all(head.binding(declared.name) is None for declared in rows[member].names)}
+                and bound.isdisjoint(declared.name for declared in rows[member].names)}
 
     def _planned_names(self, state: DesiredState, refs: dict[str, str]) -> list[dict[str, Any]]:
         """The names sync would bind against the Ledgers among `refs`, in the order it binds them (ADR-34.2.9): under a
@@ -7498,8 +7512,9 @@ class Service:
             return [], {}
         judgement = judge(self.git, registry, head, tree, self.index)
         moved = adoption.moves_of(judgement, tree.files(registry.path), states)
+        held = head.by_number()
         return moved, {row.number: judgement.entries[row.number].followed_from
-                       or self._recorded(registry, head.row(row.number).locator) for row in moved}
+                       or self._recorded(registry, held[row.number].locator) for row in moved}
 
     def _record_moved(self, allocator: Allocator, tree: CommitTree, state: DesiredState, states: tuple[str, ...],
                       verb: str) -> dict[str, list[dict[str, Any]]]:
@@ -7530,7 +7545,8 @@ class Service:
                       ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording `moved`, rows of `registry` whose locator stood at `origin` (by number), on `head`
         (`_record_moved`): the rows still active there at that locator; none when none is."""
-        still = [row for row in moved if (current := head.row(row.number)) is not None
+        held = head.by_number()
+        still = [row for row in moved if (current := held.get(row.number)) is not None
                  and current.state == ledger.ACTIVE and current.locator == origin[row.number]]
         if not still:
             return None, []
@@ -7577,8 +7593,9 @@ class Service:
                         ) -> tuple[ledger.BuiltCommit | None, list[ledger.Row]]:
         """The commit recording the removal of `gone`, rows of `registry`, on `head` (`_record_removals`): the rows
         still as they were there; none when none is."""
+        held = head.by_number()
         still = [replace(row, state=ledger.REMOVED) for row in gone
-                 if (current := head.row(row.number)) is not None and current == row]
+                 if (current := held.get(row.number)) is not None and current == row]
         if not still:
             return None, []
         op = "remove " + " ".join(str(row.number) for row in still) + "\n"
@@ -8528,13 +8545,13 @@ class Service:
             reading = self._worktree_reading()
             head = checking.names_head(self.git, state, self.allocator(state).local_view())
             judged = naming_rows.judge_names(self.git, reading.judging, head, reading.tree, self.index)
-            members = []
+            members, bound = [], {name.name for name in head.names}
             for path in paths:
                 file, _, written = path.partition("#")
                 members += [f"{row.path}#{naming_rows.name_key(row.names[0].name, state.slugs)}" for row in judged.rows
                             if row.registry is None and row.path == file
                             and (not written or any(declared.name == written for declared in row.names))
-                            and all(head.binding(declared.name) is None for declared in row.names)]
+                            and bound.isdisjoint(declared.name for declared in row.names)]
             held = {member for _, _, member in movesfile.read(reading.tree, state.as_declared).named_drafts}
             lines = [self._name_draft(names, member) for member in dict.fromkeys(members) if member not in held]
             return {"provisional": True, "lines": lines, "names": list(paths)}
@@ -8919,7 +8936,7 @@ class Service:
         branch's commit, written nowhere."""
         floor = self.allocator(state).floor_counter(registry.prefix)
         return converge.initial(self.git, self.index, registry, CommitTree(self.git, DEFAULT, state.coordinate), floor,
-                                state.coordinate, state.horizon)
+                                state.coordinate, state.horizon, branch=state.default_branch)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
         """`tessr relink <id> <path>` (ADR-5.2): this unregistered file or row IS that unbound or pending entry,
@@ -10950,7 +10967,7 @@ class Service:
                     and not registry.is_file and not registry.named
                     and registry.template.parse(registry.locator(path)).kind != NUMBERED
                     and not registry.included(path)
-                    and not any(wildmatch.matches(pattern, registry.locator(path)) for pattern in declared)]
+                    and wildmatch.first(declared, registry.locator(path)) is None]
         if not reserved:
             return registry, included, evidence, withheld
         readings = readings if readings is not None else _Readings(self, self._candidate_paths(), [])
@@ -11305,6 +11322,7 @@ class Service:
                                       f'"{key}"', declaring.declaring_next(key) if self._undeclared_folder(state, key)
                                       else "name a registry declared in .tessera/registries.toml")
                            for key in unknown])
+        self._scope_read(state)
         selected = [key for key in state.registries if key in keys] if keys else list(state.registries)
         raw = ownfiles.held(self.worktree, REGISTRIES_FILE).decode("utf-8")
         ending = detect.line_ending(raw)
