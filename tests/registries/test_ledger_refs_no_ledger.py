@@ -9,8 +9,8 @@ import pytest
 
 from support.lacking import emptied, ended, loose
 from support.recording_git import recorded, recording
-from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, nexts,
-                               stray)
+from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, local,
+                               nexts, refused_at, stray)
 from support.straycopy import withdrawn as withdrawn_dec
 from support.unfetched import declared
 from support.world import run_bounded, write_lf
@@ -168,6 +168,19 @@ def test_a_ledger_that_the_clone_cannot_read_is_never_said_to_be_deleted(world, 
         said[argv] = result.out + result.err
         assert s.at("dec") is not None, argv
     assert {argv: text for argv, text in said.items() if any(one in text for one in DELETES)} == {}
+
+
+def test_a_deletion_is_not_printed_again_once_the_copy_s_commit_is_lost(world):
+    # refs: ADR-1.2, ADR-29.2.5
+    """One engine answers both plans, so it remembers what it read of the copy."""
+    s = local(world)
+    copy = s.put("dec-bak", s.rootless(s.head))
+    purge = ("ledger", "purge", "dec-bak", "--plan")
+    refused_at(s, s.author, [purge], ALLOC + "dec-bak", s.choice("dec-bak", copy))
+    loose(world, s.author / ".git")[copy].unlink()
+    result = s.run(s.author, *purge)
+    assert result.code == 2 and "error[E-GIT]" in result.err, result.out + result.err
+    assert not any(one in result.err for one in DELETES), result.err
 
 
 def test_the_purge_of_a_ledger_whose_ref_is_a_tag_of_its_head_is_applied(world):
