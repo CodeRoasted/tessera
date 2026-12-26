@@ -642,19 +642,21 @@ setuid program of root's runs root's commands, whichever account started it.
     - **Not chosen: to serve it where nothing in it is another account's.** Three reviews each found one more place to
       judge: a folder that git passes over, a second file of settings, a folder of hooks, the promisor of the remote. To
       miss one is to run another account's program as root.
-    - **Git holds the rule.** Each git of root's `tessr` has `protocol.file.allow` set to `never`, and a
-      `GIT_ALLOW_PROTOCOL` that the command holds loses `file`. Git then opens no repository on this machine: not the
-      one that it is given, nor one that it goes to by itself, such as the promisor of a partial clone, a member of a
-      group of remotes, or either while an engine starts (tried on 2026-12-26 with 2.34.1, 2.43.0 and 2.56.1). So an
-      address that `tessr` misreads is refused by git, never contacted.
+    - **Git holds the rule.** Each git of root's `tessr` has a `GIT_ALLOW_PROTOCOL` that lists `https`, `http`, `ssh`
+      and `git` alone, less each that git's settings refuse, or that the list which the command holds lacks. No setting
+      of the clone's adds to it. So a remote helper, such as `ext::`, is refused as well, whatever `safe.directory`
+      names, and `next` then asks for an address of https or ssh. Git opens no repository on this machine: not the one
+      that it is given, nor one that it goes to by itself, such as the promisor of a partial clone, a member of a group
+      of remotes, or either while an engine starts (tried on 2026-12-26 with 2.34.1, 2.43.0 and 2.56.1). So an address
+      that `tessr` misreads is refused by git, never contacted.
     - **`tessr` reads the address to name it, and to know whether root did.** It takes the addresses of the git that is
       about to run, `insteadOf` applied: the first `url` for a fetch, each push address for a push. An address is on
       this machine where it is a path, or starts with `file://`, whose `%` escapes are decoded and whose host is passed
-      over, or where that follows the name of a remote helper. `~` is a home folder, and a path that starts with `..`
-      counts from the working tree. No link is followed, and nothing in the repository is read.
+      over. `~` is a home folder, and a path that starts with `..` counts from the working tree. No link is followed,
+      and nothing in the repository is read.
     - **Root names it by the exact path, or by `*`.** A value that ends in `/*` does not count here. Git tries `<path>`,
       then `<path>.git`, so root names each of the two at which something stands. For either, the `.git` in it counts as
-      well. That git then runs without the setting, provided that root has named each promisor and each member of a
+      well. That git's list then holds `file` too, provided that root has named each promisor and each member of a
       group that is on this machine. From there on root vouches for the repository, and for each account that can write
       there. Its owner, its settings, its hooks and what it borrows are not judged.
     - **The refusal** is `E-ENGINE-UNREACHABLE`, located at the remote's name, or at the Scope's: `the remote is a
@@ -669,9 +671,9 @@ setuid program of root's runs root's commands, whichever account started it.
       the address logs in to, or the server's. An address that logs in as root by ssh gives root's rights there, and
       `tessr` cannot see whose the repository is.
   - **Two ways need no remote.** A fetch starts a git in each repository that the clone borrows objects from, so root's
-    `tessr` sets `core.alternateRefsCommand` to `:`, which starts none. And `status`, `diff-index` and `diff-files`
-    start one in each submodule, where git checks no owner and runs what its `config` names (2.34.1, 2.43.0 and 2.56.1),
-    so they have `--ignore-submodules=dirty`, and a fetch or a push `--recurse-submodules=no`.
+    `tessr` sets `core.alternateRefsCommand` to a word of the shell that does nothing. And `status`, `diff-index` and
+    `diff-files` start one in each submodule, where git checks no owner and runs what its `config` names (2.34.1, 2.43.0
+    and 2.56.1), so they have `--ignore-submodules=dirty`, and a fetch or a push `--recurse-submodules=no`.
     - **What it costs.** Root's `tessr` does not count a submodule whose files are changed and not committed among the
       paths that differ. One that stands at another commit still counts.
     - **For root alone.** In any other account's command, `tessr` does what that account's own `git status` does in the

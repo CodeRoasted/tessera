@@ -69,15 +69,18 @@ _SETTINGS = ("'log.showSignature'='false' 'log.diffMerges'='separate' 'i18n.logO
 """The settings that would change what git answers about a tree, each at git's default (ADR-6.2), and no commit-graph,
 whose bytes git trusts (ADR-29.2.5), written after those
 `SETTINGS_ENV` holds, which reach git as the user wrote them."""
-FILES = "'protocol.file.allow'='never'"
-"""What keeps each git of root's from every repository on this machine, those that it would contact by itself included, save one
-that root's own settings name (ADR-3.2.2)."""
-FILE_REFUSED = "transport 'file' not allowed"
-"""What git says where `FILES` stopped it."""
-_NO_BORROWED = "'core.alternateRefsCommand'=':'"
-"""What keeps a fetch of root's from starting a git in each repository that the clone borrows objects from."""
+_NO_BORROWED = "'core.alternateRefsCommand'=': '"
+"""What keeps a fetch of root's from starting a git in each repository that the clone borrows objects from. The blank has git
+give the word to the shell, which alone knows it."""
 PROTOCOLS_ENV = "GIT_ALLOW_PROTOCOL"
-"""A list of protocols, which git reads in place of each `protocol.<name>.allow`."""
+"""A list of protocols, which git reads in place of each `protocol.<name>.allow`: a git of root's can use no other, for a
+repository that it contacts by itself either (ADR-3.2.2)."""
+PROTOCOLS = {"https": "always", "http": "always", "ssh": "always", "git": "always"}
+"""The protocols by which a git of root's contacts a remote, each with git's own setting where nobody wrote one."""
+FILE = {"file": "user"}
+"""The one for a repository on this machine, which root's own settings name."""
+_ALLOWING = r"^protocol\.(.*\.)?allow$"
+_PROTOCOL_REFUSED = re.compile(rb"transport '([^'\n]*)' not allowed")
 _LONG_PATHS = "'core.longPaths'='true'"
 """What lets Git for Windows, and the processes it starts, write a path of 260 characters or more in a repository of
 Tessera's own, which lies deeper than the clone."""
@@ -785,16 +788,18 @@ def _named_objects(words: str) -> list[str]:
     return list(dict.fromkeys(_NAMED_ID.findall(words)))
 
 
-def _kept_from_files(env: dict[str, str], files: bool) -> dict[str, str]:
-    """`env` for a git of root's, which opens a repository on this machine where `files` alone (`FILES`)."""
-    kept = {**env, SETTINGS_ENV: " ".join(filter(None, (env.get(SETTINGS_ENV), _NO_BORROWED, None if files else FILES)))}
-    if PROTOCOLS_ENV in env and not files:
-        kept[PROTOCOLS_ENV] = ":".join(name for name in env[PROTOCOLS_ENV].split(":") if name != "file")
-    return kept
+def _allowed(known: dict[str, str], listed: str, env: dict[str, str]) -> list[str]:
+    """Those of the protocols `known` that the settings `listed` leave to a command of `env`, as git reads them."""
+    said = {key: value.lower() for key, value in settings(listed)}
+    asked = env.get("GIT_PROTOCOL_FROM_USER", "1").lower() not in ("", "0", "false", "no", "off")
+    values = {name: said.get(f"protocol.{name}.allow", said.get("protocol.allow", usual)) for name, usual in known.items()}
+    return [name for name, value in values.items() if value == "always" or value == "user" and asked]
 
 
-def kept_from_files(done: Completed) -> bool:
-    return done.returncode != 0 and opened.is_root() and FILE_REFUSED.encode() in done.stderr
+def _protocol_refused(done: Completed) -> str | None:
+    """The protocol that a git of root's was not allowed, or None."""
+    found = _PROTOCOL_REFUSED.search(done.stderr) if done.returncode != 0 and opened.is_root() else None
+    return None if found is None else os.fsdecode(found[1])
 
 
 def _answered(proc: subprocess.Popen, stdout: bytes, stderr: bytes, finding: bool = False, at: str = "") -> Completed:
@@ -1220,8 +1225,7 @@ class Git:
                 raise
         self._ended(args)
         done = _answered(proc, stdout, stderr, self._finding, self._remote_at(args))
-        if not files and kept_from_files(done):
-            self._reaches_named(args, proc.args[2], _words(done))
+        if self._refuse_protocol(args, proc.args[2], done, files):
             return self._run(args, input_bytes, True)
         return done
 
@@ -1292,8 +1296,7 @@ class Git:
         return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, False, files)
 
     def _reached(self, args: tuple[str, ...], proc: subprocess.Popen, done: Completed) -> Completed:
-        if kept_from_files(done):
-            self._reaches_named(args, proc.args[2], _words(done))
+        self._refuse_protocol(args, proc.args[2], done, False)
         return done
 
     def popen(self, args: tuple[str, ...], stdin, stdout, stderr, session: bool,
@@ -1310,7 +1313,8 @@ class Git:
         placed, env, folder = self._place(args)
         if opened.is_root():
             self._refuse_quoted()
-            env = _kept_from_files(env, files or self._opens_files(args, folder))
+            env = {**env, SETTINGS_ENV: " ".join(filter(None, (env.get(SETTINGS_ENV), _NO_BORROWED)))}
+            env[PROTOCOLS_ENV] = self._protocols(args, env, files or self._opens_files(args, folder))
         path = env.get("PATH")
         program, env = started_by(path, args, {**env, **named})
         try:
@@ -1369,18 +1373,45 @@ class Git:
         given = next((str(arg) for arg in args if isinstance(arg, Repository)), "")
         return Path(self.worktree).name.removesuffix(".git") if given and self._of_scope else given
 
-    def _reaches_named(self, args: tuple[str, ...], folder: str, said: str) -> None:
-        """Root's git answered `said`: it was about to open by itself a repository on this machine, a promisor's or that of a member
-        of a group. Nothing where root's own settings name each; refused where they do not, or where no address tells it."""
+    def _protocols(self, args: tuple[str, ...], env: dict[str, str], files: bool) -> str:
+        """The protocols that root's git started with `args` may use, as `PROTOCOLS_ENV` holds them: those of `PROTOCOLS`, and
+        `file` where `files`, less each that the command or git's settings refuse. `git config` contacts nothing."""
+        known = {**PROTOCOLS, **FILE} if files else PROTOCOLS
+        if _subcommand(args) == "config":
+            return ""
+        if PROTOCOLS_ENV in env:
+            return ":".join(name for name in env[PROTOCOLS_ENV].split(":") if name in known)
+        return ":".join(_allowed(known, remembered((self._key, str(self._apart), _ALLOWING), self._allowing), env))
+
+    def _allowing(self) -> str:
+        """Git's settings on protocols, as it lists them; refused where it fails to."""
+        done = self._run(("config", "--null", "--get-regexp", _ALLOWING), None)
+        if done.returncode not in (0, 1):
+            from . import remoteowner  # root's alone
+
+            raise refused_read(remoteowner.untold("git's configuration", _words(done)), self._of_scope)
+        return done.name
+
+    def _refuse_protocol(self, args: tuple[str, ...], folder: str, done: Completed, files: bool) -> bool:
+        """Whether root's git, which was allowed `files` or not, is to run again with them: it was about to open by itself, for an
+        object that it lacks, a repository on this machine that root's own settings name. Refused where they do not, where no
+        address tells it, and where the address asks for another protocol than those of root's."""
+        name = _protocol_refused(done)
+        if name is None or name in PROTOCOLS or files and name in FILE:
+            return False
         from . import remoteowner  # root's alone
 
+        at = self._remote_at(args) or f"git {_subcommand(args)}"
+        line = next(line for line in _words(done).splitlines() if _PROTOCOL_REFUSED.search(line.encode()))
+        given = next((arg for arg in args if isinstance(arg, Repository)), None)
         try:
-            given = next((arg for arg in args if isinstance(arg, Repository)), None)
-            if not remoteowner.named_beside(self, given, folder, self.environment.variables.get("HOME")):
-                line = next(line for line in said.splitlines() if FILE_REFUSED in line)
-                raise remoteowner.refused(self._remote_at(args) or f"git {_subcommand(args)}", line)
+            if name not in FILE:
+                raise remoteowner.refused_protocol(at, line)
+            if not remoteowner.named_beside(self, given, folder, self.environment.variables.get("HOME")) or given is not None:
+                raise remoteowner.refused(at, line)
         except TesseraError as refusal:
             raise refused_read(refusal, self._of_scope) from None
+        return True
 
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW

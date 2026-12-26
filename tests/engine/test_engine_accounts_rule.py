@@ -159,8 +159,7 @@ def test_a_name_that_root_takes_back_counts_no_more_for_the_engine_that_runs(two
 
 @pytest.mark.parametrize("command", [
     "git %s {}",
-    pytest.param("env A=a:b git %s {}", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "a colon before the first slash has the address read as one of ssh, and git is kept from `file` alone, not from `ext`")))])
+    "env A=a:b git %s {}"])
 def test_a_command_in_the_place_of_an_address_reaches_no_repository_on_this_machine(two, command):
     # refs: AC-draft-6aa761-1
     """`ext::<command>`, where the clone allows it."""
@@ -187,10 +186,8 @@ mv "$file" "$clone.lost"
 
 @pytest.mark.parametrize("name, listed", [
     ("hers", True),
-    pytest.param("of\u00a0hers", True, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "a promisor whose name holds a character that is not printable is passed over, and git takes it"))),
-    pytest.param("hers", False, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-        "where git does not list the promisors, none is taken to be there, and the rule is lifted for the remote")))],
+    ("of\u00a0hers", True),
+    ("hers", False)],
     ids=["a name", "a name with a no-break space", "the list fails"])
 def test_a_promisor_beside_a_remote_that_root_named_is_not_contacted(two, name, listed):
     # refs: AC-draft-6aa761-1
