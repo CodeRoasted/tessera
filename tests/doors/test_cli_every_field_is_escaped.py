@@ -4,8 +4,8 @@ keys that an answer holds, so any string of any answer can hold a line feed and 
 Each command runs once as it is, and the answers that its client got are kept. It then runs once for each string of each answer,
 with that string alone changed, and no line of what it prints is the forged one. So no list of fields is needed here: a field that
 the answer gains is judged from the day that a command prints it. Two kinds of strings are not changed: the
-text of a document that `brief` or `find` shows, and a text of several lines, a diff included, whose lines are `tessr`'s own
-and whose values the engine escapes."""
+text of a document that `brief` or `find` shows, the second judged by a test below, and a text of several lines, a diff included,
+whose lines are `tessr`'s own and whose values the engine escapes."""
 
 from __future__ import annotations
 
@@ -124,6 +124,16 @@ def test_the_sweep_shows_the_strings_that_it_changes(world, clone):
                        capture_output=True)
     shown = {path for path, code, text in json.loads(done.stdout.splitlines()[-1])["found"] if WRITTEN in text}
     assert {"node.title", "node.path"} <= shown, shown
+
+
+def test_each_line_of_a_passage_that_find_prints_is_escaped(world, clone):
+    # refs: AC-39
+    """An agent reads it among others that it did not choose. Its lines are `tessr`'s, indented by four spaces."""
+    write_lf(clone / "docs/dec/DEC-1.md", f"# DEC-1 \u2014 First\n\nQuokka {FORGED}\nand more of it.\n")
+    world.commit_all(clone, "a passage")
+    said = world.tessr(clone, "find", "dec", "quokka")
+    assert said.code == 0 and "    and more of it." in said.out.split("\n"), said.out
+    assert not RAW & set(said.out) and "      next: rm y\\t\\x1b[31m\\u009b\\u2028\\u202e" in said.out.split("\n"), said.out
 
 
 NOBODY_KNOWS = "a_field_that_no_code_knows"
