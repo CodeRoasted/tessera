@@ -325,9 +325,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
         else:
             _follow(git, registry, rows, absent, tree, index, judgement)
             if judgement.index is not None:
-                others = _place_of_others(git, judgement, absent, default or landing_commit(tree))
-                judgement.elsewhere |= others
-                for number in others:
+                for number in _place_of_others(git, judgement, absent, default or landing_commit(tree)):
                     judgement.entries[number] = EntryState(head.row(number), registry.entry_id(number), PENDING, None)
     keep(git, index, judgement, default, _keys_reader(git, index))
     resolved = {entry.path for entry in judgement.entries.values() if entry.path is not None}
@@ -393,16 +391,15 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
 
 def _place_of_others(git: Git, judgement: Judgement, absent: list[Row], default: str | None) -> frozenset[int]:
     """Those of the `absent` that the history of their place alone calls unbound, or follows to another file, though it
-    held there documents of others alone: they were given on a branch that has not landed (ADR-5.2)."""
+    held there documents of others alone: they were given on a branch that has not landed (ADR-5.2). Whether a file here
+    has their text is `_pending_elsewhere`'s to ask."""
     registry, tree, recorded = judgement.registry, judgement.tree, judgement.recorded
     lost = {row.number: registry.repo_path(row.locator) for row in absent
             if judgement.entries[row.number].state in (UNBOUND, FOLLOWED)}
     tips = [tip for tip in dict.fromkeys((default, tree.commit)) if tip is not None]
     if not lost or any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
         return frozenset()
-    tree.blobs(judgement.candidates)  # in one read, what each owner then asks
-    here = {judgement.owner(path) for path in judgement.candidates}
-    return frozenset(number for number, path in lost.items() if number not in here and (held := _ever_at(git, path, tips))
+    return frozenset(number for number, path in lost.items() if (held := _ever_at(git, path, tips))
                      and all(recorded.of_another(number, blob) for blob in held))
 
 
