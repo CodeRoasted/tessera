@@ -15,9 +15,9 @@ Status: running
 | 0. Compare main with the contract, then decide: join or build again | done: join (decision 3) | `--compare` | `91db0046` |
 | 1. Contract of the residue gate, and of a file name that is no UTF-8 | done: reviewed twice, last sentences and the notice of E3 applied | `--gate-contract` | `dce1fe83d`, frozen |
 | 2. Tests of the gate | done: 64 faults planted, each caught in the end | `--gate-tests` | `3541af2e2` |
-| 3. Code of the gate | refused by its judge, repaired; tests of his findings and the last run under way, then he judges again | `--gate-repair` | `d5aa88f81` |
-| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `a65ea646`, frozen |
-| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
+| 3. Code of the gate | refused by its judge, repaired; its whole run is queued, he looks again | `--gate-repair` | `cb4486c3e` |
+| 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `f970a2f3`, frozen |
+| 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `492796839` |
 | 6. Code of the stray copy | **accepted by its judge** at `abc993812`: 215 hostile values, 222 random histories in two looks, no number given twice; two printed lines and their tests are being closed | `--stray-repair` | `abc993812` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; one test is added, the code is frozen | `--names-build` | `f8a7a512d` |
 | 8. Judges: one per piece | | `--judges` | |
@@ -59,7 +59,7 @@ Nothing is open.
 
 A trial join of the three pieces stands on `epic/safe-exports--join`: one conflict, two criteria added at one place. Before the last join, the words "Decided, not built" leave the texts that this epic builds.
 
-2026-12-26 05:57 UTC: the gate runs its tests on the repaired code; the judge of the stray copy looks again while two printed lines are closed; the judge of the unwritable names looks at one last commit.
+2026-12-26 06:22 UTC: two pieces of three are accepted by their judges; the judge of the gate looks again at its repair; the last printed lines of the stray copy are tested. Then: the last join, the words "Decided, not built", one recount of the table of ADR-30, the whole suite, the commits grouped.
 
 Both contracts are settled. Read the builder of the stray copy, then give it to a judge. Read the gate's tester, then a builder starts from `--gate-build` with those tests, then a judge. Last: join, group the commits on a branch of its own name, one whole run on GitHub.
 
