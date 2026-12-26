@@ -125,6 +125,8 @@ def changed_lines(before, after) -> set[bytes]:
 
 
 def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(exporter):
+    # refs: AC-326
+    """The line added to `JOB-1` moves the source lines of `JOB-2`: only a view that withholds nothing states them."""
     adr_file = "docs/adr/ADR-001-the-public-decision.md"
     before = exporter.run(public("redact"), "public")
     after = exporter.run(public("redact"), "public", answer="view-adr-line", out="adr.kb.zip")
@@ -133,7 +135,7 @@ def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(expor
                                    *described(after, {adr_file})[0], *described(after, {adr_file})[1]}, changed
     assert {json.loads(line)["address"] for line in changed if b'"address"' in line} >= {"ADR-1", "ADR-1.2"}, changed
 
-    tasks = 'schema = 1\n\n[views.t]\ninclude = ["adr", "tasks", "lexicon"]\ndangling = "redact"\n'
+    tasks = 'schema = 1\n\n[views.t]\ninclude = ["*"]\nhistory = true\n'
     before = exporter.run(tasks, "t", out="t.kb.zip")
     after = exporter.run(tasks, "t", answer="view-job-line", out="t-after.kb.zip")
     changed = changed_lines(before, after)
@@ -141,6 +143,13 @@ def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(expor
     assert changed and changed <= {*described(before, files)[0], *described(before, files)[1],
                                    *described(after, files)[0], *described(after, files)[1]}, changed
     assert {json.loads(line)["address"] for line in changed if b'"address"' in line} == {"JOB-1", "JOB-2"}, changed
+
+    withholding = 'schema = 1\n\n[views.t]\ninclude = ["adr", "tasks", "lexicon"]\ndangling = "remove"\n'
+    before = exporter.run(withholding, "t", out="w.kb.zip")
+    after = exporter.run(withholding, "t", answer="view-job-line", out="w-after.kb.zip")
+    assert before.manifest()["stamp"]["view"]["withholds"] is True, before.err
+    changed = [json.loads(line) for line in changed_lines(before, after)]
+    assert {line.get("address", line.get("root")) for line in changed} == {"JOB-1"}, changed
 
 
 def test_ac326_the_view_s_name_is_in_the_identity_and_a_comment_of_the_policy_is_not(exporter):

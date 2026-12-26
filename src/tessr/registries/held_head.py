@@ -74,6 +74,14 @@ class Passed:
     beyond: tuple[tuple[int, int], ...] = ()
 
 
+def beyond(commit: str, head: ledger.LedgerHead, recorded: Collection[int]) -> Head | None:
+    """`head`, at `commit`, as it counts beside a Ledger that records the numbers `recorded`; None where it adds none."""
+    rows = {row.number: row for row in head.rows if row.number not in recorded}
+    return Head(commit, head.counter, frozenset(rows), rows, {
+        draft: number for draft, final in head.giving
+        if (number := int(final.rpartition("-")[2])) in rows and rows[number].state not in ledger.VACATED}) if rows else None
+
+
 def spans(numbers: Iterable[int]) -> tuple[tuple[int, int], ...]:
     """`numbers` as runs of consecutive ones, each its first and its last."""
     out: list[tuple[int, int]] = []
@@ -90,6 +98,11 @@ class Held:
     """The heads that count for one Ledger, the newest first: the greatest counter, then the smallest commit id."""
 
     heads: tuple[Head, ...] = ()
+
+    def beside(self, others: Iterable[Head]) -> Held:
+        """These heads and `others`, each commit once."""
+        heads = {head.commit: head for head in (*others, *self.heads)}
+        return Held(tuple(sorted(heads.values(), key=lambda head: (-head.counter, head.commit))))
 
     @cached_property
     def by_number(self) -> dict[int, Head]:
@@ -176,7 +189,7 @@ def passed_over(remote: str, stepped: Iterable[tuple[Registry | GlobalRegistry, 
     def told(registry: Registry | GlobalRegistry, first: int, last: int) -> dict[str, Any]:
         return {"first": registry.entry_id(first), "last": registry.entry_id(last)}
 
-    listed = [{"registry": registry.key, "remote": remote, **told(registry, run.first, run.last), "head": run.head,
+    listed = [{"registry": registry.key, "remote": remote or None, **told(registry, run.first, run.last), "head": run.head,
                **({"beyond": [told(registry, *span) for span in run.beyond]} if run.beyond else {})}
               for registry, runs in stepped for run in runs]
     return {"passed_over": listed} if listed else {}
@@ -192,8 +205,8 @@ def said_by(git: Git, commits: Collection[str], known: gitio.Memo[str, Said | No
         read = git.read_paths([f"{commit}:{name}" for commit in part for name in names])
         for commit in part:
             registry, counter, minter = (read[f"{commit}:{name}"] for name in names)
-            out[commit] = known.keep(commit, None if registry is None or counter is None or not counter.strip().isdigit() else Said(
-                registry.decode("utf-8", "replace").strip(), int(counter),
+            out[commit] = known.keep(commit, None if registry is None or (reached := ledger.counted(counter)) is None else Said(
+                registry.decode("utf-8", "replace").strip(), reached,
                 minter.decode("ascii", "replace").split(" ", 1)[0] if minter is not None else None))
     return out
 
@@ -472,7 +485,7 @@ class Holder:
         readable, unserved = self._readable(base, found, unread)
         searches = self.writes and search is not None
         heads = [*self._counted(asked, base, readable, None if searches else above), *self._thrown_away(asked, gone)]
-        held = Held(tuple(sorted(heads, key=lambda head: (-head.counter, head.commit))))
+        held = Held().beside(heads)
         if self.writes and (searches or unserved - unread or any(head.commit not in kept for head in held.heads)):
             record = {head.commit: {"head": head.commit, "counter": head.counter, "numbers": sorted(head.numbers)}
                       for head in held.heads}
@@ -517,13 +530,9 @@ class Holder:
                         or asked.ended(commit, said[commit].counter):
                     continue
                 head = ledger.read_head(self.git, commit)
-                if head is None:
-                    continue
-                rows = {row.number: row for row in head.rows if row.number not in recorded}
-                if rows:
-                    out.append(Head(commit, head.counter, frozenset(rows), rows, {
-                        draft: number for draft, final in head.giving
-                        if (number := int(final.rpartition("-")[2])) in rows and rows[number].state not in ledger.VACATED}))
+                found = beyond(commit, head, recorded) if head is not None else None
+                if found is not None:
+                    out.append(found)
         return out
 
     def _of_the_mark(self, mark: str | None, base: str, commit: str) -> bool:
