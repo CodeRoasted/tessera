@@ -15,7 +15,7 @@ from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry
 from ..config.template import NUMBERED, REFUSED, Outcome
 from ..documents.markdown import canonical_body, masked_form
 from ..documents.rows import read_rows
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
+from ..foundation.errors import NOWHERE, Blank, Diagnostic, TesseraError, command, fail, flagged, in_next, key_in_next, operand, renaming, toml_in_next
 from ..foundation.gitio import Git, overlaid, stripped
 from ..foundation.runtime import no_room
 from . import ledger
@@ -96,8 +96,8 @@ def _scan_files(tree: Tree, registry: Registry) -> list[ledger.Row]:
         second = sorted(duplicates.items())[0][1][1]
         errors.append(Diagnostic("E-CONVERGE-DUPLICATE", registry.key, "two files carry the same number",
                                  "one file per number", found,
-                                 "if both are records, rename one to a name stating no number: git mv "
-                                 f"{operand(second)} <new path>; if one is not: exclude it in "
+                                 "if both are records, rename one to a name stating no number: "
+                                 f"{renaming(True, [second, Blank('<new path>')])}; if one is not: exclude it in "
                                  f"registries.{registry.key}.storage.exclude"))
     if errors:
         raise TesseraError(errors if len(errors) > 1 else errors[0])
@@ -621,8 +621,8 @@ def declaring_table(key: str, head: ledger.LedgerHead) -> str:
     `[global]`, with its `key` unless the default, for the global registry's ledger, else `[registries.<key>]`, which
     holds the registry's storage."""
     if head.binds_names:
-        return "[global]" + ("" if key == GLOBAL_KEY else f' with key = "{key}"')
-    return f"[registries.{key}]"
+        return "[global]" + ("" if key == GLOBAL_KEY else f" with key = {toml_in_next(key, 'the key named above')}")
+    return f"[registries.{key_in_next(key)}]"
 
 
 def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | None:
@@ -635,7 +635,7 @@ def taken_over(state: DesiredState, key: str, head: ledger.LedgerHead) -> str | 
         return None
     if not state.declares_ledger(key) or head.binds_names == (key not in state.registries):
         return None
-    return "[global]" if key not in state.registries else f"[registries.{key}]"
+    return "[global]" if key not in state.registries else f"[registries.{key_in_next(key)}]"
 
 
 def taken_message(key: str, head: ledger.LedgerHead) -> str:
@@ -657,8 +657,9 @@ def removal_next(key: str, head: ledger.LedgerHead, active: str, taker: str | No
     was given the key (`taken_over`), the restore gives it another."""
     table = declaring_table(key, head)
     freed = f", and give {taker} another key" if taker is not None else ""
-    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {active}{freed}; to remove {key} instead, first end each "
-            f"active Entry on a branch that still declares it: tessr retire {active} --force; land that branch, then "
+    kept, named = (in_next(active, "the Entry named above"), active) if head.prefixes else (active, Blank(active))
+    return (f"restore {table} in {REGISTRIES_FILE}, which keeps {kept}{freed}; to remove {in_next(key, 'it')} instead, first end each "
+            f"active Entry on a branch that still declares it: {command('tessr retire', [named], '--force')}; land that branch, then "
             f"record it: tessr sync; once it is recorded, remove {table}")
 
 
@@ -774,7 +775,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
         return fail("E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {recorded}",
                     "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
                     f"if it is that registry: declare it again in {guard.table}; if nothing cites that ledger's ids: "
-                    f"tessr ledger purge {owner} --plan; if something does: choose another prefix", path=NOWHERE)
+                    f"tessr ledger purge {operand(owner)} --plan; if something does: choose another prefix", path=NOWHERE)
     return fail("E-CONVERGE-PREFIX", f"{table}.prefix",
                 f"the prefix {prefix} is recorded by the registry {owner}, whose ledger "
                 f"{ledger.ledger_ref(owner)} granted its ids under it",
@@ -1185,7 +1186,7 @@ def _planned(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allo
     floors = {prefix: floor.counter for prefix, floor in held.items()}
     held_already = sorted(key for key in starting.word.typed if key in heads or key in local_ledgers)
     if held_already:
-        again = " ".join(f"--new-ledger {key}" for key in held_already)
+        again = " ".join(flagged("--new-ledger", key) for key in held_already)
         raise fail("E-CLI-USAGE", "--new-ledger", f"{', '.join(held_already)} already has its ledger, and --new-ledger "
                    "starts a missing one", "a registry with no ledger", ", ".join(held_already),
                    f"run it again without {again}")

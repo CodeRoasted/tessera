@@ -22,7 +22,7 @@ from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .residue import CONFIGURATION, HISTORY, NAME, TEXT, Residue
 from .view import NO_TARGET, Cut, Leaving, cut
-from ..foundation.errors import command, escaped, literal, operand
+from ..foundation.errors import command, in_next, key_in_next, literal, operand, place_in_next, toml_in_next, visible
 from ..foundation.runtime import is_terminal, write_atomic
 from ..foundation.wire import POLICY_FILE, REGISTRIES_FILE, answered_yes
 
@@ -95,7 +95,7 @@ def residue_text(places: list[dict[str, Any]], dangling: str) -> str:
         for place in listed:
             where = f"{place['path']}:{place['line']}  " if place["line"] is not None else \
                 f"{place['path']}  holds " if place["field"] == "path" else f"{place['field']}  "
-            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{escaped(where)}{escaped(place['literal'])}\n")
+            out.append(f"  {place['root'] + '  ' if place['root'] else ''}{visible(where)}{visible(place['literal'])}\n")
     return "".join(out)
 
 
@@ -113,9 +113,9 @@ def unrefused_text(items: list[dict[str, Any]], graph: dict[str, Any]) -> str:
     whole = {node["address"]: node["title"] or node.get("last_title") for node in graph["nodes"]} if items else {}
     out = []
     for item in items:
-        named, what = (escaped(item["file"]), A_FILE) if item["file"] is not None else \
+        named, what = (visible(item["file"]), A_FILE) if item["file"] is not None else \
             (item["address"], JOINED if item["title"] is None else
-                               escaped(item["title"]) + ("" if item["title"] == whole[item["address"]] else PART))
+                               visible(item["title"]) + ("" if item["title"] == whole[item["address"]] else PART))
         out.append(f"  {named}  {what}  {plural(item['lines'], 'line')}\n")
     return "".join([f"{MAY_SHOW}\n", *out]) if out else ""
 
@@ -129,28 +129,28 @@ def again(view: View, args: argparse.Namespace, tree: str | None = None) -> str:
 
 def way_out(place: Residue, view: View, args: argparse.Namespace, graph: dict[str, Any]) -> str:
     """The `next:` of a place (ADR-30.2.5): the edit to make, then the command that lists what is left."""
-    table, policy = f"[views.{escaped(view.name)}]", escaped(args.policy)
+    table, policy = f"[views.{key_in_next(view.name)}]", in_next(args.policy, "the view policy file")
     exclude = f"to exclude under {table} in {policy}, then run: "
     if place.group == TEXT:
-        return f"rewrite {escaped(place.path)}:{place.line}, then run: {again(view, args, 'worktree')}"
+        return f"rewrite {place_in_next(f'{place.path}:{place.line}')}, then run: {again(view, args, 'worktree')}"
     if place.group == HISTORY:
         return f"write history = false under {table} in {policy}, then run: {again(view, args, args.tree)}"
     if place.group == NAME:
-        return f"add {literal(excluded(place, graph))} {exclude}{again(view, args, args.tree)}"
+        return f"add {toml_in_next(excluded(place, graph), 'its name')} {exclude}{again(view, args, args.tree)}"
     if place.field is not None and place.field.startswith("views."):
         return f"rename {table} in {policy}, then plan the view by its new name" if place.field == f"views.{view.name}" \
             else f"rewrite {table} in {policy}, then run: {again(view, args)}"
     land = f"on the default branch, then run: {again(view, args)}"
     if place.field is None:
-        return f"rewrite {place.path}:{place.line} and land it {land}"
+        return f"rewrite {place_in_next(f'{place.path}:{place.line}')} and land it {land}"
     declared, _, last = place.field.rpartition(".")
     if place.field == "global.key":
         declared, last = "registries", next(kind["registry"] for kind in graph["kinds"] if kind.get("global"))
     if declared == "registries":
-        return f"add {literal(last)} {exclude}{again(view, args)}"
+        return f"add {toml_in_next(last, 'its key')} {exclude}{again(view, args)}"
     if declared.startswith("registries.") and declared.endswith(".storage"):
-        return f"move the files of {declared.split('.')[1]} to another folder and land the move {land}"
-    return f"rewrite {declared} in {REGISTRIES_FILE} and land it {land}"
+        return f"move the files of {key_in_next(declared.split('.')[1])} to another folder and land the move {land}"
+    return f"rewrite {'.'.join(map(key_in_next, declared.split('.')))} in {REGISTRIES_FILE} and land it {land}"
 
 
 def excluded(place: Residue, graph: dict[str, Any]) -> str:
@@ -183,7 +183,7 @@ def grouped_text(listed: list[dict[str, Any]]) -> str:
 
 
 def plan_text(answer: dict[str, Any], dangling: str, graph: dict[str, Any]) -> str:
-    out = [f"view {answer['view']} at {answer['commit']}\n", "shown:\n"]
+    out = [f"view {visible(answer['view'])} at {answer['commit']}\n", "shown:\n"]
     out += [f"  {item['registry']}  {plural(item['entries'], 'entry', 'entries')}, "
             f"{plural(item['sections'], 'section')}\n" for item in answer["shown"]] or ["  nothing\n"]
     out.append(f"leaving the view: {plural(answer['leaving'], 'citation')}"
@@ -204,7 +204,7 @@ def record_text(record: dict[str, Any], manifest: str) -> str:
     counts = record["counts"]
     return (f"wrote {record['file']}, and its manifest {manifest}\n  sha256    {record['sha256']}\n  identity  {record['identity']}\n"
             f"  commit    {record['commit']}, committed {record['committed']}\n"
-            f"  view      {view['name']}: dangling {view['dangling']}, history "
+            f"  view      {visible(view['name'])}: dangling {view['dangling']}, history "
             f"{str(view['history']).lower()}, open {opened}, withholds {str(view['withholds']).lower()}\n"
             f"  policy    sha256 {record['policy_sha256']}\n"
             f"  counts    {plural(counts['nodes'], 'node')}, {plural(counts['citations'], 'citation')}, "

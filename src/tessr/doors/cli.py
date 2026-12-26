@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, escaped, fail, operand, quoted,
-                                 rendered)
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, branch_in_next, fail, file_operand, in_next, literal, operand, quoted,
+                                 rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
-from ..foundation.gitio import INDEX_FILE_ENV, Git, squash_waiting
+from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
@@ -120,7 +120,7 @@ class _Paint:
     def next(self, text: str, indent: str = "") -> str:
         """A `next:` line, `indent` before it: the text after `next: ` bold, what to run next, each of its commands
         run from the top (`from_top`)."""
-        return f"{indent}next: {self.span(BOLD, from_top(text, self.top))}"
+        return f"{indent}next: {self.span(BOLD, worded(from_top(text, self.top)))}"
 
     def notice(self, kind: str) -> str:
         """The label of a notice of `kind`, yellow."""
@@ -1390,7 +1390,7 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
                    "check, system hint or system mcp", f"tessr {command}",
-                   f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
+                   f"cd {file_operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
     return located
 
 
@@ -1791,7 +1791,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
     index_file = _index_file()
     _, adopted = client.request("POST", "/v1/adopt", {**HOOK_ADOPT, "index_file": index_file})
     for remote in adopted.get("offline", []):
-        print(offline_notice(remote, colour.out))
+        print(offline_notice(visible(remote), colour.out))
     if adopted.get("unjudged") is True:
         return EXIT_OK
     code = _print(adopted, "adopt", False, colour)
@@ -1809,6 +1809,7 @@ def _pre_commit(client: Client, colour: _Colour, history: bool = True) -> int:
                                                                **({"left": left.tips} if left.tips else {}),
                                                                **LAZY_FETCH, **VERDICT_FILES})
             said, payload = _left_apart(payload, left.unread)
+            said = shown_answer(said)
             positions = said.get("positions", [])
             code = _print(payload, "check", False, colour)
         except TesseraError as exc:
@@ -1859,8 +1860,8 @@ LEFT_COMMITTED = ("tessr: the commit is not stopped, and no later check repeats 
 def left_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """What the commit hook says of each line this commit writes again after a `git reset`, that cites another section
     here (ADR-6.2), each with its own choice, then of the lines alike that no commit left matches."""
-    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited \"{item['meaning']}\" in "
-           f"{item['was'][:12]}, which you left, and cites \"{item['now']}\" in this commit\n"
+    return [f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} cited {literal(item['meaning'])} in "
+           f"{item['was'][:12]}, which you left, and cites {literal(item['now'])} in this commit\n"
            + paint.next(item["next"], "  ") for item in said.get("left", ())] + alike_notices(said, paint)
 
 
@@ -1922,15 +1923,19 @@ SQUASH_STAGED = ("tessr: the squash is staged: settle this before you reset, sta
 def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> int:
     """What a squash moved, said by the `post-merge` hook as soon as git staged it (ADR-26.2.18), while `SQUASH_MSG` names
     the old commits: the findings the staged tree gets when it is told them and not without them, the notices beside
-    them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said."""
+    them, then `SQUASH_STAGED`. A squash that stopped on a conflict has no whole tree to judge, which is said, and so is
+    one of too many separate works."""
     from .rewrite_hook import brings_text, judged_tips, visiting
 
-    def waiting(git: Git) -> tuple[list[str], list[str]]:
+    def waiting(git: Git) -> tuple[list[str], list[str], int]:
         squash = squash_waiting(git)
         listed = [] if squash is None else squash.tips
-        return listed, judged_tips(git, listed)
+        return listed, judged_tips(git, listed), 0 if squash is None else squash.works
 
-    listed, tips = visiting(git, waiting)
+    listed, tips, works = visiting(git, waiting)
+    if works:
+        print(many_works_notice(works, colour.out))
+        return EXIT_OK
     if git.check("ls-files", "--unmerged", "-z").stdout:
         if tips or visiting(git, lambda git: brings_text(git, listed)):
             print(f"tessr: {colour.out.notice('squash')}: this squash stopped on a conflict: what it moved is not checked yet\n"
@@ -1941,7 +1946,7 @@ def _squash_staged(reached: Callable[[], Client], git: Git, colour: _Colour) -> 
     answer, code = _judged_rewrite(reached, tips, "squash", colour, "tessr: what this squash moved is not checked: once the "
                                    "above is settled, run: tessr check --tree staged --was {}")
     if answer is not None:
-        said = answer.get("rewritten", {})
+        said = shown_answer(answer.get("rewritten", {}))
         for notice in rewrite_notices(said, colour.out, said.get("positions", [])):
             print(notice)
         if answer["errors"]:
@@ -1995,7 +2000,7 @@ def _post_rewrite(reached: Callable[[], Client], git: Git, colour: _Colour, word
                                    "checked: once the above is settled, run: tessr check --was {}")
     if answer is None:
         return code
-    said = answer.get("rewritten", {})
+    said = shown_answer(answer.get("rewritten", {}))
     for notice in rewrite_notices(said, colour.out, said.get("positions", [])):
         print(notice)
     if answer["errors"]:
@@ -2071,7 +2076,7 @@ def _asked_init(client: Client, args: argparse.Namespace, colour: _Colour) -> in
     try:
         while True:
             _, payload = client.request("POST", "/v1/init", {**body, "answers": answers})
-            asked = payload.get("ask")
+            asked = shown_answer(payload.get("ask"))
             if "question" in payload:
                 return _started(client, "/v1/init", {**body, "answers": answers}, payload, "init", args, colour)
             if asked is None:
@@ -2122,7 +2127,7 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     sys.stdout.flush()
     typed, said = Answers(), {"answered": [], "returned": []}
     while "question" in payload:
-        print(f"{payload['question']} ", end="", file=sys.stderr, flush=True)
+        print(f"{visible(payload['question'], lines=True)} ", end="", file=sys.stderr, flush=True)
         try:
             line = typed.line()
         except KeyboardInterrupt:
@@ -2137,7 +2142,7 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
         else:
             _, payload = client.request("POST", path, {**body, **said, "asks": False})
     if "steps" in payload:
-        return _init_printed(payload, colour, args.verbose, printed=len(done))
+        return _init_printed(shown_answer(payload), colour, args.verbose, printed=len(done))
     return _print(payload, command, False, colour, getattr(args, "verbose", False))
 
 
@@ -2157,7 +2162,7 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
                    "--confirm and --digest confirm a restore written to the ledger at once, with --now",
                    "--now beside --confirm and --digest", "no --now", "restore it at once: tessr ledger restore "
                    + (operand(args.id) if args.id is not None else f"--name {quoted(args.name)}")
-                   + f" --now --confirm {args.confirm or '<registry>'} --digest {args.digest or '<digest>'}")
+                   + f" --now --confirm {operand(args.confirm) if args.confirm else '<registry>'} --digest {operand(args.digest) if args.digest else '<digest>'}")
     return {"id": args.id, "name": args.name, "plan": plan, "confirm": confirm, "digest": digest,
             **({"now": True} if args.now and not plan else {})}
 
@@ -2171,7 +2176,7 @@ def _prompted_restore(client: Client, args: argparse.Namespace, colour: _Colour)
     if "error" in payload:
         return _print(payload, "ledger restore", False, colour)
     print(_human("ledger restore", {**payload, "next": []}, colour.out))
-    print(colour.out.span(RED, f"type the registry's key ({payload['registry']}) to apply this restore: "), end="",
+    print(colour.out.span(RED, f"type the registry's key ({visible(payload['registry'])}) to apply this restore: "), end="",
           flush=True)
     typed = _typed_line()
     if typed is None:
@@ -2206,11 +2211,12 @@ def _asked_agents(client: Client, args: argparse.Namespace, colour: _Colour) -> 
     typed = Answers()
     try:
         for question in payload["questions"]:
+            shown = shown_answer(question)
             if question["path"] in given:
                 continue
-            print(question["diff"], end="")
+            print(shown["diff"], end="")
             while True:
-                print(f"{question['prompt']} ", end="", flush=True)
+                print(f"{shown['prompt']} ", end="", flush=True)
                 line = typed.line()
                 if line == "":
                     print()
@@ -2252,7 +2258,7 @@ def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) ->
     try:
         while True:
             _, payload = client.request("POST", "/v1/declare", _declare_body(args, client.worktree, answers))
-            asked = payload.get("ask")
+            asked = shown_answer(payload.get("ask"))
             if asked is None:
                 return _print(payload, "setup declare", False, colour, args.verbose)
             del answers[asked["answered"]:]
@@ -2300,7 +2306,7 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
     print(_human("ledger purge", payload, colour.out))
-    for line in floor_notices(payload, colour.out):
+    for line in floor_notices(shown_answer(payload), colour.out):
         print(line)
     print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
     typed = _typed_line()
@@ -2322,7 +2328,7 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     name = payload["registry"]
     if not payload["plan"]:
         lines = [f"purge {name}: landed", *(f"deleted {ref}" for ref in payload["deleted"])]
-        lines += [f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])} at {item['commit']}"
+        lines += [f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])} at {item['commit']}"
                   for item in payload["floors"]]
         if payload.get("undo") is not None:
             lines.append(_purge_mistaken(payload, paint))
@@ -2333,16 +2339,16 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
     item, raised = payload["ledger"], payload["raises"]
     if item is not None:
-        lines.append(f"delete {escaped(item['ref'])} at {item['head']} (counter {item['counter']})")
+        lines.append(f"delete {visible(item['ref'])} at {item['head']} (counter {item['counter']})")
     else:
         lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
                      f"{raised['counter']}")
-    lines += [f"delete {escaped(item['ref'])} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
+    lines += [f"delete {visible(item['ref'])} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
     if payload["granted"] is False:
         lines.append("no number granted: no floor written")
     for item in payload["floors"]:
         held = f"child of {item['parent']} (at {item['was']})" if item["parent"] else "created"
-        lines.append(f"floor {item['prefix']} at {item['counter']}: {escaped(item['ref'])}, {held}")
+        lines.append(f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])}, {held}")
     lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
                  + (":" if payload["forgotten"] else ""))
     lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
@@ -2423,7 +2429,7 @@ def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
     print(_human("setup clear", payload, colour.out))
-    print(colour.out.span(RED, f"type the project's name ({payload['project']}) to apply this clear: "), end="",
+    print(colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "), end="",
           flush=True)
     typed = _typed_line()
     if typed is None:
@@ -2447,7 +2453,7 @@ def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Co
             remove_tree(Path(folder))
         except (OSError, TesseraError) as refusal:
             why = said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].message
-            kept = (f"tessr: {colour.err.notice('clear')}: {escaped(folder)} could not be deleted: {why}\n"
+            kept = (f"tessr: {colour.err.notice('clear')}: {visible(folder)} could not be deleted: {why}\n"
                     f"{colour.err.next('once this account can delete it, delete what is left: tessr setup clear --plan', '  ')}")
             payload = {**payload, "runtime": None}
     code = _print(payload, "setup clear", as_json, colour)
@@ -2460,7 +2466,7 @@ def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Co
 def _declared_again(payload: dict[str, Any]) -> list[str]:
     """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6); where its
     key holds a character that is not printable, which no Registry's key does, that no command does."""
-    return [f"if {payload['branch']} declares {escaped(item['registry'])} again: "
+    return [f"if {payload['branch']} declares {visible(item['registry'])} again: "
             + (item["command"] if item["command"].isprintable() else "no command names this key as printed")
             for item in payload.get("returns", ())]
 
@@ -2473,10 +2479,10 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
         return payload.get("until") or "nothing to clear"
     if not payload["plan"]:
         lines = ["clear: staged" if payload["phase"] == "tree" else "clear: landed"]
-        lines += [f"deleted {escaped(ref)}" for ref in payload["deleted"]]
+        lines += [f"deleted {visible(ref)}" for ref in payload["deleted"]]
         if payload["witness"] is not None:
             lines.append(f"{payload['witness']['ref']} at {payload['witness']['commit']}")
-        lines += [f"deleted {escaped(ref)}" for ref in payload["refs"]]
+        lines += [f"deleted {visible(ref)}" for ref in payload["refs"]]
         lines += [f"deleted {path} (staged)" for path in payload["files"]]
         lines += [f"removed the block of {path}" for path in payload["blocks"]]
         lines += [f"deleted {path}" for path in payload["whole"]]
@@ -2486,9 +2492,9 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append("deleted the runtime state once the engine stopped")
         lines += _declared_again(payload)
         if payload.get("undo") is not None:
-            where = "" if payload["phase"] == "tree" else f", on an up-to-date {operand(payload['branch'])} with nothing uncommitted"
+            where = "" if payload["phase"] == "tree" else f", on an up-to-date {branch_in_next(payload['branch'])} with nothing uncommitted"
             lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
-        lines += [f"no command puts back {escaped(ref)}: none names it as printed" for ref in payload["deleted"]
+        lines += [f"no command puts back {visible(ref)}: none names it as printed" for ref in payload["deleted"]
                   if not ref.isprintable()]
         if payload.get("free") is not None:
             lines.append(payload["free"])
@@ -2509,9 +2515,9 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
               for item in payload["fetch"]]
     if payload["runtime"] is not None:
         lines.append(f"delete {payload['runtime']}, once the engine stops")
-    lines += [f"delete {escaped(item['ref'])} at {item['head']}" for item in payload["refs"]]
+    lines += [f"delete {visible(item['ref'])} at {item['head']}" for item in payload["refs"]]
     on = f" on {payload['remote']}" if payload["mode"] == "remote" else ""
-    lines += [f"delete {escaped(item['ref'])} at {item['head']}{on}" for item in payload["remote_refs"]]
+    lines += [f"delete {visible(item['ref'])} at {item['head']}{on}" for item in payload["remote_refs"]]
     witness = payload["witness"]
     if witness is not None:
         made = f"advance {witness['ref']} from {witness['parent']}" if witness["parent"] else f"create {witness['ref']}"
@@ -2529,7 +2535,7 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines += _declared_again(payload)
     lines.append(f"digest {payload['digest']}")
     after = f"after {payload['branch']} declares no registry: delete"
-    lines += [f"{after} {escaped(item['ref'])} at {item['head']}{on}" for item in payload.get("waiting", ())]
+    lines += [f"{after} {visible(item['ref'])} at {item['head']}{on}" for item in payload.get("waiting", ())]
     return "\n".join(lines)
 
 
@@ -2575,7 +2581,7 @@ def _reset_text(payload: dict[str, Any], paint: _Paint) -> str:
     reset."""
     if not payload["plan"]:
         lines = [f"reset {payload['registry']}: epoch {payload['epoch']} landed at {payload['ledger']}, counter "
-                 f"{payload['counter']}", *(f"moved {escaped(ref)}" for ref in payload["refs"])]
+                 f"{payload['counter']}", *(f"moved {visible(ref)}" for ref in payload["refs"])]
         lines.extend(f"released {item}" for item in payload["released"])
         return "\n".join(lines + [paint.next(command) for command in payload["next"]])
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
@@ -2805,15 +2811,16 @@ def _fetch_text(payload: dict[str, Any], paint: _Paint) -> str:
     moved = (f"default branch {branch['branch']} {_ref_move(branch['before'], branch['after'])}" if branch is not None
              else "no default branch held, the ledgers alone")
     lines = [*rebuilt, *repaired, f"{how}: {moved}"]
-    width = max((len(escaped(item["registry"])) for item in payload["ledgers"]), default=0) + 2
-    lines += [f"  {escaped(item['registry']):<{width}}ledger {_ref_move(item['before'], item['after'])}"
+    width = max((len(visible(item["registry"])) for item in payload["ledgers"]), default=0) + 2
+    lines += [f"  {visible(item['registry']):<{width}}ledger {_ref_move(item['before'], item['after'])}"
               for item in payload["ledgers"]]
     return "\n".join([*lines, *fetched])
 
 
 def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
     """`payload`, the answer to `command`, as text; `verbose`, a stamped command's stamp in full (ADR-26.2.20);
-    `debt`, how `check`'s `debt:` line reads (`_check_summary`)."""
+    `debt`, how `check`'s `debt:` line reads (`_check_summary`). What it holds from outside is `visible`."""
+    payload = shown_answer(payload)
     text = _text(command, payload, paint, verbose, debt)
     if command == "resolve" and not verbose:
         scoped = f"\n{payload['scope_stamp']}" if "scope_stamp" in payload else ""
@@ -2947,7 +2954,7 @@ AGE_NEXT = "close it (remove its entry), or move what it holds to a durable regi
 def _age_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     """An age notice of `tessr status`: advisory, no error code, never on standard error. Its head names
     no commit: the configuration line does; `--json` carries it."""
-    title = f' "{notice["title"]}"' if notice["title"] is not None else ""
+    title = " " + literal(notice["title"]) if notice["title"] is not None else ""
     return [f'{paint.notice("age")}: {notice["address"]}{title}: granted {notice["granted"]}, '
             f'{quantity(notice["age_days"], "day", "days")} before the default branch ({notice["commit_date"]}); '
             f'limit {quantity(notice["max_age"], "day", "days")}',
@@ -3068,7 +3075,7 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     """A name notice (ADR-5.2), of `tessr status`, and of `check` and the hook after `tessr: `: a file of a `"named"`
     storage whose name starts with a number its template does not name, and the rename that makes it a record, then
     the adoption's plan there; advisory, never a finding."""
-    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=escaped(notice["path"]), template=notice["template"],
+    return [f'{paint.notice("name")}: ' + NAME_NOTICE.format(path=notice["path"], template=notice["template"],
                                                              held=name_holder(notice["holder"])),
             paint.next(notice["next"], "  ")]
 
@@ -3187,20 +3194,20 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
         lines += ["global registry:", *named]
     for ref in payload["undeclared"]:
         if not ref["is_ledger"]:
-            lines.append(f"undeclared ref {escaped(ref['ref'])}: not a Tessera ledger, left untouched")
+            lines.append(f"undeclared ref {visible(ref['ref'])}: not a Tessera ledger, left untouched")
         elif ref["status"] == "undeclared":
-            lines.append(f"ledger {escaped(ref['ref'])} at counter {ref['counter']}, no longer declared "
+            lines.append(f"ledger {visible(ref['ref'])} at counter {ref['counter']}, no longer declared "
                          f"(prefixes {', '.join(ref['prefixes'])})")
         else:
-            lines.append(f"undeclared ledger {escaped(ref['ref'])} at counter {ref['counter']}")
+            lines.append(f"undeclared ledger {visible(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
     declared_keys = {reg["registry"] for reg in payload["registries"]}
     for copy in payload.get("copies", ()):
         beyond = "" if copy["contained"] or not copy["of"] else (
-            f" at counter {copy['counter']}, which {escaped(wire.LEDGER_PREFIX + copy['of'])} does not contain")
-        lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {escaped(copy['ref'])}: it holds the "
-                     f"ledger of {escaped(copy['of']) or 'no key'}{beyond}")
+            f" at counter {copy['counter']}, which {visible(wire.LEDGER_PREFIX + copy['of'])} does not contain")
+        lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {visible(copy['ref'])}: it holds the "
+                     f"ledger of {visible(copy['of']) or 'no key'}{beyond}")
     if "debt" in payload:
         lines.append(status_debt_line(payload["debt"]))
     lines.extend(text for notice in payload["notices"] for text in STATUS_NOTICES[notice["kind"]](notice, paint))
@@ -3622,7 +3629,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         if not payload["diff"]:
             return "nothing to move"
         lines = [payload["diff"].rstrip("\n")]
-        lines.extend([f"git mv {operand(move['from'])} {operand(move['to'])}" for move in payload["moves"]]
+        lines.extend([worded(renaming(True, [move["from"], move["to"]])) for move in payload["moves"]]
                      or ["no file to move"])
         lines.extend(f"pattern {item['list']} {item['pattern']} no longer matches {item['from']} -> {item['to']}"
                      for item in payload["patterns"])
@@ -3709,7 +3716,7 @@ def _global_declared_text(payload: dict[str, Any], paint: _Paint) -> str:
              f'{declared["path"]}: prefix {declared["prefix"]}, title "{declared["title"]}", names column '
              f'{declared["column"]}{aliases}', payload["diff"].rstrip("\n")]
     if payload["created"] is not None:
-        lines += [f'{"would create" if plan else "created"} {payload["created"]}:', payload["file"].rstrip("\n")]
+        lines += [f'{"would create" if plan else "created"} {payload["created"]}:', as_written(payload["file"]).rstrip("\n")]
     if payload["written"]:
         lines.append("wrote the working-tree configuration (not committed)")
     declared_from = payload["configuration"]["declared_from"]
@@ -3973,7 +3980,7 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     if node.get("superseded_by"):
         lines += [f"superseded by: {_hop(hop)} · {hop['state']}" for hop in node["superseded_by"]]
         last = node["superseded_by"][-1]
-        lines.append(paint.next(f"tessr brief {last.get('name') or last['address']}"))
+        lines.append(paint.next(f"tessr brief {operand(last.get('name') or last['address'])}"))
     heading = _text_heading(node)
     if "outline" in node:
         lines += ["", f"== outline ({quantity(len(node['outline']) - 1, 'section', 'sections')}) =="]
@@ -4050,7 +4057,7 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
     lines += [_cited_line(item, payload) for item in items] if field == "cites" else _citers_lines(items, payload)
     if page["next_offset"] is not None:
         word = field.replace("_", "-")
-        lines.append(paint.next(f"tessr brief {node['address']} --list {word} --offset {page['next_offset']}"))
+        lines.append(paint.next(suggested("tessr brief", [node["address"]], f"--list {word} --offset {page['next_offset']}")))
     return "\n".join(lines)
 
 
@@ -4149,7 +4156,7 @@ def _ending_line(item: dict[str, Any]) -> str:
     entry = f'{key} "{item["title"]}"' if item.get("title") is not None else key
     if act == "retire":
         return (f"would retire {entry}" + (f", superseded by {item['successor']}" if item.get("successor") else "")
-                + (f", reason {quoted(item['reason'])}" if item.get("reason") else ""))
+                + (f", reason {visible(quoted(item['reason']))}" if item.get("reason") else ""))
     if act == "retire-name":
         return f'would retire the name "{key}"' + (f', superseded by "{item["successor"]}"' if item.get("successor")
                                                     else "")
@@ -4319,18 +4326,21 @@ def offline_notice(remote: str, paint: _Paint) -> str:
     the clone holds no ref of it (ADR-26.2.3): printed on every such commit, whatever its verdict."""
     return (f"tessr: {paint.notice('config')}: {remote} does not answer and this clone holds no ref of it: the hook "
             f"reads it as empty, as it was when this clone was made, so a configuration landed there since is not "
-            f"seen\n{paint.next(f'once {remote} answers, record it: git fetch {operand(remote)}', '  ')}")
+            f"seen\n{paint.next(f'once {in_next(remote, "the remote named above")} answers, record it: git fetch {operand(remote)}', '  ')}")
 
 
-def first_config_notice(landing: str, cleared: str | None, paint: _Paint) -> str:
+def first_config_notice(first: dict[str, Any], paint: _Paint) -> str:
     """The configuration notice of `check` and of the commit hook on the first configuration (ADR-8.2): the default
     branch holds none, and the judged tree, whose own configuration validates, declares it; its `next:` the landing the
     commit leaves, ADR-26.2.3's row of `.tessera` committed. Where the default branch cleared Tessera at the commit
-    `cleared`, it says so, and its `next:` takes the clear first. It changes no exit code."""
+    `cleared`, it says so, and its `next:` takes the clear first. A `branch` that the `next:` does not repeat is named here. It
+    changes no exit code."""
+    landing, cleared = first["next"], first.get("cleared")
+    default = "the default branch" + (f" {literal(first['branch'])}" if "branch" in first else "")
     if cleared is not None:
-        return (f"tessr: {paint.notice('config')}: the default branch cleared Tessera at {cleared[:12]}, and this tree "
+        return (f"tessr: {paint.notice('config')}: {default} cleared Tessera at {cleared[:12]}, and this tree "
                 f"still declares it\n{paint.next(landing, '  ')}")
-    return (f"tessr: {paint.notice('config')}: the default branch holds no configuration, and this tree declares the "
+    return (f"tessr: {paint.notice('config')}: {default} holds no configuration, and this tree declares the "
             f"first one: land it\n{paint.next(landing, '  ')}")
 
 
@@ -4416,7 +4426,7 @@ def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
     (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
     prefix, and this command wrote none."""
-    return [f"tessr: {paint.notice('floor')}: {escaped(item['ref'])} holds {item['commit']}, which is no floor commit of "
+    return [f"tessr: {paint.notice('floor')}: {visible(item['ref'])} holds {item['commit']}, which is no floor commit of "
             f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
             for item in payload.get("floor_notices", ())]
 
@@ -4442,11 +4452,22 @@ def missing_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
             f"reads as bound\n{paint.next(then, '  ')}" for item in payload.get("missing", ())]
 
 
+LACKED_NAMED = 5
+"""The most commits a clone lacks that the notice of a squash names (ADR-6.2)."""
+
+
+def many_works_notice(works: int, paint: _Paint) -> str:
+    """The notice of a squash with more heads than are judged (ADR-6.2)."""
+    return (f"tessr: {paint.notice('squash')}: this squash takes {works} separate works, more than {MOST_WORKS}: neither the "
+            "citations it moved nor the documents of its numbers are checked against them\n" + paint.next(
+                "ask for each branch that you squashed: tessr check --tree staged --was <branch>", "  "))
+
+
 def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
     """The notice of each file with lines alike that are not checked (ADR-6.2): how many, why, and the comparison."""
     out = []
     for item in said.get("alike", ()):
-        from ..foundation.landing import literal  # here: only this notice names a file to git, so a door loads no more
+        from ..foundation.landing import named_file  # here: only this notice names a file to git, so a door loads no more
 
         count, was = len(item["lines"]), [commit[:12] for commit in item["was"]]
         count_of = quantity(count, "line", "lines") + ("" if item.get("several") else " alike")
@@ -4454,7 +4475,7 @@ def alike_notices(said: dict[str, Any], paint: _Paint) -> list[str]:
                if item.get("several") else f"{'it' if count == 1 else 'one of them'} is back as an earlier commit of "
                f"{was[0]} wrote it" if item.get("back") else f"two of the {'squashed' if item['squash'] else 'rewritten'} branches hold such lines" if len(was) > 1
                else f"{'their number' if count > 1 else 'the number of such lines'} differs from {was[0]}'s")
-        files = " ".join(operand(literal(path)) for path in item["files"])
+        files = " ".join(named_file(as_written(path)) for path in item["files"])
         out.append(f"tessr: {paint.notice('rewrite')}: {item['path']}: {count_of} "
                    f"{'is' if count == 1 else 'are'} not checked: {why}\n" + paint.next(
                        "compare them by hand: " + " && ".join(f"git diff {commit} -- {files}" for commit in was), "  "))
@@ -4469,14 +4490,18 @@ def rewrite_notices(said: dict[str, Any], paint: _Paint, positions: list[str] | 
     out += alike_notices(said, paint)
     for item in said.get("right", ()):
         out.append(f"tessr: {paint.notice('rewrite')}: {item['location']}: {item['address']} still names "
-                   f'"{item["title"]}", as in {item["was"][:12]}, but every later check '
+                   f'{literal(item["title"])}, as in {item["was"][:12]}, but every later check '
                    + (f"asks about it: nothing in your {item['word']} tells which section it means" if item.get("asked") else
                       f"refuses it and tessr fix would make it wrong: your {item['word']} put this line before the change that "
-                      f'gives "{item["title"]}" that address') + "\n" + paint.next("write this line with one more word, and commit it", "  "))
+                      f'gives {literal(item["title"])} that address') + "\n" + paint.next("write this line with one more word, and commit it", "  "))
+    if said.get("works"):
+        out.append(many_works_notice(said["works"], paint))
     if said.get("absent"):
+        named = ", ".join(commit[:12] for commit in said["absent"][:LACKED_NAMED])
+        more = len(said["absent"]) - LACKED_NAMED
         out.append(f"tessr: {paint.notice('squash')}: this squash lists "
-                   f"{', '.join(commit[:12] for commit in said['absent'])}, which this clone does not hold: what it "
-                   "moved in the citations of that work is not checked")
+                   f"{named}{f' and {more} more' if more > 0 else ''}, which this clone does not hold: what it "
+                   f"moved in the citations of {'that work' if len(said['absent']) == 1 else 'those works'} is not checked")
     for item in said.get("kept", ()):
         out.append(f"tessr: {paint.notice('squash')}: {quantity(item['lines'], 'line', 'lines')} that this squash moved "
                    f"{'is' if item['lines'] == 1 else 'are'} kept as written\n" + paint.next(
@@ -4665,7 +4690,7 @@ def _findings_summary(payload: dict[str, Any]) -> list[str]:
 
     def block(heading: str, counted: list[tuple[str, int]]) -> list[str]:
         width = max(len(str(count)) for _, count in counted)
-        return [heading, *(f"  {count:>{width}}  {escaped(name)}" for name, count in counted)]
+        return [heading, *(f"  {count:>{width}}  {visible(name)}" for name, count in counted)]
 
     lines = [*block("by code:", by_code), *block("by folder:", shown)]
     if rest:
@@ -4769,6 +4794,7 @@ _SHELL_SAFE = re.compile(r"[A-Za-z0-9._/-]+")
 def _shell_quoted(path: str) -> str:
     """`path` as a POSIX shell word: as is when it holds only `A`-`Z`, `a`-`z`, `0`-`9`, `.`, `_`, `/` and `-`, else
     single-quoted, a `'` written `'\\''` (UGD-2)."""
+    path = as_written(path)
     return path if _SHELL_SAFE.fullmatch(path) else "'" + path.replace("'", "'\\''") + "'"
 
 
@@ -4778,9 +4804,9 @@ def _rename_lines(renames: list[dict[str, Any]], withheld: list[dict[str, Any]],
     untracked one, after `mkdir -p` when the target's directory is missing; one line per file withheld with its
     reason; ascending by path as UTF-8 bytes; then, for a registry with a row judged `shallow`, the command that
     fetches the history it lacks."""
-    lines = [(item["from"], "  rename: " + _moved(
-        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(
-            item["tracked"], f"-- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}"), paint.top)) for item in renames]
+    lines = [(item["from"], "  rename: " + worded(_moved(
+        (f"mkdir -p -- {_shell_quoted(item['mkdir'])} && " if item["mkdir"] else "") + renaming(item["tracked"], [])
+        + f" -- {_shell_quoted(item['from'])} {_shell_quoted(item['to'])}", paint.top))) for item in renames]
     lines += [(item["path"], f"  rename: {item['path']}: states {item['number']}; {item['reason']}") for item in withheld]
     ordered = [line for _, line in sorted(lines, key=lambda pair: pair[0].encode("utf-8", "surrogateescape"))]
     return ordered + ([paint.next(unshallow, "  ")] if unshallow is not None else [])
@@ -4833,7 +4859,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
             if as_json:
                 print(canonical_json({"engine": "not running", "worktree": worktree}).decode("utf-8"))
             else:
-                print(f"no engine running for {worktree}\n"
+                print(f"no engine running for {visible(worktree)}\n"
                       "  the next command that needs one starts it; nothing needs starting by hand")
             return EXIT_OK
         endpoint = client.endpoint()
@@ -4843,7 +4869,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
                 print(canonical_json({"engine": "another build", "worktree": worktree, "build": build,
                                       "client_build": build_digest()}).decode("utf-8"))
             else:
-                print("\n".join([f"engine running for {worktree}, of another build",
+                print("\n".join([f"engine running for {visible(worktree)}, of another build",
                                  f"  {'its build':<13}{build[:BUILD_HEX]}",
                                  f"  {'this tessr':<13}{build_digest()[:BUILD_HEX]}",
                                  "  the next command that needs the engine stops it and starts one of this build"]))
@@ -4853,7 +4879,7 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
             _, payload = response
             if as_json or "error" in payload:
                 return _print(payload, "system engine status", as_json, colour)
-            print(_engine_text(payload))
+            print(_engine_text(shown_answer(payload)))
             return EXIT_OK
 
 
@@ -4942,7 +4968,7 @@ def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
 def _numbering_line(item: dict[str, Any]) -> str:
     """`init`'s line for a Registry the draft declares whose prefix the working tree numbers another way (ADR-2.2):
     what shows it, and that its first mint is refused until those records are numbered in it or classified."""
-    return (f"another numbering of {item['prefix']}: {item['found']}; tessr mint {item['registry']} refuses its first "
+    return (f"another numbering of {item['prefix']}: {visible(item['found'])}; tessr mint {item['registry']} refuses its first "
             "grant until they are numbered in it, or listed in citations.history or citations.exclude")
 
 
@@ -5115,7 +5141,9 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
     code. `check` prints the findings on standard error and the rest on standard output, `fix --plan` its plan alone
     (AC-368), and both exit with the judgement's code; `check` prints its verdict first, written before any finding
     (ADR-26.2.13), and with a `selection` (`--code`, `--path`) only the findings it selects, the verdict counting them
-    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5)."""
+    as `, <k> shown` (ADR-32.2.10); `fix` exits 0 when it left no finding, else 1 (ADR-26.2.5). A text holds nothing from
+    outside that a terminal obeys (`shown_answer`)."""
+    given, payload = payload, payload if as_json else shown_answer(payload)
     if command == "fix" and "error" not in payload and not payload["plan"]:
         if as_json:
             print(canonical_json(payload).decode("utf-8"))
@@ -5129,7 +5157,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
         if as_json:
             print(canonical_json(payload).decode("utf-8"))
         else:
-            shown = _shown(payload, selection) if command == "check" else []
+            shown = _shown(given, selection) if command == "check" else []
             if command == "check":
                 print(colour.out.span(GREEN if payload["exit"] == EXIT_OK else RED,
                                       _verdict(payload, None if selection is None else len(shown))), flush=True)
@@ -5166,7 +5194,7 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if "repair" in payload:
                 print(config_notice(payload["repair"], colour.out))
             if "first" in payload and payload["exit"] == EXIT_OK:
-                print(first_config_notice(payload["first"]["next"], payload["first"].get("cleared"), colour.out))
+                print(first_config_notice(payload["first"], colour.out))
             for item in payload.get("horizon", []):
                 print(horizon_notice(item, colour.out))
             for notice in scope_notices(payload, colour.out):
@@ -5731,7 +5759,7 @@ def _run(argv: list[str] | None) -> int:
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)
         if located.clone is not None and not args.json:
-            print(f"clone: {located.clone}, below this folder", flush=True)
+            print(f"clone: {in_next(located.clone, literal(located.clone))}, below this folder", flush=True)
         if command == "system post-merge":
             return _post_merge(reached, Git(located.worktree), colour)
         if command == "system post-rewrite":

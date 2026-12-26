@@ -57,7 +57,7 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from .. import product_version, quantity
-from ..foundation.errors import TesseraError, fail, rendered
+from ..foundation.errors import TesseraError, fail, operand, rendered
 from ..foundation.gitio import Git
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
@@ -873,7 +873,7 @@ class Server:
             failure = fail("E-ENGINE-UNREACHABLE", client.runtime.endpoint_path.as_posix(),
                            "the engine cannot be started or reached, or its answer cannot be read",
                            "a complete answer from the engine",
-                           f"{type(exc).__name__}: {exc}", f"read {client.runtime.log_path.as_posix()} for its report")
+                           f"{type(exc).__name__}: {exc}", f"read {operand(client.runtime.log_path.as_posix())} for its report")
             error = _engine_error({"error": failure.to_json()})
             self._failure(clone, error)
             raise error from exc
@@ -882,7 +882,7 @@ class Server:
             if "error" not in payload:
                 failure = fail("E-ENGINE-UNREACHABLE", client.runtime.endpoint_path.as_posix(),
                                "the engine answered no error with a failing status", "an answer of status 200",
-                               f"status {status}", f"read {client.runtime.log_path.as_posix()} for its report")
+                               f"status {status}", f"read {operand(client.runtime.log_path.as_posix())} for its report")
                 error = _engine_error({"error": failure.to_json()})
                 self._failure(clone, error)
                 raise error

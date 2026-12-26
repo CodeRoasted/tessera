@@ -264,9 +264,10 @@ class WrittenAgain:
         document, of the configuration and of the files `names`, but those the staged tree holds, is read. The judgement
         takes one that is not there for a file that holds no section."""
         versions = {old: f"{name} of commit {tip[:12]}" for name, old in self._moved(tip, work).items()}
-        read = self.git.check("diff-tree", "--stdin", "--root", "-m", "-r", "--raw", "--no-renames", "--no-abbrev", "-z", "--",
-                              *_literal([*self.stored, *names]), input_bytes="".join(f"{each}\n" for each in own).encode("ascii"))
-        changes = list(_records(read.stdout))
+        read = self.git.check("diff-tree", "--stdin", "--root", "-m", "-r", "--raw", "--no-renames", "--no-abbrev", "-z",
+                              input_bytes="".join(f"{each}\n" for each in own).encode("ascii"))
+        folders, asked = tuple(f"{path}/" for path in self.stored), {*self.stored, *names}
+        changes = [change for change in _records(read.stdout) if change[1] in asked or change[1].startswith(folders)]
         for commit, name, _, new in changes:
             if new is not None:
                 versions.setdefault(new, f"{name} of commit {commit[:12]}")

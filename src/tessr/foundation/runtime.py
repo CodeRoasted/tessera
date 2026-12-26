@@ -13,7 +13,7 @@ from contextlib import suppress
 from pathlib import Path, PurePath
 from typing import Any, Callable
 
-from .errors import TesseraError, fail
+from .errors import TesseraError, fail, operand
 from .wire import is_hex
 
 
@@ -335,7 +335,7 @@ def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> Te
         "read the state before sending it again: tessr status && git status"
     return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
                 "room for the whole file", f"{path}: {said(refusal)}, {phase}",
-                f"free space on the disk that holds {path}, then {then}")
+                f"free space on the disk that holds {operand(path)}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
@@ -352,8 +352,8 @@ def lock_holder_step(lock: PurePath) -> str:
     matches handle names, which it writes with `\\`."""
     if os.name == "nt":
         return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that "
-                f"hold an engine lock; end the one whose handle name is {lock.as_posix()}")
-    return f"end the process that holds this clone's engine lock, which this command names: lsof {lock.as_posix()}"
+                f"hold an engine lock; end the one whose handle name is {operand(lock.as_posix())}")
+    return f"end the process that holds this clone's engine lock, which this command names: lsof {operand(lock.as_posix())}"
 
 
 def log_holder_step(log: PurePath) -> str:
@@ -362,7 +362,7 @@ def log_holder_step(log: PurePath) -> str:
     The process holds the engine log at `log` as its standard streams until it ends; it names no pid, and `log` written
     with `/`, as `lock_holder_step` does."""
     return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.log, lists the processes that hold an "
-            f"engine log; end the one whose handle name is {log.as_posix()}")
+            f"engine log; end the one whose handle name is {operand(log.as_posix())}")
 
 
 def write_private(path: Path, data: bytes) -> None:

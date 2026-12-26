@@ -44,7 +44,7 @@ from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
-from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, adoption, fail, operand
+from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, adoption, fail, literal, operand
 from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
 from ..foundation.words import found as explained_word, shipped_words
@@ -716,7 +716,7 @@ def _term_error(argument: str, graph: Graph) -> TesseraError:
     if state.names is None:
         return TesseraError(Diagnostic(
             "E-BRIEF-TERM", argument, "the argument is not an address of a declared prefix, and the project declares "
-            "no global registry", "an address, or a name of a global registry", f'"{argument}"',
+            "no global registry", "an address, or a name of a global registry", literal(argument),
             explained or "brief an address, or declare a [global] table in .tessera/registries.toml",
             suggestions=scoped, path=NOWHERE))
     names = state.names
@@ -728,7 +728,7 @@ def _term_error(argument: str, graph: Graph) -> TesseraError:
     if ended is None:
         return TesseraError(Diagnostic(
             "E-BRIEF-TERM", argument, message, f"a name of the global registry {names.key}, or an address",
-            f'"{argument}"', explained or f"list the declared names: tessr status {operand(names.key)}",
+            literal(argument), explained or f"list the declared names: tessr status {operand(names.key)}",
             suggestions=scoped,
             path=NOWHERE))
     successor = f"tessr brief {operand(ended.successor)}" if ended.successor else None
@@ -737,7 +737,7 @@ def _term_error(argument: str, graph: Graph) -> TesseraError:
         "E-BRIEF-TERM", argument,
         f'{message}; the ledger binds "{ended.name}" to {entry_id}, {ended.state}: a '
         f"{ended.state} name is never granted again", f"a name of the global registry {names.key}, or an address",
-        f'"{argument}"', explained or successor or f"read the Entry it named: tessr brief {entry_id}",
+        literal(argument), explained or successor or f"read the Entry it named: tessr brief {entry_id}",
         suggestions=scoped, path=NOWHERE))
 
 
@@ -808,8 +808,8 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
             return None
         written = declared[unbound]
         raise fail("E-ENTRY-UNREGISTERED", written.location,
-                   f'the name "{unbound}" is declared and no ledger act binds it, so it has no address',
-                   "a declared name bound by tessr mint or tessr adopt", f'the unregistered name "{unbound}"',
+                   f'the name {literal(unbound)} is declared and no ledger act binds it, so it has no address',
+                   "a declared name bound by tessr mint or tessr adopt", f'the unregistered name {literal(unbound)}',
                    adoption(f"{written.path}#{unbound}"))
     found = graph.resolve(names.addresses[name])
     named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"), "name": name}

@@ -6,8 +6,8 @@ import os
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-from .errors import operand
-from .gitio import SQUASHED, Git, Pathspec, read_private
+from .errors import branch_in_next, operand
+from .gitio import SQUASHED, Git, Pathspec, read_message
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
@@ -25,7 +25,7 @@ def land(what: str, remote: str, branch: str, then: str = "", said: str = AGAIN,
     """The landing of `what` on the default branch `branch`, a step in words from another branch, then the command line
     `then`, after `said`. With a remote the landing is made there, so `then` opens with the fetch that brings it
     (ADR-26.2.24.2), unless it reads the default branch only once it has fetched it itself (`fetches`)."""
-    landing = f"land {what} on {operand(branch)} {'(merge or pull request)' if remote else '(merge or cherry-pick)'}"
+    landing = f"land {what} on {branch_in_next(branch)} {'(merge or pull request)' if remote else '(merge or cherry-pick)'}"
     return f"{landing}, {said}: {then if fetches else after_fetch(remote, then)}" if then else landing
 
 
@@ -105,7 +105,7 @@ def under_way(git: Git, staged: bool, conflict: bool = False) -> str:
     if listed.startswith((b"pick", b"revert")):
         return "cherry-pick" if listed.startswith(b"pick") else "revert"
     if staged and ((home / "SQUASH_MSG").exists()
-                   or (read_private(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
+                   or (read_message(home / "MERGE_MSG") or b"").split(b"\n", 1)[0] == SQUASHED):
         return "squash merge"
     return "conflict" if conflict else ""
 
@@ -230,6 +230,11 @@ def _under(path: str, folder: str) -> bool:
 def literal(path: str) -> str:
     """The pathspec of the one file `path`, which git reads neither as a pattern nor as an option."""
     return Pathspec(f":(literal){path}") if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
+
+
+def named_file(path: str) -> str:
+    """The one file `path` as an operand of a git command that takes pathspecs."""
+    return operand(literal(path))
 
 
 def folder_documents(folder: str, others: Iterable[str]) -> list[str] | None:

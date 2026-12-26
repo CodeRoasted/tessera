@@ -22,7 +22,7 @@ from typing import Any, Callable, TypeVar
 
 from ..config.config import ASK_SECONDS, DesiredState, GlobalRegistry, Registry, describe, head_ref, set_head_next, source_ref
 from ..config.declare import KEY
-from ..foundation.errors import NOWHERE, TesseraError, escaped, fail, operand
+from ..foundation.errors import NOWHERE, TesseraError, branch_in_next, fail, in_next, operand, visible
 from ..foundation.gitio import Completed, Git, push_refusal, reads_overlaid
 from ..foundation.runtime import Runtime, said
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RETRY_ENV
@@ -635,7 +635,7 @@ class Allocator:
         if listed is None:
             listed = self._asked_remote(copy.of)
         head = self._ledgers_of(listed).get(copy.of)
-        ref, of = copy.ref, escaped(copy.of) or "no key"
+        ref, of = copy.ref, visible(copy.of) or "no key"
         deletion = self._deletion(ref, copy.value, own)
         why = ""
         if not KEY.match(copy.of) or ledger.contained(self.git, head, [copy.commit]) or self._copy_ended(listed)(copy):
@@ -644,8 +644,8 @@ class Allocator:
             if head is None:
                 why = (f"; {of} has no ledger, and a clone that saw it puts it back: {asking_command(self.git, self.state)}")
             floor = " --floor <a number above the last one given>" if head is None else ""
-            ours = (f"tessr ledger reset {operand(copy.of)} --include {copy.commit}{floor} --plan"
-                    if self.state.declares_ledger(copy.of) else f"declare {copy.of} again and land it")
+            ours = (f"tessr ledger reset {operand(copy.of)} --include {operand(copy.commit)}{floor} --plan"
+                    if self.state.declares_ledger(copy.of) else f"declare {in_next(copy.of, 'the registry named above')} again and land it")
             then = f"if those numbers are this repository's: {ours}; if they are not: {deletion}"
         return fail("E-ALLOC-REGRESSION", ref, f"the ref holds a copy of the ledger of {of}, under another name{why}",
                     f"a ledger commit whose `registry` file names {copy.key}, or no ref",
@@ -683,7 +683,7 @@ class Allocator:
         copy = next((copy for copy in self.left_of(None) if copy.of != key and prefix in copy.prefixes), None)
         return None if copy is None else fail(
             "E-CONVERGE-PREFIX", f"{table}.prefix", f"the prefix {prefix} is recorded by {copy.ref}, a copy of the ledger of "
-            f"{escaped(copy.of)}", "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
+            f"{visible(copy.of)}", "a prefix no other ledger records", f'prefix = "{prefix}" under {table}',
             "choose another prefix", path=NOWHERE)
 
     def own_ledgers(self, own: dict[str, str]) -> tuple[dict[str, str], dict[str, ledger.Copy]]:
@@ -1038,7 +1038,7 @@ class Allocator:
                      f"a HEAD naming {target}, which the remote does not hold" if not resolved else
                      f"a HEAD naming {target}, which is no branch")
             raise fail("E-CONFIG-SOURCE", ref, f"the remote {remote} names no branch it holds as its default branch",
-                       expected, found, f"if the remote is on a hosting service: make {branch} its default branch in the service's "
+                       expected, found, f"if the remote is on a hosting service: make {branch_in_next(branch)} its default branch in the service's "
                        f"settings; if it is a bare repository: git -C <its path> symbolic-ref HEAD "
                        f"refs/heads/{operand(branch)}")
         named = target.removeprefix("refs/heads/")
@@ -1565,7 +1565,7 @@ class Allocator:
         return replace(head, names=names, rows=tuple(
             ledger.Row(row.number, ledger.RELEASED, "", "") if row.number in freed else row for row in head.rows
             if not freed.get(row.number)), drafts=tuple(
-                line for line in head.drafts if int(line[1].rpartition("-")[2]) not in freed))
+                line for line in head.drafts if ledger.number_given(line[1]) not in freed))
 
     def kept(self, head: ledger.LedgerHead) -> dict[str, int]:
         """The numbers that this write gave in a commit whose other numbers were taken, by place: they stand on `head`, so the
@@ -1602,7 +1602,7 @@ class Allocator:
                         else self.copy_refusal(copy, listed=self.listed()).diagnostics[0].next)
                 return fail("E-GIT" if self.state.local_mode else "E-ALLOC-REMOTE", ref,
                             "a ref below its name keeps git from creating it", f"no ref below {ref}/",
-                            f"{escaped(below)} at {value}", then)
+                            f"{visible(below)} at {value}", then)
         refusal = push_refusal(result, None if self.state.local_mode else self.remote, ref)
         message = {"E-GIT": "the local ledger ref could not be updated",
                    "E-ALLOC-REMOTE-RULESET": "a push ruleset on the remote refuses the ledger update",
@@ -1760,7 +1760,7 @@ class Allocator:
             return "converge again: tessr setup converge"
         prefix = f"{RESET_PREFIX}{registry}/"
         parts = ["the registry is published"]
-        pushes = [f"git push {operand(self.remote)} {mine[name]}:{name}" for name in mine if name in missing and read[name] is None]
+        pushes = [f"git push {operand(self.remote)} {operand(f'{mine[name]}:{name}')}" for name in mine if name in missing and read[name] is None]
         if pushes:
             parts.append("; to publish its reset refs too, run " + "; ".join(pushes))
         items: dict[str, tuple[str, str]] = {}
