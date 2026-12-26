@@ -17,7 +17,7 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry,
                              current_spelling, reads_schema, state_from, unreadable, validate_documents)
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, Rewrite, TesseraError, escaped, fail, from_folder
+from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder, shown
 from ..foundation import gitio
 from ..foundation.gitio import ITSELF, Git, scope_repository, stripped
 from ..foundation.runtime import remove_tree, write_atomic
@@ -109,10 +109,10 @@ def beside(git: Git, scope: str, suffix: str) -> Path:
     return path.with_name(path.name + suffix)
 
 
-def store_git(path: Path, tip: str | None = None, **environment: str) -> Git:
+def store_git(path: Path, tip: str | None = None) -> Git:
     """The store at `path` as git reads it: its own git directory named, whatever the environment says. `tip`, an
     object id the store holds, tells its object format, which git is then not asked."""
-    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1", **environment)
+    return Git.bare(path, None if tip is None else "sha256" if len(tip) == 64 else "sha1")
 
 
 def first_error(stderr: bytes) -> str:
@@ -1281,7 +1281,7 @@ def section_move(citation: ForeignCitation, view: Foreign, parsed: grammar.Addre
     target = next(iter(reached)) if len(reached) == 1 else None
     if target is not None and trail.rests(target):
         new = f"{citation.scope}::{target}"
-        left = escaped([step.source_title for step in trail.steps if step.source == address != step.target][-1])
+        left = shown([step.source_title for step in trail.steps if step.source == address != step.target][-1])
         return _refusal("E-CITE-STALE", citation, view, f"{citation.scope}'s {moving.MOVES_FILE} takes \"{left}\" from "
                         f"{address} to {target}", f'{new}, if you cited "{left}"', citation.written, "tessr fix",
                         rewrites=(Rewrite(citation.path, citation.line, citation.start, citation.end,

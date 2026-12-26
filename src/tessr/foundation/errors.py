@@ -1522,6 +1522,16 @@ def escaped(text: str) -> str:
     return "".join(char if char.isprintable() else char.encode("unicode_escape").decode("ascii") for char in text)
 
 
+SHOWN = 200
+"""The most characters that a message shows of a text of another project (`shown`)."""
+
+
+def shown(text: str) -> str:
+    """`text` as `escaped` writes it, cut with `…` past `SHOWN` characters: for a text that has no bound of its own."""
+    said = escaped(text[:SHOWN + 1])
+    return said if len(said) <= SHOWN else said[:SHOWN] + "…"
+
+
 def literal(text: str) -> str:
     """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every

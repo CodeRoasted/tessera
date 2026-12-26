@@ -785,14 +785,14 @@ class Git:
         self._key = str(worktree)
 
     @staticmethod
-    def bare(path: Path, object_format: str | None = None, **environment: str) -> "Git":
+    def bare(path: Path, object_format: str | None = None) -> "Git":
         """A Scope's store, the bare repository at `path`, its own git directory named, whatever the environment says.
-        Given its `object_format`, no git is asked where it lies. `environment`: more of git's variables."""
+        Given its `object_format`, no git is asked where it lies."""
         from . import objectview  # the engine's alone: a CLI process, which reads no object, does not load it
 
         places = None if object_format is None else (path, path / "objects", path / objectview.SHALLOW,
                                                      path / objectview.GRAFTS, object_format)
-        return Git(path, extra_env={**ITSELF, **environment}, places=places, of_scope=True)
+        return Git(path, extra_env=dict(ITSELF), places=places, of_scope=True)
 
     def _derived(self, **changed: Any) -> "Git":
         """The same repository, run otherwise."""
