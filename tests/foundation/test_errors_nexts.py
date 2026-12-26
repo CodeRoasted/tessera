@@ -56,14 +56,14 @@ EXEMPTIONS: tuple[Exemption, ...] = (
           r"node\['(minimum|maximum)'\]|run\['(first|last)'\]",
      "a number, or an id made of one"),
     # what is ours, or passed a helper out of the reader's sight
-    (ANY, r"args\.(listed|action)|wire\.[A-Z_]+|(progress\.)?verb|hook|LOADING\[shell\]|preset|move|part|answer|variable|kind|field|candidates|"
+    (ANY, r"args\.(listed|action)|wire\.[A-Z_]+|(progress\.)?verb|hook|LOADING\[shell\]|move|part|answer|variable|kind|field|"
           r"version\.decode\('utf-8'\)|project\['version'\]|chr\(39\)|type\(value\)\.__name__|node\['(description|pattern)'\]|"
           r"properties\[prop\]\['description'\]|prop|placeholder|rule\.shape|self\._file|them|were|PARAGRAPH_[A-Z]+|"
           r"(first_)?unset\.(first|last)|.*\.object_format\(\)|code|PLAIN|indent",
      "a word of Tessera's own source, one of a closed list"),
     (r"src/tessr/(config/config\.py:(_validate_table|_const_next)|engine/(bounds\.py:_limits|engine\.py:_booleans)|"
-     r"doors/(cli\.py:(location|_refuse_missing)|mcp\.py:_call))",
-     r"key|name|describe\(const\)|self\.path|word|operands\[len\(operands\) - left\]|params\.get\('name'\)",
+     r"doors/(cli\.py:(location|_refuse_missing)|mcp\.py:_call)|engine/service\.py:_declare_registry|foundation/wire\.py:init_ask_next)",
+     r"key|name|candidates|preset|describe\(const\)|self\.path|word|operands\[len\(operands\) - left\]|params\.get\('name'\)",
      "a word of the schema, of the protocol or of the command line, found in its closed list before it is written"),
     (r"src/tessr/config/config\.py:dotted", r"json\.dumps\(part\)",
      "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it"),

@@ -286,11 +286,12 @@ class Sources:
         return (self._leak(node, scope),)
 
     def _formed(self, node: ast.expr, scope: Scope) -> bool:
-        """Whether `node` is exempt as it stands. A call is followed first, but where an exemption names its place."""
-        if not isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
+        """Whether `node` is exempt as it stands. A name or a call is followed first, but where an exemption names its
+        place."""
+        if not isinstance(node, (ast.Attribute, ast.Subscript, ast.Call, ast.Name)):
             return False
         leak = self._leak(node, scope)
-        return self._exempt(leak) and (not isinstance(node, ast.Call) or
+        return self._exempt(leak) and (not isinstance(node, (ast.Call, ast.Name)) or
                                        self.exemptions[self.judged[leak.path, leak.function, leak.value]][0] != ".*")
 
     def _source(self, node: ast.AST) -> str:
