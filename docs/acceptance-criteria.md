@@ -17678,9 +17678,9 @@ rulings "x"`.
 - **A ref that leads to no commit is no Ledger.** With a tree, a blob or an annotated tag of either under `dec-bak`,
   each command of the first clause exits 0, and `status` prints `undeclared ref refs/tessera/alloc/dec-bak: not a
   Tessera ledger, left untouched`. Under `notes`, declared, `mint notes "x"` alone is refused, `E-ALLOC-REGRESSION` at
-  that ref.
-- **A copy whose head names no possible key**, its `registry` file empty or `-rf`, stops nothing under `dec-bak`, and
-  the purge of that name has the deletion alone as its `next:`.
+  that ref, its `next:` holding the leased deletion of it and no `tessr ledger reset`.
+- **A copy whose head names no possible key**, its `registry` file empty, printed as `no key`, or `-rf`, stops nothing
+  under `dec-bak`, and the purge of that name has the deletion alone as its `next:`.
 - **A ref in the way.** With `notes` declared and a blob under `refs/tessera/alloc/notes/x`, `setup converge
   --new-ledger notes` is refused, its `next:` holding `git push --force-with-lease=refs/tessera/alloc/notes/x:<id>
   origin :refs/tessera/alloc/notes/x`. That line run, the same command starts the Ledger. The other mint exits 0 all
