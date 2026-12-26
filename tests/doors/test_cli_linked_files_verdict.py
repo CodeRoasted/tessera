@@ -100,7 +100,7 @@ def test_a_hooks_folder_beside_the_clone_stays_the_choice_of_the_account(world, 
     world.git(clone.path, "config", "core.hooksPath", str(shared) if spelled == "absolute" else "../shared")
     result = ran(clone, "setup", "hooks")
     assert (result.code, sorted(hook.name for hook in shared.iterdir())) == \
-        (0, ["post-merge", "pre-commit", "pre-merge-commit"]), outcome(result)
+        (0, ["post-merge", "post-rewrite", "pre-commit", "pre-merge-commit"]), outcome(result)
 
 
 @pytest.mark.parametrize("through", ["the clone's own path", "a link to the clone"])

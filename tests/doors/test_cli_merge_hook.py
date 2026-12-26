@@ -1,6 +1,7 @@
-"""AC-320, AC-463: `tessr setup hooks` installs the `pre-commit`, `pre-merge-commit` and `post-merge` hooks, each
-running its own command, so a merge git completes on its own is refused when its tree holds a finding, and each says,
-with a `next:`, when no `tessr` is on the PATH (ADR-26.2.18)."""
+"""AC-320, AC-463: `tessr setup hooks` installs the `pre-commit`, `pre-merge-commit`, `post-merge` and `post-rewrite`
+hooks, each running its own command, so a merge git completes on its own is refused when its tree holds a finding, and
+each says, with a `next:`, when no `tessr` is on the PATH (ADR-26.2.18). What the `post-rewrite` hook prints, and its
+place in each clone: test_cli_rewrite_hook.py and test_cli_rewrite_hook_install.py."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from support.rewritten import GATES
 from support.union import fetched_clone, git_run, landed_remote, merge_head, shown, union_remote
 from support.world import write_lf
 from tessr.foundation.wire import INSTALL_LINE, INSTALL_LINES_WRITTEN, hook_guard
@@ -17,14 +19,15 @@ from tessr.foundation.wire import INSTALL_LINE, INSTALL_LINES_WRITTEN, hook_guar
 PRE_COMMIT = ".git/hooks/pre-commit"
 PRE_MERGE = ".git/hooks/pre-merge-commit"
 POST_MERGE = ".git/hooks/post-merge"
-HOOK_PATHS = (PRE_COMMIT, PRE_MERGE, POST_MERGE)
+POST_REWRITE = ".git/hooks/post-rewrite"
+HOOK_PATHS = (PRE_COMMIT, PRE_MERGE, POST_MERGE, POST_REWRITE)
 NOT_COMMITTING = "Not committing merge; use 'git commit' to complete the merge."
 
 
 def gate_next(hook: str) -> str:
     """The `next:` of the notice at a `hook` Tessera did not write that it cannot see running its command."""
     return ("make this line the first command of that hook, or add it to the configuration of the tool that runs it: "
-            f'"tessr system {hook} || exit $?"')
+            f'"{GATES[hook]}"')
 
 
 
@@ -45,7 +48,7 @@ def script(mark: str, version_text: str, line: str = INSTALL_LINE, gate: str | N
     """The four-line hook a build of `version_text` wrote at `mark`, its guard naming the install `line`, its gate line
     running `tessr system <gate>`, the hook's own command by default."""
     return (f"#!/bin/sh\n# Tessera {mark} hook (tessr {version_text}); edits are replaced.\n{hook_guard(mark, line)}\n"
-            f"exec tessr system {gate or mark}\n").encode("utf-8")
+            f"exec tessr system {gate or mark}{' "$1"' if mark == 'post-rewrite' else ''}\n").encode("utf-8")
 
 
 def clone(world, name: str = "clone") -> Path:
@@ -53,7 +56,7 @@ def clone(world, name: str = "clone") -> Path:
     return world.clone(remote, name)
 
 
-def test_ac320_setup_hooks_writes_the_three_hooks_then_leaves_them(world):
+def test_ac320_setup_hooks_writes_the_four_hooks_then_leaves_them(world):
     repo = clone(world)
     written = world.tessr(repo, "setup", "hooks")
     assert (written.code, written.out.splitlines()) == (
@@ -61,7 +64,8 @@ def test_ac320_setup_hooks_writes_the_three_hooks_then_leaves_them(world):
     for hook in HOOK_PATHS:
         name = Path(hook).name
         assert (repo / hook).read_bytes() == script(name, version(world, repo)), hook
-        assert (repo / hook).read_text("utf-8").splitlines()[3] == f"exec tessr system {name}", hook
+        gate = f"exec tessr system {name}" + (' "$1"' if hook == POST_REWRITE else "")
+        assert (repo / hook).read_text("utf-8").splitlines()[3] == gate, hook
         assert os.name == "nt" or stat.S_IMODE((repo / hook).stat().st_mode) == 0o755, hook
     before = {hook: ((repo / hook).read_bytes(), (repo / hook).stat().st_mtime_ns) for hook in HOOK_PATHS}
     again = world.tessr(repo, "setup", "hooks")
@@ -84,8 +88,8 @@ def test_ac320_a_clone_set_up_by_an_earlier_build_gains_the_merge_hooks_by_setup
         assert result.code == 0, shown(result)
         lines = result.out.splitlines()
         at = lines.index(f"unchanged {PRE_COMMIT}")
-        assert lines[at:at + 3] == [f"unchanged {PRE_COMMIT}", f"wrote {PRE_MERGE}", f"wrote {POST_MERGE}"], (
-            command, shown(result))
+        assert lines[at:at + 4] == [f"unchanged {PRE_COMMIT}", f"wrote {PRE_MERGE}", f"wrote {POST_MERGE}",
+                                    f"wrote {POST_REWRITE}"], (command, shown(result))
 
 
 def test_ac320_a_merge_hook_an_earlier_build_wrote_running_the_commit_gate_is_rewritten(world):
@@ -96,17 +100,17 @@ def test_ac320_a_merge_hook_an_earlier_build_wrote_running_the_commit_gate_is_re
     (repo / PRE_COMMIT).write_bytes(script("pre-commit", version(world, repo)))
     (repo / PRE_MERGE).write_bytes(script("pre-merge-commit", version(world, repo), gate="pre-commit"))
     result = world.tessr(repo, "setup", "hooks")
-    assert result.out.splitlines()[:3] == [f"unchanged {PRE_COMMIT}", f"wrote {PRE_MERGE}", f"wrote {POST_MERGE}"], \
-        shown(result)
+    assert result.out.splitlines()[:4] == [f"unchanged {PRE_COMMIT}", f"wrote {PRE_MERGE}", f"wrote {POST_MERGE}",
+                                           f"wrote {POST_REWRITE}"], shown(result)
     assert (repo / PRE_MERGE).read_bytes() == script("pre-merge-commit", version(world, repo))
 
 
-def test_ac320_the_three_hooks_go_where_core_hooks_path_names(world):
+def test_ac320_the_four_hooks_go_where_core_hooks_path_names(world):
     repo = clone(world)
     world.git(repo, "config", "core.hooksPath", ".githooks")
     written = world.tessr(repo, "setup", "hooks")
     assert written.out.splitlines() == ["wrote .githooks/pre-commit", "wrote .githooks/pre-merge-commit",
-                                        "wrote .githooks/post-merge", WROTE_FETCH, FETCH_NEXT], shown(written)
+                                        "wrote .githooks/post-merge", "wrote .githooks/post-rewrite", WROTE_FETCH, FETCH_NEXT], shown(written)
     assert not any((repo / hook).exists() for hook in HOOK_PATHS)
 
 
@@ -125,7 +129,7 @@ def test_ac320_an_earlier_builds_merge_hook_is_replaced_and_the_users_own_is_kep
     kept = world.tessr(repo, "setup", "hooks")
     assert (kept.code, kept.err) == (0, ""), shown(kept)
     assert kept.out.splitlines() == [
-        f"wrote {PRE_COMMIT}", f"unchanged {POST_MERGE}",
+        f"wrote {PRE_COMMIT}", f"unchanged {POST_MERGE}", f"unchanged {POST_REWRITE}",
         f"tessr: notice[hook]: {PRE_MERGE}: a pre-merge-commit hook Tessera did not write, and tessr cannot see "
         "whether it runs tessr system pre-merge-commit: merges are checked here only if it does",
         f"  next: {gate_next('pre-merge-commit')}", UNCHANGED_FETCH, FETCH_NEXT], shown(kept)
@@ -141,10 +145,10 @@ def test_ac320_a_merge_hook_the_user_wrote_running_the_commit_gate_is_named_as_l
     write_lf(repo / PRE_MERGE, "#!/bin/sh\ntessr system pre-commit || exit $?\n")
     kept = world.tessr(repo, "setup", "hooks")
     assert (kept.code, kept.err) == (0, ""), shown(kept)
-    assert kept.out.splitlines()[:5] == [
-        f"wrote {PRE_COMMIT}", f"wrote {POST_MERGE}",
+    assert kept.out.splitlines()[:6] == [
+        f"wrote {PRE_COMMIT}", f"wrote {POST_MERGE}", f"wrote {POST_REWRITE}",
         f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
-        "command, in one of two exact forms, is known to run with its verdict",
+        "command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"',
         WROTE_FETCH], shown(kept)
     assert world.tessr(repo, "setup", "hooks", "--json").json()["lost"] == [{"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}]
@@ -155,14 +159,14 @@ def test_ac320_a_post_merge_hook_the_user_wrote_is_kept_and_named_or_recognised(
     (repo / POST_MERGE).parent.mkdir(parents=True, exist_ok=True)
     write_lf(repo / POST_MERGE, "#!/bin/sh\n# the team's hook\nexit 0\n")
     kept = world.tessr(repo, "setup", "hooks")
-    assert kept.out.splitlines()[:4] == [
-        f"wrote {PRE_COMMIT}", f"wrote {PRE_MERGE}",
+    assert kept.out.splitlines()[:5] == [
+        f"wrote {PRE_COMMIT}", f"wrote {PRE_MERGE}", f"wrote {POST_REWRITE}",
         f"tessr: notice[hook]: {POST_MERGE}: a post-merge hook Tessera did not write, and tessr cannot see whether it "
         "runs tessr system post-merge: merge commits are checked here only if it does",
         f"  next: {gate_next('post-merge')}"], shown(kept)
-    write_lf(repo / POST_MERGE, "#!/bin/sh\ntessr system post-merge || exit $?\nexit 0\n")
+    write_lf(repo / POST_MERGE, "#!/bin/sh\ntessr system post-merge || exit $?\n")
     recognised = world.tessr(repo, "setup", "hooks")
-    assert recognised.out.splitlines()[:3] == [*(f"unchanged {hook}" for hook in HOOK_PATHS)], shown(recognised)
+    assert recognised.out.splitlines()[:4] == [*(f"unchanged {hook}" for hook in HOOK_PATHS)], shown(recognised)
     assert "notice[hook]" not in recognised.out + recognised.err, shown(recognised)
 
 
@@ -243,10 +247,11 @@ def test_ac320_setup_help_describes_the_hooks(world):
                for line in helped.out.splitlines()), shown(helped)
 
 
-def test_ac320_with_the_commit_hook_alone_no_daily_command_names_the_hooks(world):
+def test_ac320_with_the_commit_and_the_rewrite_hooks_no_daily_command_names_the_merge_hook(world):
     repo = clone(world)
     (repo / PRE_COMMIT).parent.mkdir(parents=True, exist_ok=True)
-    (repo / PRE_COMMIT).write_bytes(script("pre-commit", version(world, repo)))
+    for hook in (PRE_COMMIT, POST_REWRITE):
+        (repo / hook).write_bytes(script(Path(hook).name, version(world, repo)))
     for command in (("status",), ("check",), ("mint", "risk", "Key person")):
         result = world.tessr(repo, *command)
         assert "notice[hook]" not in result.out + result.err, (command, shown(result))
@@ -262,7 +267,8 @@ def test_ac463_every_form_of_a_hook_a_build_wrote_is_recognised(world):
                b"exec tessr system pre-commit\n")
     current = script("pre-merge-commit", "0.0.2")
     after = script("post-merge", "0.0.2")
-    for path, text in ((PRE_COMMIT, earlier), (PRE_MERGE, current), (POST_MERGE, after)):
+    rewrite = script("post-rewrite", "0.0.2")
+    for path, text in ((PRE_COMMIT, earlier), (PRE_MERGE, current), (POST_MERGE, after), (POST_REWRITE, rewrite)):
         (repo / path).write_bytes(text)
     plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
     assert sorted(plan["hooks"]) == sorted(HOOK_PATHS), plan
@@ -271,6 +277,7 @@ def test_ac463_every_form_of_a_hook_a_build_wrote_is_recognised(world):
     assert sorted(plan["hooks"]) == sorted(HOOK_PATHS), f"the merge hook an earlier build wrote is kept: {plan}"
     (repo / PRE_MERGE).write_bytes(current.replace(b"is refused", b"is refuse!"))
     (repo / POST_MERGE).write_bytes(after.replace(b"not checked", b"not checke!"))
+    (repo / POST_REWRITE).write_bytes(rewrite.replace(b"not checked", b"not checke!"))
     plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
     assert plan["hooks"] == [PRE_COMMIT], f"a four-line hook with one byte changed is kept: {plan}"
     own = f"#!/bin/sh\n# the gate\n{hook_guard('pre-commit', INSTALL_LINE)}\nexec tessr system pre-commit\n".encode(
@@ -368,5 +375,5 @@ def test_adr26_2_18_the_lost_notice_is_printed_from_the_answer_and_reads_no_hook
     item = {"path": PRE_MERGE, "line": 2, "runs": "tessr system pre-commit"}
     assert foreign_hook_notice(PRE_MERGE, _Colour.decided("never").out, {PRE_MERGE: item}).splitlines() == [
         f"tessr: notice[hook]: {PRE_MERGE}:2: this line runs tessr system pre-commit, but only the hook's first "
-        "command, in one of two exact forms, is known to run with its verdict",
+        "command, in an exact form, is known to run with its verdict",
         '  next: make it the first command of that hook, after its #! line: "tessr system pre-merge-commit || exit $?"']

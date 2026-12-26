@@ -350,6 +350,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/citers` | read | MCP | |
 | `POST /v1/brief` | read | MCP | `tessr brief [--short] [--list <list>] [--offset n]` |
 | `POST /v1/check` | read | MCP | `tessr check` |
+| `POST /v1/rewritten` | read | | `tessr system post-rewrite`, `tessr system post-merge` |
 | `POST /v1/graph` | read | | `tessr system graph [--tree <tree>]`, `worktree` by default |
 | `POST /v1/hint` | read | MCP, Prompt hint | `tessr system hint`, the MCP door's `hint` |
 | `POST /v1/session` | read | Prompt hint | `tessr system hint --session` |
@@ -398,6 +399,11 @@ Sections 13 to 15 give each endpoint's request and answer.
 
 An answer that leaves out a file that Tessera failed to read lists its path in `unread`, as `brief`'s does (UGD-4.7),
 through the MCP door too. `check` gives a finding at that file instead (UGD-20.2).
+
+In `find`, `brief`, `resolve`, `list`, `status`, `cites`, `citers`, `kinds` and the hint, an object that holds a name's
+number counted from the rows, for want of the Global registry's Ledger, adds `"uncertain"`, the list of those numbers.
+`find`, `list` and `status` add `"unregistered"`, `{"registry", "names", "next"}`, when they leave out a name that the
+Ledger does not hold. Each is present only then (UGD-12.5.2).
 
 ### 13.1. `GET /v1/status`
 
@@ -542,8 +548,9 @@ With `"list"`, the answer holds one list (section 17).
 
 The request is `{"tree", "changed", "index_file", "fetched", "lazy_fetch"?, "files"?, "first"?, "hook"?,
 "history"?}`, and the further fields of section 16. The commit hook sends `{"tree": "staged", "changed": true, "first":
-true, "hook": true, "index_file", "lazy_fetch": true, "files": true}`, and the merge hook the same with `"history":
-false`.
+true, "hook": true, "index_file", "lazy_fetch": true, "files": true, "left"?}`, `left` the commits the branch was reset
+from, whose moved lines are answered in `"rewritten"` (section 16.3) and never as findings, and the merge hook the same
+with `"history": false`.
 
 - `"hook": true` reads the Desired state as the commit hook does. A remote that does not answer, and that this clone
   holds no ref of, is read as empty when the branch's upstream names it.
@@ -619,7 +626,8 @@ The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clo
 engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
 hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
 `{"coordinate", "items": [{"address", "entry", "title", "class", "span", "why", "superseded_by", "cut", "anchor",
-"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
+"global"?, "highest"?}], "not_shown", "partial", "partial_reason", "missing", "missing_ledgers"?}`
+(`tessr help system hint`, UGD-6.8.4).
 `entry` is the Address of the Entry of the node an item names, `null` for an `unresolved` item, which names none.
 Every `unresolved` item adds `highest`, the Address `/v1/kinds` gives as `highest` for the Registry of its prefix,
 `null` when no Registry has that prefix or `/v1/list` gives none of it.
@@ -713,8 +721,9 @@ of strings or one string, split as a shell splits words.
 The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
 last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
 
-The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It takes
-no `lazy_fetch`: where the clone lacks a Ledger that a fetch could bring, it waits for the session's (UGD-6.8.5).
+The query is read against the configuration before any Ledger or document is, so a refusal reads neither. It takes no
+`lazy_fetch`: where the clone lacks a Ledger that a fetch could bring, it first waits for the session's (UGD-6.8.5),
+even for a query that is then refused.
 
 ### 13.21. `POST /v1/kb/import`
 
@@ -841,8 +850,10 @@ numbers too, `"beyond"` lists them, one `{"first", "last"}` for each run.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",
-"column", "text", "first"}]}`, every Citation listed. With `"plan": true` the request is a read, and the answer is
-`{"plan": true, "registry", "path", "names", "configuration"}`.
+"column", "text", "first"}]}`, every Citation listed. Of the citations of one line, under any of the answer's names, the
+first in column order has the line in `text`. Each other has `text` null and `"same_as"`, the `<line>:<column>` of that
+one. So it is in each preview of `/v1/adopt` and `/v1/retire`. With `"plan": true` the request is a read, and the answer
+is `{"plan": true, "registry", "path", "names", "configuration"}`.
 
 ### 14.10. `POST /v1/retire`
 
@@ -903,17 +914,19 @@ The request is `{"rebuild": true}`. The answer is `{"rebuilt": true}`.
 ### 15.6. `POST /v1/hooks`
 
 The request is `{}`. The answer is `{"hooks": [{"path", "changed"}, …], "foreign"?}`: the `pre-commit` hook, then the
-`pre-merge-commit` hook, then the `post-merge` hook; and `fetch`, `{"remote", "wrote", "removed", "kept"}`, the lines of
-`remote.<R>.fetch` it wrote (UGD-17). A hook Tessera did not write that runs its own command is listed `"changed":
-false`.
+`pre-merge-commit` hook, the `post-merge` hook, then the `post-rewrite` hook; and `fetch`, `{"remote", "wrote",
+"removed", "kept"}`, the lines of `remote.<R>.fetch` it wrote (UGD-17). A hook Tessera did not write that runs its own
+command is listed `"changed": false`.
 
-Three more fields are each present only when there is one such hook (UGD-7.3):
+Four more fields are each present only when there is one such hook (UGD-7.3):
 
 - `"foreign"`, the paths of the hooks it kept and does not recognise as running their own command;
 - `"lost"`, `[{"path", "line", "runs"}]`, those of them holding a line that runs the hook's command, or in a
-  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in one of the two exact
-  forms: `line` its 1-based number and `runs` the command it runs. The door prints the notice from these fields and
-  never reads the hook again;
+  `pre-merge-commit` hook `tessr system pre-commit`, but is not the hook's first command in an exact form: `line` its
+  1-based number and `runs` the command it runs. The door prints the notice from these fields and never reads the hook
+  again;
+- `"stops"`, the same three fields, for a `post-merge` or `post-rewrite` hook whose line ends in `|| exit $?` with
+  commands below it;
 - `"crlf"`, those whose lines end in CR LF.
 
 ### 15.7. `POST /v1/draft` and `POST /v1/draft/stop`
@@ -966,6 +979,7 @@ Each field is refused `E-CLI-USAGE` where the table says.
 | `"overlay"` | open buffers judged in place of their files; `/v1/brief` takes it too. Of the working tree with `"changed": true`, each overlaid path is judged as a changed path, whether or not it differs from the base (the LSP door's diagnostics, UGD-5) | |
 | `"units"` | `ranges`, one per error in `errors` order, `{"path", "line", "start", "end"}` in the unit, or null for an error located in no file: the whole Citation or zero-padded lookalike an error is located at, else a zero-width range at its location | `bounds` |
 | `"propose": {"path", "text"}` | judges the working tree with that one file's proposed text in place, as `check --propose` does (UGD-14) | `overlay`, a `tree` other than `worktree`, `changed` false |
+| `"was": [<commit>…]` | judges the commits of the tree that a rebase, an amend or a squash rewrote with what those old tips held, each read alone, as `check --was` does (UGD-8.3); `/v1/fix` and `/v1/renumber` take it too | a commit the clone does not hold, or that shares no history with `HEAD`; `changed` true; `propose` |
 
 Ranges are `{"line"` (1-based)`, "start", "end"}` in `units`: `utf-16`, the default, or `utf-32`.
 
@@ -995,6 +1009,33 @@ verdict is `exit`.
 | `"unfinished"` | the working tree holds an unfinished finding: its unfinished findings, each as an error (UGD-7.2) |
 | `"repair": {"code", "key", "next"}` | the Default branch's configuration is refused and the Judged tree's own repairs it: the notice `notice[config]` prints (UGD-7.3) |
 | `"first": {"next"}` | the Judged tree declares the first configuration: the other `notice[config]` (UGD-7.3) |
+| `"rewritten"` | a work that git wrote again has something to say beside its findings (section 16.3) |
+
+### 16.3. `"rewritten"`, and `POST /v1/rewritten`
+
+`"rewritten"` holds what `check` prints beside its findings once it is told an old tip (UGD-8.3), each field present
+only when it applies:
+
+| Field | What it holds |
+|---|---|
+| `"whole"` | `"stage"` for a squash not yet committed, else `"commit"`: each choice takes several lines |
+| `"alike": [{"path", "lines", "was", "squash", "several", "back", "files"}]` | the lines not judged: their file and numbers, the old tips, whether a squash brought them, whether the old work cites several sections on them, whether one is back as an earlier old commit wrote it, and the files to compare |
+| `"right": [{"location", "address", "title", "was", "word"}]` | the right lines that every later check refuses, with the title they name, the old tip, and `word`: `rebase`, `amend` or `rewrite` |
+| `"left": [{"location", "address", "meaning", "now", "was", "next"}]` | the lines a commit writes again after a `git reset`, with the title each cited, the title it cites now, and its choice |
+| `"unread": {"cause", "was"}` | what stopped the reading of the commits a `git reset` left, and the last of them, null where the reflog did not give it |
+| `"kept": [{"was", "lines"}]` | per old tip, how many lines of a squash are kept as written |
+| `"absent": [<commit>…]` | the commits a squash lists that the clone does not hold |
+| `"positions": [<address>…]` | the Addresses that hold by a position in a list, named by a finding or cited by lines alike not judged |
+| `"unproved": [<address>…]` | those of `positions` that the lines alike cite |
+
+`POST /v1/rewritten` takes `{"was": [<commit>…], "rewrite"}`, `rewrite` being `"rebase"`, `"amend"` or
+`"squash"`. It judges `HEAD`, or for `"squash"` the staged tree. The answer is `{"judged", "errors", "exit", "once"?,
+"rewritten"?}`:
+
+- `errors` holds the findings that `/v1/check` does not give for that tree when it is told nothing. When `judged` is
+  `false`, it holds what stopped the judgement.
+- `once` is `true` when one of them stands where no later check finds anything.
+- An empty `was`, a commit the clone does not hold, or one that shares no history with `HEAD`, is refused `E-CLI-USAGE`.
 
 ## 17. `/v1/brief` with `"list"`
 
