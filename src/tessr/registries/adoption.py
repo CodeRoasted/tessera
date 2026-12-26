@@ -329,9 +329,6 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
             errors.append(_error("E-ADOPT-MISSING", path, "the path does not exist in the working tree",
                                  "an existing file", "nothing", "check the path, or create the file first"))
             continue
-        if registry is not None and not is_utf8(path):
-            errors.append(portability_error(registry, path))
-            continue
         if registry is None or not registry.is_candidate(path):
             if registry is not None and registry.named and registry.follows(path) \
                     and not registry.template_names(path):
@@ -356,7 +353,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
         owner = judgement.owner_of(path)
         if owner is not None and path in created.get(registry.key, frozenset()):
             continue
-        if owner is not None:
+        if owner is not None and is_utf8(path):  # any other name is refused with the names (`_check_names`)
             head = judgement.head
             errors.append(_error("E-ADOPT-KNOWN", path, f"the file already resolves to {owner.entry_id}",
                                  "an unregistered file", f"{owner.entry_id} ({owner.state})",
@@ -833,7 +830,9 @@ def unnamed_error(registry: Registry, judgement: Judgement, path: str) -> Diagno
     """`E-ADOPT-OUTSIDE` of a file of a `"named"` storage its template does not name (ADR-5.2): its `next:` the rename to
     the template's rendering of the number its name states, with the prefix (`states_prefix`) or as its leading number
     (`leading_number`), and the adoption there, when the rename may take it (`_rendering`), else the rename to a name of
-    the reader's choice."""
+    the reader's choice. A name that is no UTF-8 is `E-FORM-PORTABLE`."""
+    if not is_utf8(path):
+        return portability_error(registry, path)
     stated = states_prefix(registry, path) or leading_number(path)
     target = _rendering(registry, judgement, path, stated) if stated is not None else None
     move = _move(judgement, path)
