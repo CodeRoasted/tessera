@@ -6901,7 +6901,12 @@ class Service:
         Registry whose drafts or `adopt` lines it would grant (`_grants`), and the Global registry's where it would bind
         a drafted name (`_drafted_names`); refused here for want of a word, before the tree is judged and before anything
         is written. So is a grant below a number that landed (`Allocator.landed_refusal`): the tree holds that number too,
-        unregistered, and a judgement would name it alone."""
+        unregistered, and a judgement would name it alone. So is a storage reached through a link, of any Registry: a draft
+        in it is one that no listing of the tree shows (`converge.allow_storage`)."""
+        for key, registry in state.registries.items():
+            converge.allow_storage(self.git, state, key, registry.path, registry.is_file)
+        for path in state.names.files if state.names is not None else ():
+            converge.allow_storage(self.git, state, state.names.key, path, True)
         allocator = self.allocator(state)
         view = allocator.local_view()
         waiting = allocator.local_ledgers() if not state.local_mode else {}
@@ -7548,9 +7553,6 @@ class Service:
         the working tree's own configuration gives, a prefix it changes included, as sync rewrites them."""
         judgements = self._judge(state, heads, tree)
         grants, known, consumed = self._grants(state, tree, judgements)
-        for key, items in grants.items():
-            if any(grant.kind == movesfile.DRAFT for grant in items):
-                converge.allow_storage(self.git, state, key, state.registries[key].path, state.registries[key].is_file)
         self._name_candidates(state, tree, judgements, grants)
         for items in grants.values():
             for grant in items:

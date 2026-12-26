@@ -188,10 +188,10 @@ def allow_folders(worktree: Path, paths: Iterable[str]) -> None:
         judged.add(folder)
 
 
-def _true(root: str, folder: str) -> str:
-    """The name in the working tree `root` of the folder where `folder` ends, empty for the root; `folder` itself where no
-    link is on it, or where it ends outside."""
-    end = _folder(root, folder)[0].path
+def _true(root: str, folder: str, way: walk.Way) -> str:
+    """The name in the working tree `root` of where `way`, that of `folder`, ends, empty for the root; `folder` itself where
+    no link is on it, or where it ends outside."""
+    end = way.path
     name = None if os.path.normcase(end) == os.path.normcase(_plain(root, folder)) else _name(end, root)
     return folder if name is None else name
 
@@ -200,7 +200,8 @@ def place(worktree: Path, path: str) -> str:
     """The true name of the file `path`, which a command writes and prints: that of its folder, the links on it followed
     inside the clone, and its own."""
     folder, _, name = path.rpartition("/")
-    return "/".join(part for part in (_true(os.path.realpath(worktree), folder), name) if part)
+    root = os.path.realpath(worktree)
+    return "/".join(part for part in (_true(root, folder, _folder(root, folder)[0]), name) if part)
 
 
 def shown(worktree: Path, git_dir: Path, path: Path) -> str:
@@ -242,7 +243,7 @@ def linked(worktree: Path, path: str, kind: str) -> Linked | None:
     way, inside = _folder(root, path)
     if not inside:
         raise _refusal(worktree, path, kind)
-    true = _true(root, path)
+    true = _true(root, path, way)
     return None if true == path else Linked(next(_links(root, path), path), true,
                                             any(_name(tree, root) for tree in way.at.trees))
 
