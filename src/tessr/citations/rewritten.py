@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..documents.markdown import split_lines
 from ..foundation.errors import Diagnostic, fail
-from ..foundation.gitio import Git, squash_waiting
+from ..foundation.gitio import Git, Pathspec, squash_waiting
 from ..registries.trees import BlobTree, CommitTree, Tree
 from .citations import Citation, CitationTable
 from .uncommitted import committed
@@ -380,7 +380,7 @@ class _Search:
         of its parents holds."""
         read = self.git.check("-c", "log.showRoot=true", "log", "--full-history", "--diff-merges=separate", "--name-only",
                               "--no-renames", "-z", "--format=%x01%H%x01", *self.tips, f"^{self.tree.commit}", "--",
-                              *(f":(top,literal){name}" for name in sorted(names))).stdout
+                              *(Pathspec(f":(top,literal){name}") for name in sorted(names))).stdout
         differs: dict[str, Counter[str]] = {}
         fields = read.split(b"\x01")
         for at in range(1, len(fields) - 1, 2):

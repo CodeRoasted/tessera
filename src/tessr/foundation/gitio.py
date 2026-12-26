@@ -210,6 +210,11 @@ TREE_READERS = {"diff-index": False, "diff": False, "status": True, "rm": True}
 in the arguments otherwise (`Git._prove_trees`)."""
 LISTED = frozenset({"blame", "log", "rev-list"})
 """The object commands that read a history, whose lacking objects `git rev-list` lists for the same revisions."""
+class Pathspec(str):
+    """A pathspec that Tessera wrote, with its magic. Every other path given to git is the name of a file or a folder,
+    whatever its first characters."""
+
+
 _PATHSPEC = re.compile(r":\((?:top,)?literal\)")
 _FETCH_APART = ("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
                 "--no-auto-maintenance", "--recurse-submodules=no")
@@ -331,14 +336,16 @@ def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
     return (*args[:operand], END_OF_OPTIONS, *args[operand:])
 
 
-def _as_named(args: tuple[str, ...], env: dict[str, str]) -> dict[str, str]:
-    """`env` under which git reads each path after the `--` of `args` as the one file or folder of that name, whatever
-    character it holds. A call that writes pathspecs of its own writes them all with their magic, `:(literal)` or
-    another, which git then reads."""
-    paths = args[args.index("--") + 1:] if "--" in args else ()
-    if not paths or any(path.startswith(":(") for path in paths):
-        return env
-    return {**env, _PATHSPEC_MODES[0]: "1"}
+def _as_named(args: tuple[str, ...], env: dict[str, str]) -> tuple[tuple[str, ...], dict[str, str]]:
+    """`args` and `env` under which git reads each path after the `--` as the one file or folder of that name, whatever
+    character it holds, and each `Pathspec` by its magic: by the environment, which a command that takes no pathspec
+    ignores, or, beside a `Pathspec`, by a magic of its own."""
+    at = args.index("--") + 1 if "--" in args else len(args)
+    if at == len(args):
+        return args, env
+    if not any(isinstance(path, Pathspec) for path in args[at:]):
+        return args, {**env, _PATHSPEC_MODES[0]: "1"}
+    return (*args[:at], *(path if isinstance(path, Pathspec) else f":(literal){path}" for path in args[at:])), env
 
 
 def declared(args: tuple[str, ...]) -> Runs:
@@ -732,8 +739,9 @@ def _operands(args: tuple[str, ...]) -> tuple[tuple[str, ...], list[str]]:
     """What stands between the subcommand of `args` and its `--`, and each path after it that names one file or folder."""
     after = args[_subcommand_at(args) + 1:]
     at = after.index("--") if "--" in after else len(after)
-    paths = [_PATHSPEC.sub("", path).rstrip("/") for path in after[at + 1:]]
-    return after[:at], [path for path in paths if path and not path.startswith(":")]
+    named = [_PATHSPEC.sub("", path) if isinstance(path, Pathspec) else path for path in after[at + 1:]
+             if not isinstance(path, Pathspec) or _PATHSPEC.match(path)]
+    return after[:at], [path for path in (name.rstrip("/") for name in named) if path]
 
 
 def broken_ref(done: Completed) -> str | None:
@@ -1108,10 +1116,10 @@ class Git:
         as they are named (`_as_named`). A git that
         cannot be found or no longer starts is `E-GIT` naming its file, the files found forgotten (`forget_git`); any
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
-        args = operands_marked(args)
+        args, named = _as_named(operands_marked(args), {})
         path = self._env.get("PATH")
         folder, placed, env = self._place(args)
-        program, env = started_by(path, args, _as_named(args, env))
+        program, env = started_by(path, args, {**env, **named})
         try:
             proc = subprocess.Popen([program, "-C", str(folder), *placed], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=env, **(_session() if session else {}))

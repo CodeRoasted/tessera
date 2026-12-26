@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping
 
 from .errors import operand
-from .gitio import SQUASHED, Git, read_private
+from .gitio import SQUASHED, Git, Pathspec, read_private
 
 AGAIN = "and run it again"
 """The words of a landing before the command that printed it."""
@@ -229,7 +229,7 @@ def _under(path: str, folder: str) -> bool:
 
 def literal(path: str) -> str:
     """The pathspec of the one file `path`, which git reads neither as a pattern nor as an option."""
-    return f":(literal){path}" if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
+    return Pathspec(f":(literal){path}") if path.startswith((":", "-")) or _PATHSPEC_SPECIAL.intersection(path) else path
 
 
 def folder_documents(folder: str, others: Iterable[str]) -> list[str] | None:
