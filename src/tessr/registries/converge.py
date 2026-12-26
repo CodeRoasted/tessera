@@ -1196,7 +1196,7 @@ def allow_storage(git: Git, state: DesiredState | None, key: str, path: str, is_
         return
     true, unnamed = met.true, ""
     if met.nested or not _declarable(git, state, key, true):
-        action = _unlinked(met, kind if met.link == path else "folder")
+        action, unnamed = _unlinked(met, kind if met.link == path else "folder"), _by(met, path)
     elif then is not None:
         action = then(true)
     else:
@@ -1222,7 +1222,7 @@ def allow_documents(git: Git, key: str, paths: Iterable[str]) -> None:
         if met is not None:
             raise fail("E-CONVERGE-PATH", key, "a link leads to the folder of a document of the registry, and git lists no "
                        "file through one", "a folder that no link leads to",
-                       f"{visible(folder)} leads to {visible(met.true) or '.'}", _unlinked(met, "folder"))
+                       f"{visible(folder)} leads to {visible(met.true) or '.'}{_by(met, folder)}", _unlinked(met, "folder"))
 
 
 def _linked(git: Git, key: str, path: str, kind: str) -> ownfiles.Linked | None:
@@ -1235,7 +1235,12 @@ def _linked(git: Git, key: str, path: str, kind: str) -> ownfiles.Linked | None:
 
 
 def _unlinked(met: ownfiles.Linked, kind: str) -> str:
-    return f"make {operand(met.link)} a {kind} of the clone, not a link, then run the command again"
+    return f"make {in_next(met.link, f'the {kind} named above')} a {kind} of the clone, not a link, then run the command again"
+
+
+def _by(met: ownfiles.Linked, path: str) -> str:
+    """What `found` adds where `_unlinked` cannot repeat the link, one above `path`."""
+    return "" if met.link == path or in_next(met.link, "") else f" through the folder {visible(met.link)}"
 
 
 def _declarable(git: Git, state: DesiredState | None, key: str, path: str) -> bool:

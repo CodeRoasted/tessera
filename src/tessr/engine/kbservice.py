@@ -487,7 +487,7 @@ class KnowledgeService:
             served = self._served
             imported = [serving for serving in served.parts if serving.file == known]
         return {"imported": [self._part(serving) for serving in imported], "lasts": "until the engine stops",
-                "next": f"put the file in {operand(self.folder.as_posix())} to keep it",
+                "next": f"put the file in {in_next(self.folder.as_posix(), 'the knowledge folder')} to keep it",
                 "coordinate": imported[0].graph.stamp["commit"] if imported else None,
                 "knowledge_base": self.knowledge_base(imported)}
 

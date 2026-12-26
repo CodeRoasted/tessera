@@ -845,7 +845,7 @@ class Client:
                 os.close(ready[0])
             raise fail("E-ENGINE-UNREACHABLE", self.runtime.endpoint_path.as_posix(), "the engine cannot be started",
                        "an engine serving this clone", f"{type(exc).__name__}: {exc}",
-                       f"read {operand(self.runtime.log_path.as_posix())} for each start's report") from None
+                       f"read {in_next(self.runtime.log_path.as_posix(), 'engine.log beside the file named above')} for each start's report") from None
         self.engines_started += 1
         if ready is not None:
             waker.watch(ready[0])
@@ -881,7 +881,7 @@ class Client:
             return
         if running is None:
             running = self.engine_running()
-        remove = f"remove the directory {operand(path.as_posix())}, then "
+        remove = f"remove the directory {in_next(path.as_posix(), 'named above')}, then "
         raise fail("E-ENGINE-UNREACHABLE", path.as_posix(),
                    "a directory stands where tessr's engine, its background process, writes its state file",
                    "the file tessr's engine writes, or nothing at this path", "a directory",
@@ -1226,7 +1226,7 @@ class Client:
                            f"{quantity(starts, 'engine start', 'engine starts')}"
                            + "".join(f"; {quantity(count, 'answer', 'answers')} from port {port} did not prove the "
                                      "engine's key" for port, count in unproven.items()),
-                           f"read {operand(self.runtime.log_path.as_posix())} for each start's report")
+                           f"read {in_next(self.runtime.log_path.as_posix(), 'engine.log beside the file named above')} for each start's report")
             waker.pause()
 
 

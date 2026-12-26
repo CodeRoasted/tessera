@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import walk
-from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
+from .errors import Diagnostic, TesseraError, file_in_next, in_next, visible
 from .runtime import LINK_MET, OPEN, UNFOLLOWED, leads_to_file, opened_regular, rename, write_atomic, write_new
 from .runtime import remove as _removed
 
@@ -179,7 +179,7 @@ def _refusal(worktree: Path, path: str, kind: str = "file") -> LeadsOut:
         "E-ENGINE-UNREACHABLE", shown, f"a link leads this {kind} out of the clone or into its git directory, so tessr neither reads nor writes it",
         f"a {kind} inside the working tree and outside its git directory",
         f"{shown} is {leads}" if link == path else f"{shown} is reached through {by}, {leads}",
-        f"make {operand(link)} a folder of the clone, not a link, then run the command again"))
+        f"make {in_next(link, 'the folder named above')} a folder of the clone, not a link, then run the command again"))
 
 
 def _end(worktree: Path, path: str) -> Path:

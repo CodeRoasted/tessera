@@ -1299,7 +1299,7 @@ def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bo
     relink = f"if this tree holds the document under another name: tessr relink {entry_id} <its {held} in this tree>"
     if local:
         return f"merge the branch that holds its document first; {relink}"
-    return (f"fetch {operand(default_ref)}, on which it may have landed since this clone last fetched it: "
+    return (f"fetch {branch_in_next(default_ref)}, on which it may have landed since this clone last fetched it: "
             f"{wire.FETCH_NEXT}; if it has not landed there, merge the branch that holds its document; {relink}")
 
 

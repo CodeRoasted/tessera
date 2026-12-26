@@ -9646,7 +9646,7 @@ class Service:
                     "being moved", "an entry no relink line of the working tree names",
                     f"a line relinking {identifier} to {relinked[identifier]} in {movesfile.MOVES_FILE}",
                     f"to retire it now, delete that line of {movesfile.MOVES_FILE}, then run again: {command}; to keep "
-                    f"the move, land the line on {operand(state.default_branch)}, then record it and retire it: tessr "
+                    f"the move, land the line on {branch_in_next(state.default_branch)}, then record it and retire it: tessr "
                     f"sync && {command}")
 
     def _release_refusal(self, registry: GlobalRegistry, head: ledger.LedgerHead, names: list[str],

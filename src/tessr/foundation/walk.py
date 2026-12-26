@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import runtime
-from .errors import Diagnostic, TesseraError, file_in_next, operand, visible
+from .errors import Diagnostic, TesseraError, file_in_next, in_next, visible
 
 ROOT = 0
 UNREACHABLE = "E-ENGINE-UNREACHABLE"
@@ -265,7 +265,7 @@ def refuse_links(way: Way, what: str) -> None:
         raise Misplaced(Diagnostic(
             UNREACHABLE, asked, "a link of a git working tree stands on the way, and tessr reads no knowledge base through one",
             "a path with no link of the working tree", found,
-            f"make {operand(name)} a folder of the clone, not a link, then run the command again"))
+            f"make {in_next(name, 'the folder named above')} a folder of the clone, not a link, then run the command again"))
     kept = file_in_next(name)
     ours = (f"put the text in {kept} itself, then run the command again (another name may be a link to {kept})"
             if what == TEXT else f"copy the file itself to {kept}")
@@ -354,7 +354,7 @@ def found(holder: str, folder: str, name: str) -> Way | None:
             if foreign is not None:
                 raise Misplaced(Diagnostic(
                     UNREACHABLE, visible(at), "tessr reads a knowledge folder that nobody named only where it is yours or root's",
-                    "a knowledge folder that you or root own, with the folders that hold it, or one that you name", foreign,
+                    "a knowledge folder that you or root own, with the folders that hold it, or one that you name", foreign + _holding(holder, at),
                     _outside(holder, ", and ") + "leave it to a person to name this knowledge folder in TESSR_KB_DIR"))
     if not stands:
         return None
@@ -364,14 +364,20 @@ def found(holder: str, folder: str, name: str) -> Way | None:
 
 
 def _outside(holder: str, then: str) -> str:
-    return "" if os.path.dirname(holder) == holder else f"run it outside {operand(holder)}{then}"
+    return "" if os.path.dirname(holder) == holder else f"run it outside {in_next(holder, 'the folder named above')}{then}"
+
+
+def _holding(holder: str, place: str) -> str:
+    """What `found` adds where `_outside` cannot repeat `holder`, and the location is another `place`."""
+    said = in_next(holder, "")
+    return "" if said or holder == place else f"; the folder that holds it is {visible(holder)}"
 
 
 def _closed(refusal: OSError, holder: str) -> Misplaced:
     place = visible(refusal.filename or holder)
     return Misplaced(Diagnostic(
         UNREACHABLE, place, "the system does not say what stands here, on the way to a knowledge folder or in it", "a path that this account may look at",
-        f"{place}: {refusal.strerror}", _outside(holder, ", or ") + "have a person open it to this account"))
+        f"{place}: {refusal.strerror}{_holding(holder, str(refusal.filename or holder))}", _outside(holder, ", or ") + "have a person open it to this account"))
 
 
 # -- the cache -----------------------------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from pathlib import Path, PurePath
 from typing import Any, Callable
 from weakref import WeakValueDictionary
 
-from .errors import TesseraError, fail, operand
+from .errors import TesseraError, fail, file_in_next, operand
 from .wire import is_hex
 
 
@@ -404,7 +404,7 @@ def no_room_refusal(path: str, refusal: OSError, phase: str, resend: bool) -> Te
         "read the state before sending it again: tessr status && git status"
     return fail("E-ENGINE-EXHAUSTED", "engine", "the disk has no room for a file the request writes",
                 "room for the whole file", f"{path}: {said(refusal)}, {phase}",
-                f"free space on the disk that holds {operand(path)}, then {then}")
+                f"free space on the disk that holds {file_in_next(path)}, then {then}")
 
 
 PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"

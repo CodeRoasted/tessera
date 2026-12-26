@@ -856,7 +856,7 @@ def lands_as(where: Landing, name: str) -> str:
 
 def _committed(where: Landing, name: str) -> str:
     """`lands_as` on the default branch."""
-    return f"commit {name} and push it to {operand(where.remote)} {operand(where.branch)}" if where.remote \
+    return f"commit {name} and push it to {in_next(where.remote, 'the remote')} {branch_in_next(where.branch)}" if where.remote \
         else f"commit {name}"
 
 
