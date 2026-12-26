@@ -17753,15 +17753,16 @@ number that was never allocated.
     number that the files state, five commits, a merge commit and a session start fetch nothing. Each stamp ends
     `(fetched earlier)`, and `"fetched"` is `"earlier"`.
   - A commit that cites a number that no file states fetches once, then is refused. Where another clone has started the
-    Ledger and granted that number meanwhile, the commit passes.
+    Ledger and granted that number meanwhile, the same commit fetches once more and is refused `E-CITE-PENDING`, since no
+    document of the number has landed.
   - After a pull that moves the default branch, after a `git remote set-url`, on a new engine, and in an environment
     whose `url.<base>.insteadOf` gives another URL, the next `check` fetches once, and the one after it does not.
   - The Ledger is started on the remote. Two environments give the remote's name two URLs, the second of a repository
     with no Ledger. The first fetches, then the second. A hover in the first is refused, never answered as if the Ledger
     did not exist, though the High-water marks are deleted. So it is while the second's fetch is held after git has
     ended.
-  - A read is held between the answer and the view, then before the answer, while a fetch brings the Ledger. It never
-    says that the Ledger does not exist.
+  - In a clone that never fetched, a read is held between the answer and the view, then before the answer, while a fetch
+    brings the Ledger. It never says that the Ledger does not exist.
 - **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
 - **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, the
   engine's log included, in the engine's command line or in the output of a command of another environment. A command's

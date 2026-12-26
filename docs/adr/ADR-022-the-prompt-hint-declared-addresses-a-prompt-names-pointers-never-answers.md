@@ -856,7 +856,9 @@ with addresses and names instead of the `unfetched` line.
     - **Its order.** A fetch that is not known to read the answer's own remote and URL ends that answer before it
       begins. One that succeeds writes its own. A read takes the answer, then reads the view, and uses the answer only
       where it is still the same. With the view read first, a Ledger that a fetch has just brought is taken for one that
-      does not exist (every order of two environments and two URLs was tried on 2026-12-26).
+      does not exist (every order of two environments and two URLs was tried on 2026-12-26). Where an earlier fetch had
+      found no Ledger, a read that began before the next fetch can still say so: it gives the state from before that
+      fetch, as any read does.
     - **What the URL does not tell.** Two environments can reach two repositories by one URL, through an alias of ssh, a
       proxy, a `git` of their own, or a relative path from two working trees. A server can also hide refs from one login
       and not from another. A Ledger that the last fetch did not find then reads as not started in both. The view has
