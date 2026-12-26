@@ -57,7 +57,7 @@ def _judge(git: str, variables: Mapping[str, str]) -> None:
     try:
         told = _VERSION.match(_ended([git, "--version"], env, SECONDS).out)
         if told is not None:
-            named = f"git {told[1]}"
+            named = named.replace("of an unknown version", told[1])
             if has_whole_check(told[1]):
                 return
         opens = _opens(git, env)
