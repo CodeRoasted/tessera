@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to H28 and A8
+Orders read: up to H29 and A8
 
 # Epic: hostile files, for dev7
 
@@ -63,11 +63,9 @@ documents.
 
 ## Questions for the owner
 
-1. **Hold main until piece 7 lands?** Main received #439 and #441 while piece 7 was before its judge. Each met it: #439 in
-   ten files, #441 in the readers themselves, with 2,378 new lines in `src`. Each needs a merge, a reading and a judge
-   again, two to three hours each time.
-   - Recommendation: nothing else that touches `src/tessr` lands on main before piece 7 does. If something must, tell me
-     here before it lands.
+None is open. Decided (H29): nothing that touches `src/tessr` lands on main before piece 7, but #442, which needs no merge
+and no reading here. After it come pieces 2, 4, 5 and 6, on a main that holds the names that change hands. Piece 5 ships
+in dev7; if time is short, another piece waits.
 
 Decided before (H27): the limit of 128,000 characters on a list of patterns, `include` and `exclude` of one
 storage counted together, lands; the underscores (piece 3) and the owner of a folder on Windows (piece 8) wait for the
