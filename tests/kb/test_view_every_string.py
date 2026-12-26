@@ -63,8 +63,9 @@ def test_no_character_reference_ends_the_export_in_a_traceback(exporter, referen
 ], ids=["&amp;amp;", "%2525", "&#38;#38;", "[[[", "a long word before an Address", "a long number after an Address"])
 def test_the_time_to_read_a_text_grows_with_its_length(exporter, start, again, end):
     # refs: AC-645, ADR-30.2.5
-    """Four times the text in fewer than eight times the time, each length read once: a reading that goes over the whole
-    text for each of its rounds takes sixteen."""
+    """Four times the text in fewer than eight times the time: a reading that goes over the whole text for each of its
+    rounds takes sixteen. A pause of the machine only adds to a measure, so each length counts the least of three, taken
+    in turn."""
     def spent(length: int) -> float:
         answer = rewritten(graph("view"), {}, {"ADR-1": f"\n`{start}{again * (length // len(again))}{end}`\n"})
         began = time.process_time()
@@ -73,8 +74,9 @@ def test_the_time_to_read_a_text_grows_with_its_length(exporter, start, again, e
         return time.process_time() - began
 
     spent(1000)
-    short, long = spent(12_000), spent(48_000)
-    assert long < 8 * short, (short, long)
+    measures = [(spent(12_000), spent(48_000)) for _ in range(3)]
+    short, long = map(min, zip(*measures))
+    assert long < 8 * short, measures
 
 
 @pytest.mark.parametrize("dangling", ["remove", "redact"])
