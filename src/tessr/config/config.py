@@ -8,7 +8,6 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
-from functools import cached_property
 from importlib import resources
 from typing import Any, Callable, Iterable, Iterator
 
@@ -19,7 +18,7 @@ from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KE
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.landing import Files, commit as commit_line, land
-from ..foundation.gitio import Git, Memo, Repository, failed, remembered, remote_fault, scope_url_fault
+from ..foundation.gitio import Git, Memo, Repository, failed, kept_property, remembered, remote_fault, scope_url_fault
 from ..foundation.numbers import number_of
 from ..foundation import ownfiles, toml
 from ..foundation.slug import DEFAULT_POLICY
@@ -1753,7 +1752,7 @@ class DesiredState:
         owners = self._former_owners.get(prefix, ())
         return owners[0][1] + text[len(prefix):] if len(owners) == 1 and prefix != text else text
 
-    @cached_property
+    @kept_property
     def _former_owners(self) -> dict[str, tuple[tuple[str, str], ...]]:
         return self.former_prefixes()
 
