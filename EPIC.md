@@ -1,6 +1,6 @@
 Status: running
 
-Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 02:54 UTC; read it every 30 minutes)
+Orders read: up to A6 and F5 (`origin/claudia/epic-orders`, 03:19 UTC; read it every 30 minutes)
 
 # Epic: citations of another project (`epic/foreign-citations`), for dev7
 
@@ -13,7 +13,7 @@ history shows that one section ever stood at that address. The smallest of three
 |---|---|---|---|
 | 1 | The contract `origin/contract/foreign-history` 43b8d701 joined with main | reviewed, corrected (ca0ee940) and frozen; joined with main 72030e9c | `epic/foreign-citations--contract` |
 | 2 | The rule, its bounds of time and of git processes | red tests of -2 and -3 done (56f62038: 26 red, 24 green, 1 skipped for zsh); those of -1 done (af341f67: 81 tests, 47 red today; 50 planted faults, 50 caught) | `epic/foreign-citations--tests` |
-| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, a builder repairs it; the second judge of the rule still reads | `epic/foreign-citations--build` |
+| 3 | `tessr fix`: one call from `engine/service.py`, the texts of the doors | 2 and 3 written together (b29b85ad); refused by two judges, repaired (8b8ee42f); the second judge of safety refuses for memory alone, the second judge of the rule for four ways in which an old version is missed; a builder repairs both | `epic/foreign-citations--build` |
 | 4 | Final: main merged, commits grouped, one run on GitHub | not begun | |
 
 ## Facts (verified, 2026-12-25 17:40 UTC)
@@ -110,12 +110,26 @@ that size is near the bound.
 
 None open. Questions 1 to 5 were answered by the orders F1 to F5.
 
+## The second judges on 8b8ee42f: refused
+
+**Memory.** Git's `diff-tree` queues every changed path: over 5 GB from a remote under 1 KB. The printed reason has no
+bound, and three lists in the engine pass 500 MB. Held: a stop at each git of the read, the second judgement, the cost.
+
+**The versions read.** Each of these writes a wrong rewrite: a row dropped for a prefix that the tip alone declares (an
+adopted heading `HTTP-2 …`, then a registry `HTTP`: ordinary acts reach it); a row key given twice where one copy holds
+the address; a path that ends in a carriage return; a link left where the document stood, which then moves back.
+The seven steps hold: 7,110,458 small histories, no difference. Of the 12 refusals over this project's own sections, 6
+are of another section, and 6 of a section retitled and rewritten in one commit with no `confirm` line, as the rule asks.
+
+**Decided for the repair**: a row is found by its recorded keys, whatever prefixes a configuration declares; a key given
+twice refuses; a path with a carriage return is past the limits; a link holds no document; a Ledger list that does not
+parse is a history not read whole; the 500 MB hold for the engine and for each git of the read. The contract owes these
+sentences, and the bounds that the builder ends with.
+
 ## Next step
 
-1. Running: a builder on memory (git's `diff-tree` queues every changed path: over 5 GB from a remote under 1 KB; the
-   printed reason has no bound; three lists in the engine). He first compares the folder lists in our own code, bounded on
-   every system; a limit on git's process works on Linux alone. The second judge of the rule on 8b8ee42f is
-   still at work; the reading's tests are done (8cb68a55). One sentence is owed in
-   `ADR-33.2.6.2`: git's 16 MB in one allocation, and 2^25 ids in the walk.
+1. Running: the builder (`--build`), who first compares the folder lists in our own code, bounded on every system, since a
+   limit on git's process works on Linux alone; and the tester of the missed versions (`--tests-read`). Then the
+   contract's sentences, and a third pair of fresh judges.
 2. Then the final branch: main merged with `epic/hostile-files--markdown` in it (order F5), our three drafts after the last
    numbered criterion (order A4), commits grouped, the whole suite, the owner's page.
