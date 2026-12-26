@@ -94,6 +94,9 @@ An answer marked "the owner's word" waits for him: go on with something else.
   condition, since it will meet people who number their documents on the same subjects: the refusal shows the longer name,
   says which withheld name stands in it, and gives the two ways out, exclude or rename. All such lines are listed at once,
   never one at each run. The guide says it with the example of two numbered files.
+- E9. An address with a letter joined to it, under `redact`: accepted as you say, no refusal. But it is what E6's list is
+  for: where a withheld address stands so in the text, it is listed with the titles of one word, and the question is
+  asked: a doubt is shown to a person, not only written in a record.
 
 ## Citations of another project
 
