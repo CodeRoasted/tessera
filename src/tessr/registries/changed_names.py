@@ -337,7 +337,7 @@ class ChangedNames:
                 and path not in judgement.stated_pending and path not in judgement.earlier_files
                 and path not in self.inherited}
         if not here or judgement.tree.kind == "commit" and judgement.tree.commit == reading.coordinate \
-                and not judgement.elsewhere and not _untold(judgement):
+                and not judgement.elsewhere and not _untold(judgement, here):
             return {}
         return {**self._recorded_beside(here), **self._landed_beside(here)}
 
@@ -657,14 +657,17 @@ def _crossed(judgement: Judgement) -> bool:
     return False
 
 
-def _untold(judgement: Judgement) -> dict[int, str]:
+def _untold(judgement: Judgement, others: Iterable[str] = ()) -> dict[int, str]:
     """The entries whose file the Ledger's head does not say to be their document, with that file: its text is not the one
-    recorded there, and its title not the one of that text, or one that another such entry has or had."""
+    recorded there, and its title not the one of that text, or one that another such entry has or had, or one of the files
+    `others` has."""
     held = {number: entry.path for number, entry in judgement.entries.items() if entry.path is not None}
     changed = judgement.edited(held)
     titles = {number: (_title(judgement, path), judgement.recorded.title(judgement.entries[number].row.blob))
               for number, path in changed.items()}
     shared = Counter(title for pair in titles.values() for title in set(pair))
+    if titles:
+        shared.update({_title(judgement, path) for path in others})
     return {number: path for number, path in changed.items()
             if not (now := titles[number][0]) or now != titles[number][1] or shared[now] > 1}
 
