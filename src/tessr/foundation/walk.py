@@ -82,15 +82,22 @@ class Folder:
         return entered if up else entered.judged()
 
     def judged(self) -> "Folder":
-        """This folder, itself among its `trees` where a `.git` stands in it, a folder or a file, whether git opens it or
-        not. One that the system does not tell of counts."""
-        try:
-            stands = self.stat(GIT) is not None
-        except OSError:
-            stands = True
-        if stands:
+        """This folder, itself among its `trees` where a `.git` stands in it (`_holds_git`)."""
+        if _holds_git(self.at(""), self.fd):
             self.trees = (*self.trees, self.path)
         return self
+
+
+def _holds_git(folder: str | Path, fd: int | None = None) -> bool:
+    """Whether a `.git` stands in `folder`, a folder or a file, whether git opens it or not. One that the system does not tell
+    of counts."""
+    try:
+        os.stat(os.path.join(folder, GIT), dir_fd=fd, follow_symlinks=False)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        pass
+    return True
 
 
 def _of(refusal: OSError, path: str) -> OSError:
@@ -145,21 +152,21 @@ class Way(NamedTuple):
 
 
 def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
-    """The way `path` leads, from `start`, or else from the root; what a process holds open, no folder, is the end of one.
-    Raises the system's `OSError`, at the whole path, where it does not say what stands at a name on it."""
+    """The way `path` leads, from `start`, or else from the root, or from the current folder where it is relative; what a process
+    holds open, no folder, is the end of one. Raises the system's `OSError`, at the whole path, where it does not say what stands at a name on it."""
     try:
         named = b"\0" not in os.fsencode(path)
     except UnicodeEncodeError:
         named = False
     if not named:
         raise OSError(errno.EINVAL, "no path of this system", os.fspath(path))
+    if start is None and os.name != "nt" and not os.path.isabs(path):
+        start = _here()
     if start is None:
-        whole = Path(os.path.abspath(path) if os.name == "nt" else
-                     path if os.path.isabs(path) else os.path.join(os.getcwd(), path))
-        at, parts = _top(whole.anchor), list(whole.parts[1:])
-        asked = str(whole)
+        whole = Path(os.path.abspath(path) if os.name == "nt" else path)
+        at, parts, asked = _top(whole.anchor), list(whole.parts[1:]), str(whole)
     else:
-        at, parts, asked = start, list(Path(path).parts), os.path.join(start.path, path)
+        at, parts, asked = start, list(Path(path).parts), str(Path(start.path, path))
     links: list[Link] = []
     while parts:
         name = parts.pop(0)
@@ -195,6 +202,12 @@ def walk(path: str | os.PathLike[str], start: Folder | None = None) -> Way:
 
 def _top(anchor: str) -> Folder:
     return _opened(anchor, anchor, None, ()).judged()
+
+
+def _here() -> Folder:
+    """The current folder, opened as itself: this account can be shut out of one above it, which counts for a tree then."""
+    path = Path(os.getcwd())
+    return _opened(str(path), os.curdir, None, tuple(str(folder) for folder in (*reversed(path.parents), path) if _holds_git(folder)))
 
 
 # -- links in a git working tree -----------------------------------------------------------------------------------
