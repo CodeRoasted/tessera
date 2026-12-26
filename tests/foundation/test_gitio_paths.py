@@ -7,7 +7,7 @@ import os
 import pytest
 
 from support.world import write_lf
-from tessr.foundation.gitio import Git
+from tessr.foundation.gitio import Git, Pathspec
 
 ODD = pytest.mark.skipif(os.name == "nt", reason="Windows refuses the name")
 NAMES = [pytest.param("docs/[ab]/note.md", "docs/a/note.md", id="brackets"),
@@ -23,7 +23,7 @@ NAMES = [pytest.param("docs/[ab]/note.md", "docs/a/note.md", id="brackets"),
 def test_a_path_that_reads_as_a_pattern_names_one_file(world, name, beside, written):
     # refs: ADR-26.2.24.2
     """The first commit holds the file named, the last changes the one beside it alone; both are then edited."""
-    path = written.format(name)
+    path = name if written == "{}" else Pathspec(written.format(name))
     if written != "{}" and name.startswith(":("):
         pytest.skip("written with its magic, it is the case of any other name")
     repo = world.repo("named")
