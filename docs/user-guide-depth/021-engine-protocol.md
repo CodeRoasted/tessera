@@ -178,9 +178,10 @@ two fields more. Without one of them it is refused `E-CLI-USAGE`.
 - `shutdown`, `GET /v1/engine`, `/v1/door` and a knowledge folder's engine run no git. `/v1/door/admit` does.
 
 Two requests are of one environment when both fields are the same, `GIT_AUTHOR_DATE` aside. What the engine remembers
-from a request serves its environment alone, save what depends on content alone, such as the Derived index. It remembers
-16 environments, and may forget first one that sent a single request or none for 10 minutes. A forgotten one gets the
-same answers, more slowly.
+from a request serves its environment alone, save two things: what depends on content alone, such as the Derived index,
+and what the clone's last fetch of the ledgers found, for each environment whose git gives the same URL. It remembers 16
+environments, and may forget first one that sent a single request or none for 10 minutes. A forgotten one gets the same
+answers, more slowly.
 
 A process that can read `engine.json` and connect to `127.0.0.1` can make the engine run any program with your account's
 rights. A sandbox that must confine a process of your account denies it one of the two.
@@ -523,7 +524,8 @@ The answer is `{"address", "id", "registry", "tree", "state", "path", "kind", "l
 
 - `ledger_digest` is the first 12 hex digits of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration
   declares, in key order by bytes. `<head>` is the head the answer read, empty when the clone's view holds none.
-- `fetched` is `"run"` after the run's lazy fetch of the ledgers, else `null`.
+- `fetched` is `"run"` after the run's lazy fetch of the ledgers, `"earlier"` where an earlier fetch answers for a
+  Ledger that the view lacks (UGD-7.2), else `null`.
 - `followed_from` is present when the Entry is followed.
 - `reason` is present when the Entry is retired, and `superseded_by` when its Ledger names a successor (UG-9.3).
 - For the Entry of a File registry, a Registry whose entries are rows of one file (UG-12.5), the answer adds `row`, the
@@ -1008,7 +1010,8 @@ The answer is `{"coordinate", "configuration", "ledgers", "fetched", "errors", "
 "baseline_candidate"}`, the fields `tessr check --json` prints (UGD-7.2). Its status is 200 whatever its verdict. The
 verdict is `exit`.
 
-`fetched` is `"run"` after the run's lazy fetch of the ledgers, `"stated"` under `"fetched": true`, else `null`.
+`fetched` is `"run"` after the run's lazy fetch of the ledgers, `"stated"` under `"fetched": true`, `"earlier"` where an
+earlier fetch answers for a Ledger that the view lacks, else `null`.
 
 `baseline_candidate` is the commit judged when it would pass as an identity baseline, else `null` (UGD-7.1).
 

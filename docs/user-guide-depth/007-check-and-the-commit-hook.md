@@ -441,6 +441,11 @@ holds one of these:
 
 It then judges again, and answers the second judgement alone.
 
+Where a fetch found that the remote holds no Ledger yet, the Tessera engine remembers it for every later command of the
+clone. So `check` and the commit hook judge the files at once, and fetch again only to refuse, or once your Default
+branch has moved, the remote or its URL has changed, or the engine was started again. If a teammate has started the
+ledgers meanwhile, run `tessr system fetch`.
+
 The run fetches the ledgers, the reset refs and the floor refs, as a mint fetches them (`tessr help system fetch`).
 It never fetches the Default branch, so the configuration and `--tree default` stay those the first judgement read.
 Each Ledger head is checked against the clone's High-water mark, and a Ledger that moved backwards ends the run with
@@ -1707,7 +1712,8 @@ UGD-4 gives the computation, under `ledger_digest`. Two clones holding the same 
 The part is followed by:
 
 - ` (fetched by this run)` after a lazy fetch;
-- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3).
+- ` (stated fetched)` under `check --fetched`, where that statement is taken (UGD-7.1.8.3);
+- ` (fetched earlier)` where your clone's last fetch found that the remote holds no Ledger yet for a declared Registry.
 
 `check`'s lazy fetch is described in UGD-7.1. `brief` fetches when the Address you asked for stood above this clone's
 view. It never fetches in Local mode, where the ledgers live in your repository with no remote
@@ -1901,7 +1907,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 
 | Key | Value, or when it is present |
 |---|---|
-| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, else `null` |
+| `fetched` | how fresh the ledgers were: `"run"` when this run fetched them, `"stated"` where the stamp says `stated fetched`, `"earlier"` where it says `fetched earlier`, else `null` |
 | `ledgers` | the heads the stamp line's digest is computed from |
 | `configuration` | holds `baseline`, `{"declared", "read_at"}` or `null` (UGD-7.1) |
 | `sync` | `{"count"}`, present when `--tree staged` prints the sync notice |

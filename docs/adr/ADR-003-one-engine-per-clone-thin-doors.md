@@ -460,7 +460,8 @@ is one measured routine:
 
 **The rule.** Each command brings its environment, which is its variables and its working tree. The engine runs git, and
 every program that git starts, in it. What the engine remembers from a command belongs to that environment, and only a
-command of the same environment finds it again. The one exception is a thing declared to depend on content alone.
+command of the same environment finds it again. Two things are apart: one declared to depend on content alone, and what
+the clone's last fetch of the ledgers answered, which belongs to the view that it wrote (ADR-22.2.5).
 
 So a command's answer is the one of an engine that only its own environment had ever asked, save where *Left out* says.
 No difference of environment stops or restarts an engine.
@@ -489,7 +490,7 @@ wrong.
   door's switch, and a knowledge folder's engine run no git, and need neither. The door's admission needs both: it reads
   the configuration, and starts the session's fetch.
 
-**What the engine remembers.** It keeps one memory for each environment, and one for what is declared.
+**What the engine remembers.** It keeps one memory for each environment, one for what is declared, and that one answer.
 
 - **Two environments are the same** when they send the same names, values and working tree. The engine compares a
   digest, made in memory and never written.
@@ -514,7 +515,8 @@ wrong.
   that carries the session's request included (ADR-22.2.5).
 - **The files are the clone's.** Refs, git's logs, the index and what lies under `$GIT_DIR/tessera/`, the High-water
   marks and the lost Ledger heads found (ADR-2.2) among it, are read as they stand, whichever command wrote them, as git
-  reads them.
+  reads them. So is the answer of the clone's last fetch, which says of a Ledger absent from these refs that the remote
+  held none (ADR-22.2.5).
 - **The memory is bounded.** The engine keeps the memories of 16 environments. To make room for another, it drops the
   one that asked least recently among those that sent one request only, or none for 10 minutes. Where there is none, it
   drops the one that asked least recently of all. The kept states make room in the same order (ADR-15.2.8,

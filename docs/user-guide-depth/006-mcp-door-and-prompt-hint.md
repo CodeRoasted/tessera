@@ -255,8 +255,8 @@ then judges. The door judges the view as it stands, and its refusal keeps the `n
 
 The JSON says which answer you hold:
 
-- the door's answer carries `"fetched": null`, and `brief` and `resolve` carry `ledger_digest`, the digest of the
-  ledger heads they read (UGD-4);
+- the door's answer carries `"fetched"` `null`, or `"earlier"` for a Ledger not started yet (UGD-7.2), and `brief` and
+  `resolve` carry `ledger_digest`, the digest of the ledger heads they read (UGD-4);
 - a command line answer that fetched says `"fetched": "run"`, and its stamp's line ends `(fetched by this run)`.
 
 After `tessr system fetch`, the door answers as the command line does.
@@ -714,7 +714,7 @@ claude-code --session`, fetches the ledgers of such a clone once, in the backgro
   whether or not the hook still waits.
   The engine queues the fetch only in remote mode, and when the configuration's `[allocator] remote` names a remote of
   the clone's own git configuration. The clone must hold no declared Registry's Ledger, or lack the one of a Registry
-  that gained a numbered document since its declaration. On one engine, for commands of the same environment, a fetch
+  that gained a numbered document since its declaration. On one engine, whichever command fetched, a fetch
   that succeeded is queued again only once the Default branch has moved in the clone, or once the remote or its URL has
   changed.
 - **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's

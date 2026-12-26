@@ -353,9 +353,10 @@ may filter on and what each filter leaves, with no text.
       each line. In a repository of one Registry, a `next:` that named the fetch alone would lead back to itself.
       - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, on
         `check`'s trigger (section 2.8): a declared Registry's Ledger is absent from the view and nothing shows the
-        ledgers were fetched. An absent Ledger the projection does not decide, beside a present one, starts no fetch:
-        every run would otherwise fetch until the item it names is fixed. When the fetch fails, the counter stays
-        `unknown`, and the `next:` is `tessr system fetch && tessr status`, whose second command makes its own fetch.
+        ledgers were fetched, the answer of the clone's last fetch included (ADR-22.2.5). An absent Ledger the
+        projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
+        item it names is fixed. When the fetch fails, the counter stays `unknown`, and the `next:` is `tessr system
+        fetch && tessr status`, whose second command makes its own fetch.
       - **The counter.** A Registry whose Ledger is absent and of which this clone saw a head reads `-` (ADR-2.2, rule
         1), in Local mode too. Any other, the Global registry aside, whose Ledger is absent where the ledgers were
         fetched reads its projection's counter, and a line under the table says that no Ledger holds it yet (the Global
@@ -492,6 +493,14 @@ may filter on and what each filter leaves, with no text.
     (AC-628). The commit hook fetches there as for a Registry with no Ledger. So a Ledger repaired on the
     remote is read again by the next `check`, `resolve`, `brief` or commit, with nothing to run first. Every other
     read needs a fetch before it, by `tessr system fetch` or by git.
+  - **The first judgement reads what the clone's last fetch answered** (ADR-22.2.5), in every run of this section, the
+    commit hook included. So a Registry whose Ledger does not exist yet is judged from the files at once, and a team
+    whose remote holds no Ledger makes one fetch each time its default branch moves, not one at each commit. Where that
+    judgement still refuses for a number, or for a Registry with no Ledger, the run fetches as above, since the Ledger
+    can have been started meanwhile.
+    - **What it leaves.** Where a Ledger was started since and the default branch has not moved in the clone, a run that
+      passes does not see it, as it does not see a number granted since. `tessr system fetch` ends that, and so does a
+      pull that brings the ledgers. CI fetches before it judges.
 - **No other finding starts it.** A finding the ignore list ignores (ADR-11.2) or `citations.debt`
   holds (section 2.25) starts no fetch, above the view or not: it stops no commit, and it would otherwise fetch
   at every run for as long as it is listed. Its message is its own at the stamp, as any finding's: `<id> is above
@@ -549,17 +558,18 @@ may filter on and what each filter leaves, with no text.
   once. Without the pause an offline clone pays up to the 5 s deadline on every run that meets a number above the view;
   with it, at most once a minute.
 - **The stamp.** The stamp's one line (section 2.20) ends with `ledgers <12 hex>`, the digest below, then ` (fetched by
-  this run)` after a lazy fetch and ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement; `check`
-  computes it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers:
-  fetched by this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, and stays `ledgers:`
-  otherwise, the heads below it those the answer was judged at; `brief` and `resolve` end their block with one line,
-  `ledgers: <12 hex>`, and after a lazy fetch `ledgers: <12 hex> (fetched by this run)`. The 12 hex digits are the first
-  of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes, `<head>`
-  the full head the answer read, empty when the view holds none: two clones holding the same heads print the same
-  digest.
-- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` where the stamp says so, else
-  `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"` or `null`. Every
-  door answers these fields; the MCP door, which never fetches, answers `"fetched": null`.
+  this run)` after a lazy fetch, ` (stated fetched)` under `--fetched`, where ADR-8.2 takes that statement, and `
+  (fetched earlier)` where the view lacks a declared Ledger and the clone's last fetch answers for it; `check` computes
+  it from the heads its answer was judged at. Under `--verbose`, `check`'s `ledgers:` line becomes `ledgers: fetched by
+  this run` after a lazy fetch, `ledgers: stated fetched (--fetched)` under `--fetched`, `ledgers: fetched earlier` in
+  the third case, and stays `ledgers:` otherwise, the heads below it those the answer was judged at; `brief` and
+  `resolve` end their block with one line, `ledgers: <12 hex>`, with the same words after it. The 12 hex digits are the
+  first of the SHA-256 of one line `<key>\t<head>\n` per Ledger the configuration declares, in key order by bytes,
+  `<head>` the full head the answer read, empty when the view holds none: two clones holding the same heads print the
+  same digest.
+- **`--json`.** `check` answers `"fetched"`: `"run"` after a lazy fetch, `"stated"` and `"earlier"` where the stamp says
+  so, else `null`. `brief` and `resolve` answer `"ledger_digest"`, the 12 hex digits, and `"fetched"`, `"run"`,
+  `"earlier"` or `null`. Every door answers these fields; the MCP door makes no lazy fetch, so it never answers `"run"`.
 - **The argument.** Tessera's determinism is a property of the stamp, never of the command line: every answer is a
   function of the inputs its stamp names, so equal stamps mean equal answers. The command line never fixed the
   answer, since a mint or a fetch moves the Ledger view between two runs. The lazy fetch keeps the property because:

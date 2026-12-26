@@ -976,7 +976,7 @@ with, including on the commits that change the configuration itself.
       too. Each fetch of the ledgers that succeeds leaves the clone's High-water file, `{}` where the remote holds none,
       and `check --fetched` reads that the file is there. Without the file, no command ever looked for the ledgers: the
       statement is not taken, the run exits 2 with `next: tessr system fetch`, and its stamp does not say `stated
-      fetched`. The language server and the MCP door state nothing: they read the last fetch of their environment
+      fetched`. The language server and the MCP door state nothing: they read what the clone's last fetch answered
       (ADR-22.2.5).
     - **What that lets pass.** After the fetch, what a run from the command line lets pass: a tree judged from the files
       alone, where a sole Ledger was deleted. In a clone kept between jobs, also a `--fetched` that is false, when the
@@ -1263,13 +1263,13 @@ with, including on the commits that change the configuration itself.
 - **The hook is bypassable**; CI runs the same `check` where it cannot be skipped.
 - **A declaration no longer reds the default branch**: an empty Registry is judged as its initialisation with nothing
   adopted, and a declaration over numbered files as its initialisation adopting them; its Ledger is written once a
-  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, a repository's
-  first declaration exits 2 until its Ledger is started, no other Ledger showing the fetch; the projection of the
-  default branch's commit is exactly the first Ledger commit convergence writes, since that adoption reads the same
-  commit (ADR-5); a clone whose last fetch predates the convergence that created the Ledger can read green where the
-  real Ledger disagrees, for that run only (the limit RUL-99 accepted); a clone that fetched the ledgers without the
-  floors projects without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`, so no
-  number is granted twice and only that run's verdict was wrong.
+  person gives the word (ADR-2.2). Stated limits: in a door that never fetches, a repository's first declaration exits 2
+  until its Ledger is started, no other Ledger showing the fetch; the projection of the default branch's commit is
+  exactly the first Ledger commit convergence writes, since that adoption reads the same commit (ADR-5); a clone whose
+  last fetch predates the convergence that created the Ledger can read green where the real Ledger disagrees, until the
+  next fetch (the limit RUL-99 accepted; ADR-26.2.8); a clone that fetched the ledgers without the floors projects
+  without them, and convergence, which fetches the floors itself, then refuses `E-ADOPT-FLOOR`, so no number is granted
+  twice and only that run's verdict was wrong.
 - **Non-goals**: no fuzzy matching anywhere; no refusal log or analytics of caught defects.
 
 ## 5. Alternatives rejected

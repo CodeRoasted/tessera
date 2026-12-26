@@ -5971,10 +5971,10 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of `adr`
   and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the first line of
   the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no Ledger of `adr`, the same
-  commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the hook's own fetch finds no
-  Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check --tree staged` exits 0.
-  `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started (AC-627), it gives the
-  first line the same `DEC-<counter_start>`.
+  commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the hook's own fetch, or one
+  before it, finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check --tree
+  staged` exits 0. `tessr sync` is then refused `E-ALLOC-ABSENT` and grants nothing; once the Ledger is started
+  (AC-627), it gives the first line the same `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -17719,17 +17719,16 @@ number that was never allocated.
 - **A Scope's lock orders, and shares nothing.** The fetch of a Scope is held for 10 s in an environment that cannot
   reach it. A `tessr check` of one that can waits, fetches the Scope itself and verifies its Citation. A second check of
   the first environment does not wait, and fetches nothing. No two fetches of one Scope run at once.
-- **Sixteen environments are remembered.** The test moves the engine's clock. The clone's remote holds no Ledger, so a
-  session start fetches where its environment is not remembered, and fetches nothing where it is. Each answer below is
-  its command's own.
+- **Sixteen environments are remembered.** The test moves the engine's clock. A hover whose environment is remembered
+  builds no graph (AC-225), and one whose environment is not builds one. Each answer below is its command's own.
   - After one command in each of 200 environments, the last 16 are remembered, and the one before them is not.
   - An environment that sent two requests is remembered after 100 commands within 10 minutes, each of a new environment.
   - Of 17 environments that sent two requests in a row each, within 10 minutes, the one that asked least recently is
     dropped, and no other.
   - An environment sent two requests, then none for 10 minutes. Fifteen others then send one each. When one more asks,
     the first is dropped, and no other.
-  - While a session's fetch of one environment is held, 20 others send two requests each. A second question of the first
-    then waits for that same fetch, and starts none.
+  - In a clone whose remote holds no Ledger, a session's fetch of one environment is held, and 20 others send two
+    requests each. A second question of the first then waits for that same fetch, and starts none.
 - **A mint is the command's own.** Where only `GIT_SSH_COMMAND` reaches the remote, a mint without it is refused and
   pushes nothing, and one with it succeeds, each under a foreign engine, and when both wait in the queue at once. Two
   entries that wait there in one environment share one push, with one of another environment between them. Two names
@@ -17745,10 +17744,24 @@ number that was never allocated.
   commits of one shell are one environment: the hook of the second, with another `GIT_AUTHOR_DATE`, fetches nothing.
 - **A session's fetch is its own.** In a clone that never fetched its ledgers, whose remote only `GIT_SSH_COMMAND`
   reaches, a session start without it fails to fetch. The MCP door's admission with it then fetches, and its first
-  `brief` gives its own answer. In the other order, the second fetches nothing, since the clone holds the ledgers. Where
-  the remote holds no Ledger, two reads of the MCP door in one environment fetch once, and one in another environment
-  fetches again. A session start that starts the engine and is gone before it serves still has them fetched, in its
-  environment.
+  `brief` gives its own answer. In the other order, the second fetches nothing, since the clone holds the ledgers. A
+  session start that starts the engine and is gone before it serves still has them fetched, in its environment.
+- **What a fetch found is the clone's.** The remote holds no Ledger, and the clone's engine has just started. A git
+  first on `PATH` records each fetch.
+  - `tessr check` in one environment fetches once. After it, in another, with another `HOME` that gives the remote the
+    same URL, a hover of the language server and a Prompt hint answer as in the first. `check`, `status`, `brief` of a
+    number that the files state, five commits, a merge commit and a session start fetch nothing. Each stamp ends
+    `(fetched earlier)`, and `"fetched"` is `"earlier"`.
+  - A commit that cites a number that no file states fetches once, then is refused. Where another clone has started the
+    Ledger and granted that number meanwhile, the commit passes.
+  - After a pull that moves the default branch, after a `git remote set-url`, on a new engine, and in an environment
+    whose `url.<base>.insteadOf` gives another URL, the next `check` fetches once, and the one after it does not.
+  - The Ledger is started on the remote. Two environments give the remote's name two URLs, the second of a repository
+    with no Ledger. The first fetches, then the second. A hover in the first is refused, never answered as if the Ledger
+    did not exist, though the High-water marks are deleted. So it is while the second's fetch is held after git has
+    ended.
+  - A read is held between the answer and the view, then before the answer, while a fetch brings the Ledger. It never
+    says that the Ledger does not exist.
 - **At once.** Two loops of 50 commands, each in its environment, give each its own answers, from one engine.
 - **Nothing is shown.** With a distinct random value in each variable, none is in a file under `.git/tessera/`, the
   engine's log included, in the engine's command line or in the output of a command of another environment. A command's

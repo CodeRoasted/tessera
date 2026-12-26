@@ -842,13 +842,26 @@ with addresses and names instead of the `unfetched` line.
   Global registry's included, because it never fetched it. A fetch of the ledgers that succeeds answers: a Ledger that
   it did not bring does not exist yet, and its Registry is read from the files (ADR-8.2), in a fork as in a team that
   has not converged it. A read is refused, or leaves out, the Registry of such a Ledger alone.
-  - **What tells that a fetch answered:** the engine keeps in memory, for each environment (ADR-3.2.2), what its last
-    successful fetch of the ledgers was read with: the remote's name, the URL that git fetched it from, and the commit
-    of the default branch. It replaces the memory that one succeeded, and nothing is written. The answer holds while all
-    three stay the same in the clone. After a change of the remote or of its URL, after a pull that moves the default
-    branch, in a new engine, or in an environment that has not fetched, a fetch could bring the Ledger again, and one
-    more fetch answers: another environment's git may have asked another repository. A command line run that makes its
-    own fetch reads its own alone.
+  - **What tells that a fetch answered:** the engine keeps in memory one answer for the clone, that of its last fetch of
+    the ledgers that succeeded: the remote's name, the URL that git fetched from, and the commit of the default branch.
+    Nothing is written. The answer belongs to the view of the ledgers, which that same fetch wrote, so every environment
+    reads it (ADR-3.2.2). It holds for a command while the three are those that the command's own git gives. After a
+    change of the remote or of its URL, after a pull that moves the default branch, in a new engine, or in an
+    environment whose git gives another URL, a fetch could bring the Ledger again, and one more fetch answers.
+    - **One for the clone, not one for each environment.** The language server never fetches. With an answer for each, a
+      hover is refused in an editor until a command of the editor's own environment fetches, and none does. An answer
+      for each can also be wrong: a fetch from another URL writes the view anew, and the answer kept from before then
+      says that the Ledgers it took away never existed.
+    - **What it costs.** Two environments that alternate, and whose URLs differ, fetch in turn while a Ledger is absent.
+    - **Its order.** A fetch that is not known to read the answer's own remote and URL ends that answer before it
+      begins. One that succeeds writes its own. A read takes the answer, then reads the view, and uses the answer only
+      where it is still the same. With the view read first, a Ledger that a fetch has just brought is taken for one that
+      does not exist (every order of two environments and two URLs was tried on 2026-12-26).
+    - **What the URL does not tell.** Two environments can reach two repositories by one URL, through an alias of ssh, a
+      proxy, a `git` of their own, or a relative path from two working trees. A server can also hide refs from one login
+      and not from another. A Ledger that the last fetch did not find then reads as not started in both. The view has
+      the same limit, since one fetch writes it for all. No side effect reads the answer, so no number is given by it.
+      It tells the account nothing that it could not read in its own clone.
     - **The URL** is the one that `git remote get-url <name>` prints: the first that the clone's git configuration
       records for the remote, with its `url.<base>.insteadOf` rules applied. The engine reads it before the fetch
       begins, so a URL changed during the fetch is asked again.
@@ -884,13 +897,13 @@ with addresses and names instead of the `unfetched` line.
   ledgers, whether the fetch is paused, and whether the session's fetch is queued or running; it submits the fetch to
   the serial queue as a job of its own and answers at once, without waiting for that job. Served on the serial queue,
   the answer would wait behind any side effect queued ahead of it and miss the door's deadline.
-- **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a
-  deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none
-  of its 5 s left fetches nothing and counts as a failure. One session's fetch at most is queued or running per
-  environment (ADR-3.2.2), and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead
-  of it, fetches nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's
-  pause (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment,
-  since both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
+- **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a deadline
+  of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none of its 5 s
+  left fetches nothing and counts as a failure. One session's fetch at most is queued or running per environment
+  (ADR-3.2.2), and a job that starts once a fetch answers, by a command queued ahead of it, whichever its environment,
+  fetches nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause
+  (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted in that environment, since
+  both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
   answer: the next prompt still says `unfetched`, with its line naming `tessr system fetch`. A regressed Ledger
   (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.
 - **What it fetches**: the ledgers, the reset witnesses and the floors, as a mint fetches them, into the clone's view

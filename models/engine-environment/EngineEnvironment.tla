@@ -29,7 +29,9 @@
 (* this file. The bound on how many settings are remembered is left out:    *)
 (* where a memory is dropped, the next command finds what the first one of  *)
 (* those settings found. Accounts are left out. That no program reads the   *)
-(* engine's own settings is taken as true: a test holds it.                 *)
+(* engine's own settings is taken as true: a test holds it. What the last   *)
+(* fetch of the ledgers found belongs to the clone, as its files do         *)
+(* (ADR-22.2.5): no step here reads it.                                     *)
 EXTENDS Naturals, FiniteSets, Sequences
 
 CONSTANTS
