@@ -18,7 +18,7 @@ Status: running
 | 3. Code of the gate | refused by its judge, repaired; tests of his findings and the last run under way, then he judges again | `--gate-repair` | `d5aa88f81` |
 | 4. Contract of the stray copy of a Ledger, on main | done: reviewed twice, last sentences applied | `--stray-contract` | `a65ea646`, frozen |
 | 5. Tests of the stray copy | done: on main 56 red, 10 green; 18 faults planted, 17 caught, the other held by a second guard | `--stray-tests` | `c8ec7b1d` |
-| 6. Code of the stray copy | refused by its judge, repaired: 1,161 tests green around it; he judges again | `--stray-repair` | `abc993812` |
+| 6. Code of the stray copy | **accepted by its judge** at `abc993812`: 215 hostile values, 222 random histories in two looks, no number given twice; two printed lines and their tests are being closed | `--stray-repair` | `abc993812` |
 | 7. A file name that is no UTF-8: tests, then code | **closed: accepted by its judge**; one test is added, the code is frozen | `--names-build` | `f8a7a512d` |
 | 8. Judges: one per piece | | `--judges` | |
 
@@ -52,6 +52,8 @@ Nothing is open.
 ## Found beside the pieces
 
 - `tessr registry move` can stop half way on main where a file stands in the place of a folder at the destination, or where a moved file is marked skip-worktree and absent: files are moved, the configuration and the links are not. Recommendation: a small piece of its own that reads the destination before the first write.
+
+- A ref that holds no Ledger, at a key that is declared, stops commands of other registries too, as on main. The record says so now. Recommendation: a small piece of its own, after dev7.
 
 ## Next step
 
