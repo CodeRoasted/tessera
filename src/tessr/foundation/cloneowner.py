@@ -20,6 +20,8 @@ from .opened import ROOT, UNREACHABLE, Folder, account, is_root
 SETTING = "safe.directory"
 _SERVED = "a clone that root owns, or one that root's own git configuration trusts"
 _KNOWLEDGE = "a knowledge folder that root owns, or one that root's own git configuration trusts"
+FOREIGN_REMOTE = "git refused a remote of this clone, whose repository another account owns"
+OWN_REMOTE = "a remote that root owns, or one that root's own git configuration trusts"
 _NEEDED = ("open", "mkdir", "rename", "rmdir", "stat", "unlink")
 _OF_THE_CLONE = frozenset({"local", "worktree"})
 
@@ -110,8 +112,7 @@ def refused_by_git(folder: str, said: str) -> TesseraError | None:
             continue
         if owner != ROOT:
             who = account(owner)
-            return fail(UNREACHABLE, place, "git refused a remote of this clone, whose repository another account owns",
-                        "a remote that root owns, or one that root's own git configuration trusts",
+            return fail(UNREACHABLE, place, FOREIGN_REMOTE, OWN_REMOTE,
                         f"{place}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns")
     return None
 

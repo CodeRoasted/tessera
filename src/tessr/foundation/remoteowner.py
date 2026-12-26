@@ -1,0 +1,236 @@
+"""Whose the repository on this machine is that a git of root's is about to contact (ADR-3.2.2, "Nor for a remote"): a push runs
+its hooks, and the releases of git differ in whether they check its owner. So `tessr` reads the owner first, of what git would
+open, however the address spells it. Nobody but root can change what was judged before git opens it."""
+from __future__ import annotations
+
+import os
+import re
+import stat
+from collections.abc import Iterator
+from typing import NamedTuple
+from urllib.parse import unquote_to_bytes
+
+from . import cloneowner
+from .errors import TesseraError, fail, operand
+from .gitio import Git, Repository
+from .opened import ROOT, UNREACHABLE, account
+
+_HELPER = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*::")
+_SCHEME = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*://")
+_TRIED = ("/.git", "", ".git/.git", ".git")
+"""What git adds to the path of a repository, in its order, until one is there."""
+_LINKS = 40
+_BORROWED = 5
+"""How many repositories, each the alternate of the one before, git reads one after another."""
+_READ = 1 << 16
+
+
+class Held(NamedTuple):
+    """What another account holds: the file or the folder `path`, or, where `owner` is None, one that others than root write in."""
+
+    path: str
+    owner: int | None
+
+
+class Way(NamedTuple):
+    """Where a path leads, no link left in it, and the first thing on it that others than root can change."""
+
+    path: str
+    there: os.stat_result | None
+    held: Held | None
+
+
+def local_path(address: str, home: str | None = None) -> str | None:
+    """The path that git reads in `address`, one of this machine, as git spells it: a path, `file://` with or without a host,
+    either behind the name of a remote helper; None for a repository that git reaches by a network."""
+    while (helper := _HELPER.match(address)) is not None:
+        address = address[helper.end():]
+    scheme = _SCHEME.match(address)
+    if scheme is not None:
+        if scheme.group() != "file://":
+            return None
+        _, slash, path = os.fsdecode(unquote_to_bytes(os.fsencode(address[scheme.end():]))).partition("/")
+        return slash + path if slash else None
+    colon, slash = address.find(":"), address.find("/")
+    if not address or colon >= 0 and not 0 <= slash < colon:
+        return None
+    if address.startswith("~"):
+        name, _, rest = address.partition("/")
+        known = home if name == "~" else os.path.expanduser(name)
+        return None if known is None or known.startswith("~") else f"{known}/{rest}"
+    return address
+
+
+def way(path: str) -> Way:
+    """`path`, absolute, followed as the system follows it, a folder and a link at a time. Who owns `/` rules the machine, so its
+    account may own a folder on the way, as root may."""
+    may, held = {ROOT, os.lstat("/").st_uid}, None
+    at, left, links = "/", path.split("/")[::-1], 0
+    there: os.stat_result | None = os.lstat("/")
+    while left:
+        part = left.pop()
+        if part in ("", "."):
+            continue
+        if part == "..":
+            at = os.path.dirname(at)
+            there = os.lstat(at)
+            continue
+        within, at = there, f"{at.rstrip('/')}/{part}"
+        try:
+            there = os.lstat(at)
+        except OSError:
+            there = None
+        if held is None and within is not None and _written_by_others(within, there is not None):
+            held = Held(os.path.dirname(at), None)
+        if there is None:
+            return Way(os.path.normpath("/".join([at, *left[::-1]])), None, held)
+        if held is None and there.st_uid not in may:
+            held = Held(at, there.st_uid)
+        if stat.S_ISLNK(there.st_mode):
+            links += 1
+            told = os.readlink(at)
+            if links > _LINKS:
+                return Way(at, None, held)
+            left += told.split("/")[::-1]
+            at = "/" if told.startswith("/") else os.path.dirname(at)
+            there = os.lstat(at)
+    return Way(at, there, held)
+
+
+def _written_by_others(folder: os.stat_result, held: bool) -> bool:
+    """Whether an account that is not root's can put another thing at a name of `folder`: in one where each can remove its own
+    alone (`/tmp`), at a name that nothing holds (`held`)."""
+    mode = folder.st_mode
+    others = bool(mode & stat.S_IWOTH) or bool(mode & stat.S_IWGRP) and folder.st_gid != ROOT
+    return others and not (held and mode & stat.S_ISVTX)
+
+
+def _told(path: str) -> str | None:
+    """What the file at `path` holds; None where no regular file is there."""
+    try:
+        with open(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC), "rb") as file:
+            return os.fsdecode(file.read(_READ)) if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else None
+    except OSError:
+        return None
+
+
+def _git_dir(path: str) -> tuple[str, Way]:
+    """The git directory that git opens for a repository at `path`, and the way to it, with what others than root can change on it
+    or put where git looks first; that of `path` where git finds none."""
+    held: Held | None = None
+    for added in _TRIED:
+        found = way(path.rstrip("/") + added)
+        held = held or found.held
+        if found.there is None:
+            continue
+        if stat.S_ISREG(found.there.st_mode) and found.there.st_uid == ROOT and held is None:
+            told = (_told(found.path) or "").partition("gitdir: ")[2].rstrip("\r\n")
+            led = way(os.path.join(os.path.dirname(found.path), told))
+            return led.path, led
+        if stat.S_ISREG(found.there.st_mode) or os.path.lexists(f"{found.path}/HEAD"):
+            return found.path, found._replace(held=held)
+    found = way(path)
+    return found.path, found._replace(held=held)
+
+
+def _parts(folder: str) -> Iterator[str]:
+    """What chooses the programs that git runs in the git directory `folder`: the directory that it shares, its settings and
+    its hooks."""
+    shared = _told(f"{folder}/commondir")
+    common = folder if shared is None else os.path.join(folder, shared.rstrip("\r\n"))
+    yield from (common, f"{common}/config", f"{common}/hooks", f"{common}/objects")
+    try:
+        yield from (f"{common}/hooks/{name}" for name in sorted(os.listdir(f"{common}/hooks")) if not name.endswith(".sample"))
+    except OSError:
+        return
+
+
+def _owned(path: str) -> Held | None:
+    """What another account holds on the way to `path`, or `path` itself."""
+    found = way(path)
+    if found.held is not None or found.there is None or found.there.st_uid == ROOT:
+        return found.held
+    return Held(found.path, found.there.st_uid)
+
+
+def _of_others(folder: str, there: Way) -> Held | None:
+    """What another account holds of the git directory `folder`, or on the way to it."""
+    if there.there is not None and there.there.st_uid != ROOT:
+        return Held(folder, there.there.st_uid)
+    if there.held is not None or there.there is None:
+        return there.held
+    return next((held for part in _parts(folder) if (held := _owned(part)) is not None), None)
+
+
+def _alternates(objects: str) -> list[str]:
+    """The folders of objects that `objects` borrows from."""
+    found = []
+    for line in (_told(f"{objects}/info/alternates") or "").split("\n"):
+        if line and not line.startswith("#"):
+            found.append(os.path.join(way(objects).path, line.strip('"')))
+    return found
+
+
+def judge(path: str) -> None:
+    """Refuse the repository at `path`, absolute, where an account that is not root's owns it, or can put another in its place, save
+    one that root's own `safe.directory` names; and each repository that it borrows objects from."""
+    folder, there = _git_dir(path)
+    held = _of_others(folder, there)
+    if held is not None:
+        top = folder.removesuffix("/.git")
+        if not any(cloneowner.named(name) for name in dict.fromkeys((folder, top))):
+            raise refused(folder, held)
+        return
+    if there.there is not None:
+        shared = next(_parts(folder))
+        judge_borrowed(f"{shared}/objects")
+
+
+def judge_borrowed(objects: str, depth: int = _BORROWED) -> None:
+    """Refuse where `objects`, a folder of root's, borrows from a repository that another account holds: git starts one there."""
+    for borrowed in _alternates(objects) if depth else ():
+        found = way(borrowed)
+        if found.there is None and found.held is None:
+            continue
+        folder = os.path.dirname(found.path)
+        held = _owned(borrowed) or _of_others(folder, way(folder))
+        if held is None:
+            judge_borrowed(found.path, depth - 1)
+        elif not any(cloneowner.named(name) for name in dict.fromkeys((folder, folder.removesuffix("/.git")))):
+            raise refused(folder, held)
+
+
+def refused(folder: str, held: Held) -> TesseraError:
+    """The refusal of the repository `folder`. No line gives root the command that trusts it (ADR-3.2.2)."""
+    if held.owner is None:
+        found = f"{held.path}, where other accounts write"
+        following = f"make {operand(held.path)} a folder where root alone writes, then run the command again"
+    else:
+        who = account(held.owner)
+        found, following = f"{held.path}, which belongs to {who}", f"as {who}, run it in a clone that {who} owns"
+    return fail(UNREACHABLE, folder, cloneowner.FOREIGN_REMOTE, cloneowner.OWN_REMOTE, found, following)
+
+
+def refuse(git: Git, args: tuple[str, ...], subcommand: str, repository: Repository, folder: str, home: str | None) -> None:
+    """Refuse before `git`, which starts in `folder`, runs `subcommand` (`fetch`, `push`, `ls-remote`) on `repository`; `args`, the
+    settings it is started with. Git itself gives the addresses, its `insteadOf` rules applied, and starts nothing for it."""
+    asked = git.run(*args, "remote", "get-url", "--push", "--all", "--", repository) if subcommand == "push" else None
+    several = asked is not None and asked.returncode == 0
+    if not several:
+        asked = git.run(*args, "ls-remote", "--get-url", repository)
+    if asked.returncode != 0:
+        return  # git reads no configuration there, and the command itself says why
+    for address in _addresses(os.fsdecode(asked.stdout).removesuffix("\n"), several, folder, home):
+        path = local_path(address, home)
+        if path is not None:
+            judge(os.path.join(folder, path))
+
+
+def _addresses(told: str, several: bool, folder: str, home: str | None) -> list[str]:
+    """The addresses that git wrote in `told`, one on a line, as they are. One that holds a line feed cannot be told from two: the
+    whole is one where something is there, else each run of lines is judged."""
+    lines = told.split("\n")
+    whole = local_path(told, home)
+    if not several or len(lines) == 1 or whole is not None and way(os.path.join(folder, whole)).there is not None:
+        return [told]
+    return ["\n".join(lines[start:end]) for start in range(len(lines)) for end in range(len(lines), start, -1)]

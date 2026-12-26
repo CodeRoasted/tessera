@@ -1230,6 +1230,8 @@ class Git:
         other refusal of its start is `SpawnRefused`, which the engine answers as a limit when it is one."""
         args = operands_marked(args)
         placed, env, folder = self._place(args)
+        if opened.is_root():
+            self._refuse_remote(args, folder)
         path = env.get("PATH")
         program, env = started_by(path, args, env)
         try:
@@ -1246,6 +1248,23 @@ class Git:
             except OSError as exc:
                 raise SpawnRefused(exc) from exc
         return proc
+
+    def _refuse_remote(self, args: tuple[str, ...], folder: str) -> None:
+        """Refuse root's git that would contact a repository of this machine that another account holds (`remoteowner`), as
+        the failure of its request, before it starts."""
+        at = _subcommand_at(args)
+        subcommand = _subcommand(args)
+        if subcommand not in REPOSITORY_SUBCOMMANDS or "--get-url" in args:
+            return
+        from . import remoteowner  # root's alone
+
+        try:
+            remoteowner.refuse(self, args[:at], subcommand, next(arg for arg in args if isinstance(arg, Repository)), folder,
+                               self.environment.variables.get("HOME"))
+            if opened.CLONE.owner == opened.ROOT:
+                remoteowner.judge_borrowed(str(self.objects_dir()))
+        except TesseraError as refusal:
+            raise refused_read(refusal) from None
 
     def _in_view(self, args: tuple[str, ...]) -> bool:
         return declared(args).where == IN_VIEW
@@ -1277,6 +1296,9 @@ class Git:
 
             env[ALTERNATES_ENV] = objectview.renamed(env[ALTERNATES_ENV], lambda item: opened.from_folder(item, real))
         bare = ["-c", "safe.bareRepository=all"] if self._of_scope or own else []
+        at = _subcommand_at(tuple(options))
+        if options[at:at + 1] in (["fetch"], ["push"]):  # a submodule's remote is one that nobody judged (`remoteowner`)
+            options = [*options[:at + 1], "--recurse-submodules=no", *options[at + 1:]]
         return [*bare, *options], env, folder
 
     def _placed(self, args: tuple[str, ...]) -> tuple[list[str], dict[str, str], Path, Path | None]:
