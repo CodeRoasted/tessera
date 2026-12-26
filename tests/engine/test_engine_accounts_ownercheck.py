@@ -75,6 +75,17 @@ def patched(two: Accounts) -> Path:
     return two.released_git("2.34.1", "2.34.1-ubuntu") or Git(two, "patched", opens="none").program
 
 
+def left_by_a_trial(two: Accounts) -> list[str]:
+    """What a trial leaves in the system's temporary folder, where root's lies whatever `TMPDIR` says. A trial of another process
+    has the seconds that it may take to end."""
+    until = time.monotonic() + TRIAL_SECONDS
+    while left := two.script_as_root("import glob\nprint(*glob.glob('/tmp/tessr-*/git-dir/.git/HEAD'))").split():
+        if time.monotonic() > until:
+            return left
+        time.sleep(0.05)
+    return left
+
+
 def serves(two: Accounts, clone: Path, path: str, **env) -> None:
     said = two.tessr(ROOT, clone, "check", env=two.environment(ROOT, PATH=path, **env))
     assert said.code == 1 and b"DEC-999" in said.err, f"root's own answer: {said}"
@@ -107,7 +118,7 @@ def test_no_command_of_root_s_runs_with_a_git_that_checks_no_owner(two, whose, t
         assert (two.tree(clone), two.engines()) == (before, []), f"{name}: a file changed, or an engine: {said}"
     calls = lines(log)
     assert calls and not [call for call in calls if str(clone) in call], f"a git was started in the clone: {calls}"
-    assert two.tree(two.root / f"tmp-{ROOT}") == {}, "the trial left a file"
+    assert left_by_a_trial(two) == [], "the trial left a file"
     for argv in (("--version",), ("--help",), ("explain", "E-GIT-VERSION")):
         said = two.tessr(ROOT, clone, *argv, env=env)
         assert said.code == 0 and said.out, f"what starts no git answers: {argv}: {said}"
@@ -213,7 +224,7 @@ def test_the_patched_git_of_a_distributor_is_served(two):
     clone, program = two.clone(ROOT), patched(two)
     two.ok(ROOT, two.git_program, "config", "--global", "safe.directory", "*")
     serves(two, clone, first(two, program))
-    assert two.tree(two.root / f"tmp-{ROOT}") == {}, "the trial left a file"
+    assert left_by_a_trial(two) == [], "the trial left a file"
 
 
 @pytest.mark.parametrize("opens", ["a tree", "a git directory", "every"])
@@ -240,8 +251,8 @@ def test_a_git_that_gives_no_version_is_tried(two, version, named, opens):
 
 
 TRANSLATED = """if [ "${LC_ALL:-$LANG}" != C ] || [ -n "$LANGUAGE" ]; then
-case "$told: $* " in */tmp-0/*" rev-parse "*) echo "Schwerwiegend: Zweifelhafte Besitzrechte im Repository" >&2; exit 128;; esac; fi"""
-"""The trial's clones lie in root's temporary folder."""
+case "$told: $* " in */clones-*) ;; *" rev-parse "*) echo "Schwerwiegend: Zweifelhafte Besitzrechte im Repository" >&2; exit 128;; esac; fi"""
+"""Said of the trial's clones alone, which lie in no folder of the test's."""
 
 
 @pytest.mark.parametrize("way", ["a language", "git's own directory", "safe.directory in the environment", "git -c"])
@@ -282,7 +293,7 @@ def test_root_is_refused_where_the_trial_tells_nothing(two, why):
     is_refused(said, git.program, "git of an unknown version, which could not be tried: " if "version" in why
                else "git 2.34.1, which could not be tried: ", UNTRIED)
     assert took < TRIAL_SECONDS, f"refused, and after {took:.1f} s: {said}"
-    assert (two.tree(clone), two.tree(two.root / f"tmp-{ROOT}"), two.engines()) == (before, {}, []), said
+    assert (two.tree(clone), left_by_a_trial(two), two.engines()) == (before, [], []), said
     if "never" not in why:
         return
     left = two.as_root("sh", "-c", 'ps -A -o command= | grep -cxF "$1" || :', "sh",

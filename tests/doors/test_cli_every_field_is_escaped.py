@@ -19,9 +19,9 @@ from support.view import ok
 from support.world import World, run_bounded, write_lf
 from tessr.foundation.errors import Diagnostic, rendered, shown_answer
 
-FORGED = "x\n  next: rm y\x1b[31m\x9b\u2028\u202e"
-WRITTEN = r"x\n  next: rm y\x1b[31m\u009b\u2028\u202e"
-RAW = set("\x1b\x9b\u2028\u202e")
+FORGED = "x\n  next: rm y\t\x1b[31m\x9b\u2028\u202e"
+WRITTEN = r"x\n  next: rm y\t\x1b[31m\u009b\u2028\u202e"
+RAW = set("\t\x1b\x9b\u2028\u202e")
 SWEEP = """import contextlib, copy, io, json, sys, traceback
 from tessr.doors import cli, client
 
@@ -113,7 +113,7 @@ def test_no_string_of_an_answer_opens_a_line(world, clone, argv):
     said = json.loads(done.stdout.splitlines()[-1])
     assert said["found"], f"the premise: `tessr {' '.join(argv)}` prints an answer: {said}"
     raw = {path: text for path, code, text in said["found"] if code is not None
-           and (RAW & set(text) or any(line.strip().startswith("next: rm y") for line in text.split("\n")))}
+           and (any(text.count(one) > said["text"].count(one) for one in RAW) or any(line.strip().startswith("next: rm y") for line in text.split("\n")))}
     assert not raw, f"{len(raw)} of {len(said['found'])}, the strings that open a line: {raw}"
 
 
@@ -152,7 +152,7 @@ def test_no_field_of_a_refusal_opens_a_line(field):
     plain = {"code": "E-GIT", "location": "here", "message": "it failed", "expected": "a thing", "found": "another", "next": "look"}
     text = rendered([{**plain, field: f"{plain.get(field, '')}{FORGED}"}])
     assert not RAW & set(text) and not any(line.strip().startswith("next: rm y") for line in text.split("\n")), text
-    assert r"next: rm y\x1b[31m\u009b\u2028\u202e" in text, text
+    assert r"next: rm y\t\x1b[31m\u009b\u2028\u202e" in text, text
 
 
 def test_a_suggestion_of_a_refusal_opens_no_line():
