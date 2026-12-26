@@ -386,7 +386,10 @@ class SchemaValidator:
             yield self._diag(path, "const", "unsupported value", describe(node["const"]), describe(value),
                              self._const_next(path, node["const"], value))
         if isinstance(value, str):
-            yield from self._validate_string(node, value, path, name)
+            found = list(self._validate_string(node, value, path, name))
+            yield from found
+            if not found and not self._ctx.released:
+                yield from self._validate_characters(value, path)
         if isinstance(value, int) and not isinstance(value, bool) and "minimum" in node and value < node["minimum"]:
             yield self._diag(path, "minimum", "value too small", f"an integer >= {node['minimum']}", describe(value),
                              f"set {dotted(path)} to at least {node['minimum']}")
@@ -420,6 +423,16 @@ class SchemaValidator:
         if "items" in node:
             for index, element in enumerate(value):
                 yield from self.validate(node["items"], element, path + (index,))
+
+    def _validate_characters(self, value: str, path: tuple[str, ...]) -> Iterator[Diagnostic]:
+        """The one rule of every string (ADR-draft-32c1f8-13.2.4): no control character, Unicode's Cc, which no name of
+        git, no path and no line that Tessera prints holds. Not asked of a commit of the history, which nobody can edit."""
+        held = next(((at, char) for at, char in enumerate(value, start=1) if unicodedata.category(char) == "Cc"), None)
+        if held is not None:
+            at, char = held
+            yield self._diag(path, "control", "value holds a control character", "a string with no control character",
+                             f"{_named(char, 'a')} at character {at}",
+                             f"remove {_named(char, 'the')} at character {at} from {dotted(path)}")
 
     def _validate_string(self, node: dict[str, Any], value: str, path: tuple[str, ...],
                          name: str | None) -> Iterator[Diagnostic]:

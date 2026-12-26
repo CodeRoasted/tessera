@@ -1409,7 +1409,7 @@ class Git:
         return self.resolve(f"{commit}^") is not None
 
     def valid_branch_name(self, name: str) -> bool:
-        return self.run("check-ref-format", f"refs/heads/{name}").returncode == 0
+        return _CONTROL.search(name) is None and self.run("check-ref-format", f"refs/heads/{name}").returncode == 0
 
     # -- object reads -------------------------------------------------------
 
