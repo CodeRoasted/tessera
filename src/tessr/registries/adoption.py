@@ -14,10 +14,10 @@ from typing import Any, Callable, Iterable
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
-from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_utf8, is_year,
+from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year,
                                parse_template, unportable)
 from ..documents.rows import LOCATOR_MARK
-from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, operand, renaming
+from ..foundation.errors import Diagnostic, TesseraError, adoption, fail, is_utf8, operand, renaming
 from .entries import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, UNBOUND, EntryState, Judgement
 from .granting import Places, Taken
 from .held_head import Head, Held

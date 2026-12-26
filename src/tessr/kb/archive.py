@@ -16,8 +16,7 @@ from typing import Any
 
 from .container import FORMAT, MANIFEST, README, TEXT
 from .readme import readme
-from ..config.template import is_utf8
-from ..foundation.errors import escaped
+from ..foundation.errors import escaped, is_utf8
 
 DATE = (1980, 1, 1, 0, 0, 0)
 MODE = 0o100644
