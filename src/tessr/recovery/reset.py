@@ -211,8 +211,7 @@ def numbered_by(registry: Registry, locator: str, number: int) -> bool:
 
 def _stated_counter(git: Git, commit: str) -> int | None:
     """The `counter` a commit that is no ledger commit states, when that file is a number (ADR-34.2.5)."""
-    stated = git.read_paths([f"{commit}:counter"])[f"{commit}:counter"]
-    return int(stated) if stated is not None and stated.strip().isdigit() else None
+    return ledger.counted(git.read_paths([f"{commit}:counter"])[f"{commit}:counter"])
 
 
 class Reset:
@@ -281,7 +280,7 @@ class Reset:
             return self.git.refs(alloc).get(alloc), {name: oid for name, oid in self.git.refs(prefix).items()
                                                      if ref_epoch(prefix, name) is not None}
         remote = self.state.remote
-        listed = self.git.run("ls-remote", remote, alloc, prefix + "*", ledger.FLOOR_PREFIX + "*", ledger.CLEARED_REF)
+        listed = self.git.run("ls-remote", "--refs", remote, alloc, prefix + "*", ledger.FLOOR_PREFIX + "*", ledger.CLEARED_REF)
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger and reset refs failed", listed)
         refs: dict[str, str] = {}
@@ -299,7 +298,7 @@ class Reset:
                                    *sorted(wanted))
             if fetched.returncode != 0:
                 raise remote_error(remote, "fetching the ledger and reset refs failed", fetched)
-            moved = sorted(name for name, oid in wanted.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, wanted)
             if moved:
                 raise fail("E-RESET-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
@@ -375,13 +374,13 @@ class Reset:
                 found = ids[f"{commit}:{name}"]
                 return (found[0], data[found[0]]) if found is not None and data.get(found[0]) is not None else None
             counter, epoch, entries = blob("counter"), blob("epoch"), blob("entries")
-            if counter is None or not counter[1].strip().isdigit():
+            reached = ledger.counted(counter[1]) if counter is not None else None
+            if reached is None:
                 continue
             if entries is not None and entries[0] not in parsed:
                 parsed[entries[0]] = ledger.parse_entries(entries[1]) or ()
             rows = parsed[entries[0]] if entries is not None else ()
-            out[commit] = (int(counter[1]), int(epoch[1]) if epoch is not None and epoch[1].strip().isdigit() else 0,
-                           rows)
+            out[commit] = (reached, (ledger.counted(epoch[1]) or 0) if epoch is not None else 0, rows)
         return out
 
     def _tips(self, registry: Registry) -> tuple[int | None, str | None]:
@@ -749,8 +748,9 @@ class Reset:
                 rows[number] = replace(ended[RETIRED], locator=standing.place_since(records) or ended[RETIRED].locator)
                 retired.append(number)
                 continue
-            place = standing.one_place(records)
-            commit, row = next((record for record in records if record[1].locator == place), records[0])
+            placed = [record for record in records if record[1].locator] or records  # `--unknown released` records no document
+            place = standing.one_place(placed)
+            commit, row = next((record for record in placed if record[1].locator == place), placed[0])
             if place is None:
                 rows[number] = replace(row, state=RELEASED)
                 released.append((number, TWICE))

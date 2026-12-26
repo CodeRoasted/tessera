@@ -104,7 +104,7 @@ class Purge:
             return {name: oid for name, oid in found.items() if wanted(name)}
         remote = self.state.remote
         patterns = [alloc, resets + "*", FLOOR_PREFIX + "*"]
-        listed = self.git.run("ls-remote", remote, *patterns)
+        listed = self.git.run("ls-remote", "--refs", remote, *patterns)
         if listed.returncode != 0:
             raise remote_error(remote, "listing the ledger, reset and floor refs failed", listed)
         refs = {}
@@ -117,7 +117,7 @@ class Purge:
                                    *sorted(refs))
             if fetched.returncode != 0:
                 raise remote_error(remote, "fetching the ledger, reset and floor refs failed", fetched)
-            moved = sorted(name for name, oid in refs.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, refs)
             if moved:
                 raise fail("E-PURGE-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits ls-remote listed", "other commits after the fetch",
@@ -128,7 +128,7 @@ class Purge:
         """Whether a ref of that name stands, listed with every other: a name that is no key reaches no git command before."""
         if self.state.local_mode:
             return ref in self.git.refs(ledger.REF_PREFIX)
-        listed = self.git.run("ls-remote", self.state.remote, f"{ledger.REF_PREFIX}*")
+        listed = self.git.run("ls-remote", "--refs", self.state.remote, f"{ledger.REF_PREFIX}*")
         if listed.returncode != 0:
             raise remote_error(self.state.remote, "listing the ledgers failed", listed)
         return any(line.partition("\t")[2] == ref for line in listed.lines)

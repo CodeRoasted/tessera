@@ -2747,9 +2747,9 @@ class Service:
     def _refuse_sync_floors(self, state: DesiredState) -> ledger.Floors:
         """Refuse `tessr sync`, its plan and the validation's, before anything is written, where a floor ref holding no
         floor commit of its prefix refuses a Registry it would grant in (`_pending`), or the Global registry while the
-        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2); else the view's floor refs, whose notices
-        its answer carries; or where a copy of a Ledger records the prefix it would take (`_copied_prefixes`). Nothing more
-        is read while the view holds no such ref."""
+        working tree's Moves file drafts a name (`_refuse_floors`, ADR-13.2), or where a copy of a Ledger records the prefix
+        that such a Registry would take (`_copied_prefixes`); else the view's floor refs, whose notices its answer carries.
+        Nothing more is read while no ref is such a floor and no copy records such a prefix."""
         floors = self.allocator(state).floor_refs()
         if not floors.unread and not self._copied_prefixes(state):
             return floors
@@ -5326,7 +5326,7 @@ class Service:
         held = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
         tracking = _tracking(remote, branch)
         tracked = self.git.resolve(tracking)
-        listed = self.git.run("ls-remote", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
+        listed = self.git.run("ls-remote", "--refs", remote, f"refs/heads/{branch}", ledger.CLEARED_REF,
                               *(f"{prefix}*" for prefix in sources.values()))
         if listed.returncode != 0:
             raise _unreached(remote, "reading the default branch and the ledgers failed", listed, again)
@@ -5340,7 +5340,7 @@ class Service:
                                    *sorted(found))
             if brought.returncode != 0:
                 raise _unreached(remote, "reading the default branch and the ledgers failed", brought, again)
-            moved = sorted(name for name, oid in found.items() if not self.git.has_commit(oid))
+            moved = ledger.unheld(self.git, found)
             if moved:
                 raise fail("E-ALLOC-REMOTE", ", ".join(moved), "the remote refs moved while the plan read them",
                            "the commits git ls-remote listed", "other commits after the fetch",

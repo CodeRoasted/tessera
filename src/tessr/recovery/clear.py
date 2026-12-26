@@ -379,7 +379,7 @@ class Clear:
         if state.local_mode:
             refs = self.git.refs(*REMOTE_PREFIXES)
             return refs, self.git.refs(ledger.CLEARED_REF).get(ledger.CLEARED_REF)
-        listed = self.git.run("ls-remote", state.remote, "refs/tessera/*")
+        listed = self.git.run("ls-remote", "--refs", state.remote, "refs/tessera/*")
         if listed.returncode != 0:
             raise remote_error(state.remote, "listing the refs under refs/tessera/ failed", listed)
         refs: dict[str, str] = {}
@@ -391,7 +391,7 @@ class Clear:
             elif name.startswith(REMOTE_PREFIXES):
                 refs[name] = oid
         listed_refs = {**refs, **({ledger.CLEARED_REF: witness} if witness is not None else {})}
-        missing = sorted(name for name, oid in listed_refs.items() if not self.git.has_commit(oid))
+        missing = ledger.unheld(self.git, listed_refs)
         if missing:
             fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", state.remote,
                                    *missing)

@@ -205,8 +205,8 @@ def said_by(git: Git, commits: Collection[str], known: gitio.Memo[str, Said | No
         read = git.read_paths([f"{commit}:{name}" for commit in part for name in names])
         for commit in part:
             registry, counter, minter = (read[f"{commit}:{name}"] for name in names)
-            out[commit] = known.keep(commit, None if registry is None or counter is None or not counter.strip().isdigit() else Said(
-                registry.decode("utf-8", "replace").strip(), int(counter),
+            out[commit] = known.keep(commit, None if registry is None or (reached := ledger.counted(counter)) is None else Said(
+                registry.decode("utf-8", "replace").strip(), reached,
                 minter.decode("ascii", "replace").split(" ", 1)[0] if minter is not None else None))
     return out
 

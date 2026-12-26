@@ -72,7 +72,8 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from collections.abc import Callable, Iterable
-from typing import TypeVar
+from functools import wraps
+from typing import ParamSpec, TypeVar
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
@@ -81,6 +82,7 @@ from ..foundation.wire import (FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FET
                                FETCHED_RESET_PREFIX, LEDGER_PREFIX)
 
 T = TypeVar("T")
+P = ParamSpec("P")
 REF_PREFIX = LEDGER_PREFIX
 RESET_PREFIX = "refs/tessera/reset/"
 FLOOR_PREFIX = "refs/tessera/floor/"
@@ -106,6 +108,24 @@ _GRANTED_LINE = re.compile(r"[1-9][0-9]*\t[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SUPERSEDED_LINE = re.compile(r"[1-9][0-9]*\t[^\t\n ]+")
 _NAME_STATES = (ACTIVE, RETIRED, RELEASED)
 _ENDED_NAME_STATES = (RETIRED, RELEASED)
+
+
+def _or_none(read: Callable[P, T | None]) -> Callable[P, T | None]:
+    """`read`, None where it meets bytes that are no UTF-8, or a number of more digits than Python reads: whoever may push
+    chooses each byte of a file."""
+    @wraps(read)
+    def reading(*args: P.args, **kwargs: P.kwargs) -> T | None:
+        try:
+            return read(*args, **kwargs)
+        except ValueError:
+            return None
+    return reading
+
+
+@_or_none
+def counted(data: bytes | None) -> int | None:
+    """The number that a file states, None for none."""
+    return int(data) if data is not None and data.strip().isdigit() else None
 
 
 def ledger_ref(registry: str) -> str:
@@ -846,6 +866,7 @@ _NUMBER = re.compile(r"[1-9][0-9]*")
 _BLOB = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
+@_or_none
 def parse_entries(data: bytes) -> tuple[Row, ...] | None:
     """The rows of an `entries` file, or None when it is not UTF-8 or a line is not a number, one of the four states, a
     locator and a blob id, tab-separated (ADR-34.2.5): a released row's locator and blob may both be empty, as a
@@ -921,11 +942,14 @@ def behind(git: Git, start: str | None) -> Callable[[str], bool]:
 
 
 def read_heads(git: Git, commits: list[str]) -> dict[str, LedgerHead | None]:
-    """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`."""
-    found = git.read_objects([f"{commit}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
-    return {commit: _parsed_head(commit, [found[f"{commit}:{name}"] for name in HEAD_FILES]) for commit in commits}
+    """The ledger head at each of `commits` (`read_head`), their files read by one `git cat-file --batch`; None for what
+    peels to no commit, a tree or a tag of one, whatever files it holds."""
+    found = git.read_objects([f"{commit}^{{commit}}:{name}" for commit in dict.fromkeys(commits) for name in HEAD_FILES])
+    return {commit: _parsed_head(commit, [found[f"{commit}^{{commit}}:{name}"] for name in HEAD_FILES])
+            for commit in commits}
 
 
+@_or_none
 def _parsed_head(commit: str, files: list[tuple[str, bytes] | None]) -> LedgerHead | None:
     """The one reader of what a Ledger commit is (ADR-2.2, ADR-34.2.5): None when any file it reads does not parse,
     or when it holds rows and no `granted` file; a ref holding such a commit is refused by name, never answered
@@ -997,10 +1021,10 @@ def recorded_prefixes(git: Git, commits: dict[str, str]) -> dict[str, tuple[str,
     read = {commit: _RECORDED[commit] for commit in commits.values() if commit in _RECORDED}
     missing = sorted(set(commits.values()) - set(read))
     if missing:
-        found = git.read_paths([f"{commit}:prefixes" for commit in missing])
+        found = git.read_paths([f"{commit}^{{commit}}:prefixes" for commit in missing])
         for commit in missing:
-            data = found[f"{commit}:prefixes"]
-            read[commit] = tuple(line for line in data.decode("utf-8").splitlines() if line) if data else ()
+            data = found[f"{commit}^{{commit}}:prefixes"] or b""
+            read[commit] = tuple(line for line in data.decode("utf-8", "replace").splitlines() if line)
         if not failed():
             if len(_RECORDED) + len(missing) > _RECORDED_KEPT:
                 _RECORDED.clear()
@@ -1037,7 +1061,7 @@ def copies(git: Git, refs: dict[str, str]) -> dict[str, Copy]:
     once per process (`recorded_prefixes`)."""
     named = _read_once(_NAMED, refs.values(), lambda missing: {
         value: data.decode("utf-8", "replace").strip() if data is not None else None
-        for value, data in zip(missing, git.read_paths([f"{value}:registry" for value in missing]).values())})
+        for value, data in zip(missing, git.read_paths([f"{value}^{{commit}}:registry" for value in missing]).values())})
     others = {key: value for key, value in refs.items() if named[value] not in (None, key)}
     if not others:
         return {}
@@ -1068,6 +1092,12 @@ def _read_once(kept: dict[str, T], commits: Iterable[str], read: Callable[[list[
     return found
 
 
+def unheld(git: Git, listed: dict[str, str]) -> list[str]:
+    """The names of the refs `listed` whose object this clone lacks, of any kind: a ref need not hold a commit."""
+    held = git.stored(list(listed.values()))
+    return sorted(name for name, oid in listed.items() if oid not in held)
+
+
 def ledger_marks(git: Git, marks: dict[str, dict]) -> dict[str, dict]:
     """`marks` less each one on a head that names another key, which an earlier build left for a copy (ADR-1.2). One whose
     commit git pruned counts: nothing says what it names."""
@@ -1080,8 +1110,8 @@ def contained(git: Git, head: str | None, commits: Iterable[str]) -> set[str]:
     """Those of `commits` that `head`, a Ledger's, is or descends from as far as this clone holds its history; none for no
     Ledger. One git process at most."""
     asked = set(commits)
-    if head is None or asked <= {head}:
-        return asked if head is not None else set()
+    if head is None or not git.has_commit(head) or asked <= {head}:
+        return asked & {head}
     return asked & {head, *git.check("rev-list", head).text.split()}
 
 
@@ -1103,11 +1133,11 @@ def owned_prefixes(git: Git, head: str) -> frozenset[str]:
     first: str | None = None
     early = False
     for commit in commits:
-        prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8").splitlines() if line]
+        prefixes = [line for line in (found[f"{commit}:prefixes"] or b"").decode("utf-8", "replace").splitlines() if line]
         if prefixes and first is None:
             first = prefixes[0]
         recorded = set()
-        for line in (found[f"{commit}:op"] or b"").decode("utf-8").splitlines():
+        for line in (found[f"{commit}:op"] or b"").decode("utf-8", "replace").splitlines():
             verb, _, rest = line.partition(" ")
             if verb == "mint":
                 recorded.add(rest.partition(" ")[0])
@@ -1368,6 +1398,7 @@ def build_floor(git: Git, prefix: str, counter: int, purged: tuple[Purged, ...],
     return _build(git, files, (parent,) if parent else (), f"Floor {prefix} at {counter}\n")
 
 
+@_or_none
 def read_floor(git: Git, commit: str) -> Floor | None:
     """The floor at `commit`, or None when `commit` is not a floor commit. A floor whose `purged` line is not
     `<registry>\t<deleted head>\t<counter>\t<commit>` is malformed, a line without the commit its purge read
@@ -1530,6 +1561,7 @@ def merged_counters(earlier: Cleared | None, recorded: dict[str, int], read: str
     return tuple((prefix, counter, commit) for prefix, (counter, commit) in lines.items())
 
 
+@_or_none
 def read_cleared(git: Git, commit: str) -> Cleared | None:
     """The witness at `commit`, or None when `commit` is not a witness commit: a malformed line of its `cleared`,
     `start` or `counters` file makes it none."""
