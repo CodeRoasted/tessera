@@ -240,6 +240,7 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
                 parent = posixpath.dirname(parent)
     out: list[Diagnostic | tuple[Link, Resolved]] = []
     left: list[Untracked] = []
+    records: dict[str, dict[str, Any] | None] = {}  # Each target's, its anchors as a set: many links name one file.
     for link in links:
         resolved = resolve(link.path, link.destination)
         if resolved is None:
@@ -258,7 +259,11 @@ def judge_links(index: DerivedIndex, git: Git, tree: Tree, table: CitationTable,
             continue
         if resolved.path in tracked.directories:
             continue
-        error = _fragment_error(link, resolved, _target_record(index, tree, tracked, table, resolved.path))
+        if resolved.path not in records:
+            record = _target_record(index, tree, tracked, table, resolved.path)
+            records[resolved.path] = ({"anchors": frozenset(record["anchors"])}
+                                      if record is not None and "anchors" in record else record)
+        error = _fragment_error(link, resolved, records[resolved.path])
         if error is not None:
             out.append(error)
     dead = [item for item in out if isinstance(item, tuple)]
